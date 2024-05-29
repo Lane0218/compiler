@@ -13,9 +13,10 @@ target_link_libraries(SysYParser PUBLIC antlr4_shared)
 
 add_executable(sysyc
   sysyc.cpp
+  ASTPrinter.cpp
   IR.cpp
   SysYIRGenerator.cpp
-  Diagnostic.cpp
+  Backend.cpp
 )
 target_include_directories(sysyc PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(sysyc PRIVATE SysYParser)
