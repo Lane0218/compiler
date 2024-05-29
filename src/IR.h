@@ -2,9 +2,7 @@
 
 #include "range.h"
 #include <cassert>
-#include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <iterator>
 #include <list>
 #include <map>
@@ -967,6 +965,13 @@ public:
     if (result == globals.end())
       return nullptr;
     return result->second;
+  }
+
+  std::map<std::string, Function *> *getFunctions(){
+    return &functions;
+  }
+  std::map<std::string, GlobalValue *> *getGlobalValues(){
+    return &globals;
   }
 
 public:
