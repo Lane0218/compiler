@@ -31,7 +31,8 @@ set(ANTLR_EXECUTABLE "${PROJECT_SOURCE_DIR}/antlr/antlr-4.12.0-complete.jar")
 set(ANTLR_RUNTIME "${PROJECT_SOURCE_DIR}/antlr/antlr4-runtime")
 
 set(ANTLR4_INSTALL ON)
-set(ANTLR_BUILD_CPP_TESTS OFF) # Only for ANTLR 4.10.0 and later versions
+set(WITH_DEMO OFF)
+set(ANTLR_BUILD_CPP_TESTS OFF)
 add_subdirectory(${ANTLR_RUNTIME})
 
 # Project source files
