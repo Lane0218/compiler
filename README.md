@@ -10,7 +10,7 @@
 
 [WSL Ubuntu安装说明](https://learn.microsoft.com/en-us/windows/wsl/install)
 
-SysY编译器前端基于[ANTLR](https://www.antlr.org/index.html)工具实现，本仓库已经包含ANTLR 4.9.3版本的可执行程序与C++运行时库，但编译ANTLR运行时库存在一些依赖，需要提前安装。
+SysY编译器前端基于[ANTLR](https://www.antlr.org/index.html)工具实现，本仓库已经包含ANTLR 4.12.0版本的可执行程序与C++运行时库，但编译ANTLR运行时库存在一些依赖，需要提前安装。
 
 ```bash
 sudo apt update
@@ -56,7 +56,7 @@ cat /test/funcrparams.sysy
 在实验1中，同学们需要完成的任务包括
 
 - 参照SysY语言规范，修改`src/SysY.g4`文件，实现SysY词法/语法的完整定义
-- （进阶内容）修改`src/ASTPrinter.h`与`src/ASTPrinter.cpp`，实现从AST输出源程序，但输出的源程序是经过格式化的，测试用例为`test/format-test.sy`，格式化后的参考结果为`test/format-ref.sy`
+- （进阶内容）SysY格式化器。修改`src/ASTPrinter.h`与`src/ASTPrinter.cpp`，实现从AST输出源程序，但输出的源程序是经过格式化的，测试用例为`test/format-test.sy`，格式化后的参考结果为`test/format-ref.sy`
 
 修改代码后只需要执行`cmake --build build`命令重新构建项目，ANTLR工具会从`SysY.g4`生成词法/语法分析器，生成的文件位于`./build/src`目录。
 
@@ -64,7 +64,18 @@ cat /test/funcrparams.sysy
 $ ls build/src/
 CMakeFiles           SysYBaseVisitor.cpp  SysY.interp    SysYLexer.h       SysYLexer.tokens  SysYParser.h  SysYVisitor.cpp
 cmake_install.cmake  SysYBaseVisitor.h    SysYLexer.cpp  SysYLexer.interp  SysYParser.cpp    SysY.tokens   SysYVisitor.h
+```
 
+完成实验1后，可以通过执行`sysyc`观察生成的IR。
+
+```bash  
+./build/sysyc -s ast test/funcrparams.sy
+```
+
+完成格式化器进阶内容后，可以通过执行`sysyc`观察格式化器的执行效果。
+
+```bash  
+./build/sysyc -f test/format-test.sy
 ```
 
 ## 实验2：从AST生成中间表示
@@ -78,7 +89,13 @@ cmake_install.cmake  SysYBaseVisitor.h    SysYLexer.cpp  SysYLexer.interp  SysYP
 在实验2中，同学们需要完成的任务包括
 
 - 熟悉掌握IR定义与相关数据结构
-- 向`src/SysYIRGenerator.h`、`src/SysYIRGenerator.cpp`中增加相关代码，从AST生成IR（基于visitor机制）
+- 向`src/SysYIRGenerator.h`、`src/SysYIRGenerator.cpp`中增加相关代码，从AST生成IR（基于visitor机制）。
+
+完成实验2后，可以通过执行`sysyc`观察生成的IR。
+
+```bash  
+./build/sysyc -s ir 01_add.sy
+```
 
 请同学们仔细阅读代码学习IR的定义。可以使用doxygen工具自动生成HTML文档
 
@@ -95,32 +112,26 @@ doxygen doc/Doxyfile
 
 当前ref2分支为ARMv7后端代码实验,已经包含了后端代码生成的代码框架,包含
 
-- 后端生成代码源文件`src/backend/codegen.cpp`  
-- 后端生成代码头文件`src/backend/codegen.hpp`
+- 后端生成代码头文件`src/Backend.h`
+- 后端生成代码源文件`src/Backend.cpp`  
 
 本实验需要基于以上两个源文件添加ARMv7后端生成代码,完成这两个源文件中所有空函数的实现.
 也可以按照自己的设计重头编写整个后端生成代码,不局限于本实验提供的后端代码框架,自由设计自己的ARMv7后端实现.
 
 ### 后端代码的编译与运行
 
-本实验也修改了驱动代码src/sysyc.cpp, src/sysyc.cpp可以调用后端生成的最顶层函数接口code_gen().该函数会逐层调用各层级的代码生成函数并最终生成ARMv7汇编代码并打印至屏幕.通过下列
-命令编译
-
-```bash 
-cmake -S . -B build
-cmake --build build
-```  
+在`src/sysyc.cpp`中调用了后端生成的最顶层函数接口`code_gen()`，该函数会逐层调用各层级的代码生成函数并最终生成ARMv7汇编代码并打印至屏幕。
 
 通过下列命令运行编译产生的sysyc 
 
 ```bash  
-./sysyc 01_add.sy
+./build/sysyc 01_add.sy
 ```
 
 或者通过下列命令只生成SysY IR代码
 
 ```bash  
-./sysyc 01_add.sy ir
+./build/sysyc 01_add.sy ir
 ```
 
 ### 测试  
