@@ -7,8 +7,8 @@ using namespace std;
 #include "SysYParser.h"
 using namespace antlr4;
 #include "ASTPrinter.h"
-#include "SysYIRGenerator.h"
 #include "Backend.h"
+#include "SysYIRGenerator.h"
 using namespace sysy;
 
 static string argStopAfter;
@@ -64,8 +64,10 @@ int main(int argc, char **argv) {
   CommonTokenStream tokens(&lexer);
   SysYParser parser(&tokens);
   auto moduleAST = parser.module();
-  if (argStopAfter == "ast")
+  if (argStopAfter == "ast") {
+    cout << moduleAST->toStringTree(true) << '\n';
     return EXIT_SUCCESS;
+  }
 
   // pretty format the input file
   if (argFormat) {
@@ -78,9 +80,10 @@ int main(int argc, char **argv) {
   SysYIRGenerator generator;
   generator.visitModule(moduleAST);
   auto moduleIR = generator.get();
-  // moduleIR->print(cout);
-  if (argStopAfter == "ir")
+  if (argStopAfter == "ir") {
+    moduleIR->print(cout);
     return EXIT_SUCCESS;
+  }
 
   // generate assembly
   CodeGen codegen(moduleIR);
