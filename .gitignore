@@ -34,3 +34,6 @@
 .cache
 .~
 doxygen
+
+!/testdata/functional/*.out
+!/testdata/performance/*.out
