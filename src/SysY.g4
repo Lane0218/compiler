@@ -13,22 +13,70 @@ fragment HexPrefix: '0' [xX];
 fragment NonZeroDecDigit: [1-9];
 fragment ESC: '\\"' | '\\\\';
 
+fragment NonDigit: '_' | [a-zA-Z];
+
+fragment DecInteger: NonZeroDecDigit DecDigit*;
+fragment OctInteger: OctPrefix OctDigit*;
+fragment HexInteger: HexPrefix HexDigit+;
+
+fragment DecFraction: DecDigit+ '.' DecDigit* | '.' DecDigit+;
+fragment DecExponent: ('e' | 'E') ('+' | '-')? DecInteger;
+fragment DecFloat:
+	DecFraction (DecExponent)?
+	| DecInteger DecExponent;
+
+fragment HexFraction: HexDigit* '.' HexDigit+ | HexDigit+ '.';
+fragment BinExponent: ('p' | 'P') ('+' | '-')? HexDigit+;
+fragment HexFloat:
+	HexPrefix HexFraction BinExponent
+	| HexInteger BinExponent;
+
 // keywords
 INT: 'int';
+FLOAT: 'float';
+CONST: 'const';
+VOID: 'void';
+IF: 'if';
+ELSE: 'else';
+WHILE: 'while';
+BREAK: 'break';
+CONTINUE: 'continue';
+RETURN: 'return';
 
 // operators
 ADD: '+';
+SUB: '-';
+MUL: '*';
+DIV: '/';
+MOD: '%';
+EQ: '==';
+GT: '>';
+GE: '>=';
+LT: '<';
+LE: '<=';
+NE: '!=';
+NOT: '!';
+AND: '&&';
+OR: '||';
 
 // punctuations
 COMMA: ',';
+SEMI: ';';
+LBRACK: '[';
+RBRACK: ']';
+ASSIGN: '=';
+LBRACE: '{';
+RBRACE: '}';
+LPAREN: '(';
+RPAREN: ')';
 
 // identifier
+IDENT: NonDigit (DecDigit | NonDigit)*;
 
 // literals
-ILITERAL:
-	NonZeroDecDigit DecDigit*
-	| OctPrefix OctDigit*
-	| HexPrefix HexDigit+;
+ILITERAL: DecInteger | OctInteger | HexInteger;
+FLITERAL: DecFloat | HexFloat;
+//INTEGER: DecInteger|OctInteger|HexInteger; FLOATING: DecFloat| HexFloat;
 
 // string
 STRING: '"' (ESC | .)*? '"';
@@ -42,12 +90,58 @@ BLOCKCOMMENT: '/*' .*? '*/' -> skip;
 /* Syntax rules                                    */
 /*===-------------------------------------------===*/
 
-module: funcRParams;
+module: compUnit EOF;
+compUnit: (decl | funcDef)+;
+decl: constDecl | varDecl;
 
-funcRParams: funcRParam (COMMA funcRParam)* EOF;
+constDecl: 'const' bType constDef (',' constDef)* ';';
+bType: 'int' | 'float';
+constDef: IDENT ('[' constExp ']')* '=' constInitVal;
+constInitVal:
+	constExp
+	| '{' (constInitVal (',' constInitVal)*)? '}';
 
-funcRParam: number # expAsRParam | string # stringAsRParam;
+varDecl: bType varDef (',' varDef)* ';';
+varDef: IDENT ('[' constExp ']')* ('=' initVal)?;
+initVal: exp | '{' (initVal (',' initVal)*)? '}';
 
-number: ILITERAL;
+funcDef: funcType IDENT '(' funcFParams* ')' block;
+funcType: 'void' | 'int' | 'float';
+funcFParams: funcFParam (',' funcFParam)*;
+funcFParam: bType IDENT ('[' ']' ('[' exp ']')*)?;
+
+block: '{' blockItem* '}';
+blockItem: decl | stmt;
+stmt:
+	lVal '=' exp ';'
+	| (exp)? ';'
+	| block
+	| 'if' '(' cond ')' stmt ('else' stmt)?
+	| 'while' '(' cond ')' stmt
+	| 'break' ';'
+	| 'continue' ';'
+	| 'return' (exp)? ';';
+
+exp: addExp;
+cond: lOrExp;
+lVal: IDENT ('[' exp ']')*;
+primaryExp: '(' exp ')' | lVal | number;
+number: ILITERAL | FLITERAL;
+//number: INTEGER | FLOATING;
+unaryExp:
+	primaryExp
+	| IDENT '(' funcRParams ')'
+	| IDENT '(' ')'
+	| unaryOp unaryExp;
+unaryOp: '+' | '-' | '!';
+funcRParams: funcRParam (',' funcRParam)*;
+funcRParam: exp;
+mulExp: unaryExp | mulExp ('*' | '/' | '%') unaryExp;
+addExp: mulExp | addExp ('+' | '-') mulExp;
+relExp: addExp | relExp ('<' | '>' | '<=' | '>=') addExp;
+eqExp: relExp | eqExp ('==' | '!=') relExp;
+lAndExp: eqExp | lAndExp '&&' eqExp;
+lOrExp: lAndExp | lOrExp '||' lAndExp;
+constExp: addExp;
+
 string: STRING;
-

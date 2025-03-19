@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/sysyc.dir/sysyc.cpp.o CMakeFiles/sysyc.dir/ASTPrinter.cpp.o CMakeFiles/sysyc.dir/IR.cpp.o CMakeFiles/sysyc.dir/SysYIRGenerator.cpp.o CMakeFiles/sysyc.dir/Backend.cpp.o -o ../bin/sysyc  -Wl,-rpath,/home/lianyi/compiler-2025-spring/haha/sysy/build/lib ../lib/libSysYParser.so ../lib/libantlr4-runtime.so.4.13.2 
