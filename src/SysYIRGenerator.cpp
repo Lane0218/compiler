@@ -16,6 +16,22 @@ any SysYIRGenerator::visitModule(SysYParser::ModuleContext *ctx) {
   // return the IR module
   return pModule;
 }
+
+
+
+
+//zyjTODO: DECL
+
+
+
+
+
+
+//zlyTODO:FUNCDEF
+
+
+
+
 std::any
 SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx) {
   return visitChildren(ctx);
