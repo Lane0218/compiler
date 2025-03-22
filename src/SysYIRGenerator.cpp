@@ -80,7 +80,7 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
  *         - float 类型
  * @throw 当返回值类型无效时会触发断言
  */
-std::anySysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
+std::any SysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
 {
   if (ctx->VOID())
   {
@@ -98,34 +98,34 @@ std::anySysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
   assert(false && "invalid return type");
 }
 
-std::anySysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx) {
+std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx) {
   return visitChildren(ctx);
 }
 
-std::anySysYIRGenerator::visitFuncRParam(SysYParser::FuncRParamsContext *ctx) {
+std::any SysYIRGenerator::visitFuncRParam(SysYParser::FuncRParamsContext *ctx) {
   return visitChildren(ctx);
 }
 
-std::anySysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx) {
+std::any SysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx) {
   return visitChildren(ctx);
 }
 
-std::anySysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx) {
+std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx) {
   return visitChildren(ctx);
 }
-std::anySysYIRGenerator::visitStmt(SysYParser::StmtContext *ctx) {
+std::any SysYIRGenerator::visitStmt(SysYParser::StmtContext *ctx) {
   return visitChildren(ctx);
 }
-std::anySysYIRGenerator::visitExp(SysYParser::ExpContext *ctx) {
+std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx) {
   return visitChildren(ctx);
 }
-std::anySysYIRGenerator::visitCond(SysYParser::CondContext *ctx) {
+std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx) {
   return visitChildren(ctx);
 }
-std::anySysYIRGenerator::visitLVal(SysYParser::LValContext *ctx) {
+std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx) {
   return visitChildren(ctx);
 }
-std::anySysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx) {
+std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx) {
   return visitChildren(ctx);
 }
 std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx) {
