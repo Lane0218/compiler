@@ -42,6 +42,33 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
 }
 
 //zyjTODO: DECL
+/**
+ * @brief 访问声明语句节点
+ * @param ctx 声明语句的语法树节点
+ * @return 返回访问结果
+ * 
+ * 根据当前作用域判断是全局声明还是局部声明:
+ * - 如果是全局作用域,调用 visitGlobalDecl 处理全局声明
+ * - 如果是局部作用域,调用 visitLocalDecl 处理局部声明
+ */
+std::any SysYIRGenerator::visitDecl(SysYParser::DeclContext *ctx) {
+  if(mTables.isGlobalScope()) //如果是全局作用域
+  {
+    return visitGlobalDecl(ctx);
+  }
+  else{
+    return visitLocalDecl(ctx);
+  }
+}
+
+std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx) {
+  return visitChildren(ctx);
+}
+
+std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx) {
+  return visitChildren(ctx);
+}
+
 
 // zlyTODO:FUNCDEF
 
@@ -80,7 +107,7 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
  *         - float 类型
  * @throw 当返回值类型无效时会触发断言
  */
-std::anySysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
+std::any SysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
 {
   if (ctx->VOID())
   {
@@ -98,34 +125,34 @@ std::anySysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
   assert(false && "invalid return type");
 }
 
-std::anySysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx) {
+std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx) {
   return visitChildren(ctx);
 }
 
-std::anySysYIRGenerator::visitFuncRParam(SysYParser::FuncRParamsContext *ctx) {
+std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx) {
   return visitChildren(ctx);
 }
 
-std::anySysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx) {
+std::any SysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx) {
   return visitChildren(ctx);
 }
 
-std::anySysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx) {
+std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx) {
   return visitChildren(ctx);
 }
-std::anySysYIRGenerator::visitStmt(SysYParser::StmtContext *ctx) {
+std::any SysYIRGenerator::visitStmt(SysYParser::StmtContext *ctx) {
   return visitChildren(ctx);
 }
-std::anySysYIRGenerator::visitExp(SysYParser::ExpContext *ctx) {
+std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx) {
   return visitChildren(ctx);
 }
-std::anySysYIRGenerator::visitCond(SysYParser::CondContext *ctx) {
+std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx) {
   return visitChildren(ctx);
 }
-std::anySysYIRGenerator::visitLVal(SysYParser::LValContext *ctx) {
+std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx) {
   return visitChildren(ctx);
 }
-std::anySysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx) {
+std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx) {
   return visitChildren(ctx);
 }
 std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx) {
