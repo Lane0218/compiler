@@ -1,4 +1,5 @@
 #include "IR.h"
+#include "SymbolTable.h"
 #include <any>
 #include <memory>
 using namespace std;
