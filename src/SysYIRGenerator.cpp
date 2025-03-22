@@ -12,28 +12,119 @@ any SysYIRGenerator::visitModule(SysYParser::ModuleContext *ctx) {
   assert(pModule);
   module.reset(pModule);
   // generates globals and functions
-  visitChildren(ctx);
+  visitCompUnit(ctx->compUnit());
   // return the IR module
   return pModule;
 }
 
 
+/**
+ * @brief 访问编译单元节点，处理全局声明和函数定义
+ * @param ctx 编译单元的语法上下文
+ * @details 该函数遍历编译单元中的所有声明和函数定义:
+ *          1. 首先处理所有全局变量声明
+ *          2. 然后处理所有函数定义
+ * @return nullptr
+ */
+std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
+{
+  // 需要增加符号表
 
+  // visitChildren(ctx);
+  for(auto decl : ctx->decl()){
+    visit(decl);
+  }
+  for(auto funcDef : ctx->funcDef()){
+    visit(funcDef);
+  }
+  return nullptr;
+}
 
 //zyjTODO: DECL
 
+// zlyTODO:FUNCDEF
 
+/**
+ * @brief 访问函数定义节点，生成IR中的函数定义
+ * @param ctx 函数定义的语法树节点上下文
+ * @return nullptr
+ *
+ * 该函数实现以下功能:
+ * 1. 创建新的Function对象
+ * 2. 设置函数返回类型
+ * 3. 设置函数名称
+ * 4. 将函数添加到模块中
+ * 5. 访问函数体block节点
+ */
+std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
+{
 
+  auto pFunc = new Function(); // 创建一个函数
+  assert(pFunc);
+  pFunc->type = any_cast<Type>(visit(ctx->funcType()));
+  pFunc->name = ctx->IDENT()->getText();  //函数名
+  visit(ctx->funcType());
+  module->functions.push_back(pFunc);  //将函数加入到module中
+  // visit(ctx->funcFParams());
+  visit(ctx->block());
+  return nullptr;
+}
 
+/**
+ * @brief 访问函数返回值类型节点,生成对应的 LLVM IR 类型
+ * @param ctx 函数返回值类型的语法树节点
+ * @return 返回对应的 LLVM IR 类型:
+ *         - void 类型
+ *         - int 类型
+ *         - float 类型
+ * @throw 当返回值类型无效时会触发断言
+ */
+std::anySysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
+{
+  if (ctx->VOID())
+  {
+    return Type::getVoidType();
+  }
+  else if (ctx->INT())
+  {
+    return Type::getIntType;
+  }
+  else if (ctx->FLOAT())
+  {
+    return Type::getFloatType();
+  }
+  std::cerr << "invalid function type: " << ctx->getText() << std::endl;
+  assert(false && "invalid return type");
+}
 
+std::anySysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx) {
+  return visitChildren(ctx);
+}
 
-//zlyTODO:FUNCDEF
+std::anySysYIRGenerator::visitFuncRParam(SysYParser::FuncRParamsContext *ctx) {
+  return visitChildren(ctx);
+}
 
+std::anySysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx) {
+  return visitChildren(ctx);
+}
 
-
-
-std::any
-SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx) {
+std::anySysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx) {
+  return visitChildren(ctx);
+}
+std::anySysYIRGenerator::visitStmt(SysYParser::StmtContext *ctx) {
+  return visitChildren(ctx);
+}
+std::anySysYIRGenerator::visitExp(SysYParser::ExpContext *ctx) {
+  return visitChildren(ctx);
+}
+std::anySysYIRGenerator::visitCond(SysYParser::CondContext *ctx) {
+  return visitChildren(ctx);
+}
+std::anySysYIRGenerator::visitLVal(SysYParser::LValContext *ctx) {
+  return visitChildren(ctx);
+}
+std::anySysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx) {
   return visitChildren(ctx);
 }
 std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx) {

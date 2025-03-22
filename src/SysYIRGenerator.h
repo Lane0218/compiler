@@ -12,7 +12,7 @@ class SysYIRGenerator : public SysYBaseVisitor {
 private:
   std::unique_ptr<Module> module;
   IRBuilder builder;
-
+  SymbolTable mTables;
 public:
   SysYIRGenerator() = default;
 
