@@ -11,9 +11,8 @@ namespace sysy {
 class SymbolTable {
   // 符号表的作用域
   enum ScopeKind{
-    Module,
-    Function,
-    Block,
+    Global,
+    Local,
   };
 public:
 /** 全局符号表（Global Symbol Table）
@@ -22,12 +21,12 @@ public:
  * 一个 Module 代表一个编译单元（例如一个 C/C++ 源文件编译后的 IR）。
  * Module 维护了一个符号表来管理全局作用域的符号
  */
-struct ModuleScope {
+struct GlobalScope {
   SymbolTable& tables_ref;
-  ModuleScope(SymbolTable& tables) : tables_ref(tables) {
-    tables.enter(Module);
+  GlobalScope(SymbolTable& tables) : tables_ref(tables) {
+    tables.enter(Global);
   }
-  ~ModuleScope() {
+  ~GlobalScope() {
     tables_ref.exit();
   }
 };
@@ -41,25 +40,16 @@ struct ModuleScope {
  * 基本块（Basic Blocks）
  * 指令（Instructions）
  */
-struct FunctionScope {
+struct LocalScope {
   SymbolTable& tables_ref;
-  FunctionScope(SymbolTable& tables) : tables_ref(tables) {
-    tablesenter(Function);
+  LocalScope(SymbolTable& tables) : tables_ref(tables) {
+    tables.enter(Local);
   }
-  ~FunctionScope() {
+  ~LocalScope() {
     tables_ref.exit();
   }
 };  
 
-struct BlockScope {
-  SymbolTable& tables_ref;
-  BlockScope(SymbolTable& tables) : tables_ref(tables) {
-    tables.enter(Block);
-  }
-  ~BlockScope() {
-    tables_ref.exit();
-  }
-};  
 
 private:
   /** 符号表的实现
@@ -72,9 +62,26 @@ private:
   std::forward_list<std::pair<ScopeKind, std::unordered_map<std::string, sysy::Value*>>> symbols; 
 public:
   SymbolTable() = default;
-  /** 判断当前符号表是否处于 Module 作用域 */
-  bool isModuleScope() const {
-    return symbols.front().first == Module;
+  /** 判断当前符号表处于 Global 作用域 还是 Local 作用域 */
+  bool isGlobalScope() const {
+    return symbols.front().first == Global;
+  }
+  bool isLocalScope() const {
+    return symbols.front().first == Local;
+  }
+  /** 为当前作用域插入符号 */
+  void insert(const std::string& name, sysy::Value* value) {
+    assert(not symbols.empty());
+    symbols.front().second[name] = value;
+  }
+  /** 在当前作用域查找符号 */
+  sysy::Value* lookup(const std::string& name) const {
+    for (const auto& scope : symbols) {
+      auto it = scope.second.find(name);
+      if (it != scope.second.end())
+        return it->second;
+    }
+    return nullptr;
   }
 
 private:
@@ -86,9 +93,7 @@ private:
     symbols.pop_front();
   }
   
-  friend struct ModuleScope;
-  friend struct FunctionScope;
-  friend struct BlockScope;
+  
 };
 
 } // namespace sysy

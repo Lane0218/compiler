@@ -42,6 +42,33 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
 }
 
 //zyjTODO: DECL
+/**
+ * @brief 访问声明语句节点
+ * @param ctx 声明语句的语法树节点
+ * @return 返回访问结果
+ * 
+ * 根据当前作用域判断是全局声明还是局部声明:
+ * - 如果是全局作用域,调用 visitGlobalDecl 处理全局声明
+ * - 如果是局部作用域,调用 visitLocalDecl 处理局部声明
+ */
+std::any SysYIRGenerator::visitDecl(SysYParser::DeclContext *ctx) {
+  if(mTables.isGlobalScope()) //如果是全局作用域
+  {
+    return visitGlobalDecl(ctx);
+  }
+  else{
+    return visitLocalDecl(ctx);
+  }
+}
+
+std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx) {
+  return visitChildren(ctx);
+}
+
+std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx) {
+  return visitChildren(ctx);
+}
+
 
 // zlyTODO:FUNCDEF
 
@@ -102,7 +129,7 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx) 
   return visitChildren(ctx);
 }
 
-std::any SysYIRGenerator::visitFuncRParam(SysYParser::FuncRParamsContext *ctx) {
+std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx) {
   return visitChildren(ctx);
 }
 
