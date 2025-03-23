@@ -88,11 +88,11 @@ std::any SysYIRGenerator::processVarInit(SysYParser::InitValContext *ctx, Type *
         elements.push_back(any_cast<Value*>(processVarInit(initVal, type, generator))); // 递归调用
       }
       return module->createArrayInitializer(elements);*/
-      return ctx->->ASSIGN() ? any_cast<Value *>(dims[0])
+      return ctx->ASSIGN() ? any_cast<Value *>(dims[0])
                                      : nullptr;
   }
 }
-
+ 
 std::any SysYIRGenerator:: processVarDef(SysYParser::BTypeContext* btype, const std::string& name,
   SysYParser::InitValContext* initVal, bool isConst) {
 // 获取基本类型
@@ -131,7 +131,7 @@ std::any SysYIRGenerator:: processConstDef(SysYParser::BTypeContext* btype, cons
   }
 
   // 创建全局常量
-  GlobalValue* globalVar = createGlobalVariable(
+  GlobalValue* globalVar = module->createGlobalValue(
   name, 
   baseType,
   init,
