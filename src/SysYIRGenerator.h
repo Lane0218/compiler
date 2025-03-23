@@ -31,6 +31,14 @@ public:
 
   std::any visitGlobalDecl(SysYParser::DeclContext *ctx);
   std::any visitLocalDecl(SysYParser::DeclContext *ctx);
+  std::any visitConstDecl(SysYParser::DeclContext *ctx);
+  std::any visitVarDecl(SysYParser::DeclContext *ctx);
+  std::any processVarInit(SysYParser::InitValContext* ctx, Type* type, SysYIRGenerator* generator);
+  std::any processConstInit(SysYParser::ConstInitValContext* ctx, Type* type, SysYIRGenerator* generator);
+  std::any processVarDef(SysYParser::BTypeContext* btype, const std::string& name,
+    SysYParser::InitValContext* initVal, bool isConst);
+  std::any processConstDef(SysYParser::BTypeContext* btype, const std::string& name,
+    SysYParser::ConstInitValContext* initVal, bool isConst);
 
   virtual std::any visitFuncDef(SysYParser::FuncDefContext *ctx)override;
   virtual std::any visitFuncType(SysYParser::FuncTypeContext *ctx)override;

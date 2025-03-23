@@ -954,12 +954,14 @@ public:
     globals.emplace(name, global);
     return global;
   }
+  
   Function *getFunction(const std::string &name) const {
     auto result = functions.find(name);
     if (result == functions.end())
       return nullptr;
     return result->second;
   }
+  
   GlobalValue *getGlobalValue(const std::string &name) const {
     auto result = globals.find(name);
     if (result == globals.end())
