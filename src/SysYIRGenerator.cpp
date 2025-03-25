@@ -7,7 +7,8 @@ using namespace std;
 #include "SysYBaseVisitor.h"
 #include "SysYLexer.h"
 
-namespace sysy {
+namespace sysy
+{
 
 std::any SysYIRGenerator::visitModule(SysYParser::ModuleContext *ctx) {
   // create the IR module
@@ -19,7 +20,6 @@ std::any SysYIRGenerator::visitModule(SysYParser::ModuleContext *ctx) {
   // return the IR module
   return pModule;
 }
-
 
 /**
  * @brief 访问编译单元节点，处理全局声明和函数定义
@@ -43,24 +43,26 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
   return nullptr;
 }
 
-//zyjTODO: DECL
+// zyjTODO: DECL
 /**
  * @brief 访问声明语句节点
  * @param ctx 声明语句的语法树节点
  * @return 返回访问结果
- * 
+ *
  * 根据当前作用域判断是全局声明还是局部声明:
  * - 如果是全局作用域,调用 visitGlobalDecl 处理全局声明
  * - 如果是局部作用域,调用 visitLocalDecl 处理局部声明
  */
-std::any SysYIRGenerator::visitDecl(SysYParser::DeclContext *ctx) {
-  if(mTables.isGlobalScope()) //如果是全局作用域
-  {
-    return visitGlobalDecl(ctx);
-  }
-  else{
-    return visitLocalDecl(ctx);
-  }
+std::any SysYIRGenerator::visitDecl(SysYParser::DeclContext *ctx)
+{
+    if (mTables.isGlobalScope()) //如果是全局作用域
+    {
+        return visitGlobalDecl(ctx);
+    }
+    else
+    {
+        return visitLocalDecl(ctx);
+    }
 }
 
 /**
@@ -76,105 +78,101 @@ std::any SysYIRGenerator::visitDecl(SysYParser::DeclContext *ctx) {
  */
 std::any SysYIRGenerator::processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator)
 {
-  auto acceptFunc = [generator](SysYParser::ExpContext *expCtx)
-  {
-    return expCtx->accept(generator);
-  };
-  if (ctx->exp()) { // 标量初始化
-      return any_cast<Value*>(acceptFunc(ctx->exp())); // 使用 lambda
-  } 
-  else { 
-    // 数组初始化
-      /*td::vector<Value*> elements;
-      for (auto initVal : ctx->initVal()) {
-        elements.push_back(any_cast<Value*>(processVarInit(initVal, type, generator))); // 递归调用
-      }
-      return module->createArrayInitializer(elements);*/
-      return ctx->ASSIGN() ? any_cast<Value *>(dims[0])
-                                     : nullptr;
-  }
-}
- 
-std::any SysYIRGenerator:: processVarDef(SysYParser::BTypeContext* btype, const std::string& name,
-  SysYParser::InitValContext* initVal, bool isConst) {
-// 获取基本类型
-  Type* baseType = any_cast<Type*>(visitBType(btype));
-  Type* pointerType = Type::getPointerType(baseType);
-
-  // 处理初始化值
-  std::any init = nullptr;
-  if (initVal) {
-    init = processVarInit(initVal, baseType);
-  }
-
-  // 创建全局变量
-  GlobalValue* globalVar = module->createGlobalValue(
-  name, 
-  baseType,
-  init,
-  isConst
-  );
-
-  // 插入符号表
-  symbolTable.insert(name, globalVar);
-  return globalVar;
+    auto acceptFunc = [generator](SysYParser::ExpContext *expCtx) { return expCtx->accept(generator); };
+    if (ctx->exp())
+    { // 标量初始化
+        return any_cast<Value *>(acceptFunc(ctx->exp())); // 使用 lambda
+    }
+    else
+    {
+        // 数组初始化
+        /*td::vector<Value*> elements;
+        for (auto initVal : ctx->initVal()) {
+          elements.push_back(any_cast<Value*>(processVarInit(initVal, type, generator))); // 递归调用
+        }
+        return module->createArrayInitializer(elements);*/
+        return ctx->ASSIGN() ? any_cast<Value *>(dims[0]) : nullptr;
+    }
 }
 
-std::any SysYIRGenerator:: processConstDef(SysYParser::BTypeContext* btype, const std::string& name,
-  SysYParser::ConstInitValContext* initVal, bool isConst) {
-  // 获取基本类型
-  Type* baseType = any_cast<Type*>(visitBType(btype));
-  Type* pointerType = Type::getPointerType(baseType);
+std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst)
+{
+    // 获取基本类型
+    Type *baseType = any_cast<Type *>(visitBType(btype));
+    Type *pointerType = Type::getPointerType(baseType);
 
-  // 处理初始化值
-  Value* init = nullptr;
-  if (initVal) {
-  init = any_cast<Value*>(processConstInit(initVal, baseType));
-  }
+    // 处理初始化值
+    std::any init = nullptr;
+    if (initVal)
+    {
+        init = processVarInit(initVal, baseType);
+    }
 
-  // 创建全局常量
-  GlobalValue* globalVar = module->createGlobalValue(
-  name, 
-  baseType,
-  init,
-  isConst
-  );
+    // 创建全局变量
+    GlobalValue *globalVar = module->createGlobalValue(name, baseType, init, isConst);
 
-  // 插入符号表
+    // 插入符号表
     symbolTable.insert(name, globalVar);
-  return globalVar;
+    return globalVar;
 }
 
-std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx) {
-  bool isConst ;
-  auto type = Type::getPointerType(any_cast<Type*>(visit(ctx)));
-  std::vector<Value *> vs;
-  SysYParser::BTypeContext* btype = nullptr;
-  std::vector<SysYParser::VarDefContext*> varDefs;
-  
-  // 确定声明类型（ConstDecl或VarDecl）
-  if (auto constDecl = ctx->constDecl()) {
-    isConst = true;
-    btype = constDecl->bType();
-    for (auto constDef : constDecl->constDef()) {
-        // 处理常量定义
-        auto name = constDef->IDENT()->getText();
-        auto initVal = constDef->constInitVal();
-        vs.push_back(processConstDef(btype, name, initVal, isConst));
+std::any SysYIRGenerator::processConstDef(
+    SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst)
+{
+    // 获取基本类型
+    Type *baseType = any_cast<Type *>(visitBType(btype));
+    Type *pointerType = Type::getPointerType(baseType);
+
+    // 处理初始化值
+    Value *init = nullptr;
+    if (initVal)
+    {
+        init = any_cast<Value *>(processConstInit(initVal, baseType));
     }
-    } else if (auto varDecl = ctx->varDecl()) {
-    btype = varDecl->bType();
-    for (auto varDef : varDecl->varDef()) {
-        varDefs.push_back(varDef);
+
+    // 创建全局常量
+    GlobalValue *globalVar = module->createGlobalValue(name, baseType, init, isConst);
+
+    // 插入符号表
+    symbolTable.insert(name, globalVar);
+    return globalVar;
+}
+
+std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
+{
+    bool                                     isConst;
+    auto                                     type = Type::getPointerType(any_cast<Type *>(visit(ctx)));
+    std::vector<Value *>                     vs;
+    SysYParser::BTypeContext                *btype = nullptr;
+    std::vector<SysYParser::VarDefContext *> varDefs;
+
+    // 确定声明类型（ConstDecl或VarDecl）
+    if (auto constDecl = ctx->constDecl())
+    {
+        isConst = true;
+        btype = constDecl->bType();
+        for (auto constDef : constDecl->constDef())
+        {
+            // 处理常量定义
+            auto name = constDef->IDENT()->getText();
+            auto initVal = constDef->constInitVal();
+            vs.push_back(processConstDef(btype, name, initVal, isConst));
+        }
+    }
+    else if (auto varDecl = ctx->varDecl())
+    {
+        btype = varDecl->bType();
+        for (auto varDef : varDecl->varDef())
+        {
+            varDefs.push_back(varDef);
+        }
     }
 }
 
+std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx)
+{
+    return visitChildren(ctx);
 }
-
-std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx) {
-  return visitChildren(ctx);
-}
-
 
 // zlyTODO:FUNCDEF
 /**
@@ -238,20 +236,20 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
  */
 std::any SysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
 {
-  if (ctx->VOID())
-  {
-    return Type::getVoidType();
-  }
-  else if (ctx->INT())
-  {
-    return Type::getIntType;
-  }
-  else if (ctx->FLOAT())
-  {
-    return Type::getFloatType();
-  }
-  std::cerr << "invalid function type: " << ctx->getText() << std::endl;
-  assert(false && "invalid return type");
+    if (ctx->VOID())
+    {
+        return Type::getVoidType();
+    }
+    else if (ctx->INT())
+    {
+        return Type::getIntType;
+    }
+    else if (ctx->FLOAT())
+    {
+        return Type::getFloatType();
+    }
+    std::cerr << "invalid function type: " << ctx->getText() << std::endl;
+    assert(false && "invalid return type");
 }
 
 std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx) {
@@ -273,37 +271,137 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx) 
   return paramTypes;
 }
 
-std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx) {
-  return visitChildren(ctx);
+std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
+{
+    return visitChildren(ctx);
 }
 
-std::any SysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx) {
-  return visitChildren(ctx);
+/**
+ * @brief 访问并处理SysY语言中的代码块（Block）。
+ *
+ * 该函数遍历并处理给定的SysYParser::BlockContext中的所有blockItem。
+ * 对于每个blockItem，调用visit函数进行访问和处理。
+ *
+ * @param ctx 指向SysYParser::BlockContext的指针，表示要处理的代码块上下文。
+ * @return 返回std::any类型的空指针，表示该函数不返回具体值。
+ * @author ljc
+ */
+std::any SysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx)
+{
+    for (auto blockItem : ctx->blockItem())
+    {
+        visit(blockItem);
+    }
+    return nullptr;
 }
 
-std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx) {
-  return visitChildren(ctx);
+std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx)
+{
+    return visitChildren(ctx);
 }
-std::any SysYIRGenerator::visitStmt(SysYParser::StmtContext *ctx) {
-  return visitChildren(ctx);
+/**
+ * @brief 访问并处理SysY语言中的语句节点。
+ *
+ * 该函数用于处理SysY语言中的各种语句节点，包括返回语句。根据语句类型，执行相应的访问操作。
+ *
+ * @param ctx 指向SysYParser生成的语句上下文对象的指针。
+ * @return 返回一个std::any类型的值，用于存储访问结果。
+ * @author ljc
+ */
+std::any SysYIRGenerator::visitStmt(SysYParser::StmtContext *ctx)
+{
+    // 检查当前语句是否为返回语句
+    if (ctx->RETURN())
+    {
+        // 检查返回语句是否包含表达式和分号
+        if (ctx->SEMI() && ctx->exp())
+        {
+            // 访问并处理返回语句中的表达式
+            visit(ctx->exp());
+        }
+        // 接受分号
+        ctx->accept(this);
+    }
 }
-std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx) {
-  return visitChildren(ctx);
+/**
+ * @brief 访问 Exp 节点并生成相应的中间表示（IR）。
+ *
+ * 该函数用于处理 SysY 语法树中的 Exp 节点，通过调用 visit 函数来访问 Exp 节点中的 addExp 子节点，
+ * 并返回 addExp 子节点的访问结果。这里的 Exp 节点表示一个表达式，而 addExp 节点表示一个加法表达式。
+ *
+ * @param ctx 指向 SysYParser 中的 ExpContext 对象的指针，表示当前正在访问的 Exp 节点。
+ * @return std::any 返回 addExp 子节点的访问结果，类型为 std::any，可以包含任意类型的数据。
+ * @author ljc
+ */
+
+std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
+{
+    return visit(ctx->addExp());
 }
-std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx) {
-  return visitChildren(ctx);
+/**
+ * @brief 访问并处理加法表达式（AddExp）的语法节点。
+ *
+ * 该函数用于处理SysY语言中的加法表达式。由于加法表达式在语法上可以简化为乘法表达式
+ * 的组合，因此该函数直接调用visit函数来处理乘法表达式（MulExp）。
+ *
+ * @param ctx 指向SysYParser生成的AddExpContext对象的指针，表示加法表达式的语法节点。
+ * @return 返回一个std::any类型的值，表示处理后的结果。
+ * @author ljc
+ */
+std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
+{
+    return visit(ctx->mulExp());
 }
-std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx) {
-  return visitChildren(ctx);
+
+/**
+ * @brief 访问并处理乘法表达式（MulExp）。
+ *
+ * 该函数用于处理SysY语言中的乘法表达式。它通过调用visit函数来访问并处理
+ * 乘法表达式中的单目表达式（unaryExp）。最终返回处理后的结果。
+ *
+ * @param ctx 指向SysYParser生成的MulExpContext的指针，表示当前的乘法表达式上下文。
+ * @return 返回一个std::any类型的值，表示处理后的结果。
+ * @author ljc
+ */
+std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
+{
+    return visit(ctx->unaryExp());
 }
-std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx) {
-  return visitChildren(ctx);
+
+/**
+ * @brief 访问并处理一元表达式（UnaryExp）。
+ *
+ * 该函数用于处理SysY语言中的一元表达式。它通过调用visit函数来访问并处理
+ * 一元表达式中的基本表达式（primaryExp）。
+ *
+ * @param ctx 指向SysYParser生成的UnaryExpContext的指针，表示一元表达式的上下文。
+ * @return 返回一个std::any类型的值，表示处理后的结果。
+ * @author ljc
+ */
+std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
+{
+    return visit(ctx->primaryExp());
 }
-std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx) {
-  return visitChildren(ctx);
+
+std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
+{
+    return visitChildren(ctx);
 }
-std::any SysYIRGenerator::visitString(SysYParser::StringContext *ctx) {
-  return visitChildren(ctx);
+std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
+{
+    return visitChildren(ctx);
+}
+std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx)
+{
+    return visitChildren(ctx);
+}
+std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)
+{
+    return visitChildren(ctx);
+}
+std::any SysYIRGenerator::visitString(SysYParser::StringContext *ctx)
+{
+    return visitChildren(ctx);
 }
 
 } // namespace sysy
