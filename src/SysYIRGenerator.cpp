@@ -3,11 +3,13 @@
 #include <any>
 #include <memory>
 using namespace std;
-#include "SysYIRGenerator.h"
+#include "SysYParser.h"
+#include "SysYBaseVisitor.h"
+#include "SysYLexer.h"
 
 namespace sysy {
 
-any SysYIRGenerator::visitModule(SysYParser::ModuleContext *ctx) {
+std::any SysYIRGenerator::visitModule(SysYParser::ModuleContext *ctx) {
   // create the IR module
   auto pModule = new Module();
   assert(pModule);
@@ -30,8 +32,8 @@ any SysYIRGenerator::visitModule(SysYParser::ModuleContext *ctx) {
 std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
 {
   // 需要增加符号表
-
-  // visitChildren(ctx);
+  SymbolTable::GlobalScope scope(mTables);
+  // 递归访问全局变量和函数
   for(auto decl : ctx->decl()){
     visit(decl);
   }
@@ -175,7 +177,6 @@ std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx) {
 
 
 // zlyTODO:FUNCDEF
-
 /**
  * @brief 访问函数定义节点，生成IR中的函数定义
  * @param ctx 函数定义的语法树节点上下文
@@ -190,16 +191,40 @@ std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx) {
  */
 std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
 {
+  //收集函数信息（名称、参数类型）
+  const auto funcName = ctx->ID()->getText();
+  //处理函数签名
+  Function* func= module->getFunction(funcName);
+  if (!func ){
+    //收集参数类型信息
+    vector<Type*> paramTypes;
+    if(ctx->funcFParams()){
+      paramTypes = visit(ctx->funcFParams());
+    }
+    //收集返回类型信息
+    const auto retType = any_cast<Type*>(visit(ctx->funcType()));
+    //创建函数类型
+    const auto FunctionType = Type::getFunctionType(retType, paramTypes);
+    //创建新函数
+    func = module->createFunction(funcName, FunctionType);
+    mTables.insert(funcName, func);
+    //符号表
+    SymbolTable::LocalScope scope(mTables);
+    //把函数的参数插入到局部符号表中
+    for(size_t i = 0; i < paramTypes.size(); ++i){
+      mTables.insert(ctx->funcFParams()->funcFParam()[i]->IDENT()->getText(), paramTypes[i]);
+    }
+    if(not ctx->blockStmt())
+      return func;
+    //访问函数体
+    visitBlock(ctx->blockStmt());
+    //设置函数出口块
+    func->addBasicBlock("exit");
 
-  auto pFunc = new Function(); // 创建一个函数
-  assert(pFunc);
-  pFunc->type = any_cast<Type>(visit(ctx->funcType()));
-  pFunc->name = ctx->IDENT()->getText();  //函数名
-  visit(ctx->funcType());
-  module->functions.push_back(pFunc);  //将函数加入到module中
-  // visit(ctx->funcFParams());
-  visit(ctx->block());
-  return nullptr;
+    }
+  
+  return func;
+
 }
 
 /**
@@ -230,7 +255,22 @@ std::any SysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
 }
 
 std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx) {
-  return visitChildren(ctx);
+  vector<Type*> paramTypes;
+  auto params = ctx->funcFParams()->funcFParam();
+  //遍历参数
+  for (auto param : params) {
+    bool isArray = not param->LBRACKET().empty();
+    //获取参数类型，和名称
+    auto base_type = any_cast_Type(visit(param->btype()));
+    auto paramName = param->IDENT()->getText();
+    
+    if (!isArray) {
+      paramTypes.push_back(base_type);
+      continue;
+    }
+    //处理数组参数:TODO
+  }
+  return paramTypes;
 }
 
 std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx) {
