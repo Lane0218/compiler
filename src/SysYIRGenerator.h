@@ -25,7 +25,18 @@ public:
 public:
   std::any visitModule(SysYParser::ModuleContext *ctx) override;
   std::any visitCompUnit(SysYParser::CompUnitContext *ctx) override;
+
+public://Decl
   std::any visitDecl(SysYParser::DeclContext *ctx) override;
+  std::any processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator);
+  std::any processVarDef(SysYParser::BTypeContext* btype, const std::string& name,
+    SysYParser::InitValContext* initVal, bool isConst);
+  std::any processConstDef(SysYParser::BTypeContext* btype, const std::string& name,
+    SysYParser::ConstInitValContext* initVal, bool isConst);
+  std::any visitGlobalDecl(SysYParser::DeclContext *ctx);
+  std::any visitLocalDecl(SysYParser::DeclContext *ctx);
+
+public://FuncDef
   std::any visitFuncDef(SysYParser::FuncDefContext *ctx) override;
   std::any visitFuncType(SysYParser::FuncTypeContext *ctx) override;
   std::any visitFuncFParams(SysYParser::FuncFParamsContext *ctx) override;
@@ -46,15 +57,6 @@ public:
   std::any visitEqExp(SysYParser::EqExpContext *ctx) override;
   std::any visitString(SysYParser::StringContext *ctx) override;
 
-public:
-  std::any processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator);
-  std::any processVarDef(SysYParser::BTypeContext* btype, const std::string& name,
-    SysYParser::InitValContext* initVal, bool isConst);
-  std::any processConstDef(SysYParser::BTypeContext* btype, const std::string& name,
-    SysYParser::ConstInitValContext* initVal, bool isConst);
-private:
-  std::any visitGlobalDecl(SysYParser::DeclContext *ctx);
-  std::any visitLocalDecl(SysYParser::DeclContext *ctx);
 };
 
 } // namespace sysy
