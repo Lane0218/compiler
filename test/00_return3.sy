@@ -1,0 +1,6 @@
+//test return3
+
+
+int main(){
+    return 3;
+} 

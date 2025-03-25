@@ -323,6 +323,7 @@ std::any SysYIRGenerator::visitStmt(SysYParser::StmtContext *ctx)
         ctx->accept(this);
     }
 }
+
 /**
  * @brief 访问 Exp 节点并生成相应的中间表示（IR）。
  *
@@ -333,11 +334,11 @@ std::any SysYIRGenerator::visitStmt(SysYParser::StmtContext *ctx)
  * @return std::any 返回 addExp 子节点的访问结果，类型为 std::any，可以包含任意类型的数据。
  * @author ljc
  */
-
 std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
 {
     return visit(ctx->addExp());
 }
+
 /**
  * @brief 访问并处理加法表达式（AddExp）的语法节点。
  *
