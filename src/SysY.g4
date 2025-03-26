@@ -105,7 +105,7 @@ varDecl: bType varDef (',' varDef)* ';';
 varDef: IDENT ('[' constExp ']')* ('=' initVal)?;
 initVal: exp | '{' (initVal (',' initVal)*)? '}';
 
-funcDef: funcType IDENT '(' funcFParams* ')' block;
+funcDef: funcType IDENT '(' funcFParams? ')' block;
 funcType: 'void' | 'int' | 'float';
 funcFParams: funcFParam (',' funcFParam)*;
 funcFParam: bType IDENT ('[' ']' ('[' exp ']')*)?;

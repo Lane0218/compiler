@@ -268,8 +268,7 @@ public:
     antlr4::tree::TerminalNode *LPAREN();
     antlr4::tree::TerminalNode *RPAREN();
     BlockContext *block();
-    std::vector<FuncFParamsContext *> funcFParams();
-    FuncFParamsContext* funcFParams(size_t i);
+    FuncFParamsContext *funcFParams();
 
 
     virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
