@@ -1,11 +1,5 @@
-#include "IR.h"
-#include "SymbolTable.h"
-#include <any>
-#include <memory>
+#include "SysYIRGenerator.h"
 using namespace std;
-#include "SysYParser.h"
-#include "SysYBaseVisitor.h"
-#include "SysYLexer.h"
 
 namespace sysy
 {
@@ -43,6 +37,7 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
   return nullptr;
 }
 
+
 // zyjTODO: DECL
 /**
  * @brief 访问声明语句节点
@@ -53,6 +48,7 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
  * - 如果是全局作用域,调用 visitGlobalDecl 处理全局声明
  * - 如果是局部作用域,调用 visitLocalDecl 处理局部声明
  */
+/*
 std::any SysYIRGenerator::visitDecl(SysYParser::DeclContext *ctx)
 {
     if (mTables.isGlobalScope()) //如果是全局作用域
@@ -64,7 +60,7 @@ std::any SysYIRGenerator::visitDecl(SysYParser::DeclContext *ctx)
         return visitLocalDecl(ctx);
     }
 }
-
+*/
 /**
  * @brief 处理变量初始化,支持标量和数组的初始化
  * @param ctx SysYParser的InitVal上下文指针
@@ -76,6 +72,7 @@ std::any SysYIRGenerator::visitDecl(SysYParser::DeclContext *ctx)
  * - 对于标量变量,直接返回表达式的值
  * - 对于数组变量,递归处理每个元素的初始化,并创建数组初始化器
  */
+/*
 std::any SysYIRGenerator::processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator)
 {
     auto acceptFunc = [generator](SysYParser::ExpContext *expCtx) { return expCtx->accept(generator); };
@@ -90,7 +87,7 @@ std::any SysYIRGenerator::processVarInit(SysYParser::InitValContext *ctx, Type *
         for (auto initVal : ctx->initVal()) {
           elements.push_back(any_cast<Value*>(processVarInit(initVal, type, generator))); // 递归调用
         }
-        return module->createArrayInitializer(elements);*/
+        return module->createArrayInitializer(elements);
         return ctx->ASSIGN() ? any_cast<Value *>(dims[0]) : nullptr;
     }
 }
@@ -134,7 +131,7 @@ std::any SysYIRGenerator::processConstDef(
     GlobalValue *globalVar = module->createGlobalValue(name, baseType, init, isConst);
 
     // 插入符号表
-    symbolTable.insert(name, globalVar);
+    mTables.insert(name, globalVar);
     return globalVar;
 }
 
@@ -173,6 +170,7 @@ std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx)
 {
     return visitChildren(ctx);
 }
+*/
 
 // zlyTODO:FUNCDEF
 /**
@@ -190,17 +188,17 @@ std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx)
 std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
 {
   //收集函数信息（名称、参数类型）
-  const auto funcName = ctx->ID()->getText();
+  const auto funcName = ctx->IDENT()->getText();
   //处理函数签名
   Function* func= module->getFunction(funcName);
   if (!func ){
     //收集参数类型信息
     vector<Type*> paramTypes;
     if(ctx->funcFParams()){
-      paramTypes = visit(ctx->funcFParams());
+      paramTypes = any_cast<vector<Type*>>(visitFuncFParams(ctx->funcFParams()));
     }
     //收集返回类型信息
-    const auto retType = any_cast<Type*>(visit(ctx->funcType()));
+    const auto retType = any_cast<Type*>(visitFuncType(ctx->funcType()));
     //创建函数类型
     const auto FunctionType = Type::getFunctionType(retType, paramTypes);
     //创建新函数
@@ -209,20 +207,28 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
     //符号表
     SymbolTable::LocalScope scope(mTables);
     //把函数的参数插入到局部符号表中
-    for(size_t i = 0; i < paramTypes.size(); ++i){
-      mTables.insert(ctx->funcFParams()->funcFParam()[i]->IDENT()->getText(), paramTypes[i]);
+     if(ctx->funcFParams()) {
+            auto params = ctx->funcFParams()->funcFParam();
+            // 创建入口基本块
+            auto entryBlock = func->addBasicBlock("entry");
+            
+            for(size_t i = 0; i < paramTypes.size(); ++i) {
+                auto paramType = paramTypes[i];
+                auto paramName = params[i]->IDENT()->getText();
+                // 创建 Argument 类型的 Value，提供所有必需的参数
+                auto paramValue = new Argument(paramType, entryBlock, i, paramName);
+                // 将参数值插入符号表
+                mTables.insert(paramName, paramValue);
+            }
+        }
+        
+        if(ctx->block()) {
+            visitBlock(ctx->block());
+            func->addBasicBlock("exit");
+        }
     }
-    if(not ctx->blockStmt())
-      return func;
-    //访问函数体
-    visitBlock(ctx->blockStmt());
-    //设置函数出口块
-    func->addBasicBlock("exit");
-
-    }
-  
-  return func;
-
+    
+    return func;
 }
 
 /**
@@ -242,7 +248,7 @@ std::any SysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
     }
     else if (ctx->INT())
     {
-        return Type::getIntType;
+        return Type::getIntType();
     }
     else if (ctx->FLOAT())
     {
@@ -250,16 +256,17 @@ std::any SysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
     }
     std::cerr << "invalid function type: " << ctx->getText() << std::endl;
     assert(false && "invalid return type");
+    return Type::getVoidType();  // 返回一个有效的类型而不是 nullptr
 }
 
 std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx) {
   vector<Type*> paramTypes;
-  auto params = ctx->funcFParams()->funcFParam();
+  auto params = ctx->funcFParam();
   //遍历参数
   for (auto param : params) {
-    bool isArray = not param->LBRACKET().empty();
+    bool isArray = not param->LBRACK().empty();
     //获取参数类型，和名称
-    auto base_type = any_cast_Type(visit(param->btype()));
+    auto base_type = any_cast<Type*>(visit(param->bType()));
     auto paramName = param->IDENT()->getText();
     
     if (!isArray) {
@@ -267,6 +274,8 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx) 
       continue;
     }
     //处理数组参数:TODO
+    //Type* arrayType = Type::getArrayType(base_type);
+    //paramTypes.push_back(arrayType);
   }
   return paramTypes;
 }
@@ -322,6 +331,7 @@ std::any SysYIRGenerator::visitStmt(SysYParser::StmtContext *ctx)
         // 接受分号
         ctx->accept(this);
     }
+    return nullptr;
 }
 
 /**
