@@ -59,7 +59,7 @@ public:
     return createUnaryInst(Instruction::kFNeg, Type::getFloatType(), operand,
                            name);
   }
-  UnaryInst *createIToFInst(Value *operand, const std::string &name = "") {
+  UnaryInst *createItoFInst(Value *operand, const std::string &name = "") {
     return createUnaryInst(Instruction::kIToF, Type::getFloatType(), operand,
                            name);
   }

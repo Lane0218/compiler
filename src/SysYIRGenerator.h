@@ -1,5 +1,5 @@
 #pragma once
-
+#include "Error.h"
 #include "IR.h"
 #include "IRBuilder.h"
 #include "SymbolTable.h"
@@ -43,7 +43,7 @@ public://FuncDef
   std::any visitFuncRParams(SysYParser::FuncRParamsContext *ctx) override;
   std::any visitBlock(SysYParser::BlockContext *ctx) override;
   std::any visitBlockItem(SysYParser::BlockItemContext *ctx) override;
-  std::any visitStmt(SysYParser::StmtContext *ctx) override;
+  std::any visitReturnStmt(SysYParser::ReturnStmtContext *ctx) override;
   std::any visitExp(SysYParser::ExpContext *ctx) override;
   std::any visitAddExp(SysYParser::AddExpContext *ctx) override;
   std::any visitMulExp(SysYParser::MulExpContext *ctx) override;

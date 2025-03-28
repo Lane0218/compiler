@@ -53,11 +53,29 @@ public:
 
     virtual std::any visitStmt(SysYParser::StmtContext *context) = 0;
 
+    virtual std::any visitAssignStmt(SysYParser::AssignStmtContext *context) = 0;
+
+    virtual std::any visitExpStmt(SysYParser::ExpStmtContext *context) = 0;
+
+    virtual std::any visitBlockStmt(SysYParser::BlockStmtContext *context) = 0;
+
+    virtual std::any visitIfStmt(SysYParser::IfStmtContext *context) = 0;
+
+    virtual std::any visitWhileStmt(SysYParser::WhileStmtContext *context) = 0;
+
+    virtual std::any visitBreakStmt(SysYParser::BreakStmtContext *context) = 0;
+
+    virtual std::any visitContinueStmt(SysYParser::ContinueStmtContext *context) = 0;
+
+    virtual std::any visitReturnStmt(SysYParser::ReturnStmtContext *context) = 0;
+
     virtual std::any visitExp(SysYParser::ExpContext *context) = 0;
 
     virtual std::any visitCond(SysYParser::CondContext *context) = 0;
 
     virtual std::any visitLVal(SysYParser::LValContext *context) = 0;
+
+    virtual std::any visitLParen(SysYParser::LParenContext *context) = 0;
 
     virtual std::any visitPrimaryExp(SysYParser::PrimaryExpContext *context) = 0;
 

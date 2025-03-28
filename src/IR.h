@@ -845,8 +845,11 @@ protected:
   int variableID;
   int blockID;
   block_list blocks;
+  Value* retValPtr=nullptr;
 
 public:
+void setRetValPtr(Value *ptr) { retValPtr = ptr; }
+Value *getRetValPtr() const { return retValPtr; }
   Type *getReturnType() const {
     return getType()->as<FunctionType>()->getReturnType();
   }
