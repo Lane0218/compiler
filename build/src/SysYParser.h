@@ -26,10 +26,13 @@ public:
     RuleConstDef = 5, RuleConstInitVal = 6, RuleVarDecl = 7, RuleVarDef = 8, 
     RuleInitVal = 9, RuleFuncDef = 10, RuleFuncType = 11, RuleFuncFParams = 12, 
     RuleFuncFParam = 13, RuleBlock = 14, RuleBlockItem = 15, RuleStmt = 16, 
-    RuleExp = 17, RuleCond = 18, RuleLVal = 19, RulePrimaryExp = 20, RuleNumber = 21, 
-    RuleUnaryExp = 22, RuleUnaryOp = 23, RuleFuncRParams = 24, RuleFuncRParam = 25, 
-    RuleMulExp = 26, RuleAddExp = 27, RuleRelExp = 28, RuleEqExp = 29, RuleLAndExp = 30, 
-    RuleLOrExp = 31, RuleConstExp = 32, RuleString = 33
+    RuleAssignStmt = 17, RuleExpStmt = 18, RuleBlockStmt = 19, RuleIfStmt = 20, 
+    RuleWhileStmt = 21, RuleBreakStmt = 22, RuleContinueStmt = 23, RuleReturnStmt = 24, 
+    RuleExp = 25, RuleCond = 26, RuleLVal = 27, RuleLParen = 28, RulePrimaryExp = 29, 
+    RuleNumber = 30, RuleUnaryExp = 31, RuleUnaryOp = 32, RuleFuncRParams = 33, 
+    RuleFuncRParam = 34, RuleMulExp = 35, RuleAddExp = 36, RuleRelExp = 37, 
+    RuleEqExp = 38, RuleLAndExp = 39, RuleLOrExp = 40, RuleConstExp = 41, 
+    RuleString = 42
   };
 
   explicit SysYParser(antlr4::TokenStream *input);
@@ -66,9 +69,18 @@ public:
   class BlockContext;
   class BlockItemContext;
   class StmtContext;
+  class AssignStmtContext;
+  class ExpStmtContext;
+  class BlockStmtContext;
+  class IfStmtContext;
+  class WhileStmtContext;
+  class BreakStmtContext;
+  class ContinueStmtContext;
+  class ReturnStmtContext;
   class ExpContext;
   class CondContext;
   class LValContext;
+  class LParenContext;
   class PrimaryExpContext;
   class NumberContext;
   class UnaryExpContext;
@@ -362,22 +374,14 @@ public:
   public:
     StmtContext(antlr4::ParserRuleContext *parent, size_t invokingState);
     virtual size_t getRuleIndex() const override;
-    LValContext *lVal();
-    antlr4::tree::TerminalNode *ASSIGN();
-    ExpContext *exp();
-    antlr4::tree::TerminalNode *SEMI();
-    BlockContext *block();
-    antlr4::tree::TerminalNode *IF();
-    antlr4::tree::TerminalNode *LPAREN();
-    CondContext *cond();
-    antlr4::tree::TerminalNode *RPAREN();
-    std::vector<StmtContext *> stmt();
-    StmtContext* stmt(size_t i);
-    antlr4::tree::TerminalNode *ELSE();
-    antlr4::tree::TerminalNode *WHILE();
-    antlr4::tree::TerminalNode *BREAK();
-    antlr4::tree::TerminalNode *CONTINUE();
-    antlr4::tree::TerminalNode *RETURN();
+    AssignStmtContext *assignStmt();
+    ExpStmtContext *expStmt();
+    BlockStmtContext *blockStmt();
+    IfStmtContext *ifStmt();
+    WhileStmtContext *whileStmt();
+    BreakStmtContext *breakStmt();
+    ContinueStmtContext *continueStmt();
+    ReturnStmtContext *returnStmt();
 
 
     virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
@@ -385,6 +389,128 @@ public:
   };
 
   StmtContext* stmt();
+
+  class  AssignStmtContext : public antlr4::ParserRuleContext {
+  public:
+    AssignStmtContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    LValContext *lVal();
+    antlr4::tree::TerminalNode *ASSIGN();
+    ExpContext *exp();
+    antlr4::tree::TerminalNode *SEMI();
+
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  AssignStmtContext* assignStmt();
+
+  class  ExpStmtContext : public antlr4::ParserRuleContext {
+  public:
+    ExpStmtContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    antlr4::tree::TerminalNode *SEMI();
+    ExpContext *exp();
+
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  ExpStmtContext* expStmt();
+
+  class  BlockStmtContext : public antlr4::ParserRuleContext {
+  public:
+    BlockStmtContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    BlockContext *block();
+
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  BlockStmtContext* blockStmt();
+
+  class  IfStmtContext : public antlr4::ParserRuleContext {
+  public:
+    IfStmtContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    antlr4::tree::TerminalNode *IF();
+    antlr4::tree::TerminalNode *LPAREN();
+    CondContext *cond();
+    antlr4::tree::TerminalNode *RPAREN();
+    std::vector<StmtContext *> stmt();
+    StmtContext* stmt(size_t i);
+    antlr4::tree::TerminalNode *ELSE();
+
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  IfStmtContext* ifStmt();
+
+  class  WhileStmtContext : public antlr4::ParserRuleContext {
+  public:
+    WhileStmtContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    antlr4::tree::TerminalNode *WHILE();
+    antlr4::tree::TerminalNode *LPAREN();
+    CondContext *cond();
+    antlr4::tree::TerminalNode *RPAREN();
+    StmtContext *stmt();
+
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  WhileStmtContext* whileStmt();
+
+  class  BreakStmtContext : public antlr4::ParserRuleContext {
+  public:
+    BreakStmtContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    antlr4::tree::TerminalNode *BREAK();
+    antlr4::tree::TerminalNode *SEMI();
+
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  BreakStmtContext* breakStmt();
+
+  class  ContinueStmtContext : public antlr4::ParserRuleContext {
+  public:
+    ContinueStmtContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    antlr4::tree::TerminalNode *CONTINUE();
+    antlr4::tree::TerminalNode *SEMI();
+
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  ContinueStmtContext* continueStmt();
+
+  class  ReturnStmtContext : public antlr4::ParserRuleContext {
+  public:
+    ReturnStmtContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    antlr4::tree::TerminalNode *RETURN();
+    antlr4::tree::TerminalNode *SEMI();
+    ExpContext *exp();
+
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  ReturnStmtContext* returnStmt();
 
   class  ExpContext : public antlr4::ParserRuleContext {
   public:
@@ -431,13 +557,26 @@ public:
 
   LValContext* lVal();
 
-  class  PrimaryExpContext : public antlr4::ParserRuleContext {
+  class  LParenContext : public antlr4::ParserRuleContext {
   public:
-    PrimaryExpContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    LParenContext(antlr4::ParserRuleContext *parent, size_t invokingState);
     virtual size_t getRuleIndex() const override;
     antlr4::tree::TerminalNode *LPAREN();
     ExpContext *exp();
     antlr4::tree::TerminalNode *RPAREN();
+
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  LParenContext* lParen();
+
+  class  PrimaryExpContext : public antlr4::ParserRuleContext {
+  public:
+    PrimaryExpContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    LParenContext *lParen();
     LValContext *lVal();
     NumberContext *number();
 

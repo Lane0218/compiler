@@ -187,11 +187,14 @@ std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx)
  */
 std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
 {
+    assert(module && "Error: module is not initialized.");
+
     //收集函数信息（名称、参数类型）
     const auto funcName = ctx->IDENT()->getText();
     //函数签名
     Function* func= module->getFunction(funcName);
     vector<Type*> paramTypes;
+
     if (!func ){
         if(ctx->funcFParams()){
             paramTypes = any_cast<vector<Type*>>(visitFuncFParams(ctx->funcFParams()));
@@ -203,11 +206,10 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
     //mTables.insert(funcName, func);
     if (not ctx->block())
         return func;
-
     SymbolTable::LocalScope scope(mTables);
 
     auto entryBlock = func->getEntryBlock();
-    builder.setPosition(entryBlock, entryBlock->end());
+    builder.setPosition(entryBlock, entryBlock->begin());
     //创建返回值的内存
     Value* retValuePtr = nullptr;
     auto retType = func->getReturnType();
@@ -219,7 +221,7 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
         }
         retValuePtr = builder.createAllocaInst(retType, dims, "retValuePtr");
     }
-    // 获取函数的 entry 块
+    func->setRetValPtr(retValuePtr);
 
     //把函数的参数插入到局部符号表中
     if(ctx->funcFParams()) {
@@ -244,19 +246,16 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
     }
     //创建next block
     auto nextBlock =func->addBasicBlock("next");
-    builder.setPosition(nextBlock, nextBlock->end());
-
+    builder.createUncondBrInst(nextBlock,{});
+    builder.setPosition(nextBlock, nextBlock->begin());
+    
     visitBlock(ctx->block());
 
     auto exitBlock = func->addBasicBlock("exit");
-    builder.setPosition(exitBlock, exitBlock->end());
-    if(not retType->isVoid()) {
-        builder.createStoreInst(builder.createLoadInst(retValuePtr), retValuePtr);
-    }
-    else{
-        builder.createReturnInst(nullptr);
-    }
- 
+
+    //builder.createUncondBrInst(exitBlock,{});
+    builder.setPosition(exitBlock, exitBlock->begin());
+    printf("1\n");
     return func;
 }
 
@@ -328,14 +327,15 @@ std::any SysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx)
 {
     for (auto blockItem : ctx->blockItem())
     {
-        visit(blockItem);
+        visitBlockItem(blockItem);
     }
     return nullptr;
 }
 
 std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx)
 {
-    return visitChildren(ctx);
+
+    return visitStmt(ctx->stmt());
 }
 /**
  * @brief 访问并处理SysY语言中的语句节点。
@@ -346,22 +346,75 @@ std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx)
  * @return 返回一个std::any类型的值，用于存储访问结果。
  * @author ljc
  */
-std::any SysYIRGenerator::visitStmt(SysYParser::StmtContext *ctx)
+
+std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
 {
-    // 检查当前语句是否为返回语句
-    if (ctx->RETURN())
-    {
-        // 检查返回语句是否包含表达式和分号
-        if (ctx->SEMI() && ctx->exp())
-        {
-            // 访问并处理返回语句中的表达式
-            visit(ctx->exp());
-        }
-        // 接受分号
-        ctx->accept(this);
+    // 获取当前基本块和父函数
+    auto *currBlock = builder.getBasicBlock();
+    auto *func = currBlock->getParent();
+    if (!func) {
+        cerr << "Error: Return statement outside a function." << endl;
+        exit(EXIT_FAILURE); // 终止执行避免崩溃
     }
+
+    // 检查返回值与函数类型是否匹配
+    bool hasExp = (ctx->exp() != nullptr);
+    if (func->getReturnType()->isVoid()) {
+        if (hasExp) {
+            cerr << "Error: Void function cannot return a value." << endl;
+            exit(EXIT_FAILURE);
+        }
+        // 生成无返回值返回指令
+        return builder.createReturnInst(nullptr);
+    } else {
+        if (!hasExp) {
+            cerr << "Error: Non-void function must return a value." << endl;
+            exit(EXIT_FAILURE);
+        }
+    }
+
+    // 处理返回值表达式
+    std::any result = visitExp(ctx->exp());
+
+    if (!result.has_value()) {
+        fprintf(stderr, "Error: visitExp returned an empty value.\n");
+        return nullptr;
+    }
+
+    Value *exp = nullptr;
+    try {
+        exp = std::any_cast<Value*>(result);
+    } catch (const std::bad_any_cast& e) {
+        fprintf(stderr, "Error: %s\n", e.what());
+        return nullptr;
+    }
+ 
+    auto *retType = func->getReturnType();
+
+    // 类型转换处理
+    if (exp->getType()->isFloat() && retType->isInt()) {
+        if (auto *cst = dyncast<ConstantValue>(exp)) {
+            exp = ConstantValue::get(static_cast<int>(cst->getFloat()));
+        } else {
+            exp = builder.createFtoIInst(exp);
+        }
+    } else if (exp->getType()->isInt() && retType->isFloat()) {
+        if (auto *cst = dyncast<ConstantValue>(exp)) {
+            exp = ConstantValue::get(static_cast<float>(cst->getInt()));
+        } else {
+            exp = builder.createItoFInst(exp);
+        }
+    }
+
+    // 将结果存储到返回值指针
+    builder.createStoreInst(exp, func->getRetValPtr());
+
+    // 加载并生成返回指令
+    builder.createReturnInst(exp);
+
     return nullptr;
 }
+
 
 /**
  * @brief 访问 Exp 节点并生成相应的中间表示（IR）。
@@ -375,7 +428,7 @@ std::any SysYIRGenerator::visitStmt(SysYParser::StmtContext *ctx)
  */
 std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
 {
-    return visit(ctx->addExp());
+    return visitAddExp(ctx->addExp());  // 直接返回 addExp 的结果
 }
 
 /**
@@ -390,7 +443,7 @@ std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
  */
 std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 {
-    return visit(ctx->mulExp());
+    return visitMulExp(ctx->mulExp());  // 直接返回 mulExp 的结果
 }
 
 /**
@@ -405,7 +458,7 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
  */
 std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
 {
-    return visit(ctx->unaryExp());
+    return visitUnaryExp(ctx->unaryExp());  // 直接返回 unaryExp 的结果
 }
 
 /**
@@ -420,7 +473,7 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
  */
 std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
 {
-    return visit(ctx->primaryExp());
+    return visitPrimaryExp(ctx->primaryExp());  // 直接返回 primaryExp 的结果
 }
 
 std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
@@ -431,10 +484,39 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
 {
     return visitChildren(ctx);
 }
-std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx)
-{
-    return visitChildren(ctx);
+std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx) {
+    std::any result = nullptr;
+    if (ctx->number()) {
+        // 处理数值常量
+        std::string numStr = ctx->number()->getText();
+        if (numStr.find('.') != std::string::npos || 
+            numStr.find('e') != std::string::npos ||
+            numStr.find('E') != std::string::npos) {
+            float val = std::stof(numStr);
+            result= static_cast<Value*>(ConstantValue::get(val));
+            return result;
+        } else {
+            int val = std::stoi(numStr);
+            result= static_cast<Value*>(ConstantValue::get(val));
+            return result;
+        }
+    } else if (ctx->lParen()) { 
+        // 处理括号表达式 (exp)
+        return visitExp(ctx->lParen()->exp());  // 递归处理内部表达式
+    } else if (ctx->lVal()) { 
+        // 处理变量访问
+        std::string varName = ctx->lVal()->getText();
+        Value *var = mTables.lookup(varName);
+        if (!var) {
+            throw SemanticError("Undefined variable: " + varName);
+        }
+        return var;
+    }
+    
+    // 若所有分支未覆盖，抛出错误
+    throw SemanticError("Invalid primary expression syntax");
 }
+
 std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)
 {
     return visitChildren(ctx);
