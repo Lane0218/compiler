@@ -187,47 +187,76 @@ std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx)
  */
 std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
 {
-  //收集函数信息（名称、参数类型）
-  const auto funcName = ctx->IDENT()->getText();
-  //处理函数签名
-  Function* func= module->getFunction(funcName);
-  if (!func ){
-    //收集参数类型信息
+    //收集函数信息（名称、参数类型）
+    const auto funcName = ctx->IDENT()->getText();
+    //函数签名
+    Function* func= module->getFunction(funcName);
     vector<Type*> paramTypes;
-    if(ctx->funcFParams()){
-      paramTypes = any_cast<vector<Type*>>(visitFuncFParams(ctx->funcFParams()));
+    if (!func ){
+        if(ctx->funcFParams()){
+            paramTypes = any_cast<vector<Type*>>(visitFuncFParams(ctx->funcFParams()));
+        }
+        const auto retType = any_cast<Type*>(visitFuncType(ctx->funcType()));
+        const auto FunctionType = Type::getFunctionType(retType, paramTypes);
+        func = module->createFunction(funcName, FunctionType);
     }
-    //收集返回类型信息
-    const auto retType = any_cast<Type*>(visitFuncType(ctx->funcType()));
-    //创建函数类型
-    const auto FunctionType = Type::getFunctionType(retType, paramTypes);
-    //创建新函数
-    func = module->createFunction(funcName, FunctionType);
-    mTables.insert(funcName, func);
-    //符号表
+    //mTables.insert(funcName, func);
+    if (not ctx->block())
+        return func;
+
     SymbolTable::LocalScope scope(mTables);
-    //把函数的参数插入到局部符号表中
-     if(ctx->funcFParams()) {
-            auto params = ctx->funcFParams()->funcFParam();
-            // 创建入口基本块
-            auto entryBlock = func->addBasicBlock("entry");
-            
-            for(size_t i = 0; i < paramTypes.size(); ++i) {
-                auto paramType = paramTypes[i];
-                auto paramName = params[i]->IDENT()->getText();
-                // 创建 Argument 类型的 Value，提供所有必需的参数
-                auto paramValue = new Argument(paramType, entryBlock, i, paramName);
-                // 将参数值插入符号表
-                mTables.insert(paramName, paramValue);
-            }
+
+    auto entryBlock = func->getEntryBlock();
+    builder.setPosition(entryBlock, entryBlock->end());
+    //创建返回值的内存
+    Value* retValuePtr = nullptr;
+    auto retType = func->getReturnType();
+    
+    if(not retType->isVoid()) {
+        std::vector<Value*> dims;
+        if (retType->isPointer()) {
+            //dims.push_back(ConstantInteger::get(retType->getArraySize())); 
         }
-        
-        if(ctx->block()) {
-            visitBlock(ctx->block());
-            func->addBasicBlock("exit");
+        retValuePtr = builder.createAllocaInst(retType, dims, "retValuePtr");
+    }
+    // 获取函数的 entry 块
+
+    //把函数的参数插入到局部符号表中
+    if(ctx->funcFParams()) {
+        auto params = ctx->funcFParams()->funcFParam();
+        //auto paramTypes = func->getParamTypes();
+        for(size_t i = 0; i < paramTypes.size(); ++i) {
+            auto paramType = paramTypes[i];
+            auto paramName = params[i]->IDENT()->getText();
+            // 创建 Argument 类型的 Value，提供所有必需的参数
+            auto paramValue = new Argument(paramType, func->getEntryBlock(), i, paramName);
+            //在栈上分配空间存参数
+            std::vector<Value*> dims;
+            if (retType->isPointer()) {
+                //dims.push_back(ConstantInteger::get(retType->getArraySize())); 
+            }
+            auto paramAlloca = builder.createAllocaInst(paramType, dims, paramName + ".addr");
+            // 存储参数到分配的空间
+            builder.createStoreInst(paramValue, paramAlloca);
+            // 将参数值插入符号表
+            mTables.insert(paramName, paramValue);
         }
     }
-    
+    //创建next block
+    auto nextBlock =func->addBasicBlock("next");
+    builder.setPosition(nextBlock, nextBlock->end());
+
+    visitBlock(ctx->block());
+
+    auto exitBlock = func->addBasicBlock("exit");
+    builder.setPosition(exitBlock, exitBlock->end());
+    if(not retType->isVoid()) {
+        builder.createStoreInst(builder.createLoadInst(retValuePtr), retValuePtr);
+    }
+    else{
+        builder.createReturnInst(nullptr);
+    }
+ 
     return func;
 }
 
