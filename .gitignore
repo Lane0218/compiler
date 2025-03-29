@@ -38,7 +38,6 @@ doxygen
 !/testdata/functional/*.out
 !/testdata/performance/*.out
 
-!/.vscode/*
 
 **/build/
 !**/build/antlr/

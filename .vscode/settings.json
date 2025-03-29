@@ -1,5 +1,6 @@
 {
     "files.associations": {
+        "*.m": "matlab",
         "any": "cpp",
         "array": "cpp",
         "atomic": "cpp",
@@ -65,6 +66,12 @@
         "streambuf": "cpp",
         "thread": "cpp",
         "typeinfo": "cpp",
-        "variant": "cpp"
+        "variant": "cpp",
+        "complex": "cpp",
+        "regex": "cpp",
+        "span": "cpp",
+        "cinttypes": "cpp",
+        "typeindex": "cpp",
+        "valarray": "cpp"
     }
 }

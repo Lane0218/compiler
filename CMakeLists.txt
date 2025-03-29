@@ -11,15 +11,29 @@ project(sysy
   LANGUAGES CXX
 )
 
+# 强制设置为 Debug 模式（覆盖所有可能的默认值）
+set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "Build type (Debug/Release)" FORCE)
+set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release")
+
+# Debug 模式下的编译选项
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    message(STATUS "Building in DEBUG mode (optimization disabled)")
+    add_compile_options(-O0 -g3 -fno-inline)  # -g3 生成最大调试信息
+else()
+    message(WARNING "Non-Debug build may break debugging support!")
+endif()
+
 set(CMAKE_CXX_STANDARD 17 CACHE STRING "C++ standard to conform to")
 set(CMAKE_CXX_STANDARD_REQUIRED YES)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-if(NOT CMAKE_BUILD_TYPE)
-  message(STATUS "Build type not set, falling back to Debug mode.")
-  set(CMAKE_BUILD_TYPE "Release" CACHE STRING
-      "Choose the type of build, options are: Debug Release." FORCE)
-endif(NOT CMAKE_BUILD_TYPE)
+# if(NOT CMAKE_BUILD_TYPE)
+#   message(STATUS "Build type not set, falling back to Debug mode.")
+# #   set(CMAKE_BUILD_TYPE "Release" CACHE STRING
+# #       "Choose the type of build, options are: Debug Release." FORCE)
+#     set(CMAKE_BUILD_TYPE "Debug" CACHE STRING  # 显式设置为 Debug
+#         "Choose the type of build, options are: Debug Release." FORCE)
+# endif(NOT CMAKE_BUILD_TYPE)
 
 # Set output directories
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
