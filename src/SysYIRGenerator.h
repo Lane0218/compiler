@@ -1,5 +1,5 @@
 #pragma once
-
+/*
 #include "IR.h"
 #include "IRBuilder.h"
 #include "SymbolTable.h"
@@ -8,6 +8,18 @@
 #include "SysYParser.h"
 #include <memory>
 #include <any>
+*/
+//#pragma once
+
+#include "IR.h"
+#include "IRBuilder.h"
+#include "SymbolTable.h"
+#include "../build/src/SysYVisitor.h"
+#include "../build/src/SysYBaseVisitor.h"
+#include "../build/src/SysYParser.h"
+#include <memory>
+#include <any>
+#pragma once
 
 namespace sysy {
 
@@ -16,6 +28,11 @@ private:
   std::unique_ptr<Module> module;
   IRBuilder builder;
   SymbolTable mTables;
+
+  // 创建局部数组
+  Value* createLocalArray(Type* type, const std::vector<Value*>& elements);
+  
+
 public:
   SysYIRGenerator() = default;
 
@@ -27,13 +44,18 @@ public:
   std::any visitCompUnit(SysYParser::CompUnitContext *ctx) override;
 
 public://Decl
-  //std::any visitDecl(SysYParser::DeclContext *ctx) override;
-  //std::any processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator);
-  //std::any processVarDef(SysYParser::BTypeContext* btype, const std::string& name,
-  //  SysYParser::InitValContext* initVal, bool isConst);
-  //std::any processConstDef(SysYParser::BTypeContext* btype, const std::string& name,
-  //  SysYParser::ConstInitValContext* initVal, bool isConst);
-  //std::any visitGlobalDecl(SysYParser::DeclContext *ctx);
+  std::any visitDecl(SysYParser::DeclContext *ctx) override;
+  std::any processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator);
+  std::any processVarDef(SysYParser::BTypeContext* btype, const std::string& name,
+  SysYParser::InitValContext* initVal, bool isConst);
+  std::any processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator);
+  std::any processConstDef(SysYParser::BTypeContext* btype, const std::string& name,
+  SysYParser::ConstInitValContext* initVal, bool isConst);
+  std::any processArrayDef(SysYParser::BTypeContext* btype, const std::string& name,
+  SysYParser::InitValContext* initVal, bool isConst, const std::vector<Value*>& dims);
+  std::any processConstArrayDef(SysYParser::BTypeContext* btype, const std::string& name,
+  SysYParser::ConstInitValContext* initVal, bool isConst, const std::vector<Value*>& dims);
+  std::any visitGlobalDecl(SysYParser::DeclContext *ctx);
   //std::any visitLocalDecl(SysYParser::DeclContext *ctx);
 
 public://FuncDef

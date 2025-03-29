@@ -1,4 +1,4 @@
-# Install script for directory: /home/lianyi/compiler-2025-spring/haha/sysy/src
+# Install script for directory: /home/jing/compiler/sysy-dev/src
 
 # Set the install prefix
 if(NOT DEFINED CMAKE_INSTALL_PREFIX)
