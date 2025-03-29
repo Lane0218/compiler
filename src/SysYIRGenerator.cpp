@@ -207,7 +207,8 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
     if (not ctx->block())
         return func;
     SymbolTable::LocalScope scope(mTables);
-
+    //entry块在函数createFunction时已经创建了
+    auto exitBlock = func->addBasicBlock("exit");
     auto entryBlock = func->getEntryBlock();
     builder.setPosition(entryBlock, entryBlock->begin());
     //创建返回值的内存
@@ -245,17 +246,54 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
         }
     }
     //创建next block
-    auto nextBlock =func->addBasicBlock("next");
+    auto nextBlock=func->addBasicBlock("next");
     builder.createUncondBrInst(nextBlock,{});
     builder.setPosition(nextBlock, nextBlock->begin());
-    
+    printf("Current Block before visitBlock: %s\n", builder.getBasicBlock()->getName().c_str());
     visitBlock(ctx->block());
+    printf("Current Block after visitBlock: %s\n", builder.getBasicBlock()->getName().c_str());
 
-    auto exitBlock = func->addBasicBlock("exit");
+    //builder.setPosition(exitBlock, exitBlock->begin());
 
-    //builder.createUncondBrInst(exitBlock,{});
-    builder.setPosition(exitBlock, exitBlock->begin());
-    printf("1\n");
+    // 在 exit 块中处理返回
+    if(not retType->isVoid()) {
+        printf("ok");
+        auto retVal = builder.createLoadInst(retValuePtr);
+        printf("ok");
+        builder.createReturnInst(retVal);
+        printf("ok");
+        
+    } else {
+        builder.createReturnInst(nullptr);
+    }
+
+    printf("\nAll Basic Blocks in function %s:\n", funcName.c_str());
+    for (const auto& block : func->getBasicBlocks()) {
+        printf("Block: %s\n", block->getName().c_str());
+        printf("  Instructions:\n");
+        for (const auto& inst : block->getInstructions()) {
+            switch(inst->getKind()) {
+                case Instruction::kAdd: printf("    add\n"); break;
+                case Instruction::kSub: printf("    sub\n"); break;
+                case Instruction::kMul: printf("    mul\n"); break;
+                case Instruction::kDiv: printf("    div\n"); break;
+                case Instruction::kRem: printf("    rem\n"); break;
+                case Instruction::kFAdd: printf("    fadd\n"); break;
+                case Instruction::kFSub: printf("    fsub\n"); break;
+                case Instruction::kFMul: printf("    fmul\n"); break;
+                case Instruction::kFDiv: printf("    fdiv\n"); break;
+                case Instruction::kFRem: printf("    frem\n"); break;
+                case Instruction::kAlloca: printf("    alloca\n"); break;
+                case Instruction::kLoad: printf("    load\n"); break;
+                case Instruction::kStore: printf("    store\n"); break;
+                case Instruction::kBr: printf("    br\n"); break;
+                case Instruction::kCondBr: printf("    condbr\n"); break;
+                case Instruction::kReturn: printf("    ret\n"); break;
+                default: printf("    unknown\n"); break;
+            }
+        }
+        printf("\n");
+    }
     return func;
 }
 
@@ -325,11 +363,12 @@ std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
  */
 std::any SysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx)
 {
+    SymbolTable::LocalScope scope(mTables);
     for (auto blockItem : ctx->blockItem())
     {
         visitBlockItem(blockItem);
     }
-    return nullptr;
+    return builder.getBasicBlock();
 }
 
 std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx)
@@ -354,44 +393,33 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
     auto *func = currBlock->getParent();
     if (!func) {
         cerr << "Error: Return statement outside a function." << endl;
-        exit(EXIT_FAILURE); // 终止执行避免崩溃
+        exit(EXIT_FAILURE);
     }
 
     // 检查返回值与函数类型是否匹配
-    bool hasExp = (ctx->exp() != nullptr);
+    bool hasExp = ctx->exp() ? any_cast<Value *>(ctx->exp()->accept(this)) : nullptr;
     if (func->getReturnType()->isVoid()) {
         if (hasExp) {
             cerr << "Error: Void function cannot return a value." << endl;
             exit(EXIT_FAILURE);
         }
-        // 生成无返回值返回指令
-        return builder.createReturnInst(nullptr);
+        // 跳转到 exit 块
+        builder.createUncondBrInst(func->getExitBlock(),{});
+        return nullptr;
     } else {
         if (!hasExp) {
             cerr << "Error: Non-void function must return a value." << endl;
             exit(EXIT_FAILURE);
         }
     }
-
+    printf("1\n");
     // 处理返回值表达式
     std::any result = visitExp(ctx->exp());
-
-    if (!result.has_value()) {
-        fprintf(stderr, "Error: visitExp returned an empty value.\n");
-        return nullptr;
-    }
-
-    Value *exp = nullptr;
-    try {
-        exp = std::any_cast<Value*>(result);
-    } catch (const std::bad_any_cast& e) {
-        fprintf(stderr, "Error: %s\n", e.what());
-        return nullptr;
-    }
- 
+    Value *exp = std::any_cast<Value*>(result);
+    printf("1\n");
     auto *retType = func->getReturnType();
-
     // 类型转换处理
+    printf("1\n");
     if (exp->getType()->isFloat() && retType->isInt()) {
         if (auto *cst = dyncast<ConstantValue>(exp)) {
             exp = ConstantValue::get(static_cast<int>(cst->getFloat()));
@@ -405,13 +433,13 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
             exp = builder.createItoFInst(exp);
         }
     }
-
+    printf("beforestore\n");
     // 将结果存储到返回值指针
     builder.createStoreInst(exp, func->getRetValPtr());
-
-    // 加载并生成返回指令
-    builder.createReturnInst(exp);
-
+    printf("afterstore\n");
+    // 跳转到 exit 块
+    builder.createUncondBrInst(func->getExitBlock(),{});
+    printf("ok\n");
     return nullptr;
 }
 
@@ -480,10 +508,12 @@ std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
 {
     return visitChildren(ctx);
 }
+
 std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
 {
     return visitChildren(ctx);
 }
+
 std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx) {
     std::any result = nullptr;
     if (ctx->number()) {
@@ -521,6 +551,7 @@ std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)
 {
     return visitChildren(ctx);
 }
+
 std::any SysYIRGenerator::visitString(SysYParser::StringContext *ctx)
 {
     return visitChildren(ctx);
