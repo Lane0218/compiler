@@ -113,19 +113,29 @@ funcFParam: bType IDENT ('[' ']' ('[' exp ']')*)?;
 block: '{' blockItem* '}';
 blockItem: decl | stmt;
 stmt:
-	lVal '=' exp ';'
-	| (exp)? ';'
-	| block
-	| 'if' '(' cond ')' stmt ('else' stmt)?
-	| 'while' '(' cond ')' stmt
-	| 'break' ';'
-	| 'continue' ';'
-	| 'return' (exp)? ';';
+	  assignStmt
+	| expStmt
+	| blockStmt
+	| ifStmt
+	| whileStmt
+	| breakStmt
+	| continueStmt
+	| returnStmt;
+ 
+assignStmt:lVal '=' exp ';';
+expStmt:(exp)? ';';
+blockStmt:block;
+ifStmt:'if' '(' cond ')' stmt ('else' stmt)?;
+whileStmt:'while' '(' cond ')' stmt;
+breakStmt:'break' ';';
+continueStmt:'continue' ';';
+returnStmt: 'return' (exp)? ';';
 
 exp: addExp;
 cond: lOrExp;
 lVal: IDENT ('[' exp ']')*;
-primaryExp: '(' exp ')' | lVal | number;
+lParen:'(' exp ')';
+primaryExp: lParen | lVal | number;
 number: ILITERAL | FLITERAL;
 //number: INTEGER | FLOATING;
 unaryExp:

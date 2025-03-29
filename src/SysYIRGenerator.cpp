@@ -425,47 +425,113 @@ std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
  */
 std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
 {
-  //收集函数信息（名称、参数类型）
-  const auto funcName = ctx->IDENT()->getText();
-  //处理函数签名
-  Function* func= module->getFunction(funcName);
-  if (!func ){
-    //收集参数类型信息
+    assert(module && "Error: module is not initialized.");
+
+    //收集函数信息（名称、参数类型）
+    const auto funcName = ctx->IDENT()->getText();
+    //函数签名
+    Function* func= module->getFunction(funcName);
     vector<Type*> paramTypes;
-    if(ctx->funcFParams()){
-      paramTypes = any_cast<vector<Type*>>(visitFuncFParams(ctx->funcFParams()));
+
+    if (!func ){
+        if(ctx->funcFParams()){
+            paramTypes = any_cast<vector<Type*>>(visitFuncFParams(ctx->funcFParams()));
+        }
+        const auto retType = any_cast<Type*>(visitFuncType(ctx->funcType()));
+        const auto FunctionType = Type::getFunctionType(retType, paramTypes);
+        func = module->createFunction(funcName, FunctionType);
     }
-    //收集返回类型信息
-    const auto retType = any_cast<Type*>(visitFuncType(ctx->funcType()));
-    //创建函数类型
-    const auto FunctionType = Type::getFunctionType(retType, paramTypes);
-    //创建新函数
-    func = module->createFunction(funcName, FunctionType);
-    mTables.insert(funcName, func);
-    //符号表
+    //mTables.insert(funcName, func);
+    if (not ctx->block())
+        return func;
     SymbolTable::LocalScope scope(mTables);
+    //entry块在函数createFunction时已经创建了
+    auto exitBlock = func->addBasicBlock("exit");
+    auto entryBlock = func->getEntryBlock();
+    builder.setPosition(entryBlock, entryBlock->begin());
+    //创建返回值的内存
+    Value* retValuePtr = nullptr;
+    auto retType = func->getReturnType();
+    
+    if(not retType->isVoid()) {
+        std::vector<Value*> dims;
+        if (retType->isPointer()) {
+            //dims.push_back(ConstantInteger::get(retType->getArraySize())); 
+        }
+        retValuePtr = builder.createAllocaInst(retType, dims, "retValuePtr");
+    }
+    func->setRetValPtr(retValuePtr);
+
     //把函数的参数插入到局部符号表中
-     if(ctx->funcFParams()) {
-            auto params = ctx->funcFParams()->funcFParam();
-            // 创建入口基本块
-            auto entryBlock = func->addBasicBlock("entry");
-            
-            for(size_t i = 0; i < paramTypes.size(); ++i) {
-                auto paramType = paramTypes[i];
-                auto paramName = params[i]->IDENT()->getText();
-                // 创建 Argument 类型的 Value，提供所有必需的参数
-                auto paramValue = new Argument(paramType, entryBlock, i, paramName);
-                // 将参数值插入符号表
-                mTables.insert(paramName, paramValue);
+    if(ctx->funcFParams()) {
+        auto params = ctx->funcFParams()->funcFParam();
+        //auto paramTypes = func->getParamTypes();
+        for(size_t i = 0; i < paramTypes.size(); ++i) {
+            auto paramType = paramTypes[i];
+            auto paramName = params[i]->IDENT()->getText();
+            // 创建 Argument 类型的 Value，提供所有必需的参数
+            auto paramValue = new Argument(paramType, func->getEntryBlock(), i, paramName);
+            //在栈上分配空间存参数
+            std::vector<Value*> dims;
+            if (retType->isPointer()) {
+                //dims.push_back(ConstantInteger::get(retType->getArraySize())); 
+            }
+            auto paramAlloca = builder.createAllocaInst(paramType, dims, paramName + ".addr");
+            // 存储参数到分配的空间
+            builder.createStoreInst(paramValue, paramAlloca);
+            // 将参数值插入符号表
+            mTables.insert(paramName, paramValue);
+        }
+    }
+    //创建next block
+    auto nextBlock=func->addBasicBlock("next");
+    builder.createUncondBrInst(nextBlock,{});
+    builder.setPosition(nextBlock, nextBlock->begin());
+    printf("Current Block before visitBlock: %s\n", builder.getBasicBlock()->getName().c_str());
+    visitBlock(ctx->block());
+    printf("Current Block after visitBlock: %s\n", builder.getBasicBlock()->getName().c_str());
+
+    //builder.setPosition(exitBlock, exitBlock->begin());
+
+    // 在 exit 块中处理返回
+    if(not retType->isVoid()) {
+        printf("ok");
+        auto retVal = builder.createLoadInst(retValuePtr);
+        printf("ok");
+        builder.createReturnInst(retVal);
+        printf("ok");
+        
+    } else {
+        builder.createReturnInst(nullptr);
+    }
+
+    printf("\nAll Basic Blocks in function %s:\n", funcName.c_str());
+    for (const auto& block : func->getBasicBlocks()) {
+        printf("Block: %s\n", block->getName().c_str());
+        printf("  Instructions:\n");
+        for (const auto& inst : block->getInstructions()) {
+            switch(inst->getKind()) {
+                case Instruction::kAdd: printf("    add\n"); break;
+                case Instruction::kSub: printf("    sub\n"); break;
+                case Instruction::kMul: printf("    mul\n"); break;
+                case Instruction::kDiv: printf("    div\n"); break;
+                case Instruction::kRem: printf("    rem\n"); break;
+                case Instruction::kFAdd: printf("    fadd\n"); break;
+                case Instruction::kFSub: printf("    fsub\n"); break;
+                case Instruction::kFMul: printf("    fmul\n"); break;
+                case Instruction::kFDiv: printf("    fdiv\n"); break;
+                case Instruction::kFRem: printf("    frem\n"); break;
+                case Instruction::kAlloca: printf("    alloca\n"); break;
+                case Instruction::kLoad: printf("    load\n"); break;
+                case Instruction::kStore: printf("    store\n"); break;
+                case Instruction::kBr: printf("    br\n"); break;
+                case Instruction::kCondBr: printf("    condbr\n"); break;
+                case Instruction::kReturn: printf("    ret\n"); break;
+                default: printf("    unknown\n"); break;
             }
         }
-        
-        if(ctx->block()) {
-            visitBlock(ctx->block());
-            func->addBasicBlock("exit");
-        }
+        printf("\n");
     }
-    
     return func;
 }
 
@@ -538,16 +604,18 @@ std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
 
 std::any SysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx)
 {
+    SymbolTable::LocalScope scope(mTables);
     for (auto blockItem : ctx->blockItem())
     {
-        visit(blockItem);
+        visitBlockItem(blockItem);
     }
-    return nullptr;
+    return builder.getBasicBlock();
 }
 
 std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx)
 {
-    return visitChildren(ctx);
+
+    return visitStmt(ctx->stmt());
 }
 /**
  * @brief 访问并处理SysY语言中的语句节点。
@@ -559,22 +627,67 @@ std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx)
  * @author ljc
  */
 
+<<<<<<< HEAD
 std::any SysYIRGenerator::visitStmt(SysYParser::StmtContext *ctx)
+=======
+std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
+>>>>>>> d8b165b6e7f33689d938a365a23945e2fe3702fd
 {
-    // 检查当前语句是否为返回语句
-    if (ctx->RETURN())
-    {
-        // 检查返回语句是否包含表达式和分号
-        if (ctx->SEMI() && ctx->exp())
-        {
-            // 访问并处理返回语句中的表达式
-            visit(ctx->exp());
-        }
-        // 接受分号
-        ctx->accept(this);
+    // 获取当前基本块和父函数
+    auto *currBlock = builder.getBasicBlock();
+    auto *func = currBlock->getParent();
+    if (!func) {
+        cerr << "Error: Return statement outside a function." << endl;
+        exit(EXIT_FAILURE);
     }
+
+    // 检查返回值与函数类型是否匹配
+    bool hasExp = ctx->exp() ? any_cast<Value *>(ctx->exp()->accept(this)) : nullptr;
+    if (func->getReturnType()->isVoid()) {
+        if (hasExp) {
+            cerr << "Error: Void function cannot return a value." << endl;
+            exit(EXIT_FAILURE);
+        }
+        // 跳转到 exit 块
+        builder.createUncondBrInst(func->getExitBlock(),{});
+        return nullptr;
+    } else {
+        if (!hasExp) {
+            cerr << "Error: Non-void function must return a value." << endl;
+            exit(EXIT_FAILURE);
+        }
+    }
+    printf("1\n");
+    // 处理返回值表达式
+    std::any result = visitExp(ctx->exp());
+    Value *exp = std::any_cast<Value*>(result);
+    printf("1\n");
+    auto *retType = func->getReturnType();
+    // 类型转换处理
+    printf("1\n");
+    if (exp->getType()->isFloat() && retType->isInt()) {
+        if (auto *cst = dyncast<ConstantValue>(exp)) {
+            exp = ConstantValue::get(static_cast<int>(cst->getFloat()));
+        } else {
+            exp = builder.createFtoIInst(exp);
+        }
+    } else if (exp->getType()->isInt() && retType->isFloat()) {
+        if (auto *cst = dyncast<ConstantValue>(exp)) {
+            exp = ConstantValue::get(static_cast<float>(cst->getInt()));
+        } else {
+            exp = builder.createItoFInst(exp);
+        }
+    }
+    printf("beforestore\n");
+    // 将结果存储到返回值指针
+    builder.createStoreInst(exp, func->getRetValPtr());
+    printf("afterstore\n");
+    // 跳转到 exit 块
+    builder.createUncondBrInst(func->getExitBlock(),{});
+    printf("ok\n");
     return nullptr;
 }
+
 
 /**
  * @brief 访问 Exp 节点并生成相应的中间表示（IR）。
@@ -589,7 +702,7 @@ std::any SysYIRGenerator::visitStmt(SysYParser::StmtContext *ctx)
 
 std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
 {
-    return visit(ctx->addExp());
+    return visitAddExp(ctx->addExp());  // 直接返回 addExp 的结果
 }
 
 /**
@@ -605,7 +718,7 @@ std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
 
 std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 {
-    return visit(ctx->mulExp());
+    return visitMulExp(ctx->mulExp());  // 直接返回 mulExp 的结果
 }
 
 /**
@@ -621,7 +734,7 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 
 std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
 {
-    return visit(ctx->unaryExp());
+    return visitUnaryExp(ctx->unaryExp());  // 直接返回 unaryExp 的结果
 }
 
 /**
@@ -632,7 +745,11 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
 
 std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
 {
+<<<<<<< HEAD
     return visitChildren(ctx);
+=======
+    return visitPrimaryExp(ctx->primaryExp());  // 直接返回 primaryExp 的结果
+>>>>>>> d8b165b6e7f33689d938a365a23945e2fe3702fd
 }
 
 /**
@@ -646,17 +763,21 @@ std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
     return visitChildren(ctx);
 }
 
+<<<<<<< HEAD
 /**
  * @brief 访问左值表达式节点
  * @param ctx 左值表达式的语法树节点
  * @return 返回访问结果
  */
 
+=======
+>>>>>>> d8b165b6e7f33689d938a365a23945e2fe3702fd
 std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
 {
     return visitChildren(ctx);
 }
 
+<<<<<<< HEAD
 /**
  * @brief 访问基本表达式节点
  * @param ctx 基本表达式的语法树节点
@@ -674,17 +795,55 @@ std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx)
  * @return 返回访问结果
  */
 
+=======
+std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx) {
+    std::any result = nullptr;
+    if (ctx->number()) {
+        // 处理数值常量
+        std::string numStr = ctx->number()->getText();
+        if (numStr.find('.') != std::string::npos || 
+            numStr.find('e') != std::string::npos ||
+            numStr.find('E') != std::string::npos) {
+            float val = std::stof(numStr);
+            result= static_cast<Value*>(ConstantValue::get(val));
+            return result;
+        } else {
+            int val = std::stoi(numStr);
+            result= static_cast<Value*>(ConstantValue::get(val));
+            return result;
+        }
+    } else if (ctx->lParen()) { 
+        // 处理括号表达式 (exp)
+        return visitExp(ctx->lParen()->exp());  // 递归处理内部表达式
+    } else if (ctx->lVal()) { 
+        // 处理变量访问
+        std::string varName = ctx->lVal()->getText();
+        Value *var = mTables.lookup(varName);
+        if (!var) {
+            throw SemanticError("Undefined variable: " + varName);
+        }
+        return var;
+    }
+    
+    // 若所有分支未覆盖，抛出错误
+    throw SemanticError("Invalid primary expression syntax");
+}
+
+>>>>>>> d8b165b6e7f33689d938a365a23945e2fe3702fd
 std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)
 {
     return visitChildren(ctx);
 }
 
+<<<<<<< HEAD
 /**
  * @brief 访问字符串节点
  * @param ctx 字符串的语法树节点
  * @return 返回访问结果
  */
 
+=======
+>>>>>>> d8b165b6e7f33689d938a365a23945e2fe3702fd
 std::any SysYIRGenerator::visitString(SysYParser::StringContext *ctx)
 {
     return visitChildren(ctx);
