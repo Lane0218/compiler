@@ -57,10 +57,10 @@ RM = /usr/bin/cmake -E rm -f
 EQUALS = =
 
 # The top-level source directory on which CMake was run.
-CMAKE_SOURCE_DIR = /home/lianyi/compiler-2025-spring/haha/sysy
+CMAKE_SOURCE_DIR = /home/jing/compiler/sysy-dev
 
 # The top-level build directory on which CMake was run.
-CMAKE_BINARY_DIR = /home/lianyi/compiler-2025-spring/haha/sysy/build
+CMAKE_BINARY_DIR = /home/jing/compiler/sysy-dev/build
 
 #=============================================================================
 # Targets provided globally by CMake.
@@ -68,7 +68,7 @@ CMAKE_BINARY_DIR = /home/lianyi/compiler-2025-spring/haha/sysy/build
 # Special rule for the target package
 package: preinstall
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --cyan "Run CPack packaging tool..."
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && /usr/bin/cpack --config ./CPackConfig.cmake
+	cd /home/jing/compiler/sysy-dev/build && /usr/bin/cpack --config ./CPackConfig.cmake
 .PHONY : package
 
 # Special rule for the target package
@@ -78,7 +78,7 @@ package/fast: package
 # Special rule for the target package_source
 package_source:
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --cyan "Run CPack packaging tool for source..."
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && /usr/bin/cpack --config ./CPackSourceConfig.cmake /home/lianyi/compiler-2025-spring/haha/sysy/build/CPackSourceConfig.cmake
+	cd /home/jing/compiler/sysy-dev/build && /usr/bin/cpack --config ./CPackSourceConfig.cmake /home/jing/compiler/sysy-dev/build/CPackSourceConfig.cmake
 .PHONY : package_source
 
 # Special rule for the target package_source
@@ -152,14 +152,14 @@ install/strip/fast: preinstall/fast
 
 # The main all target
 all: cmake_check_build_system
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(CMAKE_COMMAND) -E cmake_progress_start /home/lianyi/compiler-2025-spring/haha/sysy/build/CMakeFiles /home/lianyi/compiler-2025-spring/haha/sysy/build/src//CMakeFiles/progress.marks
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 src/all
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/lianyi/compiler-2025-spring/haha/sysy/build/CMakeFiles 0
+	cd /home/jing/compiler/sysy-dev/build && $(CMAKE_COMMAND) -E cmake_progress_start /home/jing/compiler/sysy-dev/build/CMakeFiles /home/jing/compiler/sysy-dev/build/src//CMakeFiles/progress.marks
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 src/all
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/jing/compiler/sysy-dev/build/CMakeFiles 0
 .PHONY : all
 
 # The main clean target
 clean:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 src/clean
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 src/clean
 .PHONY : clean
 
 # The main clean target
@@ -168,22 +168,22 @@ clean/fast: clean
 
 # Prepare targets for installation.
 preinstall: all
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 src/preinstall
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 src/preinstall
 .PHONY : preinstall
 
 # Prepare targets for installation.
 preinstall/fast:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 src/preinstall
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 src/preinstall
 .PHONY : preinstall/fast
 
 # clear depends
 depend:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(CMAKE_COMMAND) -S$(CMAKE_SOURCE_DIR) -B$(CMAKE_BINARY_DIR) --check-build-system CMakeFiles/Makefile.cmake 1
+	cd /home/jing/compiler/sysy-dev/build && $(CMAKE_COMMAND) -S$(CMAKE_SOURCE_DIR) -B$(CMAKE_BINARY_DIR) --check-build-system CMakeFiles/Makefile.cmake 1
 .PHONY : depend
 
 # Convenience name for target.
 src/CMakeFiles/SysYParser.dir/rule:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 src/CMakeFiles/SysYParser.dir/rule
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 src/CMakeFiles/SysYParser.dir/rule
 .PHONY : src/CMakeFiles/SysYParser.dir/rule
 
 # Convenience name for target.
@@ -192,12 +192,12 @@ SysYParser: src/CMakeFiles/SysYParser.dir/rule
 
 # fast build rule for target.
 SysYParser/fast:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/build
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/build
 .PHONY : SysYParser/fast
 
 # Convenience name for target.
 src/CMakeFiles/sysyc.dir/rule:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 src/CMakeFiles/sysyc.dir/rule
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 src/CMakeFiles/sysyc.dir/rule
 .PHONY : src/CMakeFiles/sysyc.dir/rule
 
 # Convenience name for target.
@@ -206,7 +206,7 @@ sysyc: src/CMakeFiles/sysyc.dir/rule
 
 # fast build rule for target.
 sysyc/fast:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/build
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/build
 .PHONY : sysyc/fast
 
 ASTPrinter.o: ASTPrinter.cpp.o
@@ -214,7 +214,7 @@ ASTPrinter.o: ASTPrinter.cpp.o
 
 # target to build an object file
 ASTPrinter.cpp.o:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/ASTPrinter.cpp.o
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/ASTPrinter.cpp.o
 .PHONY : ASTPrinter.cpp.o
 
 ASTPrinter.i: ASTPrinter.cpp.i
@@ -222,7 +222,7 @@ ASTPrinter.i: ASTPrinter.cpp.i
 
 # target to preprocess a source file
 ASTPrinter.cpp.i:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/ASTPrinter.cpp.i
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/ASTPrinter.cpp.i
 .PHONY : ASTPrinter.cpp.i
 
 ASTPrinter.s: ASTPrinter.cpp.s
@@ -230,7 +230,7 @@ ASTPrinter.s: ASTPrinter.cpp.s
 
 # target to generate assembly for a file
 ASTPrinter.cpp.s:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/ASTPrinter.cpp.s
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/ASTPrinter.cpp.s
 .PHONY : ASTPrinter.cpp.s
 
 Backend.o: Backend.cpp.o
@@ -238,7 +238,7 @@ Backend.o: Backend.cpp.o
 
 # target to build an object file
 Backend.cpp.o:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/Backend.cpp.o
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/Backend.cpp.o
 .PHONY : Backend.cpp.o
 
 Backend.i: Backend.cpp.i
@@ -246,7 +246,7 @@ Backend.i: Backend.cpp.i
 
 # target to preprocess a source file
 Backend.cpp.i:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/Backend.cpp.i
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/Backend.cpp.i
 .PHONY : Backend.cpp.i
 
 Backend.s: Backend.cpp.s
@@ -254,7 +254,7 @@ Backend.s: Backend.cpp.s
 
 # target to generate assembly for a file
 Backend.cpp.s:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/Backend.cpp.s
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/Backend.cpp.s
 .PHONY : Backend.cpp.s
 
 IR.o: IR.cpp.o
@@ -262,7 +262,7 @@ IR.o: IR.cpp.o
 
 # target to build an object file
 IR.cpp.o:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/IR.cpp.o
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/IR.cpp.o
 .PHONY : IR.cpp.o
 
 IR.i: IR.cpp.i
@@ -270,7 +270,7 @@ IR.i: IR.cpp.i
 
 # target to preprocess a source file
 IR.cpp.i:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/IR.cpp.i
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/IR.cpp.i
 .PHONY : IR.cpp.i
 
 IR.s: IR.cpp.s
@@ -278,7 +278,7 @@ IR.s: IR.cpp.s
 
 # target to generate assembly for a file
 IR.cpp.s:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/IR.cpp.s
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/IR.cpp.s
 .PHONY : IR.cpp.s
 
 SysYBaseVisitor.o: SysYBaseVisitor.cpp.o
@@ -286,7 +286,7 @@ SysYBaseVisitor.o: SysYBaseVisitor.cpp.o
 
 # target to build an object file
 SysYBaseVisitor.cpp.o:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYBaseVisitor.cpp.o
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYBaseVisitor.cpp.o
 .PHONY : SysYBaseVisitor.cpp.o
 
 SysYBaseVisitor.i: SysYBaseVisitor.cpp.i
@@ -294,7 +294,7 @@ SysYBaseVisitor.i: SysYBaseVisitor.cpp.i
 
 # target to preprocess a source file
 SysYBaseVisitor.cpp.i:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYBaseVisitor.cpp.i
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYBaseVisitor.cpp.i
 .PHONY : SysYBaseVisitor.cpp.i
 
 SysYBaseVisitor.s: SysYBaseVisitor.cpp.s
@@ -302,7 +302,7 @@ SysYBaseVisitor.s: SysYBaseVisitor.cpp.s
 
 # target to generate assembly for a file
 SysYBaseVisitor.cpp.s:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYBaseVisitor.cpp.s
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYBaseVisitor.cpp.s
 .PHONY : SysYBaseVisitor.cpp.s
 
 SysYIRGenerator.o: SysYIRGenerator.cpp.o
@@ -310,7 +310,7 @@ SysYIRGenerator.o: SysYIRGenerator.cpp.o
 
 # target to build an object file
 SysYIRGenerator.cpp.o:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/SysYIRGenerator.cpp.o
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/SysYIRGenerator.cpp.o
 .PHONY : SysYIRGenerator.cpp.o
 
 SysYIRGenerator.i: SysYIRGenerator.cpp.i
@@ -318,7 +318,7 @@ SysYIRGenerator.i: SysYIRGenerator.cpp.i
 
 # target to preprocess a source file
 SysYIRGenerator.cpp.i:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/SysYIRGenerator.cpp.i
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/SysYIRGenerator.cpp.i
 .PHONY : SysYIRGenerator.cpp.i
 
 SysYIRGenerator.s: SysYIRGenerator.cpp.s
@@ -326,7 +326,7 @@ SysYIRGenerator.s: SysYIRGenerator.cpp.s
 
 # target to generate assembly for a file
 SysYIRGenerator.cpp.s:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/SysYIRGenerator.cpp.s
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/SysYIRGenerator.cpp.s
 .PHONY : SysYIRGenerator.cpp.s
 
 SysYLexer.o: SysYLexer.cpp.o
@@ -334,7 +334,7 @@ SysYLexer.o: SysYLexer.cpp.o
 
 # target to build an object file
 SysYLexer.cpp.o:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYLexer.cpp.o
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYLexer.cpp.o
 .PHONY : SysYLexer.cpp.o
 
 SysYLexer.i: SysYLexer.cpp.i
@@ -342,7 +342,7 @@ SysYLexer.i: SysYLexer.cpp.i
 
 # target to preprocess a source file
 SysYLexer.cpp.i:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYLexer.cpp.i
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYLexer.cpp.i
 .PHONY : SysYLexer.cpp.i
 
 SysYLexer.s: SysYLexer.cpp.s
@@ -350,7 +350,7 @@ SysYLexer.s: SysYLexer.cpp.s
 
 # target to generate assembly for a file
 SysYLexer.cpp.s:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYLexer.cpp.s
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYLexer.cpp.s
 .PHONY : SysYLexer.cpp.s
 
 SysYParser.o: SysYParser.cpp.o
@@ -358,7 +358,7 @@ SysYParser.o: SysYParser.cpp.o
 
 # target to build an object file
 SysYParser.cpp.o:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYParser.cpp.o
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYParser.cpp.o
 .PHONY : SysYParser.cpp.o
 
 SysYParser.i: SysYParser.cpp.i
@@ -366,7 +366,7 @@ SysYParser.i: SysYParser.cpp.i
 
 # target to preprocess a source file
 SysYParser.cpp.i:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYParser.cpp.i
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYParser.cpp.i
 .PHONY : SysYParser.cpp.i
 
 SysYParser.s: SysYParser.cpp.s
@@ -374,7 +374,7 @@ SysYParser.s: SysYParser.cpp.s
 
 # target to generate assembly for a file
 SysYParser.cpp.s:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYParser.cpp.s
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYParser.cpp.s
 .PHONY : SysYParser.cpp.s
 
 SysYVisitor.o: SysYVisitor.cpp.o
@@ -382,7 +382,7 @@ SysYVisitor.o: SysYVisitor.cpp.o
 
 # target to build an object file
 SysYVisitor.cpp.o:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYVisitor.cpp.o
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYVisitor.cpp.o
 .PHONY : SysYVisitor.cpp.o
 
 SysYVisitor.i: SysYVisitor.cpp.i
@@ -390,7 +390,7 @@ SysYVisitor.i: SysYVisitor.cpp.i
 
 # target to preprocess a source file
 SysYVisitor.cpp.i:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYVisitor.cpp.i
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYVisitor.cpp.i
 .PHONY : SysYVisitor.cpp.i
 
 SysYVisitor.s: SysYVisitor.cpp.s
@@ -398,7 +398,7 @@ SysYVisitor.s: SysYVisitor.cpp.s
 
 # target to generate assembly for a file
 SysYVisitor.cpp.s:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYVisitor.cpp.s
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/SysYParser.dir/build.make src/CMakeFiles/SysYParser.dir/SysYVisitor.cpp.s
 .PHONY : SysYVisitor.cpp.s
 
 sysyc.o: sysyc.cpp.o
@@ -406,7 +406,7 @@ sysyc.o: sysyc.cpp.o
 
 # target to build an object file
 sysyc.cpp.o:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/sysyc.cpp.o
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/sysyc.cpp.o
 .PHONY : sysyc.cpp.o
 
 sysyc.i: sysyc.cpp.i
@@ -414,7 +414,7 @@ sysyc.i: sysyc.cpp.i
 
 # target to preprocess a source file
 sysyc.cpp.i:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/sysyc.cpp.i
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/sysyc.cpp.i
 .PHONY : sysyc.cpp.i
 
 sysyc.s: sysyc.cpp.s
@@ -422,7 +422,7 @@ sysyc.s: sysyc.cpp.s
 
 # target to generate assembly for a file
 sysyc.cpp.s:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/sysyc.cpp.s
+	cd /home/jing/compiler/sysy-dev/build && $(MAKE) $(MAKESILENT) -f src/CMakeFiles/sysyc.dir/build.make src/CMakeFiles/sysyc.dir/sysyc.cpp.s
 .PHONY : sysyc.cpp.s
 
 # Help Target
@@ -479,6 +479,6 @@ help:
 # No rule that depends on this can have commands that come from listfiles
 # because they might be regenerated.
 cmake_check_build_system:
-	cd /home/lianyi/compiler-2025-spring/haha/sysy/build && $(CMAKE_COMMAND) -S$(CMAKE_SOURCE_DIR) -B$(CMAKE_BINARY_DIR) --check-build-system CMakeFiles/Makefile.cmake 0
+	cd /home/jing/compiler/sysy-dev/build && $(CMAKE_COMMAND) -S$(CMAKE_SOURCE_DIR) -B$(CMAKE_BINARY_DIR) --check-build-system CMakeFiles/Makefile.cmake 0
 .PHONY : cmake_check_build_system
 

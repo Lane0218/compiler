@@ -4,7 +4,7 @@
 # compile CXX with /usr/bin/c++
 CXX_DEFINES = 
 
-CXX_INCLUDES = -I/home/lianyi/compiler-2025-spring/haha/sysy/antlr/antlr4-runtime-4.13.2/runtime/src -I/home/lianyi/compiler-2025-spring/haha/sysy/antlr/antlr4-runtime-4.13.2/runtime/src/atn -I/home/lianyi/compiler-2025-spring/haha/sysy/antlr/antlr4-runtime-4.13.2/runtime/src/dfa -I/home/lianyi/compiler-2025-spring/haha/sysy/antlr/antlr4-runtime-4.13.2/runtime/src/internal -I/home/lianyi/compiler-2025-spring/haha/sysy/antlr/antlr4-runtime-4.13.2/runtime/src/misc -I/home/lianyi/compiler-2025-spring/haha/sysy/antlr/antlr4-runtime-4.13.2/runtime/src/support -I/home/lianyi/compiler-2025-spring/haha/sysy/antlr/antlr4-runtime-4.13.2/runtime/src/tree -I/home/lianyi/compiler-2025-spring/haha/sysy/antlr/antlr4-runtime-4.13.2/runtime/src/tree/pattern -I/home/lianyi/compiler-2025-spring/haha/sysy/antlr/antlr4-runtime-4.13.2/runtime/src/tree/xpath
+CXX_INCLUDES = -I/home/jing/compiler/sysy-dev/antlr/antlr4-runtime-4.13.2/runtime/src -I/home/jing/compiler/sysy-dev/antlr/antlr4-runtime-4.13.2/runtime/src/atn -I/home/jing/compiler/sysy-dev/antlr/antlr4-runtime-4.13.2/runtime/src/dfa -I/home/jing/compiler/sysy-dev/antlr/antlr4-runtime-4.13.2/runtime/src/internal -I/home/jing/compiler/sysy-dev/antlr/antlr4-runtime-4.13.2/runtime/src/misc -I/home/jing/compiler/sysy-dev/antlr/antlr4-runtime-4.13.2/runtime/src/support -I/home/jing/compiler/sysy-dev/antlr/antlr4-runtime-4.13.2/runtime/src/tree -I/home/jing/compiler/sysy-dev/antlr/antlr4-runtime-4.13.2/runtime/src/tree/pattern -I/home/jing/compiler/sysy-dev/antlr/antlr4-runtime-4.13.2/runtime/src/tree/xpath
 
 CXX_FLAGS =    -Wall -pedantic -W -O3 -DNDEBUG -O3 -DNDEBUG  -Wno-overloaded-virtual -Wno-multichar  -std=c++17
 

@@ -1410,7 +1410,9 @@ src/CMakeFiles/sysyc.dir/SysYIRGenerator.cpp.o: ../src/SysYIRGenerator.cpp \
   ../antlr/antlr4-runtime-4.13.2/runtime/src/tree/xpath/XPathWildcardAnywhereElement.h \
   ../antlr/antlr4-runtime-4.13.2/runtime/src/tree/xpath/XPathWildcardElement.h \
   src/SysYParser.h \
-  src/SysYBaseVisitor.h
+  src/SysYBaseVisitor.h \
+  /usr/include/c++/11/cxxabi.h \
+  /usr/include/x86_64-linux-gnu/c++/11/bits/cxxabi_tweaks.h
 
 src/CMakeFiles/sysyc.dir/sysyc.cpp.o: ../src/sysyc.cpp \
   /usr/include/stdc-predef.h \
@@ -1901,6 +1903,8 @@ src/CMakeFiles/sysyc.dir/sysyc.cpp.o: ../src/sysyc.cpp \
 
 /usr/include/x86_64-linux-gnu/bits/posix_opt.h:
 
+/usr/include/c++/11/cxxabi.h:
+
 ../src/sysyc.cpp:
 
 ../src/SysYIRGenerator.cpp:
@@ -1912,6 +1916,8 @@ src/CMakeFiles/sysyc.dir/sysyc.cpp.o: ../src/sysyc.cpp \
 /usr/include/c++/11/list:
 
 ../src/Backend.cpp:
+
+/usr/include/x86_64-linux-gnu/c++/11/bits/cxxabi_tweaks.h:
 
 src/SysYVisitor.h:
 

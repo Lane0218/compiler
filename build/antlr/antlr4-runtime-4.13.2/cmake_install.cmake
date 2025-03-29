@@ -1,4 +1,4 @@
-# Install script for directory: /home/lianyi/compiler-2025-spring/haha/sysy/antlr/antlr4-runtime-4.13.2
+# Install script for directory: /home/jing/compiler/sysy-dev/antlr/antlr4-runtime-4.13.2
 
 # Set the install prefix
 if(NOT DEFINED CMAKE_INSTALL_PREFIX)
@@ -44,14 +44,14 @@ endif()
 
 if(NOT CMAKE_INSTALL_LOCAL_ONLY)
   # Include the install script for the subdirectory.
-  include("/home/lianyi/compiler-2025-spring/haha/sysy/build/antlr/antlr4-runtime-4.13.2/runtime/cmake_install.cmake")
+  include("/home/jing/compiler/sysy-dev/build/antlr/antlr4-runtime-4.13.2/runtime/cmake_install.cmake")
 endif()
 
 if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
   if(EXISTS "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/lib/cmake/antlr4-runtime/antlr4-targets.cmake")
     file(DIFFERENT EXPORT_FILE_CHANGED FILES
          "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/lib/cmake/antlr4-runtime/antlr4-targets.cmake"
-         "/home/lianyi/compiler-2025-spring/haha/sysy/build/antlr/antlr4-runtime-4.13.2/CMakeFiles/Export/lib/cmake/antlr4-runtime/antlr4-targets.cmake")
+         "/home/jing/compiler/sysy-dev/build/antlr/antlr4-runtime-4.13.2/CMakeFiles/Export/lib/cmake/antlr4-runtime/antlr4-targets.cmake")
     if(EXPORT_FILE_CHANGED)
       file(GLOB OLD_CONFIG_FILES "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/lib/cmake/antlr4-runtime/antlr4-targets-*.cmake")
       if(OLD_CONFIG_FILES)
@@ -60,30 +60,30 @@ if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_
       endif()
     endif()
   endif()
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/cmake/antlr4-runtime" TYPE FILE FILES "/home/lianyi/compiler-2025-spring/haha/sysy/build/antlr/antlr4-runtime-4.13.2/CMakeFiles/Export/lib/cmake/antlr4-runtime/antlr4-targets.cmake")
+  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/cmake/antlr4-runtime" TYPE FILE FILES "/home/jing/compiler/sysy-dev/build/antlr/antlr4-runtime-4.13.2/CMakeFiles/Export/lib/cmake/antlr4-runtime/antlr4-targets.cmake")
   if("${CMAKE_INSTALL_CONFIG_NAME}" MATCHES "^([Rr][Ee][Ll][Ee][Aa][Ss][Ee])$")
-    file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/cmake/antlr4-runtime" TYPE FILE FILES "/home/lianyi/compiler-2025-spring/haha/sysy/build/antlr/antlr4-runtime-4.13.2/CMakeFiles/Export/lib/cmake/antlr4-runtime/antlr4-targets-release.cmake")
+    file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/cmake/antlr4-runtime" TYPE FILE FILES "/home/jing/compiler/sysy-dev/build/antlr/antlr4-runtime-4.13.2/CMakeFiles/Export/lib/cmake/antlr4-runtime/antlr4-targets-release.cmake")
   endif()
 endif()
 
 if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
   file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/cmake/antlr4-runtime" TYPE FILE FILES
-    "/home/lianyi/compiler-2025-spring/haha/sysy/build/antlr/antlr4-runtime-4.13.2/antlr4-runtime-config.cmake"
-    "/home/lianyi/compiler-2025-spring/haha/sysy/build/antlr/antlr4-runtime-4.13.2/antlr4-runtime-config-version.cmake"
+    "/home/jing/compiler/sysy-dev/build/antlr/antlr4-runtime-4.13.2/antlr4-runtime-config.cmake"
+    "/home/jing/compiler/sysy-dev/build/antlr/antlr4-runtime-4.13.2/antlr4-runtime-config-version.cmake"
     )
 endif()
 
 if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
   file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/cmake/antlr4-generator" TYPE FILE FILES
-    "/home/lianyi/compiler-2025-spring/haha/sysy/build/antlr/antlr4-runtime-4.13.2/antlr4-generator-config.cmake"
-    "/home/lianyi/compiler-2025-spring/haha/sysy/build/antlr/antlr4-runtime-4.13.2/antlr4-generator-config-version.cmake"
+    "/home/jing/compiler/sysy-dev/build/antlr/antlr4-runtime-4.13.2/antlr4-generator-config.cmake"
+    "/home/jing/compiler/sysy-dev/build/antlr/antlr4-runtime-4.13.2/antlr4-generator-config-version.cmake"
     )
 endif()
 
 if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
   file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/share/doc/libantlr4" TYPE FILE FILES
-    "/home/lianyi/compiler-2025-spring/haha/sysy/antlr/antlr4-runtime-4.13.2/README.md"
-    "/home/lianyi/compiler-2025-spring/haha/sysy/antlr/antlr4-runtime-4.13.2/VERSION"
+    "/home/jing/compiler/sysy-dev/antlr/antlr4-runtime-4.13.2/README.md"
+    "/home/jing/compiler/sysy-dev/antlr/antlr4-runtime-4.13.2/VERSION"
     )
 endif()
 

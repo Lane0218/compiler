@@ -1,4 +1,4 @@
-# Install script for directory: /home/lianyi/compiler-2025-spring/haha/sysy
+# Install script for directory: /home/jing/compiler/sysy-dev
 
 # Set the install prefix
 if(NOT DEFINED CMAKE_INSTALL_PREFIX)
@@ -44,12 +44,12 @@ endif()
 
 if(NOT CMAKE_INSTALL_LOCAL_ONLY)
   # Include the install script for the subdirectory.
-  include("/home/lianyi/compiler-2025-spring/haha/sysy/build/antlr/antlr4-runtime-4.13.2/cmake_install.cmake")
+  include("/home/jing/compiler/sysy-dev/build/antlr/antlr4-runtime-4.13.2/cmake_install.cmake")
 endif()
 
 if(NOT CMAKE_INSTALL_LOCAL_ONLY)
   # Include the install script for the subdirectory.
-  include("/home/lianyi/compiler-2025-spring/haha/sysy/build/src/cmake_install.cmake")
+  include("/home/jing/compiler/sysy-dev/build/src/cmake_install.cmake")
 endif()
 
 if(CMAKE_INSTALL_COMPONENT)
@@ -60,5 +60,5 @@ endif()
 
 string(REPLACE ";" "\n" CMAKE_INSTALL_MANIFEST_CONTENT
        "${CMAKE_INSTALL_MANIFEST_FILES}")
-file(WRITE "/home/lianyi/compiler-2025-spring/haha/sysy/build/${CMAKE_INSTALL_MANIFEST}"
+file(WRITE "/home/jing/compiler/sysy-dev/build/${CMAKE_INSTALL_MANIFEST}"
      "${CMAKE_INSTALL_MANIFEST_CONTENT}")
