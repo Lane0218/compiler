@@ -1,2 +1,0 @@
-# Hashes of file build rules.
-81f40ee29b2621cea36b3cdf105761ce src/SysYLexer.interp
