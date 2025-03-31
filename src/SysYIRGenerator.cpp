@@ -251,19 +251,20 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
     builder.setPosition(nextBlock, nextBlock->begin());
     printf("Current Block before visitBlock: %s\n", builder.getBasicBlock()->getName().c_str());
     visitBlock(ctx->block());
-    printf("Current Block after visitBlock: %s\n", builder.getBasicBlock()->getName().c_str());
-
-    //builder.setPosition(exitBlock, exitBlock->begin());
-
+    //printf("Current Block after visitBlock: %s\n", builder.getBasicBlock()->getName().c_str());
+    printf("ok1");
+    builder.setPosition(exitBlock, exitBlock->begin());
+    printf("ok1");
     // 在 exit 块中处理返回
     if(not retType->isVoid()) {
-        printf("ok");
+        printf("oknotvoid");
         auto retVal = builder.createLoadInst(retValuePtr);
         printf("ok");
         builder.createReturnInst(retVal);
         printf("ok");
         
     } else {
+        printf("okvoid");
         builder.createReturnInst(nullptr);
     }
 
@@ -412,14 +413,12 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
             exit(EXIT_FAILURE);
         }
     }
-    printf("1\n");
+
     // 处理返回值表达式
     std::any result = visitExp(ctx->exp());
     Value *exp = std::any_cast<Value*>(result);
-    printf("1\n");
     auto *retType = func->getReturnType();
     // 类型转换处理
-    printf("1\n");
     if (exp->getType()->isFloat() && retType->isInt()) {
         if (auto *cst = dyncast<ConstantValue>(exp)) {
             exp = ConstantValue::get(static_cast<int>(cst->getFloat()));
