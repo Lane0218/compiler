@@ -929,6 +929,8 @@ public:
   Value *init() const { return hasInit ? operands.back().getValue() : nullptr; }
   int getNumDims() const { return getNumOperands() - (hasInit ? 1 : 0); }
   Value *getDim(int index) { return getOperand(index); }
+  bool isConstant() const { return isConst; }
+  void setConstant(bool value) { isConst = value; }
 
 public:
   void print(std::ostream &os) const override{};

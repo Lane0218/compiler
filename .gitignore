@@ -38,4 +38,34 @@ doxygen
 !/testdata/functional/*.out
 !/testdata/performance/*.out
 
-!/.vscode/*
+!/.vscode*
+
+**/build/
+!**/build/antlr/
+
+**/bin/
+**/lib/
+**/*.a
+**/*.so
+**/*.dylib
+**/*.dll
+**/*.exe
+**/*.obj
+**/*.o
+**/*.pdb
+**/*.ilk
+**/*.exp
+**/*.lib
+
+# 所有层级的 build 目录
+**/build/
+# CMake 生成文件
+**/CMakeCache.txt
+**/CMakeFiles/
+**/cmake_install.cmake
+**/Makefile
+**/*.ninja
+**/.ninja_*
+**/compile_commands.json
+**/CPack*.cmake
+
