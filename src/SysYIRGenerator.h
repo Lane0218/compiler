@@ -1,9 +1,9 @@
 #pragma once
-<<<<<<< HEAD
+
 /*
 =======
 #include "Error.h"
->>>>>>> d8b165b6e7f33689d938a365a23945e2fe3702fd
+
 #include "IR.h"
 #include "IRBuilder.h"
 #include "SymbolTable.h"
