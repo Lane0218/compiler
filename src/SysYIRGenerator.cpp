@@ -177,28 +177,28 @@ std::any SysYIRGenerator::processVarInit(SysYParser::InitValContext *ctx, Type *
         }
     };
 
-    if (ctx->exp())
-    {
-        try
-        {
-            Value *value = getExprValue();
+    // if (ctx->exp())
+    // {
+    //     try
+    //     {
+    //         Value *value = getExprValue();
 
-            if (!value->getType()->isInt() && !value->getType()->isFloat())
-            {
-                throw std::runtime_error("Initializer type mismatch");
-            }
+    //         if (!value->getType()->isInt() && !value->getType()->isFloat())
+    //         {
+    //             throw std::runtime_error("Initializer type mismatch");
+    //         }
 
-            if (type != value->getType())
-            {
-                return type->isInt() ? builder.createFtoIInst(value) : builder.createIToFInst(value);
-            }
-            return value;
-        }
-        catch (...)
-        {
-            return type->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
-        }
-    }
+    //         if (type != value->getType())
+    //         {
+    //             return type->isInt() ? builder.createFtoIInst(value) : builder.createIToFInst(value);
+    //         }
+    //         return value;
+    //     }
+    //     catch (...)
+    //     {
+    //         return type->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
+    //     }
+    // }
     /*else
     {
         // 数组初始化
@@ -739,11 +739,7 @@ std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx)
  * @author ljc
  */
 
-<<<<<<< HEAD
-std::any SysYIRGenerator::visitStmt(SysYParser::StmtContext *ctx)
-=======
 std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
->>>>>>> d8b165b6e7f33689d938a365a23945e2fe3702fd
 {
     // 获取当前基本块和父函数
     auto *currBlock = builder.getBasicBlock();
@@ -871,11 +867,7 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
 
 std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
 {
-<<<<<<< HEAD
-    return visitChildren(ctx);
-=======
     return visitPrimaryExp(ctx->primaryExp()); // 直接返回 primaryExp 的结果
->>>>>>> d8b165b6e7f33689d938a365a23945e2fe3702fd
 }
 
 /**
@@ -889,39 +881,11 @@ std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
     return visitChildren(ctx);
 }
 
-<<<<<<< HEAD
-/**
- * @brief 访问左值表达式节点
- * @param ctx 左值表达式的语法树节点
- * @return 返回访问结果
- */
-
-=======
->>>>>>> d8b165b6e7f33689d938a365a23945e2fe3702fd
 std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
 {
     return visitChildren(ctx);
 }
 
-<<<<<<< HEAD
-/**
- * @brief 访问基本表达式节点
- * @param ctx 基本表达式的语法树节点
- * @return 返回访问结果
- */
-
-std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx)
-{
-    return visitChildren(ctx);
-}
-
-/**
- * @brief 访问数字节点
- * @param ctx 数字的语法树节点
- * @return 返回访问结果
- */
-
-=======
 std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx)
 {
     std::any result = nullptr;
@@ -963,21 +927,11 @@ std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx)
     throw SemanticError("Invalid primary expression syntax");
 }
 
->>>>>>> d8b165b6e7f33689d938a365a23945e2fe3702fd
 std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)
 {
     return visitChildren(ctx);
 }
 
-<<<<<<< HEAD
-/**
- * @brief 访问字符串节点
- * @param ctx 字符串的语法树节点
- * @return 返回访问结果
- */
-
-=======
->>>>>>> d8b165b6e7f33689d938a365a23945e2fe3702fd
 std::any SysYIRGenerator::visitString(SysYParser::StringContext *ctx)
 {
     return visitChildren(ctx);
