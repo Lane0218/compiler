@@ -1,4 +1,4 @@
-#pragma once
+/*#pragma once
 
 #include "Error.h"
 
@@ -9,7 +9,19 @@
 #include "SysYBaseVisitor.h"
 #include "SysYParser.h"
 #include <memory>
+#include <any>*/
+
+//#pragma once
+
+#include "IR.h"
+#include "IRBuilder.h"
+#include "SymbolTable.h"
+#include "../build/src/SysYVisitor.h"
+#include "../build/src/SysYBaseVisitor.h"
+#include "../build/src/SysYParser.h"
+#include <memory>
 #include <any>
+#pragma once
 
 namespace sysy {
 
