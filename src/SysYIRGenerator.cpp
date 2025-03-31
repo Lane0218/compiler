@@ -199,7 +199,7 @@ std::any SysYIRGenerator::processVarInit(SysYParser::InitValContext *ctx, Type *
             return type->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
         }
     }
->>>>>>> 3d96ff4034a98c756cc71073fa2fe1ff6022894d
+
     /*else
     {
         // 数组初始化
@@ -855,13 +855,9 @@ std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx)
  * @author ljc
  */
 
-<<<<<<< HEAD
 
 std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
 
-=======
-std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
->>>>>>> 3d96ff4034a98c756cc71073fa2fe1ff6022894d
 {
     // 获取当前基本块和父函数
     auto *currBlock = builder.getBasicBlock();
