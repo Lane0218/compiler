@@ -15,6 +15,7 @@ add_executable(sysyc
   sysyc.cpp
   ASTPrinter.cpp
   IR.cpp
+  SysYDecl.cpp
   SysYIRGenerator.cpp
   Backend.cpp
 )

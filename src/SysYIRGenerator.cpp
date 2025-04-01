@@ -55,7 +55,7 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
         for (auto decl : ctx->decl())
         {
             std::cerr << "--- Processing declaration ---\n";
-            auto result = visit(decl);
+            auto result = visitDecl(decl);
 
             if (!result.has_value())
             {
@@ -84,7 +84,7 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
         for (auto funcDef : ctx->funcDef())
         {
             std::cerr << "--- Processing function: " << funcDef->IDENT()->getText() << " ---\n";
-            visit(funcDef); // 函数定义的返回值通常可忽略
+            visitFuncDef(funcDef); // 函数定义的返回值通常可忽略
         }
     }
     catch (const std::exception &e)
@@ -95,377 +95,6 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
 
     std::cerr << "===== EXIT visitCompUnit =====\n";
     return nullptr;
-}
-
-// zyjTODO: DECL
-/**
- * @brief 访问声明语句节点
- * @param ctx 声明语句的语法树节点
- * @return 返回访问结果
- *
- * 根据当前作用域判断是全局声明还是局部声明:
- * - 如果是全局作用域,调用 visitGlobalDecl 处理全局声明
- * - 如果是局部作用域,调用 visitLocalDecl 处理局部声明
- */
-
-std::any SysYIRGenerator::visitDecl(SysYParser::DeclContext *ctx)
-{
-    if (mTables.isGlobalScope()) //如果是全局作用域
-    {
-        return visitGlobalDecl(ctx);
-
-    } /*
-     else
-     {
-         return visitLocalDecl(ctx);
-     }*/
-}
-
-/**
- * @brief 处理变量初始化,支持标量和数组的初始化
- * @param ctx SysYParser的InitVal上下文指针
- * @param type 变量的类型
- * @param generator SysYIR生成器指针
- * @return std::any 返回初始化后的Value*值
- *
- * 该函数根据上下文处理变量的初始化:
- * - 对于标量变量,直接返回表达式的值
- * - 对于数组变量,递归处理每个元素的初始化,并创建数组初始化器
- */
-
-Value *createZeroValue(Type *type)
-{
-    if (type->isInt())
-    {
-        return ConstantValue::get(0); // int 类型零值
-    }
-    else if (type->isFloat())
-    {
-        return ConstantValue::get(0.0f); // float 类型零值
-    }
-    else
-    {
-        throw std::runtime_error("Unsupported type for zero value");
-    }
-}
-
-std::any SysYIRGenerator::processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator)
-{
-    auto getExprValue = [&]() -> Value *
-    {
-        try
-        {
-            auto result = ctx->exp()->accept(generator);
-
-            if (result.type() == typeid(Value *))
-            {
-                return any_cast<Value *>(result);
-            }
-            else if (result.type() == typeid(int))
-            {
-                return ConstantValue::get(any_cast<int>(result));
-            }
-            else if (result.type() == typeid(float))
-            {
-                return ConstantValue::get(any_cast<float>(result));
-            }
-            throw std::runtime_error("Unsupported type");
-        }
-        catch (...)
-        {
-            return type->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
-        }
-    };
-
-    // if (ctx->exp())
-    // {
-    //     try
-    //     {
-    //         Value *value = getExprValue();
-
-    //         if (!value->getType()->isInt() && !value->getType()->isFloat())
-    //         {
-    //             throw std::runtime_error("Initializer type mismatch");
-    //         }
-
-    //         if (type != value->getType())
-    //         {
-    //             return type->isInt() ? builder.createFtoIInst(value) : builder.createIToFInst(value);
-    //         }
-    //         return value;
-    //     }
-    //     catch (...)
-    //     {
-    //         return type->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
-    //     }
-    // }
-    /*else
-    {
-        // 数组初始化
-        std::vector<Value*> elements;
-        for (auto initVal : ctx->initVal()) {
-            elements.push_back(any_cast<Value*>(processVarInit(initVal, type, generator))); // 递归调用
-        }
-
-        // 如果是全局作用域，创建全局数组
-        if (mTables.isGlobalScope()) {
-            if (elements.empty()) {
-                // 如果数组为空，创建一个零初始化的全局常量
-                return module->createGlobalValue("", type, {}, nullptr);
-            }
-            else {
-                // 如果数组不为空，创建一个全局数组
-                return module->createGlobalValue("", type, {}, elements); // ✅ 使用所有元素;
-            }
-        }
-
-        // 如果是局部作用域，创建局部数组
-        else {
-            return createLocalArray(type, elements);
-        }
-    }*/
-}
-
-// 安全转换工具函数
-static Type *safeConvertToType(std::any &value, const char *location)
-{
-    try
-    {
-        // 先尝试直接转换
-        if (value.type() == typeid(Type *))
-        {
-            return std::any_cast<Type *>(value);
-        }
-
-        throw std::runtime_error("Unsupported type");
-    }
-    catch (...)
-    {
-        std::cerr << "ERROR: Failed to convert to Type* at " << location << "\nActual type: " << value.type().name() << std::endl;
-        throw;
-    }
-}
-
-Type *safeResolveType(SysYParser::BTypeContext *btype)
-{
-    // 优先通过语法树直接判断类型
-    if (btype->INT())
-    {
-        std::cerr << "Resolved type: INT" << std::endl;
-        return Type::getIntType();
-    }
-    else if (btype->FLOAT())
-    {
-        std::cerr << "Resolved type: FLOAT" << std::endl;
-        return Type::getFloatType();
-    }
-}
-
-std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst)
-{
-    // 安全获取类型
-    Type *baseType = safeResolveType(btype);
-    // 创建指针类型
-    Type *pointerType = Type::getPointerType(baseType);
-    // 处理初始化值
-    Value *init = nullptr;
-    if (initVal)
-    {
-        init = any_cast<Value *>(processVarInit(initVal, baseType, this));
-    }
-
-    if (mTables.isGlobalScope())
-    {
-        GlobalValue *globalVar = module->createGlobalValue(name, pointerType, {}, init);
-        mTables.insert(name, globalVar);
-        return std::make_any<Value *>(static_cast<Value *>(globalVar));
-    }
-    else
-    {
-        AllocaInst *localVar = builder.createAllocaInst(pointerType, {}, name);
-        if (init)
-        {
-            builder.createStoreInst(init, localVar);
-        }
-        mTables.insert(name, localVar);
-        return std::make_any<Value *>(static_cast<Value *>(localVar));
-    }
-}
-
-std::any SysYIRGenerator::processConstDef(
-    SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst)
-{
-    // 获取基本类型
-    Type *baseType = any_cast<Type *>(visitBType(btype));
-    Type *pointerType = Type::getPointerType(baseType);
-
-    // 处理初始化值
-    Value *init = nullptr;
-    if (initVal)
-    {
-        init = any_cast<Value *>(processConstInit(initVal, baseType, this));
-    }
-
-    // 根据作用域创建不同类型的常量
-    if (mTables.isGlobalScope())
-    {
-        // 创建全局常量
-        GlobalValue *globalVar = module->createGlobalValue(name, pointerType, {}, init);
-        globalVar->setConstant(true); // 设置为常量
-
-        // 插入符号表
-        mTables.insert(name, globalVar);
-        return globalVar;
-    }
-    else
-    {
-        // 创建局部变量（局部常量在 IR 层面就是局部变量）
-        AllocaInst *localVar = builder.createAllocaInst(pointerType, {}, name);
-        if (init)
-        {
-            builder.createStoreInst(init, localVar);
-        }
-        mTables.insert(name, localVar);
-        return localVar;
-    }
-}
-
-// 处理数组变量
-/*std::any SysYIRGenerator::processArrayDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool
-isConst, const std::vector<Value*>& dims)
-{
-    // 获取基本类型
-    Type *baseType = any_cast<Type *>(visitBType(btype));
-    Type *pointerType = Type::getPointerType(baseType);
-
-    // 处理初始化值
-    Value* init = nullptr;
-    if (initVal)
-    {
-        init = any_cast<Value*>(processVarInit(initVal, baseType, this));
-    }
-
-    // 根据作用域创建变量
-    if (mTables.isGlobalScope()) {
-        // 创建全局数组
-        GlobalValue *globalVar = module->createGlobalValue(name, pointerType, dims, init);
-        if (isConst) {
-            globalVar->setConstant(true);  // 只有全局常量才需要设置
-        }
-        mTables.insert(name, globalVar);
-        return globalVar;
-    }
-    else {
-        // 创建局部数组
-        AllocaInst *localVar = builder.createAllocaInst(pointerType, dims, name);
-        if (init) {
-            builder.createStoreInst(init, localVar);
-        }
-        mTables.insert(name, localVar);
-        return localVar;
-    }
-}
-
-// 处理数组常量
-std::any SysYIRGenerator::processConstArrayDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal,
-bool isConst, const std::vector<Value*>& dims)
-{
-    // 获取基本类型
-    Type *baseType = any_cast<Type *>(visitBType(btype));
-    Type *pointerType = Type::getPointerType(baseType);
-
-    // 处理初始化值
-    Value* init = nullptr;
-    if (initVal)
-    {
-        init = any_cast<Value*>(processConstInit(initVal, baseType, this));
-    }
-
-    // 根据作用域创建变量
-    if (mTables.isGlobalScope()) {
-        // 创建全局常量数组
-        GlobalValue *globalVar = module->createGlobalValue(name, pointerType, dims, init);
-        globalVar->setConstant(true);  // 设置为常量
-        mTables.insert(name, globalVar);
-        return globalVar;
-    }
-    else {
-        // 创建局部数组（局部常量在 IR 层面就是局部变量）
-        AllocaInst *localVar = builder.createAllocaInst(pointerType, dims, name);
-        if (init) {
-            builder.createStoreInst(init, localVar);
-        }
-        mTables.insert(name, localVar);
-        return localVar;
-    }
-}*/
-
-std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
-{
-    bool                      isConst;
-    SysYParser::BTypeContext *btype = nullptr;
-    std::vector<Value *>      vs;
-
-    try
-    {
-        if (auto constDecl = ctx->constDecl())
-        {
-            isConst = true;
-            btype = constDecl->bType();
-            if (!btype)
-                return vs;
-
-            for (auto constDef : constDecl->constDef())
-            {
-                if (!constDef->IDENT())
-                    continue;
-
-                auto name = constDef->IDENT()->getText();
-                auto initVal = constDef->constInitVal();
-                if (!initVal)
-                    continue;
-
-                try
-                {
-                    vs.push_back(any_cast<Value *>(processConstDef(btype, name, initVal, isConst)));
-                }
-                catch (...)
-                {
-                    continue;
-                }
-            }
-        }
-        else if (auto varDecl = ctx->varDecl())
-        {
-            isConst = false;
-            btype = varDecl->bType();
-            if (!btype)
-                return vs;
-
-            for (auto varDef : varDecl->varDef())
-            {
-                if (!varDef->IDENT())
-                    continue;
-
-                auto name = varDef->IDENT()->getText();
-                auto initVal = varDef->initVal();
-
-                try
-                {
-                    vs.push_back(any_cast<Value *>(processVarDef(btype, name, initVal, false)));
-                }
-                catch (...)
-                {
-                    continue;
-                }
-            }
-        }
-    }
-    catch (...)
-    {
-        return vs;
-    }
-    return vs;
 }
 
 // zlyTODO:FUNCDEF
@@ -501,31 +130,13 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
         const auto FunctionType = Type::getFunctionType(retType, paramTypes);
         func = module->createFunction(funcName, FunctionType);
     }
-    // mTables.insert(funcName, func);
+
     if (not ctx->block())
         return func;
     SymbolTable::LocalScope scope(mTables);
     // entry块在函数createFunction时已经创建了
-    auto exitBlock = func->addBasicBlock("exit");
     auto entryBlock = func->getEntryBlock();
     builder.setPosition(entryBlock, entryBlock->begin());
-    //创建返回值的内存
-    Value *retValuePtr = nullptr;
-    auto   retType = func->getReturnType();
-
-    if (!retType->isVoid())
-    {
-        std::vector<Value *> dims; // 确保为空向量
-        retValuePtr = builder.createAllocaInst(retType, dims, "retValuePtr");
-
-        // 添加类型验证
-        if (!retValuePtr || !retValuePtr->getType()->isPointer())
-        {
-            std::cerr << "ERROR: Failed to create return value storage" << std::endl;
-            return nullptr;
-        }
-    }
-    func->setRetValPtr(retValuePtr);
 
     //把函数的参数插入到局部符号表中
     if (ctx->funcFParams())
@@ -537,13 +148,16 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
             auto paramType = paramTypes[i];
             auto paramName = params[i]->IDENT()->getText();
             // 创建 Argument 类型的 Value，提供所有必需的参数
-            auto paramValue = new Argument(paramType, func->getEntryBlock(), i, paramName);
+
             //在栈上分配空间存参数
             std::vector<Value *> dims;
-            if (retType->isPointer())
+            if (paramType->isPointer())
             {
-                // dims.push_back(ConstantInteger::get(retType->getArraySize()));
+                dims.push_back(0);
+                for (auto exp : params[i]->exp())
+                    dims.push_back(dynamic_cast<ConstantValue *>(any_cast<Value *>(exp->accept(this))));
             }
+            auto paramValue = entryBlock->createArgument(paramType, paramName);
             auto paramAlloca = builder.createAllocaInst(paramType, dims, paramName + ".addr");
             // 存储参数到分配的空间
             builder.createStoreInst(paramValue, paramAlloca);
@@ -557,92 +171,6 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
     builder.setPosition(nextBlock, nextBlock->begin());
     //访问函数体
     visitBlock(ctx->block());
-    //创建exit块
-    builder.setPosition(exitBlock, exitBlock->begin());
-
-    // 在 exit 块中处理返回
-    if (not retType->isVoid())
-    {
-        printf("270!!!\n");
-        if (!retValuePtr || !retValuePtr->getType()->isPointer())
-        {
-            std::cerr << "ERROR: Invalid return value pointer!" << std::endl;
-            return nullptr;
-        }
-        auto retVal = builder.createLoadInst(retValuePtr);
-        printf("272");
-        builder.createReturnInst(retVal);
-        printf("ok");
-    }
-    else
-    {
-        builder.createReturnInst(nullptr);
-    }
-
-    // printf("\nAll Basic Blocks in function %s:\n", funcName.c_str());
-    // for (const auto &block : func->getBasicBlocks())
-    // {
-    //     printf("Block: %s\n", block->getName().c_str());
-    //     printf("  Instructions:\n");
-    //     for (const auto &inst : block->getInstructions())
-    //     {
-    //         switch (inst->getKind())
-    //         {
-    //         case Instruction::kAdd:
-    //             printf("    add\n");
-    //             break;
-    //         case Instruction::kSub:
-    //             printf("    sub\n");
-    //             break;
-    //         case Instruction::kMul:
-    //             printf("    mul\n");
-    //             break;
-    //         case Instruction::kDiv:
-    //             printf("    div\n");
-    //             break;
-    //         case Instruction::kRem:
-    //             printf("    rem\n");
-    //             break;
-    //         case Instruction::kFAdd:
-    //             printf("    fadd\n");
-    //             break;
-    //         case Instruction::kFSub:
-    //             printf("    fsub\n");
-    //             break;
-    //         case Instruction::kFMul:
-    //             printf("    fmul\n");
-    //             break;
-    //         case Instruction::kFDiv:
-    //             printf("    fdiv\n");
-    //             break;
-    //         case Instruction::kFRem:
-    //             printf("    frem\n");
-    //             break;
-    //         case Instruction::kAlloca:
-    //             printf("    alloca\n");
-    //             break;
-    //         case Instruction::kLoad:
-    //             printf("    load\n");
-    //             break;
-    //         case Instruction::kStore:
-    //             printf("    store\n");
-    //             break;
-    //         case Instruction::kBr:
-    //             printf("    br\n");
-    //             break;
-    //         case Instruction::kCondBr:
-    //             printf("    condbr\n");
-    //             break;
-    //         case Instruction::kReturn:
-    //             printf("    ret\n");
-    //             break;
-    //         default:
-    //             printf("    unknown\n");
-    //             break;
-    //         }
-    //     }
-    //     printf("\n");
-    // }
     return func;
 }
 
@@ -740,6 +268,7 @@ std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx)
  */
 
 std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
+
 {
     // 获取当前基本块和父函数
     auto *currBlock = builder.getBasicBlock();
@@ -760,7 +289,10 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
             exit(EXIT_FAILURE);
         }
         // 跳转到 exit 块
-        builder.createUncondBrInst(func->getExitBlock(), {});
+        auto exitBlock = func->addBasicBlock("exit");
+        builder.createUncondBrInst(exitBlock, {});
+        builder.setPosition(exitBlock, exitBlock->begin());
+        builder.createReturnInst(nullptr);
         return nullptr;
     }
     else
@@ -771,14 +303,12 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
             exit(EXIT_FAILURE);
         }
     }
-    printf("1\n");
+    //返回类型不为void且返回值表达式不为空
+
     // 处理返回值表达式
-    std::any result = visitExp(ctx->exp());
-    Value   *exp = std::any_cast<Value *>(result);
-    printf("1\n");
-    auto *retType = func->getReturnType();
+    Value *exp = std::any_cast<Value *>(visitExp(ctx->exp()));
+    auto  *retType = func->getReturnType();
     // 类型转换处理
-    printf("1\n");
     if (exp->getType()->isFloat() && retType->isInt())
     {
         if (auto *cst = dyncast<ConstantValue>(exp))
@@ -801,13 +331,11 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
             exp = builder.createItoFInst(exp);
         }
     }
-    printf("beforestore\n");
-    // 将结果存储到返回值指针
-    builder.createStoreInst(exp, func->getRetValPtr());
-    printf("afterstore\n");
-    // 跳转到 exit 块
-    builder.createUncondBrInst(func->getExitBlock(), {});
-    printf("ok\n");
+
+    auto exitBlock = func->addBasicBlock("exit");
+    builder.createUncondBrInst(exitBlock, {});
+    builder.setPosition(exitBlock, exitBlock->begin());
+    builder.createReturnInst(exp);
     return nullptr;
 }
 
@@ -918,13 +446,13 @@ std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx)
         Value      *var = mTables.lookup(varName);
         if (!var)
         {
-            throw SemanticError("Undefined variable: " + varName);
+            // throw SemanticError("Undefined variable: " + varName);
         }
         return var;
     }
 
     // 若所有分支未覆盖，抛出错误
-    throw SemanticError("Invalid primary expression syntax");
+    // throw SemanticError("Invalid primary expression syntax");
 }
 
 std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)
@@ -935,65 +463,6 @@ std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)
 std::any SysYIRGenerator::visitString(SysYParser::StringContext *ctx)
 {
     return visitChildren(ctx);
-}
-
-Value *SysYIRGenerator::createLocalArray(Type *type, const std::vector<Value *> &elements)
-{
-    // 获取当前基本块
-    BasicBlock *currentBlock = builder.getBasicBlock();
-
-    if (!currentBlock)
-    {
-        return nullptr;
-    }
-
-    // 创建数组分配指令
-    AllocaInst *alloca = builder.createAllocaInst(type, {}, "array");
-
-    // 存储数组元素
-    for (size_t i = 0; i < elements.size(); i++)
-    {
-        // 创建数组索引常量
-        Value *index = ConstantValue::get(static_cast<int>(i));
-
-        // 计算元素地址
-        std::vector<Value *> indices = { index };
-        Value               *elementPtr = builder.createLoadInst(alloca, indices);
-
-        // 存储元素值
-        builder.createStoreInst(elements[i], elementPtr);
-    }
-
-    return alloca;
-}
-
-std::any SysYIRGenerator::processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator)
-{
-    auto acceptFunc = [generator](SysYParser::ConstExpContext *expCtx) { return expCtx->accept(generator); };
-    if (ctx->constExp())
-    { // 标量常量初始化
-        return any_cast<Value *>(acceptFunc(ctx->constExp())); // 使用 lambda
-    }
-    else
-    {
-        // 数组常量初始化
-        std::vector<Value *> elements;
-        for (auto initVal : ctx->constInitVal())
-        {
-            elements.push_back(any_cast<Value *>(processConstInit(initVal, type, generator))); // 递归调用
-        }
-
-        // 如果是全局作用域，创建全局常量数组
-        if (mTables.isGlobalScope())
-        {
-            return module->createGlobalValue("", type, {}, elements[0]);
-        }
-        // 如果是局部作用域，创建局部常量数组
-        else
-        {
-            return createLocalArray(type, elements);
-        }
-    }
 }
 
 } // namespace sysy
