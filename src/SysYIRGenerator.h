@@ -20,6 +20,7 @@
 #include <memory>
 #include <any>
 #pragma once
+using namespace std;
 
 namespace sysy {
 
@@ -45,17 +46,17 @@ public:
 
 public://Decl
   std::any visitDecl(SysYParser::DeclContext *ctx) override;
-  std::any processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator);
-  std::any processVarDef(SysYParser::BTypeContext* btype, const std::string& name,
-  SysYParser::InitValContext* initVal, bool isConst);
-  std::any processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator);
-  std::any processConstDef(SysYParser::BTypeContext* btype, const std::string& name,
-  SysYParser::ConstInitValContext* initVal, bool isConst);
-  std::any processArrayDef(SysYParser::BTypeContext* btype, const std::string& name,
-  SysYParser::InitValContext* initVal, bool isConst, const std::vector<Value*>& dims);
-  std::any processConstArrayDef(SysYParser::BTypeContext* btype, const std::string& name,
-  SysYParser::ConstInitValContext* initVal, bool isConst, const std::vector<Value*>& dims);
-  std::any visitGlobalDecl(SysYParser::DeclContext *ctx);
+  //std::any processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator);
+  //std::any processVarDef(SysYParser::BTypeContext* btype, const std::string& name,
+  //SysYParser::InitValContext* initVal, bool isConst);
+  //std::any processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator);
+  //std::any processConstDef(SysYParser::BTypeContext* btype, const std::string& name,
+  //SysYParser::ConstInitValContext* initVal, bool isConst);
+  //std::any processArrayDef(SysYParser::BTypeContext* btype, const std::string& name,
+  //SysYParser::InitValContext* initVal, bool isConst, const std::vector<Value*>& dims);
+  //std::any processConstArrayDef(SysYParser::BTypeContext* btype, const std::string& name,
+  //SysYParser::ConstInitValContext* initVal, bool isConst, const std::vector<Value*>& dims);
+  //std::any visitGlobalDecl(SysYParser::DeclContext *ctx);
   //std::any visitLocalDecl(SysYParser::DeclContext *ctx);
 
 public://FuncDef
