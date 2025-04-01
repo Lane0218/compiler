@@ -338,7 +338,9 @@ std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx)
  * @author ljc
  */
 
+
 std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
+
 {
     // 获取当前基本块和父函数
     auto *currBlock = builder.getBasicBlock();
@@ -516,13 +518,13 @@ std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx)
         Value      *var = mTables.lookup(varName);
         if (!var)
         {
-            throw SemanticError("Undefined variable: " + varName);
+            //throw SemanticError("Undefined variable: " + varName);
         }
         return var;
     }
 
     // 若所有分支未覆盖，抛出错误
-    throw SemanticError("Invalid primary expression syntax");
+    //throw SemanticError("Invalid primary expression syntax");
 }
 
 std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)

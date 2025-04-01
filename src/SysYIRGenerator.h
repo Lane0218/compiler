@@ -1,5 +1,7 @@
-#pragma once
+/*#pragma once
+
 #include "Error.h"
+
 #include "IR.h"
 #include "IRBuilder.h"
 #include "SymbolTable.h"
@@ -7,7 +9,7 @@
 #include "SysYBaseVisitor.h"
 #include "SysYParser.h"
 #include <memory>
-#include <any>
+#include <any>*/
 
 //#pragma once
 
