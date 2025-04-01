@@ -97,11 +97,6 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
     return nullptr;
 }
 
-//临时放这里
-std::any SysYIRGenerator::visitDecl(SysYParser::DeclContext *ctx)
-{
-    return visitChildren(ctx);
-}
 
 // zlyTODO:FUNCDEF
 /**
@@ -177,71 +172,6 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
     builder.setPosition(nextBlock, nextBlock->begin());
     //访问函数体
     visitBlock(ctx->block());
-
-    // printf("\nAll Basic Blocks in function %s:\n", funcName.c_str());
-    // for (const auto &block : func->getBasicBlocks())
-    // {
-    //     printf("Block: %s\n", block->getName().c_str());
-    //     printf("  Instructions:\n");
-    //     for (const auto &inst : block->getInstructions())
-    //     {
-    //         switch (inst->getKind())
-    //         {
-    //         case Instruction::kAdd:
-    //             printf("    add\n");
-    //             break;
-    //         case Instruction::kSub:
-    //             printf("    sub\n");
-    //             break;
-    //         case Instruction::kMul:
-    //             printf("    mul\n");
-    //             break;
-    //         case Instruction::kDiv:
-    //             printf("    div\n");
-    //             break;
-    //         case Instruction::kRem:
-    //             printf("    rem\n");
-    //             break;
-    //         case Instruction::kFAdd:
-    //             printf("    fadd\n");
-    //             break;
-    //         case Instruction::kFSub:
-    //             printf("    fsub\n");
-    //             break;
-    //         case Instruction::kFMul:
-    //             printf("    fmul\n");
-    //             break;
-    //         case Instruction::kFDiv:
-    //             printf("    fdiv\n");
-    //             break;
-    //         case Instruction::kFRem:
-    //             printf("    frem\n");
-    //             break;
-    //         case Instruction::kAlloca:
-    //             printf("    alloca\n");
-    //             break;
-    //         case Instruction::kLoad:
-    //             printf("    load\n");
-    //             break;
-    //         case Instruction::kStore:
-    //             printf("    store\n");
-    //             break;
-    //         case Instruction::kBr:
-    //             printf("    br\n");
-    //             break;
-    //         case Instruction::kCondBr:
-    //             printf("    condbr\n");
-    //             break;
-    //         case Instruction::kReturn:
-    //             printf("    ret\n");
-    //             break;
-    //         default:
-    //             printf("    unknown\n");
-    //             break;
-    //         }
-    //     }
-    //     printf("\n");
-    // }
     return func;
 }
 
