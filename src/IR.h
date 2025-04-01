@@ -845,14 +845,14 @@ protected:
   int variableID;
   int blockID;
   block_list blocks;
-  Value* retValPtr=nullptr;
-  BasicBlock* exitBlock = nullptr; 
+  //Value* retValPtr=nullptr;
+  //BasicBlock* exitBlock = nullptr; 
 
 public:
-  void setRetValPtr(Value *ptr) { retValPtr = ptr; }
-  Value *getRetValPtr() const { return retValPtr; }
+  //void setRetValPtr(Value *ptr) { retValPtr = ptr; }
+  //Value *getRetValPtr() const { return retValPtr; }
 
-  BasicBlock* getExitBlock() const { return exitBlock; }
+  //BasicBlock* getExitBlock() const { return exitBlock; }
 
   Type *getReturnType() const {
     return getType()->as<FunctionType>()->getReturnType();
@@ -866,7 +866,7 @@ public:
     auto block = new BasicBlock(this,name);
     blocks.push_back(std::unique_ptr<BasicBlock>(block));
     if(name=="exit"){
-      exitBlock =block;
+      //exitBlock =block;
     }
     return blocks.back().get();
   }
