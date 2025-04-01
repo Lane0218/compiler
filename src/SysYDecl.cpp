@@ -15,7 +15,7 @@
  */
 namespace sysy {
 
-/*
+
 
 std::any SysYIRGenerator::visitDecl(SysYParser::DeclContext *ctx)
 {
@@ -30,7 +30,7 @@ std::any SysYIRGenerator::visitDecl(SysYParser::DeclContext *ctx)
      }
 }
 
-*/
+
 
 
 /**
@@ -44,7 +44,7 @@ std::any SysYIRGenerator::visitDecl(SysYParser::DeclContext *ctx)
  * - 对于标量变量,直接返回表达式的值
  * - 对于数组变量,递归处理每个元素的初始化,并创建数组初始化器
  */
-/*
+
 Value *createZeroValue(Type *type)
 {
     if (type->isInt())
@@ -60,8 +60,8 @@ Value *createZeroValue(Type *type)
         throw std::runtime_error("Unsupported type for zero value");
     }
 }
-*/
-/*
+
+
 std::any SysYIRGenerator::processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator)
 {
     auto getExprValue = [&]() -> Value *
@@ -137,10 +137,10 @@ std::any SysYIRGenerator::processVarInit(SysYParser::InitValContext *ctx, Type *
             return createLocalArray(type, elements);
         }
     }
-}*/
+}
 
 // 安全转换工具函数
-/*
+
 static Type *safeConvertToType(std::any &value, const char *location)
 {
     try
@@ -441,6 +441,4 @@ std::any SysYIRGenerator::processConstInit(SysYParser::ConstInitValContext *ctx,
     }
 }
 
-
-*/
 }
