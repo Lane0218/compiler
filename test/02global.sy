@@ -1,2 +1,6 @@
-int a1, a2 = 10;
-int a3 = a1 + a2;
+const int a4 = 0;
+int a = 1;
+int main()
+{
+    return 0;
+}

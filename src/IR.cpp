@@ -32,7 +32,7 @@ static inline ostream &printVarName(ostream &os, const Value *var) {
             << var->getName();
 }
 static inline ostream &printBlockName(ostream &os, const BasicBlock *block) {
-  return os << '^' << block->getName();
+  return os << block->getName();
 }
 static inline ostream &printFunctionName(ostream &os, const Function *fn) {
   return os << '@' << fn->getName();
@@ -45,6 +45,7 @@ static inline ostream &printOperand(ostream &os, const Value *value) {
   }
   return printVarName(os, value);
 }
+
 //===----------------------------------------------------------------------===//
 // Types
 //===----------------------------------------------------------------------===//
@@ -377,7 +378,7 @@ void ReturnInst::print(std::ostream &os) const {
 }
 
 void UncondBrInst::print(std::ostream &os) const {
-  os << "br ";
+  os << "br %";
   printBlockName(os, getBlock());
   auto args = getArguments();
   auto b = args.begin(), e = args.end();
@@ -393,7 +394,7 @@ void UncondBrInst::print(std::ostream &os) const {
 }
 
 void CondBrInst::print(std::ostream &os) const {
-  os << "condbr ";
+  os << "condbr %";
   printOperand(os, getCondition()) << ", ";
   printBlockName(os, getThenBlock());
   {
@@ -454,7 +455,7 @@ void StoreInst::print(std::ostream &os) const {
 void Function::print(std::ostream &os) const {
   auto returnType = getReturnType();
   auto paramTypes = getParamTypes();
-  os << *returnType << ' ';
+  os << "define " << *returnType << ' ';
   printFunctionName(os, this) << '(';
   auto b = paramTypes.begin(), e = paramTypes.end();
   if (b != e) {
