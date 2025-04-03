@@ -300,25 +300,6 @@ std::any SysYIRGenerator::processConstInit(SysYParser::ConstInitValContext *ctx,
     return nullptr;
 }
 
-// 安全转换工具函数
-static Type *safeConvertToType(std::any &value, const char *location)
-{
-    try
-    {
-        // 先尝试直接转换
-        if (value.type() == typeid(Type *))
-        {
-            return std::any_cast<Type *>(value);
-        }
-
-        throw std::runtime_error("Unsupported type");
-    }
-    catch (...)
-    {
-        std::cerr << "ERROR: Failed to convert to Type* at " << location << "\nActual type: " << value.type().name() << std::endl;
-        throw;
-    }
-}
 
 Type *safeResolveType(SysYParser::BTypeContext *btype)
 {
