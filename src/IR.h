@@ -933,7 +933,8 @@ public:
   void setConstant(bool value) { isConst = value; }
 
 public:
-  void print(std::ostream &os) const override{};
+  //void print(std::ostream &os) const override{};
+  void print(std::ostream &os) const override;
 }; // class GlobalValue
 
 //! IR unit for representing a SysY compile unit

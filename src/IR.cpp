@@ -469,7 +469,32 @@ void Function::print(std::ostream &os) const {
   }
   os << "}";
 }
+/// 
+void GlobalValue::print(std::ostream &os) const {
+  // 1. 名称：以 @ 开头
+  os << "@" << getName() << " = ";
 
+  // 2. 常量或全局变量
+  
+  os << "global ";
+  
+
+  // 3. 类型：全局变量类型是指针类型，需提取基类型
+  auto *ptrType = static_cast<PointerType *>(getType());
+  Type *baseType = ptrType->getBaseType();
+  os << *baseType;  // 例如 i32、float 或数组类型
+
+  // 4. 初始化值
+  if (hasInit) {
+    os << " ";
+    printOperand(os, init());  // 输出具体值，如 0、10 等
+  } else {
+    os << " zeroinitializer";  // 默认无显式初始化时填充 zeroinitializer
+  }
+
+  os << "\n";
+}
+ 
 void Module::print(std::ostream &os) const {
   for (auto &value : children)
     os << *value << '\n';
