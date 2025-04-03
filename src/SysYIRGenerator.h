@@ -52,15 +52,13 @@ public:
 public: // Decl
     std::any visitDecl(SysYParser::DeclContext *ctx) override;
     std::any processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator);
-    std::any processVarDef(SysYParser::BTypeContext* btype, const std::string& name,
-    SysYParser::InitValContext* initVal, bool isConst);
+    std::any processVarDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst);
     std::any processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator);
-    std::any processConstDef(SysYParser::BTypeContext* btype, const std::string& name,
-    SysYParser::ConstInitValContext* initVal, bool isConst);
-    std::any processArrayDef(SysYParser::BTypeContext* btype, const std::string& name,
-    SysYParser::InitValContext* initVal, bool isConst, const std::vector<Value*>& dims);
-    std::any processConstArrayDef(SysYParser::BTypeContext* btype, const std::string& name,
-    SysYParser::ConstInitValContext* initVal, bool isConst, const std::vector<Value*>& dims);
+    std::any processConstDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst);
+    std::any processArrayDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst,
+        const std::vector<Value *> &dims);
+    std::any processConstArrayDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst,
+        const std::vector<Value *> &dims);
     std::any visitGlobalDecl(SysYParser::DeclContext *ctx);
     std::any visitLocalDecl(SysYParser::DeclContext *ctx);
 
@@ -81,6 +79,8 @@ public: // FuncDef
     std::any visitPrimaryExp(SysYParser::PrimaryExpContext *ctx) override;
     std::any visitNumber(SysYParser::NumberContext *ctx) override;
     std::any visitString(SysYParser::StringContext *ctx) override;
+
+    std::any visitAssignStmt(SysYParser::AssignStmtContext *ctx) override; // ljc added
 };
 
 } // namespace sysy
