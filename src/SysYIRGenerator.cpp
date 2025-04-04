@@ -631,40 +631,141 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
  * @return 返回一个std::any类型的值，表示乘法表达式的结果。
  * @author ljc
  */
+// std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
+// {
+//     // 处理单个unaryExp的情况（没有乘法运算符）
+//     if (ctx->mulExp() == nullptr)
+//     {
+//         return visitUnaryExp(ctx->unaryExp());
+//     }
+
+//     // 处理乘法链 (a * b * c...)
+//     Value *result = nullptr;
+
+//     // 首先处理左操作数（递归处理mulExp）
+//     auto left = ctx->mulExp()->accept(this);
+//     if (left.type() == typeid(Value *))
+//     {
+//         result = std::any_cast<Value *>(left);
+//         // 自动解引用指针（排除函数类型）
+//         if (result->getType()->isPointer() && !result->getType()->isFunction())
+//         {
+//             result = builder.createLoadInst(result);
+//         }
+//     }
+//     else if (left.type() == typeid(int))
+//     {
+//         result = ConstantValue::get(std::any_cast<int>(left));
+//     }
+//     else if (left.type() == typeid(float))
+//     {
+//         result = ConstantValue::get(std::any_cast<float>(left));
+//     }
+
+//     // 处理右操作数（unaryExp）
+//     auto   right = ctx->unaryExp()->accept(this);
+//     Value *rightVal = nullptr;
+//     if (right.type() == typeid(Value *))
+//     {
+//         rightVal = std::any_cast<Value *>(right);
+//         // 自动解引用指针（排除函数类型）
+//         if (rightVal->getType()->isPointer() && !rightVal->getType()->isFunction())
+//         {
+//             rightVal = builder.createLoadInst(rightVal);
+//         }
+//     }
+//     else if (right.type() == typeid(int))
+//     {
+//         rightVal = ConstantValue::get(std::any_cast<int>(right));
+//     }
+//     else if (right.type() == typeid(float))
+//     {
+//         rightVal = ConstantValue::get(std::any_cast<float>(right));
+//     }
+
+//     // 类型检查和处理
+//     if (!result || !rightVal)
+//     {
+//         throw std::runtime_error("Invalid operands for multiplication");
+//     }
+
+//     // 处理类型转换
+//     if (result->getType() != rightVal->getType())
+//     {
+//         if (result->getType()->isFloat() && rightVal->getType()->isInt())
+//         {
+//             rightVal = builder.createItoFInst(rightVal);
+//         }
+//         else if (result->getType()->isInt() && rightVal->getType()->isFloat())
+//         {
+//             result = builder.createItoFInst(result);
+//         }
+//         else
+//         {
+//             throw std::runtime_error("Type mismatch in multiplication");
+//         }
+//     }
+
+//     // 生成乘法指令
+//     if (result->getType()->isInt())
+//     {
+//         result = builder.createMulInst(result, rightVal);
+//     }
+//     else if (result->getType()->isFloat())
+//     {
+//         result = builder.createFMulInst(result, rightVal);
+//     }
+//     else
+//     {
+//         throw std::runtime_error("Unsupported type for multiplication");
+//     }
+
+//     return result;
+// }
+
 std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
 {
-    // 处理单个unaryExp的情况（没有乘法运算符）
+    // 处理单个unaryExp的情况（没有运算符）
     if (ctx->mulExp() == nullptr)
     {
         return visitUnaryExp(ctx->unaryExp());
     }
 
-    // 处理乘法链 (a * b * c...)
-    Value *result = nullptr;
+    // 确定运算符类型（MUL/DIV/MOD）
+    enum
+    {
+        MUL,
+        DIV,
+        MOD
+    } opType
+        = ctx->MUL() ? MUL
+        : ctx->DIV() ? DIV
+                     : MOD;
 
-    // 首先处理左操作数（递归处理mulExp）
-    auto left = ctx->mulExp()->accept(this);
+    // 处理左操作数（递归处理mulExp）
+    Value *leftVal = nullptr;
+    auto   left = ctx->mulExp()->accept(this);
     if (left.type() == typeid(Value *))
     {
-        result = std::any_cast<Value *>(left);
+        leftVal = std::any_cast<Value *>(left);
         // 自动解引用指针（排除函数类型）
-        if (result->getType()->isPointer() && !result->getType()->isFunction())
+        if (leftVal->getType()->isPointer() && !leftVal->getType()->isFunction())
         {
-            result = builder.createLoadInst(result);
+            leftVal = builder.createLoadInst(leftVal);
         }
     }
     else if (left.type() == typeid(int))
     {
-        result = ConstantValue::get(std::any_cast<int>(left));
+        leftVal = ConstantValue::get(std::any_cast<int>(left));
     }
     else if (left.type() == typeid(float))
     {
-        result = ConstantValue::get(std::any_cast<float>(left));
+        leftVal = ConstantValue::get(std::any_cast<float>(left));
     }
 
     // 处理右操作数（unaryExp）
-    auto   right = ctx->unaryExp()->accept(this);
     Value *rightVal = nullptr;
+    auto   right = ctx->unaryExp()->accept(this);
     if (right.type() == typeid(Value *))
     {
         rightVal = std::any_cast<Value *>(right);
@@ -684,43 +785,65 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
     }
 
     // 类型检查和处理
-    if (!result || !rightVal)
+    if (!leftVal || !rightVal)
     {
-        throw std::runtime_error("Invalid operands for multiplication");
+        throw std::runtime_error("Invalid operands for arithmetic operation");
     }
 
     // 处理类型转换
-    if (result->getType() != rightVal->getType())
+    if (leftVal->getType() != rightVal->getType())
     {
-        if (result->getType()->isFloat() && rightVal->getType()->isInt())
+        if (leftVal->getType()->isFloat() && rightVal->getType()->isInt())
         {
             rightVal = builder.createItoFInst(rightVal);
         }
-        else if (result->getType()->isInt() && rightVal->getType()->isFloat())
+        else if (leftVal->getType()->isInt() && rightVal->getType()->isFloat())
         {
-            result = builder.createItoFInst(result);
+            leftVal = builder.createItoFInst(leftVal);
         }
         else
         {
-            throw std::runtime_error("Type mismatch in multiplication");
+            throw std::runtime_error("Type mismatch in arithmetic operation");
         }
     }
 
-    // 生成乘法指令
-    if (result->getType()->isInt())
+    // 生成运算指令
+    Value *result = nullptr;
+    if (leftVal->getType()->isInt())
     {
-        result = builder.createMulInst(result, rightVal);
+        switch (opType)
+        {
+        case MUL:
+            result = builder.createMulInst(leftVal, rightVal);
+            break;
+        case DIV:
+            result = builder.createDivInst(leftVal, rightVal);
+            break;
+        case MOD:
+            result = builder.createRemInst(leftVal, rightVal);
+            break;
+        }
     }
-    else if (result->getType()->isFloat())
+    else if (leftVal->getType()->isFloat())
     {
-        result = builder.createFMulInst(result, rightVal);
+        switch (opType)
+        {
+        case MUL:
+            result = builder.createFMulInst(leftVal, rightVal);
+            break;
+        case DIV:
+            result = builder.createFDivInst(leftVal, rightVal);
+            break;
+        case MOD:
+            throw std::runtime_error("Modulo operation not supported for float");
+        }
     }
     else
     {
-        throw std::runtime_error("Unsupported type for multiplication");
+        throw std::runtime_error("Unsupported type for arithmetic operation");
     }
 
-    return result;
+    return static_cast<Value *>(result);
 }
 
 /**
