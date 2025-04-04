@@ -516,50 +516,51 @@ std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
 }
 
 /**
- * @brief 访问并处理AddExp节点，生成相应的中间表示（IR）代码。
+ * @brief 访问并处理AddExpContext节点，生成相应的中间表示（IR）。
  *
- * 该函数用于处理加法表达式（AddExp），包括单个mulExp的情况以及加法链（a + b + c...）。
- * 根据表达式的结构，递归地处理左操作数和右操作数，并进行类型检查和转换。
- * 最终生成相应的加法指令并返回结果。
+ * 该函数用于处理加法表达式（AddExp），包括处理单个mulExp的情况（没有加减运算符），
+ * 以及处理包含加减运算符的表达式。根据运算符类型（ADD或SUB），递归处理左操作数
+ * 和右操作数，并进行类型检查和处理。最终生成相应的加法或减法运算指令。
  *
- * @param ctx AddExp节点的上下文指针。
- * @return std::any 包含生成的中间表示（IR）代码的Value指针。
+ * @param ctx AddExpContext节点指针，表示要处理的加法表达式。
+ * @return std::any 包含生成的中间表示（IR）的Value*对象。
  * @author ljc
  */
 std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 {
-    // 处理单个mulExp的情况（没有加法运算符）
+    // 处理单个mulExp的情况（没有加减运算符）
     if (ctx->addExp() == nullptr)
     {
         return visitMulExp(ctx->mulExp());
     }
 
-    // 处理加法链 (a + b + c...)
-    Value *result = nullptr;
+    // 确定运算符类型（ADD或SUB）
+    bool isAddition = ctx->ADD() != nullptr;
 
-    // 首先处理左操作数（递归处理addExp）
-    auto left = ctx->addExp()->accept(this);
+    // 处理左操作数（递归处理addExp）
+    Value *leftVal = nullptr;
+    auto   left = ctx->addExp()->accept(this);
     if (left.type() == typeid(Value *))
     {
-        result = std::any_cast<Value *>(left);
+        leftVal = std::any_cast<Value *>(left);
         // 自动解引用指针（排除函数类型）
-        if (result->getType()->isPointer() && !result->getType()->isFunction())
+        if (leftVal->getType()->isPointer() && !leftVal->getType()->isFunction())
         {
-            result = builder.createLoadInst(result);
+            leftVal = builder.createLoadInst(leftVal);
         }
     }
     else if (left.type() == typeid(int))
     {
-        result = ConstantValue::get(std::any_cast<int>(left));
+        leftVal = ConstantValue::get(std::any_cast<int>(left));
     }
     else if (left.type() == typeid(float))
     {
-        result = ConstantValue::get(std::any_cast<float>(left));
+        leftVal = ConstantValue::get(std::any_cast<float>(left));
     }
 
     // 处理右操作数（mulExp）
-    auto   right = ctx->mulExp()->accept(this);
     Value *rightVal = nullptr;
+    auto   right = ctx->mulExp()->accept(this);
     if (right.type() == typeid(Value *))
     {
         rightVal = std::any_cast<Value *>(right);
@@ -579,140 +580,45 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
     }
 
     // 类型检查和处理
-    if (!result || !rightVal)
+    if (!leftVal || !rightVal)
     {
-        throw std::runtime_error("Invalid operands for addition");
+        throw std::runtime_error("Invalid operands for arithmetic operation");
     }
 
     // 处理类型转换
-    if (result->getType() != rightVal->getType())
+    if (leftVal->getType() != rightVal->getType())
     {
-        if (result->getType()->isFloat() && rightVal->getType()->isInt())
+        if (leftVal->getType()->isFloat() && rightVal->getType()->isInt())
         {
             rightVal = builder.createItoFInst(rightVal);
         }
-        else if (result->getType()->isInt() && rightVal->getType()->isFloat())
+        else if (leftVal->getType()->isInt() && rightVal->getType()->isFloat())
         {
-            result = builder.createItoFInst(result);
+            leftVal = builder.createItoFInst(leftVal);
         }
         else
         {
-            throw std::runtime_error("Type mismatch in addition");
+            throw std::runtime_error("Type mismatch in arithmetic operation");
         }
     }
 
-    // 生成加法指令
-    if (result->getType()->isInt())
+    // 生成运算指令并确保返回Value*类型
+    Value *result = nullptr;
+    if (leftVal->getType()->isInt())
     {
-        result = builder.createAddInst(result, rightVal);
+        result = isAddition ? builder.createAddInst(leftVal, rightVal) : builder.createSubInst(leftVal, rightVal);
     }
-    else if (result->getType()->isFloat())
+    else if (leftVal->getType()->isFloat())
     {
-        result = builder.createFAddInst(result, rightVal);
+        result = isAddition ? builder.createFAddInst(leftVal, rightVal) : builder.createFSubInst(leftVal, rightVal);
     }
     else
     {
-        throw std::runtime_error("Unsupported type for addition");
+        throw std::runtime_error("Unsupported type for arithmetic operation");
     }
 
-    return result;
+    return static_cast<Value *>(result); // 显式转换为Value*再封装为any
 }
-
-// std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
-// {
-//     // 处理单个mulExp的情况（没有加减运算符）
-//     if (ctx->addExp() == nullptr)
-//     {
-//         return visitMulExp(ctx->mulExp());
-//     }
-
-//     // 确定运算符类型（ADD或SUB）
-//     // bool isAddition = ctx->ADD() != nullptr;
-
-//     // 处理左操作数（递归处理addExp）
-//     Value *leftVal = nullptr;
-//     auto   left = ctx->addExp()->accept(this);
-//     if (left.type() == typeid(Value *))
-//     {
-//         leftVal = std::any_cast<Value *>(left);
-//         // 自动解引用指针（排除函数类型）
-//         if (leftVal->getType()->isPointer() && !leftVal->getType()->isFunction())
-//         {
-//             leftVal = builder.createLoadInst(leftVal);
-//         }
-//     }
-//     else if (left.type() == typeid(int))
-//     {
-//         leftVal = ConstantValue::get(std::any_cast<int>(left));
-//     }
-//     else if (left.type() == typeid(float))
-//     {
-//         leftVal = ConstantValue::get(std::any_cast<float>(left));
-//     }
-
-//     // 处理右操作数（mulExp）
-//     Value *rightVal = nullptr;
-//     auto   right = ctx->mulExp()->accept(this);
-//     if (right.type() == typeid(Value *))
-//     {
-//         rightVal = std::any_cast<Value *>(right);
-//         // 自动解引用指针（排除函数类型）
-//         if (rightVal->getType()->isPointer() && !rightVal->getType()->isFunction())
-//         {
-//             rightVal = builder.createLoadInst(rightVal);
-//         }
-//     }
-//     else if (right.type() == typeid(int))
-//     {
-//         rightVal = ConstantValue::get(std::any_cast<int>(right));
-//     }
-//     else if (right.type() == typeid(float))
-//     {
-//         rightVal = ConstantValue::get(std::any_cast<float>(right));
-//     }
-
-//     // 类型检查和处理
-//     if (!leftVal || !rightVal)
-//     {
-//         throw std::runtime_error("111Invalid operands for arithmetic operation");
-//     }
-
-//     // 处理类型转换
-//     if (leftVal->getType() != rightVal->getType())
-//     {
-//         if (leftVal->getType()->isFloat() && rightVal->getType()->isInt())
-//         {
-//             rightVal = builder.createItoFInst(rightVal);
-//         }
-//         else if (leftVal->getType()->isInt() && rightVal->getType()->isFloat())
-//         {
-//             leftVal = builder.createItoFInst(leftVal);
-//         }
-//         else
-//         {
-//             throw std::runtime_error("Type mismatch in arithmetic operation");
-//         }
-//     }
-
-//     // 生成运算指令
-
-//     printf("111\n");
-//     if (leftVal->getType()->isInt())
-//     {
-//         printf("222\n");
-//         return builder.createAddInst(leftVal, rightVal);
-//         // return isAddition ? builder.createAddInst(leftVal, rightVal) : builder.createSubInst(leftVal, rightVal);
-//     }
-//     else if (leftVal->getType()->isFloat())
-//     {
-//         return builder.createFAddInst(leftVal, rightVal);
-//         // return isAddition ? builder.createFAddInst(leftVal, rightVal) : builder.createFSubInst(leftVal, rightVal);
-//     }
-//     else
-//     {
-//         throw std::runtime_error("Unsupported type for arithmetic operation");
-//     }
-// }
 
 /**
  * @brief 访问并处理乘法表达式 (MulExp)。
