@@ -1,8 +1,10 @@
 //test add
 
 
-int main(){
+float main(){
     float a=10, b=2;
-
-    return a +b;
+    int n=10,m;
+    m=5;
+    int c=n%m;
+    return a /b*c;
 } 
