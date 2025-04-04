@@ -137,84 +137,6 @@ std::any SysYIRGenerator::processVarInit(SysYParser::InitValContext *ctx, Type *
     return type->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
 }
 
-// std::any SysYIRGenerator::processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator)
-// {
-//     auto getExprValue = [&]() -> Value *
-//     {
-//         try
-//         {
-//             auto result = ctx->exp()->accept(generator);
-
-//             if (result.type() == typeid(Value *))
-//             {
-//                 return any_cast<Value *>(result);
-//             }
-//             else if (result.type() == typeid(int))
-//             {
-//                 return ConstantValue::get(any_cast<int>(result));
-//             }
-//             else if (result.type() == typeid(float))
-//             {
-//                 return ConstantValue::get(any_cast<float>(result));
-//             }
-//             throw std::runtime_error("Unsupported type");
-//         }
-//         catch (...)
-//         {
-//             return type->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
-//         }
-//     };
-
-//     if (ctx->exp())
-//     {
-//         try
-//         {
-//             Value *value = getExprValue();
-
-//             if (!value->getType()->isInt() && !value->getType()->isFloat())
-//             {
-//                 throw std::runtime_error("Initializer type mismatch");
-//             }
-
-//             if (type != value->getType())
-//             {
-//                 return type->isInt() ? builder.createFtoIInst(value) : builder.createItoFInst(value);
-//             }
-//             return value;
-//         }
-//         catch (...)
-//         {
-//             return type->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
-//         }
-//     }
-
-/*else
-{
-    // 数组初始化
-    std::vector<Value*> elements;
-    for (auto initVal : ctx->initVal()) {
-        elements.push_back(any_cast<Value*>(processVarInit(initVal, type, generator))); // 递归调用
-    }
-
-    // 如果是全局作用域，创建全局数组
-    if (mTables.isGlobalScope()) {
-        if (elements.empty()) {
-            // 如果数组为空，创建一个零初始化的全局常量
-            return module->createGlobalValue("", type, {}, nullptr);
-        }
-        else {
-            // 如果数组不为空，创建一个全局数组
-            return module->createGlobalValue("", type, {}, elements); // ✅ 使用所有元素;
-        }
-    }
-
-    // 如果是局部作用域，创建局部数组
-    else {
-        return createLocalArray(type, elements);
-    }
-}*/
-// }
-
 std::any SysYIRGenerator::processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator)
 {
     auto getConstExpr = [&]() -> Value *
@@ -300,7 +222,6 @@ std::any SysYIRGenerator::processConstInit(SysYParser::ConstInitValContext *ctx,
     return nullptr;
 }
 
-
 Type *safeResolveType(SysYParser::BTypeContext *btype)
 {
     // 优先通过语法树直接判断类型
@@ -318,75 +239,169 @@ Type *safeResolveType(SysYParser::BTypeContext *btype)
         return nullptr;
 }
 
+/**
+ * @brief 处理变量定义，生成相应的中间表示（IR）。
+ * 这一版生成的ir是正确的
+ *
+ * 该函数根据给定的基本类型、变量名、初始化值和常量标志，生成相应的变量定义的中间表示。
+ * 支持全局变量和局部变量的处理，并进行类型检查和初始化。
+ *
+ * @param btype 基本类型的上下文。
+ * @param name 变量名。
+ * @param initVal 初始化值的上下文。
+ * @param isConst 是否为常量。
+ * @return 返回生成的变量对应的中间表示值。
+ * @author ljc
+ */
 std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst)
 {
-    // 安全获取类型
+    // 1. 安全获取基本类型（增加调试输出）
     Type *baseType = safeResolveType(btype);
-    // 创建指针类型
-    Type *pointerType = Type::getPointerType(baseType);
-    // 处理初始化值
-    Value *init = nullptr;
-    if (initVal)
+    if (!baseType)
     {
-        init = any_cast<Value *>(processVarInit(initVal, baseType, this));
+        std::cerr << "ERROR: Failed to resolve type for variable " << name << std::endl;
+        throw std::runtime_error("Type resolution failed");
     }
 
+    // 2. 创建指针类型（增加类型验证）
+    Type *pointerType = Type::getPointerType(baseType);
+    if (!pointerType || !pointerType->isPointer())
+    {
+        std::cerr << "ERROR: Invalid pointer type for variable " << name << " (base type: " << (baseType ? baseType->kind : -1) << ")" << std::endl;
+        throw std::runtime_error("Pointer type creation failed");
+    }
+
+    // 3. 处理初始化值（更安全的类型转换）
+    Value *initValue = nullptr;
+    if (initVal)
+    {
+        try
+        {
+            // 3.1 优先处理简单字面量
+            if (initVal->exp())
+            {
+                auto expResult = initVal->exp()->accept(this);
+
+                // 处理整型字面量
+                if (expResult.type() == typeid(int))
+                {
+                    int val = std::any_cast<int>(expResult);
+                    if (baseType->isFloat())
+                    {
+                        initValue = ConstantValue::get(static_cast<float>(val));
+                        std::cout << "Created float constant: " << val << ".0" << std::endl;
+                    }
+                    else
+                    {
+                        initValue = ConstantValue::get(val);
+                    }
+                }
+                // 处理浮点字面量
+                else if (expResult.type() == typeid(float))
+                {
+                    float val = std::any_cast<float>(expResult);
+                    if (baseType->isInt())
+                    {
+                        initValue = ConstantValue::get(static_cast<int>(val));
+                    }
+                    else
+                    {
+                        initValue = ConstantValue::get(val);
+                    }
+                }
+                // 处理复杂表达式结果
+                else if (expResult.has_value() && expResult.type() == typeid(Value *))
+                {
+                    initValue = std::any_cast<Value *>(expResult);
+
+                    // 安全解引用
+                    if (initValue->getType()->isPointer() && !initValue->getType()->isFunction())
+                    {
+                        initValue = builder.createLoadInst(initValue);
+                    }
+
+                    // 类型转换
+                    if (initValue->getType() != baseType)
+                    {
+                        if (baseType->isInt() && initValue->getType()->isFloat())
+                        {
+                            initValue = builder.createFtoIInst(initValue);
+                        }
+                        else if (baseType->isFloat() && initValue->getType()->isInt())
+                        {
+                            initValue = builder.createItoFInst(initValue);
+                        }
+                    }
+                }
+            }
+            // 3.2 处理数组等复杂初始化
+            else
+            {
+                initValue = any_cast<Value *>(processVarInit(initVal, baseType, this));
+            }
+        }
+        catch (const std::bad_any_cast &e)
+        {
+            std::cerr << "WARNING: Type cast failed for variable " << name << ": " << e.what() << std::endl;
+            initValue = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
+        }
+        catch (...)
+        {
+            std::cerr << "WARNING: Unknown error initializing variable " << name << std::endl;
+            initValue = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
+        }
+    }
+
+    // 4. 处理全局变量（增加空指针检查）
     if (mTables.isGlobalScope())
     {
-        GlobalValue *globalVar = module->createGlobalValue(name, pointerType, {}, init);
-        // GlobalValue *globalVar = module->createGlobalValue(name, baseType, {}, init);
+        std::vector<Value *> dims;
+        GlobalValue         *globalVar = module->createGlobalValue(name, pointerType, dims, initValue);
+
+        if (!globalVar)
+        {
+            std::cerr << "ERROR: Failed to create global variable " << name << std::endl;
+            throw std::runtime_error("Global variable creation failed");
+        }
+
+        globalVar->setConstant(isConst);
         mTables.insert(name, globalVar);
-        return std::make_any<Value *>(static_cast<Value *>(globalVar));
+        return static_cast<Value *>(globalVar);
     }
+    // 5. 处理局部变量（更安全的内存分配）
     else
     {
-        AllocaInst *localVar = builder.createAllocaInst(pointerType, {}, name);
-        if (init)
+        AllocaInst *alloca = builder.createAllocaInst(pointerType, {}, name);
+        if (!alloca)
         {
-            builder.createStoreInst(init, localVar);
+            std::cerr << "ERROR: Failed to allocate memory for " << name << std::endl;
+            throw std::runtime_error("Memory allocation failed");
         }
-        mTables.insert(name, localVar);
-        return std::make_any<Value *>(static_cast<Value *>(localVar));
+
+        // 安全存储初始化值
+        if (initValue)
+        {
+            try
+            {
+                // 确保存储的值类型匹配
+                if (initValue->getType() != baseType)
+                {
+                    std::cerr << "WARNING: Type mismatch when storing to " << name << " (expected " << baseType->kind << ", got "
+                              << initValue->getType()->kind << ")" << std::endl;
+                }
+                builder.createStoreInst(initValue, alloca);
+            }
+            catch (...)
+            {
+                std::cerr << "WARNING: Failed to store initial value for " << name << std::endl;
+            }
+        }
+
+        mTables.insert(name, alloca);
+        return static_cast<Value *>(alloca);
     }
 }
-/*
-std::any SysYIRGenerator::processConstDef(
-    SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst)
-{
-    // 获取基本类型
-    Type *baseType = any_cast<Type *>(visitBType(btype));
-    Type *pointerType = Type::getPointerType(baseType);
 
-    // 处理初始化值
-    Value *init = nullptr;
-    if (initVal)
-    {
-        init = any_cast<Value *>(processConstInit(initVal, baseType, this));
-    }
-
-    // 根据作用域创建不同类型的常量
-    if (mTables.isGlobalScope())
-    {
-        // 创建全局常量
-        GlobalValue *globalVar = module->createGlobalValue(name, pointerType, {}, init);
-        globalVar->setConstant(true); // 设置为常量
-
-        // 插入符号表
-        mTables.insert(name, globalVar);
-        return globalVar;
-    }
-    else
-    {
-        // 创建局部变量（局部常量在 IR 层面就是局部变量）
-        AllocaInst *localVar = builder.createAllocaInst(pointerType, {}, name);
-        if (init)
-        {
-            builder.createStoreInst(init, localVar);
-        }
-        mTables.insert(name, localVar);
-        return localVar;
-    }
-}*/
 std::any SysYIRGenerator::processConstDef(
     SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst)
 {
