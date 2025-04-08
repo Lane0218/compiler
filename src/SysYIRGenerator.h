@@ -11,7 +11,7 @@
 #include <memory>
 
 //#pragma once
-
+#include "Error.h"
 #include "../build/src/SysYBaseVisitor.h"
 #include "../build/src/SysYParser.h"
 #include "../build/src/SysYVisitor.h"
@@ -67,6 +67,9 @@ public: // FuncDef
     std::any visitFuncType(SysYParser::FuncTypeContext *ctx) override;
     std::any visitFuncFParams(SysYParser::FuncFParamsContext *ctx) override;
     std::any visitFuncRParams(SysYParser::FuncRParamsContext *ctx) override;
+    std::any visitCall(SysYParser::CallContext *ctx) override;
+    Value * tryAutoCast(Value *from, Type *to);
+    std::any visitBType(SysYParser::BTypeContext *ctx) override;
     std::any visitBlock(SysYParser::BlockContext *ctx) override;
     std::any visitBlockItem(SysYParser::BlockItemContext *ctx) override;
     std::any visitReturnStmt(SysYParser::ReturnStmtContext *ctx) override;

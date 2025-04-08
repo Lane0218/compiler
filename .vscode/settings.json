@@ -72,6 +72,8 @@
         "span": "cpp",
         "cinttypes": "cpp",
         "typeindex": "cpp",
-        "valarray": "cpp"
+        "valarray": "cpp",
+        "codecvt": "cpp",
+        "ranges": "cpp"
     }
 }
