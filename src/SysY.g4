@@ -109,7 +109,6 @@ funcDef: funcType IDENT '(' funcFParams? ')' block;
 funcType: 'void' | 'int' | 'float';
 funcFParams: funcFParam (',' funcFParam)*;
 funcFParam: bType IDENT ('[' ']' ('[' exp ']')*)?;
-
 block: '{' blockItem* '}';
 blockItem: decl | stmt;
 stmt:
@@ -140,12 +139,13 @@ number: ILITERAL | FLITERAL;
 //number: INTEGER | FLOATING;
 unaryExp:
 	primaryExp
-	| IDENT '(' funcRParams ')'
-	| IDENT '(' ')'
+	| call
 	| unaryOp unaryExp;
 unaryOp: '+' | '-' | '!';
 funcRParams: funcRParam (',' funcRParam)*;
 funcRParam: exp;
+call: IDENT '(' funcRParams? ')';
+
 mulExp: unaryExp | mulExp ('*' | '/' | '%') unaryExp;
 addExp: mulExp | addExp ('+' | '-') mulExp;
 relExp: addExp | relExp ('<' | '>' | '<=' | '>=') addExp;
@@ -153,5 +153,4 @@ eqExp: relExp | eqExp ('==' | '!=') relExp;
 lAndExp: eqExp | lAndExp '&&' eqExp;
 lOrExp: lAndExp | lOrExp '||' lAndExp;
 constExp: addExp;
-
 string: STRING;
