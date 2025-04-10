@@ -246,16 +246,32 @@ std::any SysYIRGenerator::visitBType(SysYParser::BTypeContext *ctx)
 std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
 {
     vector<Value*> paramValues;
+    if (!ctx)
+        return paramValues;
     auto params = ctx->funcRParam();
-    //遍历参数
+
+    // 遍历参数
     for (auto param : params)
     {
         auto exp = param->exp();
-        auto paramValue = std::any_cast<Value*>(exp->accept(this));
-        paramValues.push_back(paramValue);
+        auto result = exp->accept(this);
+
+        // 如果参数是局部变量
+        if (result.has_value() && result.type() == typeid(Value*))
+        {
+            Value *paramValue = std::any_cast<Value*>(result);
+
+            // 如果它是局部变量（在符号表中查找）
+            if (paramValue->getType()->isPointer()) { // 检查是否是栈上分配的局部变量
+                // 对局部变量进行加载操作
+                paramValue = builder.createLoadInst(paramValue);
+            }
+            paramValues.push_back(paramValue);
+        }
     }
     return paramValues;
 }
+
 
 /** 
  * @brief 访问函数调用节点，生成相应的中间表示（IR）。
@@ -303,9 +319,10 @@ std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
         paramValues[i] = castedArg;
     }
 
+    auto *callInst = builder.createCallInst(func, paramValues);
+    assert(callInst && "Failed to generate call instruction");
+    return static_cast<Value*>(callInst);
 
-    builder.createCallInst(func, paramValues);
-    return visitChildren(ctx);
 }
 
 Value * SysYIRGenerator::tryAutoCast(Value *from, Type *to) {
@@ -399,27 +416,18 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
     if (hasExp)
     {
         // 获取返回值表达式
-
         auto expResult = ctx->exp()->accept(this);
-
-        // printf(expResult.type().name());
+        
         if (expResult.has_value())
         {
             try
             {
                 exp = std::any_cast<Value *>(expResult);
-                // printf("hello!!!begin\n");
-                // printf(exp->isPointer() ? "pointer" : "not pointer");
-                // printf("\nhello!!!end\n");
-
                 // 确保返回值不是指针
                 if (exp->getType()->isPointer())
                 {
                     exp = builder.createLoadInst(exp);
                 }
-                // printf("hello!!!begin\n");
-                // printf(exp->isPointer() ? "pointer" : "not pointer");
-                // printf("\nhello!!!end\n");
             }
             catch (const std::bad_any_cast &)
             {
@@ -498,8 +506,7 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
     auto exitBlock = func->addBasicBlock("exit");
     builder.createUncondBrInst(exitBlock, {});
     builder.setPosition(exitBlock, exitBlock->begin());
-    builder.createReturnInst(exp);
-    return nullptr;
+    return builder.createReturnInst(exp);
 }
 
 /**
@@ -794,7 +801,7 @@ std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
         {
             Value *val = std::any_cast<Value *>(result);
 
-            if (val->getType()->isPointer() && !val->getType()->isPointer())
+            if (val->getType()->isPointer())
             {
                 return builder.createLoadInst(val);
             }
