@@ -17,6 +17,8 @@ add_executable(sysyc
   IR.cpp
   SysYDecl.cpp
   SysYIRGenerator.cpp
+  SysYStmt.cpp
+  SysYExp.cpp
   Backend.cpp
 )
 target_include_directories(sysyc PRIVATE ${CMAKE_CURRENT_BINARY_DIR})

@@ -1,6 +1,0 @@
-//test file for backend lab
-const int a = 1;
-const int b = 2;
-int main() {  
-  return a+b;
-}

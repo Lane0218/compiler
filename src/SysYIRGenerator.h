@@ -37,6 +37,8 @@ private:
     Value *createLocalArray(Type *type, const std::vector<Value *> &elements);
 
 public:
+    //std::vector<Type*> currentCallArgTypes;
+
     SysYIRGenerator() = default;
 
 public:
