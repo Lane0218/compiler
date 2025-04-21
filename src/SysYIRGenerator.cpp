@@ -126,6 +126,7 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
         {
             paramTypes = any_cast<vector<Type *>>(visitFuncFParams(ctx->funcFParams()));
         }
+        //std::cerr << "Function param count: " << paramTypes.size() << std::endl;
         const auto retType = any_cast<Type *>(visitFuncType(ctx->funcType()));
         const auto FunctionType = Type::getFunctionType(retType, paramTypes);
         func = module->createFunction(funcName, FunctionType);
@@ -142,27 +143,39 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
     if (ctx->funcFParams())
     {
         auto params = ctx->funcFParams()->funcFParam();
-        // auto paramTypes = func->getParamTypes();
+        assert(params.size() == paramTypes.size() && "Parameter count mismatch");
+
         for (size_t i = 0; i < paramTypes.size(); ++i)
         {
             auto paramType = paramTypes[i];
             auto paramName = params[i]->IDENT()->getText();
-            // 创建 Argument 类型的 Value，提供所有必需的参数
-
+            auto paramValue = entryBlock->createArgument(paramType, paramName);
+            //bool isArray = !params[i]->LBRACK().empty();
+            //std::cerr << "Inserting param: " << paramName << ", type: " << paramType << std::endl;
             //在栈上分配空间存参数
-            std::vector<Value *> dims;
-            if (paramType->isPointer())
+            /*
+             std::vector<Value *> dims;
+            if (isArray)
             {
                 dims.push_back(0);
-                for (auto exp : params[i]->exp())
-                    dims.push_back(dynamic_cast<ConstantValue *>(any_cast<Value *>(exp->accept(this))));
+                if (!params[i]->exp().empty()) {
+                    for (auto exp : params[i]->exp()) {
+                        auto dimVal = any_cast<Value *>(exp->accept(this));
+                        auto cval = dynamic_cast<ConstantValue *>(dimVal);
+                        assert(cval && "Expected constant for array size");
+                        dims.push_back(cval);
+                    }
+                }
+                //for (auto exp : params[i]->exp())
+                //    dims.push_back(dynamic_cast<ConstantValue *>(any_cast<Value *>(exp->accept(this))));
             }
-            auto paramValue = entryBlock->createArgument(paramType, paramName);
-            auto paramAlloca = builder.createAllocaInst(paramType, dims, paramName + ".addr");
+            */
+            Type* ptrType = Type::getPointerType(paramType);
+            auto paramAlloca = builder.createAllocaInst(ptrType, {}, paramName + ".addr");
             // 存储参数到分配的空间
             builder.createStoreInst(paramValue, paramAlloca);
             // 将参数值插入符号表
-            mTables.insert(paramName, paramValue);
+            mTables.insert(paramName, paramAlloca);
         }
     }
     //创建next block
@@ -206,20 +219,32 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
 {
     vector<Type *> paramTypes;
     auto           params = ctx->funcFParam();
+    std::cerr << "FuncFParams size: " << params.size() << std::endl;
     //遍历参数
     for (auto param : params)
     {
+         std::cerr << "Processing param: " << param->IDENT()->getText() << std::endl;
         bool isArray = not param->LBRACK().empty();
         //获取参数类型，和名称
-        auto base_type = any_cast<Type *>(visitBType(param->bType()));
+        auto baseType = any_cast<Type *>(visitBType(param->bType()));
         auto paramName = param->IDENT()->getText();
-
+        if (baseType == nullptr) {
+            std::cerr << "Error: base type is null for param " << param->IDENT()->getText() << std::endl;
+        }
         if (!isArray)
         {
-            paramTypes.push_back(base_type);
-            continue;
+            paramTypes.push_back(baseType);
+            
         }
         //处理数组参数:TODO
+        else {
+            // 每多一个 [], 就是一个指针级别
+            Type *ptrType = Type::getPointerType(baseType);
+            for (size_t i = 1; i < param->LBRACK().size(); ++i) {
+                ptrType = Type::getPointerType(ptrType);
+            }
+            paramTypes.push_back(ptrType);
+        }
         // Type* arrayType = Type::getArrayType(base_type);
         // paramTypes.push_back(arrayType);
     }
