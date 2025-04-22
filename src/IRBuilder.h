@@ -3,6 +3,7 @@
 #include "IR.h"
 #include <cassert>
 #include <memory>
+#include <stack>
 
 namespace sysy {
 
@@ -10,6 +11,9 @@ class IRBuilder {
 private:
   BasicBlock *block;
   BasicBlock::iterator position;
+
+  // 真假跳转目标栈
+  std::stack<std::pair<BasicBlock*, BasicBlock*>> tfStack;
 
 public:
   IRBuilder() = default;
@@ -25,6 +29,29 @@ public:
     this->position = position;
   }
   void setPosition(BasicBlock::iterator position) { this->position = position; }
+
+  // 真假跳转目标栈相关函数
+  void pushTF(BasicBlock* trueTarget, BasicBlock* falseTarget) {
+    tfStack.push({trueTarget, falseTarget});
+  }
+
+  void popTF() {
+    tfStack.pop();
+  }
+
+  BasicBlock* getTrueTarget() const {
+    return tfStack.empty() ? nullptr : tfStack.top().first;
+  }
+
+  BasicBlock* getFalseTarget() const {
+    return tfStack.empty() ? nullptr : tfStack.top().second;
+  }
+
+  void setInsertPoint(BasicBlock* block) {
+    this->block = block;
+    this->position = block->end();
+  }
+
 
 public:
   CallInst *createCallInst(Function *callee,

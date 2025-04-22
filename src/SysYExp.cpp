@@ -3,6 +3,33 @@ using namespace std;
 namespace sysy
 {
 
+
+/*
+
+exp: addExp;
+cond: lOrExp;
+lVal: IDENT ('[' exp ']')*;
+lParen:'(' exp ')';
+primaryExp: lParen | lVal | number;
+number: ILITERAL | FLITERAL;
+unaryExp:
+	primaryExp
+	| call
+	| unaryOp unaryExp;
+unaryOp: '+' | '-' | '!';
+
+mulExp: unaryExp | mulExp ('*' | '/' | '%') unaryExp;
+addExp: mulExp | addExp ('+' | '-') mulExp;
+relExp: addExp | relExp ('<' | '>' | '<=' | '>=') addExp;
+eqExp: relExp | eqExp ('==' | '!=') relExp;
+lAndExp: eqExp | lAndExp '&&' eqExp;
+lOrExp: lAndExp | lOrExp '||' lAndExp;
+constExp: addExp;
+string: STRING;
+
+*/
+
+//exp: addExp;
 /**
  * @brief 访问 Exp 节点并生成相应的中间表示（IR）。
  *
@@ -13,7 +40,6 @@ namespace sysy
  * @return std::any 返回 addExp 子节点的访问结果，类型为 std::any，可以包含任意类型的数据。
  * @author ljc
  */
-
 std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
 {
     // 检查是否是加法表达式
@@ -26,7 +52,7 @@ std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
             Value *val = std::any_cast<Value *>(result);
 
             // 如果值是指针类型且不是函数指针，生成加载指令
-            if (val->getType()->isPointer() && !val->getType()->isPointer())
+            if (val->getType()->isPointer())
             {
                 return builder.createLoadInst(val);
             }
@@ -143,6 +169,203 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 
     return static_cast<Value *>(result); // 显式转换为Value*再封装为any
 }
+
+//cond: lOrExp;
+/** 
+*author:zly
+*/
+std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
+{
+    return visitLOrExp(ctx->lOrExp());
+}
+
+/**
+ * @brief 访问逻辑或表达式。
+ * 
+ * 该函数处理SysY中的逻辑或操作。逻辑或表达式具有以下形式：
+ * lOrExp: lAndExp | lOrExp '||' lAndExp
+ * 
+ * 控制流管理如下：
+ * Visit a logical OR expression.
+ * 
+ * This function handles the logical OR operation in SysY. The logical OR expression
+ * has the form: lOrExp: lAndExp | lOrExp '||' lAndExp
+ * 
+ * The control flow is managed as follows:
+ * - If the left operand is true, jump to the true target
+ * - If the left operand is false, evaluate the right operand
+ * - The right operand's result determines the final outcome
+ * 
+ * @param ctx The context of the logical OR expression
+ * @return The result of the logical OR operation
+ * @author zly
+**/
+std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
+{
+    if (!ctx->OR()) {
+        // 只有 lAndExp，没有 ||
+        return visitLAndExp(ctx->lAndExp());
+    }
+    //为右侧exp创建基本块
+    auto Func = builder.getBasicBlock()->getParent();
+    auto rhsBB = Func->addBasicBlock("LOrRHSBB");
+    rhsBB->getPredecessors().push_back(builder.getBasicBlock());
+    builder.getBasicBlock()->getSuccessors().push_back(rhsBB);
+    //处理左侧lOrExp
+    builder.pushTF(builder.getTrueTarget(),rhsBB);
+    // get lhs value
+    auto lhs = any_cast<Value *>(ctx->lOrExp()->accept(this));
+    // create condbr instr
+    builder.createCondBrInst(lhs, builder.getTrueTarget(), builder.getFalseTarget(), {},{});
+    builder.popTF();
+    //Func->resetVariableID();
+    // generate code for rhs block
+    builder.setPosition(rhsBB, rhsBB->begin());
+    return (ctx->lAndExp()->accept(this));
+}
+
+
+/**
+ * @brief 访问并处理LVal节点，生成相应的中间表示（IR）。
+ *
+ * 该函数用于处理SysY语言中的LVal（左值）节点，根据其是否为赋值语句的左值来决定生成不同的中间表示。
+ *
+ * @param ctx 指向SysYParser生成的LValContext的指针，表示当前处理的LVal节点。
+ * @return 返回一个std::any类型的值，根据LVal是否为赋值语句的左值，返回变量指针或加载指令的结果。
+ * @author ljc
+ */
+std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
+{
+    // 1. 获取变量名
+    std::string varName = ctx->IDENT()->getText();
+
+    // 2. 在符号表中查找变量
+    Value *var = mTables.lookup(varName);
+    if (!var)
+    {
+        throw std::runtime_error("Undefined variable: " + varName);
+    }
+
+    // 3. 判断是否是赋值语句的左值
+    bool isLeftValue = false;
+    if (ctx->parent)
+    {
+        // 检查父节点是否是赋值语句
+        if (auto assignStmt = dynamic_cast<SysYParser::AssignStmtContext *>(ctx->parent))
+        {
+            if (assignStmt->lVal() == ctx)
+            {
+                isLeftValue = true;
+            }
+        }
+    }
+
+    // 4. 如果是赋值语句的左值，直接返回指针
+    if (isLeftValue)
+    {
+        return var;
+    }
+
+    // 5. 否则生成加载指令并返回值
+    return builder.createLoadInst(var);
+}
+
+std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx)
+{
+    std::any result = nullptr;
+    if (ctx->number())
+    {
+        // 处理数值常量
+        std::string numStr = ctx->number()->getText();
+        if (numStr.find('.') != std::string::npos || numStr.find('e') != std::string::npos || numStr.find('E') != std::string::npos)
+        {
+            float val = std::stof(numStr);
+            result = static_cast<Value *>(ConstantValue::get(val));
+            return result;
+        }
+        else
+        {
+            int val = std::stoi(numStr);
+            result = static_cast<Value *>(ConstantValue::get(val));
+            return result;
+        }
+    }
+    else if (ctx->lParen())
+    {
+        // 处理括号表达式 (exp)
+        return visitExp(ctx->lParen()->exp()); // 递归处理内部表达式
+    }
+    else if (ctx->lVal())
+    {
+        // 处理变量访问
+        std::string varName = ctx->lVal()->getText();
+        Value      *var = mTables.lookup(varName);
+        if (!var)
+        {
+             throw SemanticError("Undefined variable: " + varName);
+        }
+        return var;
+    }
+
+    return nullptr;
+}
+
+/**
+ * @brief 访问一元表达式节点
+ * @param ctx 一元表达式的语法树节点
+ * @return 返回访问结果
+ */
+std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
+{
+    // 检查是否是函数调用表达式
+    if (ctx->call()) {
+        auto result = visitCall(ctx->call());
+
+        // 处理调用返回值，如果需要加载，类似于之前的检查
+        if (result.has_value() && result.type() == typeid(Value *))
+        {
+            Value *val = std::any_cast<Value *>(result);
+
+            if (val->getType()->isPointer())
+            {
+                return builder.createLoadInst(val);
+            }
+        }
+
+        return result;
+    }
+    // 返回 primaryExp 的结果
+    if(ctx->primaryExp()){
+        return visitPrimaryExp(ctx->primaryExp()); 
+    }
+    if(ctx->unaryOp()){
+        std::string op = ctx->unaryOp()->getText();
+        auto operand_any = ctx->unaryExp()->accept(this);
+        Value *operand = std::any_cast<Value *>(operand_any);
+        if (op == "+") {
+            return operand;
+        } 
+        else if (op == "-") {
+            if(operand->getType()->isInt()){
+                return builder.createNegInst(operand);
+            }
+            else if(operand->getType()->isFloat()){
+                return builder.createFNegInst(operand);
+            }
+        } 
+        else if (op == "!") {
+            
+        } 
+        else {
+            assert(false && "Unknown unary operator");
+        }
+    }
+
+    assert(false && "Unhandled unaryExp case");
+    return nullptr;
+    
+}
+
 
 /**
  * @brief 访问并处理乘法表达式 (MulExp)。
@@ -278,120 +501,47 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
     return static_cast<Value *>(result);
 }
 
-/**
- * @brief 访问一元表达式节点
- * @param ctx 一元表达式的语法树节点
- * @return 返回访问结果
- */
-
-std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
+std::any SysYIRGenerator::visitRelExp(SysYParser::RelExpContext *ctx)
 {
-    // 检查是否是函数调用表达式
-    if (ctx->call()) {
-        auto result = visitCall(ctx->call());
-
-        // 处理调用返回值，如果需要加载，类似于之前的检查
-        if (result.has_value() && result.type() == typeid(Value *))
-        {
-            Value *val = std::any_cast<Value *>(result);
-
-            if (val->getType()->isPointer())
-            {
-                return builder.createLoadInst(val);
-            }
-        }
-
-        return result;
+    return visitChildren(ctx);
+}
+std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
+{
+    return visitChildren(ctx);
+}
+//lAndExp: eqExp | lAndExp '&&' eqExp;
+std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
+{
+     if (!ctx->AND()) {
+        // 只有 eqExp，没有 &&
+        return visitEqExp(ctx->eqExp());
     }
-    // 返回 primaryExp 的结果
-    if(ctx->primaryExp()){
-        return visitPrimaryExp(ctx->primaryExp()); 
-    }
+    //为右侧exp创建基本块
+    auto Func = builder.getBasicBlock()->getParent();
+    auto rhsBB = Func->addBasicBlock("LAndRHSBB");
+    rhsBB->getPredecessors().push_back(builder.getBasicBlock());
+    builder.getBasicBlock()->getSuccessors().push_back(rhsBB);
+    //处理左侧lAndExp
+    builder.pushTF(rhsBB,builder.getFalseTarget());
+    // get lhs value
+    auto lhs = any_cast<Value *>(ctx->lAndExp()->accept(this));
+    // create condbr instr
+    builder.createCondBrInst(lhs, builder.getTrueTarget(), builder.getFalseTarget(), {},{});
+    builder.popTF();
+    //Func->resetVariableID();
+    // generate code for rhs block
+    builder.setPosition(rhsBB, rhsBB->begin());
+    return (ctx->eqExp()->accept(this));
 }
 
-/**
- * @brief 访问并处理LVal节点，生成相应的中间表示（IR）。
- *
- * 该函数用于处理SysY语言中的LVal（左值）节点，根据其是否为赋值语句的左值来决定生成不同的中间表示。
- *
- * @param ctx 指向SysYParser生成的LValContext的指针，表示当前处理的LVal节点。
- * @return 返回一个std::any类型的值，根据LVal是否为赋值语句的左值，返回变量指针或加载指令的结果。
- * @author ljc
- */
-std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
+std::any SysYIRGenerator::visitConstExp(SysYParser::ConstExpContext *ctx)
 {
-    // 1. 获取变量名
-    std::string varName = ctx->IDENT()->getText();
-
-    // 2. 在符号表中查找变量
-    Value *var = mTables.lookup(varName);
-    if (!var)
-    {
-        throw std::runtime_error("Undefined variable: " + varName);
-    }
-
-    // 3. 判断是否是赋值语句的左值
-    bool isLeftValue = false;
-    if (ctx->parent)
-    {
-        // 检查父节点是否是赋值语句
-        if (auto assignStmt = dynamic_cast<SysYParser::AssignStmtContext *>(ctx->parent))
-        {
-            if (assignStmt->lVal() == ctx)
-            {
-                isLeftValue = true;
-            }
-        }
-    }
-
-    // 4. 如果是赋值语句的左值，直接返回指针
-    if (isLeftValue)
-    {
-        return var;
-    }
-
-    // 5. 否则生成加载指令并返回值
-    return builder.createLoadInst(var);
+    return visitChildren(ctx);
+}
+std::any SysYIRGenerator::visitString(SysYParser::StringContext *ctx)
+{
+    return visitChildren(ctx);
 }
 
-std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx)
-{
-    std::any result = nullptr;
-    if (ctx->number())
-    {
-        // 处理数值常量
-        std::string numStr = ctx->number()->getText();
-        if (numStr.find('.') != std::string::npos || numStr.find('e') != std::string::npos || numStr.find('E') != std::string::npos)
-        {
-            float val = std::stof(numStr);
-            result = static_cast<Value *>(ConstantValue::get(val));
-            return result;
-        }
-        else
-        {
-            int val = std::stoi(numStr);
-            result = static_cast<Value *>(ConstantValue::get(val));
-            return result;
-        }
-    }
-    else if (ctx->lParen())
-    {
-        // 处理括号表达式 (exp)
-        return visitExp(ctx->lParen()->exp()); // 递归处理内部表达式
-    }
-    else if (ctx->lVal())
-    {
-        // 处理变量访问
-        std::string varName = ctx->lVal()->getText();
-        Value      *var = mTables.lookup(varName);
-        if (!var)
-        {
-             throw SemanticError("Undefined variable: " + varName);
-        }
-        return var;
-    }
-
-    return nullptr;
-}
 
 }

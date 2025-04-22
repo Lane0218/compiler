@@ -228,4 +228,35 @@ std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
     return nullptr;
 }
 
+std::any SysYIRGenerator::visitBreakStmt(SysYParser::BreakStmtContext *ctx)
+{
+    auto *breakBlock = builder.getBasicBlock();
+    auto *func = breakBlock->getParent();
+    if (!func)
+    {
+        cerr << "Error: Break statement outside a loop." << endl;
+        exit(EXIT_FAILURE);
+    }
+    auto *exitBlock = func->addBasicBlock("exit");
+    builder.createUncondBrInst(exitBlock, {});
+    return nullptr;
+}
+
+std::any SysYIRGenerator::visitContinueStmt(SysYParser::ContinueStmtContext *ctx)
+{
+    auto *continueBlock = builder.getBasicBlock();
+    auto *func = continueBlock->getParent();
+    if (!func)
+    {
+        cerr << "Error: Continue statement outside a loop." << endl;
+        exit(EXIT_FAILURE);
+    }
+    auto *loopBlock = func->getLoopBlock();
+    if (!loopBlock)
+    {
+        cerr << "Error: Continue statement not in a loop." << endl;
+        exit(EXIT_FAILURE);
+    }
+    builder.createUncondBrInst(loopBlock, {});
+    return nullptr;
 }
