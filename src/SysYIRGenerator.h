@@ -84,6 +84,10 @@ public: // FuncDef
     std::any visitString(SysYParser::StringContext *ctx) override;
 
     std::any visitAssignStmt(SysYParser::AssignStmtContext *ctx) override; // ljc added
+
+public:
+    std::any SysYIRGenerator::visitStmt(SysYParser::StmtContext *ctx);
+    std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx);
 };
 
 } // namespace sysy
