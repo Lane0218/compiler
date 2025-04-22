@@ -371,7 +371,6 @@ Value * SysYIRGenerator::tryAutoCast(Value *from, Type *to) {
  * @return 返回std::any类型的空指针，表示该函数不返回具体值。
  * @author ljc
  */
-
 std::any SysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx)
 {
     // 创建新的作用域
@@ -415,26 +414,5 @@ std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx)
     return nullptr;
 }
 
-/**
- * @brief 访问条件表达式节点
- * @param ctx 条件表达式的语法树节点
- * @return 返回访问结果
- */
-
-std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
-{
-    return visitChildren(ctx);
-}
-
-
-std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)
-{
-    return visitChildren(ctx);
-}
-
-std::any SysYIRGenerator::visitString(SysYParser::StringContext *ctx)
-{
-    return visitChildren(ctx);
-}
 
 } // namespace sysy
