@@ -13,6 +13,7 @@ class SymbolTable {
   enum ScopeKind{
     Global,
     Local,
+    Block,
   };
 public:
 /** 全局符号表（Global Symbol Table）
@@ -48,8 +49,19 @@ struct LocalScope {
   ~LocalScope() {
     tables_ref.exit();
   }
+
+
 };  
 
+struct BlockScope {
+  SymbolTable& tables_ref;
+  BlockScope(SymbolTable& tables) : tables_ref(tables) {
+    tables.enter(Block);
+  }
+  ~BlockScope() {
+    tables_ref.exit();
+  }
+};
 
 private:
   /** 符号表的实现
@@ -68,6 +80,9 @@ public:
   }
   bool isLocalScope() const {
     return symbols.front().first == Local;
+  }
+  bool isBlockScope() const {
+    return symbols.front().first == Block;
   }
   /** 为当前作用域插入符号 */
   void insert(const std::string& name, sysy::Value* value) {
