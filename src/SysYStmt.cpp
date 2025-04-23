@@ -263,89 +263,118 @@ std::any SysYIRGenerator::visitContinueStmt(SysYParser::ContinueStmtContext *ctx
 */
 /////////////////////////////////////if语句/////////////////////////////////////////
 
-std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
-    {
-        // 初始化计数器
-        //builder.if_add();
-        //auto curblock = builder.getBasicBlock();
-        BasicBlock* curblock = builder.getBasicBlock();
-        Function* curfunc = curblock->getParent();
 
-        // 创建基本块：
-        const auto thenblock = curfunc->addBasicBlock();   // THEN 分支
-        const auto mergeblock = curfunc->addBasicBlock();; // 合并块
+std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx) {
+    std::cerr << "=== Entering visitIfStmt ===" << std::endl;
+    
+    // 初始化计数器
+    BasicBlock* curblock = builder.getBasicBlock();
+    std::cerr << "Current block: " << curblock << std::endl;
+    
+    Function* curfunc = curblock->getParent();
+    std::cerr << "Current function: " << curfunc << std::endl;
 
-        // 处理条件表达式
-        auto cond = any_cast<Value*>(ctx->cond()->accept(this));
-        // if-then语句
-        if(ctx->stmt().size() == 1)
-        {
-            // 将 thenblock 添加为 current_block 的后继块
-            curblock->getSuccessors().push_back(thenblock);
-            // 将 current_block 添加为 thenblock 的前驱块
-            thenblock->getPredecessors().push_back(curblock);
+    // 创建基本块
+    const auto thenblock = curfunc->addBasicBlock();   // THEN 分支
+    const auto mergeblock = curfunc->addBasicBlock();  // 合并块
+    std::cerr << "Created blocks - then: " << thenblock << ", merge: " << mergeblock << std::endl;
 
-            mergeblock->getPredecessors().push_back(thenblock);
-            thenblock->getSuccessors().push_back(mergeblock);
+    // 处理条件表达式
+    std::cerr << "Processing condition..." << std::endl;
+    auto cond = any_cast<Value*>(ctx->cond()->accept(this));
+    std::cerr << "Condition value: " << cond << std::endl;
 
-            curblock->getSuccessors().push_back(mergeblock);
-            mergeblock->getPredecessors().push_back(curblock);
-            
-            builder.createCondBrInst(
-                cond,           // 条件值
-                thenblock,      // true目标
-                mergeblock,      // false目标
-                {},             // true参数
-                {}              // false参数
-            );
-            //builder.pushTF(thenblock, mergeblock);
-
-           // 处理then块
-            builder.setPosition(thenblock, thenblock->begin());
-            visitStmt(ctx->stmt()[0]);
-            Value* then_br = builder.createUncondBrInst(mergeblock, {});// then 跳转到 merge
-
-            //设置插入点到退出块
-            builder.setPosition(mergeblock, mergeblock->begin());
-        }
+    // if-then语句
+    if(ctx->stmt().size() == 1) {
+        std::cerr << "Processing if-then case..." << std::endl;
         
-        else if(ctx->stmt().size() == 2) { //if-then-else语句
-            const auto elseblock = curfunc->addBasicBlock();  // ELSE 分支
-            
-            curblock->getSuccessors().push_back(thenblock);
-            thenblock->getPredecessors().push_back(curblock);
-            curblock->getSuccessors().push_back(elseblock);
-            elseblock->getPredecessors().push_back(curblock);
+        // 连接当前块 → then
+        curblock->getSuccessors().push_back(thenblock);
+        thenblock->getPredecessors().push_back(curblock);
+        std::cerr << "Connected current->then" << std::endl;
 
-             // 连接 then/else → merge
-            thenblock->getSuccessors().push_back(mergeblock);
-            elseblock->getSuccessors().push_back(mergeblock);
-            mergeblock->getPredecessors().push_back(thenblock);
-            mergeblock->getPredecessors().push_back(elseblock);
-  
-            builder.createCondBrInst(
-                cond,           // 条件值
-                thenblock,      // true目标
-                mergeblock,      // false目标
-                {},             // true参数
-                {}              // false参数
-            );
+        // 连接 then → merge
+        mergeblock->getPredecessors().push_back(thenblock);
+        thenblock->getSuccessors().push_back(mergeblock);
+        std::cerr << "Connected then->merge" << std::endl;
 
-           // 处理 then 块
-            builder.setPosition(thenblock, thenblock->begin());
-            visitStmt(ctx->stmt(0));
-            builder.createUncondBrInst(mergeblock, {}); // then → merge
+        // 连接当前块 → merge (直接跳转)
+        curblock->getSuccessors().push_back(mergeblock);
+        mergeblock->getPredecessors().push_back(curblock);
+        std::cerr << "Connected current->merge" << std::endl;
 
-            // 处理 else 块
-            builder.setPosition(elseblock, elseblock->begin());
-            visitStmt(ctx->stmt(1));
-            builder.createUncondBrInst(mergeblock, {}); // else → merge
+        // 创建条件分支指令
+        std::cerr << "Creating conditional branch..." << std::endl;
+        builder.createCondBrInst(
+            cond,           // 条件值
+            thenblock,      // true目标
+            mergeblock,     // false目标
+            {},             // true参数
+            {}              // false参数
+        );
 
-           
-            // 设置插入点到 mergeblock
-            builder.setPosition(mergeblock, mergeblock->begin());
-        }
+        // 处理then块
+        std::cerr << "Processing then block..." << std::endl;
+        builder.setPosition(thenblock, thenblock->begin());
+        visitStmt(ctx->stmt()[0]);
+        std::cerr << "Creating unconditional branch from then to merge..." << std::endl;
+        Value* then_br = builder.createUncondBrInst(mergeblock, {});
+
+        //设置插入点到退出块
+        std::cerr << "Setting insertion point to merge block..." << std::endl;
+        builder.setPosition(mergeblock, mergeblock->begin());
     }
+    else if(ctx->stmt().size() == 2) { //if-then-else语句
+        std::cerr << "Processing if-then-else case..." << std::endl;
+        const auto elseblock = curfunc->addBasicBlock();  // ELSE 分支
+        std::cerr << "Created else block: " << elseblock << std::endl;
+        
+        // 连接当前块 → then 和 else
+        curblock->getSuccessors().push_back(thenblock);
+        thenblock->getPredecessors().push_back(curblock);
+        curblock->getSuccessors().push_back(elseblock);
+        elseblock->getPredecessors().push_back(curblock);
+        std::cerr << "Connected current->then and current->else" << std::endl;
+
+        // 连接 then/else → merge
+        thenblock->getSuccessors().push_back(mergeblock);
+        elseblock->getSuccessors().push_back(mergeblock);
+        mergeblock->getPredecessors().push_back(thenblock);
+        mergeblock->getPredecessors().push_back(elseblock);
+        std::cerr << "Connected then->merge and else->merge" << std::endl;
+
+        // 创建条件分支指令
+        std::cerr << "Creating conditional branch..." << std::endl;
+        builder.createCondBrInst(
+            cond,           // 条件值
+            thenblock,      // true目标
+            elseblock,      // false目标 (应该是elseblock而不是mergeblock)
+            {},             // true参数
+            {}              // false参数
+        );
+
+        // 处理 then 块
+        std::cerr << "Processing then block..." << std::endl;
+        builder.setPosition(thenblock, thenblock->begin());
+        visitStmt(ctx->stmt(0));
+        std::cerr << "Creating unconditional branch from then to merge..." << std::endl;
+        builder.createUncondBrInst(mergeblock, {});
+
+        // 处理 else 块
+        std::cerr << "Processing else block..." << std::endl;
+        builder.setPosition(elseblock, elseblock->begin());
+        visitStmt(ctx->stmt(1));
+        std::cerr << "Creating unconditional branch from else to merge..." << std::endl;
+        builder.createUncondBrInst(mergeblock, {});
+
+        // 设置插入点到 mergeblock
+        std::cerr << "Setting insertion point to merge block..." << std::endl;
+        builder.setPosition(mergeblock, mergeblock->begin());
+    }
+
+    std::cerr << "=== Exiting visitIfStmt ===" << std::endl;
+    return nullptr;
+}
     
 
     
