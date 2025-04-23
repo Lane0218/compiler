@@ -126,6 +126,7 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
         {
             paramTypes = any_cast<vector<Type *>>(visitFuncFParams(ctx->funcFParams()));
         }
+        //std::cerr << "Function param count: " << paramTypes.size() << std::endl;
         const auto retType = any_cast<Type *>(visitFuncType(ctx->funcType()));
         const auto FunctionType = Type::getFunctionType(retType, paramTypes);
         func = module->createFunction(funcName, FunctionType);
@@ -142,27 +143,39 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
     if (ctx->funcFParams())
     {
         auto params = ctx->funcFParams()->funcFParam();
-        // auto paramTypes = func->getParamTypes();
+        assert(params.size() == paramTypes.size() && "Parameter count mismatch");
+
         for (size_t i = 0; i < paramTypes.size(); ++i)
         {
             auto paramType = paramTypes[i];
             auto paramName = params[i]->IDENT()->getText();
-            // 创建 Argument 类型的 Value，提供所有必需的参数
-
+            auto paramValue = entryBlock->createArgument(paramType, paramName);
             //在栈上分配空间存参数
-            std::vector<Value *> dims;
-            if (paramType->isPointer())
+            /*
+             std::vector<Value *> dims;
+            if (isArray)
             {
                 dims.push_back(0);
-                for (auto exp : params[i]->exp())
-                    dims.push_back(dynamic_cast<ConstantValue *>(any_cast<Value *>(exp->accept(this))));
+                if (!params[i]->exp().empty()) {
+                    for (auto exp : params[i]->exp()) {
+                        auto dimVal = any_cast<Value *>(exp->accept(this));
+                        auto cval = dynamic_cast<ConstantValue *>(dimVal);
+                        assert(cval && "Expected constant for array size");
+                        dims.push_back(cval);
+                    }
+                }
+                //for (auto exp : params[i]->exp())
+                //    dims.push_back(dynamic_cast<ConstantValue *>(any_cast<Value *>(exp->accept(this))));
             }
-            auto paramValue = entryBlock->createArgument(paramType, paramName);
-            auto paramAlloca = builder.createAllocaInst(paramType, dims, paramName + ".addr");
-            // 存储参数到分配的空间
+            */
+            bool isArray = !params[i]->LBRACK().empty();  // 注意从语法节点判断
+            Type* realType = paramType;
+            if (!isArray) {
+                realType = Type::getPointerType(paramType);  // 普通变量需要指针包装
+            }
+            auto paramAlloca = builder.createAllocaInst(realType, {}, paramName + ".addr");
             builder.createStoreInst(paramValue, paramAlloca);
-            // 将参数值插入符号表
-            mTables.insert(paramName, paramValue);
+            mTables.insert(paramName, paramAlloca);
         }
     }
     //创建next block
@@ -206,20 +219,32 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
 {
     vector<Type *> paramTypes;
     auto           params = ctx->funcFParam();
+    std::cerr << "FuncFParams size: " << params.size() << std::endl;
     //遍历参数
     for (auto param : params)
     {
+         std::cerr << "Processing param: " << param->IDENT()->getText() << std::endl;
         bool isArray = not param->LBRACK().empty();
         //获取参数类型，和名称
-        auto base_type = any_cast<Type *>(visitBType(param->bType()));
+        auto baseType = any_cast<Type *>(visitBType(param->bType()));
         auto paramName = param->IDENT()->getText();
-
+        if (baseType == nullptr) {
+            std::cerr << "Error: base type is null for param " << param->IDENT()->getText() << std::endl;
+        }
         if (!isArray)
         {
-            paramTypes.push_back(base_type);
-            continue;
+            paramTypes.push_back(baseType);
+            
         }
         //处理数组参数:TODO
+        else {
+            // 每多一个 [], 就是一个指针级别
+            Type *ptrType = Type::getPointerType(baseType);
+            for (size_t i = 1; i < param->LBRACK().size(); ++i) {
+                ptrType = Type::getPointerType(ptrType);
+            }
+            paramTypes.push_back(ptrType);
+        }
         // Type* arrayType = Type::getArrayType(base_type);
         // paramTypes.push_back(arrayType);
     }
@@ -254,7 +279,7 @@ std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
     for (auto param : params)
     {
         auto exp = param->exp();
-        auto result = exp->accept(this);
+        auto result = exp->accept(this);//感觉是exp实现不完整的问题，如果实现完整了根本不需要下面一大段的，也不需要自己去load函数参数吧。
 
         // 如果参数是局部变量
         if (result.has_value() && result.type() == typeid(Value*))
@@ -346,7 +371,6 @@ Value * SysYIRGenerator::tryAutoCast(Value *from, Type *to) {
  * @return 返回std::any类型的空指针，表示该函数不返回具体值。
  * @author ljc
  */
-
 std::any SysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx)
 {
     // 创建新的作用域
@@ -389,641 +413,6 @@ std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx)
     }
     return nullptr;
 }
-/**
- * @brief 访问并处理SysY语言中的语句节点。
- *
- * 该函数用于处理SysY语言中的各种语句节点，包括返回语句。根据语句类型，执行相应的访问操作。
- *
- * @param ctx 指向SysYParser生成的语句上下文对象的指针。
- * @return 返回一个std::any类型的值，用于存储访问结果。
- * @author ljc
- */
-std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
-{
-    // 获取当前基本块和父函数
-    auto *currBlock = builder.getBasicBlock();
-    auto *func = currBlock->getParent();
-    if (!func)
-    {
-        cerr << "Error: Return statement outside a function." << endl;
-        exit(EXIT_FAILURE);
-    }
 
-    // 检查返回值表达式是否存在
-    bool   hasExp = ctx->exp() != nullptr;
-    Value *exp = nullptr;
-
-    if (hasExp)
-    {
-        // 获取返回值表达式
-        auto expResult = ctx->exp()->accept(this);
-        
-        if (expResult.has_value())
-        {
-            try
-            {
-                exp = std::any_cast<Value *>(expResult);
-                // 确保返回值不是指针
-                if (exp->getType()->isPointer())
-                {
-                    exp = builder.createLoadInst(exp);
-                }
-            }
-            catch (const std::bad_any_cast &)
-            {
-                // 处理字面量情况
-                if (expResult.type() == typeid(int))
-                {
-                    exp = ConstantValue::get(std::any_cast<int>(expResult));
-                }
-                else if (expResult.type() == typeid(float))
-                {
-                    exp = ConstantValue::get(std::any_cast<float>(expResult));
-                }
-            }
-        }
-    }
-
-    // 处理void函数情况
-    if (func->getReturnType()->isVoid())
-    {
-        if (hasExp)
-        {
-            cerr << "Error: Void function cannot return a value." << endl;
-            exit(EXIT_FAILURE);
-        }
-        // 跳转到 exit 块
-        auto exitBlock = func->addBasicBlock("exit");
-        builder.createUncondBrInst(exitBlock, {});
-        builder.setPosition(exitBlock, exitBlock->begin());
-        builder.createReturnInst(nullptr);
-        return nullptr;
-    }
-    // 处理非void函数但没有返回值的情况
-    else if (!hasExp)
-    {
-        cerr << "Error: Non-void function must return a value." << endl;
-        exit(EXIT_FAILURE);
-    }
-
-    // 类型转换处理
-    auto *retType = func->getReturnType();
-    if (exp->getType() != retType)
-    {
-        // 浮点到整型转换
-        if (exp->getType()->isFloat() && retType->isInt())
-        {
-            if (auto *cst = dynamic_cast<ConstantValue *>(exp))
-            {
-                exp = ConstantValue::get(static_cast<int>(cst->getFloat()));
-            }
-            else
-            {
-                exp = builder.createFtoIInst(exp);
-            }
-        }
-        // 整型到浮点转换
-        else if (exp->getType()->isInt() && retType->isFloat())
-        {
-            if (auto *cst = dynamic_cast<ConstantValue *>(exp))
-            {
-                exp = ConstantValue::get(static_cast<float>(cst->getInt()));
-            }
-            else
-            {
-                exp = builder.createItoFInst(exp);
-            }
-        }
-        // 其他类型不匹配情况
-        else
-        {
-            cerr << "Error: Return type mismatch. Expected " << retType->kind << ", got " << exp->getType()->kind << endl;
-            exit(EXIT_FAILURE);
-        }
-    }
-
-    // 创建退出块并返回
-    auto exitBlock = func->addBasicBlock("exit");
-    builder.createUncondBrInst(exitBlock, {});
-    builder.setPosition(exitBlock, exitBlock->begin());
-    return builder.createReturnInst(exp);
-}
-
-/**
- * @brief 访问 Exp 节点并生成相应的中间表示（IR）。
- *
- * 该函数用于处理 SysY 语法树中的 Exp 节点，通过调用 visit 函数来访问 Exp 节点中的 addExp 子节点，
- * 并返回 addExp 子节点的访问结果。这里的 Exp 节点表示一个表达式，而 addExp 节点表示一个加法表达式。
- *
- * @param ctx 指向 SysYParser 中的 ExpContext 对象的指针，表示当前正在访问的 Exp 节点。
- * @return std::any 返回 addExp 子节点的访问结果，类型为 std::any，可以包含任意类型的数据。
- * @author ljc
- */
-
-std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
-{
-    // 检查是否是加法表达式
-    if (ctx->addExp()) {
-        auto result = visitAddExp(ctx->addExp());
-
-        // 如果结果是 Value* 类型，检查是否需要加载
-        if (result.has_value() && result.type() == typeid(Value *))
-        {
-            Value *val = std::any_cast<Value *>(result);
-
-            // 如果值是指针类型且不是函数指针，生成加载指令
-            if (val->getType()->isPointer() && !val->getType()->isPointer())
-            {
-                return builder.createLoadInst(val);
-            }
-        }
-
-        return result;
-    }
-
-    // 其他处理情况
-    return {};
-}
-
-/**
- * @brief 访问并处理AddExpContext节点，生成相应的中间表示（IR）。
- *
- * 该函数用于处理加法表达式（AddExp），包括处理单个mulExp的情况（没有加减运算符），
- * 以及处理包含加减运算符的表达式。根据运算符类型（ADD或SUB），递归处理左操作数
- * 和右操作数，并进行类型检查和处理。最终生成相应的加法或减法运算指令。
- *
- * @param ctx AddExpContext节点指针，表示要处理的加法表达式。
- * @return std::any 包含生成的中间表示（IR）的Value*对象。
- * @author ljc
- */
-std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
-{
-    // 处理单个mulExp的情况（没有加减运算符）
-    if (ctx->addExp() == nullptr)
-    {
-        return visitMulExp(ctx->mulExp());
-    }
-
-    // 确定运算符类型（ADD或SUB）
-    bool isAddition = ctx->ADD() != nullptr;
-
-    // 处理左操作数（递归处理addExp）
-    Value *leftVal = nullptr;
-    auto   left = ctx->addExp()->accept(this);
-    if (left.type() == typeid(Value *))
-    {
-        leftVal = std::any_cast<Value *>(left);
-        // 自动解引用指针（排除函数类型）
-        if (leftVal->getType()->isPointer() && !leftVal->getType()->isFunction())
-        {
-            leftVal = builder.createLoadInst(leftVal);
-        }
-    }
-    else if (left.type() == typeid(int))
-    {
-        leftVal = ConstantValue::get(std::any_cast<int>(left));
-    }
-    else if (left.type() == typeid(float))
-    {
-        leftVal = ConstantValue::get(std::any_cast<float>(left));
-    }
-
-    // 处理右操作数（mulExp）
-    Value *rightVal = nullptr;
-    auto   right = ctx->mulExp()->accept(this);
-    if (right.type() == typeid(Value *))
-    {
-        rightVal = std::any_cast<Value *>(right);
-        // 自动解引用指针（排除函数类型）
-        if (rightVal->getType()->isPointer() && !rightVal->getType()->isFunction())
-        {
-            rightVal = builder.createLoadInst(rightVal);
-        }
-    }
-    else if (right.type() == typeid(int))
-    {
-        rightVal = ConstantValue::get(std::any_cast<int>(right));
-    }
-    else if (right.type() == typeid(float))
-    {
-        rightVal = ConstantValue::get(std::any_cast<float>(right));
-    }
-
-    // 类型检查和处理
-    if (!leftVal || !rightVal)
-    {
-        throw std::runtime_error("Invalid operands for arithmetic operation");
-    }
-
-    // 处理类型转换
-    if (leftVal->getType() != rightVal->getType())
-    {
-        if (leftVal->getType()->isFloat() && rightVal->getType()->isInt())
-        {
-            rightVal = builder.createItoFInst(rightVal);
-        }
-        else if (leftVal->getType()->isInt() && rightVal->getType()->isFloat())
-        {
-            leftVal = builder.createItoFInst(leftVal);
-        }
-        else
-        {
-            throw std::runtime_error("Type mismatch in arithmetic operation");
-        }
-    }
-
-    // 生成运算指令并确保返回Value*类型
-    Value *result = nullptr;
-    if (leftVal->getType()->isInt())
-    {
-        result = isAddition ? builder.createAddInst(leftVal, rightVal) : builder.createSubInst(leftVal, rightVal);
-    }
-    else if (leftVal->getType()->isFloat())
-    {
-        result = isAddition ? builder.createFAddInst(leftVal, rightVal) : builder.createFSubInst(leftVal, rightVal);
-    }
-    else
-    {
-        throw std::runtime_error("Unsupported type for arithmetic operation");
-    }
-
-    return static_cast<Value *>(result); // 显式转换为Value*再封装为any
-}
-
-/**
- * @brief 访问并处理乘法表达式 (MulExp)。
- *
- * 该函数用于处理SysY语言中的乘法表达式，包括单个unaryExp的情况以及乘法链（a * b * c...）。
- * 它首先递归处理左操作数（mulExp），然后处理右操作数（unaryExp），并进行类型检查和转换。
- * 最后，根据操作数的类型生成相应的乘法指令。
- *
- * @param ctx 指向SysYParser生成的MulExpContext的指针，表示当前的乘法表达式上下文。
- * @return 返回一个std::any类型的值，表示乘法表达式的结果。
- * @author ljc
- */
-std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
-{
-    // 处理单个unaryExp的情况（没有运算符）
-    if (ctx->mulExp() == nullptr)
-    {
-        return visitUnaryExp(ctx->unaryExp());
-    }
-
-    // 确定运算符类型（MUL/DIV/MOD）
-    enum
-    {
-        MUL,
-        DIV,
-        MOD
-    } opType
-        = ctx->MUL() ? MUL
-        : ctx->DIV() ? DIV
-                     : MOD;
-
-    // 处理左操作数（递归处理mulExp）
-    Value *leftVal = nullptr;
-    auto   left = ctx->mulExp()->accept(this);
-    if (left.type() == typeid(Value *))
-    {
-        leftVal = std::any_cast<Value *>(left);
-        // 自动解引用指针（排除函数类型）
-        if (leftVal->getType()->isPointer() && !leftVal->getType()->isFunction())
-        {
-            leftVal = builder.createLoadInst(leftVal);
-        }
-    }
-    else if (left.type() == typeid(int))
-    {
-        leftVal = ConstantValue::get(std::any_cast<int>(left));
-    }
-    else if (left.type() == typeid(float))
-    {
-        leftVal = ConstantValue::get(std::any_cast<float>(left));
-    }
-
-    // 处理右操作数（unaryExp）
-    Value *rightVal = nullptr;
-    auto   right = ctx->unaryExp()->accept(this);
-    if (right.type() == typeid(Value *))
-    {
-        rightVal = std::any_cast<Value *>(right);
-        // 自动解引用指针（排除函数类型）
-        if (rightVal->getType()->isPointer() && !rightVal->getType()->isFunction())
-        {
-            rightVal = builder.createLoadInst(rightVal);
-        }
-    }
-    else if (right.type() == typeid(int))
-    {
-        rightVal = ConstantValue::get(std::any_cast<int>(right));
-    }
-    else if (right.type() == typeid(float))
-    {
-        rightVal = ConstantValue::get(std::any_cast<float>(right));
-    }
-
-    // 类型检查和处理
-    if (!leftVal || !rightVal)
-    {
-        throw std::runtime_error("Invalid operands for arithmetic operation");
-    }
-
-    // 处理类型转换
-    if (leftVal->getType() != rightVal->getType())
-    {
-        if (leftVal->getType()->isFloat() && rightVal->getType()->isInt())
-        {
-            rightVal = builder.createItoFInst(rightVal);
-        }
-        else if (leftVal->getType()->isInt() && rightVal->getType()->isFloat())
-        {
-            leftVal = builder.createItoFInst(leftVal);
-        }
-        else
-        {
-            throw std::runtime_error("Type mismatch in arithmetic operation");
-        }
-    }
-
-    // 生成运算指令
-    Value *result = nullptr;
-    if (leftVal->getType()->isInt())
-    {
-        switch (opType)
-        {
-        case MUL:
-            result = builder.createMulInst(leftVal, rightVal);
-            break;
-        case DIV:
-            result = builder.createDivInst(leftVal, rightVal);
-            break;
-        case MOD:
-            result = builder.createRemInst(leftVal, rightVal);
-            break;
-        }
-    }
-    else if (leftVal->getType()->isFloat())
-    {
-        switch (opType)
-        {
-        case MUL:
-            result = builder.createFMulInst(leftVal, rightVal);
-            break;
-        case DIV:
-            result = builder.createFDivInst(leftVal, rightVal);
-            break;
-        case MOD:
-            throw std::runtime_error("Modulo operation not supported for float");
-        }
-    }
-    else
-    {
-        throw std::runtime_error("Unsupported type for arithmetic operation");
-    }
-
-    return static_cast<Value *>(result);
-}
-
-/**
- * @brief 访问一元表达式节点
- * @param ctx 一元表达式的语法树节点
- * @return 返回访问结果
- */
-
-std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
-{
-    // 检查是否是函数调用表达式
-    if (ctx->call()) {
-        auto result = visitCall(ctx->call());
-
-        // 处理调用返回值，如果需要加载，类似于之前的检查
-        if (result.has_value() && result.type() == typeid(Value *))
-        {
-            Value *val = std::any_cast<Value *>(result);
-
-            if (val->getType()->isPointer())
-            {
-                return builder.createLoadInst(val);
-            }
-        }
-
-        return result;
-    }
-    // 返回 primaryExp 的结果
-    if(ctx->primaryExp()){
-        return visitPrimaryExp(ctx->primaryExp()); 
-    }
-}
-
-/**
- * @brief 访问条件表达式节点
- * @param ctx 条件表达式的语法树节点
- * @return 返回访问结果
- */
-
-std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
-{
-    return visitChildren(ctx);
-}
-
-/**
- * @brief 访问并处理LVal节点，生成相应的中间表示（IR）。
- *
- * 该函数用于处理SysY语言中的LVal（左值）节点，根据其是否为赋值语句的左值来决定生成不同的中间表示。
- *
- * @param ctx 指向SysYParser生成的LValContext的指针，表示当前处理的LVal节点。
- * @return 返回一个std::any类型的值，根据LVal是否为赋值语句的左值，返回变量指针或加载指令的结果。
- * @author ljc
- */
-std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
-{
-    // 1. 获取变量名
-    std::string varName = ctx->IDENT()->getText();
-
-    // 2. 在符号表中查找变量
-    Value *var = mTables.lookup(varName);
-    if (!var)
-    {
-        throw std::runtime_error("Undefined variable: " + varName);
-    }
-
-    // 3. 判断是否是赋值语句的左值
-    bool isLeftValue = false;
-    if (ctx->parent)
-    {
-        // 检查父节点是否是赋值语句
-        if (auto assignStmt = dynamic_cast<SysYParser::AssignStmtContext *>(ctx->parent))
-        {
-            if (assignStmt->lVal() == ctx)
-            {
-                isLeftValue = true;
-            }
-        }
-    }
-
-    // 4. 如果是赋值语句的左值，直接返回指针
-    if (isLeftValue)
-    {
-        return var;
-    }
-
-    // 5. 否则生成加载指令并返回值
-    return builder.createLoadInst(var);
-}
-
-std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx)
-{
-    std::any result = nullptr;
-    if (ctx->number())
-    {
-        // 处理数值常量
-        std::string numStr = ctx->number()->getText();
-        if (numStr.find('.') != std::string::npos || numStr.find('e') != std::string::npos || numStr.find('E') != std::string::npos)
-        {
-            float val = std::stof(numStr);
-            result = static_cast<Value *>(ConstantValue::get(val));
-            return result;
-        }
-        else
-        {
-            int val = std::stoi(numStr);
-            result = static_cast<Value *>(ConstantValue::get(val));
-            return result;
-        }
-    }
-    else if (ctx->lParen())
-    {
-        // 处理括号表达式 (exp)
-        return visitExp(ctx->lParen()->exp()); // 递归处理内部表达式
-    }
-    else if (ctx->lVal())
-    {
-        // 处理变量访问
-        std::string varName = ctx->lVal()->getText();
-        Value      *var = mTables.lookup(varName);
-        if (!var)
-        {
-             throw SemanticError("Undefined variable: " + varName);
-        }
-        return var;
-    }
-
-    return nullptr;
-}
-
-std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)
-{
-    return visitChildren(ctx);
-}
-
-std::any SysYIRGenerator::visitString(SysYParser::StringContext *ctx)
-{
-    return visitChildren(ctx);
-}
-
-/**
- * @brief 访问赋值语句，生成相应的中间表示（IR）代码。
- *
- * 该函数处理SysY语言中的赋值语句，将左值（变量）和右值（表达式）转换为中间表示，
- * 并进行类型检查和必要的类型转换。最后生成存储指令以完成赋值操作。
- *
- * @param ctx 赋值语句的语法上下文。
- * @return std::any 返回值为空，因为该函数主要用于生成中间表示代码。
- * @throws std::runtime_error 如果左值不是指针类型或类型不匹配时抛出异常。
- * @author ljc
- */
-std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
-{
-    // 获取左值（变量）
-    auto   lval = ctx->lVal()->accept(this);
-    Value *var = nullptr;
-    if (lval.type() == typeid(Value *))
-    {
-        var = std::any_cast<Value *>(lval);
-    }
-    else
-    {
-        throw std::runtime_error("Invalid lvalue in assignment");
-    }
-
-    // 验证左值必须是指针类型
-    if (!var->getType()->isPointer())
-    {
-        throw std::runtime_error("Lvalue must be a pointer type");
-    }
-
-    // 获取指针的基础类型
-    Type *varElementType = nullptr;
-    if (auto ptrType = var->getType()->as<PointerType>())
-    {
-        varElementType = ptrType->getBaseType();
-    }
-    else
-    {
-        throw std::runtime_error("Invalid pointer type in assignment");
-    }
-
-    // 获取右值（表达式）
-    auto   exp = ctx->exp()->accept(this);
-    Value *value = nullptr;
-    if (exp.type() == typeid(Value *))
-    {
-        value = std::any_cast<Value *>(exp);
-
-        // 自动解引用指针（如果是变量访问结果）
-        if (value->getType()->isPointer() && !value->getType()->isFunction())
-        {
-            if (auto valPtrType = value->getType()->as<PointerType>())
-            {
-                // 只有指针类型匹配时才解引用
-                if (valPtrType->getBaseType() == varElementType)
-                {
-                    value = builder.createLoadInst(value);
-                }
-            }
-        }
-    }
-    else if (exp.type() == typeid(int))
-    {
-        value = ConstantValue::get(std::any_cast<int>(exp));
-    }
-    else if (exp.type() == typeid(float))
-    {
-        value = ConstantValue::get(std::any_cast<float>(exp));
-    }
-
-    if (!value)
-    {
-        throw std::runtime_error("Invalid right value in assignment");
-    }
-
-    // 类型检查与转换
-    Type *valueType = value->getType();
-    if (varElementType != valueType)
-    {
-        // 允许int和float之间的隐式转换
-        if (varElementType->isInt() && valueType->isFloat())
-        {
-            value = builder.createFtoIInst(value);
-        }
-        else if (varElementType->isFloat() && valueType->isInt())
-        {
-            value = builder.createItoFInst(value);
-        }
-        else
-        {
-            std::ostringstream oss;
-            oss << "Type mismatch in assignment. Expected: ";
-            varElementType->print(oss);
-            oss << ", Got: ";
-            valueType->print(oss);
-            throw std::runtime_error(oss.str());
-        }
-    }
-
-    // 生成存储指令
-    builder.createStoreInst(value, var);
-    return nullptr;
-}
 
 } // namespace sysy

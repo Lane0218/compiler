@@ -1,0 +1,46 @@
+int main() {
+  int a = 10;
+  int b = 3;
+  int c = 0;
+  float f = 1.5;
+  int res;
+
+  // primaryExp: 括号、变量、数字
+  res = (a);          // res = 10
+  res = b;            // res = 3
+  res = 42;           // res = 42
+
+  // unaryExp: + - !
+  res = +a;           // res = 10
+  res = -b;           // res = -3
+  res = !c;           // res = 1
+
+  // mulExp: * / %
+  res = a * b;        // res = 30
+  res = a / b;        // res = 3
+  res = a % b;        // res = 1
+
+  // addExp: + -
+  res = a + b;        // res = 13
+  res = a - b;        // res = 7
+
+  // relExp: < > <= >=
+  res = a < b;        // res = 0
+  res = a > b;        // res = 1
+  res = a <= 10;      // res = 1
+  res = b >= 5;       // res = 0
+
+  // eqExp: == !=
+  res = a == 10;      // res = 1
+  res = b != 3;       // res = 0
+
+  // lAndExp: &&
+  res = (a > 5) && (b < 5);    // res = 1
+  res = (a < 5) && (b < 5);    // res = 0
+
+  // lOrExp: ||
+  res = (a < 5) || (b < 5);    // res = 1
+  res = (a < 5) || (b > 10);   // res = 0
+
+  return 0;
+}

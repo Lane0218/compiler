@@ -430,9 +430,20 @@ void CondBrInst::print(std::ostream &os) const {
 void AllocaInst::print(std::ostream &os) const {
   if (getNumDims())
     cerr << "not implemented yet\n";
+  //cerr << "[DEBUG] AllocaInst type: " << *getType() << "\n";
+  const PointerType *ptrType = dynamic_cast<const PointerType *>(getType());
+  if (!ptrType) {
+    cerr << "[ERROR] getType() is not PointerType!\n";
+    assert(false);
+  }
+  Type *baseType = ptrType->getBaseType();
+  if (!baseType) {
+    cerr << "[ERROR] PointerType::getBaseType() returned nullptr!\n";
+    assert(false);
+  }
   printVarName(os, this) << " = ";
-  os << "alloca "
-     << *static_cast<const PointerType *>(getType())->getBaseType();
+  os << "alloca "<<*baseType;
+     //<< *static_cast<const PointerType *>(getType())->getBaseType();
   os << " : " << *getType();
 }
 
