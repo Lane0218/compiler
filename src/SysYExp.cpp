@@ -46,8 +46,9 @@ std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
     if (ctx->addExp()) {
         auto result = visitAddExp(ctx->addExp());
 
-        // 如果结果是 Value* 类型，检查是否需要加载
-        if (result.has_value() && result.type() == typeid(Value *))
+        // 不能粗暴地全部load，因为可能是左值，可能是数组
+        /*
+         if (result.has_value() && result.type() == typeid(Value *))
         {
             Value *val = std::any_cast<Value *>(result);
 
@@ -57,12 +58,13 @@ std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
                 return builder.createLoadInst(val);
             }
         }
-
+        */
         return result;
     }
 
     // 其他处理情况
-    return {};
+    cerr<<"visitExp error: no addExp!"<<endl;
+    exit(-1);
 }
 
 /**
@@ -208,7 +210,7 @@ std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
     }
     //为右侧exp创建基本块
     auto Func = builder.getBasicBlock()->getParent();
-    auto rhsBB = Func->addBasicBlock("LOrRHSBB");
+    auto rhsBB = Func->addBasicBlock("lor.rhs");
     rhsBB->getPredecessors().push_back(builder.getBasicBlock());
     builder.getBasicBlock()->getSuccessors().push_back(rhsBB);
     //处理左侧lOrExp
@@ -224,7 +226,6 @@ std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
     return (ctx->lAndExp()->accept(this));
 }
 
-
 /**
  * @brief 访问并处理LVal节点，生成相应的中间表示（IR）。
  *
@@ -234,8 +235,8 @@ std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
  * @return 返回一个std::any类型的值，根据LVal是否为赋值语句的左值，返回变量指针或加载指令的结果。
  * @author ljc
  */
-std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
-{
+/*
+std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx){
     // 1. 获取变量名
     std::string varName = ctx->IDENT()->getText();
 
@@ -269,26 +270,50 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
     // 5. 否则生成加载指令并返回值
     return builder.createLoadInst(var);
 }
-
-std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx)
+*/
+//author:zly
+std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
 {
+    std::string varName = ctx->IDENT()->getText();
+    Value *var = mTables.lookup(varName);
+    if (!var) {
+        throw std::runtime_error("Undefined variable: " + varName);
+    }
+
+    // 判断是否是左值（出现在 AssignStmt 的 lVal 部分）
+    bool isLeftValue = false;
+    if (ctx->parent)
+    {
+        if (auto assignStmt = dynamic_cast<SysYParser::AssignStmtContext *>(ctx->parent))
+        {
+            // 关键判断：当前 LVal 是否就是 assignStmt->lVal()
+            if (assignStmt->lVal() == ctx)
+            {
+                isLeftValue = true;
+            }
+        }
+    }
+
+    if (isLeftValue) {
+        return var;  // 返回左值
+    } else {
+        return builder.createLoadInst(var);  // 返回右值
+    }
+}
+/**
+ * @brief 访问并处理PrimaryExp节点，生成相应的中间表示（IR）。
+ *
+ * 该函数用于处理SysY语言中的PrimaryExp节点，包括处理数字、括号表达式和变量访问。
+ *
+ * @param ctx 指向SysYParser生成的PrimaryExpContext的指针，表示当前处理的PrimaryExp节点。
+ * @return 返回一个std::any类型的值，表示PrimaryExp的结果。
+ * @author zly
+*/
+std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx){
     std::any result = nullptr;
     if (ctx->number())
     {
-        // 处理数值常量
-        std::string numStr = ctx->number()->getText();
-        if (numStr.find('.') != std::string::npos || numStr.find('e') != std::string::npos || numStr.find('E') != std::string::npos)
-        {
-            float val = std::stof(numStr);
-            result = static_cast<Value *>(ConstantValue::get(val));
-            return result;
-        }
-        else
-        {
-            int val = std::stoi(numStr);
-            result = static_cast<Value *>(ConstantValue::get(val));
-            return result;
-        }
+        return visitNumber(ctx->number());
     }
     else if (ctx->lParen())
     {
@@ -309,14 +334,50 @@ std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx)
 
     return nullptr;
 }
+std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx){
+    /*
+    std::string numStr = ctx->getText();
+    if (numStr.find('.') != std::string::npos || numStr.find('e') != std::string::npos || numStr.find('E') != std::string::npos)
+    {
+        float val = std::stof(numStr);
+        return static_cast<Value *>(ConstantValue::get(val));
+    }
+    else
+    {
+        int val = std::stoi(numStr);
+        return static_cast<Value *>(ConstantValue::get(val));
+    }
+    */
+    
+    Value* res = nullptr;
+    if (ctx->ILITERAL()) {
+        const auto text = ctx->ILITERAL()->getText();
+        int base = 10;
+        if (text.find("0x") == 0 || text.find("0X") == 0) {
+        base = 16;
+        } else if (text.find("0b") == 0 || text.find("0B") == 0) {
+        base = 2;
+        } else if (text.find("0") == 0) {
+        base = 8;
+        }
+        int val = std::stol(text, 0, base);
+        res = ConstantValue::get(val);
+    } 
+    else if (ctx->FLITERAL()) {
+        const auto text = ctx->FLITERAL()->getText();
+        float val = std::stof(text);
+        res = ConstantValue::get(val);
+    }
+    return static_cast<Value *>(res);
+    
+}
 
 /**
  * @brief 访问一元表达式节点
  * @param ctx 一元表达式的语法树节点
  * @return 返回访问结果
  */
-std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
-{
+std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx){
     // 检查是否是函数调用表达式
     if (ctx->call()) {
         auto result = visitCall(ctx->call());
@@ -354,7 +415,13 @@ std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
             }
         } 
         else if (op == "!") {
-            
+            //只要把true_target和false_target交换位置，就可以实现取反，因为没有bool类型
+            cerr<<"poccess not operator"<<endl;
+            auto true_target = builder.getTrueTarget();
+            auto false_target = builder.getFalseTarget();
+            builder.popTF();
+            builder.pushTF(false_target,true_target);
+            return operand;
         } 
         else {
             assert(false && "Unknown unary operator");
@@ -363,7 +430,6 @@ std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
 
     assert(false && "Unhandled unaryExp case");
     return nullptr;
-    
 }
 
 
@@ -501,14 +567,83 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
     return static_cast<Value *>(result);
 }
 
-std::any SysYIRGenerator::visitRelExp(SysYParser::RelExpContext *ctx)
-{
-    return visitChildren(ctx);
+//relExp: addExp | relExp ('<' | '>' | '<=' | '>=') addExp;
+std::any SysYIRGenerator::visitRelExp(SysYParser::RelExpContext *ctx) {
+    if (!ctx->relExp()) return visitAddExp(ctx->addExp());
+
+    enum { LT, GT, LE, GE } opType =
+        ctx->LT() ? LT :
+        ctx->GT() ? GT :
+        ctx->LE() ? LE : GE;
+
+    Value *lhs = std::any_cast<Value *>(ctx->relExp()->accept(this));
+    Value *rhs = std::any_cast<Value *>(ctx->addExp()->accept(this));
+
+    if (!lhs || !rhs) throw SemanticError("RelExp operand is null");
+
+    // 类型对齐
+    Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat())
+                       ? Type::getFloatType() : Type::getIntType();
+
+    lhs = tryAutoCast(lhs, targetType);
+    rhs = tryAutoCast(rhs, targetType);
+
+    if (targetType->isInt()) {
+        switch (opType) {
+            case LT: return builder.createICmpLTInst(lhs, rhs);
+            case GT: return builder.createICmpGTInst(lhs, rhs);
+            case LE: return builder.createICmpLEInst(lhs, rhs);
+            case GE: return builder.createICmpGEInst(lhs, rhs);
+        }
+    } else {
+        switch (opType) {
+            case LT: return builder.createFCmpLTInst(lhs, rhs);
+            case GT: return builder.createFCmpGTInst(lhs, rhs);
+            case LE: return builder.createFCmpLEInst(lhs, rhs);
+            case GE: return builder.createFCmpGEInst(lhs, rhs);
+        }
+    }
+
+    assert(false && "Unknown relational operator");
+    return nullptr;
 }
+
+//eqExp: relExp | eqExp ('==' | '!=') relExp;
 std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
 {
-    return visitChildren(ctx);
+       if (!ctx->eqExp()) return visitRelExp(ctx->relExp());
+
+    enum { EQ, NE } opType =
+        ctx->EQ() ? EQ : NE;
+
+    Value *lhs = std::any_cast<Value *>(ctx->eqExp()->accept(this));
+    Value *rhs = std::any_cast<Value *>(ctx->relExp()->accept(this));
+
+    if (!lhs || !rhs) throw SemanticError("RelExp operand is null");
+
+    // 类型对齐
+    Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat())
+                       ? Type::getFloatType() : Type::getIntType();
+
+    lhs = tryAutoCast(lhs, targetType);
+    rhs = tryAutoCast(rhs, targetType);
+
+    if (targetType->isInt()) {
+        switch (opType) {
+            case EQ: return builder.createICmpEQInst(lhs, rhs);
+            case NE: return builder.createICmpNEInst(lhs, rhs);
+        }
+    } else {
+        switch (opType) {
+            case EQ: return builder.createFCmpEQInst(lhs, rhs);
+            case NE: return builder.createFCmpNEInst(lhs, rhs);
+        }
+    }
+
+    assert(false && "Unknown relational operator");
+    return nullptr;
 }
+
 //lAndExp: eqExp | lAndExp '&&' eqExp;
 std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
 {
@@ -518,7 +653,7 @@ std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
     }
     //为右侧exp创建基本块
     auto Func = builder.getBasicBlock()->getParent();
-    auto rhsBB = Func->addBasicBlock("LAndRHSBB");
+    auto rhsBB = Func->addBasicBlock("land.rhs");
     rhsBB->getPredecessors().push_back(builder.getBasicBlock());
     builder.getBasicBlock()->getSuccessors().push_back(rhsBB);
     //处理左侧lAndExp
@@ -536,12 +671,42 @@ std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
 
 std::any SysYIRGenerator::visitConstExp(SysYParser::ConstExpContext *ctx)
 {
-    return visitChildren(ctx);
+    return (ctx->addExp()->accept(this));
 }
-std::any SysYIRGenerator::visitString(SysYParser::StringContext *ctx)
-{
-    return visitChildren(ctx);
+
+/*
+//string: STRING;
+std::any SysYIRGenerator::visitString(SysYParser::StringContext *ctx) {
+    std::string rawText = ctx->STRING()->getText(); // 包含双引号和转义符
+    std::string parsedStr = parseEscapedString(rawText); // 去掉引号并处理转义字符
+
+    // 创建全局字符串常量（放在 .rodata 区）
+    Value *strGlobal = module->createGlobalString(parsedStr); // 返回类型为 i8*
+
+    return strGlobal;
 }
+
+std::string parseEscapedString(const std::string &raw) {
+    std::string result;
+    for (size_t i = 1; i + 1 < raw.size(); ++i) { // 去掉首尾引号
+        if (raw[i] == '\\') {
+            ++i;
+            switch (raw[i]) {
+                case 'n': result += '\n'; break;
+                case 'r': result += '\r'; break;
+                case 't': result += '\t'; break;
+                case '\\': result += '\\'; break;
+                case '\"': result += '\"'; break;
+                default: result += raw[i]; break;
+            }
+        } else {
+            result += raw[i];
+        }
+    }
+    return result;
+}
+*/
+
 
 
 }
