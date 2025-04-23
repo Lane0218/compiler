@@ -254,6 +254,8 @@ public:
     block->getInstructions().emplace(position, inst);
     return inst;
   }
+
+  
 };
 
 } // namespace sysy

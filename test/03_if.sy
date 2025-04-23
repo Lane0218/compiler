@@ -1,0 +1,14 @@
+int main()
+{
+    int a = 1;
+    int b;
+    if(a)
+    {
+        b = 0;
+    }
+    else{
+        b = 1;
+    }
+    int c = b;
+    return 0;
+}
