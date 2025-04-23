@@ -1,0 +1,355 @@
+#include "SysYIRGenerator.h"
+using namespace std;
+namespace sysy
+{
+/**
+ * @brief 访问并处理SysY语言中的语句节点。
+ *
+ * 该函数用于处理SysY语言中的各种语句节点，包括返回语句。根据语句类型，执行相应的访问操作。
+ *
+ * @param ctx 指向SysYParser生成的语句上下文对象的指针。
+ * @return 返回一个std::any类型的值，用于存储访问结果。
+ * @author zly
+ */
+std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
+{
+    // 获取当前基本块和父函数
+    auto *currBlock = builder.getBasicBlock();
+    auto *func = currBlock->getParent();
+    if (!func)
+    {
+        cerr << "Error: Return statement outside a function." << endl;
+        exit(EXIT_FAILURE);
+    }
+
+    // 检查返回值表达式是否存在
+    bool   hasExp = ctx->exp() != nullptr;
+    Value *exp = nullptr;
+
+    if (hasExp)
+    {
+        // 获取返回值表达式
+        auto expResult = ctx->exp()->accept(this);
+        
+        if (expResult.has_value())
+        {
+            try
+            {
+                exp = std::any_cast<Value *>(expResult);
+                // 确保返回值不是指针
+                if (exp->getType()->isPointer())
+                {
+                    exp = builder.createLoadInst(exp);
+                }
+            }
+            catch (const std::bad_any_cast &)
+            {
+                // 处理字面量情况
+                if (expResult.type() == typeid(int))
+                {
+                    exp = ConstantValue::get(std::any_cast<int>(expResult));
+                }
+                else if (expResult.type() == typeid(float))
+                {
+                    exp = ConstantValue::get(std::any_cast<float>(expResult));
+                }
+            }
+        }
+    }
+
+    // 处理void函数情况
+    if (func->getReturnType()->isVoid())
+    {
+        if (hasExp)
+        {
+            cerr << "Error: Void function cannot return a value." << endl;
+            exit(EXIT_FAILURE);
+        }
+        // 跳转到 exit 块
+        auto exitBlock = func->addBasicBlock("exit");
+        builder.createUncondBrInst(exitBlock, {});
+        builder.setPosition(exitBlock, exitBlock->begin());
+        builder.createReturnInst(nullptr);
+        return nullptr;
+    }
+    // 处理非void函数但没有返回值的情况
+    else if (!hasExp)
+    {
+        cerr << "Error: Non-void function must return a value." << endl;
+        exit(EXIT_FAILURE);
+    }
+
+    // 类型转换处理
+    auto *retType = func->getReturnType();
+    if (exp->getType() != retType)
+    {
+        // 浮点到整型转换
+        if (exp->getType()->isFloat() && retType->isInt())
+        {
+            if (auto *cst = dynamic_cast<ConstantValue *>(exp))
+            {
+                exp = ConstantValue::get(static_cast<int>(cst->getFloat()));
+            }
+            else
+            {
+                exp = builder.createFtoIInst(exp);
+            }
+        }
+        // 整型到浮点转换
+        else if (exp->getType()->isInt() && retType->isFloat())
+        {
+            if (auto *cst = dynamic_cast<ConstantValue *>(exp))
+            {
+                exp = ConstantValue::get(static_cast<float>(cst->getInt()));
+            }
+            else
+            {
+                exp = builder.createItoFInst(exp);
+            }
+        }
+        // 其他类型不匹配情况
+        else
+        {
+            cerr << "Error: Return type mismatch. Expected " << retType->kind << ", got " << exp->getType()->kind << endl;
+            exit(EXIT_FAILURE);
+        }
+    }
+
+    // 创建退出块并返回
+    auto exitBlock = func->addBasicBlock("exit");
+    builder.createUncondBrInst(exitBlock, {});
+    builder.setPosition(exitBlock, exitBlock->begin());
+    return builder.createReturnInst(exp);
+}
+
+
+/**
+ * @brief 访问赋值语句，生成相应的中间表示（IR）代码。
+ *
+ * 该函数处理SysY语言中的赋值语句，将左值（变量）和右值（表达式）转换为中间表示，
+ * 并进行类型检查和必要的类型转换。最后生成存储指令以完成赋值操作。
+ *
+ * @param ctx 赋值语句的语法上下文。
+ * @return std::any 返回值为空，因为该函数主要用于生成中间表示代码。
+ * @throws std::runtime_error 如果左值不是指针类型或类型不匹配时抛出异常。
+ * @author ljc
+ */
+std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
+{
+    // 获取左值（变量）
+    auto   lval = ctx->lVal()->accept(this);
+    Value *var = nullptr;
+    if (lval.type() == typeid(Value *))
+    {
+        var = std::any_cast<Value *>(lval);
+    }
+    else
+    {
+        throw std::runtime_error("Invalid lvalue in assignment");
+    }
+
+    // 验证左值必须是指针类型
+    if (!var->getType()->isPointer())
+    {
+        throw std::runtime_error("Lvalue must be a pointer type");
+    }
+
+    // 获取指针的基础类型
+    Type *varElementType = nullptr;
+    if (auto ptrType = var->getType()->as<PointerType>())
+    {
+        varElementType = ptrType->getBaseType();
+    }
+    else
+    {
+        throw std::runtime_error("Invalid pointer type in assignment");
+    }
+
+    // 获取右值（表达式）
+    auto   exp = ctx->exp()->accept(this);
+    Value *value = nullptr;
+    if (exp.type() == typeid(Value *))
+    {
+        value = std::any_cast<Value *>(exp);
+
+        // 自动解引用指针（如果是变量访问结果）
+        if (value->getType()->isPointer() && !value->getType()->isFunction())
+        {
+            if (auto valPtrType = value->getType()->as<PointerType>())
+            {
+                // 只有指针类型匹配时才解引用
+                if (valPtrType->getBaseType() == varElementType)
+                {
+                    value = builder.createLoadInst(value);
+                }
+            }
+        }
+    }
+    else if (exp.type() == typeid(int))
+    {
+        value = ConstantValue::get(std::any_cast<int>(exp));
+    }
+    else if (exp.type() == typeid(float))
+    {
+        value = ConstantValue::get(std::any_cast<float>(exp));
+    }
+
+    if (!value)
+    {
+        throw std::runtime_error("Invalid right value in assignment");
+    }
+
+    // 类型检查与转换
+    Type *valueType = value->getType();
+    if (varElementType != valueType)
+    {
+        // 允许int和float之间的隐式转换
+        if (varElementType->isInt() && valueType->isFloat())
+        {
+            value = builder.createFtoIInst(value);
+        }
+        else if (varElementType->isFloat() && valueType->isInt())
+        {
+            value = builder.createItoFInst(value);
+        }
+        else
+        {
+            std::ostringstream oss;
+            oss << "Type mismatch in assignment. Expected: ";
+            varElementType->print(oss);
+            oss << ", Got: ";
+            valueType->print(oss);
+            throw std::runtime_error(oss.str());
+        }
+    }
+
+    // 生成存储指令
+    builder.createStoreInst(value, var);
+    return nullptr;
+}
+
+std::any SysYIRGenerator::visitBreakStmt(SysYParser::BreakStmtContext *ctx)
+{
+    auto *breakBlock = builder.getBasicBlock();
+    auto *func = breakBlock->getParent();
+    if (!func)
+    {
+        cerr << "Error: Break statement outside a loop." << endl;
+        exit(EXIT_FAILURE);
+    }
+    auto *exitBlock = func->addBasicBlock("exit");
+    builder.createUncondBrInst(exitBlock, {});
+    return nullptr;
+}
+/*
+std::any SysYIRGenerator::visitContinueStmt(SysYParser::ContinueStmtContext *ctx)
+{
+    auto *continueBlock = builder.getBasicBlock();
+    auto *func = continueBlock->getParent();
+    if (!func)
+    {
+        cerr << "Error: Continue statement outside a loop." << endl;
+        exit(EXIT_FAILURE);
+    }
+    auto *loopBlock = func->getLoopBlock();
+    if (!loopBlock)
+    {
+        cerr << "Error: Continue statement not in a loop." << endl;
+        exit(EXIT_FAILURE);
+    }
+    builder.createUncondBrInst(loopBlock, {});
+    return nullptr;
+}
+*/
+/////////////////////////////////////if语句/////////////////////////////////////////
+
+std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
+    {
+        // 初始化计数器
+        //builder.if_add();
+        //auto curblock = builder.getBasicBlock();
+        BasicBlock* curblock = builder.getBasicBlock();
+        Function* curfunc = curblock->getParent();
+
+        // 创建基本块：
+        const auto thenblock = curfunc->addBasicBlock();   // THEN 分支
+        const auto mergeblock = curfunc->addBasicBlock();; // 合并块
+
+        // 处理条件表达式
+        auto cond = any_cast<Value*>(ctx->cond()->accept(this));
+        // if-then语句
+        if(ctx->stmt().size() == 1)
+        {
+            // 将 thenblock 添加为 current_block 的后继块
+            curblock->getSuccessors().push_back(thenblock);
+            // 将 current_block 添加为 thenblock 的前驱块
+            thenblock->getPredecessors().push_back(curblock);
+
+            mergeblock->getPredecessors().push_back(thenblock);
+            thenblock->getSuccessors().push_back(mergeblock);
+
+            curblock->getSuccessors().push_back(mergeblock);
+            mergeblock->getPredecessors().push_back(curblock);
+            
+            builder.createCondBrInst(
+                cond,           // 条件值
+                thenblock,      // true目标
+                mergeblock,      // false目标
+                {},             // true参数
+                {}              // false参数
+            );
+            //builder.pushTF(thenblock, mergeblock);
+
+           // 处理then块
+            builder.setPosition(thenblock, thenblock->begin());
+            visitStmt(ctx->stmt()[0]);
+            Value* then_br = builder.createUncondBrInst(mergeblock, {});// then 跳转到 merge
+
+            //设置插入点到退出块
+            builder.setPosition(mergeblock, mergeblock->begin());
+        }
+        
+        else if(ctx->stmt().size() == 2) { //if-then-else语句
+            const auto elseblock = curfunc->addBasicBlock();  // ELSE 分支
+            
+            curblock->getSuccessors().push_back(thenblock);
+            thenblock->getPredecessors().push_back(curblock);
+            curblock->getSuccessors().push_back(elseblock);
+            elseblock->getPredecessors().push_back(curblock);
+
+             // 连接 then/else → merge
+            thenblock->getSuccessors().push_back(mergeblock);
+            elseblock->getSuccessors().push_back(mergeblock);
+            mergeblock->getPredecessors().push_back(thenblock);
+            mergeblock->getPredecessors().push_back(elseblock);
+  
+            builder.createCondBrInst(
+                cond,           // 条件值
+                thenblock,      // true目标
+                mergeblock,      // false目标
+                {},             // true参数
+                {}              // false参数
+            );
+
+           // 处理 then 块
+            builder.setPosition(thenblock, thenblock->begin());
+            visitStmt(ctx->stmt(0));
+            builder.createUncondBrInst(mergeblock, {}); // then → merge
+
+            // 处理 else 块
+            builder.setPosition(elseblock, elseblock->begin());
+            visitStmt(ctx->stmt(1));
+            builder.createUncondBrInst(mergeblock, {}); // else → merge
+
+           
+            // 设置插入点到 mergeblock
+            builder.setPosition(mergeblock, mergeblock->begin());
+        }
+    }
+    
+
+    
+
+
+///////////////////////////////////////////////////////////////////////////////////
+}

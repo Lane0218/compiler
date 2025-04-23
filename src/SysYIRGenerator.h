@@ -37,6 +37,8 @@ private:
     Value *createLocalArray(Type *type, const std::vector<Value *> &elements);
 
 public:
+    //std::vector<Type*> currentCallArgTypes;
+
     SysYIRGenerator() = default;
 
 public:
@@ -62,7 +64,8 @@ public: // Decl
     std::any visitGlobalDecl(SysYParser::DeclContext *ctx);
     std::any visitLocalDecl(SysYParser::DeclContext *ctx);
 
-public: // FuncDef
+public: 
+    // FuncDef
     std::any visitFuncDef(SysYParser::FuncDefContext *ctx) override;
     std::any visitFuncType(SysYParser::FuncTypeContext *ctx) override;
     std::any visitFuncFParams(SysYParser::FuncFParamsContext *ctx) override;
@@ -73,21 +76,31 @@ public: // FuncDef
     std::any visitBlock(SysYParser::BlockContext *ctx) override;
     std::any visitBlockItem(SysYParser::BlockItemContext *ctx) override;
     std::any visitReturnStmt(SysYParser::ReturnStmtContext *ctx) override;
+    
+    //Exp
     std::any visitExp(SysYParser::ExpContext *ctx) override;
     std::any visitAddExp(SysYParser::AddExpContext *ctx) override;
-    std::any visitMulExp(SysYParser::MulExpContext *ctx) override;
-    std::any visitUnaryExp(SysYParser::UnaryExpContext *ctx) override;
     std::any visitCond(SysYParser::CondContext *ctx) override;
+    std::any visitLOrExp(SysYParser::LOrExpContext *ctx) override;
     std::any visitLVal(SysYParser::LValContext *ctx) override;
     std::any visitPrimaryExp(SysYParser::PrimaryExpContext *ctx) override;
-    std::any visitNumber(SysYParser::NumberContext *ctx) override;
+    std::any visitUnaryExp(SysYParser::UnaryExpContext *ctx) override;
+    std::any visitMulExp(SysYParser::MulExpContext *ctx) override;
+    std::any visitRelExp(SysYParser::RelExpContext *ctx) override;
+    std::any visitEqExp(SysYParser::EqExpContext *ctx) override;
+    std::any visitLAndExp(SysYParser::LAndExpContext *ctx) override;
+    std::any visitConstExp(SysYParser::ConstExpContext *ctx) override;
     std::any visitString(SysYParser::StringContext *ctx) override;
 
-    std::any visitAssignStmt(SysYParser::AssignStmtContext *ctx) override; // ljc added
-
+   
 public:
-    std::any SysYIRGenerator::visitStmt(SysYParser::StmtContext *ctx);
-    std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx);
+    //std::any visitStmt(SysYParser::StmtContext *ctx) override;
+    std::any visitIfStmt(SysYParser::IfStmtContext *ctx) override;
+    //Stmt
+    
+    std::any visitAssignStmt(SysYParser::AssignStmtContext *ctx) override; 
+    std::any visitBreakStmt(SysYParser::BreakStmtContext *ctx) override; 
+    //std::any visitContinueStmt(SysYParser::ContinueStmtContext *ctx) override;
 };
 
 } // namespace sysy
