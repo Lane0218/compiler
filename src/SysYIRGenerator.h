@@ -84,18 +84,19 @@ public:
     std::any visitLOrExp(SysYParser::LOrExpContext *ctx) override;
     std::any visitLVal(SysYParser::LValContext *ctx) override;
     std::any visitPrimaryExp(SysYParser::PrimaryExpContext *ctx) override;
+    std::any visitNumber(SysYParser::NumberContext *ctx) override;
     std::any visitUnaryExp(SysYParser::UnaryExpContext *ctx) override;
     std::any visitMulExp(SysYParser::MulExpContext *ctx) override;
     std::any visitRelExp(SysYParser::RelExpContext *ctx) override;
     std::any visitEqExp(SysYParser::EqExpContext *ctx) override;
     std::any visitLAndExp(SysYParser::LAndExpContext *ctx) override;
     std::any visitConstExp(SysYParser::ConstExpContext *ctx) override;
-    std::any visitString(SysYParser::StringContext *ctx) override;
-
+    //std::any visitString(SysYParser::StringContext *ctx) override;
+    //std::string parseEscapedString(const std::string &raw);
     //Stmt
     std::any visitAssignStmt(SysYParser::AssignStmtContext *ctx) override; 
-    std::any visitBreakStmt(SysYParser::BreakStmtContext *ctx) override; 
-    std::any visitContinueStmt(SysYParser::ContinueStmtContext *ctx) override;
+    //std::any visitBreakStmt(SysYParser::BreakStmtContext *ctx) override; 
+    //std::any visitContinueStmt(SysYParser::ContinueStmtContext *ctx) override;
 };
 
 } // namespace sysy
