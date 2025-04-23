@@ -276,12 +276,12 @@ std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
     auto params = ctx->funcRParam();
 
     // 遍历参数
-    for (auto param : params)
-    {
+    for (auto param : params){
         auto exp = param->exp();
-        auto result = exp->accept(this);//感觉是exp实现不完整的问题，如果实现完整了根本不需要下面一大段的，也不需要自己去load函数参数吧。
+        auto result = exp->accept(this);
 
-        // 如果参数是局部变量
+        // 如果参数是局部变量，考虑参数是数组地址的情况。
+     
         if (result.has_value() && result.type() == typeid(Value*))
         {
             Value *paramValue = std::any_cast<Value*>(result);
@@ -292,6 +292,10 @@ std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
                 paramValue = builder.createLoadInst(paramValue);
             }
             paramValues.push_back(paramValue);
+        }
+        else {
+            cerr << "Error: Invalid parameter type in function call." << endl;
+            exit(EXIT_FAILURE);
         }
     }
     return paramValues;

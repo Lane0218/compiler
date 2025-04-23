@@ -134,6 +134,7 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
  * @throws std::runtime_error 如果左值不是指针类型或类型不匹配时抛出异常。
  * @author ljc
  */
+/*
 std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
 {
     // 获取左值（变量）
@@ -228,6 +229,56 @@ std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
     return nullptr;
 }
 
+*/
+//author:zly
+std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
+{
+    // === 获取左值 ===
+    auto lvalResult = ctx->lVal()->accept(this);
+    auto var = std::any_cast<Value *>(lvalResult);
+
+    if (!var || !var->getType()->isPointer())
+        throw std::runtime_error("Invalid lvalue in assignment (must be pointer)");
+
+    auto ptrType = var->getType()->as<PointerType>();
+    if (!ptrType)
+        throw std::runtime_error("Lvalue is not a valid pointer type");
+
+    auto expectedType = ptrType->getBaseType();
+
+    // === 获取右值 ===
+    auto expResult = ctx->exp()->accept(this);
+    Value *rhsValue = nullptr;
+
+    if (expResult.type() == typeid(Value *)) {
+        rhsValue = std::any_cast<Value *>(expResult);
+
+        // 如果右值是指针且基础类型匹配，进行load
+        if (rhsValue->getType()->isPointer() && !rhsValue->getType()->isFunction()) {
+            auto rhsPtrType = rhsValue->getType()->as<PointerType>();
+            if (rhsPtrType && rhsPtrType->getBaseType() == expectedType) {
+                rhsValue = builder.createLoadInst(rhsValue);
+            }
+        }
+
+    } else if (expResult.type() == typeid(int)) {
+        rhsValue = ConstantValue::get(std::any_cast<int>(expResult));
+    } else if (expResult.type() == typeid(float)) {
+        rhsValue = ConstantValue::get(std::any_cast<float>(expResult));
+    } else {
+        throw std::runtime_error("Invalid right value in assignment");
+    }
+
+    // === 类型检查与隐式转换 ===
+    rhsValue = tryAutoCast(rhsValue, expectedType);
+
+    // === 生成store指令 ===
+    builder.createStoreInst(rhsValue, var);
+    return nullptr;
+}
+
+
+/*
 std::any SysYIRGenerator::visitBreakStmt(SysYParser::BreakStmtContext *ctx)
 {
     auto *breakBlock = builder.getBasicBlock();
