@@ -1,8 +1,8 @@
 #include "SysYIRGenerator.h"
 using namespace std;
+
 namespace sysy
 {
-
 
 /*
 
@@ -13,9 +13,9 @@ lParen:'(' exp ')';
 primaryExp: lParen | lVal | number;
 number: ILITERAL | FLITERAL;
 unaryExp:
-	primaryExp
-	| call
-	| unaryOp unaryExp;
+    primaryExp
+    | call
+    | unaryOp unaryExp;
 unaryOp: '+' | '-' | '!';
 
 mulExp: unaryExp | mulExp ('*' | '/' | '%') unaryExp;
@@ -29,7 +29,7 @@ string: STRING;
 
 */
 
-//exp: addExp;
+// exp: addExp;
 /**
  * @brief 访问 Exp 节点并生成相应的中间表示（IR）。
  *
@@ -43,7 +43,8 @@ string: STRING;
 std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
 {
     // 检查是否是加法表达式
-    if (ctx->addExp()) {
+    if (ctx->addExp())
+    {
         auto result = visitAddExp(ctx->addExp());
 
         // 不能粗暴地全部load，因为可能是左值，可能是数组
@@ -63,7 +64,7 @@ std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
     }
 
     // 其他处理情况
-    cerr<<"visitExp error: no addExp!"<<endl;
+    cerr << "visitExp error: no addExp!" << endl;
     exit(-1);
 }
 
@@ -172,60 +173,6 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
     return static_cast<Value *>(result); // 显式转换为Value*再封装为any
 }
 
-//cond: lOrExp;
-/** 
-*author:zly
-*/
-std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
-{
-    return visitLOrExp(ctx->lOrExp());
-}
-
-/**
- * @brief 访问逻辑或表达式。
- * 
- * 该函数处理SysY中的逻辑或操作。逻辑或表达式具有以下形式：
- * lOrExp: lAndExp | lOrExp '||' lAndExp
- * 
- * 控制流管理如下：
- * Visit a logical OR expression.
- * 
- * This function handles the logical OR operation in SysY. The logical OR expression
- * has the form: lOrExp: lAndExp | lOrExp '||' lAndExp
- * 
- * The control flow is managed as follows:
- * - If the left operand is true, jump to the true target
- * - If the left operand is false, evaluate the right operand
- * - The right operand's result determines the final outcome
- * 
- * @param ctx The context of the logical OR expression
- * @return The result of the logical OR operation
- * @author zly
-**/
-std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
-{
-    if (!ctx->OR()) {
-        // 只有 lAndExp，没有 ||
-        return visitLAndExp(ctx->lAndExp());
-    }
-    //为右侧exp创建基本块
-    auto Func = builder.getBasicBlock()->getParent();
-    auto rhsBB = Func->addBasicBlock("lor.rhs");
-    rhsBB->getPredecessors().push_back(builder.getBasicBlock());
-    builder.getBasicBlock()->getSuccessors().push_back(rhsBB);
-    //处理左侧lOrExp
-    builder.pushTF(builder.getTrueTarget(),rhsBB);
-    // get lhs value
-    auto lhs = any_cast<Value *>(ctx->lOrExp()->accept(this));
-    // create condbr instr
-    builder.createCondBrInst(lhs, builder.getTrueTarget(), builder.getFalseTarget(), {},{});
-    builder.popTF();
-    //Func->resetVariableID();
-    // generate code for rhs block
-    builder.setPosition(rhsBB, rhsBB->begin());
-    return (ctx->lAndExp()->accept(this));
-}
-
 /**
  * @brief 访问并处理LVal节点，生成相应的中间表示（IR）。
  *
@@ -271,12 +218,13 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx){
     return builder.createLoadInst(var);
 }
 */
-//author:zly
+// author:zly
 std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
 {
     std::string varName = ctx->IDENT()->getText();
-    Value *var = mTables.lookup(varName);
-    if (!var) {
+    Value      *var = mTables.lookup(varName);
+    if (!var)
+    {
         throw std::runtime_error("Undefined variable: " + varName);
     }
 
@@ -294,10 +242,13 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
         }
     }
 
-    if (isLeftValue) {
-        return var;  // 返回左值
-    } else {
-        return builder.createLoadInst(var);  // 返回右值
+    if (isLeftValue)
+    {
+        return var; // 返回左值
+    }
+    else
+    {
+        return builder.createLoadInst(var); // 返回右值
     }
 }
 /**
@@ -308,8 +259,9 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
  * @param ctx 指向SysYParser生成的PrimaryExpContext的指针，表示当前处理的PrimaryExp节点。
  * @return 返回一个std::any类型的值，表示PrimaryExp的结果。
  * @author zly
-*/
-std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx){
+ */
+std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx)
+{
     std::any result = nullptr;
     if (ctx->number())
     {
@@ -327,14 +279,15 @@ std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx){
         Value      *var = mTables.lookup(varName);
         if (!var)
         {
-             throw SemanticError("Undefined variable: " + varName);
+            throw SemanticError("Undefined variable: " + varName);
         }
         return var;
     }
 
     return nullptr;
 }
-std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx){
+std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)
+{
     /*
     std::string numStr = ctx->getText();
     if (numStr.find('.') != std::string::npos || numStr.find('e') != std::string::npos || numStr.find('E') != std::string::npos)
@@ -348,28 +301,34 @@ std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx){
         return static_cast<Value *>(ConstantValue::get(val));
     }
     */
-    
-    Value* res = nullptr;
-    if (ctx->ILITERAL()) {
+
+    Value *res = nullptr;
+    if (ctx->ILITERAL())
+    {
         const auto text = ctx->ILITERAL()->getText();
-        int base = 10;
-        if (text.find("0x") == 0 || text.find("0X") == 0) {
-        base = 16;
-        } else if (text.find("0b") == 0 || text.find("0B") == 0) {
-        base = 2;
-        } else if (text.find("0") == 0) {
-        base = 8;
+        int        base = 10;
+        if (text.find("0x") == 0 || text.find("0X") == 0)
+        {
+            base = 16;
+        }
+        else if (text.find("0b") == 0 || text.find("0B") == 0)
+        {
+            base = 2;
+        }
+        else if (text.find("0") == 0)
+        {
+            base = 8;
         }
         int val = std::stol(text, 0, base);
         res = ConstantValue::get(val);
-    } 
-    else if (ctx->FLITERAL()) {
+    }
+    else if (ctx->FLITERAL())
+    {
         const auto text = ctx->FLITERAL()->getText();
-        float val = std::stof(text);
+        float      val = std::stof(text);
         res = ConstantValue::get(val);
     }
     return static_cast<Value *>(res);
-    
 }
 
 /**
@@ -377,9 +336,11 @@ std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx){
  * @param ctx 一元表达式的语法树节点
  * @return 返回访问结果
  */
-std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx){
+std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
+{
     // 检查是否是函数调用表达式
-    if (ctx->call()) {
+    if (ctx->call())
+    {
         auto result = visitCall(ctx->call());
 
         // 处理调用返回值，如果需要加载，类似于之前的检查
@@ -396,34 +357,42 @@ std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx){
         return result;
     }
     // 返回 primaryExp 的结果
-    if(ctx->primaryExp()){
-        return visitPrimaryExp(ctx->primaryExp()); 
+    if (ctx->primaryExp())
+    {
+        return visitPrimaryExp(ctx->primaryExp());
     }
-    if(ctx->unaryOp()){
+    if (ctx->unaryOp())
+    {
         std::string op = ctx->unaryOp()->getText();
-        auto operand_any = ctx->unaryExp()->accept(this);
-        Value *operand = std::any_cast<Value *>(operand_any);
-        if (op == "+") {
+        auto        operand_any = ctx->unaryExp()->accept(this);
+        Value      *operand = std::any_cast<Value *>(operand_any);
+        if (op == "+")
+        {
             return operand;
-        } 
-        else if (op == "-") {
-            if(operand->getType()->isInt()){
+        }
+        else if (op == "-")
+        {
+            if (operand->getType()->isInt())
+            {
                 return builder.createNegInst(operand);
             }
-            else if(operand->getType()->isFloat()){
+            else if (operand->getType()->isFloat())
+            {
                 return builder.createFNegInst(operand);
             }
-        } 
-        else if (op == "!") {
+        }
+        else if (op == "!")
+        {
             //只要把true_target和false_target交换位置，就可以实现取反，因为没有bool类型
-            cerr<<"poccess not operator"<<endl;
+            cerr << "poccess not operator" << endl;
             auto true_target = builder.getTrueTarget();
             auto false_target = builder.getFalseTarget();
             builder.popTF();
-            builder.pushTF(false_target,true_target);
+            builder.pushTF(false_target, true_target);
             return operand;
-        } 
-        else {
+        }
+        else
+        {
             assert(false && "Unknown unary operator");
         }
     }
@@ -431,7 +400,6 @@ std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx){
     assert(false && "Unhandled unaryExp case");
     return nullptr;
 }
-
 
 /**
  * @brief 访问并处理乘法表达式 (MulExp)。
@@ -567,108 +535,6 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
     return static_cast<Value *>(result);
 }
 
-//relExp: addExp | relExp ('<' | '>' | '<=' | '>=') addExp;
-std::any SysYIRGenerator::visitRelExp(SysYParser::RelExpContext *ctx) {
-    if (!ctx->relExp()) return visitAddExp(ctx->addExp());
-
-    enum { LT, GT, LE, GE } opType =
-        ctx->LT() ? LT :
-        ctx->GT() ? GT :
-        ctx->LE() ? LE : GE;
-
-    Value *lhs = std::any_cast<Value *>(ctx->relExp()->accept(this));
-    Value *rhs = std::any_cast<Value *>(ctx->addExp()->accept(this));
-
-    if (!lhs || !rhs) throw SemanticError("RelExp operand is null");
-
-    // 类型对齐
-    Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat())
-                       ? Type::getFloatType() : Type::getIntType();
-
-    lhs = tryAutoCast(lhs, targetType);
-    rhs = tryAutoCast(rhs, targetType);
-
-    if (targetType->isInt()) {
-        switch (opType) {
-            case LT: return builder.createICmpLTInst(lhs, rhs);
-            case GT: return builder.createICmpGTInst(lhs, rhs);
-            case LE: return builder.createICmpLEInst(lhs, rhs);
-            case GE: return builder.createICmpGEInst(lhs, rhs);
-        }
-    } else {
-        switch (opType) {
-            case LT: return builder.createFCmpLTInst(lhs, rhs);
-            case GT: return builder.createFCmpGTInst(lhs, rhs);
-            case LE: return builder.createFCmpLEInst(lhs, rhs);
-            case GE: return builder.createFCmpGEInst(lhs, rhs);
-        }
-    }
-
-    assert(false && "Unknown relational operator");
-    return nullptr;
-}
-
-//eqExp: relExp | eqExp ('==' | '!=') relExp;
-std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
-{
-       if (!ctx->eqExp()) return visitRelExp(ctx->relExp());
-
-    enum { EQ, NE } opType =
-        ctx->EQ() ? EQ : NE;
-
-    Value *lhs = std::any_cast<Value *>(ctx->eqExp()->accept(this));
-    Value *rhs = std::any_cast<Value *>(ctx->relExp()->accept(this));
-
-    if (!lhs || !rhs) throw SemanticError("RelExp operand is null");
-
-    // 类型对齐
-    Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat())
-                       ? Type::getFloatType() : Type::getIntType();
-
-    lhs = tryAutoCast(lhs, targetType);
-    rhs = tryAutoCast(rhs, targetType);
-
-    if (targetType->isInt()) {
-        switch (opType) {
-            case EQ: return builder.createICmpEQInst(lhs, rhs);
-            case NE: return builder.createICmpNEInst(lhs, rhs);
-        }
-    } else {
-        switch (opType) {
-            case EQ: return builder.createFCmpEQInst(lhs, rhs);
-            case NE: return builder.createFCmpNEInst(lhs, rhs);
-        }
-    }
-
-    assert(false && "Unknown relational operator");
-    return nullptr;
-}
-
-//lAndExp: eqExp | lAndExp '&&' eqExp;
-std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
-{
-     if (!ctx->AND()) {
-        // 只有 eqExp，没有 &&
-        return visitEqExp(ctx->eqExp());
-    }
-    //为右侧exp创建基本块
-    auto Func = builder.getBasicBlock()->getParent();
-    auto rhsBB = Func->addBasicBlock("land.rhs");
-    rhsBB->getPredecessors().push_back(builder.getBasicBlock());
-    builder.getBasicBlock()->getSuccessors().push_back(rhsBB);
-    //处理左侧lAndExp
-    builder.pushTF(rhsBB,builder.getFalseTarget());
-    // get lhs value
-    auto lhs = any_cast<Value *>(ctx->lAndExp()->accept(this));
-    // create condbr instr
-    builder.createCondBrInst(lhs, builder.getTrueTarget(), builder.getFalseTarget(), {},{});
-    builder.popTF();
-    //Func->resetVariableID();
-    // generate code for rhs block
-    builder.setPosition(rhsBB, rhsBB->begin());
-    return (ctx->eqExp()->accept(this));
-}
-
 std::any SysYIRGenerator::visitConstExp(SysYParser::ConstExpContext *ctx)
 {
     return (ctx->addExp()->accept(this));
@@ -707,6 +573,257 @@ std::string parseEscapedString(const std::string &raw) {
 }
 */
 
+std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
+{
+    auto result = visitLOrExp(ctx->lOrExp());
+    return result;
+    // 方法1：直接尝试转换（推荐）
+    try
+    {
+        // 尝试转换为Instruction*（BinaryInst的基类）
+        if (auto *inst = std::any_cast<Instruction *>(&result))
+        {
+            return *inst;
+        }
+        // 尝试转换为ConstantValue*
+        else if (auto *const_val = std::any_cast<ConstantValue *>(&result))
+        {
+            return *const_val;
+        }
+    }
+    catch (...)
+    {
+    }
+    throw SemanticError("Condition must evaluate to a value (got " + std::string(result.type().name()) + ")");
+}
 
+std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
+{
+    if (!ctx->OR())
+    {
+        return visitLAndExp(ctx->lAndExp());
+    }
+
+    // 短路逻辑处理
+    auto *func = builder.getBasicBlock()->getParent();
+    auto *rhsBB = func->addBasicBlock("lor.rhs");
+
+    // 获取左操作数（已经是int类型）
+    Value *lhs = std::any_cast<Value *>(ctx->lOrExp()->accept(this));
+
+    // 创建比较指令：lhs != 0
+    Value *lhsBool = builder.createICmpNEInst(lhs, ConstantValue::get(0));
+
+    builder.createCondBrInst(lhsBool, builder.getTrueTarget(), rhsBB, {}, {});
+
+    // 处理右操作数
+    builder.setPosition(rhsBB, rhsBB->begin());
+    Value *rhs = std::any_cast<Value *>(ctx->lAndExp()->accept(this));
+
+    // 直接返回右操作数（保持int类型）
+    return rhs;
+}
+
+std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
+{
+    if (!ctx->AND())
+    {
+        return visitEqExp(ctx->eqExp());
+    }
+
+    // 短路逻辑处理
+    auto *func = builder.getBasicBlock()->getParent();
+    auto *rhsBB = func->addBasicBlock("land.rhs");
+
+    // 获取左操作数（已经是int类型）
+    Value *lhs = std::any_cast<Value *>(ctx->lAndExp()->accept(this));
+
+    // 创建比较指令：lhs != 0
+    Value *lhsBool = builder.createICmpNEInst(lhs, ConstantValue::get(0));
+
+    builder.createCondBrInst(lhsBool, rhsBB, builder.getFalseTarget(), {}, {});
+
+    // 处理右操作数
+    builder.setPosition(rhsBB, rhsBB->begin());
+    Value *rhs = std::any_cast<Value *>(ctx->eqExp()->accept(this));
+
+    // 直接返回右操作数（保持int类型）
+    return rhs;
+}
+
+/*
+Value *SysYIRGenerator::ensureValue(std::any &result)
+{
+    if (!result.has_value())
+    {
+        cerr << "Error: Expected a value but got nothing" << endl;
+        exit(EXIT_FAILURE);
+    }
+
+    if (result.type() == typeid(Value *))
+    {
+        Value *val = std::any_cast<Value *>(result);
+        // 如果是指针类型，需要加载
+        if (val->getType()->isPointer())
+        {
+            return builder.createLoadInst(val);
+        }
+        return val;
+    }
+    else if (result.type() == typeid(int))
+    {
+        return ConstantValue::get(std::any_cast<int>(result) != 0);
+    }
+    else if (result.type() == typeid(float))
+    {
+        return ConstantValue::get(std::any_cast<float>(result) != 0.0f);
+    }
+
+    cerr << "Error: Expected a value but got " << result.type().name() << endl;
+    exit(EXIT_FAILURE);
+}
+Value *SysYIRGenerator::getLoadedValue(std::any &result)
+{
+    if (!result.has_value())
+    {
+        cerr << "Error: Missing operand value" << endl;
+        exit(EXIT_FAILURE);
+    }
+
+    Value *val = nullptr;
+
+    // 处理Value*类型
+    if (result.type() == typeid(Value *))
+    {
+        val = std::any_cast<Value *>(result);
+    }
+    // 处理常量
+    else if (result.type() == typeid(int))
+    {
+        return ConstantValue::get(std::any_cast<int>(result));
+    }
+    else if (result.type() == typeid(float))
+    {
+        return ConstantValue::get(std::any_cast<float>(result));
+    }
+    else
+    {
+        cerr << "Error: Invalid operand type" << endl;
+        exit(EXIT_FAILURE);
+    }
+
+    // 如果是指针类型，需要加载
+    if (val->getType()->isPointer())
+    {
+        return builder.createLoadInst(val);
+    }
+
+    return val;
+}
+*/
+
+std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
+{
+    if (!ctx->eqExp())
+    {
+        return visitRelExp(ctx->relExp());
+    }
+
+    enum
+    {
+        EQ,
+        NE
+    } opType
+        = ctx->EQ() ? EQ : NE;
+
+    Value *lhs = std::any_cast<Value *>(ctx->eqExp()->accept(this));
+    Value *rhs = std::any_cast<Value *>(ctx->relExp()->accept(this));
+
+    // 类型对齐
+    Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat()) ? Type::getFloatType() : Type::getIntType();
+
+    lhs = tryAutoCast(lhs, targetType);
+    rhs = tryAutoCast(rhs, targetType);
+
+    Value *cmpResult = nullptr;
+    // 生成比较指令（返回int类型的0/1）
+    if (targetType->isInt())
+    {
+        cmpResult = opType == EQ ? builder.createICmpEQInst(lhs, rhs) : builder.createICmpNEInst(lhs, rhs);
+    }
+    else
+    {
+        cmpResult = opType == EQ ? builder.createFCmpEQInst(lhs, rhs) : builder.createFCmpNEInst(lhs, rhs);
+    }
+
+    // 将i1转换为int32（SysY要求）
+    return builder.createZExtInst(cmpResult, Type::getIntType());
+}
+
+std::any SysYIRGenerator::visitRelExp(SysYParser::RelExpContext *ctx)
+{
+    // 情况1: relExp → addExp (无比较运算符)
+    if (!ctx->relExp())
+    {
+        return visitAddExp(ctx->addExp());
+    }
+
+    // 情况2: relExp → relExp ('<'|'>'|'<='|'>=') addExp
+    enum
+    {
+        LT,
+        GT,
+        LE,
+        GE
+    } opType
+        = ctx->LT() ? LT
+        : ctx->GT() ? GT
+        : ctx->LE() ? LE
+                    : GE;
+
+    // 获取操作数（假设accept()已正确处理指针加载）
+    Value *lhs = std::any_cast<Value *>(ctx->relExp()->accept(this));
+    Value *rhs = std::any_cast<Value *>(ctx->addExp()->accept(this));
+
+    // 类型对齐（int或float）
+    Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat()) ? Type::getFloatType() : Type::getIntType();
+
+    // 类型转换
+    lhs = tryAutoCast(lhs, targetType);
+    rhs = tryAutoCast(rhs, targetType);
+
+    // 生成比较指令（返回i1类型结果）
+    if (targetType->isInt())
+    {
+        switch (opType)
+        {
+        case LT:
+            return builder.createICmpLTInst(lhs, rhs);
+        case GT:
+            return builder.createICmpGTInst(lhs, rhs);
+        case LE:
+            return builder.createICmpLEInst(lhs, rhs);
+        case GE:
+            return builder.createICmpGEInst(lhs, rhs);
+        }
+    }
+    else
+    {
+        switch (opType)
+        {
+        case LT:
+            return builder.createFCmpLTInst(lhs, rhs);
+        case GT:
+            return builder.createFCmpGTInst(lhs, rhs);
+        case LE:
+            return builder.createFCmpLEInst(lhs, rhs);
+        case GE:
+            return builder.createFCmpGEInst(lhs, rhs);
+        }
+    }
+
+    assert(false && "Unreachable code");
+    return nullptr;
+}
 
 }

@@ -74,6 +74,8 @@
         "typeindex": "cpp",
         "valarray": "cpp",
         "codecvt": "cpp",
-        "ranges": "cpp"
+        "ranges": "cpp",
+        "*.def": "cpp",
+        "*.inc": "cpp"
     }
 }
