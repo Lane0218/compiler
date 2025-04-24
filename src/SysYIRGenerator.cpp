@@ -3,7 +3,12 @@ using namespace std;
 #include <cxxabi.h>
 namespace sysy
 {
-
+/**
+ * @brief 访问模块节点，创建IR模块
+ * @param ctx 模块的语法上下文
+ * @return 返回创建的IR模块
+ * @author zly
+ */
 std::any SysYIRGenerator::visitModule(SysYParser::ModuleContext *ctx)
 {
     // create the IR module
@@ -23,6 +28,7 @@ std::any SysYIRGenerator::visitModule(SysYParser::ModuleContext *ctx)
  *          1. 首先处理所有全局变量声明
  *          2. 然后处理所有函数定义
  * @return nullptr
+ * @author zly
  */
 /*
 std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
@@ -97,7 +103,6 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
     return nullptr;
 }
 
-// zlyTODO:FUNCDEF
 /**
  * @brief 访问函数定义节点，生成IR中的函数定义
  * @param ctx 函数定义的语法树节点上下文
@@ -109,6 +114,7 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
  * 3. 设置函数名称
  * 4. 将函数添加到模块中
  * 5. 访问函数体block节点
+ * @author zly
  */
 std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
 {
@@ -195,6 +201,7 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
  *         - int 类型
  *         - float 类型
  * @throw 当返回值类型无效时会触发断言
+ * @author zly
  */
 std::any SysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
 {
@@ -215,6 +222,12 @@ std::any SysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
     return Type::getVoidType(); // 返回一个有效的类型而不是 nullptr
 }
 
+/**
+ * @brief 访问函数参数列表节点，生成对应的 LLVM IR 类型
+ * @param ctx 函数参数列表的语法树节点
+ * @return 返回对应的 LLVM IR 类型:
+ *         - 参数类型列表
+ * @author zly
 std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
 {
     vector<Type *> paramTypes;
@@ -251,6 +264,14 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
     return paramTypes;
 }
 
+/**
+ * @brief 访问基本类型节点，生成对应的 LLVM IR 类型
+ * @param ctx 基本类型的语法树节点
+ * @return 返回对应的 LLVM IR 类型:
+ *         - int 类型
+ *         - float 类型
+ * @author zly
+ */
 std::any SysYIRGenerator::visitBType(SysYParser::BTypeContext *ctx)
 {
     if(ctx->INT())
@@ -268,6 +289,13 @@ std::any SysYIRGenerator::visitBType(SysYParser::BTypeContext *ctx)
     }
 }
 
+/**
+ * @brief 访问函数调用参数列表节点，生成对应的 LLVM IR 类型
+ * @param ctx 函数调用参数列表的语法树节点
+ * @return 返回对应的 LLVM IR 类型:
+ *         - 参数值列表
+ * @author zly
+ */
 std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
 {
     vector<Value*> paramValues;
@@ -312,7 +340,8 @@ std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
  * @return 返回visitChildren函数的返回值，类型为std::any，可以包含任意类型的数据。
  * 
  *call: IDENT '(' funcRParams? ')';
-**/
+ * @author zly
+ */
 std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
 {
     const auto funcName = ctx->IDENT()->getText();
@@ -354,6 +383,13 @@ std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
 
 }
 
+/**
+ * @brief 尝试自动转换值的类型
+ * @param from 源值
+ * @param to 目标类型
+ * @return 转换后的值
+ * @author zly
+ */
 Value * SysYIRGenerator::tryAutoCast(Value *from, Type *to) {
     if (from->getType() == to)
         return from;

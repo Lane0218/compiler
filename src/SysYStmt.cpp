@@ -279,6 +279,7 @@ std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
 
 
 /*
+//author:zly
 std::any SysYIRGenerator::visitBreakStmt(SysYParser::BreakStmtContext *ctx)
 {
     auto *breakBlock = builder.getBasicBlock();
@@ -292,7 +293,7 @@ std::any SysYIRGenerator::visitBreakStmt(SysYParser::BreakStmtContext *ctx)
     builder.createUncondBrInst(exitBlock, {});
     return nullptr;
 }
-/*
+//author:zly
 std::any SysYIRGenerator::visitContinueStmt(SysYParser::ContinueStmtContext *ctx)
 {
     auto *continueBlock = builder.getBasicBlock();
@@ -312,8 +313,16 @@ std::any SysYIRGenerator::visitContinueStmt(SysYParser::ContinueStmtContext *ctx
     return nullptr;
 }
 */
-/////////////////////////////////////if语句/////////////////////////////////////////
 
+/**
+ * @brief 访问if语句，生成相应的中间表示（IR）代码。
+ *
+ * 该函数处理SysY语言中的if语句，将条件表达式转换为中间表示，
+ * 并根据条件表达式的结果选择执行不同的语句块。
+ * @param ctx if语句的语法上下文。
+ * @return std::any 返回值为空，因为该函数主要用于生成中间表示代码。
+ * @author zyj
+ */
 std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx) {
     BasicBlock* curblock = builder.getBasicBlock();
     Function* curfunc = curblock->getParent();
@@ -389,5 +398,4 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx) {
     return nullptr;
 }
 
-///////////////////////////////////////////////////////////////////////////////////
 }

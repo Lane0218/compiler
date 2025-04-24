@@ -46,7 +46,7 @@ std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
     if (ctx->addExp()) {
         auto result = visitAddExp(ctx->addExp());
 
-        // 不能粗暴地全部load，因为可能是左值，可能是数组
+        // 不能粗暴地全部load，因为可能是左值，可能是右值：by zly
         /*
          if (result.has_value() && result.type() == typeid(Value *))
         {
@@ -172,9 +172,11 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
     return static_cast<Value *>(result); // 显式转换为Value*再封装为any
 }
 
-//cond: lOrExp;
+
 /** 
-*author:zly
+ * @brief 访问条件表达式节点，生成相应的中间表示（IR）。
+ * cond: lOrExp;
+ * @author zly
 */
 std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
 {
@@ -184,7 +186,6 @@ std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
 /**
  * @brief 访问逻辑或表达式。
  * 
- * 该函数处理SysY中的逻辑或操作。逻辑或表达式具有以下形式：
  * lOrExp: lAndExp | lOrExp '||' lAndExp
  * 
  * 控制流管理如下：
@@ -300,10 +301,11 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
         return builder.createLoadInst(var);  // 返回右值
     }
 }
+
 /**
  * @brief 访问并处理PrimaryExp节点，生成相应的中间表示（IR）。
  *
- * 该函数用于处理SysY语言中的PrimaryExp节点，包括处理数字、括号表达式和变量访问。
+ * primaryExp: number | '(' exp ')' | lVal;
  *
  * @param ctx 指向SysYParser生成的PrimaryExpContext的指针，表示当前处理的PrimaryExp节点。
  * @return 返回一个std::any类型的值，表示PrimaryExp的结果。
@@ -334,6 +336,16 @@ std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx){
 
     return nullptr;
 }
+
+/**
+ * @brief 访问数字节点，生成相应的中间表示（IR）。
+ * 
+ * number: ILITERAL | FLITERAL;
+ *
+ * @param ctx 指向SysYParser生成的NumberContext的指针，表示当前处理的Number节点。
+ * @return 返回一个std::any类型的值，表示Number的结果。
+ * @author zly
+ */ 
 std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx){
     /*
     std::string numStr = ctx->getText();
@@ -374,25 +386,25 @@ std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx){
 
 /**
  * @brief 访问一元表达式节点
+ * 
+ * unaryExp: call | primaryExp | '(' exp ')' | unaryOp unaryExp;
+ * 
  * @param ctx 一元表达式的语法树节点
  * @return 返回访问结果
+ * @author zly
  */
 std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx){
     // 检查是否是函数调用表达式
     if (ctx->call()) {
         auto result = visitCall(ctx->call());
-
         // 处理调用返回值，如果需要加载，类似于之前的检查
-        if (result.has_value() && result.type() == typeid(Value *))
-        {
+        if (result.has_value() && result.type() == typeid(Value *)){
             Value *val = std::any_cast<Value *>(result);
 
-            if (val->getType()->isPointer())
-            {
+            if (val->getType()->isPointer()){
                 return builder.createLoadInst(val);
             }
         }
-
         return result;
     }
     // 返回 primaryExp 的结果
@@ -567,7 +579,15 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
     return static_cast<Value *>(result);
 }
 
-//relExp: addExp | relExp ('<' | '>' | '<=' | '>=') addExp;
+/**
+ * @brief 访问关系表达式节点，生成相应的中间表示（IR）。
+ * 
+ * relExp: addExp | relExp ('<' | '>' | '<=' | '>=') addExp;
+ * 
+ * @param ctx 指向SysYParser生成的RelExpContext的指针，表示当前的关系表达式上下文。
+ * @return 返回一个std::any类型的值，表示关系表达式的结果。
+ * @author zly
+ */
 std::any SysYIRGenerator::visitRelExp(SysYParser::RelExpContext *ctx) {
     if (!ctx->relExp()) return visitAddExp(ctx->addExp());
 
@@ -608,7 +628,15 @@ std::any SysYIRGenerator::visitRelExp(SysYParser::RelExpContext *ctx) {
     return nullptr;
 }
 
-//eqExp: relExp | eqExp ('==' | '!=') relExp;
+/**
+ * @brief 访问等式表达式节点，生成相应的中间表示（IR）。
+ * 
+ * eqExp: relExp | eqExp ('==' | '!=') relExp;
+ * 
+ * @param ctx 指向SysYParser生成的EqExpContext的指针，表示当前的等式表达式上下文。
+ * @return 返回一个std::any类型的值，表示等式表达式的结果。
+ * @author zly
+ */
 std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
 {
        if (!ctx->eqExp()) return visitRelExp(ctx->relExp());
@@ -644,7 +672,15 @@ std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
     return nullptr;
 }
 
-//lAndExp: eqExp | lAndExp '&&' eqExp;
+/**
+ * @brief 访问逻辑与表达式节点，生成相应的中间表示（IR）。
+ * 
+ * lAndExp: eqExp | lAndExp '&&' eqExp;
+ * 
+ * @param ctx 指向SysYParser生成的LAndExpContext的指针，表示当前的逻辑与表达式上下文。
+ * @return 返回一个std::any类型的值，表示逻辑与表达式的结果。
+ * @author zly
+ */
 std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
 {
      if (!ctx->AND()) {
@@ -669,6 +705,15 @@ std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
     return (ctx->eqExp()->accept(this));
 }
 
+/**
+ * @brief 访问常量表达式节点，生成相应的中间表示（IR）。
+ * 
+ * constExp: addExp;
+ * 
+ * @param ctx 指向SysYParser生成的ConstExpContext的指针，表示当前的常量表达式上下文。
+ * @return 返回一个std::any类型的值，表示常量表达式的结果。
+ * @author zly
+ */
 std::any SysYIRGenerator::visitConstExp(SysYParser::ConstExpContext *ctx)
 {
     return (ctx->addExp()->accept(this));
