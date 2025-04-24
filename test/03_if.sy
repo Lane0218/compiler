@@ -1,8 +1,8 @@
 int main()
 {
     int a = 0;
-    int b;
-    if(a)
+    int b = 2;
+    if(a + b)
     {
         b = 0;
     }

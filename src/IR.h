@@ -42,6 +42,7 @@ public:
     kLabel,
     kPointer,
     kFunction,
+    kBool,
   };
   Kind kind;
 
@@ -54,6 +55,7 @@ public:
   static Type *getFloatType();
   static Type *getVoidType();
   static Type *getLabelType();
+  static Type *getBoolType();
   static Type *getPointerType(Type *baseType);
   static Type *getFunctionType(Type *returnType,
                                const std::vector<Type *> &paramTypes = {});
@@ -64,6 +66,7 @@ public:
   bool isFloat() const { return kind == kFloat; }
   bool isVoid() const { return kind == kVoid; }
   bool isLabel() const { return kind == kLabel; }
+  bool isBool() const { return kind == kBool; }
   bool isPointer() const { return kind == kPointer; }
   bool isFunction() const { return kind == kFunction; }
   bool isIntOrFloat() const { return kind == kInt or kind == kFloat; }
@@ -270,6 +273,7 @@ public:
   bool isInt() const { return type->isInt(); }
   bool isFloat() const { return type->isFloat(); }
   bool isPointer() const { return type->isPointer(); }
+  bool isBool() const { return type->isBool(); }
   const std::list<Use *> &getUses() { return uses; }
   void addUse(Use *use) { uses.push_back(use); }
   void replaceAllUsesWith(Value *value);
