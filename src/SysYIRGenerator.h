@@ -11,10 +11,10 @@
 #include <memory>
 
 //#pragma once
-#include "Error.h"
 #include "../build/src/SysYBaseVisitor.h"
 #include "../build/src/SysYParser.h"
 #include "../build/src/SysYVisitor.h"
+#include "Error.h"
 #include "IR.h"
 #include "IRBuilder.h"
 #include "SymbolTable.h"
@@ -36,8 +36,11 @@ private:
     // 创建局部数组
     Value *createLocalArray(Type *type, const std::vector<Value *> &elements);
 
+    Value *ensureValue(std::any &result);
+    Value *getLoadedValue(std::any &result);
+
 public:
-    //std::vector<Type*> currentCallArgTypes;
+    // std::vector<Type*> currentCallArgTypes;
 
     SysYIRGenerator() = default;
 
@@ -64,20 +67,20 @@ public: // Decl
     std::any visitGlobalDecl(SysYParser::DeclContext *ctx);
     std::any visitLocalDecl(SysYParser::DeclContext *ctx);
 
-public: 
+public:
     // FuncDef
     std::any visitFuncDef(SysYParser::FuncDefContext *ctx) override;
     std::any visitFuncType(SysYParser::FuncTypeContext *ctx) override;
     std::any visitFuncFParams(SysYParser::FuncFParamsContext *ctx) override;
     std::any visitFuncRParams(SysYParser::FuncRParamsContext *ctx) override;
     std::any visitCall(SysYParser::CallContext *ctx) override;
-    Value * tryAutoCast(Value *from, Type *to);
+    Value   *tryAutoCast(Value *from, Type *to);
     std::any visitBType(SysYParser::BTypeContext *ctx) override;
     std::any visitBlock(SysYParser::BlockContext *ctx) override;
     std::any visitBlockItem(SysYParser::BlockItemContext *ctx) override;
     std::any visitReturnStmt(SysYParser::ReturnStmtContext *ctx) override;
-    
-    //Exp
+
+    // Exp
     std::any visitExp(SysYParser::ExpContext *ctx) override;
     std::any visitAddExp(SysYParser::AddExpContext *ctx) override;
     std::any visitCond(SysYParser::CondContext *ctx) override;
@@ -91,12 +94,13 @@ public:
     std::any visitEqExp(SysYParser::EqExpContext *ctx) override;
     std::any visitLAndExp(SysYParser::LAndExpContext *ctx) override;
     std::any visitConstExp(SysYParser::ConstExpContext *ctx) override;
-    //std::any visitString(SysYParser::StringContext *ctx) override;
-    //std::string parseEscapedString(const std::string &raw);
-    //Stmt
-    std::any visitAssignStmt(SysYParser::AssignStmtContext *ctx) override; 
-    //std::any visitBreakStmt(SysYParser::BreakStmtContext *ctx) override; 
-    //std::any visitContinueStmt(SysYParser::ContinueStmtContext *ctx) override;
+    // std::any visitString(SysYParser::StringContext *ctx) override;
+    // std::string parseEscapedString(const std::string &raw);
+    // Stmt
+    std::any visitAssignStmt(SysYParser::AssignStmtContext *ctx) override;
+    // std::any visitBreakStmt(SysYParser::BreakStmtContext *ctx) override;
+    // std::any visitContinueStmt(SysYParser::ContinueStmtContext *ctx) override;
+    std::any visitWhileStmt(SysYParser::WhileStmtContext *ctx) override;
 };
 
 } // namespace sysy

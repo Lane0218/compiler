@@ -117,7 +117,7 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
     //收集函数信息（名称、参数类型）
     const auto funcName = ctx->IDENT()->getText();
     //函数签名
-    Function *func = module->getFunction(funcName);
+    Function      *func = module->getFunction(funcName);
     vector<Type *> paramTypes;
 
     if (!func)
@@ -126,7 +126,7 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
         {
             paramTypes = any_cast<vector<Type *>>(visitFuncFParams(ctx->funcFParams()));
         }
-        //std::cerr << "Function param count: " << paramTypes.size() << std::endl;
+        // std::cerr << "Function param count: " << paramTypes.size() << std::endl;
         const auto retType = any_cast<Type *>(visitFuncType(ctx->funcType()));
         const auto FunctionType = Type::getFunctionType(retType, paramTypes);
         func = module->createFunction(funcName, FunctionType);
@@ -168,10 +168,11 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
                 //    dims.push_back(dynamic_cast<ConstantValue *>(any_cast<Value *>(exp->accept(this))));
             }
             */
-            bool isArray = !params[i]->LBRACK().empty();  // 注意从语法节点判断
-            Type* realType = paramType;
-            if (!isArray) {
-                realType = Type::getPointerType(paramType);  // 普通变量需要指针包装
+            bool  isArray = !params[i]->LBRACK().empty(); // 注意从语法节点判断
+            Type *realType = paramType;
+            if (!isArray)
+            {
+                realType = Type::getPointerType(paramType); // 普通变量需要指针包装
             }
             auto paramAlloca = builder.createAllocaInst(realType, {}, paramName + ".addr");
             builder.createStoreInst(paramValue, paramAlloca);
@@ -223,24 +224,26 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
     //遍历参数
     for (auto param : params)
     {
-         std::cerr << "Processing param: " << param->IDENT()->getText() << std::endl;
+        std::cerr << "Processing param: " << param->IDENT()->getText() << std::endl;
         bool isArray = not param->LBRACK().empty();
         //获取参数类型，和名称
         auto baseType = any_cast<Type *>(visitBType(param->bType()));
         auto paramName = param->IDENT()->getText();
-        if (baseType == nullptr) {
+        if (baseType == nullptr)
+        {
             std::cerr << "Error: base type is null for param " << param->IDENT()->getText() << std::endl;
         }
         if (!isArray)
         {
             paramTypes.push_back(baseType);
-            
         }
         //处理数组参数:TODO
-        else {
+        else
+        {
             // 每多一个 [], 就是一个指针级别
             Type *ptrType = Type::getPointerType(baseType);
-            for (size_t i = 1; i < param->LBRACK().size(); ++i) {
+            for (size_t i = 1; i < param->LBRACK().size(); ++i)
+            {
                 ptrType = Type::getPointerType(ptrType);
             }
             paramTypes.push_back(ptrType);
@@ -253,11 +256,11 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
 
 std::any SysYIRGenerator::visitBType(SysYParser::BTypeContext *ctx)
 {
-    if(ctx->INT())
+    if (ctx->INT())
     {
         return Type::getIntType();
     }
-    else if(ctx->FLOAT())
+    else if (ctx->FLOAT())
     {
         return Type::getFloatType();
     }
@@ -270,30 +273,33 @@ std::any SysYIRGenerator::visitBType(SysYParser::BTypeContext *ctx)
 
 std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
 {
-    vector<Value*> paramValues;
+    vector<Value *> paramValues;
     if (!ctx)
         return paramValues;
     auto params = ctx->funcRParam();
 
     // 遍历参数
-    for (auto param : params){
+    for (auto param : params)
+    {
         auto exp = param->exp();
         auto result = exp->accept(this);
 
         // 如果参数是局部变量，考虑参数是数组地址的情况。
-     
-        if (result.has_value() && result.type() == typeid(Value*))
+
+        if (result.has_value() && result.type() == typeid(Value *))
         {
-            Value *paramValue = std::any_cast<Value*>(result);
+            Value *paramValue = std::any_cast<Value *>(result);
 
             // 如果它是局部变量（在符号表中查找）
-            if (paramValue->getType()->isPointer()) { // 检查是否是栈上分配的局部变量
+            if (paramValue->getType()->isPointer())
+            { // 检查是否是栈上分配的局部变量
                 // 对局部变量进行加载操作
                 paramValue = builder.createLoadInst(paramValue);
             }
             paramValues.push_back(paramValue);
         }
-        else {
+        else
+        {
             cerr << "Error: Invalid parameter type in function call." << endl;
             exit(EXIT_FAILURE);
         }
@@ -301,8 +307,7 @@ std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
     return paramValues;
 }
 
-
-/** 
+/**
  * @brief 访问函数调用节点，生成相应的中间表示（IR）。
  *
  * 该函数用于处理SysY语言中的函数调用语句，通过调用visitChildren函数来访问函数调用节点中的所有子节点，
@@ -310,38 +315,40 @@ std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
  *
  * @param ctx 指向SysYParser生成的CallContext的指针，表示当前正在访问的函数调用节点。
  * @return 返回visitChildren函数的返回值，类型为std::any，可以包含任意类型的数据。
- * 
+ *
  *call: IDENT '(' funcRParams? ')';
-**/
+ **/
 std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
 {
     const auto funcName = ctx->IDENT()->getText();
-    auto func = module->getFunction(funcName);
-    if(!func)
+    auto       func = module->getFunction(funcName);
+    if (!func)
     {
         cerr << "Error: Function " << funcName << " is called before    defined." << endl;
         exit(EXIT_FAILURE);
     }
 
-    auto paramTypes = func->getParamTypes();
-    auto funcRParams = ctx->funcRParams();
-    std::vector<Value*> paramValues = std::any_cast<std::vector<Value*>>(visitFuncRParams(funcRParams));
+    auto                 paramTypes = func->getParamTypes();
+    auto                 funcRParams = ctx->funcRParams();
+    std::vector<Value *> paramValues = std::any_cast<std::vector<Value *>>(visitFuncRParams(funcRParams));
 
-    if(paramValues.size() != paramTypes.size())
+    if (paramValues.size() != paramTypes.size())
     {
         cerr << "Error: Parameter number mismatch in function call." << endl;
         exit(EXIT_FAILURE);
     }
-    
-    for (size_t i = 0; i < paramValues.size(); i++) {
+
+    for (size_t i = 0; i < paramValues.size(); i++)
+    {
         auto arg = paramValues[i];
-        auto it = paramTypes.begin();  // 获取开始迭代器
-        std::advance(it, i);           // 将迭代器向前推进 i 位
-        auto expectedType = *it;       // 访问 i 位元素
+        auto it = paramTypes.begin(); // 获取开始迭代器
+        std::advance(it, i); // 将迭代器向前推进 i 位
+        auto expectedType = *it; // 访问 i 位元素
 
         // 使用 tryAutoCast 封装逻辑
         auto castedArg = tryAutoCast(arg, expectedType);
-        if (!castedArg) {
+        if (!castedArg)
+        {
             cerr << "Error: Cannot cast argument " << i << " to expected type in function call." << endl;
             exit(EXIT_FAILURE);
         }
@@ -350,14 +357,15 @@ std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
 
     auto *callInst = builder.createCallInst(func, paramValues);
     assert(callInst && "Failed to generate call instruction");
-    return static_cast<Value*>(callInst);
-
+    return static_cast<Value *>(callInst);
 }
 
-Value * SysYIRGenerator::tryAutoCast(Value *from, Type *to) {
+Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
+{
     if (from->getType() == to)
         return from;
-    if (from->getType()->isFloat() && to->isInt()){
+    if (from->getType()->isFloat() && to->isInt())
+    {
         return builder.createFtoIInst(from);
     }
     if (from->getType()->isInt() && to->isFloat())
@@ -417,6 +425,5 @@ std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx)
     }
     return nullptr;
 }
-
 
 } // namespace sysy
