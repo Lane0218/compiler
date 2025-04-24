@@ -180,8 +180,25 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 */
 std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
 {
-    return visitLOrExp(ctx->lOrExp());
+    auto result = visitLOrExp(ctx->lOrExp());
+
+    if (!result.has_value()) {
+        throw std::runtime_error("visitLOrExp returned empty result");
+    }
+
+    try {
+        Value *val = std::any_cast<Value *>(result);
+        
+        if (val->getType()->isPointer()) {
+            val = builder.createLoadInst(val);
+        }
+
+        return val;
+    } catch (const std::bad_any_cast& e) {
+        throw std::runtime_error("Failed to cast result to BinaryInst*: " + std::string(e.what()));
+    }
 }
+
 
 /**
  * @brief 访问逻辑或表达式。
@@ -206,8 +223,20 @@ std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
 std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
 {
     if (!ctx->OR()) {
-        // 只有 lAndExp，没有 ||
-        return visitLAndExp(ctx->lAndExp());
+        auto result = visitLAndExp(ctx->lAndExp());
+   
+        if (!result.has_value() || result.type() != typeid(Value*)) {
+            throw std::runtime_error("eqExp 生成失败");
+        }
+        
+        Value *val = std::any_cast<Value*>(result);
+
+        if (val->getType()->isPointer()) {
+            LoadInst* loadInst = builder.createLoadInst(val);
+            return static_cast<Value*>(loadInst); // 显式类型转换
+        }
+        
+        return val; 
     }
     //为右侧exp创建基本块
     auto Func = builder.getBasicBlock()->getParent();
@@ -218,6 +247,16 @@ std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
     builder.pushTF(builder.getTrueTarget(),rhsBB);
     // get lhs value
     auto lhs = any_cast<Value *>(ctx->lOrExp()->accept(this));
+    
+    if(lhs->getType()->isInt()){
+        int zero = 0;
+        lhs = builder.createICmpNEInst(lhs, ConstantValue::get(zero));
+    }
+    if(lhs->getType()->isFloat()){
+        float zero = 0.0;
+        lhs = builder.createFCmpNEInst(lhs, ConstantValue::get(zero));
+    }
+    
     // create condbr instr
     builder.createCondBrInst(lhs, builder.getTrueTarget(), builder.getFalseTarget(), {},{});
     builder.popTF();
@@ -601,31 +640,38 @@ std::any SysYIRGenerator::visitRelExp(SysYParser::RelExpContext *ctx) {
 
     if (!lhs || !rhs) throw SemanticError("RelExp operand is null");
 
+    //指针，解引用
+    if(lhs->getType()->isPointer() ){
+        lhs = builder.createLoadInst(lhs);
+    }
+    if(rhs->getType()->isPointer()){
+        rhs = builder.createLoadInst(rhs);
+    }
     // 类型对齐
     Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat())
                        ? Type::getFloatType() : Type::getIntType();
 
     lhs = tryAutoCast(lhs, targetType);
     rhs = tryAutoCast(rhs, targetType);
-
+    BinaryInst* result = nullptr;
     if (targetType->isInt()) {
         switch (opType) {
-            case LT: return builder.createICmpLTInst(lhs, rhs);
-            case GT: return builder.createICmpGTInst(lhs, rhs);
-            case LE: return builder.createICmpLEInst(lhs, rhs);
-            case GE: return builder.createICmpGEInst(lhs, rhs);
+            case LT: result = builder.createICmpLTInst(lhs, rhs);break;
+            case GT: result = builder.createICmpGTInst(lhs, rhs);break;
+            case LE: result = builder.createICmpLEInst(lhs, rhs);break;
+            case GE: result = builder.createICmpGEInst(lhs, rhs);break;
         }
     } else {
         switch (opType) {
-            case LT: return builder.createFCmpLTInst(lhs, rhs);
-            case GT: return builder.createFCmpGTInst(lhs, rhs);
-            case LE: return builder.createFCmpLEInst(lhs, rhs);
-            case GE: return builder.createFCmpGEInst(lhs, rhs);
+            case LT: result = builder.createFCmpLTInst(lhs, rhs);break;
+            case GT: result = builder.createFCmpGTInst(lhs, rhs);break;
+            case LE: result = builder.createFCmpLEInst(lhs, rhs);break;
+            case GE: result = builder.createFCmpGEInst(lhs, rhs);break;
         }
     }
 
-    assert(false && "Unknown relational operator");
-    return nullptr;
+    Value* val = result;
+    return val;
 }
 
 /**
@@ -639,7 +685,7 @@ std::any SysYIRGenerator::visitRelExp(SysYParser::RelExpContext *ctx) {
  */
 std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
 {
-       if (!ctx->eqExp()) return visitRelExp(ctx->relExp());
+    if (!ctx->eqExp()) return visitRelExp(ctx->relExp());
 
     enum { EQ, NE } opType =
         ctx->EQ() ? EQ : NE;
@@ -648,6 +694,13 @@ std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
     Value *rhs = std::any_cast<Value *>(ctx->relExp()->accept(this));
 
     if (!lhs || !rhs) throw SemanticError("RelExp operand is null");
+    //指针，解引用
+    if(lhs->getType()->isPointer() ){
+        lhs = builder.createLoadInst(lhs);
+    }
+    if(rhs->getType()->isPointer()){
+        rhs = builder.createLoadInst(rhs);
+    }
 
     // 类型对齐
     Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat())
@@ -656,20 +709,20 @@ std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
     lhs = tryAutoCast(lhs, targetType);
     rhs = tryAutoCast(rhs, targetType);
 
+    BinaryInst* result = nullptr;
     if (targetType->isInt()) {
         switch (opType) {
-            case EQ: return builder.createICmpEQInst(lhs, rhs);
-            case NE: return builder.createICmpNEInst(lhs, rhs);
+            case EQ: result = builder.createICmpEQInst(lhs, rhs);break;
+            case NE: result = builder.createICmpNEInst(lhs, rhs);break;
         }
     } else {
         switch (opType) {
-            case EQ: return builder.createFCmpEQInst(lhs, rhs);
-            case NE: return builder.createFCmpNEInst(lhs, rhs);
+            case EQ: result = builder.createFCmpEQInst(lhs, rhs);break;
+            case NE: result = builder.createFCmpNEInst(lhs, rhs);break;
         }
     }
-
-    assert(false && "Unknown relational operator");
-    return nullptr;
+    Value* val = result;
+    return val;
 }
 
 /**
@@ -683,9 +736,21 @@ std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
  */
 std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
 {
-     if (!ctx->AND()) {
-        // 只有 eqExp，没有 &&
-        return visitEqExp(ctx->eqExp());
+    if (!ctx->AND()) {
+        auto result = visitEqExp(ctx->eqExp());
+   
+        if (!result.has_value() || result.type() != typeid(Value*)) {
+            throw std::runtime_error("eqExp 生成失败");
+        }
+        
+        Value *val = std::any_cast<Value*>(result);
+
+        if (val->getType()->isPointer()) {
+            LoadInst* loadInst = builder.createLoadInst(val);
+            return static_cast<Value*>(loadInst); // 显式类型转换
+        }
+        
+        return val; 
     }
     //为右侧exp创建基本块
     auto Func = builder.getBasicBlock()->getParent();
@@ -696,6 +761,15 @@ std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
     builder.pushTF(rhsBB,builder.getFalseTarget());
     // get lhs value
     auto lhs = any_cast<Value *>(ctx->lAndExp()->accept(this));
+    if(lhs->getType()->isInt()){
+        int zero = 0;
+        lhs = builder.createICmpNEInst(lhs, ConstantValue::get(zero));
+    }
+    if(lhs->getType()->isFloat()){
+        float zero = 0.0;
+        lhs = builder.createFCmpNEInst(lhs, ConstantValue::get(zero));
+    }
+
     // create condbr instr
     builder.createCondBrInst(lhs, builder.getTrueTarget(), builder.getFalseTarget(), {},{});
     builder.popTF();
