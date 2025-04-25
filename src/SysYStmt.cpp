@@ -393,4 +393,58 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
     return nullptr;
 }
 
+std::any SysYIRGenerator::visitWhileStmt(SysYParser::WhileStmtContext *ctx)
+{
+    auto *func = builder.getBasicBlock()->getParent();
+    if (!func)
+    {
+        cerr << "Error: While statement outside a function." << endl;
+        exit(EXIT_FAILURE);
+    }
+
+    // 生成唯一ID用于嵌套循环
+    static int whileCounter = 0;
+    int        currentWhileID = whileCounter++;
+
+    // 创建基本块
+    auto *condBlock = func->addBasicBlock("while.cond." + std::to_string(currentWhileID));
+    auto *bodyBlock = func->addBasicBlock("while.body." + std::to_string(currentWhileID));
+    auto *exitBlock = func->addBasicBlock("while.exit." + std::to_string(currentWhileID));
+
+    // 跳转到条件判断块（添加空参数列表）
+    builder.createUncondBrInst(condBlock, {});
+
+    // 处理条件判断块
+    builder.setPosition(condBlock, condBlock->begin());
+    builder.pushTF(bodyBlock, exitBlock); // 设置break/continue目标
+
+    visitCond(ctx->cond());
+    // 获取条件值（int类型）
+    Value *condValue = std::any_cast<Value *>(visitCond(ctx->cond()));
+
+    // 创建比较指令：cond != 0
+    Value *boolCond = builder.createICmpNEInst(condValue, ConstantValue::get(0));
+
+    // 使用比较结果进行跳转
+    builder.createCondBrInst(boolCond, bodyBlock, exitBlock, {}, {});
+
+    // 处理循环体
+    builder.setPosition(bodyBlock, bodyBlock->begin());
+    ctx->stmt()->accept(this);
+
+    // 检查循环体是否以终止指令结束
+    bool isTerminated = !bodyBlock->getInstructions().empty() && bodyBlock->getInstructions().back()->isTerminator();
+
+    // 如果循环体没有终止指令，跳回条件判断块（添加空参数列表）
+    if (!isTerminated)
+    {
+        builder.createUncondBrInst(condBlock, {});
+    }
+
+    // 设置退出块
+    builder.popTF();
+    builder.setPosition(exitBlock, exitBlock->begin());
+    return nullptr;
+}
+
 }
