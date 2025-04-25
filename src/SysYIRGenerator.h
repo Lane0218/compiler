@@ -94,6 +94,7 @@ public:
     std::any visitEqExp(SysYParser::EqExpContext *ctx) override;
     std::any visitLAndExp(SysYParser::LAndExpContext *ctx) override;
     std::any visitConstExp(SysYParser::ConstExpContext *ctx) override;
+<<<<<<< HEAD
     // std::any visitString(SysYParser::StringContext *ctx) override;
     // std::string parseEscapedString(const std::string &raw);
     // Stmt
@@ -101,6 +102,16 @@ public:
     // std::any visitBreakStmt(SysYParser::BreakStmtContext *ctx) override;
     // std::any visitContinueStmt(SysYParser::ContinueStmtContext *ctx) override;
     std::any visitWhileStmt(SysYParser::WhileStmtContext *ctx) override;
+=======
+    //std::any visitString(SysYParser::StringContext *ctx) override;
+    //std::string parseEscapedString(const std::string &raw);
+    //Stmt
+    
+    std::any visitAssignStmt(SysYParser::AssignStmtContext *ctx) override; 
+    std::any visitIfStmt(SysYParser::IfStmtContext *ctx) override;
+    //std::any visitBreakStmt(SysYParser::BreakStmtContext *ctx) override; 
+    //std::any visitContinueStmt(SysYParser::ContinueStmtContext *ctx) override;
+>>>>>>> b72323f5be524ad6b9cf35fc48825d91ffbbe674
 };
 
 } // namespace sysy

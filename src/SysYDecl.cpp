@@ -137,6 +137,22 @@ std::any SysYIRGenerator::processVarInit(SysYParser::InitValContext *ctx, Type *
     return type->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
 }
 
+/**
+ * Process constant initialization expressions in SysY language
+ * 
+ * @param ctx The constant initialization value context from parser
+ * @param type Expected type for the initialization
+ * @param generator Reference to the IR generator instance
+ * @return std::any containing either a constant Value* or nullptr
+ * 
+ * This function handles two cases:
+ * 1. Scalar constant initialization - evaluates constant expressions
+ * 2. Array initialization (currently commented out)
+ * 
+ * Performs compile-time constant evaluation and type checking.
+ * Supports implicit conversions between int and float literals.
+ * Throws runtime_error if initialization is invalid or non-constant.
+ */
 std::any SysYIRGenerator::processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator)
 {
     auto getConstExpr = [&]() -> Value *

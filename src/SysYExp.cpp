@@ -47,7 +47,7 @@ std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
     {
         auto result = visitAddExp(ctx->addExp());
 
-        // 不能粗暴地全部load，因为可能是左值，可能是数组
+        // 不能粗暴地全部load，因为可能是左值，可能是右值：by zly
         /*
          if (result.has_value() && result.type() == typeid(Value *))
         {
@@ -174,6 +174,108 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 }
 
 /**
+ * @brief 访问条件表达式节点，生成相应的中间表示（IR）。
+ * cond: lOrExp;
+ * @author zly
+ */
+std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
+{
+    auto result = visitLOrExp(ctx->lOrExp());
+
+    if (!result.has_value())
+    {
+        throw std::runtime_error("visitLOrExp returned empty result");
+    }
+
+    try
+    {
+        Value *val = std::any_cast<Value *>(result);
+
+        if (val->getType()->isPointer())
+        {
+            val = builder.createLoadInst(val);
+        }
+
+        return val;
+    }
+    catch (const std::bad_any_cast &e)
+    {
+        throw std::runtime_error("Failed to cast result to BinaryInst*: " + std::string(e.what()));
+    }
+}
+
+/**
+ * @brief 访问逻辑或表达式。
+ *
+ * lOrExp: lAndExp | lOrExp '||' lAndExp
+ *
+ * 控制流管理如下：
+ * Visit a logical OR expression.
+ *
+ * This function handles the logical OR operation in SysY. The logical OR expression
+ * has the form: lOrExp: lAndExp | lOrExp '||' lAndExp
+ *
+ * The control flow is managed as follows:
+ * - If the left operand is true, jump to the true target
+ * - If the left operand is false, evaluate the right operand
+ * - The right operand's result determines the final outcome
+ *
+ * @param ctx The context of the logical OR expression
+ * @return The result of the logical OR operation
+ * @author zly
+ **/
+std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
+{
+    if (!ctx->OR())
+    {
+        auto result = visitLAndExp(ctx->lAndExp());
+
+        if (!result.has_value() || result.type() != typeid(Value *))
+        {
+            throw std::runtime_error("eqExp 生成失败");
+        }
+
+        Value *val = std::any_cast<Value *>(result);
+
+        if (val->getType()->isPointer())
+        {
+            LoadInst *loadInst = builder.createLoadInst(val);
+            return static_cast<Value *>(loadInst); // 显式类型转换
+        }
+
+        return val;
+    }
+    //为右侧exp创建基本块
+    auto Func = builder.getBasicBlock()->getParent();
+    auto rhsBB = Func->addBasicBlock("lor.rhs");
+    rhsBB->getPredecessors().push_back(builder.getBasicBlock());
+    builder.getBasicBlock()->getSuccessors().push_back(rhsBB);
+    //处理左侧lOrExp
+    builder.pushTF(builder.getTrueTarget(), rhsBB);
+    // get lhs value
+    auto lhs = any_cast<Value *>(ctx->lOrExp()->accept(this));
+
+    if (lhs->getType()->isInt())
+    {
+        int zero = 0;
+        lhs = builder.createICmpNEInst(lhs, ConstantValue::get(zero));
+    }
+    if (lhs->getType()->isFloat())
+    {
+        float zero = 0.0;
+        lhs = builder.createFCmpNEInst(lhs, ConstantValue::get(zero));
+    }
+
+    // create condbr instr
+    builder.createCondBrInst(lhs, builder.getTrueTarget(), builder.getFalseTarget(), {}, {});
+    builder.popTF();
+    // Func->resetVariableID();
+    //  generate code for rhs block
+    builder.setPosition(rhsBB, rhsBB->begin());
+    return (ctx->lAndExp()->accept(this));
+}
+
+/**
  * @brief 访问并处理LVal节点，生成相应的中间表示（IR）。
  *
  * 该函数用于处理SysY语言中的LVal（左值）节点，根据其是否为赋值语句的左值来决定生成不同的中间表示。
@@ -251,10 +353,11 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
         return builder.createLoadInst(var); // 返回右值
     }
 }
+
 /**
  * @brief 访问并处理PrimaryExp节点，生成相应的中间表示（IR）。
  *
- * 该函数用于处理SysY语言中的PrimaryExp节点，包括处理数字、括号表达式和变量访问。
+ * primaryExp: number | '(' exp ')' | lVal;
  *
  * @param ctx 指向SysYParser生成的PrimaryExpContext的指针，表示当前处理的PrimaryExp节点。
  * @return 返回一个std::any类型的值，表示PrimaryExp的结果。
@@ -286,6 +389,16 @@ std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx)
 
     return nullptr;
 }
+
+/**
+ * @brief 访问数字节点，生成相应的中间表示（IR）。
+ *
+ * number: ILITERAL | FLITERAL;
+ *
+ * @param ctx 指向SysYParser生成的NumberContext的指针，表示当前处理的Number节点。
+ * @return 返回一个std::any类型的值，表示Number的结果。
+ * @author zly
+ */
 std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)
 {
     /*
@@ -333,8 +446,12 @@ std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)
 
 /**
  * @brief 访问一元表达式节点
+ *
+ * unaryExp: call | primaryExp | '(' exp ')' | unaryOp unaryExp;
+ *
  * @param ctx 一元表达式的语法树节点
  * @return 返回访问结果
+ * @author zly
  */
 std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
 {
@@ -342,7 +459,6 @@ std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
     if (ctx->call())
     {
         auto result = visitCall(ctx->call());
-
         // 处理调用返回值，如果需要加载，类似于之前的检查
         if (result.has_value() && result.type() == typeid(Value *))
         {
@@ -353,7 +469,6 @@ std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
                 return builder.createLoadInst(val);
             }
         }
-
         return result;
     }
     // 返回 primaryExp 的结果
@@ -535,6 +650,233 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
     return static_cast<Value *>(result);
 }
 
+/**
+ * @brief 访问关系表达式节点，生成相应的中间表示（IR）。
+ *
+ * relExp: addExp | relExp ('<' | '>' | '<=' | '>=') addExp;
+ *
+ * @param ctx 指向SysYParser生成的RelExpContext的指针，表示当前的关系表达式上下文。
+ * @return 返回一个std::any类型的值，表示关系表达式的结果。
+ * @author zly
+ */
+std::any SysYIRGenerator::visitRelExp(SysYParser::RelExpContext *ctx)
+{
+    if (!ctx->relExp())
+        return visitAddExp(ctx->addExp());
+
+    enum
+    {
+        LT,
+        GT,
+        LE,
+        GE
+    } opType
+        = ctx->LT() ? LT
+        : ctx->GT() ? GT
+        : ctx->LE() ? LE
+                    : GE;
+
+    Value *lhs = std::any_cast<Value *>(ctx->relExp()->accept(this));
+    Value *rhs = std::any_cast<Value *>(ctx->addExp()->accept(this));
+
+    if (!lhs || !rhs)
+        throw SemanticError("RelExp operand is null");
+
+    //指针，解引用
+    if (lhs->getType()->isPointer())
+    {
+        lhs = builder.createLoadInst(lhs);
+    }
+    if (rhs->getType()->isPointer())
+    {
+        rhs = builder.createLoadInst(rhs);
+    }
+    // 类型对齐
+    Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat()) ? Type::getFloatType() : Type::getIntType();
+
+    lhs = tryAutoCast(lhs, targetType);
+    rhs = tryAutoCast(rhs, targetType);
+    BinaryInst *result = nullptr;
+    if (targetType->isInt())
+    {
+        switch (opType)
+        {
+        case LT:
+            result = builder.createICmpLTInst(lhs, rhs);
+            break;
+        case GT:
+            result = builder.createICmpGTInst(lhs, rhs);
+            break;
+        case LE:
+            result = builder.createICmpLEInst(lhs, rhs);
+            break;
+        case GE:
+            result = builder.createICmpGEInst(lhs, rhs);
+            break;
+        }
+    }
+    else
+    {
+        switch (opType)
+        {
+        case LT:
+            result = builder.createFCmpLTInst(lhs, rhs);
+            break;
+        case GT:
+            result = builder.createFCmpGTInst(lhs, rhs);
+            break;
+        case LE:
+            result = builder.createFCmpLEInst(lhs, rhs);
+            break;
+        case GE:
+            result = builder.createFCmpGEInst(lhs, rhs);
+            break;
+        }
+    }
+
+    Value *val = result;
+    return val;
+}
+
+/**
+ * @brief 访问等式表达式节点，生成相应的中间表示（IR）。
+ *
+ * eqExp: relExp | eqExp ('==' | '!=') relExp;
+ *
+ * @param ctx 指向SysYParser生成的EqExpContext的指针，表示当前的等式表达式上下文。
+ * @return 返回一个std::any类型的值，表示等式表达式的结果。
+ * @author zly
+ */
+std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
+{
+    if (!ctx->eqExp())
+        return visitRelExp(ctx->relExp());
+
+    enum
+    {
+        EQ,
+        NE
+    } opType
+        = ctx->EQ() ? EQ : NE;
+
+    Value *lhs = std::any_cast<Value *>(ctx->eqExp()->accept(this));
+    Value *rhs = std::any_cast<Value *>(ctx->relExp()->accept(this));
+
+    if (!lhs || !rhs)
+        throw SemanticError("RelExp operand is null");
+    //指针，解引用
+    if (lhs->getType()->isPointer())
+    {
+        lhs = builder.createLoadInst(lhs);
+    }
+    if (rhs->getType()->isPointer())
+    {
+        rhs = builder.createLoadInst(rhs);
+    }
+
+    // 类型对齐
+    Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat()) ? Type::getFloatType() : Type::getIntType();
+
+    lhs = tryAutoCast(lhs, targetType);
+    rhs = tryAutoCast(rhs, targetType);
+
+    BinaryInst *result = nullptr;
+    if (targetType->isInt())
+    {
+        switch (opType)
+        {
+        case EQ:
+            result = builder.createICmpEQInst(lhs, rhs);
+            break;
+        case NE:
+            result = builder.createICmpNEInst(lhs, rhs);
+            break;
+        }
+    }
+    else
+    {
+        switch (opType)
+        {
+        case EQ:
+            result = builder.createFCmpEQInst(lhs, rhs);
+            break;
+        case NE:
+            result = builder.createFCmpNEInst(lhs, rhs);
+            break;
+        }
+    }
+    Value *val = result;
+    return val;
+}
+
+/**
+ * @brief 访问逻辑与表达式节点，生成相应的中间表示（IR）。
+ *
+ * lAndExp: eqExp | lAndExp '&&' eqExp;
+ *
+ * @param ctx 指向SysYParser生成的LAndExpContext的指针，表示当前的逻辑与表达式上下文。
+ * @return 返回一个std::any类型的值，表示逻辑与表达式的结果。
+ * @author zly
+ */
+std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
+{
+    if (!ctx->AND())
+    {
+        auto result = visitEqExp(ctx->eqExp());
+
+        if (!result.has_value() || result.type() != typeid(Value *))
+        {
+            throw std::runtime_error("eqExp 生成失败");
+        }
+
+        Value *val = std::any_cast<Value *>(result);
+
+        if (val->getType()->isPointer())
+        {
+            LoadInst *loadInst = builder.createLoadInst(val);
+            return static_cast<Value *>(loadInst); // 显式类型转换
+        }
+
+        return val;
+    }
+    //为右侧exp创建基本块
+    auto Func = builder.getBasicBlock()->getParent();
+    auto rhsBB = Func->addBasicBlock("land.rhs");
+    rhsBB->getPredecessors().push_back(builder.getBasicBlock());
+    builder.getBasicBlock()->getSuccessors().push_back(rhsBB);
+    //处理左侧lAndExp
+    builder.pushTF(rhsBB, builder.getFalseTarget());
+    // get lhs value
+    auto lhs = any_cast<Value *>(ctx->lAndExp()->accept(this));
+    if (lhs->getType()->isInt())
+    {
+        int zero = 0;
+        lhs = builder.createICmpNEInst(lhs, ConstantValue::get(zero));
+    }
+    if (lhs->getType()->isFloat())
+    {
+        float zero = 0.0;
+        lhs = builder.createFCmpNEInst(lhs, ConstantValue::get(zero));
+    }
+
+    // create condbr instr
+    builder.createCondBrInst(lhs, builder.getTrueTarget(), builder.getFalseTarget(), {}, {});
+    builder.popTF();
+    // Func->resetVariableID();
+    //  generate code for rhs block
+    builder.setPosition(rhsBB, rhsBB->begin());
+    return (ctx->eqExp()->accept(this));
+}
+
+/**
+ * @brief 访问常量表达式节点，生成相应的中间表示（IR）。
+ *
+ * constExp: addExp;
+ *
+ * @param ctx 指向SysYParser生成的ConstExpContext的指针，表示当前的常量表达式上下文。
+ * @return 返回一个std::any类型的值，表示常量表达式的结果。
+ * @author zly
+ */
 std::any SysYIRGenerator::visitConstExp(SysYParser::ConstExpContext *ctx)
 {
     return (ctx->addExp()->accept(this));
