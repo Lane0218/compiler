@@ -627,65 +627,6 @@ std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
 }
 
 /**
- * @brief 访问逻辑与表达式节点，生成相应的中间表示（IR）。
- *
- * lAndExp: eqExp | lAndExp '&&' eqExp;
- *
- * @param ctx 指向SysYParser生成的LAndExpContext的指针，表示当前的逻辑与表达式上下文。
- * @return 返回一个std::any类型的值，表示逻辑与表达式的结果。
- * @author zly
- */
-std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
-{
-    if (!ctx->AND())
-    {
-        auto result = visitEqExp(ctx->eqExp());
-
-        if (!result.has_value() || result.type() != typeid(Value *))
-        {
-            throw std::runtime_error("eqExp 生成失败");
-        }
-
-        Value *val = std::any_cast<Value *>(result);
-
-        if (val->getType()->isPointer())
-        {
-            LoadInst *loadInst = builder.createLoadInst(val);
-            return static_cast<Value *>(loadInst); // 显式类型转换
-        }
-
-        return val;
-    }
-    //为右侧exp创建基本块
-    auto Func = builder.getBasicBlock()->getParent();
-    auto rhsBB = Func->addBasicBlock("land.rhs");
-    rhsBB->getPredecessors().push_back(builder.getBasicBlock());
-    builder.getBasicBlock()->getSuccessors().push_back(rhsBB);
-    //处理左侧lAndExp
-    builder.pushTF(rhsBB, builder.getFalseTarget());
-    // get lhs value
-    auto lhs = any_cast<Value *>(ctx->lAndExp()->accept(this));
-    if (lhs->getType()->isInt())
-    {
-        int zero = 0;
-        lhs = builder.createICmpNEInst(lhs, ConstantValue::get(zero));
-    }
-    if (lhs->getType()->isFloat())
-    {
-        float zero = 0.0;
-        lhs = builder.createFCmpNEInst(lhs, ConstantValue::get(zero));
-    }
-
-    // create condbr instr
-    builder.createCondBrInst(lhs, builder.getTrueTarget(), builder.getFalseTarget(), {}, {});
-    builder.popTF();
-    // Func->resetVariableID();
-    //  generate code for rhs block
-    builder.setPosition(rhsBB, rhsBB->begin());
-    return (ctx->eqExp()->accept(this));
-}
-
-/**
  * @brief 访问逻辑或表达式。
  *
  * lOrExp: lAndExp | lOrExp '||' lAndExp
@@ -703,57 +644,77 @@ std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
  *
  * @param ctx The context of the logical OR expression
  * @return The result of the logical OR operation
- * @author zly
+ * @author zly, ljc
  **/
 std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
 {
     if (!ctx->OR())
     {
-        auto result = visitLAndExp(ctx->lAndExp());
-
-        if (!result.has_value() || result.type() != typeid(Value *))
-        {
-            throw std::runtime_error("eqExp 生成失败");
-        }
-
-        Value *val = std::any_cast<Value *>(result);
-
-        if (val->getType()->isPointer())
-        {
-            LoadInst *loadInst = builder.createLoadInst(val);
-            return static_cast<Value *>(loadInst); // 显式类型转换
-        }
-
-        return val;
+        return visitLAndExp(ctx->lAndExp());
     }
-    //为右侧exp创建基本块
-    auto Func = builder.getBasicBlock()->getParent();
-    auto rhsBB = Func->addBasicBlock("lor.rhs");
+
+    // 生成唯一ID用于基本块命名
+    static int orCounter = 0;
+    int        currentOrID = orCounter++;
+
+    auto *func = builder.getBasicBlock()->getParent();
+    auto *rhsBB = func->addBasicBlock("lor.rhs." + std::to_string(currentOrID));
+
+    // 设置控制流关系
     rhsBB->getPredecessors().push_back(builder.getBasicBlock());
     builder.getBasicBlock()->getSuccessors().push_back(rhsBB);
-    //处理左侧lOrExp
+
+    // 处理左侧表达式
     builder.pushTF(builder.getTrueTarget(), rhsBB);
-    // get lhs value
-    auto lhs = any_cast<Value *>(ctx->lOrExp()->accept(this));
+    Value *lhs = std::any_cast<Value *>(ctx->lOrExp()->accept(this));
 
-    if (lhs->getType()->isInt())
-    {
-        int zero = 0;
-        lhs = builder.createICmpNEInst(lhs, ConstantValue::get(zero));
-    }
-    if (lhs->getType()->isFloat())
-    {
-        float zero = 0.0;
-        lhs = builder.createFCmpNEInst(lhs, ConstantValue::get(zero));
-    }
-
-    // create condbr instr
-    builder.createCondBrInst(lhs, builder.getTrueTarget(), builder.getFalseTarget(), {}, {});
+    // 条件跳转
+    builder.createCondBrInst(lhs, builder.getTrueTarget(), rhsBB, {}, {});
     builder.popTF();
-    // Func->resetVariableID();
-    //  generate code for rhs block
+
+    // 处理右侧表达式
     builder.setPosition(rhsBB, rhsBB->begin());
-    return (ctx->lAndExp()->accept(this));
+    return ctx->lAndExp()->accept(this);
+}
+
+/**
+ * @brief 访问逻辑与表达式节点，生成相应的中间表示（IR）。
+ *
+ * lAndExp: eqExp | lAndExp '&&' eqExp;
+ *
+ * @param ctx 指向SysYParser生成的LAndExpContext的指针，表示当前的逻辑与表达式上下文。
+ * @return 返回一个std::any类型的值，表示逻辑与表达式的结果。
+ * @author zly, ljc
+ */
+std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
+{
+    if (!ctx->AND())
+    {
+        return visitEqExp(ctx->eqExp());
+    }
+
+    // 生成唯一ID用于基本块命名
+    static int andCounter = 0;
+    int        currentAndID = andCounter++;
+
+    auto *func = builder.getBasicBlock()->getParent();
+    auto *rhsBB = func->addBasicBlock("land.rhs." + std::to_string(currentAndID));
+
+    // 设置控制流关系
+    rhsBB->getPredecessors().push_back(builder.getBasicBlock());
+    builder.getBasicBlock()->getSuccessors().push_back(rhsBB);
+
+    // 处理左侧表达式
+    builder.pushTF(rhsBB, builder.getFalseTarget());
+    Value *lhs = std::any_cast<Value *>(ctx->lAndExp()->accept(this));
+
+    // 条件跳转
+    builder.createCondBrInst(lhs, rhsBB, builder.getFalseTarget(), {}, {});
+    builder.popTF();
+
+    // 处理右侧表达式
+    builder.setPosition(rhsBB, rhsBB->begin());
+    return ctx->eqExp()->accept(this);
 }
 
 /**
@@ -763,13 +724,16 @@ std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
  *
  * @param ctx 指向SysYParser生成的EqExpContext的指针，表示当前的等式表达式上下文。
  * @return 返回一个std::any类型的值，表示等式表达式的结果。
- * @author zly
+ * @author zly, ljc
  */
 std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
 {
     if (!ctx->eqExp())
+    {
         return visitRelExp(ctx->relExp());
+    }
 
+    // 确定操作类型（== 或 !=）
     enum
     {
         EQ,
@@ -777,12 +741,16 @@ std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
     } opType
         = ctx->EQ() ? EQ : NE;
 
+    // 获取左右操作数
     Value *lhs = std::any_cast<Value *>(ctx->eqExp()->accept(this));
     Value *rhs = std::any_cast<Value *>(ctx->relExp()->accept(this));
 
     if (!lhs || !rhs)
-        throw SemanticError("RelExp operand is null");
-    //指针，解引用
+    {
+        throw SemanticError("Comparison operands cannot be null");
+    }
+
+    // 处理指针解引用
     if (lhs->getType()->isPointer())
     {
         lhs = builder.createLoadInst(lhs);
@@ -792,39 +760,25 @@ std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
         rhs = builder.createLoadInst(rhs);
     }
 
-    // 类型对齐
+    // 类型对齐（统一为int或float）
     Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat()) ? Type::getFloatType() : Type::getIntType();
 
     lhs = tryAutoCast(lhs, targetType);
     rhs = tryAutoCast(rhs, targetType);
 
-    BinaryInst *result = nullptr;
+    // 生成比较指令
+    Value *result = nullptr;
     if (targetType->isInt())
     {
-        switch (opType)
-        {
-        case EQ:
-            result = builder.createICmpEQInst(lhs, rhs);
-            break;
-        case NE:
-            result = builder.createICmpNEInst(lhs, rhs);
-            break;
-        }
+        result = opType == EQ ? builder.createICmpEQInst(lhs, rhs) : builder.createICmpNEInst(lhs, rhs);
     }
     else
     {
-        switch (opType)
-        {
-        case EQ:
-            result = builder.createFCmpEQInst(lhs, rhs);
-            break;
-        case NE:
-            result = builder.createFCmpNEInst(lhs, rhs);
-            break;
-        }
+        result = opType == EQ ? builder.createFCmpEQInst(lhs, rhs) : builder.createFCmpNEInst(lhs, rhs);
     }
-    Value *val = result;
-    return val;
+
+    // 必须显式转换为Value*类型返回
+    return static_cast<Value *>(result);
 }
 
 /**
