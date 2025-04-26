@@ -329,75 +329,169 @@ std::any SysYIRGenerator::visitContinueStmt(SysYParser::ContinueStmtContext *ctx
  * @return std::any 返回值为空，因为该函数主要用于生成中间表示代码。
  * @author zyj
  */
+// std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
+// {
+//     BasicBlock *curblock = builder.getBasicBlock();
+//     Function   *curfunc = curblock->getParent();
+
+//     const auto thenblock = curfunc->addBasicBlock();
+//     const auto mergeblock = curfunc->addBasicBlock();
+
+//     // 正确方式：直接访问条件表达式的结果
+//     // 处理条件表达式
+
+//     Value *cond_val = std::any_cast<Value *>(ctx->cond()->accept(this));
+
+//     /*
+//     if (cond_val->getType()->isPointer()) { // 如果是指针类型
+//         cond_val = builder.createLoadInst(cond_val); // 执行加载
+//     }*/
+//     // 确保条件类型是布尔类型（i1）
+
+//     if (ctx->stmt().size() == 1)
+//     {
+//         curblock->getSuccessors().push_back(thenblock);
+//         thenblock->getPredecessors().push_back(curblock);
+
+//         mergeblock->getPredecessors().push_back(thenblock);
+//         thenblock->getSuccessors().push_back(mergeblock);
+
+//         curblock->getSuccessors().push_back(mergeblock);
+//         mergeblock->getPredecessors().push_back(curblock);
+
+//         builder.createCondBrInst(cond_val, thenblock, mergeblock, {}, {});
+
+//         builder.setPosition(thenblock, thenblock->begin());
+//         visitStmt(ctx->stmt()[0]);
+//         builder.createUncondBrInst(mergeblock, {});
+
+//         builder.setPosition(mergeblock, mergeblock->begin());
+//     }
+//     else if (ctx->stmt().size() == 2)
+//     {
+//         const auto elseblock = curfunc->addBasicBlock();
+
+//         curblock->getSuccessors().push_back(thenblock);
+//         thenblock->getPredecessors().push_back(curblock);
+//         curblock->getSuccessors().push_back(elseblock);
+//         elseblock->getPredecessors().push_back(curblock);
+
+//         thenblock->getSuccessors().push_back(mergeblock);
+//         elseblock->getSuccessors().push_back(mergeblock);
+//         mergeblock->getPredecessors().push_back(thenblock);
+//         mergeblock->getPredecessors().push_back(elseblock);
+
+//         builder.createCondBrInst(cond_val, thenblock, elseblock, {}, {});
+//         builder.setPosition(thenblock, thenblock->begin());
+//         visitStmt(ctx->stmt(0));
+//         builder.createUncondBrInst(mergeblock, {});
+//         builder.setPosition(elseblock, elseblock->begin());
+//         visitStmt(ctx->stmt(1));
+//         builder.createUncondBrInst(mergeblock, {});
+//         builder.setPosition(mergeblock, mergeblock->begin());
+//     }
+//     return nullptr;
+// }
+
 std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
 {
-    BasicBlock *curblock = builder.getBasicBlock();
-    Function   *curfunc = curblock->getParent();
 
-    const auto thenblock = curfunc->addBasicBlock();
-    const auto mergeblock = curfunc->addBasicBlock();
-
-    // 正确方式：直接访问条件表达式的结果
-    // 处理条件表达式
-
-    Value *cond_val = std::any_cast<Value *>(ctx->cond()->accept(this));
-
-    /*
-    if (cond_val->getType()->isPointer()) { // 如果是指针类型
-        cond_val = builder.createLoadInst(cond_val); // 执行加载
-    }*/
-    // 确保条件类型是布尔类型（i1）
-
-    if (ctx->stmt().size() == 1)
-    {
-        curblock->getSuccessors().push_back(thenblock);
-        thenblock->getPredecessors().push_back(curblock);
-
-        mergeblock->getPredecessors().push_back(thenblock);
-        thenblock->getSuccessors().push_back(mergeblock);
-
-        curblock->getSuccessors().push_back(mergeblock);
-        mergeblock->getPredecessors().push_back(curblock);
-
-        builder.createCondBrInst(cond_val, thenblock, mergeblock, {}, {});
-
-        builder.setPosition(thenblock, thenblock->begin());
-        visitStmt(ctx->stmt()[0]);
-        builder.createUncondBrInst(mergeblock, {});
-
-        builder.setPosition(mergeblock, mergeblock->begin());
-    }
-    else if (ctx->stmt().size() == 2)
-    {
-        const auto elseblock = curfunc->addBasicBlock();
-
-        curblock->getSuccessors().push_back(thenblock);
-        thenblock->getPredecessors().push_back(curblock);
-        curblock->getSuccessors().push_back(elseblock);
-        elseblock->getPredecessors().push_back(curblock);
-
-        thenblock->getSuccessors().push_back(mergeblock);
-        elseblock->getSuccessors().push_back(mergeblock);
-        mergeblock->getPredecessors().push_back(thenblock);
-        mergeblock->getPredecessors().push_back(elseblock);
-
-        builder.createCondBrInst(cond_val, thenblock, elseblock, {}, {});
-        builder.setPosition(thenblock, thenblock->begin());
-        visitStmt(ctx->stmt(0));
-        builder.createUncondBrInst(mergeblock, {});
-        builder.setPosition(elseblock, elseblock->begin());
-        visitStmt(ctx->stmt(1));
-        builder.createUncondBrInst(mergeblock, {});
-        builder.setPosition(mergeblock, mergeblock->begin());
-    }
-    return nullptr;
-}
-
-std::any SysYIRGenerator::visitWhileStmt(SysYParser::WhileStmtContext *ctx)
-{
+    // 1. 获取当前函数（与while完全一致）
     auto *func = builder.getBasicBlock()->getParent();
     if (!func)
     {
+        throw SemanticError("If statement outside a function");
+    }
+
+    // 2. 生成唯一ID（与while相同的计数器方式）
+    static int ifCounter = 0;
+    int        currentIfID = ifCounter++;
+
+    // 3. 创建所有基本块（完全仿照while的结构）
+    auto       *condBlock = func->addBasicBlock("if.cond." + std::to_string(currentIfID));
+    auto       *thenBlock = func->addBasicBlock("if.then." + std::to_string(currentIfID));
+    auto       *mergeBlock = func->addBasicBlock("if.merge." + std::to_string(currentIfID));
+    BasicBlock *elseBlock = ctx->stmt().size() > 1 ? func->addBasicBlock("if.else." + std::to_string(currentIfID)) : nullptr;
+
+    // 4. 跳转到条件判断块（与while相同的跳转逻辑）
+    builder.createUncondBrInst(condBlock, {});
+
+    // 5. 处理条件判断块（与while相同的结构）
+    builder.setPosition(condBlock, condBlock->begin());
+    Value *condValue = nullptr;
+    try
+    {
+        cout << "hello1\n";
+        condValue = std::any_cast<Value *>(visitCond(ctx->cond()));
+        cout << "hello2\n";
+        if (condValue->getType()->isPointer())
+        {
+            condValue = builder.createLoadInst(condValue);
+        }
+    }
+    catch (...)
+    {
+        throw SemanticError("Invalid condition in if statement");
+    }
+
+    // 6. 根据是否有else分支处理跳转（保持与while相似的控制流）
+    if (ctx->stmt().size() == 1)
+    {
+        // 只有then块的情况
+        builder.createCondBrInst(condValue, thenBlock, mergeBlock, {}, {});
+    }
+    else
+    {
+        // if-else情况
+        builder.createCondBrInst(condValue, thenBlock, elseBlock, {}, {});
+    }
+
+    // 7. 处理then块（与while的body块处理方式一致）
+    builder.setPosition(thenBlock, thenBlock->begin());
+    ctx->stmt(0)->accept(this);
+    if (!thenBlock->getInstructions().empty() && !thenBlock->getInstructions().back()->isTerminator())
+    {
+        builder.createUncondBrInst(mergeBlock, {});
+    }
+
+    // 8. 处理else块（如果有）
+    if (elseBlock)
+    {
+        builder.setPosition(elseBlock, elseBlock->begin());
+        ctx->stmt(1)->accept(this);
+        if (!elseBlock->getInstructions().empty() && !elseBlock->getInstructions().back()->isTerminator())
+        {
+            builder.createUncondBrInst(mergeBlock, {});
+        }
+    }
+
+    // 9. 设置合并块位置（与while的exit块对应）
+    builder.setPosition(mergeBlock, mergeBlock->begin());
+    return nullptr;
+}
+
+/**
+ * @brief 访问并生成While语句的中间表示（IR）
+ *
+ * 该函数用于处理SysY语言中的While语句，并生成相应的中间表示（IR）。
+ * 它首先检查当前基本块是否属于某个函数，如果不是，则报错并退出。
+ * 然后，它生成唯一ID用于嵌套循环，并创建条件判断块、循环体块和退出块。
+ * 接着，它处理条件判断块，获取条件值，并根据条件值跳转到相应的块。
+ * 然后，它处理循环体，并检查循环体是否以终止指令结束。
+ * 如果循环体没有终止指令，则跳回条件判断块。
+ * 最后，它设置退出块并返回空指针。
+ *
+ * @param ctx 指向SysYParser生成的WhileStmtContext的指针
+ * @return std::any 返回空指针
+ * @author ljc
+ */
+std::any SysYIRGenerator::visitWhileStmt(SysYParser::WhileStmtContext *ctx)
+{
+    // 获取当前基本块所属的函数
+    auto *func = builder.getBasicBlock()->getParent();
+    if (!func)
+    {
+        // 如果当前基本块不属于任何函数，报错并退出
         cerr << "Error: While statement outside a function." << endl;
         exit(EXIT_FAILURE);
     }
