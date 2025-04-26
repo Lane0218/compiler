@@ -418,15 +418,11 @@ std::any SysYIRGenerator::visitWhileStmt(SysYParser::WhileStmtContext *ctx)
     builder.setPosition(condBlock, condBlock->begin());
     builder.pushTF(bodyBlock, exitBlock); // 设置break/continue目标
 
-    visitCond(ctx->cond());
-    // 获取条件值（int类型）
+    // 获取条件值（已经是i1类型）
     Value *condValue = std::any_cast<Value *>(visitCond(ctx->cond()));
 
-    // 创建比较指令：cond != 0
-    Value *boolCond = builder.createICmpNEInst(condValue, ConstantValue::get(0));
-
-    // 使用比较结果进行跳转
-    builder.createCondBrInst(boolCond, bodyBlock, exitBlock, {}, {});
+    // 直接使用比较结果跳转
+    builder.createCondBrInst(condValue, bodyBlock, exitBlock, {}, {});
 
     // 处理循环体
     builder.setPosition(bodyBlock, bodyBlock->begin());
