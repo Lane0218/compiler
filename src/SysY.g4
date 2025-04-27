@@ -153,4 +153,3 @@ eqExp: relExp | eqExp ('==' | '!=') relExp;
 lAndExp: eqExp | lAndExp '&&' eqExp;
 lOrExp: lAndExp | lOrExp '||' lAndExp;
 constExp: addExp;
-string: STRING;
