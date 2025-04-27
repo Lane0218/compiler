@@ -413,6 +413,7 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
     auto       *mergeBlock = func->addBasicBlock("if.merge." + std::to_string(currentIfID));
     BasicBlock *elseBlock = ctx->stmt().size() > 1 ? func->addBasicBlock("if.else." + std::to_string(currentIfID)) : nullptr;
 
+    
     // 4. 跳转到条件判断块（与while相同的跳转逻辑）
     builder.createUncondBrInst(condBlock, {});
 
@@ -421,9 +422,11 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
     Value *condValue = nullptr;
     try
     {
-        cout << "hello1\n";
+
+        builder.pushTF(thenBlock, elseBlock ? elseBlock : mergeBlock);
         condValue = std::any_cast<Value *>(visitCond(ctx->cond()));
-        cout << "hello2\n";
+        builder.popTF();
+        
         if (condValue->getType()->isPointer())
         {
             condValue = builder.createLoadInst(condValue);
