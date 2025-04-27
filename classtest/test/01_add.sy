@@ -1,9 +1,9 @@
-//test add2
+//test add
 
-int a = 10;
 
 int main(){
-    int b;
+    int a, b;
+    a = 10;
     b = 2;
     int c = a;
     return a + b + c;
