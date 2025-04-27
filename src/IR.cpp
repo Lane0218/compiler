@@ -378,7 +378,7 @@ void ReturnInst::print(std::ostream &os) const {
 }
 
 void UncondBrInst::print(std::ostream &os) const {
-  os << "br %";
+  os << "br label %";
   printBlockName(os, getBlock());
   auto args = getArguments();
   auto b = args.begin(), e = args.end();
@@ -394,8 +394,8 @@ void UncondBrInst::print(std::ostream &os) const {
 }
 
 void CondBrInst::print(std::ostream &os) const {
-  os << "condbr %";
-  printOperand(os, getCondition()) << ", ";
+  os << "condbr ";
+  printOperand(os, getCondition()) << ", label %";
   printBlockName(os, getThenBlock());
   {
     auto args = getThenArguments();
@@ -410,7 +410,7 @@ void CondBrInst::print(std::ostream &os) const {
       os << ')';
     }
   }
-  os << ", ";
+  os << ", label %";
   printBlockName(os, getElseBlock());
   {
     auto args = getElseArguments();
