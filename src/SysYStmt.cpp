@@ -252,16 +252,6 @@ std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
     if (expResult.type() == typeid(Value *))
     {
         rhsValue = std::any_cast<Value *>(expResult);
-
-        // 如果右值是指针且基础类型匹配，进行load
-        if (rhsValue->getType()->isPointer() && !rhsValue->getType()->isFunction())
-        {
-            auto rhsPtrType = rhsValue->getType()->as<PointerType>();
-            if (rhsPtrType && rhsPtrType->getBaseType() == expectedType)
-            {
-                rhsValue = builder.createLoadInst(rhsValue);
-            }
-        }
     }
     else if (expResult.type() == typeid(int))
     {

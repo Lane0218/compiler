@@ -46,20 +46,6 @@ std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
     if (ctx->addExp())
     {
         auto result = visitAddExp(ctx->addExp());
-
-        // 不能粗暴地全部load，因为可能是左值，可能是右值：by zly
-        /*
-         if (result.has_value() && result.type() == typeid(Value *))
-        {
-            Value *val = std::any_cast<Value *>(result);
-
-            // 如果值是指针类型且不是函数指针，生成加载指令
-            if (val->getType()->isPointer())
-            {
-                return builder.createLoadInst(val);
-            }
-        }
-        */
         return result;
     }
 
@@ -97,11 +83,6 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
     if (left.type() == typeid(Value *))
     {
         leftVal = std::any_cast<Value *>(left);
-        // 自动解引用指针（排除函数类型）
-        if (leftVal->getType()->isPointer() && !leftVal->getType()->isFunction())
-        {
-            leftVal = builder.createLoadInst(leftVal);
-        }
     }
     else if (left.type() == typeid(int))
     {
@@ -118,11 +99,6 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
     if (right.type() == typeid(Value *))
     {
         rightVal = std::any_cast<Value *>(right);
-        // 自动解引用指针（排除函数类型）
-        if (rightVal->getType()->isPointer() && !rightVal->getType()->isFunction())
-        {
-            rightVal = builder.createLoadInst(rightVal);
-        }
     }
     else if (right.type() == typeid(int))
     {
@@ -139,22 +115,11 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
         throw std::runtime_error("Invalid operands for arithmetic operation");
     }
 
-    // 处理类型转换
-    if (leftVal->getType() != rightVal->getType())
-    {
-        if (leftVal->getType()->isFloat() && rightVal->getType()->isInt())
-        {
-            rightVal = builder.createItoFInst(rightVal);
-        }
-        else if (leftVal->getType()->isInt() && rightVal->getType()->isFloat())
-        {
-            leftVal = builder.createItoFInst(leftVal);
-        }
-        else
-        {
-            throw std::runtime_error("Type mismatch in arithmetic operation");
-        }
-    }
+    // 处理类型转换,如果任意操作数是float，则将所有操作数转换为float，类型提升
+    Type *targetType = (leftVal->getType()->isFloat() || rightVal->getType()->isFloat()) ? Type::getFloatType() : Type::getIntType();
+
+    leftVal = tryAutoCast(leftVal, targetType);
+    rightVal = tryAutoCast(rightVal, targetType);
 
     // 生成运算指令并确保返回Value*类型
     Value *result = nullptr;
@@ -397,13 +362,19 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
         }
     }
 
+    // 处理数组访问:TODO
+    
+
     if (isLeftValue)
     {
         return var; // 返回左值
     }
     else
     {
-        return builder.createLoadInst(var); // 返回右值
+        while (var->getType()->isPointer()){
+            var = builder.createLoadInst(var);
+        }
+        return var; // 返回右值
     }
 }
 
@@ -431,13 +402,7 @@ std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx)
     else if (ctx->lVal())
     {
         // 处理变量访问
-        std::string varName = ctx->lVal()->getText();
-        Value      *var = mTables.lookup(varName);
-        if (!var)
-        {
-            throw SemanticError("Undefined variable: " + varName);
-        }
-        return var;
+        return visitLVal(ctx->lVal());
     }
 
     return nullptr;
@@ -511,18 +476,7 @@ std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
     // 检查是否是函数调用表达式
     if (ctx->call())
     {
-        auto result = visitCall(ctx->call());
-        // 处理调用返回值，如果需要加载，类似于之前的检查
-        if (result.has_value() && result.type() == typeid(Value *))
-        {
-            Value *val = std::any_cast<Value *>(result);
-
-            if (val->getType()->isPointer())
-            {
-                return builder.createLoadInst(val);
-            }
-        }
-        return result;
+        return visitCall(ctx->call());
     }
     // 返回 primaryExp 的结果
     if (ctx->primaryExp())
@@ -605,11 +559,6 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
     if (left.type() == typeid(Value *))
     {
         leftVal = std::any_cast<Value *>(left);
-        // 自动解引用指针（排除函数类型）
-        if (leftVal->getType()->isPointer() && !leftVal->getType()->isFunction())
-        {
-            leftVal = builder.createLoadInst(leftVal);
-        }
     }
     else if (left.type() == typeid(int))
     {
@@ -626,11 +575,6 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
     if (right.type() == typeid(Value *))
     {
         rightVal = std::any_cast<Value *>(right);
-        // 自动解引用指针（排除函数类型）
-        if (rightVal->getType()->isPointer() && !rightVal->getType()->isFunction())
-        {
-            rightVal = builder.createLoadInst(rightVal);
-        }
     }
     else if (right.type() == typeid(int))
     {
@@ -647,22 +591,11 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
         throw std::runtime_error("Invalid operands for arithmetic operation");
     }
 
-    // 处理类型转换
-    if (leftVal->getType() != rightVal->getType())
-    {
-        if (leftVal->getType()->isFloat() && rightVal->getType()->isInt())
-        {
-            rightVal = builder.createItoFInst(rightVal);
-        }
-        else if (leftVal->getType()->isInt() && rightVal->getType()->isFloat())
-        {
-            leftVal = builder.createItoFInst(leftVal);
-        }
-        else
-        {
-            throw std::runtime_error("Type mismatch in arithmetic operation");
-        }
-    }
+    // 处理类型转换,如果任意操作数是float，则将所有操作数转换为float，类型提升
+    Type *targetType = (leftVal->getType()->isFloat() || rightVal->getType()->isFloat()) ? Type::getFloatType() : Type::getIntType();
+
+    leftVal = tryAutoCast(leftVal, targetType);
+    rightVal = tryAutoCast(rightVal, targetType);
 
     // 生成运算指令
     Value *result = nullptr;
@@ -716,39 +649,6 @@ std::any SysYIRGenerator::visitConstExp(SysYParser::ConstExpContext *ctx)
 {
     return (ctx->addExp()->accept(this));
 }
-
-/*
-//string: STRING;
-std::any SysYIRGenerator::visitString(SysYParser::StringContext *ctx) {
-    std::string rawText = ctx->STRING()->getText(); // 包含双引号和转义符
-    std::string parsedStr = parseEscapedString(rawText); // 去掉引号并处理转义字符
-
-    // 创建全局字符串常量（放在 .rodata 区）
-    Value *strGlobal = module->createGlobalString(parsedStr); // 返回类型为 i8*
-
-    return strGlobal;
-}
-
-std::string parseEscapedString(const std::string &raw) {
-    std::string result;
-    for (size_t i = 1; i + 1 < raw.size(); ++i) { // 去掉首尾引号
-        if (raw[i] == '\\') {
-            ++i;
-            switch (raw[i]) {
-                case 'n': result += '\n'; break;
-                case 'r': result += '\r'; break;
-                case 't': result += '\t'; break;
-                case '\\': result += '\\'; break;
-                case '\"': result += '\"'; break;
-                default: result += raw[i]; break;
-            }
-        } else {
-            result += raw[i];
-        }
-    }
-    return result;
-}
-*/
 
 /**
  * @brief 访问条件表达式节点，生成相应的中间表示（IR）。
@@ -905,15 +805,6 @@ std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
         throw SemanticError("Comparison operands cannot be null");
     }
 
-    // 处理指针解引用
-    if (lhs->getType()->isPointer())
-    {
-        lhs = builder.createLoadInst(lhs);
-    }
-    if (rhs->getType()->isPointer())
-    {
-        rhs = builder.createLoadInst(rhs);
-    }
 
     // 类型对齐（统一为int或float）
     Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat()) ? Type::getFloatType() : Type::getIntType();
@@ -968,15 +859,6 @@ std::any SysYIRGenerator::visitRelExp(SysYParser::RelExpContext *ctx)
     if (!lhs || !rhs)
         throw SemanticError("RelExp operand is null");
 
-    //指针，解引用
-    if (lhs->getType()->isPointer())
-    {
-        lhs = builder.createLoadInst(lhs);
-    }
-    if (rhs->getType()->isPointer())
-    {
-        rhs = builder.createLoadInst(rhs);
-    }
     // 类型对齐
     Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat()) ? Type::getFloatType() : Type::getIntType();
 
