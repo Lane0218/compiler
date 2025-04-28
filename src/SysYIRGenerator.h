@@ -44,6 +44,8 @@ public:
 
     SysYIRGenerator() = default;
 
+    bool inConstContext = false; // 新增成员变量
+
 public:
     Module *get() const
     {
@@ -56,14 +58,14 @@ public:
 
 public: // Decl
     std::any visitDecl(SysYParser::DeclContext *ctx) override;
-    std::any processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator);
-    std::any processVarDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst);
-    std::any processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator);
+    std::any processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<Value*>& dims);
+    std::any processArrayInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<size_t>& staticDims);
+    std::any processNestedInit(SysYParser::InitValContext* ctx, Type* elemType, const std::vector<size_t>& dims, size_t currentDim, std::vector<size_t>& indices,std::vector<Value*>& initValues, SysYIRGenerator* generator );
+    std::any processVarDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst, std::vector<size_t> dimensions);
+    std::any processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<int>& dims);
     std::any processConstDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst);
     std::any processArrayDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst,
-        const std::vector<Value *> &dims);
-    std::any processConstArrayDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst,
-        const std::vector<Value *> &dims);
+        const std::vector<Value*> &dims);
     std::any visitGlobalDecl(SysYParser::DeclContext *ctx);
     std::any visitLocalDecl(SysYParser::DeclContext *ctx);
 

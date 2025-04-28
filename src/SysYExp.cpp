@@ -79,6 +79,7 @@ std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
  * @return std::any 包含生成的中间表示（IR）的Value*对象。
  * @author ljc
  */
+/*
 std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 {
     // 处理单个mulExp的情况（没有加减运算符）
@@ -172,6 +173,160 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 
     return static_cast<Value *>(result); // 显式转换为Value*再封装为any
 }
+*/
+// 增加常量求值模式（处理全局变量初始化），此时不生产load-store指令，常量折叠
+std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
+{
+    // 常量求值模式（处理全局变量初始化）
+    
+if (inConstContext) {
+    // 检查当前addExp节点是否有运算符（ADD或SUB）
+    bool hasOp = ctx->ADD() || ctx->SUB();
+    if (hasOp) {
+        // 处理有运算符的情况：左操作数是addExp，右操作数是mulExp
+        ConstantValue* leftVal = nullptr;
+        ConstantValue* rightVal = nullptr;
+
+        // 递归处理左操作数（addExp子节点）
+        auto leftResult = visitAddExp(ctx->addExp());
+        Value* leftValue = std::any_cast<Value*>(leftResult);
+        leftVal = dynamic_cast<ConstantValue*>(leftValue);
+        if (!leftVal) {
+            throw std::runtime_error("Left operand is not a constant in addExp");
+        }
+
+        // 处理右操作数（mulExp子节点）
+        auto rightResult = visit(ctx->mulExp());
+        Value* rightValue = std::any_cast<Value*>(rightResult);
+        rightVal = dynamic_cast<ConstantValue*>(rightValue);
+        if (!rightVal) {
+            throw std::runtime_error("Right operand is not a constant in addExp");
+        }
+
+        // 确定运算符类型（加法或减法）
+        bool isAdd = ctx->ADD() != nullptr;
+
+        // 执行加法或减法运算
+        if (leftVal->getType()->isFloat() || rightVal->getType()->isFloat()) {
+            float l = leftVal->getType()->isInt() ? static_cast<float>(leftVal->getInt()) 
+                                                : leftVal->getFloat();
+            float r = rightVal->getType()->isInt() ? static_cast<float>(rightVal->getInt())
+                                                : rightVal->getFloat();
+            float result = isAdd ? (l + r) : (l - r);
+            return static_cast<Value*>(ConstantValue::get(result));
+        } else {
+            int l = leftVal->getInt();
+            int r = rightVal->getInt();
+            int result = isAdd ? (l + r) : (l - r);
+            return static_cast<Value*>(ConstantValue::get(result));
+        }
+    } else {
+        // 无运算符，直接返回mulExp的值
+        auto result = visitMulExp(ctx->mulExp());
+        Value* value = std::any_cast<Value*>(result);
+        ConstantValue* val = dynamic_cast<ConstantValue*>(value);
+        if (!val) {
+            throw std::runtime_error("Operand is not a constant in mulExp");
+        }
+        return static_cast<Value*>(val);
+    }
+}
+
+
+    //-------------------------------------------
+    // 动态代码生成模式（局部变量/函数内逻辑）
+    // 处理单个mulExp的情况（没有加减运算符）
+    if (ctx->addExp() == nullptr)
+    {
+        return visitMulExp(ctx->mulExp());
+    }
+
+    // 确定运算符类型（ADD或SUB）
+    bool isAddition = ctx->ADD() != nullptr;
+
+    // 处理左操作数（递归处理addExp）
+    Value *leftVal = nullptr;
+    auto   left = ctx->addExp()->accept(this);
+    if (left.type() == typeid(Value *))
+    {
+        leftVal = std::any_cast<Value *>(left);
+        // 自动解引用指针（排除函数类型）
+        if (leftVal->getType()->isPointer() && !leftVal->getType()->isFunction())
+        {
+            leftVal = builder.createLoadInst(leftVal);
+        }
+    }
+    else if (left.type() == typeid(int))
+    {
+        leftVal = ConstantValue::get(std::any_cast<int>(left));
+    }
+    else if (left.type() == typeid(float))
+    {
+        leftVal = ConstantValue::get(std::any_cast<float>(left));
+    }
+
+    // 处理右操作数（mulExp）
+    Value *rightVal = nullptr;
+    auto   right = ctx->mulExp()->accept(this);
+    if (right.type() == typeid(Value *))
+    {
+        rightVal = std::any_cast<Value *>(right);
+        // 自动解引用指针（排除函数类型）
+        if (rightVal->getType()->isPointer() && !rightVal->getType()->isFunction())
+        {
+            rightVal = builder.createLoadInst(rightVal);
+        }
+    }
+    else if (right.type() == typeid(int))
+    {
+        rightVal = ConstantValue::get(std::any_cast<int>(right));
+    }
+    else if (right.type() == typeid(float))
+    {
+        rightVal = ConstantValue::get(std::any_cast<float>(right));
+    }
+
+    // 类型检查和处理
+    if (!leftVal || !rightVal)
+    {
+        throw std::runtime_error("Invalid operands for arithmetic operation");
+    }
+
+    // 处理类型转换
+    if (leftVal->getType() != rightVal->getType())
+    {
+        if (leftVal->getType()->isFloat() && rightVal->getType()->isInt())
+        {
+            rightVal = builder.createItoFInst(rightVal);
+        }
+        else if (leftVal->getType()->isInt() && rightVal->getType()->isFloat())
+        {
+            leftVal = builder.createItoFInst(leftVal);
+        }
+        else
+        {
+            throw std::runtime_error("Type mismatch in arithmetic operation");
+        }
+    }
+
+    // 生成运算指令并确保返回Value*类型
+    Value *result = nullptr;
+    if (leftVal->getType()->isInt())
+    {
+        result = isAddition ? builder.createAddInst(leftVal, rightVal) : builder.createSubInst(leftVal, rightVal);
+    }
+    else if (leftVal->getType()->isFloat())
+    {
+        result = isAddition ? builder.createFAddInst(leftVal, rightVal) : builder.createFSubInst(leftVal, rightVal);
+    }
+    else
+    {
+        throw std::runtime_error("Unsupported type for arithmetic operation");
+    }
+
+    return static_cast<Value *>(result); // 显式转换为Value*再封装为any
+}
+
 
 /**
  * @brief 访问并处理LVal节点，生成相应的中间表示（IR）。
