@@ -156,29 +156,12 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
             auto paramType = paramTypes[i];
             auto paramName = params[i]->IDENT()->getText();
             auto paramValue = entryBlock->createArgument(paramType, paramName);
-            //在栈上分配空间存参数
-            /*
-             std::vector<Value *> dims;
-            if (isArray)
-            {
-                dims.push_back(0);
-                if (!params[i]->exp().empty()) {
-                    for (auto exp : params[i]->exp()) {
-                        auto dimVal = any_cast<Value *>(exp->accept(this));
-                        auto cval = dynamic_cast<ConstantValue *>(dimVal);
-                        assert(cval && "Expected constant for array size");
-                        dims.push_back(cval);
-                    }
-                }
-                //for (auto exp : params[i]->exp())
-                //    dims.push_back(dynamic_cast<ConstantValue *>(any_cast<Value *>(exp->accept(this))));
-            }
-            */
+            // 处理数组类型
             bool  isArray = !params[i]->LBRACK().empty(); // 注意从语法节点判断
             Type *realType = paramType;
             if (!isArray)
             {
-                realType = Type::getPointerType(paramType); // 普通变量需要指针包装
+                realType = Type::getPointerType(paramType); // 普通变量需要指针包装，感觉也怪怪的
             }
             auto paramAlloca = builder.createAllocaInst(realType, {}, paramName + ".addr");
             builder.createStoreInst(paramValue, paramAlloca);
@@ -236,19 +219,16 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
     auto           params = ctx->funcFParam();
     std::cerr << "FuncFParams size: " << params.size() << std::endl;
     //遍历参数
-    for (auto param : params)
-    {
+    for (auto param : params){
         std::cerr << "Processing param: " << param->IDENT()->getText() << std::endl;
         bool isArray = not param->LBRACK().empty();
         //获取参数类型，和名称
         auto baseType = any_cast<Type *>(visitBType(param->bType()));
         auto paramName = param->IDENT()->getText();
-        if (baseType == nullptr)
-        {
+        if (baseType == nullptr){
             std::cerr << "Error: base type is null for param " << param->IDENT()->getText() << std::endl;
         }
-        if (!isArray)
-        {
+        if (!isArray){
             paramTypes.push_back(baseType);
         }
         //处理数组参数:TODO
@@ -262,8 +242,6 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
             }
             paramTypes.push_back(ptrType);
         }
-        // Type* arrayType = Type::getArrayType(base_type);
-        // paramTypes.push_back(arrayType);
     }
     return paramTypes;
 }
@@ -308,23 +286,12 @@ std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
     auto params = ctx->funcRParam();
 
     // 遍历参数
-    for (auto param : params)
-    {
+    for (auto param : params){
         auto exp = param->exp();
-        auto result = exp->accept(this);
+        auto result = exp->accept(this);//这里面已经查了符号表了，返回的是正确的东西，是Value*
 
-        // 如果参数是局部变量，考虑参数是数组地址的情况。
-
-        if (result.has_value() && result.type() == typeid(Value *))
-        {
+        if (result.has_value() && result.type() == typeid(Value *)){
             Value *paramValue = std::any_cast<Value *>(result);
-
-            // 如果它是局部变量（在符号表中查找）
-            if (paramValue->getType()->isPointer())
-            { // 检查是否是栈上分配的局部变量
-                // 对局部变量进行加载操作
-                paramValue = builder.createLoadInst(paramValue);
-            }
             paramValues.push_back(paramValue);
         }
         else
