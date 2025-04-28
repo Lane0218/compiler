@@ -428,8 +428,8 @@ void CondBrInst::print(std::ostream &os) const {
 }
 
 void AllocaInst::print(std::ostream &os) const {
-  if (getNumDims())
-    cerr << "not implemented yet\n";
+  /*if (getNumDims())
+    cerr << "not implemented yet\n";*/
   //cerr << "[DEBUG] AllocaInst type: " << *getType() << "\n";
   const PointerType *ptrType = dynamic_cast<const PointerType *>(getType());
   if (!ptrType) {
@@ -442,8 +442,31 @@ void AllocaInst::print(std::ostream &os) const {
     assert(false);
   }
   printVarName(os, this) << " = ";
-  os << "alloca "<<*baseType;
+  //os << "alloca "<<*baseType;
      //<< *static_cast<const PointerType *>(getType())->getBaseType();
+   os << "alloca ";
+
+  if (getNumDims() > 0) {
+    // 如果是数组，打印形如 [dim x [dim x ... baseType]]
+    for (int i = 0; i < getNumDims(); ++i) {
+      Value *dim = getdim(i);
+      ConstantValue *constDim = dynamic_cast<ConstantValue*>(dim);
+      if (!constDim) {
+        cerr << "[ERROR] Dimension is not ConstantValue!\n";
+        assert(false);
+      }
+      os << "[" << constDim->getInt() << " x ";
+    }
+    // 打印最内层的基本类型
+    os << *baseType;
+    // 补上每一个 '[' 对应的 ']'
+    for (int i = 0; i < getNumDims(); ++i) {
+      os << "]";
+    }
+  } else {
+    // 普通变量，直接打印类型
+    os << *baseType;
+  }
   os << " : " << *getType();
 }
 
@@ -456,12 +479,47 @@ void LoadInst::print(std::ostream &os) const {
 }
 
 void StoreInst::print(std::ostream &os) const {
-  if (getNumIndices())
-    cerr << "not implemented yet\n";
+  /*if (getNumIndices())
+    cerr << "not implemented yet\n";*/
   os << "store ";
   printOperand(os, getValue()) << ", ";
   printOperand(os, getPointer()) << " : " << *getValue()->getType();
 }
+
+void GetElementPtrInst::print(std::ostream& os) const {
+  os << "getelementptr ";
+
+  // 输出 base pointer
+  printOperand(os, getBasePointer());
+
+  os << ", ";
+
+  // 输出 index
+  printOperand(os, getIndex());
+
+  // 如果有高维信息，输出dims和curDims
+  if (!dims_.empty()) {
+    os << " ; dims = [";
+    for (size_t i = 0; i < dims_.size(); ++i) {
+      if (i) os << ", ";
+      os << dims_[i];
+    }
+    os << "]";
+  }
+
+  if (!curDims_.empty()) {
+    os << " ; curDims = [";
+    for (size_t i = 0; i < curDims_.size(); ++i) {
+      if (i) os << ", ";
+      os << curDims_[i];
+    }
+    os << "]";
+  }
+
+  // 补充类型（结果类型）
+  os << " : " << *getType();
+}
+
 
 void Function::print(std::ostream &os) const {
   auto returnType = getReturnType();

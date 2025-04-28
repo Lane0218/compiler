@@ -52,6 +52,38 @@ public:
     this->position = block->end();
   }
 
+  // 计算 GEP，给定基础指针和一个偏移量
+  Value* CreateGEP(Value* basePtr, Value* offset, Type* elemType) {
+    // 这里，basePtr 本身是 AllocaInst 或 LoadInst
+    AllocaInst* base = dynamic_cast<AllocaInst*>(basePtr);
+    ConstantValue* idx = dynamic_cast<ConstantValue*>(offset);
+
+    if (!base || !idx) {
+        std::cerr << "ERROR: Invalid pointer or offset type in CreateGEP." << std::endl;
+        return nullptr;
+    }
+
+    // 获取基本元素大小
+    int elemSize = elemType->getSize();
+    if (elemSize <= 0) {
+        std::cerr << "ERROR: Element size must be positive!" << std::endl;
+        return nullptr;
+    }
+
+    // 取出偏移量
+    int offsetValue = idx->getInt();
+
+    // 计算总偏移（单位：字节或元素个数）
+    int totalOffset = offsetValue * elemSize;
+
+    // 这里创建一个新的 GEPInst（假设你有GEPInst），或者直接返回一个逻辑上的地址
+    // 但是如果你的IR系统没建复杂指令，那就返回 ConstantValue 表示偏移
+
+    // 最简单：直接返回偏移
+    return ConstantValue::get(totalOffset);
+}
+
+
 
 public:
   CallInst *createCallInst(Function *callee,
@@ -255,7 +287,18 @@ public:
     return inst;
   }
 
-  
+  GetElementPtrInst* createGetElementPtrInst(Type* type,
+                                           Value* pointer,
+                                           Value* index,
+                                           const std::vector<size_t>& dims = {},
+                                           const std::vector<size_t>& cur_dims = {},
+                                           const std::string& name = "") {
+    auto inst = new GetElementPtrInst(type, pointer, index, dims, cur_dims, block, name);
+    assert(inst);
+    block->getInstructions().emplace(position, inst);
+    return inst;
+}
+
 };
 
 } // namespace sysy

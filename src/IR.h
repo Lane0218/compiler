@@ -11,7 +11,7 @@
 #include <string>
 #include <type_traits>
 #include <vector>
-
+#include <iostream>
 namespace sysy {
 
 /*!
@@ -43,6 +43,7 @@ public:
     kPointer,
     kFunction,
     kBool,
+    kArray, //新加的
   };
   Kind kind;
 
@@ -59,6 +60,7 @@ public:
   static Type *getPointerType(Type *baseType);
   static Type *getFunctionType(Type *returnType,
                                const std::vector<Type *> &paramTypes = {});
+  static Type *getArrayType(Type *baseType, const std::vector<int> &dims = {});
 
 public:
   Kind getKind() const { return kind; }
@@ -70,6 +72,8 @@ public:
   bool isPointer() const { return kind == kPointer; }
   bool isFunction() const { return kind == kFunction; }
   bool isIntOrFloat() const { return kind == kInt or kind == kFloat; }
+  bool isArray() const { return kind == kArray; } 
+
   int getSize() const;
   template <typename T>
   std::enable_if_t<std::is_base_of_v<Type, T>, T *> as() const {
@@ -112,6 +116,27 @@ public:
   auto getParamTypes() const { return make_range(paramTypes); }
   int getNumParams() const { return paramTypes.size(); }
 }; // class FunctionType
+
+class ArrayType : public Type {
+private:
+    Type* elemType;             // 元素类型，比如 int
+    std::vector<size_t> dims;    // 每一维的大小
+
+public:
+    ArrayType(Type* elemType, const std::vector<size_t>& dims)
+        : Type(kArray), elemType(elemType), dims(dims) {}
+
+    Type* getElementType() const { return elemType; }
+    const std::vector<size_t>& getDimensions() const { return dims; }
+
+    static ArrayType* get(Type* elemType, const std::vector<size_t>& dims) {
+        return new ArrayType(elemType, dims);
+    }
+
+    static bool classof(const Type* type) {
+        return type->getKind() == kArray;
+    }
+};
 
 /*!
  * @}
@@ -246,6 +271,7 @@ public:
     kFunction = 0x1UL << 39,
     kConstant = 0x1UL << 40,
     kGlobal = 0x1UL << 41,
+    kGetElementPtr = 0x1UL << 42,
   };
 
 protected:
@@ -274,6 +300,7 @@ public:
   bool isFloat() const { return type->isFloat(); }
   bool isPointer() const { return type->isPointer(); }
   bool isBool() const { return type->isBool(); }
+  bool isArray() const { return type->isArray(); }
   const std::list<Use *> &getUses() { return uses; }
   void addUse(Use *use) { uses.push_back(use); }
   void replaceAllUsesWith(Value *value);
@@ -284,12 +311,6 @@ public:
   virtual void print(std::ostream &os) const {};
 }; // class Value
 
-/*!
- * Static constants known at compile time.
- *
- * `ConstantValue`s are not defined by instructions, and do not use any other
- * `Value`s. It's type is either `int` or `float`.
- */
 class ConstantValue : public Value {
 protected:
   union {
@@ -297,7 +318,8 @@ protected:
     float fScalar;
   };
 
-protected:
+//protected:
+public:
   ConstantValue(int value)
       : Value(kConstant, Type::getIntType(), ""), iScalar(value) {}
   ConstantValue(float value)
@@ -325,6 +347,86 @@ public:
 public:
   void print(std::ostream &os) const override;
 }; // class ConstantValue
+
+/*!
+ * Static constants known at compile time.
+ *
+ * `ConstantValue`s are not defined by instructions, and do not use any other
+ * `Value`s. It's type is either `int` or `float`.
+ */
+class ConstantArrayValue : public Value {
+protected:
+  std::vector<Value*> elements; // Stores individual elements
+  std::vector<size_t> dims;     // Stores the dimensions of the array
+
+protected:
+  ConstantArrayValue(Type* type, const std::vector<Value*>& elems, const std::vector<size_t>& dimensions)
+      : Value(kConstant, type, ""), elements(elems), dims(dimensions) {}
+
+public:
+  static ConstantArrayValue* get(Type* elemType, const std::vector<Value*>& elems, const std::vector<size_t>& dims) {
+    // Here we create a pointer type for the array, or a custom array type if needed
+    Type* arrayType = Type::getPointerType(elemType);
+    return new ConstantArrayValue(arrayType, elems, dims);
+  }
+
+public:
+  static bool classof(const Value* value) {
+    return value->getKind() == kConstant && dynamic_cast<const ConstantArrayValue*>(value) != nullptr;
+  }
+
+public:
+  const std::vector<Value*>& getElements() const {
+    return elements;
+  }
+
+  const std::vector<size_t>& getDims() const {
+    return dims;
+  }
+
+public:
+  void print(std::ostream& os) const override {
+    printArray(os, 0, 0);
+  }
+
+private:
+
+  void printArray(std::ostream& os, size_t pos, size_t depth) const {
+    if (depth == dims.size()) {
+      // Base case: print the actual element
+      if (elements[pos]) {
+        elements[pos]->print(os);
+      } else {
+        os << "null";
+      }
+    } else {
+      // Print a new level of the array
+      os << "[";
+      size_t numElementsInDimension = dims[depth];
+      for (size_t i = 0; i < numElementsInDimension; ++i) {
+        printArray(os, pos, depth + 1);
+        pos += getOffsetForDimension(depth);  // Move to the next element for the current dimension
+        if (i + 1 != numElementsInDimension) {
+          os << ", ";
+        }
+      }
+      os << "]";
+    }
+  }
+
+  // 计算当前维度的偏移量
+  size_t getOffsetForDimension(size_t depth) const {
+    size_t offset = 1;
+    for (size_t i = depth + 1; i < dims.size(); ++i) {
+      offset *= dims[i];
+    }
+    return offset;
+  }
+
+}; // class ConstantArrayValue
+
+
+
 
 class BasicBlock;
 /*!
@@ -762,6 +864,7 @@ public:
   int getNumDims() const { return getNumOperands(); }
   auto getDims() const { return getOperands(); }
   Value *getDim(int index) { return getOperand(index); }
+  Value *getdim(int index) const{ return getOperand(index); }
 
 public:
   void print(std::ostream &os) const override;
@@ -824,6 +927,41 @@ public:
 public:
   void print(std::ostream &os) const override;
 }; // class StoreInst
+
+class GetElementPtrInst : public Instruction {
+  friend class IRBuilder;  // IRBuilder可以直接构造它
+
+protected:
+  GetElementPtrInst(Type* resultType, 
+                    Value* basePointer,
+                    Value* index,
+                    const std::vector<size_t>& dims = {}, 
+                    const std::vector<size_t>& curDims = {},
+                    BasicBlock* parent = nullptr,
+                    const std::string& name = "")
+    : Instruction(kGetElementPtr, resultType, parent, name),
+      dims_(dims), curDims_(curDims) 
+  {
+    addOperand(basePointer);
+    addOperand(index);
+  }
+
+public:
+  static bool classof(const Value* value) { return value->getKind() == kGetElementPtr; }
+
+public:
+  Value* getBasePointer() const { return getOperand(0); }
+  Value* getIndex() const { return getOperand(1); }
+
+  const std::vector<size_t>& getDims() const { return dims_; }
+  const std::vector<size_t>& getCurDims() const { return curDims_; }
+
+  void print(std::ostream& os) const override;
+
+private:
+  std::vector<size_t> dims_;
+  std::vector<size_t> curDims_;
+};
 
 class Module;
 //! Function definition
@@ -915,6 +1053,7 @@ protected:
   bool isConst;
 
 protected:
+/*
   GlobalValue(Module *parent, Type *type, const std::string &name,
               const std::vector<Value *> &dims = {}, Value *init = nullptr)
       : User(kGlobal, type, name), parent(parent), hasInit(init) {
@@ -922,7 +1061,27 @@ protected:
     addOperands(dims);
     if (init)
       addOperand(init);
-  }
+  }*/
+ GlobalValue(Module *parent, Type *type, const std::string &name,
+            const std::vector<Value *> &dims = {}, Value *init = nullptr)
+    : User(kGlobal, type, name), parent(parent), hasInit(init) {
+    assert(type->isPointer());
+
+    // Debug: Log the initialization value
+    if (init) {
+        std::cout << "Initializing global variable " << name << " with: ";
+        init->print(std::cout);
+        std::cout << std::endl;
+    } else {
+        std::cout << "No initialization value for " << name << std::endl;
+    }
+
+    addOperands(dims);
+    if (init) {
+        addOperand(init);
+    }
+}
+
 
 public:
   static bool classof(const Value *value) {
