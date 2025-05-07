@@ -360,7 +360,7 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
     // 4. 处理全局变量（增加空指针检查）
     if (mTables.isGlobalScope())
     {
-        inConstContext = true;
+       
         std::vector<Value *> dims;
         for (size_t dim : dimensions) {
             // 将 size_t 转换为 LLVM 的 ConstantInt（假设这是一个 64 位整数）
@@ -377,35 +377,42 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
             return gv;
         } 
         else {
-            // 数组变量
-
+            // 数组变量,有初始化
+            if(initVal)
+            {
             // 这里要安全拿到数组元素
-            auto result = processArrayInit(initVal, baseType, this, dimensions);
+                auto result = processArrayInit(initVal, baseType, this, dimensions);
 
-            
-            // 确保这里得到的是 std::vector<Value*> 类型
-            auto elem = std::any_cast<std::vector<Value*>>(result);
-            // 打印 elem 中的所有元素
-            std::cout << "Array elements: ";
-            for (auto *e : elem) {
-                // 确保 e 不是 nullptr
-                if (e) {
-                    e->print(std::cout);  // 假设 Value 类有 print 方法
-                } else {
-                    std::cout << "nullptr";
+                // 确保这里得到的是 std::vector<Value*> 类型
+                auto elem = std::any_cast<std::vector<Value*>>(result);
+                // 打印 elem 中的所有元素
+                std::cout << "Array elements: ";
+                for (auto *e : elem) {
+                    // 确保 e 不是 nullptr
+                    if (e) {
+                        e->print(std::cout);  // 假设 Value 类有 print 方法
+                    } else {
+                        std::cout << "nullptr";
+                    }
+                    std::cout << " ";  // 输出一个空格分隔每个元素
                 }
-                std::cout << " ";  // 输出一个空格分隔每个元素
-            }
-            std::cout << std::endl;
-            // 创建 ConstantArrayValue
-            ConstantArrayValue* gv = ConstantArrayValue::get(baseType, elem, dimensions);
-            // 创建全局变量
-            GlobalValue* globalarray = module->createGlobalValue(name, pointerType, dims, gv);
+                std::cout << std::endl;
+                // 创建 ConstantArrayValue
+                ConstantArrayValue* gv = ConstantArrayValue::get(baseType, elem, dimensions);
+                // 创建全局变量
+                GlobalValue* globalarray = module->createGlobalValue(name, pointerType, dims, gv);
 
-            //gv->setConstant(isConst);
-            mTables.insert(name, globalarray);
-            globalarray->setConstant(true);
-            return globalarray;
+                //gv->setConstant(isConst);
+                mTables.insert(name, globalarray);
+                globalarray->setConstant(true);
+                return globalarray;
+            }
+            else{ //没有显式初始化
+                GlobalValue* gv = module->createGlobalValue(name, pointerType, dims, initValue);
+                gv->setConstant(isConst);
+                mTables.insert(name, gv);
+                return gv;
+            }
         }
 
     }
@@ -604,131 +611,6 @@ std::any SysYIRGenerator::processConstDef(
 }
 
 
-
-/*
-std::any SysYIRGenerator::processArrayInit(
-    SysYParser::InitValContext* ctx,
-    Type* elemType,
-    SysYIRGenerator* generator,
-    const std::vector<size_t>& staticDims
-) {
-    // 计算初始化数组的总容量（元素个数）
-    size_t totalSize = 1;
-    for (size_t dim : staticDims) {
-        totalSize *= dim;
-    }
-
-    // 创建初始化数组，初始值为 nullptr
-    std::vector<Value*> init(totalSize, nullptr);
-    size_t d = 0, n = 0;
-    std::vector<size_t> path(staticDims.size(), 0);
-
-    auto processInitValue = [&](auto&& self, SysYParser::InitValContext* ctx) -> void {
-        if (ctx->exp()) {
-            // 获取初始化值（假设generator正确生成ConstantInt）
-            Value* val = any_cast<Value*>(ctx->exp()->accept(generator));
-
-            // 计算偏移量（适用于多维数组）
-            size_t offset = 0;
-            for (size_t i = 0; i < d; ++i) {
-                offset += path[i] * std::accumulate(staticDims.begin() + i + 1, staticDims.end(), 1, std::multiplies<>());
-            }
-            offset += n;
-
-            // 确保偏移量在数组范围内
-            if (offset < init.size()) {
-                init[offset] = val;
-            }
-
-            // 打印调试信息
-            std::cerr << "Initialized at offset: " << offset << ", value: ";
-            if (val) {
-                if (auto constVal = dynamic_cast<ConstantValue*>(val)) {
-                    if (constVal->getType()->isInt()) {
-                        std::cerr << constVal->getInt();
-                    } else if (constVal->getType()->isFloat()) {
-                        std::cerr << constVal->getFloat();
-                    }
-                } else {
-                    std::cerr << "non-constant";
-                }
-            } else {
-                std::cerr << "null";
-            }
-            std::cerr << std::endl;
-
-            // 更新索引状态
-            n++;
-            while (d < staticDims.size() && n >= staticDims[d]) {
-                path[d] = 0;
-                n = 0;
-                d++;
-            }
-        } else  {
-            if(!ctx->initVal().empty())
-            {
-                // 递归处理子初始化值
-                size_t saved_d = d, saved_n = n;
-                auto saved_path = path;
-                for (auto childCtx : ctx->initVal()) {
-                    self(self, childCtx);
-                }
-                d = saved_d;
-                n = saved_n;
-                path = saved_path;
-            }
-
-            // 填充零值
-            size_t zeroCount = 1;
-            for (size_t i = d; i < staticDims.size(); ++i) {
-                zeroCount *= staticDims[i];
-            }
-
-            // 填充零值到未初始化的位置
-            for (size_t i = 0; i < zeroCount; ++i) {
-                size_t factor = 1, offset = 0;
-                for (int j = path.size() - 1; j >= 0; --j) {
-                    offset += path[j] * factor;
-                    factor *= staticDims[j];
-                }
-                offset += n + i;
-
-                // 确保偏移量在数组范围内
-                if (offset < init.size()) {
-                    if (init[offset] != nullptr) {
-                        std::cerr << "[DEBUG] Skipping initialized offset: " << offset << std::endl;
-                        continue;  // 跳过已赋值位置，继续下一个
-                    }
-                    // 确保零值填充正确类型
-                    if (elemType->isInt()) {
-                        init[offset] = createZeroValue(elemType);  // Create an integer zero value
-                        std::cerr << "Zero value filled at offset: " << offset << std::endl;
-                    } else {
-                        std::cerr << "ERROR: Unsupported element type for zero value: " << elemType << std::endl;
-                    }
-                } else {
-                    std::cerr << "ERROR: Offset out of bounds while assigning zero value: " << offset << std::endl;
-                }
-            }
-            n += zeroCount;
-
-            // 更新路径和维度
-            while (d >= 0 && n >= staticDims[d]) {
-                n = path[--d] + 1;
-            }
-        } 
-            
-    };
-
-
-    processInitValue(processInitValue, ctx);
-
-
-    return init;
-}
-
-*/
-
 std::any SysYIRGenerator::processArrayInit( 
     SysYParser::InitValContext* ctx,
     Type* elemType,
@@ -746,12 +628,36 @@ std::any SysYIRGenerator::processArrayInit(
             if (base >= init.size()) {
                 return;
             }
+            /*
             Value* val = any_cast<Value*>(ctx->exp()->accept(generator));
             init[base] = val;
 
             if (base + 1 > pos) {
                 pos = base + 1;
+            }*/
+           // 生成表达式IR（允许变量引用）
+            Value* val = any_cast<Value*>(ctx->exp()->accept(generator));
+
+            // 处理指针类型（需要加载值）
+            if (val->getType()->isPointer() && !val->getType()->isArray()) {
+                val = builder.createLoadInst(val);
             }
+
+            // 类型转换检查
+            if (val->getType() != elemType) {
+                if (elemType->isInt() && val->getType()->isFloat()) {
+                    val = builder.createFtoIInst(val);
+                } else if (elemType->isFloat() && val->getType()->isInt()) {
+                    val = builder.createItoFInst(val);
+                }
+            }
+            
+            init[base] = val;
+            // 计算实际存储位置
+            if (base + 1 > pos) {
+                pos = base + 1;
+            }
+
         } else {
             auto children = ctx->initVal();
             size_t current_max = staticDims[depth];
@@ -820,7 +726,7 @@ std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
     bool isConst;
     SysYParser::BTypeContext *btype = nullptr;
     std::vector<Value *>      vs;
-    inConstContext = true;
+    isGlobaltContext = true;
     try
     {
         //处理常量
@@ -904,7 +810,7 @@ std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
 
             try {
             // 调用 processVarDef 获取结果，这里假设返回的是 GlobalValue* 类型
-            auto result = processVarDef(btype, name, initVal, true, dimensions);
+            auto result = processVarDef(btype, name, initVal, isConst, dimensions);
 
             // 检查 result 的类型是否是 GlobalValue*
             if (result.type() == typeid(GlobalValue*)) {
@@ -949,13 +855,14 @@ std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx)
     bool                      isConst = false;
     SysYParser::BTypeContext *btype = nullptr;
     std::vector<Value *>      localVars;
+    isGlobaltContext = false;
 
     try
     {
         // 处理常量声明
         if (auto constDecl = ctx->constDecl())
         {
-            inConstContext = true;
+            
             isConst = true;
             btype = constDecl->bType();
             if (!btype)
@@ -1002,7 +909,7 @@ std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx)
         else if (auto varDecl = ctx->varDecl())
         {
             isConst = false;
-            inConstContext = false;
+           
             btype = varDecl->bType();
             if (!btype)
                 return localVars;
