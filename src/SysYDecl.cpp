@@ -434,46 +434,41 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
 
         // 处理数组初始化
         if (!dimensions.empty()) {
-            auto result = processArrayInit(initVal, baseType, this, dimensions);
-            auto elem = std::any_cast<std::vector<Value*>>(result);
-            // 创建一个新的 ArrayType 对象
-            /*ArrayType* arrayType = ArrayType::get(baseType, dimensions);
-            arrayType->fillArray(elem);*/
-            //ConstantArrayValue* constArrayValue = ConstantArrayValue::get(baseType, elem, dimensions);;
-            
-            // 现在你可以将它赋值给 Value* 类型的变量
-            //Value* arr = static_cast<Value*>(constArrayValue);
-            
-            size_t index = 0;
-            for (auto *e : elem) {
-                if (e) {
-                    Value *indexValue = ConstantValue::get(static_cast<int>(index));
-                    // 2. 计算存储位置（使用 CreateGEP）
-                    // CreateGEP 计算指针偏移，得到目标地址
-                    std::string regName = name + "_" + std::to_string(index);  
-                    Value* addr = builder.createGetElementPtrInst(baseType, alloca, indexValue, {}, {}, regName);  // 创建并命名寄存器
-                    // 3. 存储到指定地址
-                    builder.createStoreInst(e, addr);  
-                    /*                    Value* baseAddress = alloca;   // 这个是 AllocaInst 出来的
-                    Value* indexValue = ConstantValue::get(index); // 第几个元素
-                    Value* elementSize = ConstantValue::get(baseType->getSize()); // 每个元素的大小
-
-                    // 1. 先算出偏移量（index * elementSize）
-                    Value* offsetBytes = builder.createMulInst(indexValue, elementSize);
-
-                    // 2. 再加上 base 地址
-                    Value* gep = builder.createAddInst(baseAddress, offsetBytes);
-
-                    // 3. 最后用 gep 去做 store
-                    builder.createStoreInst(e, gep);*/                
+            if(initVal){
+                auto result = processArrayInit(initVal, baseType, this, dimensions);
+                auto elem = std::any_cast<std::vector<Value*>>(result);
+                // 创建一个新的 ArrayType 对象
+                /*ArrayType* arrayType = ArrayType::get(baseType, dimensions);
+                arrayType->fillArray(elem);*/
+                //ConstantArrayValue* constArrayValue = ConstantArrayValue::get(baseType, elem, dimensions);;
+                
+                // 现在你可以将它赋值给 Value* 类型的变量
+                //Value* arr = static_cast<Value*>(constArrayValue);
+                
+                size_t index = 0;
+                for (auto *e : elem) {
+                    if (e) {
+                        Value *indexValue = ConstantValue::get(static_cast<int>(index));
+                        // 2. 计算存储位置（使用 CreateGEP）
+                        // CreateGEP 计算指针偏移，得到目标地址
+                        std::string regName = name + "_" + std::to_string(index);  
+                        Value* addr = builder.createGetElementPtrInst(baseType, alloca, indexValue, {}, {}, regName);  // 创建并命名寄存器
+                        // 3. 存储到指定地址
+                        builder.createStoreInst(e, addr);  
+                                
+                    }
+                    index++;
                 }
-                index++;
-            }
-           //builder.createStoreInst(arr, alloca, dims);
-           
+            //builder.createStoreInst(arr, alloca, dims);
+            
 
-            mTables.insert(name, alloca);
-            return static_cast<Value*>(alloca);
+                mTables.insert(name, alloca);
+                return static_cast<Value*>(alloca);
+            }
+            else{
+                mTables.insert(name, alloca);
+                return static_cast<Value*>(alloca);
+            }
         }
 
         // 普通局部变量处理（非数组）
