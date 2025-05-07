@@ -142,9 +142,9 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 // 增加常量求值模式（处理全局变量初始化），此时不生产load-store指令，常量折叠
 std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 {
-    // 常量求值模式（处理全局变量初始化）
-    
-if (inConstContext) {
+    // 常量求值模式
+
+if (mTables.isGlobalScope()) {
     // 检查当前addExp节点是否有运算符（ADD或SUB）
     bool hasOp = ctx->ADD() || ctx->SUB();
     if (hasOp) {
@@ -163,6 +163,11 @@ if (inConstContext) {
         // 处理右操作数（mulExp子节点）
         auto rightResult = visit(ctx->mulExp());
         Value* rightValue = std::any_cast<Value*>(rightResult);
+
+        if (auto load = dynamic_cast<LoadInst*>(rightVal)) {
+            rightValue = load->getOperand(0); // 处理全局常量引用
+        }
+        
         rightVal = dynamic_cast<ConstantValue*>(rightValue);
         if (!rightVal) {
             throw std::runtime_error("Right operand is not a constant in addExp");

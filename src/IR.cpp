@@ -544,8 +544,10 @@ void GlobalValue::print(std::ostream &os) const {
   os << "@" << getName() << " = ";
 
   // 2. 常量或全局变量
-  
-  os << "global ";
+  if(isConstant())
+    os << "const global ";
+  else
+    os << "global ";
   
 
   // 3. 类型：全局变量类型是指针类型，需提取基类型

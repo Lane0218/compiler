@@ -44,7 +44,7 @@ public:
 
     SysYIRGenerator() = default;
 
-    bool inConstContext = false; // 新增成员变量
+    bool isGlobaltContext = false; // 新增成员变量
 
 public:
     Module *get() const
