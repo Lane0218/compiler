@@ -274,7 +274,18 @@ std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
     return nullptr;
 }
 
-// author:ljc
+/**
+ * @brief 访问 Break 语句，并生成相应的中间表示（IR）。
+ *
+ * 该函数用于处理 SysY 语言中的 Break 语句，生成相应的中间表示（IR）。
+ * Break 语句用于从循环中跳出，因此需要检查当前是否在循环中。
+ * 如果不在循环中使用 Break 语句，则抛出语义错误。
+ * 否则，生成跳转到循环退出块的指令，并创建一个不可达的基本块。
+ *
+ * @param ctx SysYParser::BreakStmtContext* 类型的指针，表示 Break 语句的上下文。
+ * @return std::any 返回一个空的 std::any 对象，因为 Break 语句不产生具体的值。
+ * @author ljc
+ */
 std::any SysYIRGenerator::visitBreakStmt(SysYParser::BreakStmtContext *ctx)
 {
     // 获取当前函数和基本块
@@ -300,30 +311,39 @@ std::any SysYIRGenerator::visitBreakStmt(SysYParser::BreakStmtContext *ctx)
     return nullptr;
 }
 
-// ljc
+/**
+ * @brief 访问 Continue 语句，并生成相应的中间表示（IR）代码。
+ *
+ * 该函数用于处理 Continue 语句，在中间表示（IR）中生成相应的控制流指令。
+ * Continue 语句用于在循环中跳过当前迭代，直接进入下一次迭代。
+ * @param ctx SysYParser::ContinueStmtContext* 类型的上下文对象，表示 Continue 语句的解析上下文。
+ * @return std::any 返回一个空的 std::any 对象，因为 Continue 语句不产生具体的值。
+ * @throws SemanticError 如果 Continue 语句不在循环中使用，则抛出语义错误。
+ * @author ljc
+ */
 std::any SysYIRGenerator::visitContinueStmt(SysYParser::ContinueStmtContext *ctx)
 {
     // 获取当前函数和基本块
-    auto *currentBB = builder.getBasicBlock();
-    auto *func = currentBB->getParent();
+    auto *currentBB = builder.getBasicBlock(); // 获取当前基本块
+    auto *func = currentBB->getParent(); // 获取当前基本块所属的函数
 
     // 检查是否在循环中（通过 tfStack 检查）
     if (!func || builder.getTrueTarget() == nullptr)
     {
-        throw SemanticError("Used a continue statement outside a loop.");
+        throw SemanticError("Used a continue statement outside a loop."); // 如果不在循环中，抛出语义错误
     }
 
     // 获取当前循环的继续目标块（true 目标）
-    BasicBlock *continueBlock = builder.getTrueTarget();
+    BasicBlock *continueBlock = builder.getTrueTarget(); // 获取循环的继续目标块
 
     // 创建无条件跳转到继续块的指令
-    builder.createUncondBrInst(continueBlock, {});
+    builder.createUncondBrInst(continueBlock, {}); // 创建无条件跳转到继续块的指令
 
     // 创建一个不可达的基本块（因为 continue 是终止指令）
-    auto *unreachableBlock = func->addBasicBlock("continue.unreachable");
-    builder.setPosition(unreachableBlock, unreachableBlock->begin());
+    auto *unreachableBlock = func->addBasicBlock("continue.unreachable"); // 添加一个不可达的基本块
+    builder.setPosition(unreachableBlock, unreachableBlock->begin()); // 设置构建器的位置到不可达基本块的开始
 
-    return nullptr;
+    return nullptr; // 返回空的 std::any 对象
 }
 
 /**
