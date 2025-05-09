@@ -1,4 +1,4 @@
-#include "SysYIRGenerator.h"
+#include "visitor/SysYIRGenerator.h"
 using namespace std;
 namespace sysy
 {
@@ -230,85 +230,218 @@ std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
 
 */
 // author:zly
+// std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
+// {
+//     // === 获取左值 ===
+//     auto lvalResult = ctx->lVal()->accept(this);
+//     auto var = std::any_cast<Value *>(lvalResult);
+
+//     if (!var || !var->getType()->isPointer())
+//         throw std::runtime_error("Invalid lvalue in assignment (must be pointer)");
+
+//     auto ptrType = var->getType()->as<PointerType>();
+//     if (!ptrType)
+//         throw std::runtime_error("Lvalue is not a valid pointer type");
+
+//     auto expectedType = ptrType->getBaseType();
+
+//     // === 获取右值 ===
+//     auto   expResult = ctx->exp()->accept(this);
+//     Value *rhsValue = nullptr;
+
+//     if (expResult.type() == typeid(Value *))
+//     {
+//         rhsValue = std::any_cast<Value *>(expResult);
+//     }
+//     else if (expResult.type() == typeid(int))
+//     {
+//         rhsValue = ConstantValue::get(std::any_cast<int>(expResult));
+//     }
+//     else if (expResult.type() == typeid(float))
+//     {
+//         rhsValue = ConstantValue::get(std::any_cast<float>(expResult));
+//     }
+//     else
+//     {
+//         throw std::runtime_error("Invalid right value in assignment");
+//     }
+
+//     // === 类型检查与隐式转换 ===
+//     rhsValue = tryAutoCast(rhsValue, expectedType);
+
+//     // === 生成store指令 ===
+//     builder.createStoreInst(rhsValue, var);
+//     return nullptr;
+// }
+
 std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
 {
-    // === 获取左值 ===
+    // 1. 处理左值
     auto lvalResult = ctx->lVal()->accept(this);
-    auto var = std::any_cast<Value *>(lvalResult);
 
-    if (!var || !var->getType()->isPointer())
-        throw std::runtime_error("Invalid lvalue in assignment (must be pointer)");
-
-    auto ptrType = var->getType()->as<PointerType>();
-    if (!ptrType)
-        throw std::runtime_error("Lvalue is not a valid pointer type");
-
-    auto expectedType = ptrType->getBaseType();
-
-    // === 获取右值 ===
-    auto   expResult = ctx->exp()->accept(this);
-    Value *rhsValue = nullptr;
-
-    if (expResult.type() == typeid(Value *))
+    if (!lvalResult.has_value())
     {
-        rhsValue = std::any_cast<Value *>(expResult);
+        throw std::runtime_error("LHS expression returned empty value");
     }
+
+    Value *lval = nullptr;
+    try
+    {
+        lval = std::any_cast<Value *>(lvalResult);
+    }
+    catch (const std::bad_any_cast &e)
+    {
+        throw std::runtime_error("LHS must be a variable");
+    }
+
+    if (!lval || !lval->getType()->isPointer())
+    {
+        throw std::runtime_error("LHS must be a variable");
+    }
+
+    // 2. 获取左值的基类型
+    auto ptrType = lval->getType()->as<PointerType>();
+    if (!ptrType)
+    {
+        throw std::runtime_error("LHS is not a valid pointer type");
+    }
+    Type *targetType = ptrType->getBaseType();
+
+    // 3. 处理右值表达式
+    Value *rval = nullptr;
+    auto   expResult = ctx->exp()->accept(this);
+
+    // 3.1 尝试直接转换
+    if (auto val = std::any_cast<Value *>(&expResult))
+    {
+        rval = *val;
+    }
+    // 3.2 处理字面量
     else if (expResult.type() == typeid(int))
     {
-        rhsValue = ConstantValue::get(std::any_cast<int>(expResult));
+        rval = ConstantValue::get(std::any_cast<int>(expResult));
     }
     else if (expResult.type() == typeid(float))
     {
-        rhsValue = ConstantValue::get(std::any_cast<float>(expResult));
+        rval = ConstantValue::get(std::any_cast<float>(expResult));
     }
+    // 3.3 处理UnaryInst等指令类型
     else
     {
-        throw std::runtime_error("Invalid right value in assignment");
+        try
+        {
+            rval = std::any_cast<UnaryInst *>(expResult);
+        }
+        catch (...)
+        {
+            throw std::runtime_error("Unsupported RHS expression type");
+        }
     }
 
-    // === 类型检查与隐式转换 ===
-    rhsValue = tryAutoCast(rhsValue, expectedType);
+    if (!rval)
+    {
+        throw std::runtime_error("Invalid RHS expression");
+    }
 
-    // === 生成store指令 ===
-    builder.createStoreInst(rhsValue, var);
+    // 3.4 自动解引用指针
+    if (rval->getType()->isPointer() && !rval->getType()->isFunction())
+    {
+        rval = builder.createLoadInst(rval);
+    }
+
+    // 4. 类型检查和转换
+    if (rval->getType() != targetType)
+    {
+        if (targetType->isInt() && rval->getType()->isFloat())
+        {
+            rval = builder.createFtoIInst(rval);
+        }
+        else if (targetType->isFloat() && rval->getType()->isInt())
+        {
+            rval = builder.createItoFInst(rval);
+        }
+        else
+        {
+            throw std::runtime_error("Type mismatch in assignment");
+        }
+    }
+
+    // 5. 生成存储指令
+    builder.createStoreInst(rval, lval);
     return nullptr;
 }
 
-/*
-//author:zly
+/**
+ * @brief 访问 Break 语句，并生成相应的中间表示（IR）。
+ *
+ * 该函数用于处理 SysY 语言中的 Break 语句，生成相应的中间表示（IR）。
+ * Break 语句用于从循环中跳出，因此需要检查当前是否在循环中。
+ * 如果不在循环中使用 Break 语句，则抛出语义错误。
+ * 否则，生成跳转到循环退出块的指令，并创建一个不可达的基本块。
+ *
+ * @param ctx SysYParser::BreakStmtContext* 类型的指针，表示 Break 语句的上下文。
+ * @return std::any 返回一个空的 std::any 对象，因为 Break 语句不产生具体的值。
+ * @author ljc
+ */
 std::any SysYIRGenerator::visitBreakStmt(SysYParser::BreakStmtContext *ctx)
 {
-    auto *breakBlock = builder.getBasicBlock();
-    auto *func = breakBlock->getParent();
-    if (!func)
+    // 获取当前函数和基本块
+    auto *currentBB = builder.getBasicBlock();
+    auto *func = currentBB->getParent();
+
+    // 检查是否在循环中（通过 tfStack 检查）
+    if (!func || builder.getFalseTarget() == nullptr)
     {
-        cerr << "Error: Break statement outside a loop." << endl;
-        exit(EXIT_FAILURE);
+        throw SemanticError("Used a break statement outside a loop.");
     }
-    auto *exitBlock = func->addBasicBlock("exit");
+
+    // 获取当前循环的退出块（false 目标）
+    BasicBlock *exitBlock = builder.getFalseTarget();
+
+    // 创建无条件跳转到退出块的指令
     builder.createUncondBrInst(exitBlock, {});
+
+    // 创建一个不可达的基本块（因为 break 是终止指令）
+    auto *unreachableBlock = func->addBasicBlock("break.unreachable");
+    builder.setPosition(unreachableBlock, unreachableBlock->begin());
+
     return nullptr;
 }
-//author:zly
+
+/**
+ * @brief 访问 Continue 语句，并生成相应的中间表示（IR）代码。
+ *
+ * 该函数用于处理 Continue 语句，在中间表示（IR）中生成相应的控制流指令。
+ * Continue 语句用于在循环中跳过当前迭代，直接进入下一次迭代。
+ * @param ctx SysYParser::ContinueStmtContext* 类型的上下文对象，表示 Continue 语句的解析上下文。
+ * @return std::any 返回一个空的 std::any 对象，因为 Continue 语句不产生具体的值。
+ * @throws SemanticError 如果 Continue 语句不在循环中使用，则抛出语义错误。
+ * @author ljc
+ */
 std::any SysYIRGenerator::visitContinueStmt(SysYParser::ContinueStmtContext *ctx)
 {
-    auto *continueBlock = builder.getBasicBlock();
-    auto *func = continueBlock->getParent();
-    if (!func)
+    // 获取当前函数和基本块
+    auto *currentBB = builder.getBasicBlock(); // 获取当前基本块
+    auto *func = currentBB->getParent(); // 获取当前基本块所属的函数
+
+    // 检查是否在循环中（通过 tfStack 检查）
+    if (!func || builder.getTrueTarget() == nullptr)
     {
-        cerr << "Error: Continue statement outside a loop." << endl;
-        exit(EXIT_FAILURE);
+        throw SemanticError("Used a continue statement outside a loop."); // 如果不在循环中，抛出语义错误
     }
-    auto *loopBlock = func->getLoopBlock();
-    if (!loopBlock)
-    {
-        cerr << "Error: Continue statement not in a loop." << endl;
-        exit(EXIT_FAILURE);
-    }
-    builder.createUncondBrInst(loopBlock, {});
-    return nullptr;
+
+    // 获取当前循环的继续目标块（true 目标）
+    BasicBlock *continueBlock = builder.getTrueTarget(); // 获取循环的继续目标块
+
+    // 创建无条件跳转到继续块的指令
+    builder.createUncondBrInst(continueBlock, {}); // 创建无条件跳转到继续块的指令
+
+    // 创建一个不可达的基本块（因为 continue 是终止指令）
+    auto *unreachableBlock = func->addBasicBlock("continue.unreachable"); // 添加一个不可达的基本块
+    builder.setPosition(unreachableBlock, unreachableBlock->begin()); // 设置构建器的位置到不可达基本块的开始
+
+    return nullptr; // 返回空的 std::any 对象
 }
-*/
 
 /**
  * @brief 访问if语句，生成相应的中间表示（IR）代码。
@@ -319,70 +452,6 @@ std::any SysYIRGenerator::visitContinueStmt(SysYParser::ContinueStmtContext *ctx
  * @return std::any 返回值为空，因为该函数主要用于生成中间表示代码。
  * @author zyj
  */
-// std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
-// {
-//     BasicBlock *curblock = builder.getBasicBlock();
-//     Function   *curfunc = curblock->getParent();
-
-//     const auto thenblock = curfunc->addBasicBlock();
-//     const auto mergeblock = curfunc->addBasicBlock();
-
-//     // 正确方式：直接访问条件表达式的结果
-//     // 处理条件表达式
-
-//     Value *cond_val = std::any_cast<Value *>(ctx->cond()->accept(this));
-
-//     /*
-//     if (cond_val->getType()->isPointer()) { // 如果是指针类型
-//         cond_val = builder.createLoadInst(cond_val); // 执行加载
-//     }*/
-//     // 确保条件类型是布尔类型（i1）
-
-//     if (ctx->stmt().size() == 1)
-//     {
-//         curblock->getSuccessors().push_back(thenblock);
-//         thenblock->getPredecessors().push_back(curblock);
-
-//         mergeblock->getPredecessors().push_back(thenblock);
-//         thenblock->getSuccessors().push_back(mergeblock);
-
-//         curblock->getSuccessors().push_back(mergeblock);
-//         mergeblock->getPredecessors().push_back(curblock);
-
-//         builder.createCondBrInst(cond_val, thenblock, mergeblock, {}, {});
-
-//         builder.setPosition(thenblock, thenblock->begin());
-//         visitStmt(ctx->stmt()[0]);
-//         builder.createUncondBrInst(mergeblock, {});
-
-//         builder.setPosition(mergeblock, mergeblock->begin());
-//     }
-//     else if (ctx->stmt().size() == 2)
-//     {
-//         const auto elseblock = curfunc->addBasicBlock();
-
-//         curblock->getSuccessors().push_back(thenblock);
-//         thenblock->getPredecessors().push_back(curblock);
-//         curblock->getSuccessors().push_back(elseblock);
-//         elseblock->getPredecessors().push_back(curblock);
-
-//         thenblock->getSuccessors().push_back(mergeblock);
-//         elseblock->getSuccessors().push_back(mergeblock);
-//         mergeblock->getPredecessors().push_back(thenblock);
-//         mergeblock->getPredecessors().push_back(elseblock);
-
-//         builder.createCondBrInst(cond_val, thenblock, elseblock, {}, {});
-//         builder.setPosition(thenblock, thenblock->begin());
-//         visitStmt(ctx->stmt(0));
-//         builder.createUncondBrInst(mergeblock, {});
-//         builder.setPosition(elseblock, elseblock->begin());
-//         visitStmt(ctx->stmt(1));
-//         builder.createUncondBrInst(mergeblock, {});
-//         builder.setPosition(mergeblock, mergeblock->begin());
-//     }
-//     return nullptr;
-// }
-
 std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
 {
 
@@ -403,7 +472,6 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
     auto       *mergeBlock = func->addBasicBlock("if.merge." + std::to_string(currentIfID));
     BasicBlock *elseBlock = ctx->stmt().size() > 1 ? func->addBasicBlock("if.else." + std::to_string(currentIfID)) : nullptr;
 
-    
     // 4. 跳转到条件判断块（与while相同的跳转逻辑）
     builder.createUncondBrInst(condBlock, {});
 
@@ -416,7 +484,7 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
         builder.pushTF(thenBlock, elseBlock ? elseBlock : mergeBlock);
         condValue = std::any_cast<Value *>(visitCond(ctx->cond()));
         builder.popTF();
-        
+
         if (condValue->getType()->isPointer())
         {
             condValue = builder.createLoadInst(condValue);
@@ -503,7 +571,7 @@ std::any SysYIRGenerator::visitWhileStmt(SysYParser::WhileStmtContext *ctx)
 
     // 处理条件判断块
     builder.setPosition(condBlock, condBlock->begin());
-    builder.pushTF(bodyBlock, exitBlock); // 设置break/continue目标
+    builder.pushTF(condBlock, exitBlock); // 设置break/continue目标
 
     // 获取条件值（已经是i1类型）
     Value *condValue = std::any_cast<Value *>(visitCond(ctx->cond()));

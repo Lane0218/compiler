@@ -11,13 +11,13 @@
 #include <memory>
 
 //#pragma once
-#include "../build/src/SysYBaseVisitor.h"
-#include "../build/src/SysYParser.h"
-#include "../build/src/SysYVisitor.h"
-#include "Error.h"
-#include "IR.h"
-#include "IRBuilder.h"
-#include "SymbolTable.h"
+#include "SysYBaseVisitor.h"
+#include "SysYParser.h"
+#include "SysYVisitor.h"
+#include "utils/Error.h"
+#include "ir/IR.h"
+#include "ir/IRBuilder.h"
+#include "visitor/SymbolTable.h"
 #include <any>
 #include <memory>
 #pragma once
@@ -39,6 +39,32 @@ private:
     Value *ensureValue(std::any &result);
     Value *getLoadedValue(std::any &result);
 
+private:
+    // 注册SysY运行时库函数到符号表和IR模块中。
+    void addPredefinedFunctions()
+    {
+        // I/O 函数
+        module->createFunction("getint", Type::getFunctionType(Type::getIntType(), {}));
+        module->createFunction("getch", Type::getFunctionType(Type::getIntType(), {}));
+        module->createFunction("getfloat", Type::getFunctionType(Type::getFloatType(), {}));
+        module->createFunction("getarray", Type::getFunctionType(Type::getIntType(), { Type::getPointerType(Type::getIntType()) }));
+        module->createFunction("getfarray", Type::getFunctionType(Type::getIntType(), { Type::getPointerType(Type::getFloatType()) }));
+
+        module->createFunction("putint", Type::getFunctionType(Type::getVoidType(), { Type::getIntType() }));
+        module->createFunction("putch", Type::getFunctionType(Type::getVoidType(), { Type::getIntType() }));
+        module->createFunction("putfloat", Type::getFunctionType(Type::getVoidType(), { Type::getFloatType() }));
+        module->createFunction(
+            "putarray", Type::getFunctionType(Type::getVoidType(), { Type::getIntType(), Type::getPointerType(Type::getIntType()) }));
+        module->createFunction(
+            "putfarray", Type::getFunctionType(Type::getVoidType(), { Type::getIntType(), Type::getPointerType(Type::getFloatType()) }));
+        module->createFunction(
+            "putf", Type::getFunctionType(Type::getVoidType(), { Type::getPointerType(Type::getIntType()) })); // 临时用 int* 代替 char*
+
+        // 计时函数
+        module->createFunction("starttime", Type::getFunctionType(Type::getVoidType(), {}));
+        module->createFunction("stoptime", Type::getFunctionType(Type::getVoidType(), {}));
+    }
+
 public:
     // std::vector<Type*> currentCallArgTypes;
 
@@ -58,14 +84,16 @@ public:
 
 public: // Decl
     std::any visitDecl(SysYParser::DeclContext *ctx) override;
-    std::any processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<Value*>& dims);
-    std::any processArrayInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<size_t>& staticDims);
-    std::any processNestedInit(SysYParser::InitValContext* ctx, Type* elemType, const std::vector<size_t>& dims, size_t currentDim, std::vector<size_t>& indices,std::vector<Value*>& initValues, SysYIRGenerator* generator );
-    std::any processVarDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst, std::vector<size_t> dimensions);
-    std::any processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<int>& dims);
+    std::any processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<Value *> &dims);
+    std::any processArrayInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<size_t> &staticDims);
+    std::any processNestedInit(SysYParser::InitValContext *ctx, Type *elemType, const std::vector<size_t> &dims, size_t currentDim,
+        std::vector<size_t> &indices, std::vector<Value *> &initValues, SysYIRGenerator *generator);
+    std::any processVarDef(
+        SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst, std::vector<size_t> dimensions);
+    std::any processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<int> &dims);
     std::any processConstDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst);
     std::any processArrayDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst,
-        const std::vector<Value*> &dims);
+        const std::vector<Value *> &dims);
     std::any visitGlobalDecl(SysYParser::DeclContext *ctx);
     std::any visitLocalDecl(SysYParser::DeclContext *ctx);
 
@@ -100,8 +128,8 @@ public:
     // std::string parseEscapedString(const std::string &raw);
     // Stmt
     std::any visitAssignStmt(SysYParser::AssignStmtContext *ctx) override;
-    // std::any visitBreakStmt(SysYParser::BreakStmtContext *ctx) override;
-    // std::any visitContinueStmt(SysYParser::ContinueStmtContext *ctx) override;
+    std::any visitBreakStmt(SysYParser::BreakStmtContext *ctx) override;
+    std::any visitContinueStmt(SysYParser::ContinueStmtContext *ctx) override;
     std::any visitWhileStmt(SysYParser::WhileStmtContext *ctx) override;
     std::any visitIfStmt(SysYParser::IfStmtContext *ctx) override;
 };

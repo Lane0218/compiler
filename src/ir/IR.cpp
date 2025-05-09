@@ -1,5 +1,5 @@
-#include "IR.h"
-#include "range.h"
+#include "ir/IR.h"
+#include "ir/range.h"
 #include <algorithm>
 #include <cassert>
 #include <cstddef>

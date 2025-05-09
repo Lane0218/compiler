@@ -22,7 +22,7 @@
 #include <set>
 #include <string>
 #include <vector>
-#include "IR.h"
+#include "../ir/IR.h"
 
 using std::find;
 using std::map;
