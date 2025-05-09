@@ -230,47 +230,144 @@ std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
 
 */
 // author:zly
+// std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
+// {
+//     // === 获取左值 ===
+//     auto lvalResult = ctx->lVal()->accept(this);
+//     auto var = std::any_cast<Value *>(lvalResult);
+
+//     if (!var || !var->getType()->isPointer())
+//         throw std::runtime_error("Invalid lvalue in assignment (must be pointer)");
+
+//     auto ptrType = var->getType()->as<PointerType>();
+//     if (!ptrType)
+//         throw std::runtime_error("Lvalue is not a valid pointer type");
+
+//     auto expectedType = ptrType->getBaseType();
+
+//     // === 获取右值 ===
+//     auto   expResult = ctx->exp()->accept(this);
+//     Value *rhsValue = nullptr;
+
+//     if (expResult.type() == typeid(Value *))
+//     {
+//         rhsValue = std::any_cast<Value *>(expResult);
+//     }
+//     else if (expResult.type() == typeid(int))
+//     {
+//         rhsValue = ConstantValue::get(std::any_cast<int>(expResult));
+//     }
+//     else if (expResult.type() == typeid(float))
+//     {
+//         rhsValue = ConstantValue::get(std::any_cast<float>(expResult));
+//     }
+//     else
+//     {
+//         throw std::runtime_error("Invalid right value in assignment");
+//     }
+
+//     // === 类型检查与隐式转换 ===
+//     rhsValue = tryAutoCast(rhsValue, expectedType);
+
+//     // === 生成store指令 ===
+//     builder.createStoreInst(rhsValue, var);
+//     return nullptr;
+// }
+
 std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
 {
-    // === 获取左值 ===
+    // 1. 处理左值
     auto lvalResult = ctx->lVal()->accept(this);
-    auto var = std::any_cast<Value *>(lvalResult);
 
-    if (!var || !var->getType()->isPointer())
-        throw std::runtime_error("Invalid lvalue in assignment (must be pointer)");
-
-    auto ptrType = var->getType()->as<PointerType>();
-    if (!ptrType)
-        throw std::runtime_error("Lvalue is not a valid pointer type");
-
-    auto expectedType = ptrType->getBaseType();
-
-    // === 获取右值 ===
-    auto   expResult = ctx->exp()->accept(this);
-    Value *rhsValue = nullptr;
-
-    if (expResult.type() == typeid(Value *))
+    if (!lvalResult.has_value())
     {
-        rhsValue = std::any_cast<Value *>(expResult);
+        throw std::runtime_error("LHS expression returned empty value");
     }
+
+    Value *lval = nullptr;
+    try
+    {
+        lval = std::any_cast<Value *>(lvalResult);
+    }
+    catch (const std::bad_any_cast &e)
+    {
+        throw std::runtime_error("LHS must be a variable");
+    }
+
+    if (!lval || !lval->getType()->isPointer())
+    {
+        throw std::runtime_error("LHS must be a variable");
+    }
+
+    // 2. 获取左值的基类型
+    auto ptrType = lval->getType()->as<PointerType>();
+    if (!ptrType)
+    {
+        throw std::runtime_error("LHS is not a valid pointer type");
+    }
+    Type *targetType = ptrType->getBaseType();
+
+    // 3. 处理右值表达式
+    Value *rval = nullptr;
+    auto   expResult = ctx->exp()->accept(this);
+
+    // 3.1 尝试直接转换
+    if (auto val = std::any_cast<Value *>(&expResult))
+    {
+        rval = *val;
+    }
+    // 3.2 处理字面量
     else if (expResult.type() == typeid(int))
     {
-        rhsValue = ConstantValue::get(std::any_cast<int>(expResult));
+        rval = ConstantValue::get(std::any_cast<int>(expResult));
     }
     else if (expResult.type() == typeid(float))
     {
-        rhsValue = ConstantValue::get(std::any_cast<float>(expResult));
+        rval = ConstantValue::get(std::any_cast<float>(expResult));
     }
+    // 3.3 处理UnaryInst等指令类型
     else
     {
-        throw std::runtime_error("Invalid right value in assignment");
+        try
+        {
+            rval = std::any_cast<UnaryInst *>(expResult);
+        }
+        catch (...)
+        {
+            throw std::runtime_error("Unsupported RHS expression type");
+        }
     }
 
-    // === 类型检查与隐式转换 ===
-    rhsValue = tryAutoCast(rhsValue, expectedType);
+    if (!rval)
+    {
+        throw std::runtime_error("Invalid RHS expression");
+    }
 
-    // === 生成store指令 ===
-    builder.createStoreInst(rhsValue, var);
+    // 3.4 自动解引用指针
+    if (rval->getType()->isPointer() && !rval->getType()->isFunction())
+    {
+        rval = builder.createLoadInst(rval);
+    }
+
+    // 4. 类型检查和转换
+    if (rval->getType() != targetType)
+    {
+        if (targetType->isInt() && rval->getType()->isFloat())
+        {
+            rval = builder.createFtoIInst(rval);
+        }
+        else if (targetType->isFloat() && rval->getType()->isInt())
+        {
+            rval = builder.createItoFInst(rval);
+        }
+        else
+        {
+            throw std::runtime_error("Type mismatch in assignment");
+        }
+    }
+
+    // 5. 生成存储指令
+    builder.createStoreInst(rval, lval);
     return nullptr;
 }
 
