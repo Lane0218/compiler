@@ -1,8 +1,10 @@
 int main()
 {
-    int i=5,j=10;
-    while (i == j-5 && i!=j && i!=j+3) {}
-    //while(1==0&&1!=0){}
-    //if (1 == 0 && 1!=0) {}
+    while (1) 
+    {
+        int m=5;
+        break;
+        int a=10086;    
+    }
     return 0;
 }
