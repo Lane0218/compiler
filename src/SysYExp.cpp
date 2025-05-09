@@ -376,6 +376,12 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
     }
     else
     {
+        //数组不应该 load
+        if (var->getType()->isArray())
+        {
+            return var;  // 数组变量退化为指针，直接返回地址
+        }
+
         while (var->getType()->isPointer()){
             var = builder.createLoadInst(var);
         }

@@ -157,15 +157,17 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
             auto paramName = params[i]->IDENT()->getText();
             auto paramValue = entryBlock->createArgument(paramType, paramName);
             // 处理数组类型
-            bool  isArray = !params[i]->LBRACK().empty(); // 注意从语法节点判断
-            Type *realType = paramType;
-            if (!isArray)
-            {
-                realType = Type::getPointerType(paramType); // 普通变量需要指针包装，感觉也怪怪的
+            bool isArray = !params[i]->LBRACK().empty();
+            if (isArray) {
+                // 直接将 paramValue 存入符号表（它本身就是指针）
+                mTables.insert(paramName, paramValue);
+            } 
+            else {
+                // 非数组才需要分配一个空间并 store
+                auto paramAlloca = builder.createAllocaInst(Type::getPointerType(paramType), {}, paramName + ".addr");
+                builder.createStoreInst(paramValue, paramAlloca);
+                mTables.insert(paramName, paramAlloca);
             }
-            auto paramAlloca = builder.createAllocaInst(realType, {}, paramName + ".addr");
-            builder.createStoreInst(paramValue, paramAlloca);
-            mTables.insert(paramName, paramAlloca);
         }
     }
     //创建next block
@@ -207,7 +209,7 @@ std::any SysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
 }
 
 /**
- * @brief 访问函数参数列表节点，生成对应的 LLVM IR 类型
+ * @brief 访问函数形式参数列表节点，生成对应的 LLVM IR 类型
  * @param ctx 函数参数列表的语法树节点
  * @return 返回对应的 LLVM IR 类型:
  *         - 参数类型列表
@@ -240,6 +242,9 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
             {
                 ptrType = Type::getPointerType(ptrType);
             }
+            //ctx->exp
+
+            
             paramTypes.push_back(ptrType);
         }
     }
@@ -272,8 +277,8 @@ std::any SysYIRGenerator::visitBType(SysYParser::BTypeContext *ctx)
 }
 
 /**
- * @brief 访问函数调用参数列表节点，生成对应的 LLVM IR 类型
- * @param ctx 函数调用参数列表的语法树节点
+ * @brief 访问函数实际参数列表节点，生成对应的 LLVM IR 类型
+ * @param ctx 函数实参列表的语法树节点
  * @return 返回对应的 LLVM IR 类型:
  *         - 参数值列表
  * @author zly
