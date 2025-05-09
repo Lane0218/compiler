@@ -54,6 +54,9 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
     SymbolTable::GlobalScope scope(mTables);
     std::cerr << "Global scope entered. SymbolTable address: " << &mTables << "\n";
 
+    // ===== 新增：注册运行时库函数 =====
+    addPredefinedFunctions();
+
     try
     {
         // 处理全局声明
@@ -219,16 +222,19 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
     auto           params = ctx->funcFParam();
     std::cerr << "FuncFParams size: " << params.size() << std::endl;
     //遍历参数
-    for (auto param : params){
+    for (auto param : params)
+    {
         std::cerr << "Processing param: " << param->IDENT()->getText() << std::endl;
         bool isArray = not param->LBRACK().empty();
         //获取参数类型，和名称
         auto baseType = any_cast<Type *>(visitBType(param->bType()));
         auto paramName = param->IDENT()->getText();
-        if (baseType == nullptr){
+        if (baseType == nullptr)
+        {
             std::cerr << "Error: base type is null for param " << param->IDENT()->getText() << std::endl;
         }
-        if (!isArray){
+        if (!isArray)
+        {
             paramTypes.push_back(baseType);
         }
         //处理数组参数:TODO
@@ -286,11 +292,13 @@ std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
     auto params = ctx->funcRParam();
 
     // 遍历参数
-    for (auto param : params){
+    for (auto param : params)
+    {
         auto exp = param->exp();
-        auto result = exp->accept(this);//这里面已经查了符号表了，返回的是正确的东西，是Value*
+        auto result = exp->accept(this); //这里面已经查了符号表了，返回的是正确的东西，是Value*
 
-        if (result.has_value() && result.type() == typeid(Value *)){
+        if (result.has_value() && result.type() == typeid(Value *))
+        {
             Value *paramValue = std::any_cast<Value *>(result);
             paramValues.push_back(paramValue);
         }
@@ -321,7 +329,7 @@ std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
     auto       func = module->getFunction(funcName);
     if (!func)
     {
-        cerr << "Error: Function " << funcName << " is called before    defined." << endl;
+        cerr << "Error: Function " << funcName << " is called before defined." << endl;
         exit(EXIT_FAILURE);
     }
 

@@ -39,6 +39,32 @@ private:
     Value *ensureValue(std::any &result);
     Value *getLoadedValue(std::any &result);
 
+private:
+    // 注册SysY运行时库函数到符号表和IR模块中。
+    void addPredefinedFunctions()
+    {
+        // I/O 函数
+        module->createFunction("getint", Type::getFunctionType(Type::getIntType(), {}));
+        module->createFunction("getch", Type::getFunctionType(Type::getIntType(), {}));
+        module->createFunction("getfloat", Type::getFunctionType(Type::getFloatType(), {}));
+        module->createFunction("getarray", Type::getFunctionType(Type::getIntType(), { Type::getPointerType(Type::getIntType()) }));
+        module->createFunction("getfarray", Type::getFunctionType(Type::getIntType(), { Type::getPointerType(Type::getFloatType()) }));
+
+        module->createFunction("putint", Type::getFunctionType(Type::getVoidType(), { Type::getIntType() }));
+        module->createFunction("putch", Type::getFunctionType(Type::getVoidType(), { Type::getIntType() }));
+        module->createFunction("putfloat", Type::getFunctionType(Type::getVoidType(), { Type::getFloatType() }));
+        module->createFunction(
+            "putarray", Type::getFunctionType(Type::getVoidType(), { Type::getIntType(), Type::getPointerType(Type::getIntType()) }));
+        module->createFunction(
+            "putfarray", Type::getFunctionType(Type::getVoidType(), { Type::getIntType(), Type::getPointerType(Type::getFloatType()) }));
+        module->createFunction(
+            "putf", Type::getFunctionType(Type::getVoidType(), { Type::getPointerType(Type::getIntType()) })); // 临时用 int* 代替 char*
+
+        // 计时函数
+        module->createFunction("starttime", Type::getFunctionType(Type::getVoidType(), {}));
+        module->createFunction("stoptime", Type::getFunctionType(Type::getVoidType(), {}));
+    }
+
 public:
     // std::vector<Type*> currentCallArgTypes;
 
