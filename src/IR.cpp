@@ -485,7 +485,7 @@ void StoreInst::print(std::ostream &os) const {
   printOperand(os, getValue()) << ", ";
   printOperand(os, getPointer()) << " : " << *getValue()->getType();
 }
-
+/*
 void GetElementPtrInst::print(std::ostream& os) const {
   os << "getelementptr ";
 
@@ -519,7 +519,42 @@ void GetElementPtrInst::print(std::ostream& os) const {
   // 补充类型（结果类型）
   os << " : " << *getType();
 }
+*/
+void GetElementPtrInst::print(std::ostream& os) const {
+  os << "getelementptr ";
 
+  // 1. 输出指针类型（基指针类型）
+  os << *getBasePointer()->getType() << ", ";
+
+  // 2. 输出基指针
+  printOperand(os, getBasePointer());
+
+  // 3. 输出索引（如果是多维数组，逐个输出）
+  os << ", ";
+  printOperand(os, getIndex());
+
+  // 4. 如果有高维信息，作为注释输出（不影响语法）
+  if (!dims_.empty()) {
+    os << "  ; dims = [";
+    for (size_t i = 0; i < dims_.size(); ++i) {
+      if (i) os << ", ";
+      os << dims_[i];
+    }
+    os << "]";
+  }
+
+  if (!curDims_.empty()) {
+    os << " ; curDims = [";
+    for (size_t i = 0; i < curDims_.size(); ++i) {
+      if (i) os << ", ";
+      os << curDims_[i];
+    }
+    os << "]";
+  }
+
+  // 5. 显式声明结果类型
+  os << " : " << *getType();
+}
 
 void Function::print(std::ostream &os) const {
   auto returnType = getReturnType();

@@ -460,8 +460,6 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                     index++;
                 }
             //builder.createStoreInst(arr, alloca, dims);
-            
-
                 mTables.insert(name, alloca);
                 return static_cast<Value*>(alloca);
             }

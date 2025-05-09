@@ -13,7 +13,7 @@ int main(){
         if(i > 50){
             f = i * d;
         }
-        i += 1;
+        i++;
     }
 
     return f;
