@@ -2,13 +2,14 @@
 #include <fstream>
 #include <iostream>
 #include <unistd.h>
-using namespace std;
+#include "antlr4-runtime.h"
 #include "SysYLexer.h"
 #include "SysYParser.h"
+#include "backend/Backend.h"
+#include "visitor/SysYIRGenerator.h"
+
+using namespace std;
 using namespace antlr4;
-#include "ASTPrinter.h"
-#include "Backend.h"
-#include "SysYIRGenerator.h"
 using namespace sysy;
 
 static string argStopAfter;
@@ -18,9 +19,9 @@ static bool argFormat = false;
 void usage(int code = EXIT_FAILURE) {
   const char *msg = "Usage: sysyc [options] inputfile\n\n"
                     "Supported options:\n"
-                    "  -h \tprint help message and exit\n";
-  "  -f \tpretty-format the input file\n";
-  "  -s {ast,ir,asm}\tstop after generating AST/IR/Assembly\n";
+                    "  -h \tprint help message and exit\n"
+                    "  -f \tpretty-format the input file\n"
+                    "  -s {ast,ir,asm}\tstop after generating AST/IR/Assembly\n";
   cerr << msg;
   exit(code);
 }
@@ -69,12 +70,6 @@ int main(int argc, char **argv) {
     return EXIT_SUCCESS;
   }
 
-  // pretty format the input file
-  if (argFormat) {
-    ASTPrinter printer;
-    printer.visitModule(moduleAST);
-    return EXIT_SUCCESS;
-  }
 
   // visit AST to generate IR
   SysYIRGenerator generator;

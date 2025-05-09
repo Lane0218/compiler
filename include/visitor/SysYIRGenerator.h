@@ -1,0 +1,137 @@
+/*#pragma once
+
+#include "Error.h"
+
+#include "IR.h"
+#include "IRBuilder.h"
+#include "SymbolTable.h"
+#include "SysYBaseVisitor.h"
+#include "SysYParser.h"
+#include <any>*/
+#include <memory>
+
+//#pragma once
+#include "SysYBaseVisitor.h"
+#include "SysYParser.h"
+#include "SysYVisitor.h"
+#include "utils/Error.h"
+#include "ir/IR.h"
+#include "ir/IRBuilder.h"
+#include "visitor/SymbolTable.h"
+#include <any>
+#include <memory>
+#pragma once
+using namespace std;
+
+namespace sysy
+{
+
+class SysYIRGenerator : public SysYBaseVisitor
+{
+private:
+    std::unique_ptr<Module> module;
+    IRBuilder               builder;
+    SymbolTable             mTables;
+
+    // 创建局部数组
+    Value *createLocalArray(Type *type, const std::vector<Value *> &elements);
+
+    Value *ensureValue(std::any &result);
+    Value *getLoadedValue(std::any &result);
+
+private:
+    // 注册SysY运行时库函数到符号表和IR模块中。
+    void addPredefinedFunctions()
+    {
+        // I/O 函数
+        module->createFunction("getint", Type::getFunctionType(Type::getIntType(), {}));
+        module->createFunction("getch", Type::getFunctionType(Type::getIntType(), {}));
+        module->createFunction("getfloat", Type::getFunctionType(Type::getFloatType(), {}));
+        module->createFunction("getarray", Type::getFunctionType(Type::getIntType(), { Type::getPointerType(Type::getIntType()) }));
+        module->createFunction("getfarray", Type::getFunctionType(Type::getIntType(), { Type::getPointerType(Type::getFloatType()) }));
+
+        module->createFunction("putint", Type::getFunctionType(Type::getVoidType(), { Type::getIntType() }));
+        module->createFunction("putch", Type::getFunctionType(Type::getVoidType(), { Type::getIntType() }));
+        module->createFunction("putfloat", Type::getFunctionType(Type::getVoidType(), { Type::getFloatType() }));
+        module->createFunction(
+            "putarray", Type::getFunctionType(Type::getVoidType(), { Type::getIntType(), Type::getPointerType(Type::getIntType()) }));
+        module->createFunction(
+            "putfarray", Type::getFunctionType(Type::getVoidType(), { Type::getIntType(), Type::getPointerType(Type::getFloatType()) }));
+        module->createFunction(
+            "putf", Type::getFunctionType(Type::getVoidType(), { Type::getPointerType(Type::getIntType()) })); // 临时用 int* 代替 char*
+
+        // 计时函数
+        module->createFunction("starttime", Type::getFunctionType(Type::getVoidType(), {}));
+        module->createFunction("stoptime", Type::getFunctionType(Type::getVoidType(), {}));
+    }
+
+public:
+    // std::vector<Type*> currentCallArgTypes;
+
+    SysYIRGenerator() = default;
+
+    bool isGlobaltContext = false; // 新增成员变量
+
+public:
+    Module *get() const
+    {
+        return module.get();
+    }
+
+public:
+    std::any visitModule(SysYParser::ModuleContext *ctx) override;
+    std::any visitCompUnit(SysYParser::CompUnitContext *ctx) override;
+
+public: // Decl
+    std::any visitDecl(SysYParser::DeclContext *ctx) override;
+    std::any processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<Value *> &dims);
+    std::any processArrayInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<size_t> &staticDims);
+    std::any processNestedInit(SysYParser::InitValContext *ctx, Type *elemType, const std::vector<size_t> &dims, size_t currentDim,
+        std::vector<size_t> &indices, std::vector<Value *> &initValues, SysYIRGenerator *generator);
+    std::any processVarDef(
+        SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst, std::vector<size_t> dimensions);
+    std::any processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<int> &dims);
+    std::any processConstDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst);
+    std::any processArrayDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst,
+        const std::vector<Value *> &dims);
+    std::any visitGlobalDecl(SysYParser::DeclContext *ctx);
+    std::any visitLocalDecl(SysYParser::DeclContext *ctx);
+
+public:
+    // FuncDef
+    std::any visitFuncDef(SysYParser::FuncDefContext *ctx) override;
+    std::any visitFuncType(SysYParser::FuncTypeContext *ctx) override;
+    std::any visitFuncFParams(SysYParser::FuncFParamsContext *ctx) override;
+    std::any visitFuncRParams(SysYParser::FuncRParamsContext *ctx) override;
+    std::any visitCall(SysYParser::CallContext *ctx) override;
+    Value   *tryAutoCast(Value *from, Type *to);
+    std::any visitBType(SysYParser::BTypeContext *ctx) override;
+    std::any visitBlock(SysYParser::BlockContext *ctx) override;
+    std::any visitBlockItem(SysYParser::BlockItemContext *ctx) override;
+    std::any visitReturnStmt(SysYParser::ReturnStmtContext *ctx) override;
+
+    // Exp
+    std::any visitExp(SysYParser::ExpContext *ctx) override;
+    std::any visitAddExp(SysYParser::AddExpContext *ctx) override;
+    std::any visitCond(SysYParser::CondContext *ctx) override;
+    std::any visitLOrExp(SysYParser::LOrExpContext *ctx) override;
+    std::any visitLVal(SysYParser::LValContext *ctx) override;
+    std::any visitPrimaryExp(SysYParser::PrimaryExpContext *ctx) override;
+    std::any visitNumber(SysYParser::NumberContext *ctx) override;
+    std::any visitUnaryExp(SysYParser::UnaryExpContext *ctx) override;
+    std::any visitMulExp(SysYParser::MulExpContext *ctx) override;
+    std::any visitRelExp(SysYParser::RelExpContext *ctx) override;
+    std::any visitEqExp(SysYParser::EqExpContext *ctx) override;
+    std::any visitLAndExp(SysYParser::LAndExpContext *ctx) override;
+    std::any visitConstExp(SysYParser::ConstExpContext *ctx) override;
+    // std::any visitString(SysYParser::StringContext *ctx) override;
+    // std::string parseEscapedString(const std::string &raw);
+    // Stmt
+    std::any visitAssignStmt(SysYParser::AssignStmtContext *ctx) override;
+    std::any visitBreakStmt(SysYParser::BreakStmtContext *ctx) override;
+    std::any visitContinueStmt(SysYParser::ContinueStmtContext *ctx) override;
+    std::any visitWhileStmt(SysYParser::WhileStmtContext *ctx) override;
+    std::any visitIfStmt(SysYParser::IfStmtContext *ctx) override;
+};
+
+} // namespace sysy
