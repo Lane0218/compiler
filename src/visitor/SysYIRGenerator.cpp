@@ -1,4 +1,4 @@
-#include "SysYIRGenerator.h"
+#include "visitor/SysYIRGenerator.h"
 using namespace std;
 #include <cxxabi.h>
 namespace sysy
@@ -53,6 +53,9 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
     // 进入全局作用域
     SymbolTable::GlobalScope scope(mTables);
     std::cerr << "Global scope entered. SymbolTable address: " << &mTables << "\n";
+
+    // ===== 新增：注册运行时库函数 =====
+    addPredefinedFunctions();
 
     try
     {
@@ -157,15 +160,17 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
             auto paramName = params[i]->IDENT()->getText();
             auto paramValue = entryBlock->createArgument(paramType, paramName);
             // 处理数组类型
-            bool  isArray = !params[i]->LBRACK().empty(); // 注意从语法节点判断
-            Type *realType = paramType;
-            if (!isArray)
-            {
-                realType = Type::getPointerType(paramType); // 普通变量需要指针包装，感觉也怪怪的
+            bool isArray = !params[i]->LBRACK().empty();
+            if (isArray) {
+                // 直接将 paramValue 存入符号表（它本身就是指针）
+                mTables.insert(paramName, paramValue);
+            } 
+            else {
+                // 非数组才需要分配一个空间并 store
+                auto paramAlloca = builder.createAllocaInst(Type::getPointerType(paramType), {}, paramName + ".addr");
+                builder.createStoreInst(paramValue, paramAlloca);
+                mTables.insert(paramName, paramAlloca);
             }
-            auto paramAlloca = builder.createAllocaInst(realType, {}, paramName + ".addr");
-            builder.createStoreInst(paramValue, paramAlloca);
-            mTables.insert(paramName, paramAlloca);
         }
     }
     //创建next block
@@ -207,7 +212,7 @@ std::any SysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
 }
 
 /**
- * @brief 访问函数参数列表节点，生成对应的 LLVM IR 类型
+ * @brief 访问函数形式参数列表节点，生成对应的 LLVM IR 类型
  * @param ctx 函数参数列表的语法树节点
  * @return 返回对应的 LLVM IR 类型:
  *         - 参数类型列表
@@ -219,16 +224,19 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
     auto           params = ctx->funcFParam();
     std::cerr << "FuncFParams size: " << params.size() << std::endl;
     //遍历参数
-    for (auto param : params){
+    for (auto param : params)
+    {
         std::cerr << "Processing param: " << param->IDENT()->getText() << std::endl;
         bool isArray = not param->LBRACK().empty();
         //获取参数类型，和名称
         auto baseType = any_cast<Type *>(visitBType(param->bType()));
         auto paramName = param->IDENT()->getText();
-        if (baseType == nullptr){
+        if (baseType == nullptr)
+        {
             std::cerr << "Error: base type is null for param " << param->IDENT()->getText() << std::endl;
         }
-        if (!isArray){
+        if (!isArray)
+        {
             paramTypes.push_back(baseType);
         }
         //处理数组参数:TODO
@@ -240,6 +248,9 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
             {
                 ptrType = Type::getPointerType(ptrType);
             }
+            //ctx->exp
+
+            
             paramTypes.push_back(ptrType);
         }
     }
@@ -272,8 +283,8 @@ std::any SysYIRGenerator::visitBType(SysYParser::BTypeContext *ctx)
 }
 
 /**
- * @brief 访问函数调用参数列表节点，生成对应的 LLVM IR 类型
- * @param ctx 函数调用参数列表的语法树节点
+ * @brief 访问函数实际参数列表节点，生成对应的 LLVM IR 类型
+ * @param ctx 函数实参列表的语法树节点
  * @return 返回对应的 LLVM IR 类型:
  *         - 参数值列表
  * @author zly
@@ -286,11 +297,13 @@ std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
     auto params = ctx->funcRParam();
 
     // 遍历参数
-    for (auto param : params){
+    for (auto param : params)
+    {
         auto exp = param->exp();
-        auto result = exp->accept(this);//这里面已经查了符号表了，返回的是正确的东西，是Value*
+        auto result = exp->accept(this); //这里面已经查了符号表了，返回的是正确的东西，是Value*
 
-        if (result.has_value() && result.type() == typeid(Value *)){
+        if (result.has_value() && result.type() == typeid(Value *))
+        {
             Value *paramValue = std::any_cast<Value *>(result);
             paramValues.push_back(paramValue);
         }
@@ -321,7 +334,7 @@ std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
     auto       func = module->getFunction(funcName);
     if (!func)
     {
-        cerr << "Error: Function " << funcName << " is called before    defined." << endl;
+        cerr << "Error: Function " << funcName << " is called before defined." << endl;
         exit(EXIT_FAILURE);
     }
 

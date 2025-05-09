@@ -1,6 +1,6 @@
 #pragma once
 
-#include "IR.h"
+#include "ir/IR.h"
 #include <cassert>
 #include <memory>
 #include <forward_list>

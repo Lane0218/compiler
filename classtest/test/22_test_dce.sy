@@ -1,4 +1,6 @@
 //test file for dead code eliminiation (dce) 
+int b[100];
+
 int main(){
 
     int i = 0;
