@@ -50,9 +50,14 @@ static inline ostream &printOperand(ostream &os, const Value *value) {
 // Types
 //===----------------------------------------------------------------------===//
 
-Type *Type::getIntType() {
-  static Type intType(kInt);
-  return &intType;
+Type *Type::getI1Type() {
+  static Type i1Type(kI1);
+  return &i1Type;
+}
+
+Type *Type::getI32Type() {
+  static Type i32Type(kI32);
+  return &i32Type;
 }
 
 Type *Type::getFloatType() {
@@ -81,9 +86,16 @@ Type *Type::getFunctionType(Type *returnType,
   return FunctionType::get(returnType, paramTypes);
 }
 
+Type *Type::getArrayType(Type *baseType, const vector<int> &dims) {
+  return ArrayType::get(baseType, dims);
+}
+
 int Type::getSize() const {
   switch (kind) {
-  case kInt:
+  case kI1:
+    return 1;
+  case kI32:
+    return 4;
   case kFloat:
     return 4;
   case kLabel:
@@ -99,8 +111,11 @@ int Type::getSize() const {
 void Type::print(ostream &os) const {
   auto kind = getKind();
   switch (kind) {
-  case kInt:
-    os << "int";
+  case kI1:
+    os << "i1";
+    break;
+  case kI32:
+    os << "i32";
     break;
   case kFloat:
     os << "float";
@@ -199,7 +214,7 @@ ConstantValue *ConstantValue::get(float value) {
 }
 
 void ConstantValue::print(ostream &os) const {
-  if (isInt())
+  if (isI32())
     os << getInt();
   else
     os << getFloat();

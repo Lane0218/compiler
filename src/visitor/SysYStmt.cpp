@@ -81,10 +81,12 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
 
     // 类型转换处理
     auto *retType = func->getReturnType();
+    exp = tryAutoCast(exp, retType);
+    /*
     if (exp->getType() != retType)
     {
         // 浮点到整型转换
-        if (exp->getType()->isFloat() && retType->isInt())
+        if (exp->getType()->isFloat() && retType->isI32())
         {
             if (auto *cst = dynamic_cast<ConstantValue *>(exp))
             {
@@ -96,7 +98,7 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
             }
         }
         // 整型到浮点转换
-        else if (exp->getType()->isInt() && retType->isFloat())
+        else if (exp->getType()->isI32() && retType->isFloat())
         {
             if (auto *cst = dynamic_cast<ConstantValue *>(exp))
             {
@@ -114,6 +116,7 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
             exit(EXIT_FAILURE);
         }
     }
+    */
 
     // 创建退出块并返回
     auto exitBlock = func->addBasicBlock("exit");
@@ -352,11 +355,11 @@ std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
     // 4. 类型检查和转换
     if (rval->getType() != targetType)
     {
-        if (targetType->isInt() && rval->getType()->isFloat())
+        if (targetType->isI32() && rval->getType()->isFloat())
         {
             rval = builder.createFtoIInst(rval);
         }
-        else if (targetType->isFloat() && rval->getType()->isInt())
+        else if (targetType->isFloat() && rval->getType()->isI32())
         {
             rval = builder.createItoFInst(rval);
         }

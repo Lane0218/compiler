@@ -36,7 +36,8 @@ namespace sysy {
 class Type {
 public:
   enum Kind {
-    kInt,
+    kI1,
+    kI32,
     kFloat,
     kVoid,
     kLabel,
@@ -52,11 +53,11 @@ protected:
   virtual ~Type() = default;
 
 public:
-  static Type *getIntType();
+  static Type *getI1Type();
+  static Type *getI32Type();
   static Type *getFloatType();
   static Type *getVoidType();
   static Type *getLabelType();
-  static Type *getBoolType();
   static Type *getPointerType(Type *baseType);
   static Type *getFunctionType(Type *returnType,
                                const std::vector<Type *> &paramTypes = {});
@@ -64,14 +65,14 @@ public:
 
 public:
   Kind getKind() const { return kind; }
-  bool isInt() const { return kind == kInt; }
+  bool isI1() const { return kind == kI1; }
+  bool isI32() const { return kind == kI32; }
   bool isFloat() const { return kind == kFloat; }
   bool isVoid() const { return kind == kVoid; }
   bool isLabel() const { return kind == kLabel; }
-  bool isBool() const { return kind == kBool; }
   bool isPointer() const { return kind == kPointer; }
   bool isFunction() const { return kind == kFunction; }
-  bool isIntOrFloat() const { return kind == kInt or kind == kFloat; }
+  bool isIntOrFloat() const { return kind == kI32 or kind == kFloat; }
   bool isArray() const { return kind == kArray; } 
 
   int getSize() const;
@@ -120,16 +121,16 @@ public:
 class ArrayType : public Type {
 private:
     Type* elemType;             // 元素类型，比如 int
-    std::vector<size_t> dims;    // 每一维的大小
+    std::vector<int> dims;    // 每一维的大小
 
 public:
-    ArrayType(Type* elemType, const std::vector<size_t>& dims)
+    ArrayType(Type* elemType, const std::vector<int>& dims)
         : Type(kArray), elemType(elemType), dims(dims) {}
 
     Type* getElementType() const { return elemType; }
-    const std::vector<size_t>& getDimensions() const { return dims; }
+    const std::vector<int>& getDimensions() const { return dims; }
 
-    static ArrayType* get(Type* elemType, const std::vector<size_t>& dims) {
+    static ArrayType* get(Type* elemType, const std::vector<int>& dims) {
         return new ArrayType(elemType, dims);
     }
 
@@ -296,10 +297,11 @@ public:
   const std::string &getName() const { return name; }
   void setName(const std::string &n) { name = n; }
   bool hasName() const { return not name.empty(); }
-  bool isInt() const { return type->isInt(); }
+  bool isI1() const { return type->isI1(); }
+  bool isBool() const { return type->isI1(); }
+  bool isI32() const { return type->isI32(); }
   bool isFloat() const { return type->isFloat(); }
   bool isPointer() const { return type->isPointer(); }
-  bool isBool() const { return type->isBool(); }
   bool isArray() const { return type->isArray(); }
   const std::list<Use *> &getUses() { return uses; }
   void addUse(Use *use) { uses.push_back(use); }
@@ -321,7 +323,7 @@ protected:
 //protected:
 public:
   ConstantValue(int value)
-      : Value(kConstant, Type::getIntType(), ""), iScalar(value) {}
+      : Value(kConstant, Type::getI32Type(), ""), iScalar(value) {}
   ConstantValue(float value)
       : Value(kConstant, Type::getFloatType(), ""), fScalar(value) {}
 
@@ -336,7 +338,7 @@ public:
 
 public:
   int getInt() const {
-    assert(isInt());
+    assert(isI32());
     return iScalar;
   }
   float getFloat() const {

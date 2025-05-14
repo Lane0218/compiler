@@ -178,9 +178,9 @@ if (mTables.isGlobalScope()) {
 
         // 执行加法或减法运算
         if (leftVal->getType()->isFloat() || rightVal->getType()->isFloat()) {
-            float l = leftVal->getType()->isInt() ? static_cast<float>(leftVal->getInt()) 
+            float l = leftVal->getType()->isI32() ? static_cast<float>(leftVal->getInt()) 
                                                 : leftVal->getFloat();
-            float r = rightVal->getType()->isInt() ? static_cast<float>(rightVal->getInt())
+            float r = rightVal->getType()->isI32() ? static_cast<float>(rightVal->getInt())
                                                 : rightVal->getFloat();
             float result = isAdd ? (l + r) : (l - r);
             return static_cast<Value*>(ConstantValue::get(result));
@@ -265,11 +265,11 @@ if (mTables.isGlobalScope()) {
     // 处理类型转换
     if (leftVal->getType() != rightVal->getType())
     {
-        if (leftVal->getType()->isFloat() && rightVal->getType()->isInt())
+        if (leftVal->getType()->isFloat() && rightVal->getType()->isI32())
         {
             rightVal = builder.createItoFInst(rightVal);
         }
-        else if (leftVal->getType()->isInt() && rightVal->getType()->isFloat())
+        else if (leftVal->getType()->isI32() && rightVal->getType()->isFloat())
         {
             leftVal = builder.createItoFInst(leftVal);
         }
@@ -281,7 +281,7 @@ if (mTables.isGlobalScope()) {
 
     // 生成运算指令并确保返回Value*类型
     Value *result = nullptr;
-    if (leftVal->getType()->isInt())
+    if (leftVal->getType()->isI32())
     {
         result = isAddition ? builder.createAddInst(leftVal, rightVal) : builder.createSubInst(leftVal, rightVal);
     }
@@ -368,8 +368,7 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
     }
 
     // 处理数组访问:TODO
-    
-
+    /*
     if (isLeftValue)
     {
         return var; // 返回左值
@@ -387,8 +386,30 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
         }
         return var; // 返回右值
     }
+    */
+    //先看是不是数组/指针类型
+    bool isArray = false;
+    if (var->getType()->isArray() || var->getType()->isPointer()){
+        isArray = true;
+    }
+    if(!isArray){
+        //不是数组/指针类型，直接返回值
+        return var;
+    }
+    else{
+        //是数组/指针类型
+        //如果是左值，给地址；如果是右值，给值。
+    if (isLeftValue)
+    {
+        return var;
+    }
+    else
+    {
+        return builder.createLoadInst(var);
+    }
+    }
+    
 }
-
 /**
  * @brief 访问并处理PrimaryExp节点，生成相应的中间表示（IR）。
  *
@@ -505,7 +526,7 @@ std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
         }
         else if (op == "-")
         {
-            if (operand->getType()->isInt())
+            if (operand->getType()->isI32())
             {
                 return builder.createNegInst(operand);
             }
@@ -603,14 +624,14 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
     }
 
     // 处理类型转换,如果任意操作数是float，则将所有操作数转换为float，类型提升
-    Type *targetType = (leftVal->getType()->isFloat() || rightVal->getType()->isFloat()) ? Type::getFloatType() : Type::getIntType();
+    Type *targetType = (leftVal->getType()->isFloat() || rightVal->getType()->isFloat()) ? Type::getFloatType() : Type::getI32Type();
 
     leftVal = tryAutoCast(leftVal, targetType);
     rightVal = tryAutoCast(rightVal, targetType);
 
     // 生成运算指令
     Value *result = nullptr;
-    if (leftVal->getType()->isInt())
+    if (leftVal->getType()->isI32())
     {
         switch (opType)
         {
@@ -818,15 +839,15 @@ std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
 
 
     // 类型对齐（统一为int或float）
-    Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat()) ? Type::getFloatType() : Type::getIntType();
+    Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat()) ? Type::getFloatType() : Type::getI32Type();
 
     lhs = tryAutoCast(lhs, targetType);
     rhs = tryAutoCast(rhs, targetType);
 
     // 生成比较指令
     Value *result = nullptr;
-    if (targetType->isInt())
-    {
+    if (targetType->isI32())
+    {   
         result = opType == EQ ? builder.createICmpEQInst(lhs, rhs) : builder.createICmpNEInst(lhs, rhs);
     }
     else
@@ -871,12 +892,12 @@ std::any SysYIRGenerator::visitRelExp(SysYParser::RelExpContext *ctx)
         throw SemanticError("RelExp operand is null");
 
     // 类型对齐
-    Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat()) ? Type::getFloatType() : Type::getIntType();
+    Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat()) ? Type::getFloatType() : Type::getI32Type();
 
     lhs = tryAutoCast(lhs, targetType);
     rhs = tryAutoCast(rhs, targetType);
     BinaryInst *result = nullptr;
-    if (targetType->isInt())
+    if (targetType->isI32())
     {
         switch (opType)
         {
