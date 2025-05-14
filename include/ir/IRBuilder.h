@@ -288,16 +288,17 @@ public:
   }
 
   GetElementPtrInst* createGetElementPtrInst(Type* type,
-                                           Value* pointer,
-                                           Value* index,
-                                           const std::vector<size_t>& dims = {},
-                                           const std::vector<size_t>& cur_dims = {},
-                                           const std::string& name = "") {
-    auto inst = new GetElementPtrInst(type, pointer, index, dims, cur_dims, block, name);
+                                            Value* pointer,
+                                            const std::vector<Value*>& indices,
+                                            const std::vector<size_t>& dims = {},
+                                            const std::vector<size_t>& cur_dims = {},
+                                            const std::string& name = "") {
+    auto inst = new GetElementPtrInst(type, pointer, indices, dims, cur_dims, block, name);
     assert(inst);
     block->getInstructions().emplace(position, inst);
     return inst;
-}
+  }
+
 
 };
 

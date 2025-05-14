@@ -327,15 +327,30 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                     // 类型转换
                     if (initValue->getType() != baseType)
                     {
-                        if (baseType->isInt() && initValue->getType()->isFloat())
+                        if (!mTables.isGlobalScope())
                         {
-                            initValue = builder.createFtoIInst(initValue);
+                            if (baseType->isInt() && initValue->getType()->isFloat())
+                            {
+                                initValue = builder.createFtoIInst(initValue);
+                            }
+                            else if (baseType->isFloat() && initValue->getType()->isInt())
+                            {
+                                initValue = builder.createItoFInst(initValue);
+                            }
                         }
-                        else if (baseType->isFloat() && initValue->getType()->isInt())
-                        {
-                            initValue = builder.createItoFInst(initValue);
+                        else{
+                             ConstantValue *cv = dynamic_cast<ConstantValue *>(initValue);
+
+                            if (baseType->isInt() && initValue->getType()->isFloat()) {
+                                initValue = ConstantValue::get(static_cast<int>(cv->getFloat()));
+                            } else if (baseType->isFloat() && initValue->getType()->isInt()) {
+                                // 整型转浮点的常量表达式（如 SIToFP）
+                                initValue = ConstantValue::get(static_cast<float>(cv->getInt()));
+                            }
                         }
                     }
+
+    
                 }
             }
             // 3.2 处理数组等复杂初始化
@@ -452,7 +467,9 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                         // 2. 计算存储位置（使用 CreateGEP）
                         // CreateGEP 计算指针偏移，得到目标地址
                         std::string regName = name + "_" + std::to_string(index);  
-                        Value* addr = builder.createGetElementPtrInst(baseType, alloca, indexValue, {}, {}, regName);  // 创建并命名寄存器
+                        Value* addr = builder.createGetElementPtrInst(baseType, alloca, {indexValue}, {}, {}, regName);
+
+
                         // 3. 存储到指定地址
                         builder.createStoreInst(e, addr);  
                                 
@@ -460,8 +477,6 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                     index++;
                 }
             //builder.createStoreInst(arr, alloca, dims);
-            
-
                 mTables.insert(name, alloca);
                 return static_cast<Value*>(alloca);
             }

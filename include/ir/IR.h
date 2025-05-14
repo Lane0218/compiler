@@ -931,12 +931,12 @@ public:
 }; // class StoreInst
 
 class GetElementPtrInst : public Instruction {
-  friend class IRBuilder;  // IRBuilder可以直接构造它
+  friend class IRBuilder;
 
 protected:
   GetElementPtrInst(Type* resultType, 
                     Value* basePointer,
-                    Value* index,
+                    const std::vector<Value*>& indices,
                     const std::vector<size_t>& dims = {}, 
                     const std::vector<size_t>& curDims = {},
                     BasicBlock* parent = nullptr,
@@ -945,15 +945,27 @@ protected:
       dims_(dims), curDims_(curDims) 
   {
     addOperand(basePointer);
-    addOperand(index);
+    for (auto* index : indices) {
+      addOperand(index);
+    }
   }
 
 public:
   static bool classof(const Value* value) { return value->getKind() == kGetElementPtr; }
 
-public:
   Value* getBasePointer() const { return getOperand(0); }
-  Value* getIndex() const { return getOperand(1); }
+
+  size_t getNumIndices() const { return getNumOperands() - 1; }
+
+  Value* getIndex(size_t i) const { return getOperand(i + 1); }
+
+  std::vector<Value*> getIndices() const {
+    std::vector<Value*> result;
+    for (size_t i = 1; i < getNumOperands(); ++i) {
+      result.push_back(getOperand(i));
+    }
+    return result;
+  }
 
   const std::vector<size_t>& getDims() const { return dims_; }
   const std::vector<size_t>& getCurDims() const { return curDims_; }
@@ -964,6 +976,8 @@ private:
   std::vector<size_t> dims_;
   std::vector<size_t> curDims_;
 };
+
+
 
 class Module;
 //! Function definition
@@ -1093,7 +1107,7 @@ public:
 public:
   Value *init() const { return hasInit ? operands.back().getValue() : nullptr; }
   int getNumDims() const { return getNumOperands() - (hasInit ? 1 : 0); }
-  Value *getDim(int index) { return getOperand(index); }
+  Value *getDim(int index) const{ return getOperand(index); }
   bool isConstant() const { return isConst; }
   void setConstant(bool value) { isConst = value; }
 
