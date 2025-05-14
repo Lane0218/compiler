@@ -485,42 +485,13 @@ void StoreInst::print(std::ostream &os) const {
   printOperand(os, getValue()) << ", ";
   printOperand(os, getPointer()) << " : " << *getValue()->getType();
 }
+
 /*
 void GetElementPtrInst::print(std::ostream& os) const {
-  os << "getelementptr ";
-
-  // 输出 base pointer
-  printOperand(os, getBasePointer());
-
-  os << ", ";
-
-  // 输出 index
-  printOperand(os, getIndex());
-
-  // 如果有高维信息，输出dims和curDims
-  if (!dims_.empty()) {
-    os << " ; dims = [";
-    for (size_t i = 0; i < dims_.size(); ++i) {
-      if (i) os << ", ";
-      os << dims_[i];
-    }
-    os << "]";
+  if (hasName()) {
+    os << '%' << getName() << " = ";
   }
 
-  if (!curDims_.empty()) {
-    os << " ; curDims = [";
-    for (size_t i = 0; i < curDims_.size(); ++i) {
-      if (i) os << ", ";
-      os << curDims_[i];
-    }
-    os << "]";
-  }
-
-  // 补充类型（结果类型）
-  os << " : " << *getType();
-}
-*/
-void GetElementPtrInst::print(std::ostream& os) const {
   os << "getelementptr ";
 
   // 1. 输出指针类型（基指针类型）
@@ -555,6 +526,49 @@ void GetElementPtrInst::print(std::ostream& os) const {
   // 5. 显式声明结果类型
   os << " : " << *getType();
 }
+*/
+void GetElementPtrInst::print(std::ostream& os) const {
+  if (hasName()) {
+    os << '%' << getName() << " = ";
+  }
+
+  os << "getelementptr inbounds ";
+
+  // 1. 输出元素类型
+  os << *getBasePointer()->getType() << ", ";
+
+  // 2. 输出指针类型和 base 指针
+  os << *getBasePointer()->getType() << " ";
+  printOperand(os, getBasePointer());
+
+  // 3. 输出所有索引
+  for (size_t i = 0; i < getNumIndices(); ++i) {
+    os << ", i32 ";
+    printOperand(os, getIndex(i));
+  }
+
+  // 4. 注释信息
+  if (!dims_.empty()) {
+    os << "  ; dims = [";
+    for (size_t i = 0; i < dims_.size(); ++i) {
+      if (i) os << ", ";
+      os << dims_[i];
+    }
+    os << "]";
+  }
+
+  if (!curDims_.empty()) {
+    os << " ; curDims = [";
+    for (size_t i = 0; i < curDims_.size(); ++i) {
+      if (i) os << ", ";
+      os << curDims_[i];
+    }
+    os << "]";
+  }
+
+  os << " : " << *getType();
+}
+
 
 void Function::print(std::ostream &os) const {
   auto returnType = getReturnType();
@@ -580,7 +594,7 @@ void GlobalValue::print(std::ostream &os) const {
 
   // 2. 常量或全局变量
   if(isConstant())
-    os << "const global ";
+    os << "constant ";
   else
     os << "global ";
   
@@ -589,6 +603,27 @@ void GlobalValue::print(std::ostream &os) const {
   auto *ptrType = static_cast<PointerType *>(getType());
   Type *baseType = ptrType->getBaseType();
   os << *baseType;  // 例如 i32、float 或数组类型
+
+  // 处理数组类型
+// 处理数组类型
+  if (getNumDims() > 0) {
+      // 修改点：在getDim()调用处添加循环索引i作为参数
+      for (int i = 0; i < getNumDims(); ++i) {
+          Value* dim = getDim(i);  // 添加参数i
+          ConstantValue* constDim = dynamic_cast<ConstantValue*>(dim);
+          if (!constDim) {
+              cerr << "[ERROR] Dimension is not ConstantValue!\n";
+              assert(false);
+          }
+          os << "[" << constDim->getInt() << " x ";
+      }
+      // 打印最内层的基本类型
+      os << *baseType;
+      // 补上每一个 '[' 对应的 ']'
+      for (int i = 0; i < getNumDims(); ++i) {
+          os << "]";
+      }
+  }
 
   // 4. 初始化值
   if (hasInit) {
