@@ -164,7 +164,7 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
             if (isArray) {
                 // 直接将 paramValue 存入符号表（它本身就是指针）
                 mTables.insert(paramName, paramValue);
-            } 
+            }
             else {
                 // 非数组才需要分配一个空间并 store
                 auto paramAlloca = builder.createAllocaInst(Type::getPointerType(paramType), {}, paramName + ".addr");
@@ -200,7 +200,7 @@ std::any SysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
     }
     else if (ctx->INT())
     {
-        return Type::getIntType();
+        return Type::getI32Type();
     }
     else if (ctx->FLOAT())
     {
@@ -235,23 +235,22 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
         {
             std::cerr << "Error: base type is null for param " << param->IDENT()->getText() << std::endl;
         }
-        if (!isArray)
+        vector<int> dims;
+        for (std::size_t i = 0; i < paramTypes.size(); ++i)
         {
-            paramTypes.push_back(baseType);
-        }
-        //处理数组参数:TODO
-        else
-        {
-            // 每多一个 [], 就是一个指针级别
-            Type *ptrType = Type::getPointerType(baseType);
-            for (size_t i = 1; i < param->LBRACK().size(); ++i)
+            dims.clear();
+            // if param is an array
+            if (params[i]->LBRACK().size())
             {
-                ptrType = Type::getPointerType(ptrType);
+                dims.push_back(0);
+                for (auto exp : params[i]->exp())
+                    dims.push_back(dynamic_cast<ConstantValue *>(any_cast<Value *>(exp->accept(this)))->getInt());
+                paramTypes.push_back(Type::getArrayType(baseType, dims));
             }
-            //ctx->exp
-
-            
-            paramTypes.push_back(ptrType);
+            else
+            {
+                paramTypes.push_back(baseType);
+            }
         }
     }
     return paramTypes;
@@ -269,7 +268,7 @@ std::any SysYIRGenerator::visitBType(SysYParser::BTypeContext *ctx)
 {
     if (ctx->INT())
     {
-        return Type::getIntType();
+        return Type::getI32Type();
     }
     else if (ctx->FLOAT())
     {
@@ -381,11 +380,11 @@ Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
 {
     if (from->getType() == to)
         return from;
-    if (from->getType()->isFloat() && to->isInt())
+    if (from->getType()->isFloat() && to->isI32())
     {
         return builder.createFtoIInst(from);
     }
-    if (from->getType()->isInt() && to->isFloat())
+    if (from->getType()->isI32() && to->isFloat())
         return builder.createItoFInst(from);
     throw SemanticError("Type mismatch: cannot convert");
 }
