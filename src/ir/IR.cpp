@@ -443,9 +443,6 @@ void CondBrInst::print(std::ostream &os) const {
 }
 
 void AllocaInst::print(std::ostream &os) const {
-  /*if (getNumDims())
-    cerr << "not implemented yet\n";*/
-  //cerr << "[DEBUG] AllocaInst type: " << *getType() << "\n";
   const PointerType *ptrType = dynamic_cast<const PointerType *>(getType());
   if (!ptrType) {
     cerr << "[ERROR] getType() is not PointerType!\n";
@@ -457,9 +454,7 @@ void AllocaInst::print(std::ostream &os) const {
     assert(false);
   }
   printVarName(os, this) << " = ";
-  //os << "alloca "<<*baseType;
-     //<< *static_cast<const PointerType *>(getType())->getBaseType();
-   os << "alloca ";
+  os << "alloca ";
 
   if (getNumDims() > 0) {
     // 如果是数组，打印形如 [dim x [dim x ... baseType]]
@@ -676,7 +671,7 @@ void Module::print(std::ostream &os) const {
 //   vector<Value *> vals(values.size(), nullptr);
 //   std::transform(values.begin(), values.end(), vals.begin(),
 //                  [](int v) { return ConstantValue::get(v); });
-//   return get(Type::getIntType(), vals);
+//   return get(Type::getI32Type(), vals);
 // }
 
 // ArrayValue *ArrayValue::get(const std::vector<float> &values) {

@@ -230,7 +230,7 @@ Type *safeResolveType(SysYParser::BTypeContext *btype)
     if (btype->INT())
     {
         std::cerr << "Resolved type: INT" << std::endl;
-        return Type::getIntType();
+        return Type::getI32Type();
     }
     else if (btype->FLOAT())
     {

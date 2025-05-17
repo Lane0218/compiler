@@ -9,6 +9,6 @@ add_library(visitor
 )
 
 target_include_directories(visitor PUBLIC ${CMAKE_SOURCE_DIR}/include ${CMAKE_BINARY_DIR}/src)
-
+set_target_properties(visitor PROPERTIES COMPILE_FLAGS "-g")
 target_link_libraries(visitor PUBLIC antlr4_sysy antlr4-runtime)
 add_dependencies(visitor antlr4_sysy)

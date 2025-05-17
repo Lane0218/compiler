@@ -67,6 +67,7 @@ public:
   Kind getKind() const { return kind; }
   bool isI1() const { return kind == kI1; }
   bool isI32() const { return kind == kI32; }
+  bool isInt() const { return kind == kI32; }
   bool isFloat() const { return kind == kFloat; }
   bool isVoid() const { return kind == kVoid; }
   bool isLabel() const { return kind == kLabel; }
@@ -300,6 +301,7 @@ public:
   bool isI1() const { return type->isI1(); }
   bool isBool() const { return type->isI1(); }
   bool isI32() const { return type->isI32(); }
+  bool isInt() const { return type->isI32(); }
   bool isFloat() const { return type->isFloat(); }
   bool isPointer() const { return type->isPointer(); }
   bool isArray() const { return type->isArray(); }
@@ -338,7 +340,7 @@ public:
 
 public:
   int getInt() const {
-    assert(isI32());
+    assert(isI32()||isInt());
     return iScalar;
   }
   float getFloat() const {
