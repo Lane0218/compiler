@@ -30,30 +30,11 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
     {
         // 获取返回值表达式
         auto expResult = ctx->exp()->accept(this);
-
+       
         if (expResult.has_value())
         {
-            try
-            {
-                exp = std::any_cast<Value *>(expResult);
-                // 确保返回值不是指针
-                if (exp->getType()->isPointer())
-                {
-                    exp = builder.createLoadInst(exp);
-                }
-            }
-            catch (const std::bad_any_cast &)
-            {
-                // 处理字面量情况
-                if (expResult.type() == typeid(int))
-                {
-                    exp = ConstantValue::get(std::any_cast<int>(expResult));
-                }
-                else if (expResult.type() == typeid(float))
-                {
-                    exp = ConstantValue::get(std::any_cast<float>(expResult));
-                }
-            }
+            exp = std::any_cast<Value *>(expResult);
+            cerr<<"expResult:"<<exp->getType()->kind<<endl;
         }
     }
 
@@ -82,46 +63,11 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
     // 类型转换处理
     auto *retType = func->getReturnType();
     exp = tryAutoCast(exp, retType);
-    /*
-    if (exp->getType() != retType)
-    {
-        // 浮点到整型转换
-        if (exp->getType()->isFloat() && retType->isI32())
-        {
-            if (auto *cst = dynamic_cast<ConstantValue *>(exp))
-            {
-                exp = ConstantValue::get(static_cast<int>(cst->getFloat()));
-            }
-            else
-            {
-                exp = builder.createFtoIInst(exp);
-            }
-        }
-        // 整型到浮点转换
-        else if (exp->getType()->isI32() && retType->isFloat())
-        {
-            if (auto *cst = dynamic_cast<ConstantValue *>(exp))
-            {
-                exp = ConstantValue::get(static_cast<float>(cst->getInt()));
-            }
-            else
-            {
-                exp = builder.createItoFInst(exp);
-            }
-        }
-        // 其他类型不匹配情况
-        else
-        {
-            cerr << "Error: Return type mismatch. Expected " << retType->kind << ", got " << exp->getType()->kind << endl;
-            exit(EXIT_FAILURE);
-        }
-    }
-    */
 
     // 创建退出块并返回
-    auto exitBlock = func->addBasicBlock("exit");
-    builder.createUncondBrInst(exitBlock, {});
-    builder.setPosition(exitBlock, exitBlock->begin());
+    //auto exitBlock = func->addBasicBlock("exit");
+    //builder.createUncondBrInst(exitBlock, {});
+    //builder.setPosition(exitBlock, exitBlock->begin());
     return builder.createReturnInst(exp);
 }
 

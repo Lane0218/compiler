@@ -122,65 +122,61 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
 std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
 {
     assert(module && "Error: module is not initialized.");
-
-    //收集函数信息（名称、参数类型）
     const auto funcName = ctx->IDENT()->getText();
-    //函数签名
-    Function      *func = module->getFunction(funcName);
-    vector<Type *> paramTypes;
+    Function *func = module->getFunction(funcName);
+    std::vector<Type *> paramTypes;
 
     if (!func)
     {
         if (ctx->funcFParams())
-        {
-            paramTypes = any_cast<vector<Type *>>(visitFuncFParams(ctx->funcFParams()));
-        }
-        // std::cerr << "Function param count: " << paramTypes.size() << std::endl;
-        const auto retType = any_cast<Type *>(visitFuncType(ctx->funcType()));
-        const auto FunctionType = Type::getFunctionType(retType, paramTypes);
-        func = module->createFunction(funcName, FunctionType);
+            paramTypes = std::any_cast<std::vector<Type *>>(visitFuncFParams(ctx->funcFParams()));
+        const auto retType = std::any_cast<Type *>(visitFuncType(ctx->funcType()));
+        const auto functionType = Type::getFunctionType(retType, paramTypes);
+        func = module->createFunction(funcName, functionType);
     }
 
-    if (not ctx->block())
+    if (!ctx->block())
         return func;
+
     SymbolTable::LocalScope scope(mTables);
-    // entry块在函数createFunction时已经创建了
     auto entryBlock = func->getEntryBlock();
     builder.setPosition(entryBlock, entryBlock->begin());
 
-    //把函数的参数插入到局部符号表中
     if (ctx->funcFParams())
     {
         auto params = ctx->funcFParams()->funcFParam();
-        assert(params.size() == paramTypes.size() && "Parameter count mismatch");
+        assert(params.size() == paramTypes.size());
 
         for (size_t i = 0; i < paramTypes.size(); ++i)
         {
             auto paramType = paramTypes[i];
             auto paramName = params[i]->IDENT()->getText();
             auto paramValue = entryBlock->createArgument(paramType, paramName);
-            // 处理数组类型
+
             bool isArray = !params[i]->LBRACK().empty();
-            if (isArray) {
-                // 直接将 paramValue 存入符号表（它本身就是指针）
-                mTables.insert(paramName, paramValue);
+            if (isArray)
+            {
+                mTables.insert(paramName, paramValue); // 直接是指针，无需 Alloca
             }
-            else {
-                // 非数组才需要分配一个空间并 store
-                auto paramAlloca = builder.createAllocaInst(Type::getPointerType(paramType), {}, paramName + ".addr");
+            else
+            {
+                Type *pointerType = Type::getPointerType(paramType);
+                auto paramAlloca = builder.createAllocaInst(pointerType, {}, paramName + ".addr");
                 builder.createStoreInst(paramValue, paramAlloca);
                 mTables.insert(paramName, paramAlloca);
             }
         }
     }
-    //创建next block
+
     auto nextBlock = func->addBasicBlock("next");
     builder.createUncondBrInst(nextBlock, {});
     builder.setPosition(nextBlock, nextBlock->begin());
-    //访问函数体
+
     visitBlock(ctx->block());
+
     return func;
 }
+
 
 /**
  * @brief 访问函数返回值类型节点,生成对应的 LLVM IR 类型
@@ -218,43 +214,51 @@ std::any SysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
  *         - 参数类型列表
  * @author zly
  */
+//funcFParam: bType IDENT ('[' ']' ('[' exp ']')*)?;
 std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
 {
-    vector<Type *> paramTypes;
-    auto           params = ctx->funcFParam();
+    std::vector<Type *> paramTypes;
+    auto params = ctx->funcFParam();
+
     std::cerr << "FuncFParams size: " << params.size() << std::endl;
-    //遍历参数
+
     for (auto param : params)
     {
         std::cerr << "Processing param: " << param->IDENT()->getText() << std::endl;
-        bool isArray = not param->LBRACK().empty();
-        //获取参数类型，和名称
-        auto baseType = any_cast<Type *>(visitBType(param->bType()));
+        bool isArray = !param->LBRACK().empty();
+        auto baseType = std::any_cast<Type *>(visitBType(param->bType()));
         auto paramName = param->IDENT()->getText();
-        if (baseType == nullptr)
+
+        if (!baseType)
+            throw SemanticError("Base type is null for param " + paramName);
+
+        std::vector<int> dims;
+        if (isArray)
         {
-            std::cerr << "Error: base type is null for param " << param->IDENT()->getText() << std::endl;
+            dims.push_back(0); // 第一个维度省略大小，按约定用0占位
+
+            for (auto exp : param->exp())
+            {
+                Value *val = std::any_cast<Value *>(exp->accept(this));
+                auto *constVal = dynamic_cast<ConstantValue *>(val);
+                if (!constVal)
+                    throw SemanticError("Array parameter dimension must be a constant expression.");
+                dims.push_back(constVal->getInt());
+            }
+
+            paramTypes.push_back(Type::getArrayType(baseType, dims));
         }
-        vector<int> dims;
-        for (std::size_t i = 0; i < paramTypes.size(); ++i)
+        else
         {
-            dims.clear();
-            // if param is an array
-            if (params[i]->LBRACK().size())
-            {
-                dims.push_back(0);
-                for (auto exp : params[i]->exp())
-                    dims.push_back(dynamic_cast<ConstantValue *>(any_cast<Value *>(exp->accept(this)))->getInt());
-                paramTypes.push_back(Type::getArrayType(baseType, dims));
-            }
-            else
-            {
-                paramTypes.push_back(baseType);
-            }
+            paramTypes.push_back(baseType);
         }
+
+        // 可以考虑这里插入符号表（或留给 visitFuncDef）
     }
-    return paramTypes;
+
+    return std::any(paramTypes);
 }
+
 
 /**
  * @brief 访问基本类型节点，生成对应的 LLVM IR 类型
@@ -288,6 +292,7 @@ std::any SysYIRGenerator::visitBType(SysYParser::BTypeContext *ctx)
  *         - 参数值列表
  * @author zly
  */
+
 std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
 {
     vector<Value *> paramValues;

@@ -1,0 +1,40 @@
+//随便写带数组的sysy文件，要考虑到全局数组声明，局部数组声明，函数形参实参，和数组元素的赋值和初始化
+const int N = 5;
+
+// 全局数组声明 + 初始化
+int gArr[3] = {1, 2, 3};
+int gMat[2][2] = {{1, 2}, {3, 4}};
+
+// 声明函数，形参是数组
+int sum(int a[], int len) {
+    int total = 0;
+    int i = 0;
+    while (i < len) {
+        total = total + a[i];
+        i = i + 1;
+    }
+    return total;
+}
+
+int main() {
+    // 局部一维数组 + 初始化
+    int arr[5] = {10, 20, 30, 40, 50};
+
+    // 局部二维数组，手动赋值
+    int mat[2][3];
+    mat[0][0] = 1;
+    mat[0][1] = 2;
+    mat[0][2] = 3;
+    mat[1][0] = 4;
+    mat[1][1] = 5;
+    mat[1][2] = 6;
+
+    // 使用全局数组
+    int x = gArr[1];  // 取值
+    gArr[2] = 100;    // 改值
+
+    // 把局部数组作为实参传递
+    int result = sum(arr, 5);
+
+    return result;
+}

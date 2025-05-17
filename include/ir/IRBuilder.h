@@ -103,15 +103,15 @@ public:
     return inst;
   }
   UnaryInst *createNegInst(Value *operand, const std::string &name = "") {
-    return createUnaryInst(Instruction::kNeg, Type::getIntType(), operand,
+    return createUnaryInst(Instruction::kNeg, Type::getI32Type(), operand,
                            name);
   }
   UnaryInst *createNotInst(Value *operand, const std::string &name = "") {
-    return createUnaryInst(Instruction::kNot, Type::getIntType(), operand,
+    return createUnaryInst(Instruction::kNot, Type::getI32Type(), operand,
                            name);
   }
   UnaryInst *createFtoIInst(Value *operand, const std::string &name = "") {
-    return createUnaryInst(Instruction::kFtoI, Type::getIntType(), operand,
+    return createUnaryInst(Instruction::kFtoI, Type::getI32Type(), operand,
                            name);
   }
   UnaryInst *createFNegInst(Value *operand, const std::string &name = "") {
@@ -131,57 +131,57 @@ public:
   }
   BinaryInst *createAddInst(Value *lhs, Value *rhs,
                             const std::string &name = "") {
-    return createBinaryInst(Instruction::kAdd, Type::getIntType(), lhs, rhs,
+    return createBinaryInst(Instruction::kAdd, Type::getI32Type(), lhs, rhs,
                             name);
   }
   BinaryInst *createSubInst(Value *lhs, Value *rhs,
                             const std::string &name = "") {
-    return createBinaryInst(Instruction::kSub, Type::getIntType(), lhs, rhs,
+    return createBinaryInst(Instruction::kSub, Type::getI32Type(), lhs, rhs,
                             name);
   }
   BinaryInst *createMulInst(Value *lhs, Value *rhs,
                             const std::string &name = "") {
-    return createBinaryInst(Instruction::kMul, Type::getIntType(), lhs, rhs,
+    return createBinaryInst(Instruction::kMul, Type::getI32Type(), lhs, rhs,
                             name);
   }
   BinaryInst *createDivInst(Value *lhs, Value *rhs,
                             const std::string &name = "") {
-    return createBinaryInst(Instruction::kDiv, Type::getIntType(), lhs, rhs,
+    return createBinaryInst(Instruction::kDiv, Type::getI32Type(), lhs, rhs,
                             name);
   }
   BinaryInst *createRemInst(Value *lhs, Value *rhs,
                             const std::string &name = "") {
-    return createBinaryInst(Instruction::kRem, Type::getIntType(), lhs, rhs,
+    return createBinaryInst(Instruction::kRem, Type::getI32Type(), lhs, rhs,
                             name);
   }
   BinaryInst *createICmpEQInst(Value *lhs, Value *rhs,
                                const std::string &name = "") {
-    return createBinaryInst(Instruction::kICmpEQ, Type::getIntType(), lhs, rhs,
+    return createBinaryInst(Instruction::kICmpEQ, Type::getI32Type(), lhs, rhs,
                             name);
   }
   BinaryInst *createICmpNEInst(Value *lhs, Value *rhs,
                                const std::string &name = "") {
-    return createBinaryInst(Instruction::kICmpNE, Type::getIntType(), lhs, rhs,
+    return createBinaryInst(Instruction::kICmpNE, Type::getI32Type(), lhs, rhs,
                             name);
   }
   BinaryInst *createICmpLTInst(Value *lhs, Value *rhs,
                                const std::string &name = "") {
-    return createBinaryInst(Instruction::kICmpLT, Type::getIntType(), lhs, rhs,
+    return createBinaryInst(Instruction::kICmpLT, Type::getI32Type(), lhs, rhs,
                             name);
   }
   BinaryInst *createICmpLEInst(Value *lhs, Value *rhs,
                                const std::string &name = "") {
-    return createBinaryInst(Instruction::kICmpLE, Type::getIntType(), lhs, rhs,
+    return createBinaryInst(Instruction::kICmpLE, Type::getI32Type(), lhs, rhs,
                             name);
   }
   BinaryInst *createICmpGTInst(Value *lhs, Value *rhs,
                                const std::string &name = "") {
-    return createBinaryInst(Instruction::kICmpGT, Type::getIntType(), lhs, rhs,
+    return createBinaryInst(Instruction::kICmpGT, Type::getI32Type(), lhs, rhs,
                             name);
   }
   BinaryInst *createICmpGEInst(Value *lhs, Value *rhs,
                                const std::string &name = "") {
-    return createBinaryInst(Instruction::kICmpGE, Type::getIntType(), lhs, rhs,
+    return createBinaryInst(Instruction::kICmpGE, Type::getI32Type(), lhs, rhs,
                             name);
   }
   BinaryInst *createFAddInst(Value *lhs, Value *rhs,
