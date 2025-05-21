@@ -86,7 +86,7 @@ Type *Type::getFunctionType(Type *returnType,
   return FunctionType::get(returnType, paramTypes);
 }
 
-Type *Type::getArrayType(Type *baseType, const vector<int> &dims) {
+Type *Type::getArrayType(Type *baseType, const vector<size_t> &dims) {
   return ArrayType::get(baseType, dims);
 }
 
@@ -133,6 +133,17 @@ void Type::print(ostream &os) const {
     interleave(os, static_cast<const FunctionType *>(this)->getParamTypes());
     os << ")";
     break;
+  case kArray: {
+      const ArrayType* arrayType = static_cast<const ArrayType*>(this);
+      for (auto dim : arrayType->getDimensions()) {
+          os << "[" << dim << " x ";
+      }
+      arrayType->getElementType()->print(os);
+      for (size_t i = 0; i < arrayType->getDimensions().size(); ++i) {
+          os << "]";
+      }
+      break;
+  }
   case kLabel:
   default:
     cerr << "Unexpected type!\n";
@@ -441,7 +452,7 @@ void CondBrInst::print(std::ostream &os) const {
     }
   }
 }
-
+/*
 void AllocaInst::print(std::ostream &os) const {
   const PointerType *ptrType = dynamic_cast<const PointerType *>(getType());
   if (!ptrType) {
@@ -455,7 +466,7 @@ void AllocaInst::print(std::ostream &os) const {
   }
   printVarName(os, this) << " = ";
   os << "alloca ";
-
+  /*
   if (getNumDims() > 0) {
     // 如果是数组，打印形如 [dim x [dim x ... baseType]]
     for (int i = 0; i < getNumDims(); ++i) {
@@ -477,7 +488,36 @@ void AllocaInst::print(std::ostream &os) const {
     // 普通变量，直接打印类型
     os << *baseType;
   }
+  os << *baseType;
+  //if (getNumDims() > 0)
+    
   os << " : " << *getType();
+}
+*/
+void AllocaInst::print(std::ostream &os) const {
+  const PointerType *ptrType = dynamic_cast<const PointerType *>(getType());
+  assert(ptrType && "AllocaInst must have pointer type!");
+  Type *baseType = ptrType->getBaseType();
+  assert(baseType && "PointerType base type cannot be null!");
+
+  printVarName(os, this) << " = ";
+  os << "alloca ";
+
+  // 处理多维数组的维度
+  if (auto arrayType = dynamic_cast<ArrayType*>(baseType)) {
+    auto dims = arrayType->getDimensions();
+    for (auto dim : dims) {
+      os << "[" << dim << " x ";
+    }
+    os << *arrayType->getElementType();
+    for (size_t i = 0; i < dims.size(); ++i) {
+      os << "]";
+    }
+
+  } else {
+    // 普通类型直接输出
+    os << *baseType;
+  }
 }
 
 void LoadInst::print(std::ostream &os) const {
@@ -496,89 +536,35 @@ void StoreInst::print(std::ostream &os) const {
   printOperand(os, getPointer()) << " : " << *getValue()->getType();
 }
 
-/*
-void GetElementPtrInst::print(std::ostream& os) const {
-  if (hasName()) {
-    os << '%' << getName() << " = ";
-  }
 
-  os << "getelementptr ";
-
-  // 1. 输出指针类型（基指针类型）
-  os << *getBasePointer()->getType() << ", ";
-
-  // 2. 输出基指针
-  printOperand(os, getBasePointer());
-
-  // 3. 输出索引（如果是多维数组，逐个输出）
-  os << ", ";
-  printOperand(os, getIndex());
-
-  // 4. 如果有高维信息，作为注释输出（不影响语法）
-  if (!dims_.empty()) {
-    os << "  ; dims = [";
-    for (size_t i = 0; i < dims_.size(); ++i) {
-      if (i) os << ", ";
-      os << dims_[i];
-    }
-    os << "]";
-  }
-
-  if (!curDims_.empty()) {
-    os << " ; curDims = [";
-    for (size_t i = 0; i < curDims_.size(); ++i) {
-      if (i) os << ", ";
-      os << curDims_[i];
-    }
-    os << "]";
-  }
-
-  // 5. 显式声明结果类型
-  os << " : " << *getType();
-}
-*/
 void GetElementPtrInst::print(std::ostream& os) const {
   if (hasName()) {
     os << '%' << getName() << " = ";
   }
 
   os << "getelementptr inbounds ";
-
-  // 1. 输出元素类型
-  os << *getBasePointer()->getType() << ", ";
-
-  // 2. 输出指针类型和 base 指针
+  // 获取基指针指向的类型（PointerType的基类型）
+  Type *type = getBasePointer()->getType(); // 假设 value 是 Value* 类型
+  if (auto *ptrType = dynamic_cast<PointerType*>(type)) {
+      Type *baseType = ptrType->getBaseType(); // 安全获取基类型
+      // 处理 baseType...
+      os << *baseType << ", ";  // 第一个类型参数：指针指向的类型
+  }
+  
+  // 基指针的类型（原指针类型）
   os << *getBasePointer()->getType() << " ";
   printOperand(os, getBasePointer());
 
-  // 3. 输出所有索引
+  // 输出所有索引，每个索引前添加类型i32
   for (size_t i = 0; i < getNumIndices(); ++i) {
     os << ", i32 ";
     printOperand(os, getIndex(i));
   }
 
-  // 4. 注释信息
-  if (!dims_.empty()) {
-    os << "  ; dims = [";
-    for (size_t i = 0; i < dims_.size(); ++i) {
-      if (i) os << ", ";
-      os << dims_[i];
-    }
-    os << "]";
-  }
+ 
 
-  if (!curDims_.empty()) {
-    os << " ; curDims = [";
-    for (size_t i = 0; i < curDims_.size(); ++i) {
-      if (i) os << ", ";
-      os << curDims_[i];
-    }
-    os << "]";
-  }
 
-  os << " : " << *getType();
 }
-
 
 void Function::print(std::ostream &os) const {
   auto returnType = getReturnType();
@@ -597,7 +583,7 @@ void Function::print(std::ostream &os) const {
   }
   os << "}";
 }
-/// 
+/*
 void GlobalValue::print(std::ostream &os) const {
   // 1. 名称：以 @ 开头
   os << "@" << getName() << " = ";
@@ -625,7 +611,7 @@ void GlobalValue::print(std::ostream &os) const {
               cerr << "[ERROR] Dimension is not ConstantValue!\n";
               assert(false);
           }
-          os << "[" << constDim->getInt() << " x ";
+           << constDim->getInt() << " x ";
       }
       // 打印最内层的基本类型
       os << *baseType;
@@ -645,7 +631,26 @@ void GlobalValue::print(std::ostream &os) const {
 
   os << "\n";
 }
- 
+*/
+void GlobalValue::print(std::ostream& os) const {
+  os << "@" << getName() << " = ";
+  os << (isConstant() ? "constant " : "global ");
+
+  // 直接打印基类型，无需处理维度循环
+  auto* ptrType = static_cast<PointerType*>(getType());
+  Type* baseType = ptrType->getBaseType();
+  os << *baseType;  // 例如 [4 x [2 x i32]]
+
+  // 4. 初始化值
+  if (hasInit) {
+    os << " ";
+    printOperand(os, init());  // 输出具体值，如 0、10 等
+  } else {
+    os << " zeroinitializer";  // 默认无显式初始化时填充 zeroinitializer
+  }
+  os << "\n";
+}
+
 void Module::print(std::ostream &os) const {
   for (auto &value : children)
     os << *value << '\n';
