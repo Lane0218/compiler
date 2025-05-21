@@ -506,8 +506,159 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
     // 处理数组访问:TODO
     //lVal: IDENT ('[' exp ']')*;
     cerr<<"var->getName():"<<var->getName()<<endl;
-    cerr<<"var->getType()->isArray():"<<var->getType()->isArray()<<endl;
+   
+    // 假设 var 是指向 int[4][2] 的指针
+    if (var->getType()->isPointer()) {
+        // 2. 显式转换为 PointerType
+        PointerType* ptrType = (PointerType*)var->getType();
+        // 3. 获取指针指向的类型
+        Type* pointeeType = ptrType->getBaseType(); // 假设已实现此方法
+        /*
+        if (pointeeType->isArray()) {
+            cout << "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhharraay!!!!!!!!!!!!!!!!!!!!!!!" << endl;
+            //是数组类型
+            //如果是左值，给地址；如果是右值，load值出来。
+            ArrayType* arrType = dynamic_cast<ArrayType*>(var->getType());
+            if (!arrType) {
+                throw SemanticError("Expected array type");
+            }
+
+            auto baseType=arrType->getElementType();
+            const auto& dims = arrType->getDimensions();
+
+            std::vector<Value*> indices;
+            int dimIdx = 0;
+
+            // 处理每一维的 exp，生成索引
+            for (auto expCtx : ctx->exp()) {
+                Value* index = std::any_cast<Value*>(expCtx->accept(this));
+                index = tryAutoCast(index, Type::getI32Type());
+                indices.push_back(index);
+                if (indices.size() > dims.size()) {
+                    throw SemanticError("Too many indices for array " + varName);
+                }
+                dimIdx++;
+            }
+
+            // 如果索引维度小于数组维度，说明取的是子数组（例如 a 是 int[2][3]，a[1] 是 int[3]）
+            // 所以我们每次都往 baseType 里面降维
+            Type* curType = arrType;
+            for (int i = 0; i < indices.size(); ++i) {
+                if (auto* arrayT = dynamic_cast<ArrayType*>(curType)) {
+                    curType = arrayT->getElementType(); // 每降一维
+                }
+            }
+
+            // 最终获取目标元素的地址
+            //var = builder.createGetElementPtrInst(curType, var, indices);
+            Value* addr = builder.createGetElementPtrInst(baseType, var, indices);
+            cout << addr << endl;
+            std::cout << "DEBUG [GEP]: Generated address=" << addr 
+                    << " (type=" << addr->getType() << ")\n";
+            
+            
+            if (isLeftValue){
+                cout << "return var!!!\n";
+                return var;
+            }
+            else
+            {
+                LoadInst* load = builder.createLoadInst(addr);
+                std::cout << "DEBUG [Load]: Loaded value=" << load
+                        << " (type=" << load->getType() << ")\n";
+                return static_cast<Value*>(load);
+
+            }
+        }*/
+        if (pointeeType->isArray()) {
+            std::cout << "DEBUG [ArrayType]: Detected array type: " 
+                    << pointeeType->isPointer() << "\n";
+
+            ArrayType* arrType = dynamic_cast<ArrayType*>(pointeeType); // 注意：这里应该是pointeeType
+            if (!arrType) {
+                std::cerr << "ERROR: Expected array type but got: " 
+                        << typeid(*pointeeType).name() << "\n";
+                throw SemanticError("Expected array type");
+            }
+
+            auto baseType = arrType->getElementType();
+            const auto& dims = arrType->getDimensions();
+            
+            // 调试信息2：打印数组维度信息
+            std::cout << "DEBUG [ArrayDims]: Dimensions=[";
+            for (auto dim : dims) std::cout << dim << ",";
+            std::cout << "], BaseType=" << baseType->isInt() << "\n";
+
+            std::vector<Value*> indices;
+            int dimIdx = 0;
+
+            // 处理每一维的 exp
+            for (auto expCtx : ctx->exp()) {
+                Value* index = std::any_cast<Value*>(expCtx->accept(this));
+                std::cout << "DEBUG [Index" << dimIdx << "]: Raw index value=" 
+                        << index << "\n";
+                
+                index = tryAutoCast(index, Type::getI32Type());
+                std::cout << "DEBUG [Index" << dimIdx << "]: After cast to i32=" 
+                        << index << "\n";
+                
+                indices.push_back(index);
+                if (indices.size() > dims.size()) {
+                    std::cerr << "ERROR: Too many indices (have " << indices.size() 
+                            << ", max " << dims.size() << ")\n";
+                    throw SemanticError("Too many indices for array " + varName);
+                }
+                dimIdx++;
+            }
+
+            // 调试信息3：打印实际使用的索引值
+            std::cout << "DEBUG [Indices]: Using indices=[";
+            for (auto idx : indices) std::cout << idx << ",";
+            std::cout << "]\n";
+
+
+            // 2. 计算存储位置（使用 CreateGEP）
+            // CreateGEP 计算指针偏移，得到目标地址
+            //std::string regName = name + "_" + std::to_string(index);  
+           // Value* addr = builder.createGetElementPtrInst(baseType, alloca, {indexValue}, {}, {}, regName);
+
+            // 计算地址
+            std::vector<Value*> gepIndices;
+            gepIndices.push_back(ConstantValue::get(0)); // 必须的初始0索引
+            for(size_t i = 0; i < indices.size(); i++ )
+                gepIndices.push_back(indices[i]);
+            GetElementPtrInst* addr = builder.createGetElementPtrInst(ptrType, var, gepIndices, arrType->getDimensions(), {0});
+
+            if (isLeftValue) {
+                std::cout << "DEBUG [Result]: Returning address (LValue)\n";
+                return addr;  // 注意：这里应该返回addr而不是var
+            } else {
+                LoadInst* load = builder.createLoadInst(static_cast<Value*>(addr));
+                std::cout << "DEBUG [Load]: Loaded value=" << load
+                        << " (type=" << load->getType() << ")\n";
+                return static_cast<Value*>(load);
+            }
+        }
+        else{
+            // var 是地址类型，load取值
+            if (isLeftValue) {
+                return var;
+            } else {
+                LoadInst* load = builder.createLoadInst(var);
+                return static_cast<Value*>(load);
+            }
+        }
+    }
+    else{
+        // var 是值类型，直接返回
+        if (isLeftValue) {
+            throw SemanticError("Cannot assign to non-pointer value " + varName);
+        }
+        return var;
+    }
+    /*
     if(var->getType()->isArray()){
+        cout << "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhharraay!!!!!!!!!!!!!!!!!!!!!!!" << endl;
         //是数组类型
         //如果是左值，给地址；如果是右值，load值出来。
         ArrayType* arrType = dynamic_cast<ArrayType*>(var->getType());
@@ -573,7 +724,7 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
             }
             return var;
         }
-    }
+    }*/
 }
 
 /**
