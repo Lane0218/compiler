@@ -513,63 +513,6 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
         PointerType* ptrType = (PointerType*)var->getType();
         // 3. 获取指针指向的类型
         Type* pointeeType = ptrType->getBaseType(); // 假设已实现此方法
-        /*
-        if (pointeeType->isArray()) {
-            cout << "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhharraay!!!!!!!!!!!!!!!!!!!!!!!" << endl;
-            //是数组类型
-            //如果是左值，给地址；如果是右值，load值出来。
-            ArrayType* arrType = dynamic_cast<ArrayType*>(var->getType());
-            if (!arrType) {
-                throw SemanticError("Expected array type");
-            }
-
-            auto baseType=arrType->getElementType();
-            const auto& dims = arrType->getDimensions();
-
-            std::vector<Value*> indices;
-            int dimIdx = 0;
-
-            // 处理每一维的 exp，生成索引
-            for (auto expCtx : ctx->exp()) {
-                Value* index = std::any_cast<Value*>(expCtx->accept(this));
-                index = tryAutoCast(index, Type::getI32Type());
-                indices.push_back(index);
-                if (indices.size() > dims.size()) {
-                    throw SemanticError("Too many indices for array " + varName);
-                }
-                dimIdx++;
-            }
-
-            // 如果索引维度小于数组维度，说明取的是子数组（例如 a 是 int[2][3]，a[1] 是 int[3]）
-            // 所以我们每次都往 baseType 里面降维
-            Type* curType = arrType;
-            for (int i = 0; i < indices.size(); ++i) {
-                if (auto* arrayT = dynamic_cast<ArrayType*>(curType)) {
-                    curType = arrayT->getElementType(); // 每降一维
-                }
-            }
-
-            // 最终获取目标元素的地址
-            //var = builder.createGetElementPtrInst(curType, var, indices);
-            Value* addr = builder.createGetElementPtrInst(baseType, var, indices);
-            cout << addr << endl;
-            std::cout << "DEBUG [GEP]: Generated address=" << addr 
-                    << " (type=" << addr->getType() << ")\n";
-            
-            
-            if (isLeftValue){
-                cout << "return var!!!\n";
-                return var;
-            }
-            else
-            {
-                LoadInst* load = builder.createLoadInst(addr);
-                std::cout << "DEBUG [Load]: Loaded value=" << load
-                        << " (type=" << load->getType() << ")\n";
-                return static_cast<Value*>(load);
-
-            }
-        }*/
         if (pointeeType->isArray()) {
             std::cout << "DEBUG [ArrayType]: Detected array type: " 
                     << pointeeType->isPointer() << "\n";
