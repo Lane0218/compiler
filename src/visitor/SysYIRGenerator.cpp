@@ -232,7 +232,7 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
         if (!baseType)
             throw SemanticError("Base type is null for param " + paramName);
 
-        std::vector<int> dims;
+        std::vector<size_t> dims;
         if (isArray)
         {
             dims.push_back(0); // 第一个维度省略大小，按约定用0占位

@@ -61,7 +61,7 @@ public:
   static Type *getPointerType(Type *baseType);
   static Type *getFunctionType(Type *returnType,
                                const std::vector<Type *> &paramTypes = {});
-  static Type *getArrayType(Type *baseType, const std::vector<int> &dims = {});
+  static Type *getArrayType(Type *baseType, const std::vector<size_t> &dims = {});
 
 public:
   Kind getKind() const { return kind; }
@@ -122,16 +122,16 @@ public:
 class ArrayType : public Type {
 private:
     Type* elemType;             // 元素类型，比如 int
-    std::vector<int> dims;    // 每一维的大小
+    std::vector<size_t> dims;    // 每一维的大小
 
 public:
-    ArrayType(Type* elemType, const std::vector<int>& dims)
+    ArrayType(Type* elemType, const std::vector<size_t>& dims)
         : Type(kArray), elemType(elemType), dims(dims) {}
 
     Type* getElementType() const { return elemType; }
-    const std::vector<int>& getDimensions() const { return dims; }
+    const std::vector<size_t>& getDimensions() const { return dims; }
 
-    static ArrayType* get(Type* elemType, const std::vector<int>& dims) {
+    static ArrayType* get(Type* elemType, const std::vector<size_t>& dims) {
         return new ArrayType(elemType, dims);
     }
 
@@ -932,6 +932,8 @@ public:
   void print(std::ostream &os) const override;
 }; // class StoreInst
 
+
+
 class GetElementPtrInst : public Instruction {
   friend class IRBuilder;
 
@@ -968,6 +970,7 @@ public:
     }
     return result;
   }
+
 
   const std::vector<size_t>& getDims() const { return dims_; }
   const std::vector<size_t>& getCurDims() const { return curDims_; }
