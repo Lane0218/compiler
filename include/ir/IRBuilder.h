@@ -53,7 +53,7 @@ public:
   }
 
   // 计算 GEP，给定基础指针和一个偏移量
-  Value* CreateGEP(Value* basePtr, Value* offset, Type* elemType) {
+ /* Value* CreateGEP(Value* basePtr, Value* offset, Type* elemType) {
     // 这里，basePtr 本身是 AllocaInst 或 LoadInst
     AllocaInst* base = dynamic_cast<AllocaInst*>(basePtr);
     ConstantValue* idx = dynamic_cast<ConstantValue*>(offset);
@@ -83,7 +83,7 @@ public:
     return ConstantValue::get(totalOffset);
 }
 
-
+*/
 
 public:
   CallInst *createCallInst(Function *callee,
@@ -293,10 +293,40 @@ public:
                                             const std::vector<size_t>& dims = {},
                                             const std::vector<size_t>& cur_dims = {},
                                             const std::string& name = "") {
-    auto inst = new GetElementPtrInst(type, pointer, indices, dims, cur_dims, block, name);
+    /*auto inst = new GetElementPtrInst(type, pointer, indices, dims, cur_dims, block, name);
     assert(inst);
     block->getInstructions().emplace(position, inst);
+    return inst;*/
+    // 1. Verify pointer is actually a pointer type
+    PointerType* ptrType = dynamic_cast<PointerType*>(pointer->getType());
+    assert(ptrType && "GEP pointer operand must be pointer type");
+    
+    // 2. Get the element type the pointer points to
+    Type* currentType = ptrType->getBaseType();
+    
+    // 3. Create full indices vector with leading 0 for pointer dereference
+    std::vector<Value*> fullIndices;
+    fullIndices.push_back(ConstantValue::get(0)); // First index must be 0
+    fullIndices.insert(fullIndices.end(), indices.begin(), indices.end());
+    
+    // 4. Walk through the types to verify indices are correct
+    for (Value* idx : fullIndices) {
+        if (auto* arrayTy = dynamic_cast<ArrayType*>(currentType)) {
+            currentType = arrayTy->getElementType();
+        } else {
+            assert(false && "GEP index exceeds allowable depth");
+        }
+    }
+    
+    // 5. The result is always a pointer to the final element type
+    Type* resultType = PointerType::get(currentType);
+    
+    // 6. Create the GEP instruction
+    auto* inst = new GetElementPtrInst(resultType, pointer, fullIndices, {}, {}, block, name);
+    
+    block->getInstructions().emplace(position, inst);
     return inst;
+
   }
 
 
