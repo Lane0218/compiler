@@ -623,15 +623,15 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
            // Value* addr = builder.createGetElementPtrInst(baseType, alloca, {indexValue}, {}, {}, regName);
 
             // 计算地址
-            std::vector<Value*> gepIndices;
+            /*std::vector<Value*> gepIndices;
             gepIndices.push_back(ConstantValue::get(0)); // 必须的初始0索引
             for(size_t i = 0; i < indices.size(); i++ )
-                gepIndices.push_back(indices[i]);
-            GetElementPtrInst* addr = builder.createGetElementPtrInst(ptrType, var, gepIndices, arrType->getDimensions(), {0});
+                gepIndices.push_back(indices[i]);*/
+            GetElementPtrInst* addr = builder.createGetElementPtrInst(ptrType, var, indices, arrType->getDimensions(), {0});
 
             if (isLeftValue) {
                 std::cout << "DEBUG [Result]: Returning address (LValue)\n";
-                return addr;  // 注意：这里应该返回addr而不是var
+                return static_cast<Value*>(addr);  // 注意：这里应该返回addr而不是var
             } else {
                 LoadInst* load = builder.createLoadInst(static_cast<Value*>(addr));
                 std::cout << "DEBUG [Load]: Loaded value=" << load

@@ -491,13 +491,13 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                         }
                         // 预计算维度步长
 
-                        // 构建 GEP 索引 [0, i, j, ...]
+                        /* 构建 GEP 索引 [0, i, j, ...]
                         std::vector<Value*> gepIndices;
                         gepIndices.push_back(ConstantValue::get(0)); // 必须的初始0索引
                         for (auto* idx : indices) {
                             gepIndices.push_back(idx);
-                        }
-                        GetElementPtrInst * addr = builder.createGetElementPtrInst(pointerType, alloca, gepIndices, dimensions, {0}, regName);
+                        }*/
+                        GetElementPtrInst * addr = builder.createGetElementPtrInst(pointerType, alloca, indices, dimensions, {0}, regName);
                         LoadInst* load = builder.createLoadInst(static_cast<Value*>(addr));
                         
 
@@ -540,12 +540,25 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
 }
 
 std::any SysYIRGenerator::processConstDef(
-    SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst)
+    SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst, std::vector<size_t> dimensions)
 {
     // 类型解析（与变量处理共用逻辑）
-    Type *baseType = safeResolveType(btype);
-    Type *pointerType = Type::getPointerType(baseType);
+    /*Type *baseType = safeResolveType(btype);
+    Type *pointerType = Type::getPointerType(baseType);*/
     Value *init = nullptr;
+    Type *baseType = safeResolveType(btype);
+    if (!baseType)
+    {
+        std::cerr << "ERROR: Failed to resolve type for variable " << name << std::endl;
+        throw std::runtime_error("Type resolution failed");
+    }
+    // 2. 创建指针类型（增加类型验证）
+    Type *pointerType;
+    if(dimensions.size() != 0)
+    {
+        Type * type = Type::getArrayType(baseType, dimensions);
+        pointerType = Type::getPointerType(type);
+    }
 
     // 3. 处理初始化值（更安全的类型转换）
     if (initVal)
@@ -634,6 +647,9 @@ std::any SysYIRGenerator::processConstDef(
         GlobalValue *globalConst = module->createGlobalValue(name, pointerType, {}, // 关键区别：标记为只读
             init);
         globalConst->setConstant(true); // 设置为常量
+
+
+
         mTables.insert(name, globalConst);
         return std::make_any<Value *>(static_cast<Value *>(globalConst));
     }
@@ -818,7 +834,7 @@ std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
                 
                 try
                 {    
-                    vs.push_back(any_cast<Value *>(processConstDef(btype, name, initVal, isConst)));        
+                    vs.push_back(any_cast<Value *>(processConstDef(btype, name, initVal, isConst, {})));        
                 }
                 catch (...)
                 {
@@ -947,7 +963,7 @@ std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx)
                 // 处理常量初始化
                 try
                 {
-                    Value *var = any_cast<Value *>(processConstDef(btype, name, initVal, isConst));
+                    Value *var = any_cast<Value *>(processConstDef(btype, name, initVal, isConst,{}));
                     localVars.push_back(var);
                 }
                 catch (...)
