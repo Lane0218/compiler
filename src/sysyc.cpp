@@ -1,12 +1,14 @@
-#include <cstdlib>
-#include <fstream>
-#include <iostream>
-#include <unistd.h>
-#include "antlr4-runtime.h"
 #include "SysYLexer.h"
 #include "SysYParser.h"
+#include "antlr4-runtime.h"
 #include "backend/Backend.h"
+#include "utils/Debug.h"
 #include "visitor/SysYIRGenerator.h"
+#include <cstdlib>
+#include <fstream>
+#include <getopt.h> // 添加这个头文件
+#include <iostream>
+#include <unistd.h>
 
 using namespace std;
 using namespace antlr4;
@@ -14,78 +16,236 @@ using namespace sysy;
 
 static string argStopAfter;
 static string argInputFile;
-static bool argFormat = false;
+static string argOutputFile;
+static string argLogFile;
+static bool   argFormat = false;
+static bool   argDebug = false;
+static bool   argVerbose = false;
 
-void usage(int code = EXIT_FAILURE) {
-  const char *msg = "Usage: sysyc [options] inputfile\n\n"
-                    "Supported options:\n"
-                    "  -h \tprint help message and exit\n"
-                    "  -f \tpretty-format the input file\n"
-                    "  -s {ast,ir,asm}\tstop after generating AST/IR/Assembly\n";
-  cerr << msg;
-  exit(code);
+void usage(int code = EXIT_FAILURE)
+{
+    const char *msg = "Usage: sysyc [options] inputfile\n\n"
+                      "Supported options:\n"
+                      "  -h, --help\t\tprint help message and exit\n"
+                      "  -f \t\t\tpretty-format the input file\n"
+                      "  -s {ast,ir,mir,asm}\tstop after generating AST/IR/MIR/Assembly\n"
+                      "  -o <file>\t\toutput file (default: stdout)\n"
+                      "  -d \t\t\tenable debug output\n"
+                      "  -v \t\t\tenable verbose debug output\n"
+                      "  -l <file>\t\tlog debug output to file\n"
+                      "  --emit-mir\t\temit MIR representation\n"
+                      "  --emit-ir\t\temit IR representation\n";
+    cerr << msg;
+    exit(code);
 }
 
-void parseArgs(int argc, char **argv) {
-  const char *optstr = "hfs:";
-  int opt = 0;
-  while ((opt = getopt(argc, argv, optstr)) != -1) {
-    switch (opt) {
-    case 'h':
-      usage(EXIT_SUCCESS);
-      break;
-    case 'f':
-      argFormat = true;
-      break;
-    case 's':
-      argStopAfter = optarg;
-      break;
-    default: /* '?' */
-      usage();
+void parseArgs(int argc, char **argv)
+{
+    // 定义长选项
+    static struct option long_options[]
+        = { { "help", no_argument, 0, 'h' }, { "emit-mir", no_argument, 0, 1000 }, { "emit-ir", no_argument, 0, 1001 }, { 0, 0, 0, 0 } };
+
+    const char *optstr = "hfs:o:dvl:";
+    int         opt = 0;
+    int         option_index = 0;
+
+    while ((opt = getopt_long(argc, argv, optstr, long_options, &option_index)) != -1)
+    {
+        switch (opt)
+        {
+        case 'h':
+            usage(EXIT_SUCCESS);
+            break;
+        case 'f':
+            argFormat = true;
+            break;
+        case 's':
+            argStopAfter = optarg;
+            break;
+        case 'o':
+            argOutputFile = optarg;
+            break;
+        case 'd':
+            argDebug = true;
+            break;
+        case 'v':
+            argVerbose = true;
+            break;
+        case 'l':
+            argLogFile = optarg;
+            break;
+        case 1000: // --emit-mir
+            argStopAfter = "mir";
+            break;
+        case 1001: // --emit-ir
+            argStopAfter = "ir";
+            break;
+        case '?':
+            // getopt_long 已经打印了错误信息
+            usage();
+            break;
+        default:
+            usage();
+        }
     }
-  }
-  if (optind >= argc)
-    usage();
-  argInputFile = argv[optind];
+
+    if (optind >= argc)
+    {
+        cerr << "Error: No input file specified\n";
+        usage();
+    }
+    argInputFile = argv[optind];
 }
 
-int main(int argc, char **argv) {
-  parseArgs(argc, argv);
+void setupDebug()
+{
+    // 设置调试级别
+    if (argVerbose)
+    {
+        Utils::Debug::setDebugLevel(Utils::DebugLevel::VERBOSE);
+    }
+    else if (argDebug)
+    {
+        Utils::Debug::setDebugLevel(Utils::DebugLevel::DEBUG);
+    }
+    else
+    {
+        Utils::Debug::setDebugLevel(Utils::DebugLevel::INFO);
+    }
 
-  // open the input file
-  ifstream fin(argInputFile);
-  if (not fin) {
-    cerr << "Failed to open file " << argv[1];
-    return EXIT_FAILURE;
-  }
+    // 设置日志文件
+    if (!argLogFile.empty())
+    {
+        Utils::Debug::setLogFile(argLogFile);
+    }
 
-  // parse sysy source to AST
-  ANTLRInputStream input(fin);
-  SysYLexer lexer(&input);
-  CommonTokenStream tokens(&lexer);
-  SysYParser parser(&tokens);
-  auto moduleAST = parser.module();
-  if (argStopAfter == "ast") {
-    cout << moduleAST->toStringTree(true) << '\n';
+    // 如果有输出文件，禁用控制台调试输出（避免混淆）
+    if (!argOutputFile.empty())
+    {
+        Utils::Debug::enableConsoleOutput(false);
+    }
+}
+
+void writeOutput(const string &content)
+{
+    if (argOutputFile.empty())
+    {
+        cout << content << endl;
+    }
+    else
+    {
+        ofstream fout(argOutputFile);
+        if (!fout)
+        {
+            Utils::Debug::error("Failed to open output file: " + argOutputFile);
+            exit(EXIT_FAILURE);
+        }
+        fout << content << endl;
+        Utils::Debug::info("Output written to: " + argOutputFile);
+    }
+}
+
+int main(int argc, char **argv)
+{
+    parseArgs(argc, argv);
+    setupDebug();
+
+    Utils::Debug::info("SysY Compiler started");
+    Utils::Debug::info("Input file: " + argInputFile);
+    if (!argStopAfter.empty())
+    {
+        Utils::Debug::info("Stop after: " + argStopAfter);
+    }
+
+    // open the input file
+    ifstream fin(argInputFile);
+    if (!fin)
+    {
+        Utils::Debug::error("Failed to open file: " + argInputFile);
+        return EXIT_FAILURE;
+    }
+    Utils::Debug::debug("Input file opened successfully");
+
+    try
+    {
+        // parse sysy source to AST
+        Utils::Debug::info("Starting lexical and syntax analysis...");
+        ANTLRInputStream  input(fin);
+        SysYLexer         lexer(&input);
+        CommonTokenStream tokens(&lexer);
+        SysYParser        parser(&tokens);
+        auto              moduleAST = parser.module();
+        Utils::Debug::info("AST generation completed");
+
+        if (argStopAfter == "ast")
+        {
+            Utils::Debug::info("Stopping after AST generation");
+            writeOutput(moduleAST->toStringTree(true));
+            Utils::Debug::cleanup();
+            return EXIT_SUCCESS;
+        }
+
+        // visit AST to generate IR
+        Utils::Debug::info("Starting IR generation...");
+        SysYIRGenerator generator;
+        generator.visitModule(moduleAST);
+        auto moduleIR = generator.get();
+        Utils::Debug::info("IR generation completed");
+
+        if (argStopAfter == "ir")
+        {
+            Utils::Debug::info("Stopping after IR generation");
+            ostringstream oss;
+            moduleIR->print(oss);
+            writeOutput(oss.str());
+            Utils::Debug::cleanup();
+            return EXIT_SUCCESS;
+        }
+
+        // generate MIR (Machine IR)
+        if (argStopAfter == "mir")
+        {
+            Utils::Debug::info("Starting MIR generation...");
+            // TODO: 实现MIR生成
+            // MIRBuilder builder;
+            // auto machineModule = builder.lowerModule(moduleIR);
+            // writeOutput(machineModule->toString());
+            Utils::Debug::warn("MIR generation not implemented yet");
+            writeOutput("// MIR generation not implemented yet");
+            Utils::Debug::cleanup();
+            return EXIT_SUCCESS;
+        }
+
+        // generate assembly
+        Utils::Debug::info("Starting assembly generation...");
+
+        // // 暂时使用原来的代码生成器，直到新后端实现
+        CodeGen codegen(moduleIR);
+        string  asmCode = codegen.code_gen();
+
+        Utils::Debug::info("Assembly generation completed");
+
+        if (argStopAfter == "asm" || argStopAfter.empty())
+        {
+            writeOutput(asmCode);
+            Utils::Debug::cleanup();
+            return EXIT_SUCCESS;
+        }
+    }
+    catch (const exception &e)
+    {
+        Utils::Debug::error("Compilation failed: " + string(e.what()));
+        Utils::Debug::cleanup();
+        return EXIT_FAILURE;
+    }
+    catch (...)
+    {
+        Utils::Debug::error("Unknown error occurred during compilation");
+        Utils::Debug::cleanup();
+        return EXIT_FAILURE;
+    }
+
+    Utils::Debug::info("Compilation completed successfully");
+    Utils::Debug::cleanup();
     return EXIT_SUCCESS;
-  }
-
-
-  // visit AST to generate IR
-  SysYIRGenerator generator;
-  generator.visitModule(moduleAST);
-  auto moduleIR = generator.get();
-  if (argStopAfter == "ir") {
-    moduleIR->print(cout);
-    return EXIT_SUCCESS;
-  }
-
-  // generate assembly
-  CodeGen codegen(moduleIR);
-  string asmCode = codegen.code_gen();
-  cout << asmCode << endl;
-  if (argStopAfter == "asm")
-    return EXIT_SUCCESS;
-
-  return EXIT_SUCCESS;
 }
