@@ -1,14 +1,20 @@
-# IR module - 中间表示
+# IR module - 中间表示和优化
 project(ir)
 
 set(IR_SOURCES
     IR.cpp
+    IRPass.cpp
+    IRPassManager.cpp
+    IROptimizer.cpp
 )
 
 set(IR_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/IR.h
     ${CMAKE_SOURCE_DIR}/include/ir/IRBuilder.h
     ${CMAKE_SOURCE_DIR}/include/ir/range.h
+    ${CMAKE_SOURCE_DIR}/include/ir/IRPass.h
+    ${CMAKE_SOURCE_DIR}/include/ir/IRPassManager.h
+    ${CMAKE_SOURCE_DIR}/include/ir/IROptimizer.h
 )
 
 # 创建静态库
@@ -25,11 +31,22 @@ target_link_libraries(ir
     PUBLIC utils
 )
 
+# 添加IR优化Pass子目录
+add_subdirectory(passes)
+
+# 链接IR优化Pass库
+target_link_libraries(ir PUBLIC ir_passes)
+
 # 编译选项
 target_compile_options(ir PRIVATE
     -Wall -Wextra -Wpedantic
     $<$<CONFIG:Debug>:-g -O0>
     $<$<CONFIG:Release>:-O3 -DNDEBUG>
+)
+
+# IR特定编译定义
+target_compile_definitions(ir PRIVATE
+    IR_OPTIMIZATION_ENABLED=1
 )
 
 # 设置库属性

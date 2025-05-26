@@ -1,0 +1,64 @@
+# IR Optimization Passes
+project(ir_passes)
+
+set(IR_PASSES_SOURCES
+    ConstantFolding.cpp
+    DeadCodeElimination.cpp
+    CommonSubexpressionElimination.cpp
+    LoopOptimization.cpp
+    FunctionInlining.cpp
+    MemoryOptimization.cpp
+    SimplifyInstructions.cpp
+)
+
+set(IR_PASSES_HEADERS
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/ConstantFolding.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/DeadCodeElimination.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/CommonSubexpressionElimination.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopOptimization.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/FunctionInlining.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/MemoryOptimization.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/SimplifyInstructions.h
+)
+
+# 创建静态库
+add_library(ir_passes STATIC ${IR_PASSES_SOURCES} ${IR_PASSES_HEADERS})
+
+# 设置包含目录
+target_include_directories(ir_passes 
+    PUBLIC ${CMAKE_SOURCE_DIR}/include
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+# 链接依赖库
+target_link_libraries(ir_passes 
+    PUBLIC utils
+    # 注意：不能链接ir库，因为ir库会链接ir_passes，会造成循环依赖
+    # 所以ir_passes只能使用ir的头文件，不能链接ir库
+)
+
+# 编译选项
+target_compile_options(ir_passes PRIVATE
+    -Wall -Wextra -Wpedantic
+    $<$<CONFIG:Debug>:-g -O0>
+    $<$<CONFIG:Release>:-O3 -DNDEBUG>
+)
+
+# IR Pass特定编译定义
+target_compile_definitions(ir_passes PRIVATE
+    IR_PASSES_ENABLED=1
+    IR_OPTIMIZATION_LEVEL_MAX=3
+)
+
+# 设置库属性
+set_target_properties(ir_passes PROPERTIES
+    ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib
+    POSITION_INDEPENDENT_CODE ON
+)
+
+# 为每个优化级别定义不同的Pass组合
+target_compile_definitions(ir_passes PRIVATE
+    IR_O1_PASSES="ConstantFolding,DeadCodeElimination,SimplifyInstructions"
+    IR_O2_PASSES="ConstantFolding,DeadCodeElimination,SimplifyInstructions,CommonSubexpressionElimination,MemoryOptimization"
+    IR_O3_PASSES="ConstantFolding,DeadCodeElimination,SimplifyInstructions,CommonSubexpressionElimination,MemoryOptimization,FunctionInlining,LoopOptimization"
+)
