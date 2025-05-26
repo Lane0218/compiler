@@ -3,6 +3,7 @@
 #include "antlr4-runtime.h"
 #include "backend/Backend.h"
 #include "codegen/MIR.h"
+#include "ir/IROptimizer.h" // 新增
 #include "utils/Debug.h"
 #include "visitor/SysYIRGenerator.h"
 #include <cstdlib>
@@ -22,6 +23,8 @@ static string argLogFile;
 static bool   argFormat = false;
 static bool   argDebug = false;
 static bool   argVerbose = false;
+static bool   argEnableOptimization = true; // 新增：默认启用优化
+static bool   argDisableOptimization = false; // 新增：禁用优化选项
 
 void usage(int code = EXIT_FAILURE)
 {
@@ -29,13 +32,16 @@ void usage(int code = EXIT_FAILURE)
                       "Supported options:\n"
                       "  -h, --help\t\tprint help message and exit\n"
                       "  -f \t\t\tpretty-format the input file\n"
-                      "  -s {ast,ir,mir,asm}\tstop after generating AST/IR/MIR/Assembly\n"
+                      "  -s {ast,ir,opt-ir,mir,asm}\tstop after generating AST/IR/Optimized-IR/MIR/Assembly\n"
                       "  -o <file>\t\toutput file (default: stdout)\n"
                       "  -d \t\t\tenable debug output\n"
                       "  -v \t\t\tenable verbose debug output\n"
                       "  -l <file>\t\tlog debug output to file\n"
                       "  --emit-mir\t\temit MIR representation\n"
-                      "  --emit-ir\t\temit IR representation\n";
+                      "  --emit-ir\t\temit IR representation\n"
+                      "  --emit-opt-ir\t\temit optimized IR representation\n"
+                      "  --disable-opt\t\tdisable IR optimization\n"
+                      "  --enable-opt\t\tenable IR optimization (default)\n";
     cerr << msg;
     exit(code);
 }
@@ -43,8 +49,9 @@ void usage(int code = EXIT_FAILURE)
 void parseArgs(int argc, char **argv)
 {
     // 定义长选项
-    static struct option long_options[]
-        = { { "help", no_argument, 0, 'h' }, { "emit-mir", no_argument, 0, 1000 }, { "emit-ir", no_argument, 0, 1001 }, { 0, 0, 0, 0 } };
+    static struct option long_options[] = { { "help", no_argument, 0, 'h' }, { "emit-mir", no_argument, 0, 1000 },
+        { "emit-ir", no_argument, 0, 1001 }, { "emit-opt-ir", no_argument, 0, 1002 }, { "disable-opt", no_argument, 0, 1003 },
+        { "enable-opt", no_argument, 0, 1004 }, { 0, 0, 0, 0 } };
 
     const char *optstr = "hfs:o:dvl:";
     int         opt = 0;
@@ -80,6 +87,17 @@ void parseArgs(int argc, char **argv)
             break;
         case 1001: // --emit-ir
             argStopAfter = "ir";
+            break;
+        case 1002: // --emit-opt-ir
+            argStopAfter = "opt-ir";
+            break;
+        case 1003: // --disable-opt
+            argDisableOptimization = true;
+            argEnableOptimization = false;
+            break;
+        case 1004: // --enable-opt
+            argEnableOptimization = true;
+            argDisableOptimization = false;
             break;
         case '?':
             // getopt_long 已经打印了错误信息
@@ -201,6 +219,7 @@ int main(int argc, char **argv)
     {
         Utils::Debug::info("Stop after: " + argStopAfter);
     }
+    Utils::Debug::info("IR optimization: " + string(argEnableOptimization ? "enabled" : "disabled"));
 
     // open the input file
     ifstream fin(argInputFile);
@@ -247,11 +266,42 @@ int main(int argc, char **argv)
             return EXIT_SUCCESS;
         }
 
+        // IR optimization (新增)
+        if (argEnableOptimization)
+        {
+            Utils::Debug::info("Starting IR optimization...");
+            // 实现以后再启用
+            // IR::IROptimizer optimizer;
+            // bool            optimized = optimizer.optimize(moduleIR);
+            // if (optimized)
+            // {
+            //     Utils::Debug::info("IR optimization completed - transformations applied");
+            // }
+            // else
+            // {
+            //     Utils::Debug::info("IR optimization completed - no transformations needed");
+            // }
+        }
+        else
+        {
+            Utils::Debug::info("IR optimization skipped (disabled)");
+        }
+
+        // emit optimized IR (新增)
+        if (argStopAfter == "opt-ir")
+        {
+            Utils::Debug::info("Stopping after IR optimization");
+            ostringstream oss;
+            moduleIR->print(oss);
+            writeOutput(oss.str());
+            Utils::Debug::cleanup();
+            return EXIT_SUCCESS;
+        }
+
         // generate MIR (Machine IR)
         if (argStopAfter == "mir")
         {
             Utils::Debug::info("Starting MIR generation...");
-            // testMIRBasicStructure();
             // TODO: 实现MIR生成
             // MIRBuilder builder;
             // auto machineModule = builder.lowerModule(moduleIR);
@@ -265,7 +315,7 @@ int main(int argc, char **argv)
         // generate assembly
         Utils::Debug::info("Starting assembly generation...");
 
-        // // 暂时使用原来的代码生成器，直到新后端实现
+        // 暂时使用原来的代码生成器，直到新后端实现
         CodeGen codegen(moduleIR);
         string  asmCode = codegen.code_gen();
 
