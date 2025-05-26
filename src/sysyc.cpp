@@ -2,11 +2,12 @@
 #include "SysYParser.h"
 #include "antlr4-runtime.h"
 #include "backend/Backend.h"
+#include "codegen/MIR.h"
 #include "utils/Debug.h"
 #include "visitor/SysYIRGenerator.h"
 #include <cstdlib>
 #include <fstream>
-#include <getopt.h> // 添加这个头文件
+#include <getopt.h>
 #include <iostream>
 #include <unistd.h>
 
@@ -145,6 +146,50 @@ void writeOutput(const string &content)
     }
 }
 
+// 测试MIR数据结构
+void testMIRBasicStructure()
+{
+    Utils::Debug::setDebugLevel(Utils::DebugLevel::DEBUG);
+
+    // 创建模块
+    auto module = std::make_unique<MIR::MachineModule>("test_module");
+
+    // 创建函数
+    auto func = std::make_unique<MIR::MachineFunction>("main");
+    func->setReturnType(MIR::VRegType::Integer);
+
+    // 创建基本块
+    auto entryBlock = std::make_unique<MIR::MachineBasicBlock>("entry");
+
+    // 创建虚拟寄存器
+    int vreg1 = func->createVirtualRegister(MIR::VRegType::Integer);
+    int vreg2 = func->createVirtualRegister(MIR::VRegType::Integer);
+
+    // 创建指令：vreg1 = 3
+    auto moveInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::MOVE);
+    moveInstr->addOperand(MIR::MachineOperand::createVReg(vreg1, MIR::VRegType::Integer));
+    moveInstr->addOperand(MIR::MachineOperand::createImmediate(3));
+    moveInstr->setComment("load constant 3");
+
+    // 创建返回指令：return vreg1
+    auto retInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::RETURN);
+    retInstr->addOperand(MIR::MachineOperand::createVReg(vreg1, MIR::VRegType::Integer));
+
+    // 添加指令到基本块
+    entryBlock->addInstruction(std::move(moveInstr));
+    entryBlock->addInstruction(std::move(retInstr));
+
+    // 添加基本块到函数
+    func->addBasicBlock(std::move(entryBlock));
+
+    // 添加函数到模块
+    module->addFunction(std::move(func));
+
+    // 输出MIR
+    std::cout << "Generated MIR:\n";
+    std::cout << module->toString() << std::endl;
+}
+
 int main(int argc, char **argv)
 {
     parseArgs(argc, argv);
@@ -206,6 +251,7 @@ int main(int argc, char **argv)
         if (argStopAfter == "mir")
         {
             Utils::Debug::info("Starting MIR generation...");
+            // testMIRBasicStructure();
             // TODO: 实现MIR生成
             // MIRBuilder builder;
             // auto machineModule = builder.lowerModule(moduleIR);
