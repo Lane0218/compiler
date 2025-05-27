@@ -431,7 +431,8 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
 
                 //gv->setConstant(isConst);
                 mTables.insert(name, globalarray);
-                globalarray->setConstant(true);
+                //globalarray->setConstant(true);
+                globalarray->setConstant(isConst);
                 return globalarray;
             }
             else{ //没有显式初始化
@@ -543,8 +544,7 @@ std::any SysYIRGenerator::processConstDef(
     SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst, std::vector<size_t> dimensions)
 {
     // 类型解析（与变量处理共用逻辑）
-    /*Type *baseType = safeResolveType(btype);
-    Type *pointerType = Type::getPointerType(baseType);*/
+
     Value *init = nullptr;
     Type *baseType = safeResolveType(btype);
     if (!baseType)
@@ -667,7 +667,6 @@ std::any SysYIRGenerator::processConstDef(
         return std::make_any<Value *>(static_cast<Value *>(constStorage));
     }
 }
-
 
 std::any SysYIRGenerator::processArrayInit(
     SysYParser::InitValContext* ctx,
