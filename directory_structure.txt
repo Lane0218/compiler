@@ -1,0 +1,365 @@
+/home/jing/compiler/sysy-dev
+├── CMakeLists.txt
+├── MYREADME.md
+├── README.md
+├── antlr
+├── build
+│   ├── CMakeCache.txt
+│   ├── CMakeFiles
+│   │   ├── 3.22.1
+│   │   │   ├── CMakeCCompiler.cmake
+│   │   │   ├── CMakeCXXCompiler.cmake
+│   │   │   ├── CMakeDetermineCompilerABI_C.bin
+│   │   │   ├── CMakeDetermineCompilerABI_CXX.bin
+│   │   │   ├── CMakeSystem.cmake
+│   │   │   ├── CompilerIdC
+│   │   │   │   ├── CMakeCCompilerId.c
+│   │   │   │   ├── a.out
+│   │   │   │   └── tmp
+│   │   │   └── CompilerIdCXX
+│   │   │       ├── CMakeCXXCompilerId.cpp
+│   │   │       ├── a.out
+│   │   │       └── tmp
+│   │   ├── CMakeDirectoryInformation.cmake
+│   │   ├── CMakeOutput.log
+│   │   ├── CMakeRuleHashes.txt
+│   │   ├── CMakeTmp
+│   │   ├── Makefile.cmake
+│   │   ├── Makefile2
+│   │   ├── TargetDirectories.txt
+│   │   ├── cmake.check_cache
+│   │   └── progress.marks
+│   ├── Makefile
+│   ├── bin
+│   │   └── sysyc
+│   ├── cmake_install.cmake
+│   ├── compile_commands.json
+│   ├── lib
+│   │   ├── libantlr4_sysy.a
+│   │   ├── libbackend.a
+│   │   ├── libir.a
+│   │   └── libvisitor.a
+│   └── src
+│       ├── CMakeFiles
+│       │   ├── CMakeDirectoryInformation.cmake
+│       │   ├── progress.marks
+│       │   └── sysyc.dir
+│       │       ├── DependInfo.cmake
+│       │       ├── build.make
+│       │       ├── cmake_clean.cmake
+│       │       ├── compiler_depend.internal
+│       │       ├── compiler_depend.make
+│       │       ├── compiler_depend.ts
+│       │       ├── depend.make
+│       │       ├── flags.make
+│       │       ├── link.txt
+│       │       ├── progress.make
+│       │       ├── sysyc.cpp.o
+│       │       └── sysyc.cpp.o.d
+│       ├── Makefile
+│       ├── antlr4
+│       │   ├── CMakeFiles
+│       │   │   ├── CMakeDirectoryInformation.cmake
+│       │   │   ├── antlr4_sysy.dir
+│       │   │   │   ├── DependInfo.cmake
+│       │   │   │   ├── SysYBaseVisitor.cpp.o
+│       │   │   │   ├── SysYBaseVisitor.cpp.o.d
+│       │   │   │   ├── SysYLexer.cpp.o
+│       │   │   │   ├── SysYLexer.cpp.o.d
+│       │   │   │   ├── SysYParser.cpp.o
+│       │   │   │   ├── SysYParser.cpp.o.d
+│       │   │   │   ├── build.make
+│       │   │   │   ├── cmake_clean.cmake
+│       │   │   │   ├── cmake_clean_target.cmake
+│       │   │   │   ├── compiler_depend.internal
+│       │   │   │   ├── compiler_depend.make
+│       │   │   │   ├── compiler_depend.ts
+│       │   │   │   ├── depend.make
+│       │   │   │   ├── flags.make
+│       │   │   │   ├── link.txt
+│       │   │   │   └── progress.make
+│       │   │   ├── antlr4_sysy_gen.dir
+│       │   │   │   ├── DependInfo.cmake
+│       │   │   │   ├── build.make
+│       │   │   │   ├── cmake_clean.cmake
+│       │   │   │   ├── compiler_depend.make
+│       │   │   │   ├── compiler_depend.ts
+│       │   │   │   └── progress.make
+│       │   │   └── progress.marks
+│       │   ├── Makefile
+│       │   ├── SysY.interp
+│       │   ├── SysY.tokens
+│       │   ├── SysYBaseListener.cpp
+│       │   ├── SysYBaseListener.h
+│       │   ├── SysYBaseVisitor.cpp
+│       │   ├── SysYBaseVisitor.h
+│       │   ├── SysYLexer.cpp
+│       │   ├── SysYLexer.h
+│       │   ├── SysYLexer.interp
+│       │   ├── SysYLexer.tokens
+│       │   ├── SysYListener.cpp
+│       │   ├── SysYListener.h
+│       │   ├── SysYParser.cpp
+│       │   ├── SysYParser.h
+│       │   ├── SysYVisitor.cpp
+│       │   ├── SysYVisitor.h
+│       │   └── cmake_install.cmake
+│       ├── backend
+│       │   ├── CMakeFiles
+│       │   │   ├── CMakeDirectoryInformation.cmake
+│       │   │   ├── backend.dir
+│       │   │   │   ├── Backend.cpp.o
+│       │   │   │   ├── Backend.cpp.o.d
+│       │   │   │   ├── DependInfo.cmake
+│       │   │   │   ├── build.make
+│       │   │   │   ├── cmake_clean.cmake
+│       │   │   │   ├── cmake_clean_target.cmake
+│       │   │   │   ├── compiler_depend.internal
+│       │   │   │   ├── compiler_depend.make
+│       │   │   │   ├── compiler_depend.ts
+│       │   │   │   ├── depend.make
+│       │   │   │   ├── flags.make
+│       │   │   │   ├── link.txt
+│       │   │   │   └── progress.make
+│       │   │   └── progress.marks
+│       │   ├── Makefile
+│       │   └── cmake_install.cmake
+│       ├── cmake_install.cmake
+│       ├── ir
+│       │   ├── CMakeFiles
+│       │   │   ├── CMakeDirectoryInformation.cmake
+│       │   │   ├── ir.dir
+│       │   │   │   ├── DependInfo.cmake
+│       │   │   │   ├── IR.cpp.o
+│       │   │   │   ├── IR.cpp.o.d
+│       │   │   │   ├── build.make
+│       │   │   │   ├── cmake_clean.cmake
+│       │   │   │   ├── cmake_clean_target.cmake
+│       │   │   │   ├── compiler_depend.internal
+│       │   │   │   ├── compiler_depend.make
+│       │   │   │   ├── compiler_depend.ts
+│       │   │   │   ├── depend.make
+│       │   │   │   ├── flags.make
+│       │   │   │   ├── link.txt
+│       │   │   │   └── progress.make
+│       │   │   └── progress.marks
+│       │   ├── Makefile
+│       │   └── cmake_install.cmake
+│       └── visitor
+│           ├── CMakeFiles
+│           │   ├── CMakeDirectoryInformation.cmake
+│           │   ├── progress.marks
+│           │   └── visitor.dir
+│           │       ├── DependInfo.cmake
+│           │       ├── SysYDecl.cpp.o
+│           │       ├── SysYDecl.cpp.o.d
+│           │       ├── SysYExp.cpp.o
+│           │       ├── SysYExp.cpp.o.d
+│           │       ├── SysYIRGenerator.cpp.o
+│           │       ├── SysYIRGenerator.cpp.o.d
+│           │       ├── SysYStmt.cpp.o
+│           │       ├── SysYStmt.cpp.o.d
+│           │       ├── build.make
+│           │       ├── cmake_clean.cmake
+│           │       ├── cmake_clean_target.cmake
+│           │       ├── compiler_depend.internal
+│           │       ├── compiler_depend.make
+│           │       ├── compiler_depend.ts
+│           │       ├── depend.make
+│           │       ├── flags.make
+│           │       ├── link.txt
+│           │       └── progress.make
+│           ├── Makefile
+│           └── cmake_install.cmake
+├── classtest
+│   ├── README.md
+│   ├── mytest
+│   │   ├── arr.sy
+│   │   └── global.sy
+│   ├── test
+│   │   ├── 01_add.sy
+│   │   ├── 10_test.sy
+│   │   ├── 11_add2.sy
+│   │   ├── 20_test_licm_sr.sy
+│   │   ├── 21_test_cse.sy
+│   │   ├── 22_test_dce.sy
+│   │   ├── 23_test_vn.sy
+│   │   ├── 24_test_cp_cf.sy
+│   │   ├── 30_test_reg_alloc.sy
+│   │   ├── format-ref.sy
+│   │   ├── format-test.sy
+│   │   └── funcrparams.sy
+│   └── testdata
+│       ├── 21_if_test2.sy
+│       ├── 26_while_test1.sy
+│       ├── 35_op_priority1.sy
+│       ├── 40_unary_op.sy
+│       ├── 44_stmt_expr.sy
+│       ├── 50_short_circuit.sy
+│       ├── 52_scope.sy
+│       ├── 96_matrix_add.sy
+│       ├── README.md
+│       ├── dead-code-elimination-1.sy
+│       └── stencil0.sy
+├── doc
+│   ├── Debug模块开发者使用指南.md
+│   ├── SSA和PHI指令.md
+│   ├── antlr
+│   │   └── The Definitive ANTLR 4 Reference.pdf
+│   ├── arm
+│   │   ├── ARM_calling_convention.pdf
+│   │   ├── DDI0403E_e_armv7m_arm.pdf
+│   │   ├── DDI0406C_d_armv7ar_arm.pdf
+│   │   ├── DEN0013D_cortex_a_series_PG.pdf
+│   │   ├── GNU_Assembler_Directives.pdf
+│   │   ├── ISA_AArch32_xml_A_profile-2023-03.pdf
+│   │   ├── Raspberry.pdf
+│   │   └── cheatsheetv1.3-1920x1080.png
+│   ├── competition
+│   │   ├── 2025全国大学生计算机系统能力大赛-编译系统挑战赛--并行优化-技术方案.pdf
+│   │   ├── 2025全国大学生计算机系统能力大赛-编译系统挑战赛-代码体积优化-技术方案.pdf
+│   │   ├── 2025全国大学生计算机系统能力大赛-编译系统挑战赛-代码自动混精-技术方案.pdf
+│   │   ├── 2025年全国大学生计算机系统能力大赛-编译系统设计赛道技术方案.pdf
+│   │   ├── 2025年全国大学生计算机系统能力大赛-编译系统设计赛道章程.pdf
+│   │   ├── README.md
+│   │   └── 关于编译优化合理性及相关违规行为认定的说明.pdf
+│   ├── riscv
+│   │   ├── RISC-V-Reader-Chinese-v1.pdf
+│   │   └── riscv-spec-20191213.pdf
+│   ├── slides
+│   │   ├── exp01-antlr.pdf
+│   │   ├── exp02-ir.pdf
+│   │   ├── lab03-code generation.pdf
+│   │   ├── lab04-scalar optimization.pdf
+│   │   └── lab05-register allocation.pdf
+│   ├── sysy
+│   │   ├── n1124.pdf
+│   │   ├── sysy-2022-runtime.pdf
+│   │   └── sysy-2022-spec.pdf
+│   └── 总体流程划分.md
+├── include
+│   ├── analysis
+│   │   ├── AnalysisPass.h
+│   │   ├── ControlFlowGraph.h
+│   │   ├── DataFlowAnalysis.h
+│   │   ├── InterferenceGraph.h
+│   │   └── LivenessAnalysis.h
+│   ├── backend
+│   │   ├── Backend.h
+│   │   ├── CodeGenerator.h
+│   │   ├── InstructionSelector.h
+│   │   ├── PassManager.h
+│   │   ├── RegisterAllocator.h
+│   │   └── TargetMachine.h
+│   ├── codegen
+│   │   ├── MIR.h
+│   │   ├── MIRBuilder.h
+│   │   ├── MIROptimizer.h
+│   │   ├── MIRPass.h
+│   │   └── MIRUtils.h
+│   ├── ir
+│   │   ├── IR.h
+│   │   ├── IRBuilder.h
+│   │   ├── IROptimizer.h
+│   │   ├── IRPass.h
+│   │   ├── IRPassManager.h
+│   │   ├── passes
+│   │   │   ├── CommonSubexpressionElimination.h
+│   │   │   ├── ConstantFolding.h
+│   │   │   ├── DeadCodeElimination.h
+│   │   │   ├── FunctionInlining.h
+│   │   │   ├── LoopOptimization.h
+│   │   │   ├── MemoryOptimization.h
+│   │   │   └── SimplifyInstructions.h
+│   │   └── range.h
+│   ├── target
+│   │   ├── TargetInfo.h
+│   │   ├── TargetRegistry.h
+│   │   └── arm
+│   │       ├── ARMAsmPrinter.h
+│   │       ├── ARMCallingConv.h
+│   │       ├── ARMCodeGen.h
+│   │       ├── ARMInstrSelect.h
+│   │       ├── ARMInstructionSet.h
+│   │       ├── ARMRegisterInfo.h
+│   │       └── ARMTargetMachine.h
+│   ├── utils
+│   │   ├── BitVector.h
+│   │   ├── Debug.h
+│   │   ├── Error.h
+│   │   ├── Graph.h
+│   │   └── StringUtils.h
+│   └── visitor
+│       ├── SymbolTable.h
+│       ├── SysYFormatter.h
+│       └── SysYIRGenerator.h
+├── ljc_test.sh
+├── run_tests.sh
+├── src
+│   ├── CMakeLists.txt
+│   ├── analysis
+│   │   ├── AnalysisPass.cpp
+│   │   ├── CMakeLists.txt
+│   │   ├── ControlFlowGraph.cpp
+│   │   ├── DataFlowAnalysis.cpp
+│   │   ├── InterferenceGraph.cpp
+│   │   └── LivenessAnalysis.cpp
+│   ├── antlr4
+│   │   ├── CMakeLists.txt
+│   │   └── SysY.g4
+│   ├── backend
+│   │   ├── Backend.cpp
+│   │   ├── CMakeLists.txt
+│   │   ├── CodeGenerator.cpp
+│   │   ├── InstructionSelector.cpp
+│   │   ├── PassManager.cpp
+│   │   ├── RegisterAllocator.cpp
+│   │   └── TargetMachine.cpp
+│   ├── codegen
+│   │   ├── CMakeLists.txt
+│   │   ├── MIR.cpp
+│   │   ├── MIRBuilder.cpp
+│   │   ├── MIROptimizer.cpp
+│   │   ├── MIRPass.cpp
+│   │   └── MIRUtils.cpp
+│   ├── ir
+│   │   ├── CMakeLists.txt
+│   │   ├── IR.cpp
+│   │   ├── IROptimizer.cpp
+│   │   ├── IRPass.cpp
+│   │   ├── IRPassManager.cpp
+│   │   └── passes
+│   │       ├── CMakeLists.txt
+│   │       ├── CommonSubexpressionElimination.cpp
+│   │       ├── ConstantFolding.cpp
+│   │       ├── DeadCodeElimination.cpp
+│   │       ├── FunctionInlining.cpp
+│   │       ├── LoopOptimization.cpp
+│   │       ├── MemoryOptimization.cpp
+│   │       └── SimplifyInstructions.cpp
+│   ├── sysyc.cpp
+│   ├── target
+│   │   ├── CMakeLists.txt
+│   │   ├── TargetInfo.cpp
+│   │   ├── TargetRegistry.cpp
+│   │   └── arm
+│   │       ├── ARMAsmPrinter.cpp
+│   │       ├── ARMCallingConv.cpp
+│   │       ├── ARMCodeGen.cpp
+│   │       ├── ARMInstrSelect.cpp
+│   │       ├── ARMInstructionSet.cpp
+│   │       ├── ARMRegisterInfo.cpp
+│   │       ├── ARMTargetMachine.cpp
+│   │       └── CMakeLists.txt
+│   ├── utils
+│   │   ├── BitVector.cpp
+│   │   ├── CMakeLists.txt
+│   │   ├── Debug.cpp
+│   │   ├── Graph.cpp
+│   │   └── StringUtils.cpp
+│   └── visitor
+│       ├── CMakeLists.txt
+│       ├── SysYDecl.cpp
+│       ├── SysYExp.cpp
+│       ├── SysYIRGenerator.cpp
+│       └── SysYStmt.cpp

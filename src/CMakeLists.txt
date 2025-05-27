@@ -7,21 +7,38 @@ aux_source_directory(. SRC_FILES)
 add_subdirectory(antlr4)
 
 # 添加其他库
-add_subdirectory(backend)
+add_subdirectory(utils)
 add_subdirectory(ir)
+add_subdirectory(codegen)
+add_subdirectory(analysis)
+add_subdirectory(target)
+add_subdirectory(backend)
 add_subdirectory(visitor)
 
 # 添加主程序
 add_executable(sysyc ${SRC_FILES})
-target_include_directories(sysyc PUBLIC 
-    ${CMAKE_SOURCE_DIR}/include
-    ${CMAKE_BINARY_DIR}/src
-)
+
+# 设置包含目录
+include_directories(${CMAKE_SOURCE_DIR}/include)
+
 target_link_libraries(sysyc PUBLIC 
     antlr4_sysy
-    backend
-    ir
-    visitor
     antlr4-runtime
+    backend          # 后端主控制
+    target           # 目标架构支持
+    analysis         # 分析Pass
+    codegen          # MIR层
+    utils            # 工具库
+    ir               # IR层
+    visitor          # 访问者
 )
-add_dependencies(sysyc antlr4_sysy backend ir visitor)
+add_dependencies(sysyc 
+    antlr4_sysy    
+    backend          # 后端主控制
+    target           # 目标架构支持
+    analysis         # 分析Pass
+    codegen          # MIR层
+    utils            # 工具库
+    ir               # IR层
+    visitor          # 访问者
+)
