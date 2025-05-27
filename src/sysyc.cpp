@@ -3,7 +3,8 @@
 #include "antlr4-runtime.h"
 #include "backend/Backend.h"
 #include "codegen/MIR.h"
-#include "ir/IROptimizer.h" // 新增
+#include "codegen/MIRUtils.h"
+#include "ir/IROptimizer.h"
 #include "utils/Debug.h"
 #include "visitor/SysYIRGenerator.h"
 #include <cstdlib>
@@ -208,10 +209,91 @@ void testMIRBasicStructure()
     std::cout << module->toString() << std::endl;
 }
 
+// 测试MIR工具函数
+void testMIRUtils()
+{
+    Utils::Debug::setDebugLevel(Utils::DebugLevel::DEBUG);
+
+    Utils::Debug::info("Starting MIRUtils test...");
+
+    // 测试类型转换
+    auto intType = sysy::Type::getI32Type();
+    auto floatType = sysy::Type::getFloatType();
+    auto ptrType = sysy::Type::getPointerType(intType);
+
+    MIR::VRegType vregType = MIR::TypeConverter::convertIRTypeToVRegType(intType);
+    Utils::Debug::info("Converted IR int type to MIR vreg type: " + MIR::TypeConverter::getTypeName(vregType));
+
+    vregType = MIR::TypeConverter::convertIRTypeToVRegType(floatType);
+    Utils::Debug::info("Converted IR float type to MIR vreg type: " + MIR::TypeConverter::getTypeName(vregType));
+
+    vregType = MIR::TypeConverter::convertIRTypeToVRegType(ptrType);
+    Utils::Debug::info("Converted IR pointer type to MIR vreg type: " + MIR::TypeConverter::getTypeName(vregType));
+
+    // 测试操作数创建
+    auto vreg1 = MIR::OperandFactory::createVirtualReg(1, MIR::VRegType::Integer);
+    auto vreg2 = MIR::OperandFactory::createVirtualReg(2, MIR::VRegType::Integer);
+    auto imm = MIR::OperandFactory::createImmediate(42);
+
+    Utils::Debug::info("Created operands:");
+    Utils::Debug::info("Operand 1: " + vreg1.toString());
+    Utils::Debug::info("Operand 2: " + vreg2.toString());
+    Utils::Debug::info("Operand 3: " + imm.toString());
+
+    // 测试指令创建
+    auto addInstr = MIR::InstructionFactory::createAdd(vreg1, vreg2, imm);
+    addInstr->setComment("Test ADD instruction");
+
+    Utils::Debug::info("Created instruction: " + addInstr->toString());
+
+    // 测试类型转换
+    Utils::Debug::info("Type sizes:");
+    Utils::Debug::info("  Integer: " + std::to_string(MIR::TypeConverter::getTypeSize(MIR::VRegType::Integer)) + " bytes");
+    Utils::Debug::info("  Float: " + std::to_string(MIR::TypeConverter::getTypeSize(MIR::VRegType::Float)) + " bytes");
+    Utils::Debug::info("  Pointer: " + std::to_string(MIR::TypeConverter::getTypeSize(MIR::VRegType::Pointer)) + " bytes");
+
+    // 测试验证器
+    std::vector<std::string> errors;
+    bool                     valid = MIR::MIRValidator::validateInstruction(addInstr.get(), errors);
+    Utils::Debug::info("Instruction validation: " + std::string(valid ? "PASS" : "FAIL"));
+    for (const auto &error : errors)
+    {
+        Utils::Debug::warn("Validation error: " + error);
+    }
+
+    // 创建一个简单的MIR模块
+    auto module = std::make_unique<MIR::MachineModule>("test_module");
+    auto func = std::make_unique<MIR::MachineFunction>("main");
+    auto block = std::make_unique<MIR::MachineBasicBlock>("entry");
+
+    // 添加指令到基本块
+    auto moveInstr = MIR::InstructionFactory::createMove(vreg1, imm);
+    auto retInstr = MIR::InstructionFactory::createReturn(vreg1);
+
+    block->addInstruction(std::move(moveInstr));
+    block->addInstruction(std::move(retInstr));
+
+    // 添加基本块到函数
+    func->addBasicBlock(std::move(block));
+
+    // 添加函数到模块
+    module->addFunction(std::move(func));
+
+    // 打印MIR模块
+    Utils::Debug::info("Generated MIR Module:\n" + module->toString());
+
+    Utils::Debug::info("MIRUtils test completed");
+}
+
 int main(int argc, char **argv)
 {
     parseArgs(argc, argv);
     setupDebug();
+
+    Utils::Debug::info("Running MIRUtils test...");
+    testMIRUtils();
+    Utils::Debug::cleanup();
+    return EXIT_SUCCESS;
 
     Utils::Debug::info("SysY Compiler started");
     Utils::Debug::info("Input file: " + argInputFile);
@@ -302,6 +384,7 @@ int main(int argc, char **argv)
         if (argStopAfter == "mir")
         {
             Utils::Debug::info("Starting MIR generation...");
+            // testMIRUtils();
             // TODO: 实现MIR生成
             // MIRBuilder builder;
             // auto machineModule = builder.lowerModule(moduleIR);
