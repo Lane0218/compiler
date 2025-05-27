@@ -9,6 +9,7 @@ set(IR_PASSES_SOURCES
     FunctionInlining.cpp
     MemoryOptimization.cpp
     SimplifyInstructions.cpp
+    mem2reg.cpp
 )
 
 set(IR_PASSES_HEADERS
@@ -19,6 +20,7 @@ set(IR_PASSES_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/passes/FunctionInlining.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/MemoryOptimization.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/SimplifyInstructions.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/mem2reg.h
 )
 
 # 创建静态库
