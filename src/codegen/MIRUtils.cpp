@@ -1,22 +1,26 @@
 #include "codegen/MIRUtils.h"
 #include "utils/Debug.h"
 #include <algorithm>
-#include <iomanip>
 #include <cassert>
+#include <iomanip>
 
-namespace MIR {
+namespace MIR
+{
 
 // ============================================================================
 // TypeConverter 实现
 // ============================================================================
 
-VRegType TypeConverter::convertIRTypeToVRegType(sysy::Type* irType) {
-    if (!irType) {
+VRegType TypeConverter::convertIRTypeToVRegType(sysy::Type *irType)
+{
+    if (!irType)
+    {
         DEBUG_WARN("TypeConverter: null IR type, defaulting to Integer");
         return VRegType::Integer;
     }
-    
-    switch (irType->getKind()) {
+
+    switch (irType->getKind())
+    {
     case sysy::Type::kI1:
     case sysy::Type::kI32:
         return VRegType::Integer;
@@ -34,8 +38,10 @@ VRegType TypeConverter::convertIRTypeToVRegType(sysy::Type* irType) {
     }
 }
 
-size_t TypeConverter::getTypeSize(VRegType type) {
-    switch (type) {
+size_t TypeConverter::getTypeSize(VRegType type)
+{
+    switch (type)
+    {
     case VRegType::Integer:
         return Constants::INT_SIZE;
     case VRegType::Float:
@@ -48,13 +54,16 @@ size_t TypeConverter::getTypeSize(VRegType type) {
     }
 }
 
-size_t TypeConverter::getTypeSize(sysy::Type* irType) {
+size_t TypeConverter::getTypeSize(sysy::Type *irType)
+{
     VRegType vregType = convertIRTypeToVRegType(irType);
     return getTypeSize(vregType);
 }
 
-size_t TypeConverter::getTypeAlignment(VRegType type) {
-    switch (type) {
+size_t TypeConverter::getTypeAlignment(VRegType type)
+{
+    switch (type)
+    {
     case VRegType::Integer:
         return Constants::INT_ALIGNMENT;
     case VRegType::Float:
@@ -67,31 +76,37 @@ size_t TypeConverter::getTypeAlignment(VRegType type) {
     }
 }
 
-size_t TypeConverter::getTypeAlignment(sysy::Type* irType) {
+size_t TypeConverter::getTypeAlignment(sysy::Type *irType)
+{
     VRegType vregType = convertIRTypeToVRegType(irType);
     return getTypeAlignment(vregType);
 }
 
-bool TypeConverter::areTypesCompatible(VRegType type1, VRegType type2) {
+bool TypeConverter::areTypesCompatible(VRegType type1, VRegType type2)
+{
     return type1 == type2;
 }
 
-bool TypeConverter::canImplicitlyCast(VRegType from, VRegType to) {
+bool TypeConverter::canImplicitlyCast(VRegType from, VRegType to)
+{
     // 允许的隐式转换
-    if (from == to) return true;
-    
+    if (from == to)
+        return true;
+
     // 整数和指针之间可以转换
-    if ((from == VRegType::Integer && to == VRegType::Pointer) ||
-        (from == VRegType::Pointer && to == VRegType::Integer)) {
+    if ((from == VRegType::Integer && to == VRegType::Pointer) || (from == VRegType::Pointer && to == VRegType::Integer))
+    {
         return true;
     }
-    
+
     // 其他转换需要显式转换
     return false;
 }
 
-std::string TypeConverter::getTypeName(VRegType type) {
-    switch (type) {
+std::string TypeConverter::getTypeName(VRegType type)
+{
+    switch (type)
+    {
     case VRegType::Integer:
         return "i32";
     case VRegType::Float:
@@ -103,10 +118,13 @@ std::string TypeConverter::getTypeName(VRegType type) {
     }
 }
 
-std::string TypeConverter::getIRTypeName(sysy::Type* irType) {
-    if (!irType) return "null";
-    
-    switch (irType->getKind()) {
+std::string TypeConverter::getIRTypeName(sysy::Type *irType)
+{
+    if (!irType)
+        return "null";
+
+    switch (irType->getKind())
+    {
     case sysy::Type::kI1:
         return "i1";
     case sysy::Type::kI32:
@@ -134,112 +152,136 @@ std::string TypeConverter::getIRTypeName(sysy::Type* irType) {
 
 int OperandFactory::nextTempRegId = 10000; // 从10000开始，避免与正常虚拟寄存器冲突
 
-MachineOperand OperandFactory::createVirtualReg(int regId, VRegType type) {
-    DEBUG_VERBOSE("OperandFactory: creating virtual register v" + std::to_string(regId) + 
-                  " (" + TypeConverter::getTypeName(type) + ")");
+MachineOperand OperandFactory::createVirtualReg(int regId, VRegType type)
+{
+    DEBUG_VERBOSE("OperandFactory: creating virtual register v" + std::to_string(regId) + " (" + TypeConverter::getTypeName(type) + ")");
     return MachineOperand::createVReg(regId, type);
 }
 
-MachineOperand OperandFactory::createTempVirtualReg(VRegType type) {
+MachineOperand OperandFactory::createTempVirtualReg(VRegType type)
+{
     int tempId = nextTempRegId++;
-    DEBUG_VERBOSE("OperandFactory: creating temporary virtual register v" + std::to_string(tempId) + 
-                  " (" + TypeConverter::getTypeName(type) + ")");
+    DEBUG_VERBOSE("OperandFactory: creating temporary virtual register v" + std::to_string(tempId) + " (" + TypeConverter::getTypeName(type) + ")");
     return MachineOperand::createVReg(tempId, type);
 }
 
-MachineOperand OperandFactory::createPhysicalReg(int regId, VRegType type) {
-    DEBUG_VERBOSE("OperandFactory: creating physical register r" + std::to_string(regId) + 
-                  " (" + TypeConverter::getTypeName(type) + ")");
+MachineOperand OperandFactory::createPhysicalReg(int regId, VRegType type)
+{
+    DEBUG_VERBOSE("OperandFactory: creating physical register r" + std::to_string(regId) + " (" + TypeConverter::getTypeName(type) + ")");
     return MachineOperand::createPhysReg(regId, type);
 }
 
-MachineOperand OperandFactory::createImmediate(int32_t value) {
+MachineOperand OperandFactory::createImmediate(int32_t value)
+{
     DEBUG_VERBOSE("OperandFactory: creating immediate #" + std::to_string(value));
     return MachineOperand::createImmediate(static_cast<int64_t>(value));
 }
 
-MachineOperand OperandFactory::createImmediate(int64_t value) {
+MachineOperand OperandFactory::createImmediate(int64_t value)
+{
     DEBUG_VERBOSE("OperandFactory: creating immediate #" + std::to_string(value));
     return MachineOperand::createImmediate(value);
 }
 
-MachineOperand OperandFactory::createFloatImmediate(float value) {
+MachineOperand OperandFactory::createFloatImmediate(float value)
+{
     DEBUG_VERBOSE("OperandFactory: creating float immediate #" + std::to_string(value));
     // 将float转换为int64_t存储（需要特殊处理）
-    union { float f; int32_t i; } converter;
+    union
+    {
+        float   f;
+        int32_t i;
+    } converter;
     converter.f = value;
     return MachineOperand::createImmediate(static_cast<int64_t>(converter.i));
 }
 
-MachineOperand OperandFactory::createDoubleImmediate(double value) {
+MachineOperand OperandFactory::createDoubleImmediate(double value)
+{
     DEBUG_VERBOSE("OperandFactory: creating double immediate #" + std::to_string(value));
     // 将double转换为int64_t存储（需要特殊处理）
-    union { double d; int64_t i; } converter;
+    union
+    {
+        double  d;
+        int64_t i;
+    } converter;
     converter.d = value;
     return MachineOperand::createImmediate(converter.i);
 }
 
-MachineOperand OperandFactory::createMemoryOperand(int baseReg, int offset) {
-    DEBUG_VERBOSE("OperandFactory: creating memory operand [r" + std::to_string(baseReg) + 
-                  " + " + std::to_string(offset) + "]");
+MachineOperand OperandFactory::createMemoryOperand(int baseReg, int offset)
+{
+    DEBUG_VERBOSE("OperandFactory: creating memory operand [r" + std::to_string(baseReg) + " + " + std::to_string(offset) + "]");
     return MachineOperand::createMemory(offset);
 }
 
-MachineOperand OperandFactory::createStackSlot(int offset) {
+MachineOperand OperandFactory::createStackSlot(int offset)
+{
     DEBUG_VERBOSE("OperandFactory: creating stack slot [sp + " + std::to_string(offset) + "]");
     return MachineOperand::createMemory(offset);
 }
 
-MachineOperand OperandFactory::createGlobalAddress(const std::string& name) {
+MachineOperand OperandFactory::createGlobalAddress(const std::string &name)
+{
     DEBUG_VERBOSE("OperandFactory: creating global address @" + name);
     return MachineOperand::createSymbol(name);
 }
 
-MachineOperand OperandFactory::createBlockLabel(MachineBasicBlock* block) {
+MachineOperand OperandFactory::createBlockLabel(MachineBasicBlock *block)
+{
     std::string blockName = block ? block->getName() : "null";
     DEBUG_VERBOSE("OperandFactory: creating block label " + blockName);
     return MachineOperand::createLabel(block);
 }
 
-MachineOperand OperandFactory::createFunctionLabel(const std::string& funcName) {
+MachineOperand OperandFactory::createFunctionLabel(const std::string &funcName)
+{
     DEBUG_VERBOSE("OperandFactory: creating function label @" + funcName);
     return MachineOperand::createSymbol(funcName);
 }
 
-MachineOperand OperandFactory::createFromIRValue(sysy::Value* irValue, 
-                                                 const std::unordered_map<sysy::Value*, int>& valueToVReg) {
-    if (!irValue) {
+MachineOperand OperandFactory::createFromIRValue(sysy::Value *irValue, const std::unordered_map<sysy::Value *, int> &valueToVReg)
+{
+    if (!irValue)
+    {
         DEBUG_WARN("OperandFactory: null IR value, creating immediate 0");
         return createImmediate(0);
     }
-    
+
     // 检查是否是常量
-    if (auto* constant = sysy::dyncast<sysy::ConstantValue>(irValue)) {
-        if (constant->isI32() || constant->isInt()) {
+    if (auto *constant = sysy::dyncast<sysy::ConstantValue>(irValue))
+    {
+        if (constant->isI32() || constant->isInt())
+        {
             return createImmediate(constant->getInt());
-        } else if (constant->isFloat()) {
+        }
+        else if (constant->isFloat())
+        {
             return createFloatImmediate(constant->getFloat());
         }
     }
-    
+
     // 查找是否已经有对应的虚拟寄存器
     auto it = valueToVReg.find(irValue);
-    if (it != valueToVReg.end()) {
+    if (it != valueToVReg.end())
+    {
         VRegType type = TypeConverter::convertIRTypeToVRegType(irValue->getType());
         return createVirtualReg(it->second, type);
     }
-    
+
     // 处理基本块标签
-    if (auto* block = sysy::dyncast<sysy::BasicBlock>(irValue)) {
+    if (auto *block = sysy::dyncast<sysy::BasicBlock>(irValue))
+    {
         // 这里需要转换为MachineBasicBlock，暂时返回符号
         return createGlobalAddress(block->getName());
     }
-    
+
     // 处理函数
-    if (auto* func = sysy::dyncast<sysy::Function>(irValue)) {
+    if (auto *func = sysy::dyncast<sysy::Function>(irValue))
+    {
         return createFunctionLabel(func->getName());
     }
-    
+
     DEBUG_WARN("OperandFactory: IR value not found in mapping, creating immediate 0");
     return createImmediate(0);
 }
@@ -248,9 +290,8 @@ MachineOperand OperandFactory::createFromIRValue(sysy::Value* irValue,
 // InstructionFactory 实现
 // ============================================================================
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createAdd(const MachineOperand& dst, 
-                                                                 const MachineOperand& src1, 
-                                                                 const MachineOperand& src2) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createAdd(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
+{
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::ADD);
     instr->addOperand(dst);
     instr->addOperand(src1);
@@ -259,9 +300,8 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createAdd(const MachineO
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createSub(const MachineOperand& dst, 
-                                                                 const MachineOperand& src1, 
-                                                                 const MachineOperand& src2) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createSub(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
+{
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::SUB);
     instr->addOperand(dst);
     instr->addOperand(src1);
@@ -270,9 +310,8 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createSub(const MachineO
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createMul(const MachineOperand& dst, 
-                                                                 const MachineOperand& src1, 
-                                                                 const MachineOperand& src2) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createMul(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
+{
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::MUL);
     instr->addOperand(dst);
     instr->addOperand(src1);
@@ -281,9 +320,8 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createMul(const MachineO
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createDiv(const MachineOperand& dst, 
-                                                                 const MachineOperand& src1, 
-                                                                 const MachineOperand& src2) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createDiv(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
+{
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::DIV);
     instr->addOperand(dst);
     instr->addOperand(src1);
@@ -292,9 +330,8 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createDiv(const MachineO
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createAnd(const MachineOperand& dst, 
-                                                                 const MachineOperand& src1, 
-                                                                 const MachineOperand& src2) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createAnd(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
+{
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::AND);
     instr->addOperand(dst);
     instr->addOperand(src1);
@@ -303,9 +340,8 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createAnd(const MachineO
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createOr(const MachineOperand& dst, 
-                                                                const MachineOperand& src1, 
-                                                                const MachineOperand& src2) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createOr(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
+{
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::OR);
     instr->addOperand(dst);
     instr->addOperand(src1);
@@ -314,9 +350,8 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createOr(const MachineOp
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createXor(const MachineOperand& dst, 
-                                                                 const MachineOperand& src1, 
-                                                                 const MachineOperand& src2) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createXor(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
+{
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::XOR);
     instr->addOperand(dst);
     instr->addOperand(src1);
@@ -325,8 +360,8 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createXor(const MachineO
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createMove(const MachineOperand& dst, 
-                                                                  const MachineOperand& src) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createMove(const MachineOperand &dst, const MachineOperand &src)
+{
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
     instr->addOperand(dst);
     instr->addOperand(src);
@@ -334,8 +369,8 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createMove(const Machine
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createLoad(const MachineOperand& dst, 
-                                                                  const MachineOperand& addr) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createLoad(const MachineOperand &dst, const MachineOperand &addr)
+{
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::LOAD);
     instr->addOperand(dst);
     instr->addOperand(addr);
@@ -343,8 +378,8 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createLoad(const Machine
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createStore(const MachineOperand& src, 
-                                                                   const MachineOperand& addr) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createStore(const MachineOperand &src, const MachineOperand &addr)
+{
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::STORE);
     instr->addOperand(src);
     instr->addOperand(addr);
@@ -352,8 +387,8 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createStore(const Machin
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createCompare(const MachineOperand& src1, 
-                                                                     const MachineOperand& src2) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createCompare(const MachineOperand &src1, const MachineOperand &src2)
+{
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::CMP);
     instr->addOperand(src1);
     instr->addOperand(src2);
@@ -361,52 +396,60 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createCompare(const Mach
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createJump(MachineBasicBlock* target) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createJump(MachineBasicBlock *target)
+{
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::JUMP);
     instr->addOperand(OperandFactory::createBlockLabel(target));
-    DEBUG_VERBOSE("InstructionFactory: created JUMP instruction to " + 
-                  (target ? target->getName() : "null"));
+    DEBUG_VERBOSE("InstructionFactory: created JUMP instruction to " + (target ? target->getName() : "null"));
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createBranch(MachineBasicBlock* target, 
-                                                                    MachineOpcode condition) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createBranch(MachineBasicBlock *target)
+{
+    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::BRANCH);
+    instr->addOperand(MachineOperand::createBasicBlock(target));
+    return instr;
+}
+
+std::unique_ptr<MachineInstruction> InstructionFactory::createBranch(MachineBasicBlock *target, MachineOpcode condition)
+{
     auto instr = std::make_unique<MachineInstruction>(condition);
     instr->addOperand(OperandFactory::createBlockLabel(target));
-    DEBUG_VERBOSE("InstructionFactory: created conditional branch instruction to " + 
-                  (target ? target->getName() : "null"));
+    DEBUG_VERBOSE("InstructionFactory: created conditional branch instruction to " + (target ? target->getName() : "null"));
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createCall(const std::string& funcName, 
-                                                                  const std::vector<MachineOperand>& args) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createCall(const std::string &funcName, const std::vector<MachineOperand> &args)
+{
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::CALL);
     instr->addOperand(OperandFactory::createFunctionLabel(funcName));
-    
-    for (const auto& arg : args) {
+
+    for (const auto &arg : args)
+    {
         instr->addOperand(arg);
     }
-    
-    DEBUG_VERBOSE("InstructionFactory: created CALL instruction to " + funcName + 
-                  " with " + std::to_string(args.size()) + " arguments");
+
+    DEBUG_VERBOSE("InstructionFactory: created CALL instruction to " + funcName + " with " + std::to_string(args.size()) + " arguments");
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createReturn(const MachineOperand& value) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createReturn(const MachineOperand &value)
+{
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::RETURN);
     instr->addOperand(value);
     DEBUG_VERBOSE("InstructionFactory: created RETURN instruction with value");
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createReturn() {
+std::unique_ptr<MachineInstruction> InstructionFactory::createReturn()
+{
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::RETURN);
     DEBUG_VERBOSE("InstructionFactory: created RETURN instruction (void)");
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createIntToFloat(const MachineOperand& dst, 
-                                                                        const MachineOperand& src) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createIntToFloat(const MachineOperand &dst, const MachineOperand &src)
+{
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::ITOF);
     instr->addOperand(dst);
     instr->addOperand(src);
@@ -414,8 +457,8 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createIntToFloat(const M
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createFloatToInt(const MachineOperand& dst, 
-                                                                        const MachineOperand& src) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createFloatToInt(const MachineOperand &dst, const MachineOperand &src)
+{
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::FTOI);
     instr->addOperand(dst);
     instr->addOperand(src);
@@ -423,11 +466,12 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createFloatToInt(const M
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createWithComment(MachineOpcode opcode, 
-                                                                         const std::vector<MachineOperand>& operands,
-                                                                         const std::string& comment) {
+std::unique_ptr<MachineInstruction> InstructionFactory::createWithComment(
+    MachineOpcode opcode, const std::vector<MachineOperand> &operands, const std::string &comment)
+{
     auto instr = std::make_unique<MachineInstruction>(opcode);
-    for (const auto& operand : operands) {
+    for (const auto &operand : operands)
+    {
         instr->addOperand(operand);
     }
     instr->setComment(comment);
@@ -435,12 +479,26 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createWithComment(Machin
     return instr;
 }
 
+// 确保使用正确的方法名
+std::unique_ptr<MachineInstruction> InstructionFactory::createConditionalBranch(
+    const MachineOperand &condition, MachineBasicBlock *trueBlock, MachineBasicBlock *falseBlock)
+{
+
+    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::BRANCH_COND);
+    instr->addOperand(condition);
+    instr->addOperand(MachineOperand::createBasicBlock(trueBlock));
+    instr->addOperand(MachineOperand::createBasicBlock(falseBlock));
+    return instr;
+}
+
 // ============================================================================
 // InstructionMapper 实现
 // ============================================================================
 
-MachineOpcode InstructionMapper::mapIRInstructionToMIROpcode(sysy::Value::Kind irKind) {
-    switch (irKind) {
+MachineOpcode InstructionMapper::mapIRInstructionToMIROpcode(sysy::Value::Kind irKind)
+{
+    switch (irKind)
+    {
     // 算术运算
     case sysy::Value::kAdd:
         return MachineOpcode::ADD;
@@ -452,7 +510,7 @@ MachineOpcode InstructionMapper::mapIRInstructionToMIROpcode(sysy::Value::Kind i
         return MachineOpcode::DIV;
     case sysy::Value::kRem:
         return MachineOpcode::MOD;
-    
+
     // 浮点算术运算
     case sysy::Value::kFAdd:
         return MachineOpcode::FADD;
@@ -464,7 +522,7 @@ MachineOpcode InstructionMapper::mapIRInstructionToMIROpcode(sysy::Value::Kind i
         return MachineOpcode::FDIV;
     case sysy::Value::kFRem:
         return MachineOpcode::FDIV; // 暂时映射到FDIV
-    
+
     // 比较运算
     case sysy::Value::kICmpEQ:
     case sysy::Value::kICmpNE:
@@ -480,20 +538,20 @@ MachineOpcode InstructionMapper::mapIRInstructionToMIROpcode(sysy::Value::Kind i
     case sysy::Value::kFCmpLE:
     case sysy::Value::kFCmpGE:
         return MachineOpcode::FCMP;
-    
+
     // 一元运算
     case sysy::Value::kNeg:
     case sysy::Value::kFNeg:
         return MachineOpcode::SUB; // 可以用SUB 0, x实现
     case sysy::Value::kNot:
         return MachineOpcode::XOR; // 可以用XOR -1, x实现
-    
+
     // 类型转换
     case sysy::Value::kFtoI:
         return MachineOpcode::FTOI;
     case sysy::Value::kIToF:
         return MachineOpcode::ITOF;
-    
+
     // 内存操作
     case sysy::Value::kLoad:
         return MachineOpcode::LOAD;
@@ -501,7 +559,7 @@ MachineOpcode InstructionMapper::mapIRInstructionToMIROpcode(sysy::Value::Kind i
         return MachineOpcode::STORE;
     case sysy::Value::kAlloca:
         return MachineOpcode::ALLOCA;
-    
+
     // 控制流
     case sysy::Value::kCall:
         return MachineOpcode::CALL;
@@ -511,164 +569,195 @@ MachineOpcode InstructionMapper::mapIRInstructionToMIROpcode(sysy::Value::Kind i
         return MachineOpcode::JUMP;
     case sysy::Value::kCondBr:
         return MachineOpcode::BRANCH;
-    
+
     default:
         DEBUG_WARN("InstructionMapper: unknown IR instruction kind");
         return MachineOpcode::MOVE;
     }
 }
 
-bool InstructionMapper::isBinaryOperation(sysy::Value::Kind irKind) {
-    return (irKind >= sysy::Value::kAdd && irKind <= sysy::Value::kICmpGE) ||
-           (irKind >= sysy::Value::kFAdd && irKind <= sysy::Value::kFCmpGE);
+bool InstructionMapper::isBinaryOperation(sysy::Value::Kind irKind)
+{
+    return (irKind >= sysy::Value::kAdd && irKind <= sysy::Value::kICmpGE) || (irKind >= sysy::Value::kFAdd && irKind <= sysy::Value::kFCmpGE);
 }
 
-bool InstructionMapper::isUnaryOperation(sysy::Value::Kind irKind) {
-    return irKind == sysy::Value::kNeg || irKind == sysy::Value::kNot || 
-           irKind == sysy::Value::kFNeg || irKind == sysy::Value::kFtoI || 
-           irKind == sysy::Value::kIToF;
+bool InstructionMapper::isUnaryOperation(sysy::Value::Kind irKind)
+{
+    return irKind == sysy::Value::kNeg || irKind == sysy::Value::kNot || irKind == sysy::Value::kFNeg || irKind == sysy::Value::kFtoI
+        || irKind == sysy::Value::kIToF;
 }
 
-bool InstructionMapper::isCompareOperation(sysy::Value::Kind irKind) {
-    return (irKind >= sysy::Value::kICmpEQ && irKind <= sysy::Value::kICmpGE) ||
-           (irKind >= sysy::Value::kFCmpEQ && irKind <= sysy::Value::kFCmpGE);
+bool InstructionMapper::isCompareOperation(sysy::Value::Kind irKind)
+{
+    return (irKind >= sysy::Value::kICmpEQ && irKind <= sysy::Value::kICmpGE) || (irKind >= sysy::Value::kFCmpEQ && irKind <= sysy::Value::kFCmpGE);
 }
 
-bool InstructionMapper::isTerminatorOperation(sysy::Value::Kind irKind) {
-    return irKind == sysy::Value::kReturn || irKind == sysy::Value::kBr || 
-           irKind == sysy::Value::kCondBr;
+bool InstructionMapper::isTerminatorOperation(sysy::Value::Kind irKind)
+{
+    return irKind == sysy::Value::kReturn || irKind == sysy::Value::kBr || irKind == sysy::Value::kCondBr;
 }
 
 // ============================================================================
 // DebugPrinter 实现
 // ============================================================================
 
-void DebugPrinter::printModule(const MachineModule* module, bool verbose) {
-    if (!module) {
+void DebugPrinter::printModule(const MachineModule *module, bool verbose)
+{
+    if (!module)
+    {
         DEBUG_INFO("DebugPrinter: null module");
         return;
     }
-    
+
     DEBUG_INFO("=== MIR Module: " + module->getName() + " ===");
-    
-    if (verbose) {
+
+    if (verbose)
+    {
         printModuleStatistics(module);
     }
-    
+
     // 打印全局变量
-    const auto& globals = module->getGlobalVariables();
-    if (!globals.empty()) {
+    const auto &globals = module->getGlobalVariables();
+    if (!globals.empty())
+    {
         DEBUG_INFO("Global Variables (" + std::to_string(globals.size()) + "):");
-        for (const auto& global : globals) {
+        for (const auto &global : globals)
+        {
             DEBUG_INFO("  " + global->toString());
         }
     }
-    
+
     // 打印函数
-    const auto& functions = module->getFunctions();
+    const auto &functions = module->getFunctions();
     DEBUG_INFO("Functions (" + std::to_string(functions.size()) + "):");
-    for (const auto& func : functions) {
+    for (const auto &func : functions)
+    {
         printFunction(func.get(), verbose);
     }
 }
 
-void DebugPrinter::printFunction(const MachineFunction* function, bool verbose) {
-    if (!function) {
+void DebugPrinter::printFunction(const MachineFunction *function, bool verbose)
+{
+    if (!function)
+    {
         DEBUG_INFO("DebugPrinter: null function");
         return;
     }
-    
+
     DEBUG_INFO("--- Function: " + function->getName() + " ---");
-    
-    if (verbose) {
+
+    if (verbose)
+    {
         printFunctionStatistics(function);
         printVirtualRegisterUsage(function);
     }
-    
+
     // 打印基本块
-    const auto& blocks = function->getBasicBlocks();
-    for (const auto& block : blocks) {
+    const auto &blocks = function->getBasicBlocks();
+    for (const auto &block : blocks)
+    {
         printBasicBlock(block.get(), verbose);
     }
 }
 
-void DebugPrinter::printBasicBlock(const MachineBasicBlock* block, bool verbose) {
-    if (!block) {
+void DebugPrinter::printBasicBlock(const MachineBasicBlock *block, bool verbose)
+{
+    if (!block)
+    {
         DEBUG_INFO("DebugPrinter: null basic block");
         return;
     }
-    
+
     DEBUG_INFO("  Block: " + block->getName());
-    
-    if (verbose) {
+
+    if (verbose)
+    {
         // 打印前驱和后继
-        const auto& preds = block->getPredecessors();
-        const auto& succs = block->getSuccessors();
-        
-        if (!preds.empty()) {
+        const auto &preds = block->getPredecessors();
+        const auto &succs = block->getSuccessors();
+
+        if (!preds.empty())
+        {
             std::string predNames;
-            for (size_t i = 0; i < preds.size(); ++i) {
-                if (i > 0) predNames += ", ";
+            for (size_t i = 0; i < preds.size(); ++i)
+            {
+                if (i > 0)
+                    predNames += ", ";
                 predNames += preds[i]->getName();
             }
             DEBUG_INFO("    Predecessors: " + predNames);
         }
-        
-        if (!succs.empty()) {
+
+        if (!succs.empty())
+        {
             std::string succNames;
-            for (size_t i = 0; i < succs.size(); ++i) {
-                if (i > 0) succNames += ", ";
+            for (size_t i = 0; i < succs.size(); ++i)
+            {
+                if (i > 0)
+                    succNames += ", ";
                 succNames += succs[i]->getName();
             }
             DEBUG_INFO("    Successors: " + succNames);
         }
     }
-    
+
     // 打印指令
-    const auto& instructions = block->getInstructions();
-    for (const auto& instr : instructions) {
+    const auto &instructions = block->getInstructions();
+    for (const auto &instr : instructions)
+    {
         printInstruction(instr.get(), verbose);
     }
 }
 
-void DebugPrinter::printInstruction(const MachineInstruction* instruction, bool verbose) {
-    if (!instruction) {
+void DebugPrinter::printInstruction(const MachineInstruction *instruction, bool verbose)
+{
+    if (!instruction)
+    {
         DEBUG_INFO("DebugPrinter: null instruction");
         return;
     }
-    
+
     std::string instrStr = "    " + formatInstruction(instruction, 2);
     DEBUG_INFO(instrStr);
-    
-    if (verbose) {
+
+    if (verbose)
+    {
         // 打印指令属性
-        if (instruction->getTerminator()) {
+        if (instruction->getTerminator())
+        {
             DEBUG_VERBOSE("      [Terminator]");
         }
-        if (instruction->getSideEffect()) {
+        if (instruction->getSideEffect())
+        {
             DEBUG_VERBOSE("      [Side Effect]");
         }
-        if (instruction->getCommutative()) {
+        if (instruction->getCommutative())
+        {
             DEBUG_VERBOSE("      [Commutative]");
         }
     }
 }
 
-void DebugPrinter::printOperand(const MachineOperand& operand, bool verbose) {
+void DebugPrinter::printOperand(const MachineOperand &operand, bool verbose)
+{
     std::string operandStr = formatOperand(operand);
     DEBUG_INFO("Operand: " + operandStr);
-    
-    if (verbose) {
+
+    if (verbose)
+    {
         DEBUG_VERBOSE("  Type: " + operandTypeToString(operand.getType()));
-        if (operand.isRegister()) {
+        if (operand.isRegister())
+        {
             DEBUG_VERBOSE("  RegType: " + vregTypeToString(operand.getRegType()));
         }
     }
 }
 
-void DebugPrinter::printModuleStatistics(const MachineModule* module) {
-    if (!module) return;
-    
+void DebugPrinter::printModuleStatistics(const MachineModule *module)
+{
+    if (!module)
+        return;
+
     DEBUG_INFO("Module Statistics:");
     DEBUG_INFO("  Functions: " + std::to_string(module->getFunctionCount()));
     DEBUG_INFO("  Global Variables: " + std::to_string(module->getGlobalVariableCount()));
@@ -677,9 +766,11 @@ void DebugPrinter::printModuleStatistics(const MachineModule* module) {
     DEBUG_INFO("  Total Virtual Registers: " + std::to_string(module->getTotalVirtualRegisterCount()));
 }
 
-void DebugPrinter::printFunctionStatistics(const MachineFunction* function) {
-    if (!function) return;
-    
+void DebugPrinter::printFunctionStatistics(const MachineFunction *function)
+{
+    if (!function)
+        return;
+
     DEBUG_INFO("Function Statistics:");
     DEBUG_INFO("  Basic Blocks: " + std::to_string(function->getBasicBlockCount()));
     DEBUG_INFO("  Instructions: " + std::to_string(function->getInstructionCount()));
@@ -687,119 +778,147 @@ void DebugPrinter::printFunctionStatistics(const MachineFunction* function) {
     DEBUG_INFO("  Stack Frame Size: " + std::to_string(function->getStackFrameSize()) + " bytes");
 }
 
-void DebugPrinter::printVirtualRegisterUsage(const MachineFunction* function) {
-    if (!function) return;
-    
-    const auto& vregs = function->getVirtualRegisters();
-    if (vregs.empty()) {
+void DebugPrinter::printVirtualRegisterUsage(const MachineFunction *function)
+{
+    if (!function)
+        return;
+
+    const auto &vregs = function->getVirtualRegisters();
+    if (vregs.empty())
+    {
         DEBUG_INFO("No virtual registers used");
         return;
     }
-    
+
     DEBUG_INFO("Virtual Register Usage:");
-    
+
     // 按类型分组统计
     std::unordered_map<VRegType, int> typeCount;
-    for (const auto& pair : vregs) {
+    for (const auto &pair : vregs)
+    {
         typeCount[pair.second]++;
     }
-    
-    for (const auto& pair : typeCount) {
+
+    for (const auto &pair : typeCount)
+    {
         DEBUG_INFO("  " + vregTypeToString(pair.first) + ": " + std::to_string(pair.second));
     }
 }
 
-void DebugPrinter::printControlFlowGraph(const MachineFunction* function) {
-    if (!function) return;
-    
+void DebugPrinter::printControlFlowGraph(const MachineFunction *function)
+{
+    if (!function)
+        return;
+
     DEBUG_INFO("Control Flow Graph for " + function->getName() + ":");
-    
-    const auto& blocks = function->getBasicBlocks();
-    for (const auto& block : blocks) {
-        const auto& succs = block->getSuccessors();
-        if (!succs.empty()) {
+
+    const auto &blocks = function->getBasicBlocks();
+    for (const auto &block : blocks)
+    {
+        const auto &succs = block->getSuccessors();
+        if (!succs.empty())
+        {
             std::string succNames;
-            for (size_t i = 0; i < succs.size(); ++i) {
-                if (i > 0) succNames += ", ";
+            for (size_t i = 0; i < succs.size(); ++i)
+            {
+                if (i > 0)
+                    succNames += ", ";
                 succNames += succs[i]->getName();
             }
             DEBUG_INFO("  " + block->getName() + " -> " + succNames);
-        } else {
+        }
+        else
+        {
             DEBUG_INFO("  " + block->getName() + " -> [exit]");
         }
     }
 }
 
-std::string DebugPrinter::generateDotGraph(const MachineFunction* function) {
-    if (!function) return "";
-    
+std::string DebugPrinter::generateDotGraph(const MachineFunction *function)
+{
+    if (!function)
+        return "";
+
     std::ostringstream oss;
     oss << "digraph \"" << function->getName() << "\" {\n";
     oss << "  rankdir=TB;\n";
     oss << "  node [shape=box];\n\n";
-    
-    const auto& blocks = function->getBasicBlocks();
-    
+
+    const auto &blocks = function->getBasicBlocks();
+
     // 添加节点
-    for (const auto& block : blocks) {
+    for (const auto &block : blocks)
+    {
         oss << "  \"" << block->getName() << "\" [label=\"" << block->getName();
         oss << "\\n" << block->getInstructionCount() << " instructions\"];\n";
     }
-    
+
     oss << "\n";
-    
+
     // 添加边
-    for (const auto& block : blocks) {
-        const auto& succs = block->getSuccessors();
-        for (const auto& succ : succs) {
+    for (const auto &block : blocks)
+    {
+        const auto &succs = block->getSuccessors();
+        for (const auto &succ : succs)
+        {
             oss << "  \"" << block->getName() << "\" -> \"" << succ->getName() << "\";\n";
         }
     }
-    
+
     oss << "}\n";
     return oss.str();
 }
 
-std::string DebugPrinter::formatInstruction(const MachineInstruction* instruction, int indentLevel) {
-    if (!instruction) return "null";
-    
-    std::string indent(indentLevel, ' ');
+std::string DebugPrinter::formatInstruction(const MachineInstruction *instruction, int indentLevel)
+{
+    if (!instruction)
+        return "null";
+
+    std::string        indent(indentLevel, ' ');
     std::ostringstream oss;
-    
+
     oss << indent << instruction->getOpcodeName();
-    
-    const auto& operands = instruction->getOperands();
-    for (size_t i = 0; i < operands.size(); ++i) {
-        if (i == 0) oss << " ";
-        else oss << ", ";
+
+    const auto &operands = instruction->getOperands();
+    for (size_t i = 0; i < operands.size(); ++i)
+    {
+        if (i == 0)
+            oss << " ";
+        else
+            oss << ", ";
         oss << formatOperand(operands[i]);
     }
-    
-    const std::string& comment = instruction->getComment();
-    if (!comment.empty()) {
+
+    const std::string &comment = instruction->getComment();
+    if (!comment.empty())
+    {
         oss << " ; " << comment;
     }
-    
+
     return oss.str();
 }
 
-std::string DebugPrinter::formatOperand(const MachineOperand& operand) {
+std::string DebugPrinter::formatOperand(const MachineOperand &operand)
+{
     return operand.toString();
 }
 
-std::string DebugPrinter::formatBasicBlock(const MachineBasicBlock* block, int indentLevel) {
-    if (!block) return "null";
-    
-    std::string indent(indentLevel, ' ');
+std::string DebugPrinter::formatBasicBlock(const MachineBasicBlock *block, int indentLevel)
+{
+    if (!block)
+        return "null";
+
+    std::string        indent(indentLevel, ' ');
     std::ostringstream oss;
-    
+
     oss << indent << block->getName() << ":\n";
-    
-    const auto& instructions = block->getInstructions();
-    for (const auto& instr : instructions) {
+
+    const auto &instructions = block->getInstructions();
+    for (const auto &instr : instructions)
+    {
         oss << formatInstruction(instr.get(), indentLevel + 2) << "\n";
     }
-    
+
     return oss.str();
 }
 
@@ -807,130 +926,156 @@ std::string DebugPrinter::formatBasicBlock(const MachineBasicBlock* block, int i
 // MIRValidator 实现
 // ============================================================================
 
-bool MIRValidator::validateModule(const MachineModule* module, std::vector<std::string>& errors) {
-    if (!module) {
+bool MIRValidator::validateModule(const MachineModule *module, std::vector<std::string> &errors)
+{
+    if (!module)
+    {
         errors.push_back("Module is null");
         return false;
     }
-    
+
     bool valid = true;
-    
+
     // 验证函数
-    const auto& functions = module->getFunctions();
-    for (const auto& func : functions) {
-        if (!validateFunction(func.get(), errors)) {
+    const auto &functions = module->getFunctions();
+    for (const auto &func : functions)
+    {
+        if (!validateFunction(func.get(), errors))
+        {
             valid = false;
         }
     }
-    
+
     // 验证全局变量
-    const auto& globals = module->getGlobalVariables();
-    for (const auto& global : globals) {
-        if (global->getName().empty()) {
+    const auto &globals = module->getGlobalVariables();
+    for (const auto &global : globals)
+    {
+        if (global->getName().empty())
+        {
             errors.push_back("Global variable has empty name");
             valid = false;
         }
     }
-    
+
     return valid;
 }
 
-bool MIRValidator::validateFunction(const MachineFunction* function, std::vector<std::string>& errors) {
-    if (!function) {
+bool MIRValidator::validateFunction(const MachineFunction *function, std::vector<std::string> &errors)
+{
+    if (!function)
+    {
         errors.push_back("Function is null");
         return false;
     }
-    
+
     bool valid = true;
-    
+
     // 验证函数名
-    if (function->getName().empty()) {
+    if (function->getName().empty())
+    {
         errors.push_back("Function has empty name");
         valid = false;
     }
-    
+
     // 验证基本块
-    const auto& blocks = function->getBasicBlocks();
-    if (blocks.empty() && !function->getExternal()) {
+    const auto &blocks = function->getBasicBlocks();
+    if (blocks.empty() && !function->getExternal())
+    {
         errors.push_back("Non-external function '" + function->getName() + "' has no basic blocks");
         valid = false;
     }
-    
-    for (const auto& block : blocks) {
-        if (!validateBasicBlock(block.get(), errors)) {
+
+    for (const auto &block : blocks)
+    {
+        if (!validateBasicBlock(block.get(), errors))
+        {
             valid = false;
         }
     }
-    
+
     // 验证控制流
-    if (!validateControlFlow(function, errors)) {
+    if (!validateControlFlow(function, errors))
+    {
         valid = false;
     }
-    
+
     // 验证虚拟寄存器使用
-    if (!validateVirtualRegisterUsage(function, errors)) {
+    if (!validateVirtualRegisterUsage(function, errors))
+    {
         valid = false;
     }
-    
+
     return valid;
 }
 
-bool MIRValidator::validateBasicBlock(const MachineBasicBlock* block, std::vector<std::string>& errors) {
-    if (!block) {
+bool MIRValidator::validateBasicBlock(const MachineBasicBlock *block, std::vector<std::string> &errors)
+{
+    if (!block)
+    {
         errors.push_back("Basic block is null");
         return false;
     }
-    
+
     bool valid = true;
-    
+
     // 验证基本块名
-    if (block->getName().empty()) {
+    if (block->getName().empty())
+    {
         errors.push_back("Basic block has empty name");
         valid = false;
     }
-    
+
     // 验证指令
-    const auto& instructions = block->getInstructions();
-    for (const auto& instr : instructions) {
-        if (!validateInstruction(instr.get(), errors)) {
+    const auto &instructions = block->getInstructions();
+    for (const auto &instr : instructions)
+    {
+        if (!validateInstruction(instr.get(), errors))
+        {
             valid = false;
         }
     }
-    
+
     // 验证终结指令
-    if (!instructions.empty()) {
-        const auto& lastInstr = instructions.back();
-        if (!lastInstr->getTerminator()) {
+    if (!instructions.empty())
+    {
+        const auto &lastInstr = instructions.back();
+        if (!lastInstr->getTerminator())
+        {
             errors.push_back("Basic block '" + block->getName() + "' does not end with terminator");
             valid = false;
         }
     }
-    
+
     return valid;
 }
 
-bool MIRValidator::validateInstruction(const MachineInstruction* instruction, std::vector<std::string>& errors) {
-    if (!instruction) {
+bool MIRValidator::validateInstruction(const MachineInstruction *instruction, std::vector<std::string> &errors)
+{
+    if (!instruction)
+    {
         errors.push_back("Instruction is null");
         return false;
     }
-    
+
     bool valid = true;
-    
+
     // 验证操作数
-    const auto& operands = instruction->getOperands();
-    for (const auto& operand : operands) {
-        if (!validateOperand(operand, errors)) {
+    const auto &operands = instruction->getOperands();
+    for (const auto &operand : operands)
+    {
+        if (!validateOperand(operand, errors))
+        {
             valid = false;
         }
     }
-    
+
     // 验证指令格式
     MachineOpcode opcode = instruction->getOpcode();
-    size_t numOperands = operands.size();
-    
+    size_t        numOperands = operands.size();
+
     // 根据操作码验证操作数数量
-    switch (opcode) {
+    switch (opcode)
+    {
     case MachineOpcode::ADD:
     case MachineOpcode::SUB:
     case MachineOpcode::MUL:
@@ -942,9 +1087,9 @@ bool MIRValidator::validateInstruction(const MachineInstruction* instruction, st
     case MachineOpcode::FSUB:
     case MachineOpcode::FMUL:
     case MachineOpcode::FDIV:
-        if (numOperands != 3) {
-            errors.push_back("Binary operation requires exactly 3 operands, got " + 
-                           std::to_string(numOperands));
+        if (numOperands != 3)
+        {
+            errors.push_back("Binary operation requires exactly 3 operands, got " + std::to_string(numOperands));
             valid = false;
         }
         break;
@@ -955,30 +1100,30 @@ bool MIRValidator::validateInstruction(const MachineInstruction* instruction, st
     case MachineOpcode::FCMP:
     case MachineOpcode::ITOF:
     case MachineOpcode::FTOI:
-        if (numOperands != 2) {
-            errors.push_back("Two-operand operation requires exactly 2 operands, got " + 
-                           std::to_string(numOperands));
+        if (numOperands != 2)
+        {
+            errors.push_back("Two-operand operation requires exactly 2 operands, got " + std::to_string(numOperands));
             valid = false;
         }
         break;
     case MachineOpcode::RETURN:
-        if (numOperands > 1) {
-            errors.push_back("Return operation requires at most 1 operand, got " + 
-                           std::to_string(numOperands));
+        if (numOperands > 1)
+        {
+            errors.push_back("Return operation requires at most 1 operand, got " + std::to_string(numOperands));
             valid = false;
         }
         break;
     case MachineOpcode::JUMP:
-        if (numOperands != 1) {
-            errors.push_back("Jump operation requires exactly 1 operand, got " + 
-                           std::to_string(numOperands));
+        if (numOperands != 1)
+        {
+            errors.push_back("Jump operation requires exactly 1 operand, got " + std::to_string(numOperands));
             valid = false;
         }
         break;
     case MachineOpcode::CALL:
-        if (numOperands < 1) {
-            errors.push_back("Call operation requires at least 1 operand, got " + 
-                           std::to_string(numOperands));
+        if (numOperands < 1)
+        {
+            errors.push_back("Call operation requires at least 1 operand, got " + std::to_string(numOperands));
             valid = false;
         }
         break;
@@ -986,38 +1131,40 @@ bool MIRValidator::validateInstruction(const MachineInstruction* instruction, st
         // 其他指令的验证可以在这里添加
         break;
     }
-    
+
     return valid;
 }
 
-bool MIRValidator::validateOperand(const MachineOperand& operand, std::vector<std::string>& errors) {
+bool MIRValidator::validateOperand(const MachineOperand &operand, std::vector<std::string> &errors)
+{
     bool valid = true;
-    
-    switch (operand.getType()) {
+
+    switch (operand.getType())
+    {
     case OperandType::VirtualRegister:
-        if (operand.getVirtualReg() < Constants::MIN_VIRTUAL_REG || 
-            operand.getVirtualReg() > Constants::MAX_VIRTUAL_REG) {
-            errors.push_back("Virtual register ID out of range: " + 
-                           std::to_string(operand.getVirtualReg()));
+        if (operand.getVirtualReg() < Constants::MIN_VIRTUAL_REG || operand.getVirtualReg() > Constants::MAX_VIRTUAL_REG)
+        {
+            errors.push_back("Virtual register ID out of range: " + std::to_string(operand.getVirtualReg()));
             valid = false;
         }
         break;
     case OperandType::PhysicalRegister:
-        if (operand.getPhysicalReg() < Constants::MIN_PHYSICAL_REG || 
-            operand.getPhysicalReg() > Constants::MAX_PHYSICAL_REG) {
-            errors.push_back("Physical register ID out of range: " + 
-                           std::to_string(operand.getPhysicalReg()));
+        if (operand.getPhysicalReg() < Constants::MIN_PHYSICAL_REG || operand.getPhysicalReg() > Constants::MAX_PHYSICAL_REG)
+        {
+            errors.push_back("Physical register ID out of range: " + std::to_string(operand.getPhysicalReg()));
             valid = false;
         }
         break;
     case OperandType::BasicBlockLabel:
-        if (!operand.getTargetBlock()) {
+        if (!operand.getTargetBlock())
+        {
             errors.push_back("Basic block label operand has null target block");
             valid = false;
         }
         break;
     case OperandType::GlobalSymbol:
-        if (operand.getSymbolName().empty()) {
+        if (operand.getSymbolName().empty())
+        {
             errors.push_back("Global symbol operand has empty name");
             valid = false;
         }
@@ -1026,132 +1173,153 @@ bool MIRValidator::validateOperand(const MachineOperand& operand, std::vector<st
         // 其他操作数类型的验证
         break;
     }
-    
+
     return valid;
 }
 
-bool MIRValidator::validateControlFlow(const MachineFunction* function, std::vector<std::string>& errors) {
-    if (!function) return false;
-    
-    bool valid = true;
-    const auto& blocks = function->getBasicBlocks();
-    
+bool MIRValidator::validateControlFlow(const MachineFunction *function, std::vector<std::string> &errors)
+{
+    if (!function)
+        return false;
+
+    bool        valid = true;
+    const auto &blocks = function->getBasicBlocks();
+
     // 验证每个基本块的前驱后继关系
-    for (const auto& block : blocks) {
-        const auto& successors = block->getSuccessors();
-        
+    for (const auto &block : blocks)
+    {
+        const auto &successors = block->getSuccessors();
+
         // 检查每个后继块是否将当前块作为前驱
-        for (const auto& succ : successors) {
-            const auto& preds = succ->getPredecessors();
-            if (std::find(preds.begin(), preds.end(), block.get()) == preds.end()) {
-                errors.push_back("Block '" + block->getName() + "' lists '" + succ->getName() + 
-                               "' as successor, but '" + succ->getName() + 
-                               "' does not list it as predecessor");
+        for (const auto &succ : successors)
+        {
+            const auto &preds = succ->getPredecessors();
+            if (std::find(preds.begin(), preds.end(), block.get()) == preds.end())
+            {
+                errors.push_back("Block '" + block->getName() + "' lists '" + succ->getName() + "' as successor, but '" + succ->getName()
+                    + "' does not list it as predecessor");
                 valid = false;
             }
         }
-        
-        const auto& predecessors = block->getPredecessors();
-        
+
+        const auto &predecessors = block->getPredecessors();
+
         // 检查每个前驱块是否将当前块作为后继
-        for (const auto& pred : predecessors) {
-            const auto& succs = pred->getSuccessors();
-            if (std::find(succs.begin(), succs.end(), block.get()) == succs.end()) {
-                errors.push_back("Block '" + block->getName() + "' lists '" + pred->getName() + 
-                               "' as predecessor, but '" + pred->getName() + 
-                               "' does not list it as successor");
+        for (const auto &pred : predecessors)
+        {
+            const auto &succs = pred->getSuccessors();
+            if (std::find(succs.begin(), succs.end(), block.get()) == succs.end())
+            {
+                errors.push_back("Block '" + block->getName() + "' lists '" + pred->getName() + "' as predecessor, but '" + pred->getName()
+                    + "' does not list it as successor");
                 valid = false;
             }
         }
     }
-    
+
     return valid;
 }
 
-bool MIRValidator::validateVirtualRegisterUsage(const MachineFunction* function, std::vector<std::string>& errors) {
-    if (!function) return false;
-    
-    bool valid = true;
-    const auto& vregs = function->getVirtualRegisters();
+bool MIRValidator::validateVirtualRegisterUsage(const MachineFunction *function, std::vector<std::string> &errors)
+{
+    if (!function)
+        return false;
+
+    bool                    valid = true;
+    const auto             &vregs = function->getVirtualRegisters();
     std::unordered_set<int> usedVRegs;
-    
+
     // 收集所有使用的虚拟寄存器
-    const auto& blocks = function->getBasicBlocks();
-    for (const auto& block : blocks) {
-        const auto& instructions = block->getInstructions();
-        for (const auto& instr : instructions) {
-            const auto& operands = instr->getOperands();
-            for (const auto& operand : operands) {
-                if (operand.isVirtualRegister()) {
+    const auto &blocks = function->getBasicBlocks();
+    for (const auto &block : blocks)
+    {
+        const auto &instructions = block->getInstructions();
+        for (const auto &instr : instructions)
+        {
+            const auto &operands = instr->getOperands();
+            for (const auto &operand : operands)
+            {
+                if (operand.isVirtualRegister())
+                {
                     usedVRegs.insert(operand.getVirtualReg());
                 }
             }
         }
     }
-    
+
     // 检查是否有未使用的虚拟寄存器
-    for (const auto& pair : vregs) {
-        if (usedVRegs.find(pair.first) == usedVRegs.end()) {
-            errors.push_back("Virtual register v" + std::to_string(pair.first) + 
-                           " is defined but never used");
+    for (const auto &pair : vregs)
+    {
+        if (usedVRegs.find(pair.first) == usedVRegs.end())
+        {
+            errors.push_back("Virtual register v" + std::to_string(pair.first) + " is defined but never used");
             // 这通常是警告而不是错误，所以不设置 valid = false
         }
     }
-    
+
     // 检查是否有使用但未定义的虚拟寄存器
-    for (int regId : usedVRegs) {
-        if (vregs.find(regId) == vregs.end()) {
-            errors.push_back("Virtual register v" + std::to_string(regId) + 
-                           " is used but not defined");
+    for (int regId : usedVRegs)
+    {
+        if (vregs.find(regId) == vregs.end())
+        {
+            errors.push_back("Virtual register v" + std::to_string(regId) + " is used but not defined");
             valid = false;
         }
     }
-    
+
     return valid;
 }
 
-bool MIRValidator::validateTypeConsistency(const MachineFunction* function, std::vector<std::string>& errors) {
-    if (!function) return false;
-    
-    bool valid = true;
-    const auto& vregs = function->getVirtualRegisters();
-    
+bool MIRValidator::validateTypeConsistency(const MachineFunction *function, std::vector<std::string> &errors)
+{
+    if (!function)
+        return false;
+
+    bool        valid = true;
+    const auto &vregs = function->getVirtualRegisters();
+
     // 检查指令中操作数的类型一致性
-    const auto& blocks = function->getBasicBlocks();
-    for (const auto& block : blocks) {
-        const auto& instructions = block->getInstructions();
-        for (const auto& instr : instructions) {
-            const auto& operands = instr->getOperands();
+    const auto &blocks = function->getBasicBlocks();
+    for (const auto &block : blocks)
+    {
+        const auto &instructions = block->getInstructions();
+        for (const auto &instr : instructions)
+        {
+            const auto   &operands = instr->getOperands();
             MachineOpcode opcode = instr->getOpcode();
-            
+
             // 检查浮点运算的类型一致性
-            if (opcode == MachineOpcode::FADD || opcode == MachineOpcode::FSUB || 
-                opcode == MachineOpcode::FMUL || opcode == MachineOpcode::FDIV) {
-                
-                for (const auto& operand : operands) {
-                    if (operand.isVirtualRegister()) {
-                        int regId = operand.getVirtualReg();
+            if (opcode == MachineOpcode::FADD || opcode == MachineOpcode::FSUB || opcode == MachineOpcode::FMUL || opcode == MachineOpcode::FDIV)
+            {
+
+                for (const auto &operand : operands)
+                {
+                    if (operand.isVirtualRegister())
+                    {
+                        int  regId = operand.getVirtualReg();
                         auto it = vregs.find(regId);
-                        if (it != vregs.end() && it->second != VRegType::Float) {
-                            errors.push_back("Floating-point operation uses non-float register v" + 
-                                           std::to_string(regId));
+                        if (it != vregs.end() && it->second != VRegType::Float)
+                        {
+                            errors.push_back("Floating-point operation uses non-float register v" + std::to_string(regId));
                             valid = false;
                         }
                     }
                 }
             }
-            
+
             // 检查整数运算的类型一致性
-            if (opcode == MachineOpcode::ADD || opcode == MachineOpcode::SUB || 
-                opcode == MachineOpcode::MUL || opcode == MachineOpcode::DIV) {
-                
-                for (const auto& operand : operands) {
-                    if (operand.isVirtualRegister()) {
-                        int regId = operand.getVirtualReg();
+            if (opcode == MachineOpcode::ADD || opcode == MachineOpcode::SUB || opcode == MachineOpcode::MUL || opcode == MachineOpcode::DIV)
+            {
+
+                for (const auto &operand : operands)
+                {
+                    if (operand.isVirtualRegister())
+                    {
+                        int  regId = operand.getVirtualReg();
                         auto it = vregs.find(regId);
-                        if (it != vregs.end() && it->second == VRegType::Float) {
-                            errors.push_back("Integer operation uses float register v" + 
-                                           std::to_string(regId));
+                        if (it != vregs.end() && it->second == VRegType::Float)
+                        {
+                            errors.push_back("Integer operation uses float register v" + std::to_string(regId));
                             valid = false;
                         }
                     }
@@ -1159,7 +1327,7 @@ bool MIRValidator::validateTypeConsistency(const MachineFunction* function, std:
             }
         }
     }
-    
+
     return valid;
 }
 
@@ -1167,128 +1335,180 @@ bool MIRValidator::validateTypeConsistency(const MachineFunction* function, std:
 // 工具函数实现
 // ============================================================================
 
-std::string escapeString(const std::string& str) {
+std::string escapeString(const std::string &str)
+{
     std::string result;
     result.reserve(str.length() * 2);
-    
-    for (char c : str) {
-        switch (c) {
-        case '\n': result += "\\n"; break;
-        case '\t': result += "\\t"; break;
-        case '\r': result += "\\r"; break;
-        case '\\': result += "\\\\"; break;
-        case '"': result += "\\\""; break;
-        default: result += c; break;
+
+    for (char c : str)
+    {
+        switch (c)
+        {
+        case '\n':
+            result += "\\n";
+            break;
+        case '\t':
+            result += "\\t";
+            break;
+        case '\r':
+            result += "\\r";
+            break;
+        case '\\':
+            result += "\\\\";
+            break;
+        case '"':
+            result += "\\\"";
+            break;
+        default:
+            result += c;
+            break;
         }
     }
-    
+
     return result;
 }
 
-std::string unescapeString(const std::string& str) {
+std::string unescapeString(const std::string &str)
+{
     std::string result;
     result.reserve(str.length());
-    
-    for (size_t i = 0; i < str.length(); ++i) {
-        if (str[i] == '\\' && i + 1 < str.length()) {
-            switch (str[i + 1]) {
-            case 'n': result += '\n'; ++i; break;
-            case 't': result += '\t'; ++i; break;
-            case 'r': result += '\r'; ++i; break;
-            case '\\': result += '\\'; ++i; break;
-            case '"': result += '"'; ++i; break;
-            default: result += str[i]; break;
+
+    for (size_t i = 0; i < str.length(); ++i)
+    {
+        if (str[i] == '\\' && i + 1 < str.length())
+        {
+            switch (str[i + 1])
+            {
+            case 'n':
+                result += '\n';
+                ++i;
+                break;
+            case 't':
+                result += '\t';
+                ++i;
+                break;
+            case 'r':
+                result += '\r';
+                ++i;
+                break;
+            case '\\':
+                result += '\\';
+                ++i;
+                break;
+            case '"':
+                result += '"';
+                ++i;
+                break;
+            default:
+                result += str[i];
+                break;
             }
-        } else {
+        }
+        else
+        {
             result += str[i];
         }
     }
-    
+
     return result;
 }
 
-std::vector<std::string> splitString(const std::string& str, char delimiter) {
+std::vector<std::string> splitString(const std::string &str, char delimiter)
+{
     std::vector<std::string> result;
-    std::stringstream ss(str);
-    std::string item;
-    
-    while (std::getline(ss, item, delimiter)) {
+    std::stringstream        ss(str);
+    std::string              item;
+
+    while (std::getline(ss, item, delimiter))
+    {
         result.push_back(item);
     }
-    
+
     return result;
 }
 
-std::string joinStrings(const std::vector<std::string>& strings, const std::string& separator) {
-    if (strings.empty()) return "";
-    
+std::string joinStrings(const std::vector<std::string> &strings, const std::string &separator)
+{
+    if (strings.empty())
+        return "";
+
     std::ostringstream oss;
-    for (size_t i = 0; i < strings.size(); ++i) {
-        if (i > 0) oss << separator;
+    for (size_t i = 0; i < strings.size(); ++i)
+    {
+        if (i > 0)
+            oss << separator;
         oss << strings[i];
     }
-    
+
     return oss.str();
 }
 
-bool isValidImmediate(int64_t value, int bitWidth) {
-    if (bitWidth <= 0 || bitWidth > 64) return false;
-    
+bool isValidImmediate(int64_t value, int bitWidth)
+{
+    if (bitWidth <= 0 || bitWidth > 64)
+        return false;
+
     int64_t minValue = -(1LL << (bitWidth - 1));
     int64_t maxValue = (1LL << (bitWidth - 1)) - 1;
-    
+
     return value >= minValue && value <= maxValue;
 }
 
-bool isPowerOfTwo(int64_t value) {
+bool isPowerOfTwo(int64_t value)
+{
     return value > 0 && (value & (value - 1)) == 0;
 }
 
-int64_t alignTo(int64_t value, int64_t alignment) {
-    if (alignment <= 0) return value;
+int64_t alignTo(int64_t value, int64_t alignment)
+{
+    if (alignment <= 0)
+        return value;
     return ((value + alignment - 1) / alignment) * alignment;
 }
 
-size_t hashOperand(const MachineOperand& operand) {
-    size_t hash = std::hash<int>{}(static_cast<int>(operand.getType()));
-    
-    switch (operand.getType()) {
+size_t hashOperand(const MachineOperand &operand)
+{
+    size_t hash = std::hash<int> {}(static_cast<int>(operand.getType()));
+
+    switch (operand.getType())
+    {
     case OperandType::VirtualRegister:
-        hash ^= std::hash<int>{}(operand.getVirtualReg()) << 1;
+        hash ^= std::hash<int> {}(operand.getVirtualReg()) << 1;
         break;
     case OperandType::PhysicalRegister:
-        hash ^= std::hash<int>{}(operand.getPhysicalReg()) << 1;
+        hash ^= std::hash<int> {}(operand.getPhysicalReg()) << 1;
         break;
     case OperandType::Immediate:
-        hash ^= std::hash<int64_t>{}(operand.getImmediate()) << 1;
+        hash ^= std::hash<int64_t> {}(operand.getImmediate()) << 1;
         break;
     case OperandType::MemoryAddress:
-        hash ^= std::hash<int>{}(operand.getMemoryOffset()) << 1;
+        hash ^= std::hash<int> {}(operand.getMemoryOffset()) << 1;
         break;
     case OperandType::GlobalSymbol:
-        hash ^= std::hash<std::string>{}(operand.getSymbolName()) << 1;
+        hash ^= std::hash<std::string> {}(operand.getSymbolName()) << 1;
         break;
     case OperandType::BasicBlockLabel:
-        hash ^= std::hash<void*>{}(operand.getTargetBlock()) << 1;
+        hash ^= std::hash<void *> {}(operand.getTargetBlock()) << 1;
         break;
     }
-    
+
     return hash;
 }
 
-size_t hashInstruction(const MachineInstruction* instruction) {
-    if (!instruction) return 0;
-    
-    size_t hash = std::hash<int>{}(static_cast<int>(instruction->getOpcode()));
-    
-    const auto& operands = instruction->getOperands();
-    for (const auto& operand : operands) {
+size_t hashInstruction(const MachineInstruction *instruction)
+{
+    if (!instruction)
+        return 0;
+
+    size_t hash = std::hash<int> {}(static_cast<int>(instruction->getOpcode()));
+
+    const auto &operands = instruction->getOperands();
+    for (const auto &operand : operands)
+    {
         hash ^= hashOperand(operand) << 1;
     }
-    
+
     return hash;
 }
 
 } // namespace MIR
-
-

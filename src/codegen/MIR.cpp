@@ -11,31 +11,29 @@ namespace MIR
 // MachineOperand 实现
 // ============================================================================
 
+// 构造函数
 MachineOperand::MachineOperand()
     : type(OperandType::Immediate)
     , regType(VRegType::Integer)
-    , targetBlock(nullptr)
 {
     value.immediate = 0;
 }
 
+// 拷贝构造函数
 MachineOperand::MachineOperand(const MachineOperand &other)
     : type(other.type)
     , regType(other.regType)
-    , symbolName(other.symbolName)
-    , targetBlock(other.targetBlock)
+    , value(other.value)
 {
-    value = other.value;
 }
 
+// 赋值操作符
 MachineOperand &MachineOperand::operator=(const MachineOperand &other)
 {
     if (this != &other)
     {
         type = other.type;
         regType = other.regType;
-        symbolName = other.symbolName;
-        targetBlock = other.targetBlock;
         value = other.value;
     }
     return *this;
@@ -47,7 +45,6 @@ MachineOperand MachineOperand::createVReg(int regId, VRegType regType)
     operand.type = OperandType::VirtualRegister;
     operand.regType = regType;
     operand.value.virtualRegId = regId;
-    operand.targetBlock = nullptr;
 
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_BUILD, "创建虚拟寄存器操作数: v" + std::to_string(regId) + " (" + vregTypeToString(regType) + ")");
     return operand;
@@ -59,7 +56,6 @@ MachineOperand MachineOperand::createPhysReg(int regId, VRegType regType)
     operand.type = OperandType::PhysicalRegister;
     operand.regType = regType;
     operand.value.physicalRegId = regId;
-    operand.targetBlock = nullptr;
 
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_BUILD, "创建物理寄存器操作数: r" + std::to_string(regId) + " (" + vregTypeToString(regType) + ")");
     return operand;
@@ -71,7 +67,6 @@ MachineOperand MachineOperand::createImmediate(int64_t imm)
     operand.type = OperandType::Immediate;
     operand.regType = VRegType::Integer;
     operand.value.immediate = imm;
-    operand.targetBlock = nullptr;
 
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_BUILD, "创建立即数操作数: #" + std::to_string(imm));
     return operand;
@@ -83,7 +78,6 @@ MachineOperand MachineOperand::createMemory(int offset)
     operand.type = OperandType::MemoryAddress;
     operand.regType = VRegType::Pointer;
     operand.value.memoryOffset = offset;
-    operand.targetBlock = nullptr;
 
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_BUILD, "创建内存操作数: [" + std::to_string(offset) + "]");
     return operand;
@@ -94,8 +88,7 @@ MachineOperand MachineOperand::createLabel(MachineBasicBlock *block)
     MachineOperand operand;
     operand.type = OperandType::BasicBlockLabel;
     operand.regType = VRegType::Pointer;
-    operand.value.immediate = 0;
-    operand.targetBlock = block;
+    operand.value.basicBlock = block;
 
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_BUILD, "创建标签操作数: " + (block ? block->getName() : "null"));
     return operand;
@@ -106,14 +99,24 @@ MachineOperand MachineOperand::createSymbol(const std::string &name)
     MachineOperand operand;
     operand.type = OperandType::GlobalSymbol;
     operand.regType = VRegType::Pointer;
-    operand.value.immediate = 0;
-    operand.symbolName = name;
-    operand.targetBlock = nullptr;
+    // 注意：这里需要处理字符串存储
 
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_BUILD, "创建符号操作数: " + name);
     return operand;
 }
 
+MachineOperand MachineOperand::createBasicBlock(MachineBasicBlock *bb)
+{
+    MachineOperand operand;
+    operand.type = OperandType::BasicBlock;
+    operand.regType = VRegType::Pointer;
+    operand.value.basicBlock = bb;
+
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_BUILD, "创建基本块操作数: " + (bb ? bb->getName() : "null"));
+    return operand;
+}
+
+// 访问方法
 int MachineOperand::getVirtualReg() const
 {
     assert(type == OperandType::VirtualRegister);
@@ -138,6 +141,13 @@ int MachineOperand::getMemoryOffset() const
     return value.memoryOffset;
 }
 
+MachineBasicBlock *MachineOperand::getBasicBlock() const
+{
+    assert(type == OperandType::BasicBlock || type == OperandType::BasicBlockLabel);
+    return value.basicBlock;
+}
+
+// 类型检查方法
 bool MachineOperand::isRegister() const
 {
     return type == OperandType::VirtualRegister || type == OperandType::PhysicalRegister;
@@ -173,24 +183,31 @@ bool MachineOperand::isSymbol() const
     return type == OperandType::GlobalSymbol;
 }
 
+bool MachineOperand::isBasicBlock() const
+{
+    return type == OperandType::BasicBlock;
+}
+
+// toString 方法
 std::string MachineOperand::toString() const
 {
     switch (type)
     {
     case OperandType::VirtualRegister:
-        return "v" + std::to_string(value.virtualRegId);
+        return "%" + std::to_string(value.virtualRegId);
     case OperandType::PhysicalRegister:
         return "r" + std::to_string(value.physicalRegId);
     case OperandType::Immediate:
         return "#" + std::to_string(value.immediate);
-    case OperandType::MemoryAddress:
-        return "[" + std::to_string(value.memoryOffset) + "]";
+    case OperandType::BasicBlock:
     case OperandType::BasicBlockLabel:
-        return targetBlock ? targetBlock->getName() : "null_label";
+        return "bb." + (value.basicBlock ? value.basicBlock->getName() : "null");
+    case OperandType::MemoryAddress:
+        return "[sp+" + std::to_string(value.memoryOffset) + "]";
     case OperandType::GlobalSymbol:
-        return "@" + symbolName;
+        return "@global";
     default:
-        return "unknown_operand";
+        return "unknown";
     }
 }
 
@@ -535,7 +552,7 @@ std::string MachineFunction::toString() const
 
 MachineGlobalVariable::MachineGlobalVariable(const std::string &name, VRegType type, size_t size)
     : name(name)
-    , type(type)
+    , regType(type)
     , isConstant(false)
     , size(size)
     , alignment(4)
@@ -551,7 +568,7 @@ std::string MachineGlobalVariable::toString() const
         oss << "constant ";
     else
         oss << "global ";
-    oss << vregTypeToString(type);
+    oss << vregTypeToString(regType);
 
     if (size > 0)
     {

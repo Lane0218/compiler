@@ -3,6 +3,7 @@
 #include "antlr4-runtime.h"
 #include "backend/Backend.h"
 #include "codegen/MIR.h"
+#include "codegen/MIRBuilder.h"
 #include "codegen/MIRUtils.h"
 #include "ir/IROptimizer.h"
 #include "utils/Debug.h"
@@ -290,10 +291,10 @@ int main(int argc, char **argv)
     parseArgs(argc, argv);
     setupDebug();
 
-    Utils::Debug::info("Running MIRUtils test...");
-    testMIRUtils();
-    Utils::Debug::cleanup();
-    return EXIT_SUCCESS;
+    // Utils::Debug::info("Running MIRUtils test...");
+    // testMIRUtils();
+    // Utils::Debug::cleanup();
+    // return EXIT_SUCCESS;
 
     Utils::Debug::info("SysY Compiler started");
     Utils::Debug::info("Input file: " + argInputFile);
@@ -383,14 +384,15 @@ int main(int argc, char **argv)
         // generate MIR (Machine IR)
         if (argStopAfter == "mir")
         {
-            Utils::Debug::info("Starting MIR generation...");
-            // testMIRUtils();
-            // TODO: 实现MIR生成
-            // MIRBuilder builder;
-            // auto machineModule = builder.lowerModule(moduleIR);
-            // writeOutput(machineModule->toString());
-            Utils::Debug::warn("MIR generation not implemented yet");
-            writeOutput("// MIR generation not implemented yet");
+            // 创建MIR构建器并转换IR到MIR
+            MIR::MIRBuilder builder;
+            auto            machineModule = builder.lowerModule(moduleIR);
+
+            Utils::Debug::info("MIR generation completed successfully");
+
+            // 输出MIR表示
+            writeOutput(machineModule->toString());
+
             Utils::Debug::cleanup();
             return EXIT_SUCCESS;
         }
