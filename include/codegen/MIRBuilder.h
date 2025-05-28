@@ -72,8 +72,7 @@ private:
     void                             buildControlFlowGraph(sysy::Function *irFunc);
 
     // 基本块级转换
-    std::unique_ptr<MachineBasicBlock> lowerBasicBlock(sysy::BasicBlock *irBB);
-    void                               lowerInstructions(sysy::BasicBlock *irBB);
+    void lowerInstructions(sysy::BasicBlock *irBB);
 
     // 指令级转换
     void lowerInstruction(sysy::Instruction *irInst);

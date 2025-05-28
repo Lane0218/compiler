@@ -395,29 +395,6 @@ int main(int argc, char **argv)
 
                 DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "函数: " + func->getName() + " 包含基本块");
 
-                // // ✅ 使用引用避免拷贝 unique_ptr
-                // for (const auto &bb : basicBlocks)
-                // { // 使用 const auto&
-                //     DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR,
-                //         "  基本块: " + bb->getName() + " 有 " + std::to_string(bb->getInstructions().size()) + " 条指令");
-                // }
-                // for (const auto &bb : basicBlocks)
-                // {
-                //     DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR,
-                //         "  基本块: " + bb->getName() + " 有 " + std::to_string(bb->getInstructions().size()) + " 条指令");
-
-                //     // 🔍 显示具体指令内容
-                //     if (bb->getInstructions().size() > 0)
-                //     {
-                //         for (const auto &inst : bb->getInstructions())
-                //         {
-                //             // ✅ 使用 print 方法输出到字符串流
-                //             std::ostringstream oss;
-                //             inst->print(oss);
-                //             DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "    指令: " + oss.str());
-                //         }
-                //     }
-                // }
                 // 替换第431行附近的代码
                 for (const auto &bb : basicBlocks)
                 {
