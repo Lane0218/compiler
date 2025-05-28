@@ -31,6 +31,7 @@ enum class VRegType
 // 统一使用一个枚举类型
 enum class OperandType
 {
+    Invalid, // ✅ 添加无效类型
     VirtualRegister,
     PhysicalRegister,
     Immediate,

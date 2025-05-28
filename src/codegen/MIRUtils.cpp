@@ -11,13 +11,15 @@ namespace MIR
 // TypeConverter 实现
 // ============================================================================
 
-VRegType TypeConverter::convertIRTypeToVRegType(sysy::Type *irType)
+MIR::VRegType TypeConverter::convertIRTypeToVRegType(sysy::Type *irType)
 {
     if (!irType)
     {
-        DEBUG_WARN("TypeConverter: null IR type, defaulting to Integer");
-        return VRegType::Integer;
+        Utils::Debug::warn("TypeConverter: null IR type, defaulting to Integer");
+        return MIR::VRegType::Integer;
     }
+
+    // Utils::Debug::verbose("TypeConverter", "Converting type: " + irType->print(std::ostream & os));
 
     switch (irType->getKind())
     {
