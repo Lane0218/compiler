@@ -52,39 +52,6 @@ public:
     this->position = block->end();
   }
 
-  // 计算 GEP，给定基础指针和一个偏移量
- /* Value* CreateGEP(Value* basePtr, Value* offset, Type* elemType) {
-    // 这里，basePtr 本身是 AllocaInst 或 LoadInst
-    AllocaInst* base = dynamic_cast<AllocaInst*>(basePtr);
-    ConstantValue* idx = dynamic_cast<ConstantValue*>(offset);
-
-    if (!base || !idx) {
-        std::cerr << "ERROR: Invalid pointer or offset type in CreateGEP." << std::endl;
-        return nullptr;
-    }
-
-    // 获取基本元素大小
-    int elemSize = elemType->getSize();
-    if (elemSize <= 0) {
-        std::cerr << "ERROR: Element size must be positive!" << std::endl;
-        return nullptr;
-    }
-
-    // 取出偏移量
-    int offsetValue = idx->getInt();
-
-    // 计算总偏移（单位：字节或元素个数）
-    int totalOffset = offsetValue * elemSize;
-
-    // 这里创建一个新的 GEPInst（假设你有GEPInst），或者直接返回一个逻辑上的地址
-    // 但是如果你的IR系统没建复杂指令，那就返回 ConstantValue 表示偏移
-
-    // 最简单：直接返回偏移
-    return ConstantValue::get(totalOffset);
-}
-
-*/
-
 public:
   CallInst *createCallInst(Function *callee,
                            const std::vector<Value *> &args = {},
@@ -287,7 +254,7 @@ public:
     return inst;
   }
 
-  GetElementPtrInst* createGetElementPtrInst(Type* type,
+  GetElementPtrInst* createGetElementPtrInst(Type* resultType,
                                             Value* pointer,
                                             const std::vector<Value*>& indices,
                                             const std::vector<size_t>& dims = {},
@@ -302,7 +269,7 @@ public:
     assert(ptrType && "GEP pointer operand must be pointer type");
     
     // 2. Get the element type the pointer points to
-    Type* currentType = ptrType->getBaseType();
+    //Type* currentType = ptrType->getBaseType();
     
     // 3. Create full indices vector with leading 0 for pointer dereference
     std::vector<Value*> fullIndices;
@@ -310,16 +277,19 @@ public:
     fullIndices.insert(fullIndices.end(), indices.begin(), indices.end());
     
     // 4. Walk through the types to verify indices are correct
-    for (Value* idx : fullIndices) {
-        if (auto* arrayTy = dynamic_cast<ArrayType*>(currentType)) {
-            currentType = arrayTy->getElementType();
+    /*
+    Type* walkType = currentType;
+    for (size_t i = 1; i < fullIndices.size(); ++i) { // 跳过第一个索引(0)
+        if (auto* arrayTy = dynamic_cast<ArrayType*>(walkType)) {
+            walkType = arrayTy->getElementType();
         } else {
-            assert(false && "GEP index exceeds allowable depth");
+            assert(false && "GEP index exceeds array dimensions");
         }
     }
     
-    // 5. The result is always a pointer to the final element type
-    Type* resultType = PointerType::get(currentType);
+    // 5. 结果类型是指向最终元素类型的指针
+    Type* resultType = PointerType::get(walkType);
+    */
     
     // 6. Create the GEP instruction
     auto* inst = new GetElementPtrInst(resultType, pointer, fullIndices, {}, {}, block, name);

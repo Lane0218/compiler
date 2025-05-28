@@ -90,7 +90,7 @@ public: // Decl
         std::vector<size_t> &indices, std::vector<Value *> &initValues, SysYIRGenerator *generator);
     std::any processVarDef(
         SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst, std::vector<size_t> dimensions);
-    std::any processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<int> &dims);
+    std::any processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<size_t> &dims);
     std::any processConstDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst, std::vector<size_t> dimensions);
     std::any processArrayDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst,
         const std::vector<Value *> &dims);
@@ -112,7 +112,6 @@ public:
 
     // Exp
     std::any visitExp(SysYParser::ExpContext *ctx) override;
-    Value *tryConvertAnyToValue(const std::any &val);
     Value *derefIfPointer(Value *val);
     Type *getCommonType(Type *a, Type *b);
     std::any visitAddExp(SysYParser::AddExpContext *ctx) override;

@@ -138,7 +138,7 @@ void Type::print(ostream &os) const {
       for (auto dim : arrayType->getDimensions()) {
           os << "[" << dim << " x ";
       }
-      arrayType->getElementType()->print(os);
+      arrayType->getBaseElementType()->print(os);
       for (size_t i = 0; i < arrayType->getDimensions().size(); ++i) {
           os << "]";
       }
@@ -191,14 +191,10 @@ void Value::replaceAllUsesWith(Value *value) {
 bool Value::isConstant() const {
   if (dyncast<ConstantValue>(this))
     return true;
-  if (dyncast<GlobalValue>(this) or
-      dyncast<Function>(this))
+  if (auto gv = dyncast<GlobalValue>(this))
+    return gv->isConstant();  // 使用 GlobalValue 自己的 isConstant() 方法
+  if (dyncast<Function>(this))
     return true;
-  // if (auto array = dyncast<const ArrayValue *>(this)) {
-  //   auto elements = array->getValues();
-  //   return all_of(elements.begin(), elements.end(),
-  //                 [](Value *v) -> bool { return v->isConstant(); });
-  // }
   return false;
 }
 
@@ -509,7 +505,7 @@ void AllocaInst::print(std::ostream &os) const {
     for (auto dim : dims) {
       os << "[" << dim << " x ";
     }
-    os << *arrayType->getElementType();
+    os << *arrayType->getBaseElementType();
     for (size_t i = 0; i < dims.size(); ++i) {
       os << "]";
     }

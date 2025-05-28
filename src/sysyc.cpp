@@ -289,11 +289,13 @@ int main(int argc, char **argv)
 {
     parseArgs(argc, argv);
     setupDebug();
-
+/*
     Utils::Debug::info("Running MIRUtils test...");
     testMIRUtils();
     Utils::Debug::cleanup();
     return EXIT_SUCCESS;
+*/
+   
 
     Utils::Debug::info("SysY Compiler started");
     Utils::Debug::info("Input file: " + argInputFile);
