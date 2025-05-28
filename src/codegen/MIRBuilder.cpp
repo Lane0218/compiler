@@ -1,1 +1,1053 @@
 // MIR构建器
+#include "codegen/MIRBuilder.h"
+#include "utils/Debug.h"
+#include <cassert>
+
+namespace MIR
+{
+
+// ============================================================================
+// 构造函数
+// ============================================================================
+
+MIRBuilder::MIRBuilder()
+    : machineModule(nullptr)
+    , currentMF(nullptr)
+    , currentMBB(nullptr)
+    , totalInstructionsGenerated(0)
+    , totalBasicBlocksGenerated(0)
+    , totalFunctionsGenerated(0)
+{
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "MIRBuilder created");
+}
+
+// ============================================================================
+// 主要转换接口
+// ============================================================================
+
+std::unique_ptr<MachineModule> MIRBuilder::lowerModule(sysy::Module *irModule)
+{
+    if (!irModule)
+    {
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "MIRBuilder: null IR module");
+        return nullptr;
+    }
+
+    DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "Starting IR to MIR conversion for module");
+
+    // 重置状态
+    reset();
+
+    // 创建机器模块
+    machineModule = std::make_unique<MachineModule>("main_module");
+
+    try
+    {
+        // 1. 转换全局变量
+        lowerGlobalVariables(irModule);
+
+        // 2. 转换函数
+        lowerFunctions(irModule);
+
+        // 3. 构建控制流图
+        finalizeControlFlowGraph();
+
+        DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "IR to MIR conversion completed successfully");
+
+        // 打印统计信息
+        if (Utils::Debug::shouldPrint(Utils::DebugLevel::INFO))
+        {
+            printStatistics();
+        }
+
+        return std::move(machineModule);
+    }
+    catch (const std::exception &e)
+    {
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "IR to MIR conversion failed: " + std::string(e.what()));
+        return nullptr;
+    }
+}
+
+// ============================================================================
+// 模块级转换
+// ============================================================================
+
+void MIRBuilder::lowerGlobalVariables(sysy::Module *irModule)
+{
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting global variables");
+
+    // 根据实际IR系统，使用getGlobalValues()
+    for (auto &pair : *irModule->getGlobalValues())
+    {
+        sysy::Value *globalVal = pair.second;
+        if (auto *globalVar = sysy::dyncast<sysy::GlobalValue>(globalVal))
+        {
+            VRegType type = TypeConverter::convertIRTypeToVRegType(globalVar->getType());
+            size_t   size = TypeConverter::getTypeSize(globalVar->getType());
+
+            auto machineGlobal = std::make_unique<MachineGlobalVariable>(globalVar->getName(), type, size);
+
+            // 设置常量属性
+            if (globalVar->isConstant())
+            {
+                machineGlobal->setConstant(true);
+            }
+
+            machineModule->addGlobalVariable(std::move(machineGlobal));
+
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converted global variable: " + globalVar->getName());
+        }
+    }
+}
+
+void MIRBuilder::lowerFunctions(sysy::Module *irModule)
+{
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting functions");
+
+    // 根据实际IR系统，遍历函数map
+    for (auto &pair : *irModule->getFunctions())
+    {
+        sysy::Function *irFunc = pair.second;
+        auto            machineFunc = lowerFunction(irFunc);
+        if (machineFunc)
+        {
+            functionMapping[irFunc] = machineFunc.get();
+            machineModule->addFunction(std::move(machineFunc));
+            totalFunctionsGenerated++;
+        }
+    }
+}
+
+// ============================================================================
+// 函数级转换
+// ============================================================================
+
+std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *irFunc)
+{
+    Utils::Debug::info("Converting function: " + irFunc->getName());
+
+    // 创建机器函数
+    auto machineFunc = std::make_unique<MIR::MachineFunction>(irFunc->getName());
+    currentMF = machineFunc.get();
+
+    // 预先创建所有基本块
+    Utils::Debug::debug("IR->MIR: Pre-creating all basic blocks");
+    for (auto &bb : irFunc->getBasicBlocks())
+    {
+        Utils::Debug::verbose("IR->MIR: Pre-creating BB: " + bb->getName());
+        getOrCreateBasicBlock(bb.get());
+    }
+
+    // 设置参数
+    setupFunctionParameters(irFunc, machineFunc.get());
+
+    // ✅ 正确调用：使用 lowerBasicBlocks 而不是直接循环
+    lowerBasicBlocks(irFunc);
+
+    // 构建控制流图
+    buildControlFlowGraph(irFunc);
+
+    // 清理状态
+    currentMF = nullptr;
+    basicBlockMap.clear();
+
+    return machineFunc;
+}
+
+void MIRBuilder::setupFunctionParameters(sysy::Function *irFunc, MachineFunction *machineFunc)
+{
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Setting up parameters for function: " + irFunc->getName());
+
+    // 根据实际IR系统，使用getParamTypes()
+    for (auto *paramType : irFunc->getParamTypes())
+    {
+        VRegType vregType = TypeConverter::convertIRTypeToVRegType(paramType);
+        machineFunc->addParameterType(vregType);
+
+        // 为参数创建虚拟寄存器
+        int vreg = machineFunc->createVirtualRegister(vregType);
+
+        DEBUG_VERBOSE_CAT(
+            Utils::DebugCategory::IR_TO_MIR, "Parameter type " + TypeConverter::getIRTypeName(paramType) + " -> v" + std::to_string(vreg));
+    }
+}
+
+void MIRBuilder::lowerBasicBlocks(sysy::Function *irFunc)
+{
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting basic blocks for function: " + irFunc->getName());
+
+    // 转换每个基本块的内容
+    for (auto &irBB : irFunc->getBasicBlocks())
+    {
+        currentMBB = basicBlockMap[irBB.get()]; // 设置当前基本块
+        if (currentMBB)
+        {
+            // ✅ 调用 lowerInstructions 而不是直接处理指令
+            lowerInstructions(irBB.get());
+            totalBasicBlocksGenerated++;
+        }
+    }
+}
+
+void MIRBuilder::buildControlFlowGraph(sysy::Function *irFunc)
+{
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Building control flow graph for function: " + irFunc->getName());
+
+    for (auto &irBB : irFunc->getBasicBlocks())
+    {
+        MachineBasicBlock *machineBB = blockMapping[irBB.get()];
+        if (!machineBB)
+            continue;
+
+        // 处理后继块
+        for (auto *successor : irBB->getSuccessors())
+        {
+            MachineBasicBlock *machineSucc = blockMapping[successor];
+            if (machineSucc)
+            {
+                addControlFlowEdge(machineBB, machineSucc);
+            }
+        }
+    }
+}
+
+// ============================================================================
+// 基本块级转换
+// ============================================================================
+
+void MIRBuilder::lowerInstructions(sysy::BasicBlock *irBB)
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting instructions in block: " + irBB->getName());
+
+    for (auto &irInst : irBB->getInstructions())
+    {
+        try
+        {
+            validateInstruction(irInst.get());
+            lowerInstruction(irInst.get());
+            totalInstructionsGenerated++;
+        }
+        catch (const std::exception &e)
+        {
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Failed to convert instruction: " + std::string(e.what()));
+            // 继续处理其他指令，不因单个指令失败而停止
+        }
+    }
+}
+
+// ============================================================================
+// 指令级转换
+// ============================================================================
+
+void MIRBuilder::lowerInstruction(sysy::Instruction *irInst)
+{
+    if (!irInst)
+    {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Invalid instruction or basic block1");
+        return;
+    }
+
+    if (!currentMBB)
+    {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Invalid instruction or basic block2");
+        return;
+    }
+
+    auto kind = irInst->getKind();
+
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting instruction of kind: " + std::to_string(static_cast<uint64_t>(kind)));
+
+    switch (irInst->getKind())
+    {
+    // 算术运算
+    case sysy::Value::kAdd:
+    case sysy::Value::kSub:
+    case sysy::Value::kMul:
+    case sysy::Value::kDiv:
+    case sysy::Value::kRem:
+    case sysy::Value::kFAdd:
+    case sysy::Value::kFSub:
+    case sysy::Value::kFMul:
+    case sysy::Value::kFDiv:
+    case sysy::Value::kFRem:
+        lowerBinaryInst(irInst);
+        break;
+
+    // 一元运算
+    case sysy::Value::kNeg:
+    case sysy::Value::kNot:
+    case sysy::Value::kFNeg:
+        lowerUnaryInst(irInst);
+        break;
+
+    // 比较运算
+    case sysy::Value::kICmpEQ:
+    case sysy::Value::kICmpNE:
+    case sysy::Value::kICmpLT:
+    case sysy::Value::kICmpGT:
+    case sysy::Value::kICmpLE:
+    case sysy::Value::kICmpGE:
+    case sysy::Value::kFCmpEQ:
+    case sysy::Value::kFCmpNE:
+    case sysy::Value::kFCmpLT:
+    case sysy::Value::kFCmpGT:
+    case sysy::Value::kFCmpLE:
+    case sysy::Value::kFCmpGE:
+        lowerBinaryInst(irInst); // 比较也是二元运算
+        break;
+
+    // 内存操作
+    case sysy::Value::kLoad:
+        lowerLoadInst(static_cast<sysy::LoadInst *>(irInst));
+        break;
+    case sysy::Value::kStore:
+        lowerStoreInst(static_cast<sysy::StoreInst *>(irInst));
+        break;
+    case sysy::Value::kAlloca:
+        lowerAllocaInst(static_cast<sysy::AllocaInst *>(irInst));
+        break;
+
+    // 控制流
+    case sysy::Value::kReturn:
+        lowerReturnInst(static_cast<sysy::ReturnInst *>(irInst));
+        break;
+    case sysy::Value::kBr:
+        DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "kBr instruction found!!!!");
+        lowerBranchInst(irInst);
+        break;
+    case sysy::Value::kCondBr:
+        DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "kCondBr instruction found!!!!");
+        lowerBranchInst(irInst);
+        break;
+    case sysy::Value::kCall:
+        lowerCallInst(static_cast<sysy::CallInst *>(irInst));
+        break;
+
+    // 类型转换
+    case sysy::Value::kFtoI:
+    case sysy::Value::kIToF:
+        lowerUnaryInst(irInst); // 类型转换作为一元运算处理
+        break;
+
+    // GetElementPtr指令
+    case sysy::Value::kGetElementPtr:
+        lowerGetElementPtrInst(static_cast<sysy::GetElementPtrInst *>(irInst));
+        break;
+
+    default:
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Unsupported instruction type: " + std::to_string(static_cast<int>(irInst->getKind())));
+        break;
+    }
+}
+
+// ============================================================================
+// 具体指令转换实现
+// ============================================================================
+
+void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting binary instruction");
+
+    // 获取操作数
+    MachineOperand lhs = createOperandFromValue(binInst->getOperand(0));
+    MachineOperand rhs = createOperandFromValue(binInst->getOperand(1));
+
+    // 创建目标寄存器
+    int            resultReg = getOrCreateVirtualRegister(binInst);
+    VRegType       regType = TypeConverter::convertIRTypeToVRegType(binInst->getType());
+    MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
+
+    // 获取对应的MIR操作码
+    MachineOpcode opcode = InstructionMapper::mapIRInstructionToMIROpcode(binInst->getKind());
+
+    // 创建机器指令
+    std::unique_ptr<MachineInstruction> machineInst;
+
+    switch (opcode)
+    {
+    case MachineOpcode::ADD:
+        machineInst = InstructionFactory::createAdd(result, lhs, rhs);
+        break;
+    case MachineOpcode::SUB:
+        machineInst = InstructionFactory::createSub(result, lhs, rhs);
+        break;
+    case MachineOpcode::MUL:
+        machineInst = InstructionFactory::createMul(result, lhs, rhs);
+        break;
+    case MachineOpcode::DIV:
+        machineInst = InstructionFactory::createDiv(result, lhs, rhs);
+        break;
+    case MachineOpcode::CMP:
+    case MachineOpcode::FCMP:
+        machineInst = InstructionFactory::createCompare(lhs, rhs);
+        machineInst->addOperand(result); // 添加结果寄存器
+        break;
+    case MachineOpcode::FADD:
+    case MachineOpcode::FSUB:
+    case MachineOpcode::FMUL:
+    case MachineOpcode::FDIV:
+        // 浮点运算
+        machineInst = InstructionFactory::createWithComment(opcode, { result, lhs, rhs }, "Float operation");
+        break;
+    default:
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Unsupported binary operation");
+        return;
+    }
+
+    if (machineInst)
+    {
+        currentMBB->addInstruction(std::move(machineInst));
+    }
+}
+
+void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting unary instruction");
+
+    MachineOperand operand = createOperandFromValue(unInst->getOperand(0));
+    int            resultReg = getOrCreateVirtualRegister(unInst);
+    VRegType       regType = TypeConverter::convertIRTypeToVRegType(unInst->getType());
+    MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
+
+    std::unique_ptr<MachineInstruction> machineInst;
+
+    switch (unInst->getKind())
+    {
+    case sysy::Value::kNeg:
+    case sysy::Value::kFNeg:
+        // 负号：用 SUB 0, operand 实现
+        machineInst = InstructionFactory::createSub(result, OperandFactory::createImmediate(0), operand);
+        machineInst->setComment("Negate operation");
+        break;
+    case sysy::Value::kNot:
+        // 逻辑非：用 XOR -1, operand 实现
+        machineInst = InstructionFactory::createXor(result, operand, OperandFactory::createImmediate(-1));
+        machineInst->setComment("Logical NOT operation");
+        break;
+    case sysy::Value::kIToF:
+        machineInst = InstructionFactory::createIntToFloat(result, operand);
+        break;
+    case sysy::Value::kFtoI:
+        machineInst = InstructionFactory::createFloatToInt(result, operand);
+        break;
+    default:
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Unsupported unary operation");
+        return;
+    }
+
+    if (machineInst)
+    {
+        currentMBB->addInstruction(std::move(machineInst));
+    }
+}
+
+void MIRBuilder::lowerLoadInst(sysy::LoadInst *loadInst)
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting load instruction");
+
+    // 根据实际IR系统，LoadInst的第一个操作数是地址
+    MachineOperand addr = createOperandFromValue(loadInst->getOperand(0));
+    int            resultReg = getOrCreateVirtualRegister(loadInst);
+    VRegType       regType = TypeConverter::convertIRTypeToVRegType(loadInst->getType());
+    MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
+
+    auto loadMachineInst = InstructionFactory::createLoad(result, addr);
+    loadMachineInst->setComment("Load from memory");
+    currentMBB->addInstruction(std::move(loadMachineInst));
+}
+
+void MIRBuilder::lowerStoreInst(sysy::StoreInst *storeInst)
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting store instruction");
+
+    // 根据实际IR系统，StoreInst的操作数顺序：value, address
+    MachineOperand value = createOperandFromValue(storeInst->getOperand(0));
+    MachineOperand addr = createOperandFromValue(storeInst->getOperand(1));
+
+    auto storeMachineInst = InstructionFactory::createStore(value, addr);
+    storeMachineInst->setComment("Store to memory");
+    currentMBB->addInstruction(std::move(storeMachineInst));
+}
+
+void MIRBuilder::lowerAllocaInst(sysy::AllocaInst *allocaInst)
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting alloca instruction");
+
+    int            resultReg = getOrCreateVirtualRegister(allocaInst);
+    VRegType       regType = VRegType::Pointer;
+    MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
+
+    // 计算分配大小 - 根据实际IR系统，可能需要从操作数获取
+    size_t allocSize = 4; // 默认大小，实际应该从类型推导
+    if (allocaInst->getNumOperands() > 0)
+    {
+        // 如果有操作数，可能包含大小信息
+        allocSize = TypeConverter::getTypeSize(allocaInst->getType());
+    }
+    MachineOperand size = OperandFactory::createImmediate(static_cast<int64_t>(allocSize));
+
+    auto allocaMachineInst = InstructionFactory::createWithComment(MachineOpcode::ALLOCA, { result, size }, "Stack allocation");
+    currentMBB->addInstruction(std::move(allocaMachineInst));
+}
+
+void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting call instruction");
+
+    // 获取被调用函数
+    sysy::Function *calledFunc = callInst->getFunction();
+    if (!calledFunc)
+    {
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Call instruction has no function");
+        return;
+    }
+
+    // 准备参数 - 根据实际IR系统，从getArguments()获取
+    std::vector<MachineOperand> args;
+    for (auto *arg : callInst->getArguments())
+    {
+        args.push_back(createOperandFromValue(arg));
+    }
+
+    // 创建调用指令
+    auto callMachineInst = InstructionFactory::createCall(calledFunc->getName(), args);
+
+    // 如果函数有返回值，创建结果寄存器
+    if (callInst->getType()->getKind() != sysy::Type::kVoid)
+    {
+        int            resultReg = getOrCreateVirtualRegister(callInst);
+        VRegType       regType = TypeConverter::convertIRTypeToVRegType(callInst->getType());
+        MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
+
+        // 在调用指令前插入结果寄存器（简化处理）
+        callMachineInst->addOperand(result);
+    }
+
+    currentMBB->addInstruction(std::move(callMachineInst));
+}
+
+void MIRBuilder::lowerReturnInst(sysy::ReturnInst *retInst)
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting return instruction");
+
+    if (!currentMBB)
+    {
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "currentMBB is null!");
+        return;
+    }
+
+    std::unique_ptr<MachineInstruction> retMachineInst;
+
+    if (retInst->getNumOperands() > 0)
+    {
+        MachineOperand retValue = createOperandFromValue(retInst->getOperand(0));
+        retMachineInst = InstructionFactory::createReturn(retValue);
+    }
+    else
+    {
+        retMachineInst = InstructionFactory::createReturn();
+    }
+
+    retMachineInst->setComment("Function return");
+    currentMBB->addInstruction(std::move(retMachineInst));
+}
+
+void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
+{
+    // ✅ 1. 基础安全检查
+    if (!irInst)
+    {
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Branch instruction is null");
+        return;
+    }
+
+    if (!currentMBB)
+    {
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Current MBB is null when processing branch");
+        return;
+    }
+
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting branch instruction");
+
+    // ✅ 2. 检查指令类型
+    auto kind = irInst->getKind();
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Branch instruction kind111: " + std::to_string(static_cast<uint64_t>(kind)));
+
+    // ✅ 3. 安全的类型转换和处理
+    try
+    {
+        if (kind == sysy::Value::kBr)
+        {
+            // 无条件分支处理
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Processing unconditional branch");
+
+            // ✅ 使用原有的方法名
+            auto target = irInst->getTargetBlock();
+            if (!target)
+            {
+                DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Branch target is null");
+                return;
+            }
+
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Branch target: " + target->getName());
+
+            // ✅ 使用正确的方法名
+            auto *targetMBB = getOrCreateBasicBlock(target);
+            if (!targetMBB)
+            {
+                DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Failed to get machine basic block for: " + target->getName());
+                return;
+            }
+
+            // ✅ 创建跳转指令
+            auto jumpInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::BRANCH);
+            // ✅ 使用正确的操作数创建方法
+            jumpInstr->addOperand(MIR::MachineOperand::createBasicBlock(targetMBB));
+            jumpInstr->setComment("unconditional branch");
+
+            currentMBB->addInstruction(std::move(jumpInstr));
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Added unconditional jump instruction");
+        }
+        else if (kind == sysy::Value::kCondBr)
+        {
+            // 条件分支处理
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Processing conditional branch");
+
+            // ✅ 获取条件操作数
+            auto condition = getOrCreateOperand(irInst->getOperand(0));
+            if (condition.getType() == MIR::MachineOperand::Type::Invalid)
+            {
+                DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Invalid condition operand");
+                return;
+            }
+
+            // ✅ 获取目标基本块
+            auto trueBB = irInst->getTrueBlock();
+            auto falseBB = irInst->getFalseBlock();
+
+            if (!trueBB || !falseBB)
+            {
+                DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Invalid conditional branch - missing target blocks");
+                return;
+            }
+
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "True target: " + trueBB->getName() + ", False target: " + falseBB->getName());
+
+            // ✅ 获取目标MBB
+            auto *trueMBB = getOrCreateBasicBlock(trueBB);
+            auto *falseMBB = getOrCreateBasicBlock(falseBB);
+
+            if (!trueMBB || !falseMBB)
+            {
+                DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Failed to get machine basic blocks for conditional branch");
+                return;
+            }
+
+            // ✅ 创建条件分支指令
+            auto branchInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::BRANCH_COND);
+            branchInstr->addOperand(condition);
+            branchInstr->addOperand(MIR::MachineOperand::createBasicBlock(trueMBB));
+            branchInstr->addOperand(MIR::MachineOperand::createBasicBlock(falseMBB));
+            branchInstr->setComment("conditional branch");
+
+            currentMBB->addInstruction(std::move(branchInstr));
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Added conditional branch instruction");
+        }
+        else
+        {
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Unknown branch instruction kind: " + std::to_string(static_cast<int>(kind)));
+        }
+    }
+    catch (const std::exception &e)
+    {
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Exception in lowerBranchInst: " + std::string(e.what()));
+    }
+    catch (...)
+    {
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Unknown exception in lowerBranchInst");
+    }
+}
+
+void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting GetElementPtr instruction");
+
+    // 根据实际IR系统，第一个操作数是基址指针
+    MachineOperand basePtr = createOperandFromValue(gepInst->getOperand(0));
+    int            resultReg = getOrCreateVirtualRegister(gepInst);
+    VRegType       regType = VRegType::Pointer;
+    MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
+
+    // 简化处理：计算偏移量并加到基址上
+    // 实际实现需要根据类型信息计算正确的偏移
+
+    if (gepInst->getNumOperands() == 2)
+    {
+        // 简单情况：只有一个索引
+        MachineOperand index = createOperandFromValue(gepInst->getOperand(1));
+
+        // 如果索引是常量0，直接复制指针
+        if (isConstant(gepInst->getOperand(1)) && getConstantValue(gepInst->getOperand(1)) == 0)
+        {
+            auto moveInst = InstructionFactory::createMove(result, basePtr);
+            moveInst->setComment("GEP with zero offset");
+            currentMBB->addInstruction(std::move(moveInst));
+        }
+        else
+        {
+            // 计算偏移地址
+            auto addInst = InstructionFactory::createAdd(result, basePtr, index);
+            addInst->setComment("GEP address calculation");
+            currentMBB->addInstruction(std::move(addInst));
+        }
+    }
+    else
+    {
+        // 复杂情况：多个索引，需要逐步计算
+        // 这里简化为直接复制基址
+        auto moveInst = InstructionFactory::createMove(result, basePtr);
+        moveInst->setComment("Complex GEP (simplified)");
+        currentMBB->addInstruction(std::move(moveInst));
+    }
+}
+
+// ============================================================================
+// 辅助方法实现
+// ============================================================================
+
+int MIRBuilder::getOrCreateVirtualRegister(sysy::Value *val)
+{
+    if (!val || !currentMF)
+    {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Invalid value or function in getOrCreateVirtualRegister");
+        return -1;
+    }
+
+    auto it = valueToVReg.find(val);
+    if (it != valueToVReg.end())
+    {
+        return it->second;
+    }
+
+    VRegType regType = TypeConverter::convertIRTypeToVRegType(val->getType());
+    int      vreg = currentMF->createVirtualRegister(regType);
+    valueToVReg[val] = vreg;
+
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Created virtual register v" + std::to_string(vreg) + " for value: " + val->getName());
+
+    return vreg;
+}
+
+MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val)
+{
+    if (!val)
+    {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Null value in createOperandFromValue");
+        return OperandFactory::createImmediate(0);
+    }
+
+    // 检查是否是常量
+    if (isConstant(val))
+    {
+        if (val->getType()->getKind() == sysy::Type::kFloat)
+        {
+            return OperandFactory::createFloatImmediate(getConstantFloatValue(val));
+        }
+        else
+        {
+            return OperandFactory::createImmediate(getConstantValue(val));
+        }
+    }
+
+    // 检查是否已有虚拟寄存器
+    auto it = valueToVReg.find(val);
+    if (it != valueToVReg.end())
+    {
+        VRegType type = TypeConverter::convertIRTypeToVRegType(val->getType());
+        return OperandFactory::createVirtualReg(it->second, type);
+    }
+
+    // 处理基本块标签
+    if (auto *block = sysy::dyncast<sysy::BasicBlock>(val))
+    {
+        MachineBasicBlock *machineBlock = getOrCreateBasicBlock(block);
+        return OperandFactory::createBlockLabel(machineBlock);
+    }
+
+    // 处理函数
+    if (auto *func = sysy::dyncast<sysy::Function>(val))
+    {
+        return OperandFactory::createFunctionLabel(func->getName());
+    }
+
+    // 创建新的虚拟寄存器
+    int vreg = getOrCreateVirtualRegister(val);
+    if (vreg >= 0)
+    {
+        VRegType type = TypeConverter::convertIRTypeToVRegType(val->getType());
+        return OperandFactory::createVirtualReg(vreg, type);
+    }
+
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Failed to create operand for value, using immediate 0");
+    return OperandFactory::createImmediate(0);
+}
+
+MIR::MachineBasicBlock *MIRBuilder::getOrCreateBasicBlock(sysy::BasicBlock *irBB)
+{
+    if (!irBB)
+    {
+        Utils::Debug::error("IR->MIR: Attempting to create machine BB from null IR BB");
+        throw std::runtime_error("Null basic block in getOrCreateBasicBlock");
+    }
+
+    Utils::Debug::verbose("IR->MIR: Getting/creating machine BB for: " + irBB->getName());
+
+    auto it = basicBlockMap.find(irBB);
+    if (it != basicBlockMap.end())
+    {
+        Utils::Debug::verbose("IR->MIR: Found existing machine BB: " + it->second->getName());
+        return it->second;
+    }
+
+    // 创建新的机器基本块
+    auto  machineBB = std::make_unique<MIR::MachineBasicBlock>(irBB->getName());
+    auto *result = machineBB.get();
+
+    Utils::Debug::debug("IR->MIR: Created new machine BB: " + irBB->getName());
+
+    if (!currentMF)
+    {
+        Utils::Debug::error("IR->MIR: No current function when creating basic block");
+        throw std::runtime_error("No current function for basic block creation");
+    }
+
+    currentMF->addBasicBlock(std::move(machineBB));
+    basicBlockMap[irBB] = result;
+
+    return result;
+}
+
+// 修复 getOrCreateOperand 方法 - 将其移到 MIRBuilder 类内部
+MIR::MachineOperand MIRBuilder::getOrCreateOperand(sysy::Value *irValue)
+{
+    if (auto constant = dynamic_cast<sysy::ConstantValue *>(irValue))
+    {
+        if (constant->isI32())
+        {
+            return MIR::OperandFactory::createImmediate(constant->getInt());
+        }
+        else if (constant->isFloat())
+        {
+            return MIR::OperandFactory::createFloatImmediate(constant->getFloat());
+        }
+        else if (constant->isI1())
+        {
+            return MIR::OperandFactory::createImmediate(constant->getBool() ? 1 : 0);
+        }
+    }
+
+    // 处理其他类型的值（寄存器、全局变量等）
+    auto it = valueMapping.find(irValue);
+    if (it != valueMapping.end())
+    {
+        return it->second;
+    }
+
+    // 创建新的虚拟寄存器
+    MIR::VRegType vregType = MIR::TypeConverter::convertIRTypeToVRegType(irValue->getType());
+    int           vregId = currentMachineFunc->createVirtualRegister(vregType);
+    auto          operand = MIR::OperandFactory::createVirtualReg(vregId, vregType);
+
+    valueMapping[irValue] = operand;
+    return operand;
+}
+
+// ============================================================================
+// 常量处理
+// ============================================================================
+
+bool MIRBuilder::isConstant(sysy::Value *val)
+{
+    return val && sysy::dyncast<sysy::ConstantValue>(val) != nullptr;
+}
+
+// 修复 getConstantValue 方法的参数名
+int64_t MIRBuilder::getConstantValue(sysy::Value *value)
+{ // 修复：统一使用 value
+    if (auto constant = dynamic_cast<sysy::ConstantValue *>(value))
+    {
+        if (constant->isI32())
+        {
+            return constant->getInt();
+        }
+        else if (constant->isFloat())
+        {
+            return static_cast<int64_t>(constant->getFloat());
+        }
+        else if (constant->isI1())
+        {
+            return constant->getBool() ? 1 : 0;
+        }
+    }
+
+    Utils::Debug::error("无法获取常量值: " + value->getName());
+    return 0;
+}
+
+float MIRBuilder::getConstantFloatValue(sysy::Value *val)
+{
+    if (auto *constant = sysy::dyncast<sysy::ConstantValue>(val))
+    {
+        if (constant->isFloat())
+        {
+            return constant->getFloat();
+        }
+    }
+    return 0.0f;
+}
+
+// ============================================================================
+// 控制流处理
+// ============================================================================
+
+void MIRBuilder::addControlFlowEdge(MachineBasicBlock *from, MachineBasicBlock *to)
+{
+    if (from && to)
+    {
+        from->addSuccessor(to);
+        to->addPredecessor(from);
+        DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Added control flow edge: " + from->getName() + " -> " + to->getName());
+    }
+}
+
+void MIRBuilder::finalizeControlFlowGraph()
+{
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Finalizing control flow graph");
+
+    // 验证控制流图的完整性
+    for (auto &func : machineModule->getFunctions())
+    {
+        for (auto &block : func->getBasicBlocks())
+        {
+            // 检查每个基本块是否有终结指令
+            const auto &instructions = block->getInstructions();
+            if (!instructions.empty())
+            {
+                const auto &lastInst = instructions.back();
+                if (!lastInst->getTerminator())
+                {
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Basic block " + block->getName() + " does not end with terminator instruction");
+                }
+            }
+        }
+    }
+}
+
+// ============================================================================
+// 错误处理和验证
+// ============================================================================
+
+void MIRBuilder::reportError(const std::string &message)
+{
+    DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "MIRBuilder error: " + message);
+    throw std::runtime_error("MIRBuilder: " + message);
+}
+
+void MIRBuilder::validateInstruction(sysy::Instruction *irInst)
+{
+    if (!irInst)
+    {
+        reportError("Null instruction passed to validateInstruction");
+    }
+
+    // 验证指令的操作数
+    for (int i = 0; i < irInst->getNumOperands(); ++i)
+    { // 修正：使用int避免符号比较警告
+        sysy::Value *operand = irInst->getOperand(i);
+        if (!operand)
+        {
+            reportError("Instruction has null operand at index " + std::to_string(i));
+        }
+
+        if (!operand->getType())
+        {
+            reportError("Instruction operand has null type at index " + std::to_string(i));
+        }
+    }
+
+    // 验证指令的类型
+    if (!irInst->getType())
+    {
+        reportError("Instruction has null type");
+    }
+}
+
+// ============================================================================
+// 统计和调试
+// ============================================================================
+
+void MIRBuilder::printStatistics() const
+{
+    DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "=== MIRBuilder Statistics ===");
+    DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "Functions generated: " + std::to_string(totalFunctionsGenerated));
+    DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "Basic blocks generated: " + std::to_string(totalBasicBlocksGenerated));
+    DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "Instructions generated: " + std::to_string(totalInstructionsGenerated));
+    DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "Virtual registers created: " + std::to_string(valueToVReg.size()));
+
+    if (machineModule)
+    {
+        DEBUG_INFO_CAT(
+            Utils::DebugCategory::IR_TO_MIR, "Total virtual registers in module: " + std::to_string(machineModule->getTotalVirtualRegisterCount()));
+    }
+}
+
+void MIRBuilder::validateGeneratedMIR() const
+{
+    if (!machineModule)
+    {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "No machine module to validate");
+        return;
+    }
+
+    DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "Validating generated MIR...");
+
+    std::vector<std::string> errors;
+    bool                     isValid = MIRValidator::validateModule(machineModule.get(), errors);
+
+    if (isValid)
+    {
+        DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "MIR validation passed");
+    }
+    else
+    {
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "MIR validation failed with " + std::to_string(errors.size()) + " errors:");
+        for (const auto &error : errors)
+        {
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "  " + error);
+        }
+    }
+}
+
+// ============================================================================
+// 清理和重置
+// ============================================================================
+
+void MIRBuilder::reset()
+{
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Resetting MIRBuilder state");
+
+    machineModule.reset();
+    valueToVReg.clear();
+    blockMapping.clear();
+    functionMapping.clear();
+
+    currentMF = nullptr;
+    currentMBB = nullptr;
+
+    totalInstructionsGenerated = 0;
+    totalBasicBlocksGenerated = 0;
+    totalFunctionsGenerated = 0;
+}
+
+} // namespace MIR

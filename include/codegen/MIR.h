@@ -1,172 +1,4 @@
 // MIR核心数据结构
-/*
-#pragma once
-
-#include <memory>
-#include <string>
-#include <vector>
-
-namespace mir
-{
-
-class MachineOperand;
-class MachineInstr;
-class MachineBasicBlock;
-class MachineFunction;
-class MachineModule;
-
-// 机器指令操作码
-enum class MIROpcode
-{
-    MOV, // dst = src
-    LOAD, // dst = [addr]
-    STORE, // [addr] = src
-    ADD,
-    SUB,
-    MUL,
-    DIV,
-    CMP, // cmp dst = lhs - rhs
-    BR, // unconditional branch
-    BREQ,
-    BRNE,
-    BRLT,
-    BRGT,
-    BRLE,
-    BRGE,
-    CALL,
-    RET,
-    // … 可根据架构扩展
-};
-
-// 机器指令操作数类型
-enum class MIROperandKind
-{
-    VReg, // 虚拟寄存器
-    PhysReg, // 物理寄存器（寄存器分配后）
-    Imm, // 立即数
-    Label // 跳转标签
-};
-
-// 机器指令操作数
-class MachineOperand
-{
-public:
-    MIROperandKind kind;
-    int            reg; // VReg / PhysReg index
-    int            imm; // 如果是立即数
-    std::string    label; // 如果是跳转标签
-
-    // 静态工厂方法
-    static MachineOperand vreg(int id)
-    {
-        return { MIROperandKind::VReg, id, 0, "" };
-    }
-    static MachineOperand phys(int id)
-    {
-        return { MIROperandKind::PhysReg, id, 0, "" };
-    }
-    static MachineOperand imm(int val)
-    {
-        return { MIROperandKind::Imm, 0, val, "" };
-    }
-    static MachineOperand lbl(const std::string &l)
-    {
-        return { MIROperandKind::Label, 0, 0, l };
-    }
-
-    // 构造函数
-    MachineOperand(MIROperandKind k, int r, int i, const std::string &l)
-        : kind(k)
-        , reg(r)
-        , imm(i)
-        , label(l)
-    {
-    }
-};
-
-// 机器指令
-class MachineInstr
-{
-public:
-    MIROpcode                   opcode;
-    std::vector<MachineOperand> operands;
-
-    MachineInstr(MIROpcode op, std::vector<MachineOperand> ops)
-        : opcode(op)
-        , operands(std::move(ops))
-    {
-    }
-};
-
-// 机器基本块
-class MachineBasicBlock
-{
-public:
-    std::string                                label; // eg. ".L0", ".L1"
-    std::vector<std::unique_ptr<MachineInstr>> instructions;
-    MachineFunction                           *parent;
-
-    MachineBasicBlock(const std::string &l, MachineFunction *p)
-        : label(l)
-        , parent(p)
-    {
-    }
-
-    void addInstruction(std::unique_ptr<MachineInstr> inst)
-    {
-        instructions.push_back(std::move(inst));
-    }
-};
-
-// 机器函数
-class MachineFunction
-{
-public:
-    std::string                                     name;
-    std::vector<std::unique_ptr<MachineBasicBlock>> blocks;
-    MachineModule                                  *parent;
-    int                                             nextVirtualRegId;
-
-    MachineFunction(const std::string &n, MachineModule *p)
-        : name(n)
-        , parent(p)
-        , nextVirtualRegId(0)
-    {
-    }
-
-    int newVReg()
-    {
-        return nextVirtualRegId++;
-    }
-
-    MachineBasicBlock *addBasicBlock(const std::string &label)
-    {
-        auto block = std::make_unique<MachineBasicBlock>(label, this);
-        auto ptr = block.get();
-        blocks.push_back(std::move(block));
-        return ptr;
-    }
-};
-
-// 机器模块
-class MachineModule
-{
-public:
-    std::vector<std::unique_ptr<MachineFunction>> functions;
-
-    MachineFunction *addFunction(const std::string &name)
-    {
-        auto func = std::make_unique<MachineFunction>(name, this);
-        auto ptr = func.get();
-        functions.push_back(std::move(func));
-        return ptr;
-    }
-};
-
-} // namespace mir
-
-*/
-
 #ifndef CODEGEN_MIR_H
 #define CODEGEN_MIR_H
 
@@ -196,30 +28,50 @@ enum class VRegType
     Pointer // 指针寄存器
 };
 
-// 操作数类型
+// 统一使用一个枚举类型
 enum class OperandType
 {
-    VirtualRegister, // 虚拟寄存器
-    PhysicalRegister, // 物理寄存器
-    Immediate, // 立即数
-    MemoryAddress, // 内存地址
-    BasicBlockLabel, // 基本块标签
-    GlobalSymbol // 全局符号
+    Invalid, // ✅ 添加无效类型
+    VirtualRegister,
+    PhysicalRegister,
+    Immediate,
+    FloatImmediate,
+    BasicBlock, // 添加基本块类型
+    MemoryAddress,
+    BasicBlockLabel,
+    GlobalSymbol
 };
 
 // 机器操作数
 class MachineOperand
 {
+public:
+    // 使用统一的类型别名，避免冲突
+    using Type = OperandType;
+
 private:
     OperandType type;
-    VRegType    regType;
+    VRegType    regType; // 添加寄存器类型成员
 
-    union
+    union Value
     {
-        int     virtualRegId; // 虚拟寄存器ID
-        int     physicalRegId; // 物理寄存器ID
-        int64_t immediate; // 立即数值
-        int     memoryOffset; // 内存偏移
+        struct
+        {
+            int      id;
+            VRegType regType;
+        } virtualReg;
+
+        int                physicalReg;
+        int64_t            immediate;
+        double             floatImmediate;
+        MachineBasicBlock *basicBlock;
+        void              *globalAddress;
+        int                frameIndex;
+
+        // 添加缺失的成员
+        int virtualRegId; // 虚拟寄存器ID
+        int physicalRegId; // 物理寄存器ID
+        int memoryOffset; // 内存偏移
     } value;
 
     std::string        symbolName; // 符号名称
@@ -236,6 +88,8 @@ public:
     static MachineOperand createMemory(int offset);
     static MachineOperand createLabel(MachineBasicBlock *block);
     static MachineOperand createSymbol(const std::string &name);
+    // 添加创建基本块操作数的静态方法
+    static MachineOperand createBasicBlock(MachineBasicBlock *bb);
 
     // 访问器
     OperandType getType() const
@@ -258,6 +112,8 @@ public:
     {
         return targetBlock;
     }
+    // 添加获取基本块的方法
+    MachineBasicBlock *getBasicBlock() const;
 
     // 工具方法
     bool isRegister() const;
@@ -267,6 +123,8 @@ public:
     bool isMemory() const;
     bool isLabel() const;
     bool isSymbol() const;
+    // 添加类型检查方法
+    bool isBasicBlock() const;
 
     std::string toString() const;
 
@@ -325,13 +183,14 @@ enum class MachineOpcode
     SELECT,
     ALLOCA,
 
-    // 条件分支
-    BRANCH_EQ,
-    BRANCH_NE,
-    BRANCH_LT,
-    BRANCH_LE,
-    BRANCH_GT,
-    BRANCH_GE
+    // 分支指令
+    BRANCH_COND, // 条件分支
+    BRANCH_EQ, // 相等分支
+    BRANCH_NE, // 不等分支
+    BRANCH_LT, // 小于分支
+    BRANCH_GT, // 大于分支
+    BRANCH_LE, // 小于等于分支
+    BRANCH_GE, // 大于等于分支
 };
 
 // 机器指令
@@ -652,7 +511,7 @@ class MachineGlobalVariable
 {
 private:
     std::string          name;
-    VRegType             type;
+    VRegType             regType;
     bool                 isConstant;
     std::vector<uint8_t> initialData;
     size_t               size;
@@ -665,9 +524,9 @@ public:
     {
         return name;
     }
-    VRegType getType() const
+    VRegType getRegType() const
     {
-        return type;
+        return regType;
     }
     void setConstant(bool constant)
     {

@@ -3,6 +3,7 @@
 #include "antlr4-runtime.h"
 #include "backend/Backend.h"
 #include "codegen/MIR.h"
+#include "codegen/MIRBuilder.h"
 #include "codegen/MIRUtils.h"
 #include "ir/IROptimizer.h"
 #include "utils/Debug.h"
@@ -385,14 +386,45 @@ int main(int argc, char **argv)
         // generate MIR (Machine IR)
         if (argStopAfter == "mir")
         {
-            Utils::Debug::info("Starting MIR generation...");
-            // testMIRUtils();
-            // TODO: 实现MIR生成
-            // MIRBuilder builder;
-            // auto machineModule = builder.lowerModule(moduleIR);
-            // writeOutput(machineModule->toString());
-            Utils::Debug::warn("MIR generation not implemented yet");
-            writeOutput("// MIR generation not implemented yet");
+            // 🔍 添加 IR 内容验证
+            DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "验证生成的 IR 内容:");
+
+            // ✅ 正确的遍历方式
+            for (auto &funcPair : *moduleIR->getFunctions())
+            {
+                auto *func = funcPair.second;
+                auto  basicBlocks = func->getBasicBlocks();
+
+                DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "函数: " + func->getName() + " 包含基本块");
+
+                // 替换第431行附近的代码
+                for (const auto &bb : basicBlocks)
+                {
+                    const auto &instructions = bb->getInstructions();
+                    DEBUG_INFO_CAT(
+                        Utils::DebugCategory::IR_TO_MIR, "  基本块: " + bb->getName() + " 有 " + std::to_string(instructions.size()) + " 条指令");
+
+                    // ✅ 使用迭代器和计数器
+                    size_t i = 1;
+                    for (const auto &inst : instructions)
+                    {
+                        std::ostringstream oss;
+                        inst->print(oss);
+                        DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "    指令[" + std::to_string(i) + "]: " + oss.str());
+                        ++i;
+                    }
+                }
+            }
+
+            // 创建MIR构建器并转换IR到MIR
+            MIR::MIRBuilder builder;
+            auto            machineModule = builder.lowerModule(moduleIR);
+
+            Utils::Debug::info("MIR generation completed successfully");
+
+            // 输出MIR表示
+            writeOutput(machineModule->toString());
+
             Utils::Debug::cleanup();
             return EXIT_SUCCESS;
         }

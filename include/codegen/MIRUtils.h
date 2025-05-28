@@ -128,6 +128,8 @@ public:
 
     // 控制流指令创建
     static std::unique_ptr<MachineInstruction> createJump(MachineBasicBlock *target);
+    // 修改无条件分支方法，提供默认参数版本
+    static std::unique_ptr<MachineInstruction> createBranch(MachineBasicBlock *target);
     static std::unique_ptr<MachineInstruction> createBranch(MachineBasicBlock *target, MachineOpcode condition);
     static std::unique_ptr<MachineInstruction> createCall(const std::string &funcName, const std::vector<MachineOperand> &args);
     static std::unique_ptr<MachineInstruction> createReturn(const MachineOperand &value);
@@ -140,6 +142,10 @@ public:
     // 带注释的指令创建
     static std::unique_ptr<MachineInstruction> createWithComment(
         MachineOpcode opcode, const std::vector<MachineOperand> &operands, const std::string &comment);
+
+    // 条件分支指令创建方法
+    static std::unique_ptr<MachineInstruction> createConditionalBranch(
+        const MachineOperand &condition, MachineBasicBlock *trueBlock, MachineBasicBlock *falseBlock);
 };
 
 // ============================================================================
