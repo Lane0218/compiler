@@ -142,12 +142,8 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
     // 设置参数
     setupFunctionParameters(irFunc, machineFunc.get());
 
-    // 转换基本块内容
-    Utils::Debug::debug("IR->MIR: Converting basic blocks for function: " + irFunc->getName());
-    for (auto &bb : irFunc->getBasicBlocks())
-    {
-        lowerBasicBlock(bb.get());
-    }
+    // ✅ 正确调用：使用 lowerBasicBlocks 而不是直接循环
+    lowerBasicBlocks(irFunc);
 
     // 构建控制流图
     buildControlFlowGraph(irFunc);
@@ -155,8 +151,6 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
     // 清理状态
     currentMF = nullptr;
     basicBlockMap.clear();
-
-    currentMF = nullptr;
 
     return machineFunc;
 }
@@ -183,25 +177,15 @@ void MIRBuilder::lowerBasicBlocks(sysy::Function *irFunc)
 {
     DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting basic blocks for function: " + irFunc->getName());
 
-    // 第一遍：创建所有基本块
+    // 转换每个基本块的内容
     for (auto &irBB : irFunc->getBasicBlocks())
     {
-        auto machineBB = lowerBasicBlock(irBB.get());
-        if (machineBB)
-        {
-            blockMapping[irBB.get()] = machineBB.get();
-            currentMF->addBasicBlock(std::move(machineBB));
-            totalBasicBlocksGenerated++;
-        }
-    }
-
-    // 第二遍：转换指令
-    for (auto &irBB : irFunc->getBasicBlocks())
-    {
-        currentMBB = blockMapping[irBB.get()];
+        currentMBB = basicBlockMap[irBB.get()]; // 设置当前基本块
         if (currentMBB)
         {
+            // ✅ 调用 lowerInstructions 而不是直接处理指令
             lowerInstructions(irBB.get());
+            totalBasicBlocksGenerated++;
         }
     }
 }
@@ -231,40 +215,6 @@ void MIRBuilder::buildControlFlowGraph(sysy::Function *irFunc)
 // ============================================================================
 // 基本块级转换
 // ============================================================================
-
-std::unique_ptr<MIR::MachineBasicBlock> MIRBuilder::lowerBasicBlock(sysy::BasicBlock *irBB)
-{
-    if (!irBB)
-    {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Null basic block passed to lowerBasicBlock");
-        return nullptr;
-    }
-
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR,
-        "Processing BB: " + irBB->getName() + " with " + std::to_string(irBB->getInstructions().size()) + " instructions");
-
-    // ✅ 1. 先创建 MachineBasicBlock
-    auto machineBB = std::make_unique<MIR::MachineBasicBlock>(irBB->getName());
-
-    // ✅ 2. 设置 currentMBB
-    currentMBB = machineBB.get();
-
-    // ✅ 3. 处理指令（现在 currentMBB 不为空）
-    int processedCount = 0;
-    for (auto &inst : irBB->getInstructions())
-    {
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Processing instruction " + std::to_string(++processedCount));
-        lowerInstruction(inst.get());
-    }
-
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR,
-        "BB processing complete. MIR instructions in currentMBB: " + std::to_string(currentMBB->getInstructionCount()));
-
-    // ✅ 4. 清理状态
-    currentMBB = nullptr;
-
-    return machineBB;
-}
 
 void MIRBuilder::lowerInstructions(sysy::BasicBlock *irBB)
 {
@@ -363,7 +313,11 @@ void MIRBuilder::lowerInstruction(sysy::Instruction *irInst)
         lowerReturnInst(static_cast<sysy::ReturnInst *>(irInst));
         break;
     case sysy::Value::kBr:
+        DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "kBr instruction found!!!!");
+        lowerBranchInst(irInst);
+        break;
     case sysy::Value::kCondBr:
+        DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "kCondBr instruction found!!!!");
         lowerBranchInst(irInst);
         break;
     case sysy::Value::kCall:
