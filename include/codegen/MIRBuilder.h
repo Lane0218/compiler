@@ -22,8 +22,10 @@ private:
     std::unordered_map<sysy::Function *, MachineFunction *>     functionMapping;
 
     // 当前上下文
-    MachineFunction   *currentMF;
-    MachineBasicBlock *currentMBB;
+    MachineFunction                                            *currentMF = nullptr;
+    MachineBasicBlock                                          *currentMBB = nullptr;
+    std::unordered_map<sysy::BasicBlock *, MachineBasicBlock *> basicBlockMap;
+    std::unordered_map<sysy::Value *, MIR::MachineOperand>      valueMap;
 
     // 统计信息
     int totalInstructionsGenerated;
