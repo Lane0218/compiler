@@ -192,9 +192,18 @@ public:
     {
     }
 
-    Type *getElementType() const
-    {
-        return elemType;
+    Type *getElementType() const {
+        if (dims.size() <= 1) {
+            return elemType;  // 最后一维，返回基础类型
+        } else {
+            // 返回去掉第一维后的数组类型
+            std::vector<size_t> innerDims(dims.begin() + 1, dims.end());
+            return ArrayType::get(elemType, innerDims);
+        }
+    }
+    
+    Type *getBaseElementType() const {
+        return elemType;  // 直接返回最内层类型
     }
     const std::vector<size_t> &getDimensions() const
     {
@@ -1463,10 +1472,11 @@ protected:
         if (init)
           addOperand(init);
       }*/
-    GlobalValue(Module *parent, Type *type, const std::string &name, const std::vector<Value *> &dims = {}, Value *init = nullptr)
-        : User(kGlobal, type, name)
-        , parent(parent)
-        , hasInit(init)
+    GlobalValue(Module *parent, Type *type, const std::string &name,
+            const std::vector<Value *> &dims = {},
+            Value *init = nullptr,
+            bool isConst = false)
+    : User(kGlobal, type, name), parent(parent), hasInit(init), isConst(isConst)
     {
         assert(type->isPointer());
 
@@ -1544,11 +1554,11 @@ public:
         functions.emplace(name, func);
         return func;
     };
-    GlobalValue *createGlobalValue(const std::string &name, Type *type, const std::vector<Value *> &dims = {}, Value *init = nullptr)
+    GlobalValue *createGlobalValue(const std::string &name, Type *type, const std::vector<Value *> &dims = {}, Value *init = nullptr, bool isConst = false)
     {
         if (globals.count(name))
             return nullptr;
-        auto global = new GlobalValue(this, type, name, dims, init);
+        auto global = new GlobalValue(this, type, name, dims, init, isConst);
         assert(global);
         children.emplace_back(global);
         globals.emplace(name, global);

@@ -6,7 +6,7 @@
             "type": "cppdbg",
             "request": "launch",
             "program": "${workspaceFolder}/build/bin/sysyc",  // 可执行文件路径
-            "args": ["-s", "ir", "classtest/mytest/global.sy"],        // 运行参数
+            "args": ["-s", "ir", "./testdata/h_functional/01_multiple_returns.sy"],        // 运行参数
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",                      // 工作目录
             "environment": [],

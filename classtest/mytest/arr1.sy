@@ -1,0 +1,16 @@
+int i[1], k[1];
+
+int main() {
+  int j[1], y[1], z[1][2] = {-1};
+  k[0] = getint();
+  y[0] = getint();
+  while (y[0]) {
+    j[0] = z[0][0];
+    while (j[0] < 5) {
+      putint(i[0]);
+    }
+    if (i[0] == z[0][1]) break;
+  }
+  putch(10);
+  return 0;
+}

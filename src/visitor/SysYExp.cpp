@@ -52,22 +52,27 @@ std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
             try
             {
                 exp = std::any_cast<Value *>(expResult);
-                //cerr<<"expResult:"<<exp->getType()->kind<<endl;
             }
             catch (const std::bad_any_cast &)
             {
                 // 处理字面量情况
                 if (expResult.type() == typeid(int))
                 {
-                    exp = ConstantValue::get(std::any_cast<int>(expResult));
+                    return ConstantValue::get(std::any_cast<int>(expResult)); // ✅ 直接 return
                 }
                 else if (expResult.type() == typeid(float))
                 {
-                    exp = ConstantValue::get(std::any_cast<float>(expResult));
+                    return ConstantValue::get(std::any_cast<float>(expResult)); // ✅ 直接 return
                 }
-            }   
+                else
+                {
+                    cerr << "Unsupported literal type in visitExp" << endl;
+                    exit(-1);
+                }
+            }
         }
-        return exp;
+        return exp; // 正常情况 return
+
     }
 
     // 其他处理情况
@@ -86,276 +91,9 @@ std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
  * @return std::any 包含生成的中间表示（IR）的Value*对象。
  * @author ljc
  */
-/*
-std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
-{
-    // 处理单个mulExp的情况（没有加减运算符）
-    if (ctx->addExp() == nullptr)
-    {
-        return visitMulExp(ctx->mulExp());
-    }
 
-    // 确定运算符类型（ADD或SUB）
-    bool isAddition = ctx->ADD() != nullptr;
-
-    // 处理左操作数（递归处理addExp）
-    Value *leftVal = nullptr;
-    auto   left = ctx->addExp()->accept(this);
-    if (left.type() == typeid(Value *))
-    {
-        leftVal = std::any_cast<Value *>(left);
-    }
-    else if (left.type() == typeid(int))
-    {
-        leftVal = ConstantValue::get(std::any_cast<int>(left));
-    }
-    else if (left.type() == typeid(float))
-    {
-        leftVal = ConstantValue::get(std::any_cast<float>(left));
-    }
-
-    // 处理右操作数（mulExp）
-    Value *rightVal = nullptr;
-    auto   right = ctx->mulExp()->accept(this);
-    if (right.type() == typeid(Value *))
-    {
-        rightVal = std::any_cast<Value *>(right);
-    }
-    else if (right.type() == typeid(int))
-    {
-        rightVal = ConstantValue::get(std::any_cast<int>(right));
-    }
-    else if (right.type() == typeid(float))
-    {
-        rightVal = ConstantValue::get(std::any_cast<float>(right));
-    }
-
-    // 类型检查和处理
-    if (!leftVal || !rightVal)
-    {
-        throw std::runtime_error("Invalid operands for arithmetic operation");
-    }
-
-    // 处理类型转换,如果任意操作数是float，则将所有操作数转换为float，类型提升
-    Type *targetType = (leftVal->getType()->isFloat() || rightVal->getType()->isFloat()) ? Type::getFloatType() : Type::getI32Type();
-
-    leftVal = tryAutoCast(leftVal, targetType);
-    rightVal = tryAutoCast(rightVal, targetType);
-
-    // 生成运算指令并确保返回Value*类型
-    Value *result = nullptr;
-    if (leftVal->getType()->isInt())
-    {
-        result = isAddition ? builder.createAddInst(leftVal, rightVal) : builder.createSubInst(leftVal, rightVal);
-    }
-    else if (leftVal->getType()->isFloat())
-    {
-        result = isAddition ? builder.createFAddInst(leftVal, rightVal) : builder.createFSubInst(leftVal, rightVal);
-    }
-    else
-    {
-        throw std::runtime_error("Unsupported type for arithmetic operation");
-    }
-
-    return static_cast<Value *>(result); // 显式转换为Value*再封装为any
-}
-*/
 // 增加常量求值模式（处理全局变量初始化），此时不生产load-store指令，常量折叠
 //发现bug，无法处理a+b+c这种表达式,给注释掉了
-/*
-std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
-{
-    // 常量求值模式
-
-if (mTables.isGlobalScope()) {
-    // 检查当前addExp节点是否有运算符（ADD或SUB）
-    bool hasOp = ctx->ADD() || ctx->SUB();
-    if (hasOp) {
-        // 处理有运算符的情况：左操作数是addExp，右操作数是mulExp
-        ConstantValue* leftVal = nullptr;
-        ConstantValue* rightVal = nullptr;
-
-        // 递归处理左操作数（addExp子节点）
-        auto leftResult = visitAddExp(ctx->addExp());
-        Value* leftValue = std::any_cast<Value*>(leftResult);
-        leftVal = dynamic_cast<ConstantValue*>(leftValue);
-        if (!leftVal) {
-            throw std::runtime_error("Left operand is not a constant in addExp");
-        }
-
-        // 处理右操作数（mulExp子节点）
-        auto rightResult = visit(ctx->mulExp());
-        Value* rightValue = std::any_cast<Value*>(rightResult);
-
-        if (auto load = dynamic_cast<LoadInst*>(rightVal)) {
-            rightValue = load->getOperand(0); // 处理全局常量引用
-        }
-        
-        rightVal = dynamic_cast<ConstantValue*>(rightValue);
-        if (!rightVal) {
-            throw std::runtime_error("Right operand is not a constant in addExp");
-        }
-
-        // 确定运算符类型（加法或减法）
-        bool isAdd = ctx->ADD() != nullptr;
-
-        // 执行加法或减法运算
-        if (leftVal->getType()->isFloat() || rightVal->getType()->isFloat()) {
-            float l = leftVal->getType()->isI32() ? static_cast<float>(leftVal->getInt()) 
-                                                : leftVal->getFloat();
-            float r = rightVal->getType()->isI32() ? static_cast<float>(rightVal->getInt())
-                                                : rightVal->getFloat();
-            float result = isAdd ? (l + r) : (l - r);
-            return static_cast<Value*>(ConstantValue::get(result));
-        } else {
-            int l = leftVal->getInt();
-            int r = rightVal->getInt();
-            int result = isAdd ? (l + r) : (l - r);
-            return static_cast<Value*>(ConstantValue::get(result));
-        }
-    } else {
-        // 无运算符，直接返回mulExp的值
-        auto result = visitMulExp(ctx->mulExp());
-        Value* value = std::any_cast<Value*>(result);
-        ConstantValue* val = dynamic_cast<ConstantValue*>(value);
-        if (!val) {
-            throw std::runtime_error("Operand is not a constant in mulExp");
-        }
-        return static_cast<Value*>(val);
-    }
-}
-
-
-    //-------------------------------------------
-    // 动态代码生成模式（局部变量/函数内逻辑）
-    // 处理单个mulExp的情况（没有加减运算符）
-    if (ctx->addExp() == nullptr)
-    {
-        return visitMulExp(ctx->mulExp());
-    }
-
-    // 确定运算符类型（ADD或SUB）
-    bool isAddition = ctx->ADD() != nullptr;
-
-    // 处理左操作数（递归处理addExp）
-    Value *leftVal = nullptr;
-    auto   left = ctx->addExp()->accept(this);
-    if (left.type() == typeid(Value *))
-    {
-        leftVal = std::any_cast<Value *>(left);
-        // 自动解引用指针（排除函数类型）
-        if (leftVal->getType()->isPointer() && !leftVal->getType()->isFunction())
-        {
-            leftVal = builder.createLoadInst(leftVal);
-        }
-    }
-    else if (left.type() == typeid(int))
-    {
-        leftVal = ConstantValue::get(std::any_cast<int>(left));
-    }
-    else if (left.type() == typeid(float))
-    {
-        leftVal = ConstantValue::get(std::any_cast<float>(left));
-    }
-
-    // 处理右操作数（mulExp）
-    Value *rightVal = nullptr;
-    auto   right = ctx->mulExp()->accept(this);
-    if (right.type() == typeid(Value *))
-    {
-        rightVal = std::any_cast<Value *>(right);
-        // 自动解引用指针（排除函数类型）
-        if (rightVal->getType()->isPointer() && !rightVal->getType()->isFunction())
-        {
-            rightVal = builder.createLoadInst(rightVal);
-        }
-    }
-    else if (right.type() == typeid(int))
-    {
-        rightVal = ConstantValue::get(std::any_cast<int>(right));
-    }
-    else if (right.type() == typeid(float))
-    {
-        rightVal = ConstantValue::get(std::any_cast<float>(right));
-    }
-
-    // 类型检查和处理
-    if (!leftVal || !rightVal)
-    {
-        throw std::runtime_error("Invalid operands for arithmetic operation");
-    }
-
-    // 处理类型转换
-    if (leftVal->getType() != rightVal->getType())
-    {
-        if (leftVal->getType()->isFloat() && rightVal->getType()->isI32())
-        {
-            rightVal = builder.createItoFInst(rightVal);
-        }
-        else if (leftVal->getType()->isI32() && rightVal->getType()->isFloat())
-        {
-            leftVal = builder.createItoFInst(leftVal);
-        }
-        else
-        {
-            throw std::runtime_error("Type mismatch in arithmetic operation");
-        }
-    }
-
-    // 生成运算指令并确保返回Value*类型
-    Value *result = nullptr;
-    if (leftVal->getType()->isI32())
-    {
-        result = isAddition ? builder.createAddInst(leftVal, rightVal) : builder.createSubInst(leftVal, rightVal);
-    }
-    else if (leftVal->getType()->isFloat())
-    {
-        result = isAddition ? builder.createFAddInst(leftVal, rightVal) : builder.createFSubInst(leftVal, rightVal);
-    }
-    else
-    {
-        throw std::runtime_error("Unsupported type for arithmetic operation");
-    }
-
-    return static_cast<Value *>(result); // 显式转换为Value*再封装为any
-}
-*/
-//author:zly
-Value *SysYIRGenerator::tryConvertAnyToValue(const std::any &val)
-{
-    if (val.type() == typeid(int))
-        return ConstantValue::get(std::any_cast<int>(val));
-    if (val.type() == typeid(float))
-        return ConstantValue::get(std::any_cast<float>(val));
-     // 显式尝试所有常见 Value 子类型
-    if (val.type() == typeid(Value *))
-        return std::any_cast<Value *>(val);
-    if (val.type() == typeid(ConstantValue *))
-        return std::any_cast<ConstantValue *>(val);
-    if (val.type() == typeid(LoadInst *))
-        return std::any_cast<LoadInst *>(val);
-    if (val.type() == typeid(AllocaInst *))
-        return std::any_cast<AllocaInst *>(val);
-    if (val.type() == typeid(BinaryInst *))
-        return std::any_cast<BinaryInst *>(val);
-    if (val.type() == typeid(CallInst *))
-        return std::any_cast<CallInst *>(val);
-    if (val.type() == typeid(GetElementPtrInst *))
-        return std::any_cast<GetElementPtrInst *>(val);
-
-    // fallback：尝试使用 void* -> dynamic_cast 成 Value*
-    try {
-        auto raw = std::any_cast<void *>(val);
-        if (auto v = dynamic_cast<Value *>(static_cast<Value *>(raw))) {
-            return v;
-        }
-    } catch (...) {
-        throw SemanticError("Unsupported or invalid value for Value* conversion");
-    }
-
-    throw SemanticError("Unsupported any type to convert to Value*");
-}
-
 Value *SysYIRGenerator::derefIfPointer(Value *val)
 {
     if (val->getType()->isPointer() && !val->getType()->isFunction())
@@ -381,58 +119,71 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
         return ctx->mulExp()->accept(this);
     }
 
-    // 有左子树，说明是 AddExp → AddExp ('+' | '-') MulExp
-    auto left = ctx->addExp()->accept(this);
-    auto right = ctx->mulExp()->accept(this);
+    auto leftAny = ctx->addExp()->accept(this);
+    auto rightAny = ctx->mulExp()->accept(this);
+
     bool isAdd = ctx->ADD() != nullptr;
 
-    // 常量表达式折叠，仅在全局作用域
+    // 常量折叠：仅在全局作用域
     if (mTables.isGlobalScope())
     {
-        if (left.type() == typeid(int) && right.type() == typeid(int))
-        {
-            int l = std::any_cast<int>(left), r = std::any_cast<int>(right);
+        if (leftAny.type() == typeid(int) && rightAny.type() == typeid(int)) {
+            int l = std::any_cast<int>(leftAny);
+            int r = std::any_cast<int>(rightAny);
+            return isAdd ? l + r : l - r;
+        } else if ((leftAny.type() == typeid(int) || leftAny.type() == typeid(float)) &&
+                   (rightAny.type() == typeid(int) || rightAny.type() == typeid(float))) {
+            float l = (leftAny.type() == typeid(int)) ? static_cast<float>(std::any_cast<int>(leftAny))
+                                                      : std::any_cast<float>(leftAny);
+            float r = (rightAny.type() == typeid(int)) ? static_cast<float>(std::any_cast<int>(rightAny))
+                                                       : std::any_cast<float>(rightAny);
             return isAdd ? l + r : l - r;
         }
-        else
-        {
-            float l = left.type() == typeid(int) ? static_cast<float>(std::any_cast<int>(left)) : std::any_cast<float>(left);
-            float r = right.type() == typeid(int) ? static_cast<float>(std::any_cast<int>(right)) : std::any_cast<float>(right);
-            return isAdd ? l + r : l - r;
-        }
     }
 
-    // 局部作用域生成 IR
-    Value *leftVal = tryConvertAnyToValue(left);
-    Value *rightVal = tryConvertAnyToValue(right);
+    // IR生成：转换 any → Value*
+    Value* left = nullptr;
+    Value* right = nullptr;
 
-    leftVal = derefIfPointer(leftVal);
-    rightVal = derefIfPointer(rightVal);
-
-    Type *commonType = getCommonType(leftVal->getType(), rightVal->getType());
-    leftVal = tryAutoCast(leftVal, commonType);
-    rightVal = tryAutoCast(rightVal, commonType);
-
-    Value *result = nullptr;
-    if (commonType->isI32())
-    {
-        result = isAdd ? builder.createAddInst(leftVal, rightVal)
-                       : builder.createSubInst(leftVal, rightVal);
-    }
-    else if (commonType->isFloat())
-    {
-        result = isAdd ? builder.createFAddInst(leftVal, rightVal)
-                       : builder.createFSubInst(leftVal, rightVal);
-    }
+    if (leftAny.type() == typeid(Value*))
+        left = std::any_cast<Value*>(leftAny);
+    else if (leftAny.type() == typeid(int))
+        left = ConstantValue::get(std::any_cast<int>(leftAny));
+    else if (leftAny.type() == typeid(float))
+        left = ConstantValue::get(std::any_cast<float>(leftAny));
     else
-    {
+        throw SemanticError("Invalid left operand in AddExp");
+
+    if (rightAny.type() == typeid(Value*))
+        right = std::any_cast<Value*>(rightAny);
+    else if (rightAny.type() == typeid(int))
+        right = ConstantValue::get(std::any_cast<int>(rightAny));
+    else if (rightAny.type() == typeid(float))
+        right = ConstantValue::get(std::any_cast<float>(rightAny));
+    else
+        throw SemanticError("Invalid right operand in AddExp");
+
+    // 解引用指针
+    left = derefIfPointer(left);
+    right = derefIfPointer(right);
+
+    // 类型对齐 & 运算
+    Type* commonType = getCommonType(left->getType(), right->getType());
+    left = tryAutoCast(left, commonType);
+    right = tryAutoCast(right, commonType);
+
+    Value* result = nullptr;
+    if (commonType->isI32())
+        result = isAdd ? builder.createAddInst(left, right)
+                       : builder.createSubInst(left, right);
+    else if (commonType->isFloat())
+        result = isAdd ? builder.createFAddInst(left, right)
+                       : builder.createFSubInst(left, right);
+    else
         throw SemanticError("Unsupported type in AddExp");
-    }
 
-    return static_cast<Value *>(result);
+    return result;
 }
-
-
 
 /**
  * @brief 访问并处理LVal节点，生成相应的中间表示（IR）。
@@ -443,42 +194,6 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
  * @return 返回一个std::any类型的值，根据LVal是否为赋值语句的左值，返回变量指针或加载指令的结果。
  * @author ljc
  */
-/*
-std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx){
-    // 1. 获取变量名
-    std::string varName = ctx->IDENT()->getText();
-
-    // 2. 在符号表中查找变量
-    Value *var = mTables.lookup(varName);
-    if (!var)
-    {
-        throw std::runtime_error("Undefined variable: " + varName);
-    }
-
-    // 3. 判断是否是赋值语句的左值
-    bool isLeftValue = false;
-    if (ctx->parent)
-    {
-        // 检查父节点是否是赋值语句
-        if (auto assignStmt = dynamic_cast<SysYParser::AssignStmtContext *>(ctx->parent))
-        {
-            if (assignStmt->lVal() == ctx)
-            {
-                isLeftValue = true;
-            }
-        }
-    }
-
-    // 4. 如果是赋值语句的左值，直接返回指针
-    if (isLeftValue)
-    {
-        return var;
-    }
-
-    // 5. 否则生成加载指令并返回值
-    return builder.createLoadInst(var);
-}
-*/
 // author:zly
 std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
 {
@@ -487,6 +202,15 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
     if (!var)
     {
         throw std::runtime_error("Undefined variable: " + varName);
+    }
+
+    // 添加调试信息
+    std::cerr << "[DEBUG] Visiting LVal: " << varName << std::endl;
+    std::cerr << "  - Variable type: " << (var->getType() ? var->getType()->kind : -1) << std::endl;
+    std::cerr << "  - Is pointer: " << (var->getType() ? var->getType()->isPointer() : false) << std::endl;
+    std::cerr << "  - Is constant: " << var->isConstant() << std::endl;
+    if (auto gv = dynamic_cast<GlobalValue*>(var)) {
+        std::cerr << "  - Is global constant: " << gv->isConstant() << std::endl;
     }
 
     // 判断是否是左值（出现在 AssignStmt 的 lVal 部分）
@@ -504,150 +228,67 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
     }
 
     // 处理数组访问:TODO
-    //lVal: IDENT ('[' exp ']')*;
-    cerr<<"var->getName():"<<var->getName()<<endl;
-   
-    // 假设 var 是指向 int[4][2] 的指针
-    if (var->getType()->isPointer()) {
-        // 2. 显式转换为 PointerType
-        PointerType* ptrType = (PointerType*)var->getType();
-        // 3. 获取指针指向的类型
-        Type* pointeeType = ptrType->getBaseType(); // 假设已实现此方法
-        if (pointeeType->isArray()) {
-            std::cout << "DEBUG [ArrayType]: Detected array type: " 
-                    << pointeeType->isPointer() << "\n";
-
-            ArrayType* arrType = dynamic_cast<ArrayType*>(pointeeType); // 注意：这里应该是pointeeType
-            if (!arrType) {
-                std::cerr << "ERROR: Expected array type but got: " 
-                        << typeid(*pointeeType).name() << "\n";
-                throw SemanticError("Expected array type");
-            }
-
-            auto baseType = arrType->getElementType();
-            const auto& dims = arrType->getDimensions();
-            
-            // 调试信息2：打印数组维度信息
-            std::cout << "DEBUG [ArrayDims]: Dimensions=[";
-            for (auto dim : dims) std::cout << dim << ",";
-            std::cout << "], BaseType=" << baseType->isInt() << "\n";
-
-            std::vector<Value*> indices;
-            int dimIdx = 0;
-
-            // 处理每一维的 exp
-            for (auto expCtx : ctx->exp()) {
-                Value* index = std::any_cast<Value*>(expCtx->accept(this));
-                std::cout << "DEBUG [Index" << dimIdx << "]: Raw index value=" 
-                        << index << "\n";
-                
-                index = tryAutoCast(index, Type::getI32Type());
-                std::cout << "DEBUG [Index" << dimIdx << "]: After cast to i32=" 
-                        << index << "\n";
-                
-                indices.push_back(index);
-                if (indices.size() > dims.size()) {
-                    std::cerr << "ERROR: Too many indices (have " << indices.size() 
-                            << ", max " << dims.size() << ")\n";
-                    throw SemanticError("Too many indices for array " + varName);
-                }
-                dimIdx++;
-            }
-
-            // 调试信息3：打印实际使用的索引值
-            std::cout << "DEBUG [Indices]: Using indices=[";
-            for (auto idx : indices) std::cout << idx << ",";
-            std::cout << "]\n";
 
 
-            // 2. 计算存储位置（使用 CreateGEP）
-            // CreateGEP 计算指针偏移，得到目标地址
-            //std::string regName = name + "_" + std::to_string(index);  
-           // Value* addr = builder.createGetElementPtrInst(baseType, alloca, {indexValue}, {}, {}, regName);
-
-            // 计算地址
-            /*std::vector<Value*> gepIndices;
-            gepIndices.push_back(ConstantValue::get(0)); // 必须的初始0索引
-            for(size_t i = 0; i < indices.size(); i++ )
-                gepIndices.push_back(indices[i]);*/
-            GetElementPtrInst* addr = builder.createGetElementPtrInst(ptrType, var, indices, arrType->getDimensions(), {0});
-
-            if (isLeftValue) {
-                std::cout << "DEBUG [Result]: Returning address (LValue)\n";
-                return static_cast<Value*>(addr);  // 注意：这里应该返回addr而不是var
-            } else {
-                LoadInst* load = builder.createLoadInst(static_cast<Value*>(addr));
-                std::cout << "DEBUG [Load]: Loaded value=" << load
-                        << " (type=" << load->getType() << ")\n";
-                return static_cast<Value*>(load);
-            }
-        }
-        else{
-            // var 是地址类型，load取值
-            if (isLeftValue) {
-                return var;
-            } else {
-                LoadInst* load = builder.createLoadInst(var);
-                return static_cast<Value*>(load);
-            }
-        }
-    }
-    else{
-        // var 是值类型，直接返回
-        if (isLeftValue) {
-            throw SemanticError("Cannot assign to non-pointer value " + varName);
-        }
-        return var;
-    }
-    /*
-    if(var->getType()->isArray()){
-        cout << "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhharraay!!!!!!!!!!!!!!!!!!!!!!!" << endl;
+    if (mTables.isArray(varName)) {
         //是数组类型
-        //如果是左值，给地址；如果是右值，load值出来。
-        ArrayType* arrType = dynamic_cast<ArrayType*>(var->getType());
+        //如果是左值，给地址；如果是右值，load值出来
+        ArrayType* arrType =mTables.getArrayType(varName) ;
         if (!arrType) {
             throw SemanticError("Expected array type");
         }
 
-        auto baseType=arrType->getElementType();
         const auto& dims = arrType->getDimensions();
 
         std::vector<Value*> indices;
         int dimIdx = 0;
-
+        
         // 处理每一维的 exp，生成索引
         for (auto expCtx : ctx->exp()) {
             Value* index = std::any_cast<Value*>(expCtx->accept(this));
             index = tryAutoCast(index, Type::getI32Type());
-            indices.push_back(index);
-            if (indices.size() > dims.size()) {
+            
+            if (dimIdx > dims.size()) {
                 throw SemanticError("Too many indices for array " + varName);
             }
+            
+            int currentDimSize = dims[dimIdx];
+            // 如果是常量，直接进行编译时边界检查
+            if (auto constIndex = dynamic_cast<ConstantValue*>(index)) {
+                int indexValue = constIndex->getInt();
+                
+                // 检查负数
+                if (indexValue < 0) {
+                    throw SemanticError("Array index cannot be negative: " + 
+                                    std::to_string(indexValue) + " for array " + varName + 
+                                    "[" + std::to_string(dimIdx) + "]");
+                }
+                
+                // 检查上界（如果维度大小已知）
+                if (currentDimSize > 0 && indexValue >= currentDimSize) {
+                    throw SemanticError("Array index out of bounds: " + 
+                                    std::to_string(indexValue) + " >= " + 
+                                    std::to_string(currentDimSize) + " for array " + varName + 
+                                    "[" + std::to_string(dimIdx) + "]");
+                }
+                
+                std::cerr << "Compile-time bounds check passed: " << varName 
+                        << "[" << indexValue << "] (dim size: " << currentDimSize << ")" << std::endl;
+            }
+            else {
+                // 非常量索引，只能在运行时检查
+                std::cerr << "Runtime index for " << varName << "[" << dimIdx << "], skipping compile-time check" << std::endl;
+            }
+            indices.push_back(index);
             dimIdx++;
         }
-
-        // 如果索引维度小于数组维度，说明取的是子数组（例如 a 是 int[2][3]，a[1] 是 int[3]）
-        // 所以我们每次都往 baseType 里面降维
-        Type* curType = arrType;
-        for (int i = 0; i < indices.size(); ++i) {
-            if (auto* arrayT = dynamic_cast<ArrayType*>(curType)) {
-                curType = arrayT->getElementType(); // 每降一维
-            }
-        }
-
+        auto ptrType =Type::getPointerType(arrType->getBaseElementType());
+        //auto arrPtrType = Type::getPointerType(arrType);
         // 最终获取目标元素的地址
-        var = builder.createGetElementPtrInst(curType, var, indices);
-
+        var = builder.createGetElementPtrInst(ptrType, var, indices);
         
-        if (isLeftValue){
-            return var;
-        }
-        else
-        {
-            LoadInst* load = builder.createLoadInst(var);
-            return static_cast<Value*>(load);
-
-        }
+        
+        return static_cast<Value*>(var);
     }
     else{
         // 普通变量
@@ -667,7 +308,7 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
             }
             return var;
         }
-    }*/
+    }
 }
 
 /**
@@ -788,11 +429,13 @@ std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
         {
             if (operand->getType()->isI32())
             {
-                return builder.createNegInst(operand);
+                UnaryInst* neg=builder.createNegInst(operand);
+                return static_cast<Value*>(neg);
             }
             else if (operand->getType()->isFloat())
             {
-                return builder.createFNegInst(operand);
+                UnaryInst* fneg=builder.createFNegInst(operand);
+                return static_cast<Value*>(fneg);
             }
         }
         else if (op == "!")
@@ -835,87 +478,72 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
     }
 
     // 确定运算符类型（MUL/DIV/MOD）
-    enum
-    {
-        MUL,
-        DIV,
-        MOD
-    } opType
-        = ctx->MUL() ? MUL
-        : ctx->DIV() ? DIV
-                     : MOD;
+    enum { MUL, DIV, MOD } opType =
+        ctx->MUL() ? MUL :
+        ctx->DIV() ? DIV :
+        MOD;
 
     // 处理左操作数（递归处理mulExp）
-    Value *leftVal = nullptr;
-    auto   left = ctx->mulExp()->accept(this);
-    if (left.type() == typeid(Value *))
-    {
-        leftVal = std::any_cast<Value *>(left);
-    }
+    auto left = ctx->mulExp()->accept(this);
+    Value* leftVal = nullptr;
+
+    if (left.type() == typeid(Value*))
+        leftVal = std::any_cast<Value*>(left);
     else if (left.type() == typeid(int))
-    {
         leftVal = ConstantValue::get(std::any_cast<int>(left));
-    }
     else if (left.type() == typeid(float))
-    {
         leftVal = ConstantValue::get(std::any_cast<float>(left));
-    }
 
     // 处理右操作数（unaryExp）
-    Value *rightVal = nullptr;
-    auto   right = ctx->unaryExp()->accept(this);
-    if (right.type() == typeid(Value *))
-    {
-        rightVal = std::any_cast<Value *>(right);
-    }
+    auto right = ctx->unaryExp()->accept(this);
+    Value* rightVal = nullptr;
+
+    if (right.type() == typeid(Value*))
+        rightVal = std::any_cast<Value*>(right);
     else if (right.type() == typeid(int))
-    {
         rightVal = ConstantValue::get(std::any_cast<int>(right));
-    }
     else if (right.type() == typeid(float))
-    {
         rightVal = ConstantValue::get(std::any_cast<float>(right));
-    }
 
-    // 类型检查和处理
+    // 解引用指针
+    leftVal = derefIfPointer(leftVal);
+    rightVal = derefIfPointer(rightVal);
+
+    // 类型检查
     if (!leftVal || !rightVal)
-    {
         throw std::runtime_error("Invalid operands for arithmetic operation");
-    }
 
-    // 处理类型转换,如果任意操作数是float，则将所有操作数转换为float，类型提升
-    Type *targetType = (leftVal->getType()->isFloat() || rightVal->getType()->isFloat()) ? Type::getFloatType() : Type::getI32Type();
+    // 类型提升
+    Type* targetType = (leftVal->getType()->isFloat() || rightVal->getType()->isFloat())
+                         ? Type::getFloatType()
+                         : Type::getI32Type();
 
     leftVal = tryAutoCast(leftVal, targetType);
     rightVal = tryAutoCast(rightVal, targetType);
 
-    // 生成运算指令
-    Value *result = nullptr;
-    if (leftVal->getType()->isI32())
+    // 生成 IR 指令
+    BinaryInst* result = nullptr;
+
+    if (targetType->isI32())
     {
         switch (opType)
         {
         case MUL:
-            result = builder.createMulInst(leftVal, rightVal);
-            break;
+            result = builder.createMulInst(leftVal, rightVal); break;
         case DIV:
-            result = builder.createDivInst(leftVal, rightVal);
-            break;
+            result = builder.createDivInst(leftVal, rightVal); break;
         case MOD:
-            result = builder.createRemInst(leftVal, rightVal);
-            break;
+            result = builder.createRemInst(leftVal, rightVal); break;
         }
     }
-    else if (leftVal->getType()->isFloat())
+    else if (targetType->isFloat())
     {
         switch (opType)
         {
         case MUL:
-            result = builder.createFMulInst(leftVal, rightVal);
-            break;
+            result = builder.createFMulInst(leftVal, rightVal); break;
         case DIV:
-            result = builder.createFDivInst(leftVal, rightVal);
-            break;
+            result = builder.createFDivInst(leftVal, rightVal); break;
         case MOD:
             throw std::runtime_error("Modulo operation not supported for float");
         }
@@ -925,8 +553,9 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
         throw std::runtime_error("Unsupported type for arithmetic operation");
     }
 
-    return static_cast<Value *>(result);
+    return static_cast<Value*>(result);
 }
+
 
 /**
  * @brief 访问常量表达式节点，生成相应的中间表示（IR）。
@@ -1091,7 +720,8 @@ std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
     // 获取左右操作数
     Value *lhs = std::any_cast<Value *>(ctx->eqExp()->accept(this));
     Value *rhs = std::any_cast<Value *>(ctx->relExp()->accept(this));
-
+    lhs = derefIfPointer(lhs);
+    rhs = derefIfPointer(rhs);
     if (!lhs || !rhs)
     {
         throw SemanticError("Comparison operands cannot be null");
@@ -1147,7 +777,8 @@ std::any SysYIRGenerator::visitRelExp(SysYParser::RelExpContext *ctx)
 
     Value *lhs = std::any_cast<Value *>(ctx->relExp()->accept(this));
     Value *rhs = std::any_cast<Value *>(ctx->addExp()->accept(this));
-
+    lhs = derefIfPointer(lhs);
+    rhs = derefIfPointer(rhs);
     if (!lhs || !rhs)
         throw SemanticError("RelExp operand is null");
 
