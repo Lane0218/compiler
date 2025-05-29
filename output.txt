@@ -1,0 +1,1294 @@
+[17:09:12.844] [INFO] SysY Compiler started
+[17:09:12.845] [INFO] Input file: ./testdata/functional/49_if_complex_expr.sy
+[17:09:12.845] [INFO] Stop after: mir
+[17:09:12.845] [INFO] IR optimization: enabled
+[17:09:12.845] [DEBUG] Input file opened successfully
+[17:09:12.845] [INFO] Starting lexical and syntax analysis...
+[17:09:12.846] [INFO] AST generation completed
+[17:09:12.846] [INFO] Starting IR generation...
+Creating unconditional branch to next block...
+Created branch instruction at 0x55c70a71e500 with kind: kBr
+[17:09:12.846] [INFO] IR generation completed
+[17:09:12.846] [INFO] Starting IR optimization...
+[17:09:12.846] [INFO] [IR->MIR] 验证生成的 IR 内容:
+[17:09:12.846] [INFO] [IR->MIR] 函数: getarray 包含基本块
+[17:09:12.846] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[17:09:12.846] [INFO] [IR->MIR] 函数: getch 包含基本块
+[17:09:12.846] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[17:09:12.846] [INFO] [IR->MIR] 函数: getfarray 包含基本块
+[17:09:12.846] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[17:09:12.846] [INFO] [IR->MIR] 函数: getfloat 包含基本块
+[17:09:12.846] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[17:09:12.846] [INFO] [IR->MIR] 函数: getint 包含基本块
+[17:09:12.846] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[17:09:12.846] [INFO] [IR->MIR] 函数: main 包含基本块
+[17:09:12.846] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[1]: br label %next
+[17:09:12.846] [INFO] [IR->MIR]   基本块: next 有 10 条指令
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[1]: %a = alloca i32
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[2]: %b = alloca i32
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[3]: %c = alloca i32
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[4]: %d = alloca i32
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[5]: %result = alloca i32
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[6]: store 5, %a : i32
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[7]: store 5, %b : i32
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[8]: store 1, %c : i32
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[9]: store 2, %result : i32
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[10]: br label %if.cond.0
+[17:09:12.846] [INFO] [IR->MIR]   基本块: if.cond.0 有 6 条指令
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[1]: %0 = load %d : i32
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[2]: %1 = mul %0, 1 : i32
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[3]: %2 = div %1, 2 : i32
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[4]: %3 = icmplt %2, 0 : i32
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[5]: condbr %3, label %if.then.0, label %lor.rhs.0
+[17:09:12.846] [INFO] [IR->MIR]   基本块: if.then.0 有 2 条指令
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[1]: %12 = load %result : i32
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[2]: @putint(%12) : void
+[17:09:12.846] [VERBOSE] [IR->MIR]     指令[3]: br label %if.merge.0
+[17:09:12.847] [INFO] [IR->MIR]   基本块: if.merge.0 有 1 条指令
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[1]: br label %if.cond.1
+[17:09:12.847] [INFO] [IR->MIR]   基本块: lor.rhs.0 有 5 条指令
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[1]: %4 = load %a : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[2]: %5 = load %b : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[3]: %6 = sub %4, %5 : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[4]: %7 = icmpne %6, 0 : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[5]: condbr %7, label %land.rhs.0, label %if.merge.0
+[17:09:12.847] [INFO] [IR->MIR]   基本块: land.rhs.0 有 5 条指令
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[1]: %8 = load %c : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[2]: %9 = add %8, 3 : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[3]: %10 = rem %9, 2 : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[4]: %11 = icmpne %10, 0 : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[5]: condbr %11, label %if.then.0, label %if.merge.0
+[17:09:12.847] [INFO] [IR->MIR]   基本块: if.cond.1 有 6 条指令
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[1]: %13 = load %d : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[2]: %14 = rem %13, 2 : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[3]: %15 = add %14, 67 : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[4]: %16 = icmplt %15, 0 : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[5]: condbr %16, label %if.then.1, label %lor.rhs.1
+[17:09:12.847] [INFO] [IR->MIR]   基本块: if.then.1 有 3 条指令
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[1]: store 4, %result : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[2]: %25 = load %result : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[3]: @putint(%25) : void
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[4]: br label %if.merge.1
+[17:09:12.847] [INFO] [IR->MIR]   基本块: if.merge.1 有 2 条指令
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[1]: return 0 : i32
+[17:09:12.847] [INFO] [IR->MIR]   基本块: lor.rhs.1 有 5 条指令
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[1]: %17 = load %a : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[2]: %18 = load %b : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[3]: %19 = sub %17, %18 : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[4]: %20 = icmpne %19, 0 : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[5]: condbr %20, label %land.rhs.1, label %if.merge.1
+[17:09:12.847] [INFO] [IR->MIR]   基本块: land.rhs.1 有 5 条指令
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[1]: %21 = load %c : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[2]: %22 = add %21, 2 : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[3]: %23 = rem %22, 2 : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[4]: %24 = icmpne %23, 0 : i32
+[17:09:12.847] [VERBOSE] [IR->MIR]     指令[5]: condbr %24, label %if.then.1, label %if.merge.1
+[17:09:12.847] [INFO] [IR->MIR] 函数: putarray 包含基本块
+[17:09:12.847] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[17:09:12.847] [INFO] [IR->MIR] 函数: putch 包含基本块
+[17:09:12.847] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[17:09:12.847] [INFO] [IR->MIR] 函数: putf 包含基本块
+[17:09:12.847] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[17:09:12.847] [INFO] [IR->MIR] 函数: putfarray 包含基本块
+[17:09:12.847] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[17:09:12.847] [INFO] [IR->MIR] 函数: putfloat 包含基本块
+[17:09:12.847] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[17:09:12.847] [INFO] [IR->MIR] 函数: putint 包含基本块
+[17:09:12.847] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[17:09:12.847] [INFO] [IR->MIR] 函数: starttime 包含基本块
+[17:09:12.847] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[17:09:12.847] [INFO] [IR->MIR] 函数: stoptime 包含基本块
+[17:09:12.847] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[17:09:12.847] [DEBUG] [IR->MIR] MIRBuilder created
+[17:09:12.847] [INFO] [IR->MIR] Starting IR to MIR conversion for module
+[17:09:12.847] [DEBUG] [IR->MIR] Resetting MIRBuilder state
+[17:09:12.847] [INFO] [MIR_BUILD] 创建机器模块: main_module
+[17:09:12.847] [DEBUG] [IR->MIR] Converting global variables
+[17:09:12.847] [DEBUG] [IR->MIR] Converting functions
+[17:09:12.847] [INFO] Converting function: getarray
+[17:09:12.847] [INFO] [MIR_BUILD] 创建机器函数: getarray
+[17:09:12.847] [DEBUG] IR->MIR: Pre-creating all basic blocks
+[17:09:12.847] [VERBOSE] IR->MIR: Pre-creating BB: entry
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: entry
+[17:09:12.847] [DEBUG] [MIR_BUILD] 创建机器基本块: entry
+[17:09:12.847] [DEBUG] IR->MIR: Created new machine BB: entry
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加基本块到函数 getarray: entry
+[17:09:12.847] [DEBUG] [IR->MIR] Setting up parameters for function: getarray
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v0 (ptr) 在函数 getarray
+[17:09:12.847] [VERBOSE] [IR->MIR] Parameter type ptr -> v0
+[17:09:12.847] [DEBUG] [IR->MIR] Converting basic blocks for function: getarray
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instructions in block: entry
+[17:09:12.847] [DEBUG] [IR->MIR] Building control flow graph for function: getarray
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加函数到模块 main_module: getarray
+[17:09:12.847] [INFO] Converting function: getch
+[17:09:12.847] [INFO] [MIR_BUILD] 创建机器函数: getch
+[17:09:12.847] [DEBUG] IR->MIR: Pre-creating all basic blocks
+[17:09:12.847] [VERBOSE] IR->MIR: Pre-creating BB: entry
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: entry
+[17:09:12.847] [DEBUG] [MIR_BUILD] 创建机器基本块: entry
+[17:09:12.847] [DEBUG] IR->MIR: Created new machine BB: entry
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加基本块到函数 getch: entry
+[17:09:12.847] [DEBUG] [IR->MIR] Setting up parameters for function: getch
+[17:09:12.847] [DEBUG] [IR->MIR] Converting basic blocks for function: getch
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instructions in block: entry
+[17:09:12.847] [DEBUG] [IR->MIR] Building control flow graph for function: getch
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加函数到模块 main_module: getch
+[17:09:12.847] [INFO] Converting function: getfarray
+[17:09:12.847] [INFO] [MIR_BUILD] 创建机器函数: getfarray
+[17:09:12.847] [DEBUG] IR->MIR: Pre-creating all basic blocks
+[17:09:12.847] [VERBOSE] IR->MIR: Pre-creating BB: entry
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: entry
+[17:09:12.847] [DEBUG] [MIR_BUILD] 创建机器基本块: entry
+[17:09:12.847] [DEBUG] IR->MIR: Created new machine BB: entry
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加基本块到函数 getfarray: entry
+[17:09:12.847] [DEBUG] [IR->MIR] Setting up parameters for function: getfarray
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v0 (ptr) 在函数 getfarray
+[17:09:12.847] [VERBOSE] [IR->MIR] Parameter type ptr -> v0
+[17:09:12.847] [DEBUG] [IR->MIR] Converting basic blocks for function: getfarray
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instructions in block: entry
+[17:09:12.847] [DEBUG] [IR->MIR] Building control flow graph for function: getfarray
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加函数到模块 main_module: getfarray
+[17:09:12.847] [INFO] Converting function: getfloat
+[17:09:12.847] [INFO] [MIR_BUILD] 创建机器函数: getfloat
+[17:09:12.847] [DEBUG] IR->MIR: Pre-creating all basic blocks
+[17:09:12.847] [VERBOSE] IR->MIR: Pre-creating BB: entry
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: entry
+[17:09:12.847] [DEBUG] [MIR_BUILD] 创建机器基本块: entry
+[17:09:12.847] [DEBUG] IR->MIR: Created new machine BB: entry
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加基本块到函数 getfloat: entry
+[17:09:12.847] [DEBUG] [IR->MIR] Setting up parameters for function: getfloat
+[17:09:12.847] [DEBUG] [IR->MIR] Converting basic blocks for function: getfloat
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instructions in block: entry
+[17:09:12.847] [DEBUG] [IR->MIR] Building control flow graph for function: getfloat
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加函数到模块 main_module: getfloat
+[17:09:12.847] [INFO] Converting function: getint
+[17:09:12.847] [INFO] [MIR_BUILD] 创建机器函数: getint
+[17:09:12.847] [DEBUG] IR->MIR: Pre-creating all basic blocks
+[17:09:12.847] [VERBOSE] IR->MIR: Pre-creating BB: entry
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: entry
+[17:09:12.847] [DEBUG] [MIR_BUILD] 创建机器基本块: entry
+[17:09:12.847] [DEBUG] IR->MIR: Created new machine BB: entry
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加基本块到函数 getint: entry
+[17:09:12.847] [DEBUG] [IR->MIR] Setting up parameters for function: getint
+[17:09:12.847] [DEBUG] [IR->MIR] Converting basic blocks for function: getint
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instructions in block: entry
+[17:09:12.847] [DEBUG] [IR->MIR] Building control flow graph for function: getint
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加函数到模块 main_module: getint
+[17:09:12.847] [INFO] Converting function: main
+[17:09:12.847] [INFO] [MIR_BUILD] 创建机器函数: main
+[17:09:12.847] [DEBUG] IR->MIR: Pre-creating all basic blocks
+[17:09:12.847] [VERBOSE] IR->MIR: Pre-creating BB: entry
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: entry
+[17:09:12.847] [DEBUG] [MIR_BUILD] 创建机器基本块: entry
+[17:09:12.847] [DEBUG] IR->MIR: Created new machine BB: entry
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加基本块到函数 main: entry
+[17:09:12.847] [VERBOSE] IR->MIR: Pre-creating BB: next
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: next
+[17:09:12.847] [DEBUG] [MIR_BUILD] 创建机器基本块: next
+[17:09:12.847] [DEBUG] IR->MIR: Created new machine BB: next
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加基本块到函数 main: next
+[17:09:12.847] [VERBOSE] IR->MIR: Pre-creating BB: if.cond.0
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.cond.0
+[17:09:12.847] [DEBUG] [MIR_BUILD] 创建机器基本块: if.cond.0
+[17:09:12.847] [DEBUG] IR->MIR: Created new machine BB: if.cond.0
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加基本块到函数 main: if.cond.0
+[17:09:12.847] [VERBOSE] IR->MIR: Pre-creating BB: if.then.0
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.then.0
+[17:09:12.847] [DEBUG] [MIR_BUILD] 创建机器基本块: if.then.0
+[17:09:12.847] [DEBUG] IR->MIR: Created new machine BB: if.then.0
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加基本块到函数 main: if.then.0
+[17:09:12.847] [VERBOSE] IR->MIR: Pre-creating BB: if.merge.0
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.merge.0
+[17:09:12.847] [DEBUG] [MIR_BUILD] 创建机器基本块: if.merge.0
+[17:09:12.847] [DEBUG] IR->MIR: Created new machine BB: if.merge.0
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加基本块到函数 main: if.merge.0
+[17:09:12.847] [VERBOSE] IR->MIR: Pre-creating BB: lor.rhs.0
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: lor.rhs.0
+[17:09:12.847] [DEBUG] [MIR_BUILD] 创建机器基本块: lor.rhs.0
+[17:09:12.847] [DEBUG] IR->MIR: Created new machine BB: lor.rhs.0
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加基本块到函数 main: lor.rhs.0
+[17:09:12.847] [VERBOSE] IR->MIR: Pre-creating BB: land.rhs.0
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: land.rhs.0
+[17:09:12.847] [DEBUG] [MIR_BUILD] 创建机器基本块: land.rhs.0
+[17:09:12.847] [DEBUG] IR->MIR: Created new machine BB: land.rhs.0
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加基本块到函数 main: land.rhs.0
+[17:09:12.847] [VERBOSE] IR->MIR: Pre-creating BB: if.cond.1
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.cond.1
+[17:09:12.847] [DEBUG] [MIR_BUILD] 创建机器基本块: if.cond.1
+[17:09:12.847] [DEBUG] IR->MIR: Created new machine BB: if.cond.1
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加基本块到函数 main: if.cond.1
+[17:09:12.847] [VERBOSE] IR->MIR: Pre-creating BB: if.then.1
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.then.1
+[17:09:12.847] [DEBUG] [MIR_BUILD] 创建机器基本块: if.then.1
+[17:09:12.847] [DEBUG] IR->MIR: Created new machine BB: if.then.1
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加基本块到函数 main: if.then.1
+[17:09:12.847] [VERBOSE] IR->MIR: Pre-creating BB: if.merge.1
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.merge.1
+[17:09:12.847] [DEBUG] [MIR_BUILD] 创建机器基本块: if.merge.1
+[17:09:12.847] [DEBUG] IR->MIR: Created new machine BB: if.merge.1
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加基本块到函数 main: if.merge.1
+[17:09:12.847] [VERBOSE] IR->MIR: Pre-creating BB: lor.rhs.1
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: lor.rhs.1
+[17:09:12.847] [DEBUG] [MIR_BUILD] 创建机器基本块: lor.rhs.1
+[17:09:12.847] [DEBUG] IR->MIR: Created new machine BB: lor.rhs.1
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加基本块到函数 main: lor.rhs.1
+[17:09:12.847] [VERBOSE] IR->MIR: Pre-creating BB: land.rhs.1
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: land.rhs.1
+[17:09:12.847] [DEBUG] [MIR_BUILD] 创建机器基本块: land.rhs.1
+[17:09:12.847] [DEBUG] IR->MIR: Created new machine BB: land.rhs.1
+[17:09:12.847] [DEBUG] [MIR_BUILD] 添加基本块到函数 main: land.rhs.1
+[17:09:12.847] [DEBUG] [IR->MIR] Setting up parameters for function: main
+[17:09:12.847] [DEBUG] [IR->MIR] Converting basic blocks for function: main
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instructions in block: entry
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instruction of kind: 4294967296
+[17:09:12.847] [VERBOSE] [IR->MIR] kBr instruction found!!!!
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting branch instruction
+[17:09:12.847] [VERBOSE] [IR->MIR] Branch instruction kind111: 4294967296
+[17:09:12.847] [DEBUG] [IR->MIR] Processing unconditional branch
+[17:09:12.847] [VERBOSE] [IR->MIR] Branch target: next
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: next
+[17:09:12.847] [VERBOSE] IR->MIR: Found existing machine BB: next
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建机器指令: branch
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建基本块操作数: next
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: bb.next
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加指令到基本块 entry: branch bb.next ; unconditional branch
+[17:09:12.847] [VERBOSE] [IR->MIR] Added unconditional jump instruction
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instructions in block: next
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instruction of kind: 17179869184
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting alloca instruction
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v0 (ptr) 在函数 main
+[17:09:12.847] [VERBOSE] [IR->MIR] Created virtual register v0 for value: a
+[17:09:12.847] [VERBOSE] OperandFactory: creating virtual register v0 (ptr)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v0 (ptr)
+[17:09:12.847] [VERBOSE] OperandFactory: creating immediate #4
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #4
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建机器指令: alloca
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: %0
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: #4
+[17:09:12.847] [VERBOSE] InstructionFactory: created instruction with comment: Stack allocation
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加指令到基本块 next: alloca %0, #4 ; Stack allocation
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instruction of kind: 17179869184
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting alloca instruction
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v1 (ptr) 在函数 main
+[17:09:12.847] [VERBOSE] [IR->MIR] Created virtual register v1 for value: b
+[17:09:12.847] [VERBOSE] OperandFactory: creating virtual register v1 (ptr)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v1 (ptr)
+[17:09:12.847] [VERBOSE] OperandFactory: creating immediate #4
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #4
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建机器指令: alloca
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: %1
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: #4
+[17:09:12.847] [VERBOSE] InstructionFactory: created instruction with comment: Stack allocation
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加指令到基本块 next: alloca %1, #4 ; Stack allocation
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instruction of kind: 17179869184
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting alloca instruction
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v2 (ptr) 在函数 main
+[17:09:12.847] [VERBOSE] [IR->MIR] Created virtual register v2 for value: c
+[17:09:12.847] [VERBOSE] OperandFactory: creating virtual register v2 (ptr)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v2 (ptr)
+[17:09:12.847] [VERBOSE] OperandFactory: creating immediate #4
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #4
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建机器指令: alloca
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: %2
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: #4
+[17:09:12.847] [VERBOSE] InstructionFactory: created instruction with comment: Stack allocation
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加指令到基本块 next: alloca %2, #4 ; Stack allocation
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instruction of kind: 17179869184
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting alloca instruction
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v3 (ptr) 在函数 main
+[17:09:12.847] [VERBOSE] [IR->MIR] Created virtual register v3 for value: d
+[17:09:12.847] [VERBOSE] OperandFactory: creating virtual register v3 (ptr)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v3 (ptr)
+[17:09:12.847] [VERBOSE] OperandFactory: creating immediate #4
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #4
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建机器指令: alloca
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: %3
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: #4
+[17:09:12.847] [VERBOSE] InstructionFactory: created instruction with comment: Stack allocation
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加指令到基本块 next: alloca %3, #4 ; Stack allocation
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instruction of kind: 17179869184
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting alloca instruction
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v4 (ptr) 在函数 main
+[17:09:12.847] [VERBOSE] [IR->MIR] Created virtual register v4 for value: result
+[17:09:12.847] [VERBOSE] OperandFactory: creating virtual register v4 (ptr)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v4 (ptr)
+[17:09:12.847] [VERBOSE] OperandFactory: creating immediate #4
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #4
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建机器指令: alloca
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: %4
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: #4
+[17:09:12.847] [VERBOSE] InstructionFactory: created instruction with comment: Stack allocation
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加指令到基本块 next: alloca %4, #4 ; Stack allocation
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instruction of kind: 68719476736
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting store instruction
+[17:09:12.847] [VERBOSE] OperandFactory: creating immediate #5
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #5
+[17:09:12.847] [VERBOSE] OperandFactory: creating virtual register v0 (ptr)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v0 (ptr)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建机器指令: store
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: #5
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: %0
+[17:09:12.847] [VERBOSE] InstructionFactory: created STORE instruction
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加指令到基本块 next: store #5, %0 ; Store to memory
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instruction of kind: 68719476736
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting store instruction
+[17:09:12.847] [VERBOSE] OperandFactory: creating immediate #5
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #5
+[17:09:12.847] [VERBOSE] OperandFactory: creating virtual register v1 (ptr)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v1 (ptr)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建机器指令: store
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: #5
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: %1
+[17:09:12.847] [VERBOSE] InstructionFactory: created STORE instruction
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加指令到基本块 next: store #5, %1 ; Store to memory
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instruction of kind: 68719476736
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting store instruction
+[17:09:12.847] [VERBOSE] OperandFactory: creating immediate #1
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #1
+[17:09:12.847] [VERBOSE] OperandFactory: creating virtual register v2 (ptr)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v2 (ptr)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建机器指令: store
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: #1
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: %2
+[17:09:12.847] [VERBOSE] InstructionFactory: created STORE instruction
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加指令到基本块 next: store #1, %2 ; Store to memory
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instruction of kind: 68719476736
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting store instruction
+[17:09:12.847] [VERBOSE] OperandFactory: creating immediate #2
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #2
+[17:09:12.847] [VERBOSE] OperandFactory: creating virtual register v4 (ptr)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v4 (ptr)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建机器指令: store
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: #2
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: %4
+[17:09:12.847] [VERBOSE] InstructionFactory: created STORE instruction
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加指令到基本块 next: store #2, %4 ; Store to memory
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instruction of kind: 4294967296
+[17:09:12.847] [VERBOSE] [IR->MIR] kBr instruction found!!!!
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting branch instruction
+[17:09:12.847] [VERBOSE] [IR->MIR] Branch instruction kind111: 4294967296
+[17:09:12.847] [DEBUG] [IR->MIR] Processing unconditional branch
+[17:09:12.847] [VERBOSE] [IR->MIR] Branch target: if.cond.0
+[17:09:12.847] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.cond.0
+[17:09:12.847] [VERBOSE] IR->MIR: Found existing machine BB: if.cond.0
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建机器指令: branch
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建基本块操作数: if.cond.0
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: bb.if.cond.0
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加指令到基本块 next: branch bb.if.cond.0 ; unconditional branch
+[17:09:12.847] [VERBOSE] [IR->MIR] Added unconditional jump instruction
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instructions in block: if.cond.0
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instruction of kind: 34359738368
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting load instruction
+[17:09:12.847] [VERBOSE] OperandFactory: creating virtual register v3 (ptr)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v3 (ptr)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v5 (i32) 在函数 main
+[17:09:12.847] [VERBOSE] [IR->MIR] Created virtual register v5 for value: 0
+[17:09:12.847] [VERBOSE] OperandFactory: creating virtual register v5 (i32)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v5 (i32)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建机器指令: load
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: %5
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: %3
+[17:09:12.847] [VERBOSE] InstructionFactory: created LOAD instruction
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.cond.0: load %5, %3 ; Load from memory
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instruction of kind: 4
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting binary instruction
+[17:09:12.847] [VERBOSE] OperandFactory: creating virtual register v5 (i32)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v5 (i32)
+[17:09:12.847] [VERBOSE] OperandFactory: creating immediate #1
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #1
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v6 (i32) 在函数 main
+[17:09:12.847] [VERBOSE] [IR->MIR] Created virtual register v6 for value: 1
+[17:09:12.847] [VERBOSE] OperandFactory: creating virtual register v6 (i32)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v6 (i32)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建机器指令: mul
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: %6
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: %5
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: #1
+[17:09:12.847] [VERBOSE] InstructionFactory: created MUL instruction
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.cond.0: mul %6, %5, #1
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instruction of kind: 8
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting binary instruction
+[17:09:12.847] [VERBOSE] OperandFactory: creating virtual register v6 (i32)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v6 (i32)
+[17:09:12.847] [VERBOSE] OperandFactory: creating immediate #2
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #2
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v7 (i32) 在函数 main
+[17:09:12.847] [VERBOSE] [IR->MIR] Created virtual register v7 for value: 2
+[17:09:12.847] [VERBOSE] OperandFactory: creating virtual register v7 (i32)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v7 (i32)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建机器指令: div
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: %7
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: %6
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加操作数: #2
+[17:09:12.847] [VERBOSE] InstructionFactory: created DIV instruction
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.cond.0: div %7, %6, #2
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting instruction of kind: 128
+[17:09:12.847] [VERBOSE] [IR->MIR] Converting binary instruction
+[17:09:12.847] [VERBOSE] OperandFactory: creating virtual register v7 (i32)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v7 (i32)
+[17:09:12.847] [VERBOSE] OperandFactory: creating immediate #0
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #0
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v8 (i32) 在函数 main
+[17:09:12.847] [VERBOSE] [IR->MIR] Created virtual register v8 for value: 3
+[17:09:12.847] [VERBOSE] OperandFactory: creating virtual register v8 (i32)
+[17:09:12.847] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v8 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: cmp
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %7
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: #0
+[17:09:12.848] [VERBOSE] InstructionFactory: created CMP instruction
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %8
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.cond.0: cmp %7, #0, %8
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 2147483648
+[17:09:12.848] [VERBOSE] [IR->MIR] kCondBr instruction found!!!!
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting branch instruction
+[17:09:12.848] [VERBOSE] [IR->MIR] Branch instruction kind111: 2147483648
+[17:09:12.848] [DEBUG] [IR->MIR] Processing conditional branch
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v9 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v9 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v9 (i32)
+[17:09:12.848] [VERBOSE] [IR->MIR] True target: if.then.0, False target: lor.rhs.0
+[17:09:12.848] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.then.0
+[17:09:12.848] [VERBOSE] IR->MIR: Found existing machine BB: if.then.0
+[17:09:12.848] [VERBOSE] IR->MIR: Getting/creating machine BB for: lor.rhs.0
+[17:09:12.848] [VERBOSE] IR->MIR: Found existing machine BB: lor.rhs.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: condbr
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %9
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建基本块操作数: if.then.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: bb.if.then.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建基本块操作数: lor.rhs.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: bb.lor.rhs.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.cond.0: condbr %9, bb.if.then.0, bb.lor.rhs.0 ; conditional branch
+[17:09:12.848] [VERBOSE] [IR->MIR] Added conditional branch instruction
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instructions in block: if.then.0
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 34359738368
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting load instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v4 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v4 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v10 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] [IR->MIR] Created virtual register v10 for value: 12
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v10 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v10 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: load
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %10
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %4
+[17:09:12.848] [VERBOSE] InstructionFactory: created LOAD instruction
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.then.0: load %10, %4 ; Load from memory
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 1073741824
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting call instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v10 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v10 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: call
+[17:09:12.848] [VERBOSE] OperandFactory: creating function label @main
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建符号操作数: main
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: @global
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %10
+[17:09:12.848] [VERBOSE] InstructionFactory: created CALL instruction to main with 1 arguments
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.then.0: call @global, %10
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 4294967296
+[17:09:12.848] [VERBOSE] [IR->MIR] kBr instruction found!!!!
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting branch instruction
+[17:09:12.848] [VERBOSE] [IR->MIR] Branch instruction kind111: 4294967296
+[17:09:12.848] [DEBUG] [IR->MIR] Processing unconditional branch
+[17:09:12.848] [VERBOSE] [IR->MIR] Branch target: if.merge.0
+[17:09:12.848] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.merge.0
+[17:09:12.848] [VERBOSE] IR->MIR: Found existing machine BB: if.merge.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: branch
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建基本块操作数: if.merge.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: bb.if.merge.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.then.0: branch bb.if.merge.0 ; unconditional branch
+[17:09:12.848] [VERBOSE] [IR->MIR] Added unconditional jump instruction
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instructions in block: if.merge.0
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 4294967296
+[17:09:12.848] [VERBOSE] [IR->MIR] kBr instruction found!!!!
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting branch instruction
+[17:09:12.848] [VERBOSE] [IR->MIR] Branch instruction kind111: 4294967296
+[17:09:12.848] [DEBUG] [IR->MIR] Processing unconditional branch
+[17:09:12.848] [VERBOSE] [IR->MIR] Branch target: if.cond.1
+[17:09:12.848] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.cond.1
+[17:09:12.848] [VERBOSE] IR->MIR: Found existing machine BB: if.cond.1
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: branch
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建基本块操作数: if.cond.1
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: bb.if.cond.1
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.merge.0: branch bb.if.cond.1 ; unconditional branch
+[17:09:12.848] [VERBOSE] [IR->MIR] Added unconditional jump instruction
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instructions in block: lor.rhs.0
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 34359738368
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting load instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v0 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v0 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v11 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] [IR->MIR] Created virtual register v11 for value: 4
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v11 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v11 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: load
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %11
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %0
+[17:09:12.848] [VERBOSE] InstructionFactory: created LOAD instruction
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 lor.rhs.0: load %11, %0 ; Load from memory
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 34359738368
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting load instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v1 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v1 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v12 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] [IR->MIR] Created virtual register v12 for value: 5
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v12 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v12 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: load
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %12
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %1
+[17:09:12.848] [VERBOSE] InstructionFactory: created LOAD instruction
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 lor.rhs.0: load %12, %1 ; Load from memory
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 2
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting binary instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v11 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v11 (i32)
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v12 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v12 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v13 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] [IR->MIR] Created virtual register v13 for value: 6
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v13 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v13 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: sub
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %13
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %11
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %12
+[17:09:12.848] [VERBOSE] InstructionFactory: created SUB instruction
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 lor.rhs.0: sub %13, %11, %12
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 64
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting binary instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v13 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v13 (i32)
+[17:09:12.848] [VERBOSE] OperandFactory: creating immediate #0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v14 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] [IR->MIR] Created virtual register v14 for value: 7
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v14 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v14 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: cmp
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %13
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: #0
+[17:09:12.848] [VERBOSE] InstructionFactory: created CMP instruction
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %14
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 lor.rhs.0: cmp %13, #0, %14
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 2147483648
+[17:09:12.848] [VERBOSE] [IR->MIR] kCondBr instruction found!!!!
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting branch instruction
+[17:09:12.848] [VERBOSE] [IR->MIR] Branch instruction kind111: 2147483648
+[17:09:12.848] [DEBUG] [IR->MIR] Processing conditional branch
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v15 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v15 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v15 (i32)
+[17:09:12.848] [VERBOSE] [IR->MIR] True target: land.rhs.0, False target: if.merge.0
+[17:09:12.848] [VERBOSE] IR->MIR: Getting/creating machine BB for: land.rhs.0
+[17:09:12.848] [VERBOSE] IR->MIR: Found existing machine BB: land.rhs.0
+[17:09:12.848] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.merge.0
+[17:09:12.848] [VERBOSE] IR->MIR: Found existing machine BB: if.merge.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: condbr
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %15
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建基本块操作数: land.rhs.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: bb.land.rhs.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建基本块操作数: if.merge.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: bb.if.merge.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 lor.rhs.0: condbr %15, bb.land.rhs.0, bb.if.merge.0 ; conditional branch
+[17:09:12.848] [VERBOSE] [IR->MIR] Added conditional branch instruction
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instructions in block: land.rhs.0
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 34359738368
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting load instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v2 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v2 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v16 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] [IR->MIR] Created virtual register v16 for value: 8
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v16 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v16 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: load
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %16
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %2
+[17:09:12.848] [VERBOSE] InstructionFactory: created LOAD instruction
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 land.rhs.0: load %16, %2 ; Load from memory
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 1
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting binary instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v16 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v16 (i32)
+[17:09:12.848] [VERBOSE] OperandFactory: creating immediate #3
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #3
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v17 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] [IR->MIR] Created virtual register v17 for value: 9
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v17 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v17 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: add
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %17
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %16
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: #3
+[17:09:12.848] [VERBOSE] InstructionFactory: created ADD instruction
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 land.rhs.0: add %17, %16, #3
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 16
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting binary instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v17 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v17 (i32)
+[17:09:12.848] [VERBOSE] OperandFactory: creating immediate #2
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #2
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v18 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] [IR->MIR] Created virtual register v18 for value: 10
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v18 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v18 (i32)
+[17:09:12.848] [WARN] [IR->MIR] Unsupported binary operation
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 64
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting binary instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v18 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v18 (i32)
+[17:09:12.848] [VERBOSE] OperandFactory: creating immediate #0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v19 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] [IR->MIR] Created virtual register v19 for value: 11
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v19 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v19 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: cmp
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %18
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: #0
+[17:09:12.848] [VERBOSE] InstructionFactory: created CMP instruction
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %19
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 land.rhs.0: cmp %18, #0, %19
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 2147483648
+[17:09:12.848] [VERBOSE] [IR->MIR] kCondBr instruction found!!!!
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting branch instruction
+[17:09:12.848] [VERBOSE] [IR->MIR] Branch instruction kind111: 2147483648
+[17:09:12.848] [DEBUG] [IR->MIR] Processing conditional branch
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v20 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v20 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v20 (i32)
+[17:09:12.848] [VERBOSE] [IR->MIR] True target: if.then.0, False target: if.merge.0
+[17:09:12.848] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.then.0
+[17:09:12.848] [VERBOSE] IR->MIR: Found existing machine BB: if.then.0
+[17:09:12.848] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.merge.0
+[17:09:12.848] [VERBOSE] IR->MIR: Found existing machine BB: if.merge.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: condbr
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %20
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建基本块操作数: if.then.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: bb.if.then.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建基本块操作数: if.merge.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: bb.if.merge.0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 land.rhs.0: condbr %20, bb.if.then.0, bb.if.merge.0 ; conditional branch
+[17:09:12.848] [VERBOSE] [IR->MIR] Added conditional branch instruction
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instructions in block: if.cond.1
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 34359738368
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting load instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v3 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v3 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v21 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] [IR->MIR] Created virtual register v21 for value: 13
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v21 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v21 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: load
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %21
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %3
+[17:09:12.848] [VERBOSE] InstructionFactory: created LOAD instruction
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.cond.1: load %21, %3 ; Load from memory
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 16
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting binary instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v21 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v21 (i32)
+[17:09:12.848] [VERBOSE] OperandFactory: creating immediate #2
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #2
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v22 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] [IR->MIR] Created virtual register v22 for value: 14
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v22 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v22 (i32)
+[17:09:12.848] [WARN] [IR->MIR] Unsupported binary operation
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 1
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting binary instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v22 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v22 (i32)
+[17:09:12.848] [VERBOSE] OperandFactory: creating immediate #67
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #67
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v23 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] [IR->MIR] Created virtual register v23 for value: 15
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v23 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v23 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: add
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %23
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %22
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: #67
+[17:09:12.848] [VERBOSE] InstructionFactory: created ADD instruction
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.cond.1: add %23, %22, #67
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 128
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting binary instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v23 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v23 (i32)
+[17:09:12.848] [VERBOSE] OperandFactory: creating immediate #0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v24 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] [IR->MIR] Created virtual register v24 for value: 16
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v24 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v24 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: cmp
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %23
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: #0
+[17:09:12.848] [VERBOSE] InstructionFactory: created CMP instruction
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %24
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.cond.1: cmp %23, #0, %24
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 2147483648
+[17:09:12.848] [VERBOSE] [IR->MIR] kCondBr instruction found!!!!
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting branch instruction
+[17:09:12.848] [VERBOSE] [IR->MIR] Branch instruction kind111: 2147483648
+[17:09:12.848] [DEBUG] [IR->MIR] Processing conditional branch
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v25 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v25 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v25 (i32)
+[17:09:12.848] [VERBOSE] [IR->MIR] True target: if.then.1, False target: lor.rhs.1
+[17:09:12.848] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.then.1
+[17:09:12.848] [VERBOSE] IR->MIR: Found existing machine BB: if.then.1
+[17:09:12.848] [VERBOSE] IR->MIR: Getting/creating machine BB for: lor.rhs.1
+[17:09:12.848] [VERBOSE] IR->MIR: Found existing machine BB: lor.rhs.1
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: condbr
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %25
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建基本块操作数: if.then.1
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: bb.if.then.1
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建基本块操作数: lor.rhs.1
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: bb.lor.rhs.1
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.cond.1: condbr %25, bb.if.then.1, bb.lor.rhs.1 ; conditional branch
+[17:09:12.848] [VERBOSE] [IR->MIR] Added conditional branch instruction
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instructions in block: if.then.1
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 68719476736
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting store instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating immediate #4
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #4
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v4 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v4 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: store
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: #4
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %4
+[17:09:12.848] [VERBOSE] InstructionFactory: created STORE instruction
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.then.1: store #4, %4 ; Store to memory
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 34359738368
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting load instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v4 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v4 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v26 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] [IR->MIR] Created virtual register v26 for value: 25
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v26 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v26 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: load
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %26
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %4
+[17:09:12.848] [VERBOSE] InstructionFactory: created LOAD instruction
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.then.1: load %26, %4 ; Load from memory
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 1073741824
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting call instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v26 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v26 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: call
+[17:09:12.848] [VERBOSE] OperandFactory: creating function label @main
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建符号操作数: main
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: @global
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %26
+[17:09:12.848] [VERBOSE] InstructionFactory: created CALL instruction to main with 1 arguments
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.then.1: call @global, %26
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 4294967296
+[17:09:12.848] [VERBOSE] [IR->MIR] kBr instruction found!!!!
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting branch instruction
+[17:09:12.848] [VERBOSE] [IR->MIR] Branch instruction kind111: 4294967296
+[17:09:12.848] [DEBUG] [IR->MIR] Processing unconditional branch
+[17:09:12.848] [VERBOSE] [IR->MIR] Branch target: if.merge.1
+[17:09:12.848] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.merge.1
+[17:09:12.848] [VERBOSE] IR->MIR: Found existing machine BB: if.merge.1
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: branch
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建基本块操作数: if.merge.1
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: bb.if.merge.1
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.then.1: branch bb.if.merge.1 ; unconditional branch
+[17:09:12.848] [VERBOSE] [IR->MIR] Added unconditional jump instruction
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instructions in block: if.merge.1
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 8589934592
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting return instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating immediate #0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #0
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: return
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: #0
+[17:09:12.848] [VERBOSE] InstructionFactory: created RETURN instruction with value
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 if.merge.1: return #0 ; Function return
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instructions in block: lor.rhs.1
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 34359738368
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting load instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v0 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v0 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v27 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] [IR->MIR] Created virtual register v27 for value: 17
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v27 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v27 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: load
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %27
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %0
+[17:09:12.848] [VERBOSE] InstructionFactory: created LOAD instruction
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加指令到基本块 lor.rhs.1: load %27, %0 ; Load from memory
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting instruction of kind: 34359738368
+[17:09:12.848] [VERBOSE] [IR->MIR] Converting load instruction
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v1 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v1 (ptr)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v28 (i32) 在函数 main
+[17:09:12.848] [VERBOSE] [IR->MIR] Created virtual register v28 for value: 18
+[17:09:12.848] [VERBOSE] OperandFactory: creating virtual register v28 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v28 (i32)
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 创建机器指令: load
+[17:09:12.848] [VERBOSE] [MIR_BUILD] 添加操作数: %28
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: %1
+[17:09:12.849] [VERBOSE] InstructionFactory: created LOAD instruction
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加指令到基本块 lor.rhs.1: load %28, %1 ; Load from memory
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting instruction of kind: 2
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting binary instruction
+[17:09:12.849] [VERBOSE] OperandFactory: creating virtual register v27 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v27 (i32)
+[17:09:12.849] [VERBOSE] OperandFactory: creating virtual register v28 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v28 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v29 (i32) 在函数 main
+[17:09:12.849] [VERBOSE] [IR->MIR] Created virtual register v29 for value: 19
+[17:09:12.849] [VERBOSE] OperandFactory: creating virtual register v29 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v29 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建机器指令: sub
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: %29
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: %27
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: %28
+[17:09:12.849] [VERBOSE] InstructionFactory: created SUB instruction
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加指令到基本块 lor.rhs.1: sub %29, %27, %28
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting instruction of kind: 64
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting binary instruction
+[17:09:12.849] [VERBOSE] OperandFactory: creating virtual register v29 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v29 (i32)
+[17:09:12.849] [VERBOSE] OperandFactory: creating immediate #0
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #0
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v30 (i32) 在函数 main
+[17:09:12.849] [VERBOSE] [IR->MIR] Created virtual register v30 for value: 20
+[17:09:12.849] [VERBOSE] OperandFactory: creating virtual register v30 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v30 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建机器指令: cmp
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: %29
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: #0
+[17:09:12.849] [VERBOSE] InstructionFactory: created CMP instruction
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: %30
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加指令到基本块 lor.rhs.1: cmp %29, #0, %30
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting instruction of kind: 2147483648
+[17:09:12.849] [VERBOSE] [IR->MIR] kCondBr instruction found!!!!
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting branch instruction
+[17:09:12.849] [VERBOSE] [IR->MIR] Branch instruction kind111: 2147483648
+[17:09:12.849] [DEBUG] [IR->MIR] Processing conditional branch
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v31 (i32) 在函数 main
+[17:09:12.849] [VERBOSE] OperandFactory: creating virtual register v31 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v31 (i32)
+[17:09:12.849] [VERBOSE] [IR->MIR] True target: land.rhs.1, False target: if.merge.1
+[17:09:12.849] [VERBOSE] IR->MIR: Getting/creating machine BB for: land.rhs.1
+[17:09:12.849] [VERBOSE] IR->MIR: Found existing machine BB: land.rhs.1
+[17:09:12.849] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.merge.1
+[17:09:12.849] [VERBOSE] IR->MIR: Found existing machine BB: if.merge.1
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建机器指令: condbr
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: %31
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建基本块操作数: land.rhs.1
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: bb.land.rhs.1
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建基本块操作数: if.merge.1
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: bb.if.merge.1
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加指令到基本块 lor.rhs.1: condbr %31, bb.land.rhs.1, bb.if.merge.1 ; conditional branch
+[17:09:12.849] [VERBOSE] [IR->MIR] Added conditional branch instruction
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting instructions in block: land.rhs.1
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting instruction of kind: 34359738368
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting load instruction
+[17:09:12.849] [VERBOSE] OperandFactory: creating virtual register v2 (ptr)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v2 (ptr)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v32 (i32) 在函数 main
+[17:09:12.849] [VERBOSE] [IR->MIR] Created virtual register v32 for value: 21
+[17:09:12.849] [VERBOSE] OperandFactory: creating virtual register v32 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v32 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建机器指令: load
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: %32
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: %2
+[17:09:12.849] [VERBOSE] InstructionFactory: created LOAD instruction
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加指令到基本块 land.rhs.1: load %32, %2 ; Load from memory
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting instruction of kind: 1
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting binary instruction
+[17:09:12.849] [VERBOSE] OperandFactory: creating virtual register v32 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v32 (i32)
+[17:09:12.849] [VERBOSE] OperandFactory: creating immediate #2
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #2
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v33 (i32) 在函数 main
+[17:09:12.849] [VERBOSE] [IR->MIR] Created virtual register v33 for value: 22
+[17:09:12.849] [VERBOSE] OperandFactory: creating virtual register v33 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v33 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建机器指令: add
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: %33
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: %32
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: #2
+[17:09:12.849] [VERBOSE] InstructionFactory: created ADD instruction
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加指令到基本块 land.rhs.1: add %33, %32, #2
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting instruction of kind: 16
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting binary instruction
+[17:09:12.849] [VERBOSE] OperandFactory: creating virtual register v33 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v33 (i32)
+[17:09:12.849] [VERBOSE] OperandFactory: creating immediate #2
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #2
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v34 (i32) 在函数 main
+[17:09:12.849] [VERBOSE] [IR->MIR] Created virtual register v34 for value: 23
+[17:09:12.849] [VERBOSE] OperandFactory: creating virtual register v34 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v34 (i32)
+[17:09:12.849] [WARN] [IR->MIR] Unsupported binary operation
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting instruction of kind: 64
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting binary instruction
+[17:09:12.849] [VERBOSE] OperandFactory: creating virtual register v34 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v34 (i32)
+[17:09:12.849] [VERBOSE] OperandFactory: creating immediate #0
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建立即数操作数: #0
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v35 (i32) 在函数 main
+[17:09:12.849] [VERBOSE] [IR->MIR] Created virtual register v35 for value: 24
+[17:09:12.849] [VERBOSE] OperandFactory: creating virtual register v35 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v35 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建机器指令: cmp
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: %34
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: #0
+[17:09:12.849] [VERBOSE] InstructionFactory: created CMP instruction
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: %35
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加指令到基本块 land.rhs.1: cmp %34, #0, %35
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting instruction of kind: 2147483648
+[17:09:12.849] [VERBOSE] [IR->MIR] kCondBr instruction found!!!!
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting branch instruction
+[17:09:12.849] [VERBOSE] [IR->MIR] Branch instruction kind111: 2147483648
+[17:09:12.849] [DEBUG] [IR->MIR] Processing conditional branch
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v36 (i32) 在函数 main
+[17:09:12.849] [VERBOSE] OperandFactory: creating virtual register v36 (i32)
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器操作数: v36 (i32)
+[17:09:12.849] [VERBOSE] [IR->MIR] True target: if.then.1, False target: if.merge.1
+[17:09:12.849] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.then.1
+[17:09:12.849] [VERBOSE] IR->MIR: Found existing machine BB: if.then.1
+[17:09:12.849] [VERBOSE] IR->MIR: Getting/creating machine BB for: if.merge.1
+[17:09:12.849] [VERBOSE] IR->MIR: Found existing machine BB: if.merge.1
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建机器指令: condbr
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: %36
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建基本块操作数: if.then.1
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: bb.if.then.1
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建基本块操作数: if.merge.1
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加操作数: bb.if.merge.1
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 添加指令到基本块 land.rhs.1: condbr %36, bb.if.then.1, bb.if.merge.1 ; conditional branch
+[17:09:12.849] [VERBOSE] [IR->MIR] Added conditional branch instruction
+[17:09:12.849] [DEBUG] [IR->MIR] Building control flow graph for function: main
+[17:09:12.849] [DEBUG] [MIR_BUILD] 添加函数到模块 main_module: main
+[17:09:12.849] [INFO] Converting function: putarray
+[17:09:12.849] [INFO] [MIR_BUILD] 创建机器函数: putarray
+[17:09:12.849] [DEBUG] IR->MIR: Pre-creating all basic blocks
+[17:09:12.849] [VERBOSE] IR->MIR: Pre-creating BB: entry
+[17:09:12.849] [VERBOSE] IR->MIR: Getting/creating machine BB for: entry
+[17:09:12.849] [DEBUG] [MIR_BUILD] 创建机器基本块: entry
+[17:09:12.849] [DEBUG] IR->MIR: Created new machine BB: entry
+[17:09:12.849] [DEBUG] [MIR_BUILD] 添加基本块到函数 putarray: entry
+[17:09:12.849] [DEBUG] [IR->MIR] Setting up parameters for function: putarray
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v0 (i32) 在函数 putarray
+[17:09:12.849] [VERBOSE] [IR->MIR] Parameter type i32 -> v0
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v1 (ptr) 在函数 putarray
+[17:09:12.849] [VERBOSE] [IR->MIR] Parameter type ptr -> v1
+[17:09:12.849] [DEBUG] [IR->MIR] Converting basic blocks for function: putarray
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting instructions in block: entry
+[17:09:12.849] [DEBUG] [IR->MIR] Building control flow graph for function: putarray
+[17:09:12.849] [DEBUG] [MIR_BUILD] 添加函数到模块 main_module: putarray
+[17:09:12.849] [INFO] Converting function: putch
+[17:09:12.849] [INFO] [MIR_BUILD] 创建机器函数: putch
+[17:09:12.849] [DEBUG] IR->MIR: Pre-creating all basic blocks
+[17:09:12.849] [VERBOSE] IR->MIR: Pre-creating BB: entry
+[17:09:12.849] [VERBOSE] IR->MIR: Getting/creating machine BB for: entry
+[17:09:12.849] [DEBUG] [MIR_BUILD] 创建机器基本块: entry
+[17:09:12.849] [DEBUG] IR->MIR: Created new machine BB: entry
+[17:09:12.849] [DEBUG] [MIR_BUILD] 添加基本块到函数 putch: entry
+[17:09:12.849] [DEBUG] [IR->MIR] Setting up parameters for function: putch
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v0 (i32) 在函数 putch
+[17:09:12.849] [VERBOSE] [IR->MIR] Parameter type i32 -> v0
+[17:09:12.849] [DEBUG] [IR->MIR] Converting basic blocks for function: putch
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting instructions in block: entry
+[17:09:12.849] [DEBUG] [IR->MIR] Building control flow graph for function: putch
+[17:09:12.849] [DEBUG] [MIR_BUILD] 添加函数到模块 main_module: putch
+[17:09:12.849] [INFO] Converting function: putf
+[17:09:12.849] [INFO] [MIR_BUILD] 创建机器函数: putf
+[17:09:12.849] [DEBUG] IR->MIR: Pre-creating all basic blocks
+[17:09:12.849] [VERBOSE] IR->MIR: Pre-creating BB: entry
+[17:09:12.849] [VERBOSE] IR->MIR: Getting/creating machine BB for: entry
+[17:09:12.849] [DEBUG] [MIR_BUILD] 创建机器基本块: entry
+[17:09:12.849] [DEBUG] IR->MIR: Created new machine BB: entry
+[17:09:12.849] [DEBUG] [MIR_BUILD] 添加基本块到函数 putf: entry
+[17:09:12.849] [DEBUG] [IR->MIR] Setting up parameters for function: putf
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v0 (ptr) 在函数 putf
+[17:09:12.849] [VERBOSE] [IR->MIR] Parameter type ptr -> v0
+[17:09:12.849] [DEBUG] [IR->MIR] Converting basic blocks for function: putf
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting instructions in block: entry
+[17:09:12.849] [DEBUG] [IR->MIR] Building control flow graph for function: putf
+[17:09:12.849] [DEBUG] [MIR_BUILD] 添加函数到模块 main_module: putf
+[17:09:12.849] [INFO] Converting function: putfarray
+[17:09:12.849] [INFO] [MIR_BUILD] 创建机器函数: putfarray
+[17:09:12.849] [DEBUG] IR->MIR: Pre-creating all basic blocks
+[17:09:12.849] [VERBOSE] IR->MIR: Pre-creating BB: entry
+[17:09:12.849] [VERBOSE] IR->MIR: Getting/creating machine BB for: entry
+[17:09:12.849] [DEBUG] [MIR_BUILD] 创建机器基本块: entry
+[17:09:12.849] [DEBUG] IR->MIR: Created new machine BB: entry
+[17:09:12.849] [DEBUG] [MIR_BUILD] 添加基本块到函数 putfarray: entry
+[17:09:12.849] [DEBUG] [IR->MIR] Setting up parameters for function: putfarray
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v0 (i32) 在函数 putfarray
+[17:09:12.849] [VERBOSE] [IR->MIR] Parameter type i32 -> v0
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v1 (ptr) 在函数 putfarray
+[17:09:12.849] [VERBOSE] [IR->MIR] Parameter type ptr -> v1
+[17:09:12.849] [DEBUG] [IR->MIR] Converting basic blocks for function: putfarray
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting instructions in block: entry
+[17:09:12.849] [DEBUG] [IR->MIR] Building control flow graph for function: putfarray
+[17:09:12.849] [DEBUG] [MIR_BUILD] 添加函数到模块 main_module: putfarray
+[17:09:12.849] [INFO] Converting function: putfloat
+[17:09:12.849] [INFO] [MIR_BUILD] 创建机器函数: putfloat
+[17:09:12.849] [DEBUG] IR->MIR: Pre-creating all basic blocks
+[17:09:12.849] [VERBOSE] IR->MIR: Pre-creating BB: entry
+[17:09:12.849] [VERBOSE] IR->MIR: Getting/creating machine BB for: entry
+[17:09:12.849] [DEBUG] [MIR_BUILD] 创建机器基本块: entry
+[17:09:12.849] [DEBUG] IR->MIR: Created new machine BB: entry
+[17:09:12.849] [DEBUG] [MIR_BUILD] 添加基本块到函数 putfloat: entry
+[17:09:12.849] [DEBUG] [IR->MIR] Setting up parameters for function: putfloat
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v0 (f32) 在函数 putfloat
+[17:09:12.849] [VERBOSE] [IR->MIR] Parameter type float -> v0
+[17:09:12.849] [DEBUG] [IR->MIR] Converting basic blocks for function: putfloat
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting instructions in block: entry
+[17:09:12.849] [DEBUG] [IR->MIR] Building control flow graph for function: putfloat
+[17:09:12.849] [DEBUG] [MIR_BUILD] 添加函数到模块 main_module: putfloat
+[17:09:12.849] [INFO] Converting function: putint
+[17:09:12.849] [INFO] [MIR_BUILD] 创建机器函数: putint
+[17:09:12.849] [DEBUG] IR->MIR: Pre-creating all basic blocks
+[17:09:12.849] [VERBOSE] IR->MIR: Pre-creating BB: entry
+[17:09:12.849] [VERBOSE] IR->MIR: Getting/creating machine BB for: entry
+[17:09:12.849] [DEBUG] [MIR_BUILD] 创建机器基本块: entry
+[17:09:12.849] [DEBUG] IR->MIR: Created new machine BB: entry
+[17:09:12.849] [DEBUG] [MIR_BUILD] 添加基本块到函数 putint: entry
+[17:09:12.849] [DEBUG] [IR->MIR] Setting up parameters for function: putint
+[17:09:12.849] [VERBOSE] [MIR_BUILD] 创建虚拟寄存器: v0 (i32) 在函数 putint
+[17:09:12.849] [VERBOSE] [IR->MIR] Parameter type i32 -> v0
+[17:09:12.849] [DEBUG] [IR->MIR] Converting basic blocks for function: putint
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting instructions in block: entry
+[17:09:12.849] [DEBUG] [IR->MIR] Building control flow graph for function: putint
+[17:09:12.849] [DEBUG] [MIR_BUILD] 添加函数到模块 main_module: putint
+[17:09:12.849] [INFO] Converting function: starttime
+[17:09:12.849] [INFO] [MIR_BUILD] 创建机器函数: starttime
+[17:09:12.849] [DEBUG] IR->MIR: Pre-creating all basic blocks
+[17:09:12.849] [VERBOSE] IR->MIR: Pre-creating BB: entry
+[17:09:12.849] [VERBOSE] IR->MIR: Getting/creating machine BB for: entry
+[17:09:12.849] [DEBUG] [MIR_BUILD] 创建机器基本块: entry
+[17:09:12.849] [DEBUG] IR->MIR: Created new machine BB: entry
+[17:09:12.849] [DEBUG] [MIR_BUILD] 添加基本块到函数 starttime: entry
+[17:09:12.849] [DEBUG] [IR->MIR] Setting up parameters for function: starttime
+[17:09:12.849] [DEBUG] [IR->MIR] Converting basic blocks for function: starttime
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting instructions in block: entry
+[17:09:12.849] [DEBUG] [IR->MIR] Building control flow graph for function: starttime
+[17:09:12.849] [DEBUG] [MIR_BUILD] 添加函数到模块 main_module: starttime
+[17:09:12.849] [INFO] Converting function: stoptime
+[17:09:12.849] [INFO] [MIR_BUILD] 创建机器函数: stoptime
+[17:09:12.849] [DEBUG] IR->MIR: Pre-creating all basic blocks
+[17:09:12.849] [VERBOSE] IR->MIR: Pre-creating BB: entry
+[17:09:12.849] [VERBOSE] IR->MIR: Getting/creating machine BB for: entry
+[17:09:12.849] [DEBUG] [MIR_BUILD] 创建机器基本块: entry
+[17:09:12.849] [DEBUG] IR->MIR: Created new machine BB: entry
+[17:09:12.849] [DEBUG] [MIR_BUILD] 添加基本块到函数 stoptime: entry
+[17:09:12.849] [DEBUG] [IR->MIR] Setting up parameters for function: stoptime
+[17:09:12.849] [DEBUG] [IR->MIR] Converting basic blocks for function: stoptime
+[17:09:12.849] [VERBOSE] [IR->MIR] Converting instructions in block: entry
+[17:09:12.849] [DEBUG] [IR->MIR] Building control flow graph for function: stoptime
+[17:09:12.849] [DEBUG] [MIR_BUILD] 添加函数到模块 main_module: stoptime
+[17:09:12.849] [DEBUG] [IR->MIR] Finalizing control flow graph
+[17:09:12.849] [INFO] [IR->MIR] IR to MIR conversion completed successfully
+[17:09:12.849] [INFO] [IR->MIR] === MIRBuilder Statistics ===
+[17:09:12.849] [INFO] [IR->MIR] Functions generated: 14
+[17:09:12.849] [INFO] [IR->MIR] Basic blocks generated: 25
+[17:09:12.849] [INFO] [IR->MIR] Instructions generated: 50
+[17:09:12.849] [INFO] [IR->MIR] Virtual registers created: 31
+[17:09:12.849] [INFO] [IR->MIR] Total virtual registers in module: 47
+[17:09:12.849] [INFO] MIR generation completed successfully
+; Module: main_module
+; Functions: 14
+; Global variables: 0
+; Total instructions: 47
+; Total basic blocks: 25
+; Total virtual registers: 47
+
+define i32 @getarray(ptr) {
+  ; Virtual registers: 1
+  ; v0 : ptr
+
+entry:
+}
+
+define i32 @getch() {
+entry:
+}
+
+define i32 @getfarray(ptr) {
+  ; Virtual registers: 1
+  ; v0 : ptr
+
+entry:
+}
+
+define i32 @getfloat() {
+entry:
+}
+
+define i32 @getint() {
+entry:
+}
+
+define i32 @main() {
+  ; Virtual registers: 37
+  ; v36 : i32
+  ; v35 : i32
+  ; v34 : i32
+  ; v33 : i32
+  ; v32 : i32
+  ; v31 : i32
+  ; v30 : i32
+  ; v29 : i32
+  ; v12 : i32
+  ; v11 : i32
+  ; v10 : i32
+  ; v9 : i32
+  ; v8 : i32
+  ; v7 : i32
+  ; v6 : i32
+  ; v5 : i32
+  ; v4 : ptr
+  ; v3 : ptr
+  ; v2 : ptr
+  ; v1 : ptr
+  ; v0 : ptr
+  ; v13 : i32
+  ; v14 : i32
+  ; v15 : i32
+  ; v16 : i32
+  ; v17 : i32
+  ; v18 : i32
+  ; v19 : i32
+  ; v20 : i32
+  ; v21 : i32
+  ; v22 : i32
+  ; v23 : i32
+  ; v24 : i32
+  ; v25 : i32
+  ; v26 : i32
+  ; v27 : i32
+  ; v28 : i32
+
+entry:
+  branch bb.next ; unconditional branch
+
+next:
+  alloca %0, #4 ; Stack allocation
+  alloca %1, #4 ; Stack allocation
+  alloca %2, #4 ; Stack allocation
+  alloca %3, #4 ; Stack allocation
+  alloca %4, #4 ; Stack allocation
+  store #5, %0 ; Store to memory
+  store #5, %1 ; Store to memory
+  store #1, %2 ; Store to memory
+  store #2, %4 ; Store to memory
+  branch bb.if.cond.0 ; unconditional branch
+
+if.cond.0:
+  load %5, %3 ; Load from memory
+  mul %6, %5, #1
+  div %7, %6, #2
+  cmp %7, #0, %8
+  condbr %9, bb.if.then.0, bb.lor.rhs.0 ; conditional branch
+
+if.then.0:
+  load %10, %4 ; Load from memory
+  call @global, %10
+  branch bb.if.merge.0 ; unconditional branch
+
+if.merge.0:
+  branch bb.if.cond.1 ; unconditional branch
+
+lor.rhs.0:
+  load %11, %0 ; Load from memory
+  load %12, %1 ; Load from memory
+  sub %13, %11, %12
+  cmp %13, #0, %14
+  condbr %15, bb.land.rhs.0, bb.if.merge.0 ; conditional branch
+
+land.rhs.0:
+  load %16, %2 ; Load from memory
+  add %17, %16, #3
+  cmp %18, #0, %19
+  condbr %20, bb.if.then.0, bb.if.merge.0 ; conditional branch
+
+if.cond.1:
+  load %21, %3 ; Load from memory
+  add %23, %22, #67
+  cmp %23, #0, %24
+  condbr %25, bb.if.then.1, bb.lor.rhs.1 ; conditional branch
+
+if.then.1:
+  store #4, %4 ; Store to memory
+  load %26, %4 ; Load from memory
+  call @global, %26
+  branch bb.if.merge.1 ; unconditional branch
+
+if.merge.1:
+  return #0 ; Function return
+
+lor.rhs.1:
+  load %27, %0 ; Load from memory
+  load %28, %1 ; Load from memory
+  sub %29, %27, %28
+  cmp %29, #0, %30
+  condbr %31, bb.land.rhs.1, bb.if.merge.1 ; conditional branch
+
+land.rhs.1:
+  load %32, %2 ; Load from memory
+  add %33, %32, #2
+  cmp %34, #0, %35
+  condbr %36, bb.if.then.1, bb.if.merge.1 ; conditional branch
+}
+
+define i32 @putarray(i32, ptr) {
+  ; Virtual registers: 2
+  ; v1 : ptr
+  ; v0 : i32
+
+entry:
+}
+
+define i32 @putch(i32) {
+  ; Virtual registers: 1
+  ; v0 : i32
+
+entry:
+}
+
+define i32 @putf(ptr) {
+  ; Virtual registers: 1
+  ; v0 : ptr
+
+entry:
+}
+
+define i32 @putfarray(i32, ptr) {
+  ; Virtual registers: 2
+  ; v1 : ptr
+  ; v0 : i32
+
+entry:
+}
+
+define i32 @putfloat(f32) {
+  ; Virtual registers: 1
+  ; v0 : f32
+
+entry:
+}
+
+define i32 @putint(i32) {
+  ; Virtual registers: 1
+  ; v0 : i32
+
+entry:
+}
+
+define i32 @starttime() {
+entry:
+}
+
+define i32 @stoptime() {
+entry:
+}
+
