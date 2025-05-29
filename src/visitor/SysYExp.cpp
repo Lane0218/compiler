@@ -109,22 +109,35 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 
     bool isAdd = ctx->ADD() != nullptr;
 
-    // 常量折叠：仅在全局作用域
-    if (mTables.isGlobalScope())
-    {
-        if (leftAny.type() == typeid(int) && rightAny.type() == typeid(int)) {
-            int l = std::any_cast<int>(leftAny);
-            int r = std::any_cast<int>(rightAny);
-            return isAdd ? l + r : l - r;
-        } else if ((leftAny.type() == typeid(int) || leftAny.type() == typeid(float)) &&
-                   (rightAny.type() == typeid(int) || rightAny.type() == typeid(float))) {
-            float l = (leftAny.type() == typeid(int)) ? static_cast<float>(std::any_cast<int>(leftAny))
-                                                      : std::any_cast<float>(leftAny);
-            float r = (rightAny.type() == typeid(int)) ? static_cast<float>(std::any_cast<int>(rightAny))
-                                                       : std::any_cast<float>(rightAny);
-            return isAdd ? l + r : l - r;
+    Value* lval = std::any_cast<Value*>(leftAny);
+    Value* rval = std::any_cast<Value*>(rightAny);
+
+    if (mTables.isGlobalScope()){
+        if(lval->isConstant() && rval->isConstant()) {
+            auto* lconst = dynamic_cast<ConstantValue*>(lval);
+            auto* rconst = dynamic_cast<ConstantValue*>(rval);
+
+            if (lconst && rconst) {
+                if (lconst->getType()->isI32() && rconst->getType()->isI32()) {
+                    int l = lconst->getInt();
+                    int r = rconst->getInt();
+                    ConstantValue* res = ConstantValue::get(isAdd ? l + r : l - r);
+                    return  static_cast<Value*>(res);
+                } else if ((lconst->getType()->isI32() || lconst->getType()->isFloat()) &&
+                        (rconst->getType()->isI32() || rconst->getType()->isFloat())) {
+                    float l = lconst->getType()->isI32() ? static_cast<float>(lconst->getInt()) : lconst->getFloat();
+                    float r = rconst->getType()->isI32() ? static_cast<float>(rconst->getInt()) : rconst->getFloat();
+                    ConstantValue* res = ConstantValue::get(isAdd ? l + r : l - r);
+                    return  static_cast<Value*>(res);
+                }
+            }
+        }
+        else{
+            throw SemanticError("Operands must be constant in global scope for AddExp");
         }
     }
+    
+
 
     // IR生成：转换 any → Value*
     Value* left = nullptr;
@@ -183,6 +196,10 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
 {
     std::string varName = ctx->IDENT()->getText();
+    if(varName=="RAND_MAX")
+    {
+        cout<<1<<endl;
+    }
     Value      *var = mTables.lookup(varName);
     if (!var)
     {
@@ -190,7 +207,7 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
     }
 
     // 添加调试信息
-
+/*
     std::cerr << "[DEBUG] Visiting LVal: " << varName << std::endl;
     std::cerr << "  - Variable type: " << (var->getType() ? var->getType()->kind : -1) << std::endl;
     std::cerr << "  - Is pointer: " << (var->getType() ? var->getType()->isPointer() : false) << std::endl;
@@ -198,6 +215,9 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
     if (auto gv = dynamic_cast<GlobalValue*>(var)) {
         std::cerr << "  - Is global constant: " << gv->isConstant() << std::endl;
     }
+
+*/
+
 
     
 
@@ -232,6 +252,7 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
         // 处理每一维的 exp，生成索引
         for (auto expCtx : ctx->exp()) {
             Value* index = std::any_cast<Value*>(expCtx->accept(this));
+            index= derefIfPointer(index);
             index = tryAutoCast(index, Type::getI32Type());
             
             if (dimIdx > dims.size()) {
@@ -456,6 +477,7 @@ std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
                 }
             }
             else {
+                operand=derefIfPointer(operand);
                 if (operand->getType()->isI32()) {
                     UnaryInst* neg = builder.createNegInst(operand);
                     return static_cast<Value*>(neg);
@@ -513,26 +535,87 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
         MOD;
 
     // 处理左操作数（递归处理mulExp）
-    auto left = ctx->mulExp()->accept(this);
+    auto leftAny = ctx->mulExp()->accept(this);
     Value* leftVal = nullptr;
-
-    if (left.type() == typeid(Value*))
-        leftVal = std::any_cast<Value*>(left);
-    else if (left.type() == typeid(int))
-        leftVal = ConstantValue::get(std::any_cast<int>(left));
-    else if (left.type() == typeid(float))
-        leftVal = ConstantValue::get(std::any_cast<float>(left));
-
+    
     // 处理右操作数（unaryExp）
-    auto right = ctx->unaryExp()->accept(this);
+    auto rightAny = ctx->unaryExp()->accept(this);
     Value* rightVal = nullptr;
 
-    if (right.type() == typeid(Value*))
-        rightVal = std::any_cast<Value*>(right);
-    else if (right.type() == typeid(int))
-        rightVal = ConstantValue::get(std::any_cast<int>(right));
-    else if (right.type() == typeid(float))
-        rightVal = ConstantValue::get(std::any_cast<float>(right));
+    Value* lval = std::any_cast<Value*>(leftAny);
+    Value* rval = std::any_cast<Value*>(rightAny);
+
+
+    if (mTables.isGlobalScope()){
+        if(lval->isConstant() && rval->isConstant()) {
+            auto* lconst = dynamic_cast<ConstantValue*>(lval);
+            auto* rconst = dynamic_cast<ConstantValue*>(rval);
+
+            if (lconst && rconst) {
+                if (lconst->getType()->isI32() && rconst->getType()->isI32()) {
+                    int l = lconst->getInt();
+                    int r = rconst->getInt();
+                    int result;
+                    switch (opType)
+                    {
+                    case MUL:
+                        result=l*r;
+                        break;
+                    case DIV:
+                        result=l/r;
+                        break;
+                    case MOD:
+                        result=l%r;
+                        break;
+                    default:
+                        break;
+                    }
+                    ConstantValue * res= ConstantValue::get(result);
+                    return  static_cast<Value*>(res);
+                } 
+                else if ((lconst->getType()->isI32() || lconst->getType()->isFloat()) &&
+                        (rconst->getType()->isI32() || rconst->getType()->isFloat())) {
+                    float l = lconst->getType()->isI32() ? static_cast<float>(lconst->getInt()) : lconst->getFloat();
+                    float r = rconst->getType()->isI32() ? static_cast<float>(rconst->getInt()) : rconst->getFloat();
+                    float result;
+                    switch (opType)
+                    {
+                    case MUL:
+                        result=l*r;
+                        break;
+                    case DIV:
+                        result=l/r;
+                        break;
+                    case MOD:
+                        throw std::runtime_error("Modulo operation not supported for float");
+                        break;
+                    default:
+                        break;
+                    }
+                    ConstantValue * res= ConstantValue::get(result);
+                    return  static_cast<Value*>(res);
+                }
+            }
+        }
+        else{
+            throw SemanticError("Operands must be constant in global scope for AddExp");
+        }
+    }
+
+    if (leftAny.type() == typeid(Value*))
+        leftVal = std::any_cast<Value*>(leftAny);
+    else if (leftAny.type() == typeid(int))
+        leftVal = ConstantValue::get(std::any_cast<int>(leftAny));
+    else if (leftAny.type() == typeid(float))
+        leftVal = ConstantValue::get(std::any_cast<float>(leftAny));
+
+
+    if (rightAny.type() == typeid(Value*))
+        rightVal = std::any_cast<Value*>(rightAny);
+    else if (rightAny.type() == typeid(int))
+        rightVal = ConstantValue::get(std::any_cast<int>(rightAny));
+    else if (rightAny.type() == typeid(float))
+        rightVal = ConstantValue::get(std::any_cast<float>(rightAny));
 
     // 解引用指针
     leftVal = derefIfPointer(leftVal);
