@@ -707,19 +707,19 @@ public:
     }
 
 public:
-    int getNumInstructions() const
+    size_t getNumInstructions() const
     {
         return instructions.size();
     }
-    int getNumArguments() const
+    size_t getNumArguments() const
     {
         return arguments.size();
     }
-    int getNumPredecessors() const
+    size_t getNumPredecessors() const
     {
         return predecessors.size();
     }
-    int getNumSuccessors() const
+    size_t getNumSuccessors() const
     {
         return successors.size();
     }
@@ -1165,7 +1165,7 @@ class UncondBrInst : public Instruction
 
 protected:
     UncondBrInst(BasicBlock *block, std::vector<Value *> args, BasicBlock *parent = nullptr)
-        : Instruction(kCondBr, Type::getVoidType(), parent, "")
+        : Instruction(Value::kBr, Type::getVoidType(), parent, "")
     {
         assert(block->getNumArguments() == args.size());
         addOperand(block);
@@ -1175,7 +1175,7 @@ protected:
 public:
     static bool classof(const Value *value)
     {
-        return value->getKind() == kBr;
+        return value->getKind() == Value::kBr;
     }
 
 public:
@@ -1200,7 +1200,7 @@ class CondBrInst : public Instruction
 protected:
     CondBrInst(Value *condition, BasicBlock *thenBlock, BasicBlock *elseBlock, const std::vector<Value *> &thenArgs,
         const std::vector<Value *> &elseArgs, BasicBlock *parent = nullptr)
-        : Instruction(kCondBr, Type::getVoidType(), parent, "")
+        : Instruction(Value::kCondBr, Type::getVoidType(), parent, "")
     {
         assert(thenBlock->getNumArguments() == thenArgs.size() and elseBlock->getNumArguments() == elseArgs.size());
         addOperand(condition);
@@ -1213,7 +1213,7 @@ protected:
 public:
     static bool classof(const Value *value)
     {
-        return value->getKind() == kCondBr;
+        return value->getKind() == Value::kCondBr;
     }
 
 public:
