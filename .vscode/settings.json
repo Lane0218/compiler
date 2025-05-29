@@ -77,7 +77,9 @@
         "ranges": "cpp",
         "*.def": "cpp",
         "*.inc": "cpp",
-        "stack": "cpp"
+        "cassert": "cpp"
     },
-    "C_Cpp.errorSquiggles": "disabled"
+    "C_Cpp.errorSquiggles": "disabled",
+    "Codegeex.RepoIndex": true,
+    "cmake.sourceDirectory": "/home/lianyi/compiler-2025-spring/haha/sysy"
 }

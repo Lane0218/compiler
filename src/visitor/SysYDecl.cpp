@@ -162,7 +162,7 @@ std::any SysYIRGenerator::processVarInit(SysYParser::InitValContext *ctx, Type *
  * Supports implicit conversions between int and float literals.
  * Throws runtime_error if initialization is invalid or non-constant.
  */
-std::any SysYIRGenerator::processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<int>& dims)
+std::any SysYIRGenerator::processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<size_t>& dims)
 {
     auto getConstExpr = [&]() -> Value *
     {
@@ -259,6 +259,16 @@ Type *safeResolveType(SysYParser::BTypeContext *btype)
  */
 std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst, std::vector<size_t> dimensions)
 {
+
+    std::cerr << "[DEBUG] Processing variable: " << name 
+              << ", isConst: " << (isConst ? "true" : "false") 
+              << ", dimensions: [";
+    for (size_t dim : dimensions) {
+        std::cerr << dim << " ";
+    }
+    std::cerr << "]" << std::endl;
+
+
     // 1. 安全获取基本类型（增加调试输出）
     Type *baseType = safeResolveType(btype);
     if (!baseType)
@@ -395,15 +405,14 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
         // ======== 全局变量处理 ========
        if (dimensions.empty()) {
             // 普通变量
-            GlobalValue* gv = module->createGlobalValue(name, pointerType, {}, initValue);
-            gv->setConstant(isConst);
+            GlobalValue* gv = module->createGlobalValue(name, pointerType, {}, initValue,isConst);
             mTables.insert(name, gv);
             return gv;
         } 
         else {
             
-            //Type *arraytype = Type::getArrayType(baseType, dimensions);
             // 数组变量,有初始化
+             ArrayType* arrType = ArrayType::get(baseType, dimensions);
             if(initVal)
             {
             // 这里要安全拿到数组元素
@@ -426,20 +435,13 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                 // 创建 ConstantArrayValue
                 ConstantArrayValue* gv = ConstantArrayValue::get(baseType, elem, dimensions);
                 // 创建全局变量
-                GlobalValue* globalarray = module->createGlobalValue(name, pointerType, dims, gv);
-                //GlobalValue* globalarray = module->createGlobalValue(name, arraytype, dims, gv);
-
-                //gv->setConstant(isConst);
-                mTables.insert(name, globalarray);
-                //globalarray->setConstant(true);
-                globalarray->setConstant(isConst);
+                GlobalValue* globalarray = module->createGlobalValue(name, pointerType, dims, gv,isConst);
+                mTables.insert(name, globalarray,arrType);
                 return globalarray;
             }
             else{ //没有显式初始化
-                GlobalValue* gv = module->createGlobalValue(name, pointerType, dims, initValue);
-                //GlobalValue* gv = module->createGlobalValue(name, arraytype, dims, initValue);
-                gv->setConstant(isConst);
-                mTables.insert(name, gv);
+                GlobalValue* gv = module->createGlobalValue(name, pointerType, dims, initValue,isConst);
+                mTables.insert(name, gv,arrType);
                 return gv;
             }
         }
@@ -462,14 +464,10 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
 
         // 处理数组初始化
         if (!dimensions.empty()) {
+            Type* arrayType = ArrayType::get(baseType, dimensions);
             if(initVal){
                 auto result = processArrayInit(initVal, baseType, this, dimensions);
                 auto elem = std::any_cast<std::vector<Value*>>(result);
-                // 创建一个新的 ArrayType 对象
-                //ArrayType* arrayType = ArrayType::get(baseType, dimensions);
-                //arrayType->
-                //ConstantArrayValue* constArrayValue = ConstantArrayValue::get(baseType, elem, dimensions);;
-                
                 size_t index = 0;
                 std::vector<size_t> strides(dimensions.size(), 1);
                 for (int i = dimensions.size()-2; i >=0; --i)
@@ -501,20 +499,17 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                         GetElementPtrInst * addr = builder.createGetElementPtrInst(pointerType, alloca, indices, dimensions, {0}, regName);
                         LoadInst* load = builder.createLoadInst(static_cast<Value*>(addr));
                         
-
-
                         // 3. 存储到指定地址
                         builder.createStoreInst(e, static_cast<Value*>(addr));                 
                     }
                     index++;
                 }
 
-            //builder.createStoreInst(arr, alloca, dims);
-                mTables.insert(name, alloca);
+                mTables.insert(name, alloca, arrayType);
                 return static_cast<Value*>(alloca);
             }
             else{
-                mTables.insert(name, alloca);
+                mTables.insert(name, alloca, arrayType);
                 return static_cast<Value*>(alloca);
             }
         }
@@ -536,7 +531,6 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
         mTables.insert(name, alloca);
         return static_cast<Value*>(alloca);
     }
-
 
 }
 
@@ -620,6 +614,7 @@ std::any SysYIRGenerator::processConstDef(
                             init = builder.createItoFInst(init);
                         }
                     }
+
                 }
             }
             // 3.2 处理数组等复杂初始化
@@ -629,7 +624,7 @@ std::any SysYIRGenerator::processConstDef(
                 if (baseType->isArray())
                 {
                     // 初始化数组
-                    // init = processArrayInit(initVal, baseType, this, dimensions);
+                
                     // 需要添加您自己的数组初始化逻辑
                 }
                 // 可以继续添加对其他类型（如结构体等）的处理
@@ -644,11 +639,7 @@ std::any SysYIRGenerator::processConstDef(
     // 全局常量处理
     if (mTables.isGlobalScope())
     {
-        GlobalValue *globalConst = module->createGlobalValue(name, pointerType, {}, // 关键区别：标记为只读
-            init);
-        globalConst->setConstant(true); // 设置为常量
-
-
+        GlobalValue *globalConst = module->createGlobalValue(name, pointerType, {}, init,isConst);
 
         mTables.insert(name, globalConst);
         return std::make_any<Value *>(static_cast<Value *>(globalConst));
@@ -672,9 +663,8 @@ std::any SysYIRGenerator::processArrayInit(
     SysYParser::InitValContext* ctx,
     Type* elemType,
     SysYIRGenerator* generator,
-    const std::vector<size_t>& staticDims
-) {
-
+    const std::vector<size_t>& staticDims)
+{
     for (auto d : staticDims) std::cout << d << " ";
     std::cout << std::endl;
 
