@@ -62,6 +62,7 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
 
     // 类型转换处理
     auto *retType = func->getReturnType();
+    exp = derefIfPointer(exp);
     exp = tryAutoCast(exp, retType);
 
     // 创建退出块并返回
