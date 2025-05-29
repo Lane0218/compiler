@@ -537,9 +537,8 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
 std::any SysYIRGenerator::processConstDef(
     SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst, std::vector<size_t> dimensions)
 {
-    // 类型解析（与变量处理共用逻辑）
 
-    Value *init = nullptr;
+    // 1. 安全获取基本类型（增加调试输出）
     Type *baseType = safeResolveType(btype);
     if (!baseType)
     {
@@ -553,8 +552,18 @@ std::any SysYIRGenerator::processConstDef(
         Type * type = Type::getArrayType(baseType, dimensions);
         pointerType = Type::getPointerType(type);
     }
+    else{
+        
+        pointerType = Type::getPointerType(baseType);
+        if (!pointerType || !pointerType->isPointer())
+        {
+            std::cerr << "ERROR: Invalid pointer type for variable " << name << " (base type: " << (baseType ? baseType->kind : -1) << ")" << std::endl;
+            throw std::runtime_error("Pointer type creation failed");
+        }
+    }
 
     // 3. 处理初始化值（更安全的类型转换）
+    Value *initValue = nullptr;
     if (initVal)
     {
         try
@@ -570,12 +579,12 @@ std::any SysYIRGenerator::processConstDef(
                     int val = std::any_cast<int>(expResult);
                     if (baseType->isFloat())
                     {
-                        init = ConstantValue::get(static_cast<float>(val));
+                        initValue = ConstantValue::get(static_cast<float>(val));
                         std::cout << "Created float constant: " << val << ".0" << std::endl;
                     }
                     else
                     {
-                        init = ConstantValue::get(val);
+                        initValue = ConstantValue::get(val);
                     }
                 }
                 // 处理浮点字面量
@@ -584,79 +593,214 @@ std::any SysYIRGenerator::processConstDef(
                     float val = std::any_cast<float>(expResult);
                     if (baseType->isInt())
                     {
-                        init = ConstantValue::get(static_cast<int>(val));
+                        initValue = ConstantValue::get(static_cast<int>(val));
                     }
                     else
                     {
-                        init = ConstantValue::get(val);
+                        initValue = ConstantValue::get(val);
                     }
                 }
                 // 处理复杂表达式结果
                 else if (expResult.has_value() && expResult.type() == typeid(Value *))
                 {
-                    init = std::any_cast<Value *>(expResult);
+                    initValue = std::any_cast<Value *>(expResult);
 
                     // 安全解引用
-                    if (init->getType()->isPointer() && !init->getType()->isFunction())
+                    if (initValue->getType()->isPointer() && !initValue->getType()->isFunction())
                     {
-                        init = builder.createLoadInst(init);
+                        initValue = builder.createLoadInst(initValue);
                     }
 
                     // 类型转换
-                    if (init->getType() != baseType)
+                    if (initValue->getType() != baseType)
                     {
-                        if (baseType->isInt() && init->getType()->isFloat())
+                        if (!mTables.isGlobalScope())
                         {
-                            init = builder.createFtoIInst(init);
+                            if (baseType->isInt() && initValue->getType()->isFloat())
+                            {
+                                initValue = builder.createFtoIInst(initValue);
+                            }
+                            else if (baseType->isFloat() && initValue->getType()->isInt())
+                            {
+                                initValue = builder.createItoFInst(initValue);
+                            }
                         }
-                        else if (baseType->isFloat() && init->getType()->isInt())
-                        {
-                            init = builder.createItoFInst(init);
+                        else{
+                             ConstantValue *cv = dynamic_cast<ConstantValue *>(initValue);
+
+                            if (baseType->isInt() && initValue->getType()->isFloat()) {
+                                initValue = ConstantValue::get(static_cast<int>(cv->getFloat()));
+                            } else if (baseType->isFloat() && initValue->getType()->isInt()) {
+                                // 整型转浮点的常量表达式（如 SIToFP）
+                                initValue = ConstantValue::get(static_cast<float>(cv->getInt()));
+                            }
                         }
                     }
 
+    
                 }
             }
             // 3.2 处理数组等复杂初始化
             else
             {
-                // 如果是数组类型，可以递归处理每个元素的初始化
-                if (baseType->isArray())
-                {
-                    // 初始化数组
-                
-                    // 需要添加您自己的数组初始化逻辑
-                }
-                // 可以继续添加对其他类型（如结构体等）的处理
+                //initValue = std::any_cast<Value *>(processArrayInit(initVal, baseType, this, dimensions));
+
             }
         }
-        catch (const std::exception &e)
+        catch (const std::bad_any_cast &e)
         {
-            std::cerr << "Error processing constant initialization: " << e.what() << std::endl;
+            std::cerr << "WARNING: Type cast failed for variable " << name << ": " << e.what() << std::endl;
+            initValue = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
+        }
+        catch (...)
+        {
+            std::cerr << "WARNING: Unknown error initializing variable " << name << std::endl;
+            initValue = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
         }
     }
 
-    // 全局常量处理
+    // 4. 处理全局变量（增加空指针检查）
     if (mTables.isGlobalScope())
     {
-        GlobalValue *globalConst = module->createGlobalValue(name, pointerType, {}, init,isConst);
+       
+        std::vector<Value *> dims;
+        for (size_t dim : dimensions) {
+            // 将 size_t 转换为 LLVM 的 ConstantInt（假设这是一个 64 位整数）
+            //Value *dimValue = baseType->isInt() ? ConstantValue::get(static_cast<int>(dim)) : ConstantValue::get(static_cast<float>(dim));
+            Value *dimValue = ConstantValue::get(static_cast<int>(dim));
+            // 将 ConstantInt 添加到 llvmDimensions 中
+            dims.push_back(dimValue);
+        }
+        // ======== 全局变量处理 ========
+       if (dimensions.empty()) {
+            // 普通变量
+            GlobalValue* gv = module->createGlobalValue(name, pointerType, {}, initValue, isConst);
+            mTables.insert(name, gv);
+            return gv;
+        } 
+        else {
+            
+            // 数组变量,有初始化
+             ArrayType* arrType = ArrayType::get(baseType, dimensions);
+            if(initVal)
+            {
+            // 这里要安全拿到数组元素
+                auto result = processConstArrayInit(initVal, baseType, this, dimensions);
 
-        mTables.insert(name, globalConst);
-        return std::make_any<Value *>(static_cast<Value *>(globalConst));
+                // 确保这里得到的是 std::vector<Value*> 类型
+                auto elem = std::any_cast<std::vector<Value*>>(result);
+                // 打印 elem 中的所有元素
+                std::cout << "Array elements: ";
+                for (auto *e : elem) {
+                    // 确保 e 不是 nullptr
+                    if (e) {
+                        e->print(std::cout);  // 假设 Value 类有 print 方法
+                    } else {
+                        std::cout << "nullptr";
+                    }
+                    std::cout << " ";  // 输出一个空格分隔每个元素
+                }
+                std::cout << std::endl;
+                // 创建 ConstantArrayValue
+                ConstantArrayValue* gv = ConstantArrayValue::get(baseType, elem, dimensions);
+                // 创建全局变量
+                GlobalValue* globalarray = module->createGlobalValue(name, pointerType, dims, gv,isConst);
+                mTables.insert(name, globalarray,arrType);
+                return globalarray;
+            }
+            else{ //没有显式初始化
+                GlobalValue* gv = module->createGlobalValue(name, pointerType, dims, initValue,isConst);
+                mTables.insert(name, gv,arrType);
+                return gv;
+            }
+        }
+
     }
-    // 局部常量处理
-    else
-    {
-        // 创建常量存储空间（编译器可能优化为直接使用常量值）
-        AllocaInst *constStorage = builder.createAllocaInst(pointerType, {}, name + ".const");
+ // 5. 处理局部变量（更安全的内存分配）
+    if (!mTables.isGlobalScope()) {
+        std::vector<Value *> dims;
+        for (size_t dim : dimensions) {
+            Value *dimValue = ConstantValue::get(static_cast<int>(dim));
+            dims.push_back(dimValue);
+        }
 
-        // 生成初始化指令（禁止后续修改）
-        builder.createStoreInst(init, constStorage, {});
+        // 分配一次内存，够整个数组用
+        AllocaInst *alloca = builder.createAllocaInst(pointerType, dims, name);
+        if (!alloca) {
+            std::cerr << "ERROR: Failed to allocate memory for " << name << std::endl;
+            throw std::runtime_error("Memory allocation failed");
+        }
 
-        // 插入符号表并标记为常量
-        mTables.insert(name, constStorage);
-        return std::make_any<Value *>(static_cast<Value *>(constStorage));
+        // 处理数组初始化
+        if (!dimensions.empty()) {
+            Type* arrayType = ArrayType::get(baseType, dimensions);
+            if(initVal){
+                auto result = processConstArrayInit(initVal, baseType, this, dimensions);
+                auto elem = std::any_cast<std::vector<Value*>>(result);
+                size_t index = 0;
+                std::vector<size_t> strides(dimensions.size(), 1);
+                for (int i = dimensions.size()-2; i >=0; --i)
+                        strides[i] = strides[i+1] * dimensions[i+1];
+
+                for (auto *e : elem) {
+                    if (e) {
+                        Value *indexValue = ConstantValue::get(static_cast<int>(index));
+                        // 2. 计算存储位置（使用 CreateGEP）
+                        // CreateGEP 计算指针偏移，得到目标地址
+                        std::string regName = name + "_" + std::to_string(index);  
+                        //Value * addr = std::any_cast<Value *>(builder.createGetElementPtrInst(baseType, alloca, {indexValue}, {}, {}, regName));
+                         // 生成多维索引（例如 dimensions=[2,3], linearIndex=4 → indices=[1,1]）
+                        std::vector<Value*> indices;
+                        size_t remaining = index;
+                       
+                        for (size_t dimSize : strides) {
+                            indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
+                            remaining %= dimSize;
+                        }
+                        // 预计算维度步长
+
+                        /* 构建 GEP 索引 [0, i, j, ...]
+                        std::vector<Value*> gepIndices;
+                        gepIndices.push_back(ConstantValue::get(0)); // 必须的初始0索引
+                        for (auto* idx : indices) {
+                            gepIndices.push_back(idx);
+                        }*/
+                        GetElementPtrInst * addr = builder.createGetElementPtrInst(pointerType, alloca, indices, dimensions, {0}, regName);
+                        LoadInst* load = builder.createLoadInst(static_cast<Value*>(addr));
+                        
+                        // 3. 存储到指定地址
+                        builder.createStoreInst(e, static_cast<Value*>(addr));                 
+                    }
+                    index++;
+                }
+
+                mTables.insert(name, alloca, arrayType);
+                return static_cast<Value*>(alloca);
+            }
+            else{
+                mTables.insert(name, alloca, arrayType);
+                return static_cast<Value*>(alloca);
+            }
+        }
+
+        // 普通局部变量处理（非数组）
+        if (initValue && dimensions.empty()) {
+            try {
+                if (initValue->getType() != baseType) {
+                    std::cerr << "WARNING: Type mismatch when storing to " << name
+                            << " (expected " << baseType->kind << ", got "
+                            << initValue->getType()->kind << ")" << std::endl;
+                }
+                builder.createStoreInst(initValue, alloca);
+            } catch (...) {
+                std::cerr << "WARNING: Failed to store initial value for " << name << std::endl;
+            }
+        }
+
+        mTables.insert(name, alloca);
+        return static_cast<Value*>(alloca);
     }
+
 }
 
 std::any SysYIRGenerator::processArrayInit(
@@ -759,6 +903,100 @@ std::any SysYIRGenerator::processArrayInit(
     return init;
 }
 
+std::any SysYIRGenerator:: processConstArrayInit(SysYParser::ConstInitValContext *ctx, Type *elemType, SysYIRGenerator *generator, const std::vector<size_t> &staticDims){
+        for (auto d : staticDims) std::cout << d << " ";
+    std::cout << std::endl;
+
+    // 预计算维度步长
+    std::vector<size_t> strides(staticDims.size(), 1);
+    for (int i = staticDims.size()-2; i >=0; --i)
+        strides[i] = strides[i+1] * staticDims[i+1];
+    
+    size_t total = 1;
+    for (auto d : staticDims) {
+        total *= d;
+    }
+
+    std::vector<Value*> init(total, nullptr);
+    size_t global_pos = 0;
+
+    std::function<void(SysYParser::ConstInitValContext*, size_t)> dfs = 
+        [&](SysYParser::ConstInitValContext* node, size_t dim) {
+            if (global_pos >= init.size()) {
+                std::cout << "!!! Exceeding array bounds, returning !!!" << std::endl;
+                return;
+            }
+            size_t start_pos = global_pos;
+
+            // 处理当前节点
+            if (node->constExp()) { // 标量元素
+
+                Value* val = any_cast<Value*>(node->constExp()->accept(generator));
+
+                if (val->getType()->isPointer() && !val->getType()->isArray()) {
+                    val = builder.createLoadInst(val);
+                }
+                
+                // 类型转换
+                if (val->getType() != elemType) {
+                    if (elemType->isInt() && val->getType()->isFloat()) {
+                        val = builder.createFtoIInst(val);
+                    }
+                    else if (elemType->isFloat() && val->getType()->isInt()) {
+                        val = builder.createItoFInst(val);
+                    }
+                }
+                
+                init[global_pos++] = val;
+
+            } 
+            else { // 嵌套列表
+                
+                size_t childCount = 0;
+                
+                if(dim > 0)
+                if (global_pos % strides[dim-1] != 0) {
+                    size_t step = strides[dim-1];
+                    size_t new_pos = ((global_pos / step) + 1) * step;
+                    global_pos = std::min(new_pos, init.size());  // 防止越界
+                }
+                
+                for (auto child : node->constInitVal()) {
+                    dfs(child, dim + 1);
+                    childCount++;
+                    
+                }
+                
+                // 对齐到当前维度的结束位置
+                if(dim > 0)
+                if (global_pos % strides[dim-1] != 0) {
+                    size_t step = strides[dim-1];
+                    size_t new_pos = ((global_pos / step) + 1) * step;
+                    global_pos = std::min(new_pos, init.size());  // 防止越界
+                }
+            }
+
+        };
+
+    dfs(ctx, 0); // 从最外层开始处理
+
+    size_t filled = 0;
+    for (auto val : init) {
+        if (val) filled++;
+    }
+    std::cout << "Filled elements: " << filled << "/" << total << std::endl;
+
+    // 全局变量填充剩余零值（保险）
+    if (mTables.isGlobalScope()) {
+
+        for (auto& val : init) {
+            if (!val) {
+                val = createZeroValue(elemType);
+            }
+        }
+    }
+    return init;
+}
 /**
  * Processes global declarations (const/var) in SysY language and generates corresponding IR.
  *
@@ -823,7 +1061,7 @@ std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
                 
                 try
                 {    
-                    vs.push_back(any_cast<Value *>(processConstDef(btype, name, initVal, isConst, {})));        
+                    vs.push_back(any_cast<Value *>(processConstDef(btype, name, initVal, isConst, dimensions)));        
                 }
                 catch (...)
                 {
@@ -952,7 +1190,7 @@ std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx)
                 // 处理常量初始化
                 try
                 {
-                    Value *var = any_cast<Value *>(processConstDef(btype, name, initVal, isConst,{}));
+                    Value *var = any_cast<Value *>(processConstDef(btype, name, initVal, isConst,dimensions));
                     localVars.push_back(var);
                 }
                 catch (...)
