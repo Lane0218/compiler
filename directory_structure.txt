@@ -270,6 +270,7 @@
 │   │   │   ├── FunctionInlining.h
 │   │   │   ├── LoopOptimization.h
 │   │   │   ├── MemoryOptimization.h
+│   │   │   ├── Mem2reg.h
 │   │   │   └── SimplifyInstructions.h
 │   │   └── range.h
 │   ├── target
@@ -336,6 +337,7 @@
 │   │       ├── FunctionInlining.cpp
 │   │       ├── LoopOptimization.cpp
 │   │       ├── MemoryOptimization.cpp
+│   │       ├── Mem2reg.cpp
 │   │       └── SimplifyInstructions.cpp
 │   ├── sysyc.cpp
 │   ├── target
