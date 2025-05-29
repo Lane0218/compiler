@@ -848,18 +848,18 @@ MIR::MachineOperand MIRBuilder::getOrCreateOperand(sysy::Value *irValue)
     }
 
     // 处理其他类型的值（寄存器、全局变量等）
-    auto it = valueMapping.find(irValue);
-    if (it != valueMapping.end())
+    auto it = valueMap.find(irValue);
+    if (it != valueMap.end())
     {
         return it->second;
     }
 
     // 创建新的虚拟寄存器
     MIR::VRegType vregType = MIR::TypeConverter::convertIRTypeToVRegType(irValue->getType());
-    int           vregId = currentMachineFunc->createVirtualRegister(vregType);
+    int           vregId = currentMF->createVirtualRegister(vregType);
     auto          operand = MIR::OperandFactory::createVirtualReg(vregId, vregType);
 
-    valueMapping[irValue] = operand;
+    valueMap[irValue] = operand;
     return operand;
 }
 

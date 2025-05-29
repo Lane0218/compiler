@@ -229,6 +229,7 @@ MachineInstruction::MachineInstruction(MachineOpcode op)
     case MachineOpcode::RETURN:
     case MachineOpcode::JUMP:
     case MachineOpcode::BRANCH:
+    case MachineOpcode::BRANCH_COND:
     case MachineOpcode::BRANCH_EQ:
     case MachineOpcode::BRANCH_NE:
     case MachineOpcode::BRANCH_LT:
@@ -831,6 +832,8 @@ std::string opcodeToString(MachineOpcode opcode)
         return "select";
     case MachineOpcode::ALLOCA:
         return "alloca";
+    case MachineOpcode::BRANCH_COND:
+        return "condbr";
     case MachineOpcode::BRANCH_EQ:
         return "beq";
     case MachineOpcode::BRANCH_NE:
@@ -844,7 +847,7 @@ std::string opcodeToString(MachineOpcode opcode)
     case MachineOpcode::BRANCH_GE:
         return "bge";
     default:
-        return "unknown";
+        return "unknown_opcode";
     }
 }
 

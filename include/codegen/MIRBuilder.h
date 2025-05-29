@@ -32,10 +32,6 @@ private:
     int totalBasicBlocksGenerated;
     int totalFunctionsGenerated;
 
-    // 添加缺少的成员变量
-    std::unordered_map<sysy::Value *, MIR::MachineOperand> valueMapping;
-    MIR::MachineFunction                                  *currentMachineFunc; // 当前正在处理的机器函数
-
 public:
     MIRBuilder();
     ~MIRBuilder() = default;
