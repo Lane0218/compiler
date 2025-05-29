@@ -1,13 +1,10 @@
-const int a = 1;
-const float a3 = 2;
-const int c[4] = {1,2,3,4};
-
-
+const int a = 1+1;
+const int a1 = 2-1;
 int main()
 {
-    const float a3 = 2;
-    const int a4;
-    const float c3[4] = {1,2,3,4};
+    float a3 = 2;
+    int a4;
+    float c3[4] = {1,2,3,4};
     const int c4[5][2];
     int b = c[0];
     return 0;
