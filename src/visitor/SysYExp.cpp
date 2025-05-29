@@ -47,30 +47,15 @@ std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
     {
         auto expResult = ctx->addExp()->accept(this);
         Value *exp = nullptr;
-        if (expResult.has_value())
-        {
-            try
-            {
-                exp = std::any_cast<Value *>(expResult);
-            }
-            catch (const std::bad_any_cast &)
-            {
-                // 处理字面量情况
-                if (expResult.type() == typeid(int))
-                {
-                    return ConstantValue::get(std::any_cast<int>(expResult)); // ✅ 直接 return
-                }
-                else if (expResult.type() == typeid(float))
-                {
-                    return ConstantValue::get(std::any_cast<float>(expResult)); // ✅ 直接 return
-                }
-                else
-                {
-                    cerr << "Unsupported literal type in visitExp" << endl;
-                    exit(-1);
-                }
-            }
+
+       if (expResult.type() == typeid(Value*)) {
+            Value* exp = std::any_cast<Value*>(expResult);
+            return exp;
+        } else {
+            std::cerr << "Unexpected expResult type: " << expResult.type().name() << std::endl;
+            exit(-1);
         }
+        
         return exp; // 正常情况 return
 
     }
@@ -205,6 +190,7 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
     }
 
     // 添加调试信息
+
     std::cerr << "[DEBUG] Visiting LVal: " << varName << std::endl;
     std::cerr << "  - Variable type: " << (var->getType() ? var->getType()->kind : -1) << std::endl;
     std::cerr << "  - Is pointer: " << (var->getType() ? var->getType()->isPointer() : false) << std::endl;
@@ -212,6 +198,8 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
     if (auto gv = dynamic_cast<GlobalValue*>(var)) {
         std::cerr << "  - Is global constant: " << gv->isConstant() << std::endl;
     }
+
+    
 
     // 判断是否是左值（出现在 AssignStmt 的 lVal 部分）
     bool isLeftValue = false;
@@ -228,8 +216,6 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
     }
 
     // 处理数组访问:TODO
-
-
     if (mTables.isArray(varName)) {
         //是数组类型
         //如果是左值，给地址；如果是右值，load值出来
@@ -292,8 +278,33 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
     }
     else{
         // 普通变量
+        if (var->isConstant()) {
+             if (isLeftValue) {
+                throw SemanticError("Cannot assign to constant value " + varName);
+            } 
+             // 检查是否为全局常量（通过GlobalValue类型判断）
+            if (auto globalVar = dynamic_cast<GlobalValue*>(var)) {
+                if (globalVar->isConstant()) {
+                    // 全局常量：需要通过LoadInst获取值
+                    Value* initVar=globalVar->init();
+                    return static_cast<Value*>(initVar);
+                }
+            }
+            else if(ConstantValue *constantVal = dynamic_cast<ConstantValue *>(var)){
+                if (!constantVal) {
+                    throw SemanticError("Internal error: expected ConstantValue but got another constant kind");
+                }
+                return constantVal->getValue();
+            }
+            else{
+                // 其他常量类型（如函数指针等），直接返回
+                return var;
+            }
+            
+        }
+
         if (var->getType()->isPointer()) {
-        // var 是地址类型，load取值
+        // var 是地址类型，load取值           
             if (isLeftValue) {
                 return var;
             } else {
@@ -425,19 +436,37 @@ std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
         {
             return operand;
         }
-        else if (op == "-")
-        {
-            if (operand->getType()->isI32())
-            {
-                UnaryInst* neg=builder.createNegInst(operand);
-                return static_cast<Value*>(neg);
+        else if (op == "-") {
+            if (mTables.isGlobalScope()) {
+                if (operand->isConstant()) {
+                    if (operand->getType()->isI32()) {
+                        int opr = static_cast<ConstantValue*>(operand)->getInt();
+                        ConstantValue* negated = ConstantValue::get(-opr);
+                        return static_cast<Value*>(negated);
+                    }
+                    else if (operand->getType()->isFloat()) {
+                        float opr = static_cast<ConstantValue*>(operand)->getFloat();
+                        ConstantValue* negated = ConstantValue::get(-opr);
+                        return static_cast<Value*>(negated);
+                    }
+                }
+                else {
+                    cerr << "Error: Cannot negate a non-constant value in global scope." << endl;
+                    exit(-1);
+                }
             }
-            else if (operand->getType()->isFloat())
-            {
-                UnaryInst* fneg=builder.createFNegInst(operand);
-                return static_cast<Value*>(fneg);
+            else {
+                if (operand->getType()->isI32()) {
+                    UnaryInst* neg = builder.createNegInst(operand);
+                    return static_cast<Value*>(neg);
+                }
+                else if (operand->getType()->isFloat()) {
+                    UnaryInst* fneg = builder.createFNegInst(operand);
+                    return static_cast<Value*>(fneg);
+                }
             }
         }
+
         else if (op == "!")
         {
             //只要把true_target和false_target交换位置，就可以实现取反，因为没有bool类型
@@ -588,17 +617,16 @@ std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
     try
     {
         Value *val = std::any_cast<Value *>(result);
+        std::cerr << "Condition value type: " << (val->getType() ? val->getType()->kind : -1) << std::endl;
 
-        if (val->getType()->isPointer())
-        {
-            val = builder.createLoadInst(val);
-        }
+        // 如果是指针类型，需要先加载值
+        derefIfPointer(val);
 
         return val;
     }
     catch (const std::bad_any_cast &e)
     {
-        throw std::runtime_error("Failed to cast result to BinaryInst*: " + std::string(e.what()));
+        throw std::runtime_error("Failed to cast result to Value*: " + std::string(e.what()));
     }
 }
 
