@@ -112,29 +112,29 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
     Value* lval = std::any_cast<Value*>(leftAny);
     Value* rval = std::any_cast<Value*>(rightAny);
 
-    if (mTables.isGlobalScope()){
-        if(lval->isConstant() && rval->isConstant()) {
-            auto* lconst = dynamic_cast<ConstantValue*>(lval);
-            auto* rconst = dynamic_cast<ConstantValue*>(rval);
+    
+    if(lval->isConstant() && rval->isConstant()) {
+        auto* lconst = dynamic_cast<ConstantValue*>(lval);
+        auto* rconst = dynamic_cast<ConstantValue*>(rval);
 
-            if (lconst && rconst) {
-                if (lconst->getType()->isI32() && rconst->getType()->isI32()) {
-                    int l = lconst->getInt();
-                    int r = rconst->getInt();
-                    ConstantValue* res = ConstantValue::get(isAdd ? l + r : l - r);
-                    return  static_cast<Value*>(res);
-                } else if ((lconst->getType()->isI32() || lconst->getType()->isFloat()) &&
-                        (rconst->getType()->isI32() || rconst->getType()->isFloat())) {
-                    float l = lconst->getType()->isI32() ? static_cast<float>(lconst->getInt()) : lconst->getFloat();
-                    float r = rconst->getType()->isI32() ? static_cast<float>(rconst->getInt()) : rconst->getFloat();
-                    ConstantValue* res = ConstantValue::get(isAdd ? l + r : l - r);
-                    return  static_cast<Value*>(res);
-                }
+        if (lconst && rconst) {
+            if (lconst->getType()->isI32() && rconst->getType()->isI32()) {
+                int l = lconst->getInt();
+                int r = rconst->getInt();
+                ConstantValue* res = ConstantValue::get(isAdd ? l + r : l - r);
+                return  static_cast<Value*>(res);
+            } else if ((lconst->getType()->isI32() || lconst->getType()->isFloat()) &&
+                    (rconst->getType()->isI32() || rconst->getType()->isFloat())) {
+                float l = lconst->getType()->isI32() ? static_cast<float>(lconst->getInt()) : lconst->getFloat();
+                float r = rconst->getType()->isI32() ? static_cast<float>(rconst->getInt()) : rconst->getFloat();
+                ConstantValue* res = ConstantValue::get(isAdd ? l + r : l - r);
+                return  static_cast<Value*>(res);
             }
         }
-        else{
+    }
+    else{
+        if(mTables.isGlobalScope())
             throw SemanticError("Operands must be constant in global scope for AddExp");
-        }
     }
     
 
@@ -196,7 +196,7 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
 {
     std::string varName = ctx->IDENT()->getText();
-    if(varName=="RAND_MAX")
+    if(varName=="N")
     {
         cout<<1<<endl;
     }
@@ -546,61 +546,61 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
     Value* rval = std::any_cast<Value*>(rightAny);
 
 
-    if (mTables.isGlobalScope()){
-        if(lval->isConstant() && rval->isConstant()) {
-            auto* lconst = dynamic_cast<ConstantValue*>(lval);
-            auto* rconst = dynamic_cast<ConstantValue*>(rval);
+    if(lval->isConstant() && rval->isConstant()) {
+        auto* lconst = dynamic_cast<ConstantValue*>(lval);
+        auto* rconst = dynamic_cast<ConstantValue*>(rval);
 
-            if (lconst && rconst) {
-                if (lconst->getType()->isI32() && rconst->getType()->isI32()) {
-                    int l = lconst->getInt();
-                    int r = rconst->getInt();
-                    int result;
-                    switch (opType)
-                    {
-                    case MUL:
-                        result=l*r;
-                        break;
-                    case DIV:
-                        result=l/r;
-                        break;
-                    case MOD:
-                        result=l%r;
-                        break;
-                    default:
-                        break;
-                    }
-                    ConstantValue * res= ConstantValue::get(result);
-                    return  static_cast<Value*>(res);
-                } 
-                else if ((lconst->getType()->isI32() || lconst->getType()->isFloat()) &&
-                        (rconst->getType()->isI32() || rconst->getType()->isFloat())) {
-                    float l = lconst->getType()->isI32() ? static_cast<float>(lconst->getInt()) : lconst->getFloat();
-                    float r = rconst->getType()->isI32() ? static_cast<float>(rconst->getInt()) : rconst->getFloat();
-                    float result;
-                    switch (opType)
-                    {
-                    case MUL:
-                        result=l*r;
-                        break;
-                    case DIV:
-                        result=l/r;
-                        break;
-                    case MOD:
-                        throw std::runtime_error("Modulo operation not supported for float");
-                        break;
-                    default:
-                        break;
-                    }
-                    ConstantValue * res= ConstantValue::get(result);
-                    return  static_cast<Value*>(res);
+        if (lconst && rconst) {
+            if (lconst->getType()->isI32() && rconst->getType()->isI32()) {
+                int l = lconst->getInt();
+                int r = rconst->getInt();
+                int result;
+                switch (opType)
+                {
+                case MUL:
+                    result=l*r;
+                    break;
+                case DIV:
+                    result=l/r;
+                    break;
+                case MOD:
+                    result=l%r;
+                    break;
+                default:
+                    break;
                 }
+                ConstantValue * res= ConstantValue::get(result);
+                return  static_cast<Value*>(res);
+            } 
+            else if ((lconst->getType()->isI32() || lconst->getType()->isFloat()) &&
+                    (rconst->getType()->isI32() || rconst->getType()->isFloat())) {
+                float l = lconst->getType()->isI32() ? static_cast<float>(lconst->getInt()) : lconst->getFloat();
+                float r = rconst->getType()->isI32() ? static_cast<float>(rconst->getInt()) : rconst->getFloat();
+                float result;
+                switch (opType)
+                {
+                case MUL:
+                    result=l*r;
+                    break;
+                case DIV:
+                    result=l/r;
+                    break;
+                case MOD:
+                    throw std::runtime_error("Modulo operation not supported for float");
+                    break;
+                default:
+                    break;
+                }
+                ConstantValue * res= ConstantValue::get(result);
+                return  static_cast<Value*>(res);
             }
         }
-        else{
-            throw SemanticError("Operands must be constant in global scope for AddExp");
-        }
     }
+    else{
+        if (mTables.isGlobalScope())
+            throw SemanticError("Operands must be constant in global scope for MulExp");
+    }
+
 
     if (leftAny.type() == typeid(Value*))
         leftVal = std::any_cast<Value*>(leftAny);
