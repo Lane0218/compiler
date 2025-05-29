@@ -192,9 +192,18 @@ public:
     {
     }
 
-    Type *getElementType() const
-    {
-        return elemType;
+    Type *getElementType() const {
+        if (dims.size() <= 1) {
+            return elemType;  // 最后一维，返回基础类型
+        } else {
+            // 返回去掉第一维后的数组类型
+            std::vector<size_t> innerDims(dims.begin() + 1, dims.end());
+            return ArrayType::get(elemType, innerDims);
+        }
+    }
+    
+    Type *getBaseElementType() const {
+        return elemType;  // 直接返回最内层类型
     }
     const std::vector<size_t> &getDimensions() const
     {
@@ -463,9 +472,9 @@ protected:
     {
         int   iScalar;
         float fScalar;
+        bool  bScalar; // 添加布尔值支持
     };
 
-    // protected:
 public:
     ConstantValue(int value)
         : Value(kConstant, Type::getI32Type(), "")
@@ -477,10 +486,16 @@ public:
         , fScalar(value)
     {
     }
+    ConstantValue(bool value) // 添加布尔构造函数
+        : Value(kConstant, Type::getI1Type(), "")
+        , bScalar(value)
+    {
+    }
 
 public:
     static ConstantValue *get(int value);
     static ConstantValue *get(float value);
+    static ConstantValue *get(bool value); // 添加布尔静态方法
 
 public:
     static bool classof(const Value *value)
@@ -498,6 +513,21 @@ public:
     {
         assert(isFloat());
         return fScalar;
+    }
+    bool getBool() const // 添加获取布尔值的方法
+    {
+        assert(isI1());
+        return bScalar;
+    }
+    bool getValue() const // 通用获取值方法
+    {
+        if (isI1())
+            return bScalar;
+        if (isI32())
+            return iScalar != 0;
+        if (isFloat())
+            return fScalar != 0.0f;
+        return false;
     }
 
 public:
@@ -863,6 +893,72 @@ public:
     //   // constant
     //   // kConstant = 0x1UL << 37,
     // };
+
+public:
+    // 添加分支指令相关的成员函数
+    BasicBlock *getTrueBlock() const
+    {
+        if (kind == kCondBr && getNumOperands() >= 2)
+        {
+            return dyncast<BasicBlock>(getOperand(1));
+        }
+        return nullptr;
+    }
+
+    BasicBlock *getFalseBlock() const
+    {
+        if (kind == kCondBr && getNumOperands() >= 3)
+        {
+            return dyncast<BasicBlock>(getOperand(2));
+        }
+        return nullptr;
+    }
+
+    BasicBlock *getTargetBlock() const
+    {
+        if (kind == kBr && getNumOperands() >= 1)
+        {
+            return dyncast<BasicBlock>(getOperand(0));
+        }
+        return nullptr;
+    }
+
+    // 获取操作码名称（用于调试）
+    std::string getOpcodeName() const
+    {
+        switch (kind)
+        {
+        case kAdd:
+            return "add";
+        case kSub:
+            return "sub";
+        case kMul:
+            return "mul";
+        case kDiv:
+            return "div";
+        case kRem:
+            return "rem";
+        case kLoad:
+            return "load";
+        case kStore:
+            return "store";
+        case kCall:
+            return "call";
+        case kBr:
+            return "br";
+        case kCondBr:
+            return "condbr";
+        case kReturn:
+            return "return";
+        case kAlloca:
+            return "alloca";
+        case kGetElementPtr:
+            return "getelementptr";
+        // 添加其他操作码...
+        default:
+            return "unknown";
+        }
+    }
 
 protected:
     Kind        kind;
@@ -1463,10 +1559,11 @@ protected:
         if (init)
           addOperand(init);
       }*/
-    GlobalValue(Module *parent, Type *type, const std::string &name, const std::vector<Value *> &dims = {}, Value *init = nullptr)
-        : User(kGlobal, type, name)
-        , parent(parent)
-        , hasInit(init)
+    GlobalValue(Module *parent, Type *type, const std::string &name,
+            const std::vector<Value *> &dims = {},
+            Value *init = nullptr,
+            bool isConst = false)
+    : User(kGlobal, type, name), parent(parent), hasInit(init), isConst(isConst)
     {
         assert(type->isPointer());
 
@@ -1544,11 +1641,11 @@ public:
         functions.emplace(name, func);
         return func;
     };
-    GlobalValue *createGlobalValue(const std::string &name, Type *type, const std::vector<Value *> &dims = {}, Value *init = nullptr)
+    GlobalValue *createGlobalValue(const std::string &name, Type *type, const std::vector<Value *> &dims = {}, Value *init = nullptr, bool isConst = false)
     {
         if (globals.count(name))
             return nullptr;
-        auto global = new GlobalValue(this, type, name, dims, init);
+        auto global = new GlobalValue(this, type, name, dims, init, isConst);
         assert(global);
         children.emplace_back(global);
         globals.emplace(name, global);

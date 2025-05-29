@@ -141,7 +141,6 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
     SymbolTable::LocalScope scope(mTables);
     auto entryBlock = func->getEntryBlock();
     builder.setPosition(entryBlock, entryBlock->begin());
-
     if (ctx->funcFParams())
     {
         auto params = ctx->funcFParams()->funcFParam();
@@ -149,21 +148,49 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
 
         for (size_t i = 0; i < paramTypes.size(); ++i)
         {
-            auto paramType = paramTypes[i];
+            auto paramType = paramTypes[i];  // 这是 LLVM IR 中的类型
             auto paramName = params[i]->IDENT()->getText();
             auto paramValue = entryBlock->createArgument(paramType, paramName);
 
             bool isArray = !params[i]->LBRACK().empty();
             if (isArray)
             {
-                mTables.insert(paramName, paramValue); // 直接是指针，无需 Alloca
+                // 数组参数：需要重建数组类型信息
+                auto baseType = std::any_cast<Type *>(visitBType(params[i]->bType()));
+                std::vector<size_t> dims;
+                dims.push_back(0); // 第一维省略
+                
+                // 获取其他维度
+                for (auto exp : params[i]->exp())
+                {
+                    Value *val = std::any_cast<Value *>(exp->accept(this));
+                    auto *constVal = dynamic_cast<ConstantValue *>(val);
+                    if (!constVal)
+                        throw SemanticError("Array parameter dimension must be a constant expression.");
+                    dims.push_back(constVal->getInt());
+                }
+                
+                // 创建数组类型并插入符号表
+                if (!dims.empty())
+                {
+                    ArrayType* arrayType = ArrayType::get(baseType, dims);
+                    mTables.insertArray(paramName, paramValue, arrayType);
+                }
+                else
+                {
+                    // 如果没有维度信息，至少标记为指针类型
+                    mTables.insert(paramName, paramValue, paramType);
+                }
             }
             else
             {
+                // 普通参数：创建 alloca 并存储参数值
                 Type *pointerType = Type::getPointerType(paramType);
                 auto paramAlloca = builder.createAllocaInst(pointerType, {}, paramName + ".addr");
                 builder.createStoreInst(paramValue, paramAlloca);
-                mTables.insert(paramName, paramAlloca);
+                
+                // 使用新的插入方法，指定原始类型
+                mTables.insert(paramName, paramAlloca, paramType);
             }
         }
     }
@@ -232,32 +259,21 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
         if (!baseType)
             throw SemanticError("Base type is null for param " + paramName);
 
-        std::vector<size_t> dims;
         if (isArray)
         {
-            dims.push_back(0); // 第一个维度省略大小，按约定用0占位
-
-            for (auto exp : param->exp())
-            {
-                Value *val = std::any_cast<Value *>(exp->accept(this));
-                auto *constVal = dynamic_cast<ConstantValue *>(val);
-                if (!constVal)
-                    throw SemanticError("Array parameter dimension must be a constant expression.");
-                dims.push_back(constVal->getInt());
-            }
-
-            paramTypes.push_back(Type::getArrayType(baseType, dims));
+            // 对于数组参数，在函数签名中使用指针类型
+            Type* pointerType = Type::getPointerType(baseType);
+            paramTypes.push_back(pointerType);
         }
         else
         {
             paramTypes.push_back(baseType);
         }
-
-        // 可以考虑这里插入符号表（或留给 visitFuncDef）
     }
 
     return std::any(paramTypes);
 }
+
 
 
 /**
@@ -358,8 +374,11 @@ std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
         auto it = paramTypes.begin(); // 获取开始迭代器
         std::advance(it, i); // 将迭代器向前推进 i 位
         auto expectedType = *it; // 访问 i 位元素
+        // 数组类型转换：返回指向数组首元素的指针
+        if (!expectedType->isPointer() && arg->getType()->isPointer()) {
+            arg = builder.createLoadInst(arg);
+        }
 
-        // 使用 tryAutoCast 封装逻辑
         auto castedArg = tryAutoCast(arg, expectedType);
         if (!castedArg)
         {
@@ -369,7 +388,7 @@ std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
         paramValues[i] = castedArg;
     }
 
-    auto *callInst = builder.createCallInst(func, paramValues);
+    CallInst *callInst = builder.createCallInst(func, paramValues);
     assert(callInst && "Failed to generate call instruction");
     return static_cast<Value *>(callInst);
 }
@@ -407,7 +426,7 @@ Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
 std::any SysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx)
 {
     // 创建新的作用域
-    SymbolTable::LocalScope scope(mTables);
+    SymbolTable::BlockScope scope(mTables);
 
     // 遍历所有blockItem
     for (auto blockItem : ctx->blockItem())

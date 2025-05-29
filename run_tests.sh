@@ -24,7 +24,7 @@ for test_file in "${sy_files[@]}"; do
     ((total++))
     test_file_abs_path=$(realpath "$test_file")
 
-    if ./bin/sysyc -s ir "$test_file_abs_path" > /dev/null 2>&1; then
+    if ./bin/sysyc "$test_file_abs_path" --emit-ir > /dev/null 2>&1; then
         echo "✅ Passed: $test_file_abs_path" | tee -a "$log_file"
         ((passed++))
     else

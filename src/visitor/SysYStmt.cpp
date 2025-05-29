@@ -82,147 +82,7 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
  * @throws std::runtime_error 如果左值不是指针类型或类型不匹配时抛出异常。
  * @author ljc
  */
-/*
-std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
-{
-    // 获取左值（变量）
-    auto   lval = ctx->lVal()->accept(this);
-    Value *var = nullptr;
-    if (lval.type() == typeid(Value *))
-    {
-        var = std::any_cast<Value *>(lval);
-    }
-    else
-    {
-        throw std::runtime_error("Invalid lvalue in assignment");
-    }
-
-    // 验证左值必须是指针类型
-    if (!var->getType()->isPointer())
-    {
-        throw std::runtime_error("Lvalue must be a pointer type");
-    }
-
-    // 获取指针的基础类型
-    Type *varElementType = nullptr;
-    if (auto ptrType = var->getType()->as<PointerType>())
-    {
-        varElementType = ptrType->getBaseType();
-    }
-    else
-    {
-        throw std::runtime_error("Invalid pointer type in assignment");
-    }
-
-    // 获取右值（表达式）
-    auto   exp = ctx->exp()->accept(this);
-    Value *value = nullptr;
-    if (exp.type() == typeid(Value *))
-    {
-        value = std::any_cast<Value *>(exp);
-
-        // 自动解引用指针（如果是变量访问结果）
-        if (value->getType()->isPointer() && !value->getType()->isFunction())
-        {
-            if (auto valPtrType = value->getType()->as<PointerType>())
-            {
-                // 只有指针类型匹配时才解引用
-                if (valPtrType->getBaseType() == varElementType)
-                {
-                    value = builder.createLoadInst(value);
-                }
-            }
-        }
-    }
-    else if (exp.type() == typeid(int))
-    {
-        value = ConstantValue::get(std::any_cast<int>(exp));
-    }
-    else if (exp.type() == typeid(float))
-    {
-        value = ConstantValue::get(std::any_cast<float>(exp));
-    }
-
-    if (!value)
-    {
-        throw std::runtime_error("Invalid right value in assignment");
-    }
-
-    // 类型检查与转换
-    Type *valueType = value->getType();
-    if (varElementType != valueType)
-    {
-        // 允许int和float之间的隐式转换
-        if (varElementType->isInt() && valueType->isFloat())
-        {
-            value = builder.createFtoIInst(value);
-        }
-        else if (varElementType->isFloat() && valueType->isInt())
-        {
-            value = builder.createItoFInst(value);
-        }
-        else
-        {
-            std::ostringstream oss;
-            oss << "Type mismatch in assignment. Expected: ";
-            varElementType->print(oss);
-            oss << ", Got: ";
-            valueType->print(oss);
-            throw std::runtime_error(oss.str());
-        }
-    }
-
-    // 生成存储指令
-    builder.createStoreInst(value, var);
-    return nullptr;
-}
-
-*/
 // author:zly
-// std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
-// {
-//     // === 获取左值 ===
-//     auto lvalResult = ctx->lVal()->accept(this);
-//     auto var = std::any_cast<Value *>(lvalResult);
-
-//     if (!var || !var->getType()->isPointer())
-//         throw std::runtime_error("Invalid lvalue in assignment (must be pointer)");
-
-//     auto ptrType = var->getType()->as<PointerType>();
-//     if (!ptrType)
-//         throw std::runtime_error("Lvalue is not a valid pointer type");
-
-//     auto expectedType = ptrType->getBaseType();
-
-//     // === 获取右值 ===
-//     auto   expResult = ctx->exp()->accept(this);
-//     Value *rhsValue = nullptr;
-
-//     if (expResult.type() == typeid(Value *))
-//     {
-//         rhsValue = std::any_cast<Value *>(expResult);
-//     }
-//     else if (expResult.type() == typeid(int))
-//     {
-//         rhsValue = ConstantValue::get(std::any_cast<int>(expResult));
-//     }
-//     else if (expResult.type() == typeid(float))
-//     {
-//         rhsValue = ConstantValue::get(std::any_cast<float>(expResult));
-//     }
-//     else
-//     {
-//         throw std::runtime_error("Invalid right value in assignment");
-//     }
-
-//     // === 类型检查与隐式转换 ===
-//     rhsValue = tryAutoCast(rhsValue, expectedType);
-
-//     // === 生成store指令 ===
-//     builder.createStoreInst(rhsValue, var);
-//     return nullptr;
-// }
-
 std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
 {
     // 1. 处理左值
@@ -242,20 +102,55 @@ std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
     {
         throw std::runtime_error("LHS must be a variable");
     }
-
-    if (!lval || !lval->getType()->isPointer())
-    {
+    
+     if(lval->isConstant()){
+        std::cerr << "Invalid LValue - Constant value" << std::endl;
+        throw std::runtime_error("A constant can't be assigned.");
+    }
+    
+    if (!lval->getType()->isPointer()) {
+        std::cerr << "Invalid LValue - Type: " << lval->getType()<< ", Kind: " << lval->getKind() << std::endl;
         throw std::runtime_error("LHS must be a variable");
     }
 
-    // 2. 获取左值的基类型
-    auto ptrType = lval->getType()->as<PointerType>();
-    if (!ptrType)
-    {
-        throw std::runtime_error("LHS is not a valid pointer type");
-    }
-    Type *targetType = ptrType->getBaseType();
+   std::string varName = ctx->lVal()->IDENT()->getText();
+    Type *targetType = nullptr;
 
+    // 根据左值类型获取目标类型
+    if (lval->getKind() == Value::kGetElementPtr) {
+        if (mTables.isArray(varName)) {
+            ArrayType* arrayType = mTables.getArrayType(varName);
+            targetType = arrayType->getBaseElementType();
+        }
+        
+        // 如果从符号表获取失败，尝试从指令类型推断
+        if (!targetType && lval->getType()->isPointer()) {
+            auto ptrType = lval->getType()->as<PointerType>();
+            if (ptrType) {
+                targetType = ptrType->getBaseType();
+            }
+        }
+    }
+    else if (lval->getType()->isPointer()) {
+        // 普通指针类型：直接获取基类型
+        auto ptrType = lval->getType()->as<PointerType>();
+        if (ptrType) {
+            targetType = ptrType->getBaseType();
+        }
+        if(targetType&&targetType->isArray()){
+            targetType = targetType->as<ArrayType>()->getBaseElementType();
+        }
+    }
+
+    // 检查是否成功获取目标类型
+    if (!targetType) {
+        std::cerr << "Failed to determine target type:" << std::endl;
+        std::cerr << "  Variable: " << varName << std::endl;
+        std::cerr << "  LVal kind: " << lval->getKind() << std::endl;
+        std::cerr << "  LVal type: " << lval->getType() << std::endl;
+        std::cerr << "  Is array: " << mTables.isArray(varName) << std::endl;
+        throw std::runtime_error("Cannot determine target type for assignment");
+    }
     // 3. 处理右值表达式
     Value *rval = nullptr;
     auto   expResult = ctx->exp()->accept(this);
