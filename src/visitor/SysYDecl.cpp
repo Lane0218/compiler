@@ -1086,6 +1086,8 @@ std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
                 
                // 解析数组维度
                 std::vector<size_t> dimensions;
+                
+            
                 for (auto dimExpr : varDef->constExp()) {
                     // 解析维度表达式
                     auto dimValue = visit(dimExpr);
