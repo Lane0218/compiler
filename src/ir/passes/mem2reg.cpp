@@ -1,4 +1,4 @@
-#include "mem2reg.h"
+#include "ir/passes/mem2reg.h"
 #include <algorithm>
 
 namespace pass {
@@ -6,16 +6,17 @@ namespace pass {
 using namespace std;
 
 void DominatorTree::computeDominance() {
-    BasicBlock* entry = function->getEntryBlock();
+    sysy::BasicBlock* entry = function->getEntryBlock();
     
     // Initialize
-    for (auto& block : function->getBasicBlocks()) {
+    for (auto& block_ptr : function->getBasicBlocks()) {
+        sysy::BasicBlock* block = block_ptr.get();
         doms[block].clear();
         if (block == entry) {
             doms[block].insert(block);
         } else {
-            for (auto& b : function->getBasicBlocks()) {
-                doms[block].insert(b);
+            for (auto& b_ptr : function->getBasicBlocks()) {
+                doms[block].insert(b_ptr.get());
             }
         }
     }
@@ -25,10 +26,11 @@ void DominatorTree::computeDominance() {
     while (changed) {
         changed = false;
         
-        for (auto& block : function->getBasicBlocks()) {
+        for (auto& block_ptr : function->getBasicBlocks()) {
+            sysy::BasicBlock* block = block_ptr.get();
             if (block == entry) continue;
             
-            set<BasicBlock*> newDoms;
+            set<sysy::BasicBlock*> newDoms;
             bool firstPred = true;
             
             for (auto pred : block->getPredecessors()) {
@@ -36,7 +38,7 @@ void DominatorTree::computeDominance() {
                     newDoms = doms[pred];
                     firstPred = false;
                 } else {
-                    set<BasicBlock*> intersection;
+                    set<sysy::BasicBlock*> intersection;
                     set_intersection(
                         newDoms.begin(), newDoms.end(),
                         doms[pred].begin(), doms[pred].end(),
@@ -55,13 +57,14 @@ void DominatorTree::computeDominance() {
     }
     
     // Build immediate dominators
-    for (auto& block : function->getBasicBlocks()) {
+    for (auto& block_ptr : function->getBasicBlocks()) {
+        sysy::BasicBlock* block = block_ptr.get();
         if (block == entry) {
             idom[block] = nullptr;
             continue;
         }
         
-        set<BasicBlock*> temp = doms[block];
+        set<sysy::BasicBlock*> temp = doms[block];
         temp.erase(block);
         
         for (auto d : temp) {
@@ -82,11 +85,12 @@ void DominatorTree::computeDominance() {
 }
 
 void DominatorTree::computeDominanceFrontier() {
-    for (auto& block : function->getBasicBlocks()) {
+    for (auto& block_ptr : function->getBasicBlocks()) {
+        sysy::BasicBlock* block = block_ptr.get();
         if (block->getPredecessors().size() < 2) continue;
         
         for (auto pred : block->getPredecessors()) {
-            BasicBlock* runner = pred;
+            sysy::BasicBlock* runner = pred;
             while (runner != idom[block] && runner) {
                 dominanceFrontier[runner].insert(block);
                 runner = idom[runner];
@@ -100,17 +104,60 @@ void DominatorTree::build() {
     computeDominanceFrontier();
 }
 
-bool DominatorTree::dominates(BasicBlock* a, BasicBlock* b) {
+bool DominatorTree::dominates(sysy::BasicBlock* a, sysy::BasicBlock* b) {
     return doms[b].count(a);
 }
 
+const std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>>& DominatorTree::getDominanceFrontier() const {
+    return dominanceFrontier;
+}
+
+void DominatorTree::setFunction(sysy::Function* func) {
+    function = func;
+}
+
+class PhiInst : public sysy::Instruction {
+public:
+    PhiInst(sysy::Type* type, sysy::BasicBlock* parent, const std::string& name = "")
+        : sysy::Instruction(sysy::Value::kPhi, type, parent, name) {}
+    
+    void addIncoming(sysy::Value* value, sysy::BasicBlock* block) {
+        addOperand(value);
+        addOperand(block);
+    }
+    
+    int getNumIncomings() const {
+        return getNumOperands() / 2;
+    }
+    
+    sysy::Value* getIncomingValue(int i) const {
+        return getOperand(2 * i);
+    }
+    
+    sysy::BasicBlock* getIncomingBlock(int i) const {
+        return dynamic_cast<sysy::BasicBlock*>(getOperand(2 * i + 1));
+    }
+    
+    void print(std::ostream& os) const override {
+        os << getName() << " = phi " << *getType() << " ";
+        for (int i = 0; i < getNumIncomings(); i++) {
+            if (i != 0) os << ", ";
+            os << "[ ";
+            getIncomingValue(i)->print(os);
+            os << ", ";
+            os << getIncomingBlock(i)->getName();
+            os << " ]";
+        }
+    }
+};
+
 void Mem2Reg::collectCandidates() {
-    BasicBlock* entry = function->getEntryBlock();
+    sysy::BasicBlock* entry = function->getEntryBlock();
     
     for (auto& inst : entry->getInstructions()) {
-        if (auto alloca = dynamic_cast<AllocaInst*>(inst.get())) {
+        if (auto alloca = dynamic_cast<sysy::AllocaInst*>(inst.get())) {
             // Only promote scalar variables
-            Type* baseType = alloca->getType()->as<PointerType>()->getBaseType();
+            sysy::Type* baseType = alloca->getType()->as<sysy::PointerType>()->getBaseType();
             if (!baseType->isArray()) {
                 candidates.push_back(alloca);
             }
@@ -118,13 +165,13 @@ void Mem2Reg::collectCandidates() {
     }
 }
 
-void Mem2Reg::insertPhiNodes(AllocaInst* alloca) {
-    set<BasicBlock*> worklist;
-    set<BasicBlock*> phiBlocks;
+void Mem2Reg::insertPhiNodes(sysy::AllocaInst* alloca) {
+    set<sysy::BasicBlock*> worklist;
+    set<sysy::BasicBlock*> phiBlocks;
     
     // Find all blocks with stores
     for (auto use : alloca->getUses()) {
-        if (auto store = dynamic_cast<StoreInst*>(use->getUser())) {
+        if (auto store = dynamic_cast<sysy::StoreInst*>(use->getUser())) {
             if (store->getPointer() == alloca) {
                 worklist.insert(store->getParent());
             }
@@ -133,33 +180,36 @@ void Mem2Reg::insertPhiNodes(AllocaInst* alloca) {
     
     // Insert phi nodes in dominance frontier
     while (!worklist.empty()) {
-        BasicBlock* block = *worklist.begin();
+        sysy::BasicBlock* block = *worklist.begin();
         worklist.erase(worklist.begin());
         
-        for (auto frontier : domTree.getDominanceFrontier()[block]) {
-            if (phiBlocks.insert(frontier).second) {
-                // Create phi instruction
-                auto phi = new Instruction(Value::kPhi, 
-                    alloca->getType()->as<PointerType>()->getBaseType(),
-                    frontier,
-                    "phi." + alloca->getName());
-                
-                // Insert at the beginning of the block
-                frontier->getInstructions().push_front(unique_ptr<Instruction>(phi));
-                worklist.insert(frontier);
+        auto frontiers = domTree.getDominanceFrontier().find(block);
+        if (frontiers != domTree.getDominanceFrontier().end()) {
+            for (auto frontier : frontiers->second) {
+                if (phiBlocks.insert(frontier).second) {
+                    // Create phi instruction
+                    auto phi = new PhiInst(
+                        alloca->getType()->as<sysy::PointerType>()->getBaseType(),
+                        frontier,
+                        "phi." + alloca->getName());
+                    
+                    // Insert at the beginning of the block
+                    frontier->getInstructions().push_front(unique_ptr<sysy::Instruction>(phi));
+                    worklist.insert(frontier);
+                }
             }
         }
     }
 }
 
-void Mem2Reg::renameVariables(BasicBlock* block, AllocaInst* alloca, 
-                             map<AllocaInst*, VariableState>& states) {
+void Mem2Reg::renameVariables(sysy::BasicBlock* block, sysy::AllocaInst* alloca, 
+                             map<sysy::AllocaInst*, VariableState>& states) {
     VariableState& state = states[alloca];
     
     // Process phi instructions first
     for (auto& inst : block->getInstructions()) {
-        if (auto phi = dynamic_cast<Instruction*>(inst.get())) {
-            if (phi->getKind() == Value::kPhi) {
+        if (auto phi = dynamic_cast<PhiInst*>(inst.get())) {
+            if (phi->getKind() == sysy::Value::kPhi) {
                 state.stack.push(phi);
             }
         } else {
@@ -170,14 +220,14 @@ void Mem2Reg::renameVariables(BasicBlock* block, AllocaInst* alloca,
     // Rename instructions in this block
     for (auto& inst : block->getInstructions()) {
         // Handle store instructions
-        if (auto store = dynamic_cast<StoreInst*>(inst.get())) {
+        if (auto store = dynamic_cast<sysy::StoreInst*>(inst.get())) {
             if (store->getPointer() == alloca) {
                 state.stack.push(store->getValue());
                 state.deadInstructions.insert(store);
             }
         }
         // Handle load instructions
-        else if (auto load = dynamic_cast<LoadInst*>(inst.get())) {
+        else if (auto load = dynamic_cast<sysy::LoadInst*>(inst.get())) {
             if (load->getPointer() == alloca) {
                 if (!state.stack.empty()) {
                     load->replaceAllUsesWith(state.stack.top());
@@ -190,13 +240,12 @@ void Mem2Reg::renameVariables(BasicBlock* block, AllocaInst* alloca,
     // Rename phi instructions in successors
     for (auto succ : block->getSuccessors()) {
         for (auto& inst : succ->getInstructions()) {
-            if (auto phi = dynamic_cast<Instruction*>(inst.get())) {
-                if (phi->getKind() == Value::kPhi) {
+            if (auto phi = dynamic_cast<PhiInst*>(inst.get())) {
+                if (phi->getKind() == sysy::Value::kPhi) {
                     // Find the incoming value for this predecessor
-                    Value* incoming = state.stack.empty() ? nullptr : state.stack.top();
-                    // Add operand to phi (block, value)
-                    phi->addOperand(block);
-                    phi->addOperand(incoming);
+                    sysy::Value* incoming = state.stack.empty() ? nullptr : state.stack.top();
+                    // Add operand to phi (value, block)
+                    phi->addIncoming(incoming, block);
                 } else {
                     break; // Only phis at the beginning
                 }
@@ -205,7 +254,8 @@ void Mem2Reg::renameVariables(BasicBlock* block, AllocaInst* alloca,
     }
     
     // Recursive call for children in dominator tree
-    for (auto& child : function->getBasicBlocks()) {
+    for (auto& child_ptr : function->getBasicBlocks()) {
+        sysy::BasicBlock* child = child_ptr.get();
         if (domTree.dominates(block, child) && block != child) {
             renameVariables(child, alloca, states);
         }
@@ -213,7 +263,7 @@ void Mem2Reg::renameVariables(BasicBlock* block, AllocaInst* alloca,
     
     // Pop stack for stores in this block
     for (auto& inst : block->getInstructions()) {
-        if (auto store = dynamic_cast<StoreInst*>(inst.get())) {
+        if (auto store = dynamic_cast<sysy::StoreInst*>(inst.get())) {
             if (store->getPointer() == alloca && !state.stack.empty()) {
                 state.stack.pop();
             }
@@ -221,8 +271,8 @@ void Mem2Reg::renameVariables(BasicBlock* block, AllocaInst* alloca,
     }
 }
 
-void Mem2Reg::removeDeadInstructions(AllocaInst* alloca, 
-                                    const set<Instruction*>& deadInstructions) {
+void Mem2Reg::removeDeadInstructions(sysy::AllocaInst* alloca, 
+                                    const set<sysy::Instruction*>& deadInstructions) {
     // Remove dead instructions from all blocks
     for (auto& block : function->getBasicBlocks()) {
         auto& instList = block->getInstructions();
@@ -242,8 +292,10 @@ void Mem2Reg::removeDeadInstructions(AllocaInst* alloca,
     });
 }
 
-bool Mem2Reg::run() {
+bool Mem2Reg::run(sysy::Function& func) {
     // Build dominator tree
+    this->function = &func;
+    domTree.setFunction(&func);
     domTree.build();
     
     // Collect candidate allocas
@@ -258,17 +310,17 @@ bool Mem2Reg::run() {
         insertPhiNodes(alloca);
         
         // Prepare for renaming
-        map<AllocaInst*, VariableState> states;
+        map<sysy::AllocaInst*, VariableState> states;
         
         // Initialize with undef values
-        Value* undef = nullptr;
-        Type* baseType = alloca->getType()->as<PointerType>()->getBaseType();
+        sysy::Value* undef = nullptr;
+        sysy::Type* baseType = alloca->getType()->as<sysy::PointerType>()->getBaseType();
         if (baseType->isI32()) {
-            undef = ConstantValue::get(0);
+            undef = sysy::ConstantValue::get(0);
         } else if (baseType->isFloat()) {
-            undef = ConstantValue::get(0.0f);
+            undef = sysy::ConstantValue::get(0.0f);
         } else if (baseType->isI1()) {
-            undef = ConstantValue::get(false);
+            undef = sysy::ConstantValue::get(false);
         }
         
         states[alloca].stack.push(undef);
@@ -279,8 +331,6 @@ bool Mem2Reg::run() {
         // Remove dead instructions
         removeDeadInstructions(alloca, states[alloca].deadInstructions);
     }
-    
     return true;
 }
-
-} 
+}  // namespace pass

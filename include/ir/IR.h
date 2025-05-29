@@ -371,6 +371,7 @@ public:
         kConstant = 0x1UL << 40,
         kGlobal = 0x1UL << 41,
         kGetElementPtr = 0x1UL << 42,
+        kPhi = 0x1UL << 43,
     };
 
 protected:
@@ -955,6 +956,8 @@ public:
         case kGetElementPtr:
             return "getelementptr";
         // 添加其他操作码...
+        case kPhi:
+            return "phi";
         default:
             return "unknown";
         }
@@ -1437,6 +1440,60 @@ private:
     std::vector<size_t> dims_;
     std::vector<size_t> curDims_;
 };
+
+class PhiInst : public Instruction
+{
+    friend class IRBuilder;
+
+public:
+    PhiInst(Type *type, BasicBlock *parent, const std::string &name = "")
+        : Instruction(kPhi, type, parent, name)
+    {
+    }
+
+public:
+    static bool classof(const Value *value)
+    {
+        return value->getKind() == kPhi;
+    }
+
+public:
+    void addIncoming(Value *value, BasicBlock *block)
+    {
+        addOperand(value);
+        addOperand(block);
+    }
+
+    int getNumIncomings() const
+    {
+        return getNumOperands() / 2;
+    }
+
+    Value *getIncomingValue(int i) const
+    {
+        return getOperand(2 * i);
+    }
+
+    BasicBlock *getIncomingBlock(int i) const
+    {
+        return dyncast<BasicBlock>(getOperand(2 * i + 1));
+    }
+
+    void print(std::ostream &os) const override
+    {
+        //os << getName() << " = phi " << *getType() << " ";
+        for (int i = 0; i < getNumIncomings(); ++i)
+        {
+            if (i != 0)
+                os << ", ";
+            os << "[ ";
+            getIncomingValue(i)->print(os);
+            os << ", ";
+            os << getIncomingBlock(i)->getName();
+            os << " ]";
+        }
+    }
+}; // class PhiInst
 
 class Module;
 //! Function definition
