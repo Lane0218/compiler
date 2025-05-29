@@ -196,7 +196,11 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
     }
 
     auto nextBlock = func->addBasicBlock("next");
-    builder.createUncondBrInst(nextBlock, {});
+    std::cout << "Creating unconditional branch to next block..." << std::endl;
+    auto brInst = builder.createUncondBrInst(nextBlock, {});
+    std::cout << "Created branch instruction at " << brInst << " with kind: " 
+              << (brInst->getKind() == Value::kBr ? "kBr" : "kCondBr") 
+              << std::endl;
     builder.setPosition(nextBlock, nextBlock->begin());
 
     visitBlock(ctx->block());
