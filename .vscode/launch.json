@@ -6,7 +6,7 @@
             "type": "cppdbg",
             "request": "launch",
             "program": "${workspaceFolder}/build/bin/sysyc",  // 可执行文件路径
-            "args": ["${workspaceFolder}/testdata/functional/00_main.sy", "--emit-mir" ,"-d", "-v"],        // 运行参数
+            "args": ["-s", "ir", "testdata/h_functional/25_scope3.sy"],        // 运行参数
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",                      // 工作目录
             "environment": [],
