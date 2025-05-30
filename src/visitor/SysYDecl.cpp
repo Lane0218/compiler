@@ -628,9 +628,9 @@ std::any SysYIRGenerator::processConstDef(
 
         // 普通局部变量处理（非数组）
         //ConstLocalValue* val = ;
-        Value* val = builder.create;
+        //Value* val = builder.create;
         //ConstantValue* val = ConstantValue::get();
-        
+        //   module->createGlobalValue(name, pointerType, dims, initValue,isConst);
         mTables.insert(name, initValue);
         //return static_cast<Value*>(alloca);
         return initValue;
