@@ -254,6 +254,72 @@ public:
     return inst;
   }
 
+  // 常量类型转换函数
+  /*Value* castConstantType(Value* val, Type* target_type) {
+      // 如果不是常量值，直接返回原值
+      if (!val->isa<ConstantValue>()) 
+          return val;
+
+      // 类型相同无需转换
+      if (val->getType()->isSame(target_type)) 
+          return val;
+
+      // 整型转浮点
+      if (val->getType()->isInt32() && target_type->isFloatPoint()) {
+          int int_val = val->as<ConstantInteger>()->getVal();
+          return ConstantFloating::get(static_cast<float>(int_val));
+      }
+
+      // 浮点转整型
+      if (val->getType()->isFloatPoint() && target_type->isInt32()) {
+          float float_val = val->as<ConstantFloating>()->getVal();
+          return ConstantInteger::get(static_cast<int>(float_val));
+      }
+
+      // 整型转布尔（隐式转换）
+      if (val->getType()->isInt32() && target_type->isBool()) {
+          int int_val = val->as<ConstantInteger>()->getVal();
+          return ConstantInteger::get(int_val != 0);
+      }
+
+      // 浮点转布尔（隐式转换）
+      if (val->getType()->isFloatPoint() && target_type->isBool()) {
+          float float_val = val->as<ConstantFloating>()->getVal();
+          return ConstantInteger::get(float_val != 0.0f);
+      }
+
+      // 处理指针转换（常量指针）
+      if (val->getType()->isPointer() && target_type->isPointer()) {
+          // 直接返回原指针，因为指针值不变
+          return val;
+      }
+
+      std::cerr << "castConstantType: invalid cast from " 
+                << *(val->getType()) << " to " << *target_type
+                << std::endl;
+      return nullptr;
+  }*/
+/*
+  // 带错误检查的类型转换
+  Value* safeCast(Value* val, Type* target_type, const std::string& name = "") {
+      Value* result = castConstantType(val, target_type);
+      if (result) return result;
+      
+      // 非常量值需要生成转换指令
+      if (val->getType()->isInt32() && target_type->isFloatPoint()) {
+          return createItoFInst(val, name);
+      }
+      if (val->getType()->isFloatPoint() && target_type->isInt32()) {
+          return createFtoIInst(val, name);
+      }
+      if (val->getType()->isInt32() && target_type->isBool()) {
+          return createNotInst(createICmpEQInst(val, ConstantInteger::get(0)), name);
+      }
+      
+      assert(false && "Unsupported type conversion");
+      return nullptr;
+  }
+*/
   GetElementPtrInst* createGetElementPtrInst(Type* resultType,
                                             Value* pointer,
                                             const std::vector<Value*>& indices,
