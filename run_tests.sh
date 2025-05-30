@@ -23,7 +23,6 @@ fi
 for test_file in "${sy_files[@]}"; do
     ((total++))
     test_file_abs_path=$(realpath "$test_file")
-
     if ./bin/sysyc "$test_file_abs_path" --emit-mir > /dev/null 2>&1; then
         echo "✅ Passed: $test_file_abs_path" | tee -a "$log_file"
         ((passed++))

@@ -26,9 +26,12 @@ target_include_directories(codegen
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
+# 添加MIR优化Pass子目录
+add_subdirectory(passes)
+
 # 链接依赖库
 target_link_libraries(codegen 
-    PUBLIC utils ir
+    PUBLIC utils ir mir_passes
 )
 
 # 编译选项
