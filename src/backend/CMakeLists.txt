@@ -3,19 +3,11 @@ project(backend)
 
 set(BACKEND_SOURCES
     Backend.cpp
-    TargetMachine.cpp
-    CodeGenerator.cpp
-    RegisterAllocator.cpp
-    InstructionSelector.cpp
     PassManager.cpp
 )
 
 set(BACKEND_HEADERS
     ${CMAKE_SOURCE_DIR}/include/backend/Backend.h
-    ${CMAKE_SOURCE_DIR}/include/backend/TargetMachine.h
-    ${CMAKE_SOURCE_DIR}/include/backend/CodeGenerator.h
-    ${CMAKE_SOURCE_DIR}/include/backend/RegisterAllocator.h
-    ${CMAKE_SOURCE_DIR}/include/backend/InstructionSelector.h
     ${CMAKE_SOURCE_DIR}/include/backend/PassManager.h
 )
 
