@@ -332,7 +332,7 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                             gepIndices.push_back(idx);
                         }*/
                         GetElementPtrInst * addr = builder.createGetElementPtrInst(pointerType, alloca, indices, dimensions, {0}, regName);
-                        LoadInst* load = builder.createLoadInst(static_cast<Value*>(addr));
+                        //LoadInst* load = builder.createLoadInst(static_cast<Value*>(addr));
                         
                         // 3. 存储到指定地址
                         builder.createStoreInst(e, static_cast<Value*>(addr));                 
