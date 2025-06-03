@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:10.815 ===
+[14:41:10.815] [INFO] SysY Compiler started
+[14:41:10.815] [INFO] Input file: ./testdata/functional/99_matrix_tran.sy
+[14:41:10.815] [INFO] Stop after: ir
+[14:41:10.815] [INFO] IR optimization: enabled
+[14:41:10.815] [DEBUG] Input file opened successfully
+[14:41:10.815] [INFO] Starting lexical and syntax analysis...
+[14:41:10.816] [INFO] AST generation completed
+[14:41:10.816] [INFO] Starting IR generation...
+[14:41:10.817] [INFO] IR generation completed
+[14:41:10.817] [INFO] Stopping after IR generation
+[14:41:10.817] [INFO] Output written to: ./my_mid/my_ir/functional/99_matrix_tran.ir
+=== Debug Session Ended at 14:41:10.817 ===
+
+
+=== Debug Session Started at 19:24:41.237 ===
+[19:24:41.237] [INFO] SysY Compiler started
+[19:24:41.238] [INFO] Input file: ./testdata/functional/99_matrix_tran.sy
+[19:24:41.238] [INFO] Stop after: ir
+[19:24:41.238] [INFO] IR optimization: enabled
+[19:24:41.238] [DEBUG] Input file opened successfully
+[19:24:41.238] [INFO] Starting lexical and syntax analysis...
+[19:24:41.239] [INFO] AST generation completed
+[19:24:41.239] [INFO] Starting IR generation...
+[19:24:41.239] [INFO] IR generation completed
+[19:24:41.239] [INFO] Stopping after IR generation
+[19:24:41.239] [INFO] Output written to: ./my_mid/my_ir/functional/99_matrix_tran.ir
+=== Debug Session Ended at 19:24:41.239 ===
+
+
+=== Debug Session Started at 19:27:24.256 ===
+[19:27:24.256] [INFO] SysY Compiler started
+[19:27:24.256] [INFO] Input file: ./testdata/functional/99_matrix_tran.sy
+[19:27:24.256] [INFO] Stop after: ir
+[19:27:24.256] [INFO] IR optimization: enabled
+[19:27:24.256] [DEBUG] Input file opened successfully
+[19:27:24.256] [INFO] Starting lexical and syntax analysis...
+[19:27:24.257] [INFO] AST generation completed
+[19:27:24.257] [INFO] Starting IR generation...
+[19:27:24.257] [INFO] IR generation completed
+[19:27:24.257] [INFO] Stopping after IR generation
+[19:27:24.257] [INFO] Output written to: ./my_mid/my_ir/functional/99_matrix_tran.ir
+=== Debug Session Ended at 19:27:24.257 ===
+
+
+=== Debug Session Started at 19:42:40.851 ===
+[19:42:40.851] [INFO] SysY Compiler started
+[19:42:40.852] [INFO] Input file: ./testdata/functional/99_matrix_tran.sy
+[19:42:40.852] [INFO] Stop after: ir
+[19:42:40.852] [INFO] IR optimization: enabled
+[19:42:40.852] [DEBUG] Input file opened successfully
+[19:42:40.852] [INFO] Starting lexical and syntax analysis...
+[19:42:40.853] [INFO] AST generation completed
+[19:42:40.853] [INFO] Starting IR generation...
+[19:42:40.853] [INFO] IR generation completed
+[19:42:40.853] [INFO] Stopping after IR generation
+[19:42:40.853] [INFO] Output written to: ./my_mid/my_ir/functional/99_matrix_tran.ir
+=== Debug Session Ended at 19:42:40.853 ===
+
+
+=== Debug Session Started at 21:02:50.986 ===
+[21:02:50.986] [INFO] SysY Compiler started
+[21:02:50.986] [INFO] Input file: ./testdata/functional/99_matrix_tran.sy
+[21:02:50.986] [INFO] Stop after: ir
+[21:02:50.986] [INFO] IR optimization: enabled
+[21:02:50.986] [DEBUG] Input file opened successfully
+[21:02:50.986] [INFO] Starting lexical and syntax analysis...
+[21:02:50.987] [INFO] AST generation completed
+[21:02:50.987] [INFO] Starting IR generation...
+[21:02:50.988] [INFO] IR generation completed
+[21:02:50.988] [INFO] Stopping after IR generation
+[21:02:50.988] [INFO] Output written to: ./my_mid/my_ir/functional/99_matrix_tran.ir
+=== Debug Session Ended at 21:02:50.988 ===
+

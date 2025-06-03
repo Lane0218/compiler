@@ -1,0 +1,3 @@
+llc: error: llc: my_mid/whole_ir/performance/fft2.ir:552:3: error: expected instruction opcode
+  entry(%a: i32, %b: i32):
+  ^

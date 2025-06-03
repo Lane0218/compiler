@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:10.395 ===
+[14:41:10.395] [INFO] SysY Compiler started
+[14:41:10.395] [INFO] Input file: ./testdata/functional/07_const_var_defn3.sy
+[14:41:10.395] [INFO] Stop after: ir
+[14:41:10.395] [INFO] IR optimization: enabled
+[14:41:10.395] [DEBUG] Input file opened successfully
+[14:41:10.395] [INFO] Starting lexical and syntax analysis...
+[14:41:10.396] [INFO] AST generation completed
+[14:41:10.396] [INFO] Starting IR generation...
+[14:41:10.396] [INFO] IR generation completed
+[14:41:10.396] [INFO] Stopping after IR generation
+[14:41:10.396] [INFO] Output written to: ./my_mid/my_ir/functional/07_const_var_defn3.ir
+=== Debug Session Ended at 14:41:10.396 ===
+
+
+=== Debug Session Started at 19:24:40.814 ===
+[19:24:40.814] [INFO] SysY Compiler started
+[19:24:40.814] [INFO] Input file: ./testdata/functional/07_const_var_defn3.sy
+[19:24:40.814] [INFO] Stop after: ir
+[19:24:40.814] [INFO] IR optimization: enabled
+[19:24:40.814] [DEBUG] Input file opened successfully
+[19:24:40.814] [INFO] Starting lexical and syntax analysis...
+[19:24:40.815] [INFO] AST generation completed
+[19:24:40.815] [INFO] Starting IR generation...
+[19:24:40.815] [INFO] IR generation completed
+[19:24:40.815] [INFO] Stopping after IR generation
+[19:24:40.815] [INFO] Output written to: ./my_mid/my_ir/functional/07_const_var_defn3.ir
+=== Debug Session Ended at 19:24:40.815 ===
+
+
+=== Debug Session Started at 19:27:23.866 ===
+[19:27:23.866] [INFO] SysY Compiler started
+[19:27:23.866] [INFO] Input file: ./testdata/functional/07_const_var_defn3.sy
+[19:27:23.866] [INFO] Stop after: ir
+[19:27:23.866] [INFO] IR optimization: enabled
+[19:27:23.866] [DEBUG] Input file opened successfully
+[19:27:23.866] [INFO] Starting lexical and syntax analysis...
+[19:27:23.867] [INFO] AST generation completed
+[19:27:23.867] [INFO] Starting IR generation...
+[19:27:23.867] [INFO] IR generation completed
+[19:27:23.867] [INFO] Stopping after IR generation
+[19:27:23.867] [INFO] Output written to: ./my_mid/my_ir/functional/07_const_var_defn3.ir
+=== Debug Session Ended at 19:27:23.867 ===
+
+
+=== Debug Session Started at 19:42:40.441 ===
+[19:42:40.441] [INFO] SysY Compiler started
+[19:42:40.441] [INFO] Input file: ./testdata/functional/07_const_var_defn3.sy
+[19:42:40.441] [INFO] Stop after: ir
+[19:42:40.441] [INFO] IR optimization: enabled
+[19:42:40.441] [DEBUG] Input file opened successfully
+[19:42:40.441] [INFO] Starting lexical and syntax analysis...
+[19:42:40.441] [INFO] AST generation completed
+[19:42:40.441] [INFO] Starting IR generation...
+[19:42:40.442] [INFO] IR generation completed
+[19:42:40.442] [INFO] Stopping after IR generation
+[19:42:40.442] [INFO] Output written to: ./my_mid/my_ir/functional/07_const_var_defn3.ir
+=== Debug Session Ended at 19:42:40.442 ===
+
+
+=== Debug Session Started at 21:02:50.571 ===
+[21:02:50.571] [INFO] SysY Compiler started
+[21:02:50.572] [INFO] Input file: ./testdata/functional/07_const_var_defn3.sy
+[21:02:50.572] [INFO] Stop after: ir
+[21:02:50.572] [INFO] IR optimization: enabled
+[21:02:50.572] [DEBUG] Input file opened successfully
+[21:02:50.572] [INFO] Starting lexical and syntax analysis...
+[21:02:50.572] [INFO] AST generation completed
+[21:02:50.572] [INFO] Starting IR generation...
+[21:02:50.572] [INFO] IR generation completed
+[21:02:50.572] [INFO] Stopping after IR generation
+[21:02:50.573] [INFO] Output written to: ./my_mid/my_ir/functional/07_const_var_defn3.ir
+=== Debug Session Ended at 21:02:50.573 ===
+

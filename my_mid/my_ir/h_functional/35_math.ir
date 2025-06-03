@@ -1,0 +1,649 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+@e = constant float 2.71828
+
+define float @my_fabs(float) {
+  entry(%x: float):
+    %x.addr = alloca float
+    store float %x, float* %x.addr
+    br label %next
+
+  next:
+    br label %if.cond.0
+
+  if.cond.0:
+    %0 = load float, float* %x.addr
+    %1 = itoffloat 0
+    %2 = fcmpgt float %0, %1
+    condbr %2, label %if.then.0, label %if.merge.0
+
+  if.then.0:
+    %3 = load float, float* %x.addr
+    ret float %3
+
+  if.merge.0:
+    %4 = load float, float* %x.addr
+    %5 = fnegfloat %4
+    ret float %5
+
+}
+define float @my_pow(float, i32) {
+  entry(%a: float, %n: i32):
+    %a.addr = alloca float
+    store float %a, float* %a.addr
+    %n.addr = alloca i32
+    store i32 %n, i32* %n.addr
+    br label %next
+
+  next:
+    br label %if.cond.1
+
+  if.cond.1:
+    %0 = load i32, i32* %n.addr
+    %1 = icmplt i32 %0, 0
+    condbr %1, label %if.then.1, label %if.merge.1
+
+  if.then.1:
+    %2 = load float, float* %a.addr
+    %3 = load i32, i32* %n.addr
+    %4 = negi32 %3
+    %5 = call @my_pow(%2, %4) : float
+    %6 = itoffloat 1
+    %7 = fdiv float %6, %5
+    ret float %7
+
+  if.merge.1:
+    %res = alloca float
+    store float 1, float* %res
+    br label %while.cond.0
+
+  while.cond.0:
+    %8 = load i32, i32* %n.addr
+    condbr %8, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    br label %if.cond.2
+
+  while.exit.0:
+    %19 = load float, float* %res
+    ret float %19
+
+  if.cond.2:
+    %9 = load i32, i32* %n.addr
+    %10 = rem i32 %9, 2
+    condbr %10, label %if.then.2, label %if.merge.2
+
+  if.then.2:
+    %11 = load float, float* %res
+    %12 = load float, float* %a.addr
+    %13 = fmul float %11, %12
+    store float %13, float* %res
+    br label %if.merge.2
+
+  if.merge.2:
+    %14 = load float, float* %a.addr
+    %15 = load float, float* %a.addr
+    %16 = fmul float %14, %15
+    store float %16, float* %a.addr
+    %17 = load i32, i32* %n.addr
+    %18 = div i32 %17, 2
+    store i32 %18, i32* %n.addr
+
+}
+define float @my_sqrt(float) {
+  entry(%x: float):
+    %x.addr = alloca float
+    store float %x, float* %x.addr
+    br label %next
+
+  next:
+    br label %if.cond.3
+
+  if.cond.3:
+    %0 = load float, float* %x.addr
+    %1 = itoffloat 100
+    %2 = fcmpgt float %0, %1
+    condbr %2, label %if.then.3, label %if.merge.3
+
+  if.then.3:
+    %3 = load float, float* %x.addr
+    %4 = itoffloat 100
+    %5 = fdiv float %3, %4
+    %6 = call @my_sqrt(%5) : float
+    %7 = fmul float 10, %6
+    ret float %7
+
+  if.merge.3:
+    %8 = load float, float* %x.addr
+    %9 = itoffloat 8
+    %10 = fdiv float %8, %9
+    %11 = fadd float %10, 0.5
+    %12 = load float, float* %x.addr
+    %13 = itoffloat 2
+    %14 = fmul float %13, %12
+    %15 = load float, float* %x.addr
+    %16 = itoffloat 4
+    %17 = fadd float %16, %15
+    %18 = fdiv float %14, %17
+    %19 = fadd float %11, %18
+    %t = alloca float
+    store float %19, float* %t
+    %c = alloca i32
+    store i32 10, i32* %c
+    br label %while.cond.1
+
+  while.cond.1:
+    %20 = load i32, i32* %c
+    condbr %20, label %while.body.1, label %while.exit.1
+
+  while.body.1:
+    %21 = load float, float* %t
+    %22 = load float, float* %x.addr
+    %23 = load float, float* %t
+    %24 = fdiv float %22, %23
+    %25 = fadd float %21, %24
+    %26 = itoffloat 2
+    %27 = fdiv float %25, %26
+    store float %27, float* %t
+    %28 = load i32, i32* %c
+    %29 = sub i32 %28, 1
+    store i32 %29, i32* %c
+    br label %while.cond.1
+
+  while.exit.1:
+    %30 = load float, float* %t
+    ret float %30
+
+}
+define float @F1(float) {
+  entry(%x: float):
+    %x.addr = alloca float
+    store float %x, float* %x.addr
+    br label %next
+
+  next:
+    %0 = load float, float* %x.addr
+    %1 = itoffloat 1
+    %2 = fdiv float %1, %0
+    ret float %2
+
+}
+define float @F2(float) {
+  entry(%x: float):
+    %x.addr = alloca float
+    store float %x, float* %x.addr
+    br label %next
+
+  next:
+    %0 = load float, float* %x.addr
+    %1 = load float, float* %x.addr
+    %2 = fmul float %0, %1
+    %3 = itoffloat 1
+    %4 = fsub float %3, %2
+    %5 = call @my_sqrt(%4) : float
+    %6 = itoffloat 1
+    %7 = fdiv float %6, %5
+    ret float %7
+
+}
+define float @simpson(float, float, i32) {
+  entry(%a: float, %b: float, %flag: i32):
+    %a.addr = alloca float
+    store float %a, float* %a.addr
+    %b.addr = alloca float
+    store float %b, float* %b.addr
+    %flag.addr = alloca i32
+    store i32 %flag, i32* %flag.addr
+    br label %next
+
+  next:
+    %0 = load float, float* %a.addr
+    %1 = load float, float* %b.addr
+    %2 = load float, float* %a.addr
+    %3 = fsub float %1, %2
+    %4 = itoffloat 2
+    %5 = fdiv float %3, %4
+    %6 = fadd float %0, %5
+    %c = alloca float
+    store float %6, float* %c
+    br label %if.cond.4
+
+  if.cond.4:
+    %7 = load i32, i32* %flag.addr
+    %8 = icmpeq i32 %7, 1
+    condbr %8, label %if.then.4, label %if.merge.4
+
+  if.then.4:
+    %9 = load float, float* %a.addr
+    %10 = call @F1(%9) : float
+    %11 = load float, float* %c
+    %12 = call @F1(%11) : float
+    %13 = itoffloat 4
+    %14 = fmul float %13, %12
+    %15 = fadd float %10, %14
+    %16 = load float, float* %b.addr
+    %17 = call @F1(%16) : float
+    %18 = fadd float %15, %17
+    %19 = load float, float* %b.addr
+    %20 = load float, float* %a.addr
+    %21 = fsub float %19, %20
+    %22 = fmul float %18, %21
+    %23 = itoffloat 6
+    %24 = fdiv float %22, %23
+    ret float %24
+
+  if.merge.4:
+    br label %if.cond.5
+
+  if.cond.5:
+    %25 = load i32, i32* %flag.addr
+    %26 = icmpeq i32 %25, 2
+    condbr %26, label %if.then.5, label %if.merge.5
+
+  if.then.5:
+    %27 = load float, float* %a.addr
+    %28 = call @F2(%27) : float
+    %29 = load float, float* %c
+    %30 = call @F2(%29) : float
+    %31 = itoffloat 4
+    %32 = fmul float %31, %30
+    %33 = fadd float %28, %32
+    %34 = load float, float* %b.addr
+    %35 = call @F2(%34) : float
+    %36 = fadd float %33, %35
+    %37 = load float, float* %b.addr
+    %38 = load float, float* %a.addr
+    %39 = fsub float %37, %38
+    %40 = fmul float %36, %39
+    %41 = itoffloat 6
+    %42 = fdiv float %40, %41
+    ret float %42
+
+  if.merge.5:
+    %43 = itoffloat 0
+    ret float %43
+
+}
+define float @asr5(float, float, float, float, i32) {
+  entry(%a: float, %b: float, %eps: float, %A: float, %flag: i32):
+    %a.addr = alloca float
+    store float %a, float* %a.addr
+    %b.addr = alloca float
+    store float %b, float* %b.addr
+    %eps.addr = alloca float
+    store float %eps, float* %eps.addr
+    %A.addr = alloca float
+    store float %A, float* %A.addr
+    %flag.addr = alloca i32
+    store i32 %flag, i32* %flag.addr
+    br label %next
+
+  next:
+    %0 = load float, float* %a.addr
+    %1 = load float, float* %b.addr
+    %2 = load float, float* %a.addr
+    %3 = fsub float %1, %2
+    %4 = itoffloat 2
+    %5 = fdiv float %3, %4
+    %6 = fadd float %0, %5
+    %c = alloca float
+    store float %6, float* %c
+    %7 = load float, float* %a.addr
+    %8 = load float, float* %c
+    %9 = load i32, i32* %flag.addr
+    %10 = call @simpson(%7, %8, %9) : float
+    %L = alloca float
+    store float %10, float* %L
+    %11 = load float, float* %c
+    %12 = load float, float* %b.addr
+    %13 = load i32, i32* %flag.addr
+    %14 = call @simpson(%11, %12, %13) : float
+    %R = alloca float
+    store float %14, float* %R
+    br label %if.cond.6
+
+  if.cond.6:
+    %15 = load float, float* %L
+    %16 = load float, float* %R
+    %17 = fadd float %15, %16
+    %18 = load float, float* %A.addr
+    %19 = fsub float %17, %18
+    %20 = call @my_fabs(%19) : float
+    %21 = load float, float* %eps.addr
+    %22 = itoffloat 15
+    %23 = fmul float %22, %21
+    %24 = fcmple float %20, %23
+    condbr %24, label %if.then.6, label %if.merge.6
+
+  if.then.6:
+    %25 = load float, float* %L
+    %26 = load float, float* %R
+    %27 = fadd float %25, %26
+    %28 = load float, float* %L
+    %29 = load float, float* %R
+    %30 = fadd float %28, %29
+    %31 = load float, float* %A.addr
+    %32 = fsub float %30, %31
+    %33 = fdiv float %32, 15
+    %34 = fadd float %27, %33
+    ret float %34
+
+  if.merge.6:
+    %35 = load float, float* %a.addr
+    %36 = load float, float* %c
+    %37 = load float, float* %eps.addr
+    %38 = itoffloat 2
+    %39 = fdiv float %37, %38
+    %40 = load float, float* %L
+    %41 = load i32, i32* %flag.addr
+    %42 = call @asr5(%35, %36, %39, %40, %41) : float
+    %43 = load float, float* %c
+    %44 = load float, float* %b.addr
+    %45 = load float, float* %eps.addr
+    %46 = itoffloat 2
+    %47 = fdiv float %45, %46
+    %48 = load float, float* %R
+    %49 = load i32, i32* %flag.addr
+    %50 = call @asr5(%43, %44, %47, %48, %49) : float
+    %51 = fadd float %42, %50
+    ret float %51
+
+}
+define float @asr4(float, float, float, i32) {
+  entry(%a: float, %b: float, %eps: float, %flag: i32):
+    %a.addr = alloca float
+    store float %a, float* %a.addr
+    %b.addr = alloca float
+    store float %b, float* %b.addr
+    %eps.addr = alloca float
+    store float %eps, float* %eps.addr
+    %flag.addr = alloca i32
+    store i32 %flag, i32* %flag.addr
+    br label %next
+
+  next:
+    %0 = load float, float* %a.addr
+    %1 = load float, float* %b.addr
+    %2 = load float, float* %eps.addr
+    %3 = load float, float* %a.addr
+    %4 = load float, float* %b.addr
+    %5 = load i32, i32* %flag.addr
+    %6 = call @simpson(%3, %4, %5) : float
+    %7 = load i32, i32* %flag.addr
+    %8 = call @asr5(%0, %1, %2, %6, %7) : float
+    ret float %8
+
+}
+define float @eee(float) {
+  entry(%x: float):
+    %x.addr = alloca float
+    store float %x, float* %x.addr
+    br label %next
+
+  next:
+    br label %if.cond.7
+
+  if.cond.7:
+    %0 = load float, float* %x.addr
+    %1 = fcmpgt float %0, 0.001
+    condbr %1, label %if.then.7, label %if.merge.7
+
+  if.then.7:
+    %2 = load float, float* %x.addr
+    %3 = itoffloat 2
+    %4 = fdiv float %2, %3
+    %5 = call @eee(%4) : float
+    %ee = alloca float
+    store float %5, float* %ee
+    %6 = load float, float* %ee
+    %7 = load float, float* %ee
+    %8 = fmul float %6, %7
+    ret float %8
+
+  if.merge.7:
+    %9 = load float, float* %x.addr
+    %10 = itoffloat 1
+    %11 = fadd float %10, %9
+    %12 = load float, float* %x.addr
+    %13 = load float, float* %x.addr
+    %14 = fmul float %12, %13
+    %15 = itoffloat 2
+    %16 = fdiv float %14, %15
+    %17 = fadd float %11, %16
+    %18 = load float, float* %x.addr
+    %19 = call @my_pow(%18, 3) : float
+    %20 = itoffloat 6
+    %21 = fdiv float %19, %20
+    %22 = fadd float %17, %21
+    %23 = load float, float* %x.addr
+    %24 = call @my_pow(%23, 4) : float
+    %25 = itoffloat 24
+    %26 = fdiv float %24, %25
+    %27 = fadd float %22, %26
+    %28 = load float, float* %x.addr
+    %29 = call @my_pow(%28, 5) : float
+    %30 = itoffloat 120
+    %31 = fdiv float %29, %30
+    %32 = fadd float %27, %31
+    ret float %32
+
+}
+define float @my_exp(float) {
+  entry(%x: float):
+    %x.addr = alloca float
+    store float %x, float* %x.addr
+    br label %next
+
+  next:
+    br label %if.cond.8
+
+  if.cond.8:
+    %0 = load float, float* %x.addr
+    %1 = itoffloat 0
+    %2 = fcmplt float %0, %1
+    condbr %2, label %if.then.8, label %if.merge.8
+
+  if.then.8:
+    %3 = load float, float* %x.addr
+    %4 = fnegfloat %3
+    %5 = call @my_exp(%4) : float
+    %6 = itoffloat 1
+    %7 = fdiv float %6, %5
+    ret float %7
+
+  if.merge.8:
+    %8 = load float, float* %x.addr
+    %9 = ftoii32 %8
+    %n = alloca i32
+    store i32 %9, i32* %n
+    %10 = load float, float* %x.addr
+    %11 = load i32, i32* %n
+    %12 = itoffloat %11
+    %13 = fsub float %10, %12
+    store float %13, float* %x.addr
+    %14 = load i32, i32* %n
+    %15 = call @my_pow(2.71828, %14) : float
+    %e1 = alloca float
+    store float %15, float* %e1
+    %16 = load float, float* %x.addr
+    %17 = call @eee(%16) : float
+    %e2 = alloca float
+    store float %17, float* %e2
+    %18 = load float, float* %e1
+    %19 = load float, float* %e2
+    %20 = fmul float %18, %19
+    ret float %20
+
+}
+define float @my_ln(float) {
+  entry(%x: float):
+    %x.addr = alloca float
+    store float %x, float* %x.addr
+    br label %next
+
+  next:
+    %0 = load float, float* %x.addr
+    %1 = itoffloat 1
+    %2 = call @asr4(%1, %0, 1e-08, 1) : float
+    ret float %2
+
+}
+define float @my_log(float, float) {
+  entry(%a: float, %N: float):
+    %a.addr = alloca float
+    store float %a, float* %a.addr
+    %N.addr = alloca float
+    store float %N, float* %N.addr
+    br label %next
+
+  next:
+    %0 = load float, float* %N.addr
+    %1 = call @my_ln(%0) : float
+    %2 = load float, float* %a.addr
+    %3 = call @my_ln(%2) : float
+    %4 = fdiv float %1, %3
+    ret float %4
+
+}
+define float @my_powf(float, float) {
+  entry(%a: float, %x: float):
+    %a.addr = alloca float
+    store float %a, float* %a.addr
+    %x.addr = alloca float
+    store float %x, float* %x.addr
+    br label %next
+
+  next:
+    %0 = load float, float* %x.addr
+    %1 = load float, float* %a.addr
+    %2 = call @my_ln(%1) : float
+    %3 = fmul float %0, %2
+    %4 = call @my_exp(%3) : float
+    ret float %4
+
+}
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %0 = call @getint() : i32
+    %num = alloca i32
+    store i32 %0, i32* %num
+    br label %while.cond.2
+
+  while.cond.2:
+    %1 = load i32, i32* %num
+    condbr %1, label %while.body.2, label %while.exit.2
+
+  while.body.2:
+    %2 = call @getfloat() : float
+    %x = alloca float
+    store float %2, float* %x
+    %3 = call @getfloat() : float
+    %y = alloca float
+    store float %3, float* %y
+    %4 = load float, float* %x
+    %5 = call @my_fabs(%4) : float
+    @putfloat(%5) : void
+    @putch(32) : void
+    %6 = load float, float* %x
+    %7 = call @my_pow(%6, 2) : float
+    @putfloat(%7) : void
+    @putch(32) : void
+    %8 = load float, float* %x
+    %9 = call @my_sqrt(%8) : float
+    @putfloat(%9) : void
+    @putch(32) : void
+    %10 = load float, float* %x
+    %11 = call @my_exp(%10) : float
+    @putfloat(%11) : void
+    @putch(32) : void
+    br label %if.cond.9
+
+  while.exit.2:
+    ret i32 0
+
+  if.cond.9:
+    %12 = load float, float* %x
+    %13 = itoffloat 0
+    %14 = fcmpgt float %12, %13
+    condbr %14, label %if.then.9, label %if.else.9
+
+  if.then.9:
+    %15 = load float, float* %x
+    %16 = call @my_ln(%15) : float
+    @putfloat(%16) : void
+    br label %if.merge.9
+
+  if.merge.9:
+    @putch(32) : void
+    br label %if.cond.10
+
+  if.else.9:
+    @putch(45) : void
+    br label %if.merge.9
+
+  if.cond.10:
+    %17 = load float, float* %x
+    %18 = itoffloat 0
+    %19 = fcmpgt float %17, %18
+    condbr %19, label %land.rhs.0, label %if.else.10
+
+  if.then.10:
+    %23 = load float, float* %x
+    %24 = load float, float* %y
+    %25 = call @my_log(%23, %24) : float
+    @putfloat(%25) : void
+    br label %if.merge.10
+
+  if.merge.10:
+    @putch(32) : void
+    br label %if.cond.11
+
+  if.else.10:
+    @putch(45) : void
+    br label %if.merge.10
+
+  land.rhs.0:
+    %20 = load float, float* %y
+    %21 = itoffloat 0
+    %22 = fcmpgt float %20, %21
+    condbr %22, label %if.then.10, label %if.else.10
+
+  if.cond.11:
+    %26 = load float, float* %x
+    %27 = itoffloat 0
+    %28 = fcmpgt float %26, %27
+    condbr %28, label %if.then.11, label %if.else.11
+
+  if.then.11:
+    %29 = load float, float* %x
+    %30 = load float, float* %y
+    %31 = call @my_powf(%29, %30) : float
+    @putfloat(%31) : void
+    br label %if.merge.11
+
+  if.merge.11:
+    @putch(10) : void
+    %32 = load i32, i32* %num
+    %33 = sub i32 %32, 1
+    store i32 %33, i32* %num
+
+  if.else.11:
+    @putch(45) : void
+    br label %if.merge.11
+
+}
+

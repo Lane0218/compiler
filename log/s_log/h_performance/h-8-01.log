@@ -1,0 +1,3 @@
+llc: error: llc: my_mid/whole_ir/h_performance/h-8-01.ir:544:3: error: expected instruction opcode
+  entry(%n: i32, %seq: i32*, %table: i32*):
+  ^

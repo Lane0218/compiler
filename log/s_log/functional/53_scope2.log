@@ -1,0 +1,3 @@
+llc: error: llc: my_mid/whole_ir/functional/53_scope2.ir:549:10: error: expected instruction opcode
+    %1 = icmplt i32 %0, 10000
+         ^

@@ -1,0 +1,176 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+@COUNT = global i32 500000
+
+define float @loop(float*, float*, i32) {
+  entry(%x: float*, %y: float*, %length: i32):
+    %length.addr = alloca i32
+    store i32 %length, i32* %length.addr
+    br label %next
+
+  next:
+    %i = alloca i32
+    store i32 0, i32* %i
+    %accumulator = alloca float
+    store float 0, float* %accumulator
+    br label %while.cond.0
+
+  while.cond.0:
+    %0 = load i32, i32* %i
+    %1 = load i32, i32* %length.addr
+    %2 = icmplt i32 %0, %1
+    condbr %2, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    %3 = load float, float* %accumulator
+    %4 = load i32, i32* %i
+    %5 = getelementptr inbounds float, float* %x, i32 0, i32 %4
+    %6 = load i32, i32* %i
+    %7 = getelementptr inbounds float, float* %y, i32 0, i32 %6
+    %8 = load float, float* %5
+    %9 = load float, float* %7
+    %10 = fmul float %8, %9
+    %11 = fadd float %3, %10
+    store float %11, float* %accumulator
+    %12 = load i32, i32* %i
+    %13 = add i32 %12, 1
+    store i32 %13, i32* %i
+    br label %while.cond.0
+
+  while.exit.0:
+    %14 = load float, float* %accumulator
+    ret float %14
+
+}
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %i = alloca i32
+    store i32 0, i32* %i
+    %j = alloca i32
+    store i32 0, i32* %j
+    %0 = call @getint() : i32
+    %len = alloca i32
+    store i32 %0, i32* %len
+    %x = alloca [2048 x float]
+    %y = alloca [2048 x float]
+    %total = alloca float
+    store float 0, float* %total
+    %a = alloca float
+    store float 0, float* %a
+    %b = alloca float
+    store float 1, float* %b
+    @starttime() : void
+    br label %while.cond.1
+
+  while.cond.1:
+    %1 = load i32, i32* %i
+    %2 = load i32, i32* @COUNT
+    %3 = icmplt i32 %1, %2
+    condbr %3, label %while.body.1, label %while.exit.1
+
+  while.body.1:
+    br label %if.cond.0
+
+  while.exit.1:
+    @stoptime() : void
+    br label %if.cond.1
+
+  if.cond.0:
+    %4 = load i32, i32* %i
+    %5 = rem i32 %4, 10
+    condbr %5, label %if.then.0, label %if.else.0
+
+  if.then.0:
+    store float 0, float* %a
+    store float 1, float* %b
+    br label %if.merge.0
+
+  if.merge.0:
+    br label %while.cond.2
+
+  if.else.0:
+    %6 = load float, float* %a
+    %7 = fadd float %6, 0.1
+    store float %7, float* %a
+    %8 = load float, float* %b
+    %9 = fadd float %8, 0.2
+    store float %9, float* %b
+    br label %if.merge.0
+
+  while.cond.2:
+    %10 = load i32, i32* %j
+    %11 = load i32, i32* %len
+    %12 = icmplt i32 %10, %11
+    condbr %12, label %while.body.2, label %while.exit.2
+
+  while.body.2:
+    %13 = load i32, i32* %j
+    %14 = getelementptr inbounds [2048 x float], [2048 x float]* %x, i32 0, i32 %13
+    %15 = load float, float* %a
+    %16 = load i32, i32* %j
+    %17 = itoffloat %16
+    %18 = fadd float %15, %17
+    store float %18, float* %14
+    %19 = load i32, i32* %j
+    %20 = getelementptr inbounds [2048 x float], [2048 x float]* %y, i32 0, i32 %19
+    %21 = load float, float* %b
+    %22 = load i32, i32* %j
+    %23 = itoffloat %22
+    %24 = fadd float %21, %23
+    store float %24, float* %20
+    %25 = load i32, i32* %j
+    %26 = add i32 %25, 1
+    store i32 %26, i32* %j
+    br label %while.cond.2
+
+  while.exit.2:
+    %27 = load float, float* %total
+    %28 = getelementptr inbounds [2048 x float], [2048 x float]* %x, i32 0
+    %29 = getelementptr inbounds [2048 x float], [2048 x float]* %y, i32 0
+    %30 = load i32, i32* %len
+    %31 = call @loop(%28, %29, %30) : float
+    %32 = fadd float %27, %31
+    store float %32, float* %total
+    %33 = load i32, i32* %i
+    %34 = add i32 %33, 1
+    store i32 %34, i32* %i
+
+  if.cond.1:
+    %35 = load float, float* %total
+    %36 = fsub float %35, 1.43032e+15
+    %37 = fcmple float %36, 1e-06
+    condbr %37, label %land.rhs.0, label %if.else.1
+
+  if.then.1:
+    @putint(10) : void
+    ret i32 0
+
+  if.merge.1:
+
+  if.else.1:
+    @putint(1) : void
+    ret i32 1
+
+  land.rhs.0:
+    %38 = load float, float* %total
+    %39 = fsub float %38, 1.43032e+15
+    %40 = fnegfloat 1e-06
+    %41 = fcmpge float %39, %40
+    condbr %41, label %if.then.1, label %if.else.1
+
+}
+

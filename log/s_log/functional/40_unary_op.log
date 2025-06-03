@@ -1,0 +1,3 @@
+llc: error: llc: my_mid/whole_ir/functional/40_unary_op.ir:548:10: error: expected instruction opcode
+    %1 = negi32 %0
+         ^

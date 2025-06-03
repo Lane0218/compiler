@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:10.541 ===
+[14:41:10.541] [INFO] SysY Compiler started
+[14:41:10.541] [INFO] Input file: ./testdata/functional/64_calculator.sy
+[14:41:10.541] [INFO] Stop after: ir
+[14:41:10.541] [INFO] IR optimization: enabled
+[14:41:10.541] [DEBUG] Input file opened successfully
+[14:41:10.541] [INFO] Starting lexical and syntax analysis...
+[14:41:10.543] [INFO] AST generation completed
+[14:41:10.543] [INFO] Starting IR generation...
+[14:41:10.545] [INFO] IR generation completed
+[14:41:10.545] [INFO] Stopping after IR generation
+[14:41:10.545] [INFO] Output written to: ./my_mid/my_ir/functional/64_calculator.ir
+=== Debug Session Ended at 14:41:10.545 ===
+
+
+=== Debug Session Started at 19:24:40.967 ===
+[19:24:40.967] [INFO] SysY Compiler started
+[19:24:40.967] [INFO] Input file: ./testdata/functional/64_calculator.sy
+[19:24:40.967] [INFO] Stop after: ir
+[19:24:40.967] [INFO] IR optimization: enabled
+[19:24:40.967] [DEBUG] Input file opened successfully
+[19:24:40.967] [INFO] Starting lexical and syntax analysis...
+[19:24:40.970] [INFO] AST generation completed
+[19:24:40.970] [INFO] Starting IR generation...
+[19:24:40.971] [INFO] IR generation completed
+[19:24:40.971] [INFO] Stopping after IR generation
+[19:24:40.971] [INFO] Output written to: ./my_mid/my_ir/functional/64_calculator.ir
+=== Debug Session Ended at 19:24:40.971 ===
+
+
+=== Debug Session Started at 19:27:23.998 ===
+[19:27:23.998] [INFO] SysY Compiler started
+[19:27:23.998] [INFO] Input file: ./testdata/functional/64_calculator.sy
+[19:27:23.998] [INFO] Stop after: ir
+[19:27:23.998] [INFO] IR optimization: enabled
+[19:27:23.998] [DEBUG] Input file opened successfully
+[19:27:23.998] [INFO] Starting lexical and syntax analysis...
+[19:27:24.000] [INFO] AST generation completed
+[19:27:24.000] [INFO] Starting IR generation...
+[19:27:24.001] [INFO] IR generation completed
+[19:27:24.001] [INFO] Stopping after IR generation
+[19:27:24.001] [INFO] Output written to: ./my_mid/my_ir/functional/64_calculator.ir
+=== Debug Session Ended at 19:27:24.001 ===
+
+
+=== Debug Session Started at 19:42:40.589 ===
+[19:42:40.589] [INFO] SysY Compiler started
+[19:42:40.589] [INFO] Input file: ./testdata/functional/64_calculator.sy
+[19:42:40.589] [INFO] Stop after: ir
+[19:42:40.589] [INFO] IR optimization: enabled
+[19:42:40.589] [DEBUG] Input file opened successfully
+[19:42:40.589] [INFO] Starting lexical and syntax analysis...
+[19:42:40.591] [INFO] AST generation completed
+[19:42:40.591] [INFO] Starting IR generation...
+[19:42:40.593] [INFO] IR generation completed
+[19:42:40.593] [INFO] Stopping after IR generation
+[19:42:40.593] [INFO] Output written to: ./my_mid/my_ir/functional/64_calculator.ir
+=== Debug Session Ended at 19:42:40.593 ===
+
+
+=== Debug Session Started at 21:02:50.723 ===
+[21:02:50.723] [INFO] SysY Compiler started
+[21:02:50.723] [INFO] Input file: ./testdata/functional/64_calculator.sy
+[21:02:50.723] [INFO] Stop after: ir
+[21:02:50.723] [INFO] IR optimization: enabled
+[21:02:50.723] [DEBUG] Input file opened successfully
+[21:02:50.723] [INFO] Starting lexical and syntax analysis...
+[21:02:50.725] [INFO] AST generation completed
+[21:02:50.725] [INFO] Starting IR generation...
+[21:02:50.727] [INFO] IR generation completed
+[21:02:50.727] [INFO] Stopping after IR generation
+[21:02:50.727] [INFO] Output written to: ./my_mid/my_ir/functional/64_calculator.ir
+=== Debug Session Ended at 21:02:50.727 ===
+

@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:36.678 ===
+[14:41:36.678] [INFO] SysY Compiler started
+[14:41:36.678] [INFO] Input file: ./testdata/performance/01_mm2.sy
+[14:41:36.678] [INFO] Stop after: ir
+[14:41:36.678] [INFO] IR optimization: enabled
+[14:41:36.678] [DEBUG] Input file opened successfully
+[14:41:36.678] [INFO] Starting lexical and syntax analysis...
+[14:41:36.680] [INFO] AST generation completed
+[14:41:36.680] [INFO] Starting IR generation...
+[14:41:36.680] [INFO] IR generation completed
+[14:41:36.681] [INFO] Stopping after IR generation
+[14:41:36.681] [INFO] Output written to: ./my_mid/my_ir/performance/01_mm2.ir
+=== Debug Session Ended at 14:41:36.681 ===
+
+
+=== Debug Session Started at 19:25:06.476 ===
+[19:25:06.476] [INFO] SysY Compiler started
+[19:25:06.477] [INFO] Input file: ./testdata/performance/01_mm2.sy
+[19:25:06.477] [INFO] Stop after: ir
+[19:25:06.477] [INFO] IR optimization: enabled
+[19:25:06.477] [DEBUG] Input file opened successfully
+[19:25:06.477] [INFO] Starting lexical and syntax analysis...
+[19:25:06.478] [INFO] AST generation completed
+[19:25:06.478] [INFO] Starting IR generation...
+[19:25:06.478] [INFO] IR generation completed
+[19:25:06.478] [INFO] Stopping after IR generation
+[19:25:06.479] [INFO] Output written to: ./my_mid/my_ir/performance/01_mm2.ir
+=== Debug Session Ended at 19:25:06.479 ===
+
+
+=== Debug Session Started at 19:27:49.651 ===
+[19:27:49.651] [INFO] SysY Compiler started
+[19:27:49.651] [INFO] Input file: ./testdata/performance/01_mm2.sy
+[19:27:49.651] [INFO] Stop after: ir
+[19:27:49.651] [INFO] IR optimization: enabled
+[19:27:49.651] [DEBUG] Input file opened successfully
+[19:27:49.651] [INFO] Starting lexical and syntax analysis...
+[19:27:49.652] [INFO] AST generation completed
+[19:27:49.652] [INFO] Starting IR generation...
+[19:27:49.653] [INFO] IR generation completed
+[19:27:49.653] [INFO] Stopping after IR generation
+[19:27:49.653] [INFO] Output written to: ./my_mid/my_ir/performance/01_mm2.ir
+=== Debug Session Ended at 19:27:49.653 ===
+
+
+=== Debug Session Started at 19:43:05.875 ===
+[19:43:05.875] [INFO] SysY Compiler started
+[19:43:05.875] [INFO] Input file: ./testdata/performance/01_mm2.sy
+[19:43:05.875] [INFO] Stop after: ir
+[19:43:05.875] [INFO] IR optimization: enabled
+[19:43:05.875] [DEBUG] Input file opened successfully
+[19:43:05.875] [INFO] Starting lexical and syntax analysis...
+[19:43:05.876] [INFO] AST generation completed
+[19:43:05.876] [INFO] Starting IR generation...
+[19:43:05.877] [INFO] IR generation completed
+[19:43:05.877] [INFO] Stopping after IR generation
+[19:43:05.877] [INFO] Output written to: ./my_mid/my_ir/performance/01_mm2.ir
+=== Debug Session Ended at 19:43:05.877 ===
+
+
+=== Debug Session Started at 21:03:16.585 ===
+[21:03:16.585] [INFO] SysY Compiler started
+[21:03:16.586] [INFO] Input file: ./testdata/performance/01_mm2.sy
+[21:03:16.586] [INFO] Stop after: ir
+[21:03:16.586] [INFO] IR optimization: enabled
+[21:03:16.586] [DEBUG] Input file opened successfully
+[21:03:16.586] [INFO] Starting lexical and syntax analysis...
+[21:03:16.587] [INFO] AST generation completed
+[21:03:16.587] [INFO] Starting IR generation...
+[21:03:16.588] [INFO] IR generation completed
+[21:03:16.588] [INFO] Stopping after IR generation
+[21:03:16.588] [INFO] Output written to: ./my_mid/my_ir/performance/01_mm2.ir
+=== Debug Session Ended at 21:03:16.588 ===
+

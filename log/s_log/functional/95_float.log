@@ -1,0 +1,3 @@
+llc: error: llc: my_mid/whole_ir/functional/95_float.ir:539:22: error: floating point constant invalid for type
+@PI = constant float 3.14159
+                     ^
