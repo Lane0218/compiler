@@ -1,0 +1,1296 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+define i32 @func(i32) {
+  entry(%n: i32):
+    %n.addr = alloca i32
+    store i32 %n, i32* %n.addr
+    br label %next
+
+  next:
+    %sum = alloca i32
+    store i32 0, i32* %sum
+    %i = alloca i32
+    store i32 200, i32* %i
+    %j = alloca i32
+    store i32 0, i32* %j
+    %s = alloca [100 x i32]
+    %m = alloca i32
+    store i32 0, i32* %m
+    br label %while.cond.0
+
+  while.cond.0:
+    %0 = load i32, i32* %m
+    %1 = icmplt i32 %0, 100
+    condbr %1, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    %2 = load i32, i32* %m
+    %3 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 %2
+    store i32 0, i32* %3
+    %4 = load i32, i32* %m
+    %5 = add i32 %4, 1
+    store i32 %5, i32* %m
+    br label %while.cond.0
+
+  while.exit.0:
+    br label %while.cond.1
+
+  while.cond.1:
+    %6 = load i32, i32* %j
+    %7 = load i32, i32* %n.addr
+    %8 = icmplt i32 %6, %7
+    condbr %8, label %while.body.1, label %while.exit.1
+
+  while.body.1:
+    br label %if.cond.0
+
+  while.exit.1:
+    %319 = load i32, i32* %sum
+    ret i32 %319
+
+  if.cond.0:
+    %9 = load i32, i32* %i
+    %10 = icmpgt i32 %9, 1
+    condbr %10, label %if.then.0, label %if.merge.0
+
+  if.then.0:
+    %11 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 1
+    store i32 1, i32* %11
+    br label %if.cond.1
+
+  if.merge.0:
+    %306 = load i32, i32* %j
+    %307 = add i32 %306, 1
+    store i32 %307, i32* %j
+    %m = alloca i32
+    store i32 0, i32* %m
+    br label %while.cond.2
+
+  if.cond.1:
+    %12 = load i32, i32* %i
+    %13 = icmpgt i32 %12, 2
+    condbr %13, label %if.then.1, label %if.merge.1
+
+  if.then.1:
+    %14 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 2
+    store i32 2, i32* %14
+    br label %if.cond.2
+
+  if.merge.1:
+
+  if.cond.2:
+    %15 = load i32, i32* %i
+    %16 = icmpgt i32 %15, 3
+    condbr %16, label %if.then.2, label %if.merge.2
+
+  if.then.2:
+    %17 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 3
+    store i32 3, i32* %17
+    br label %if.cond.3
+
+  if.merge.2:
+
+  if.cond.3:
+    %18 = load i32, i32* %i
+    %19 = icmpgt i32 %18, 4
+    condbr %19, label %if.then.3, label %if.merge.3
+
+  if.then.3:
+    %20 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 4
+    store i32 4, i32* %20
+    br label %if.cond.4
+
+  if.merge.3:
+
+  if.cond.4:
+    %21 = load i32, i32* %i
+    %22 = icmpgt i32 %21, 5
+    condbr %22, label %if.then.4, label %if.merge.4
+
+  if.then.4:
+    %23 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 5
+    store i32 5, i32* %23
+    br label %if.cond.5
+
+  if.merge.4:
+
+  if.cond.5:
+    %24 = load i32, i32* %i
+    %25 = icmpgt i32 %24, 6
+    condbr %25, label %if.then.5, label %if.merge.5
+
+  if.then.5:
+    %26 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 6
+    store i32 6, i32* %26
+    br label %if.cond.6
+
+  if.merge.5:
+
+  if.cond.6:
+    %27 = load i32, i32* %i
+    %28 = icmpgt i32 %27, 7
+    condbr %28, label %if.then.6, label %if.merge.6
+
+  if.then.6:
+    %29 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 7
+    store i32 7, i32* %29
+    br label %if.cond.7
+
+  if.merge.6:
+
+  if.cond.7:
+    %30 = load i32, i32* %i
+    %31 = icmpgt i32 %30, 8
+    condbr %31, label %if.then.7, label %if.merge.7
+
+  if.then.7:
+    %32 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 8
+    store i32 8, i32* %32
+    br label %if.cond.8
+
+  if.merge.7:
+
+  if.cond.8:
+    %33 = load i32, i32* %i
+    %34 = icmpgt i32 %33, 9
+    condbr %34, label %if.then.8, label %if.merge.8
+
+  if.then.8:
+    %35 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 9
+    store i32 9, i32* %35
+    br label %if.cond.9
+
+  if.merge.8:
+
+  if.cond.9:
+    %36 = load i32, i32* %i
+    %37 = icmpgt i32 %36, 10
+    condbr %37, label %if.then.9, label %if.merge.9
+
+  if.then.9:
+    %38 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 10
+    store i32 10, i32* %38
+    br label %if.cond.10
+
+  if.merge.9:
+
+  if.cond.10:
+    %39 = load i32, i32* %i
+    %40 = icmpgt i32 %39, 11
+    condbr %40, label %if.then.10, label %if.merge.10
+
+  if.then.10:
+    %41 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 11
+    store i32 11, i32* %41
+    br label %if.cond.11
+
+  if.merge.10:
+
+  if.cond.11:
+    %42 = load i32, i32* %i
+    %43 = icmpgt i32 %42, 12
+    condbr %43, label %if.then.11, label %if.merge.11
+
+  if.then.11:
+    %44 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 12
+    store i32 12, i32* %44
+    br label %if.cond.12
+
+  if.merge.11:
+
+  if.cond.12:
+    %45 = load i32, i32* %i
+    %46 = icmpgt i32 %45, 13
+    condbr %46, label %if.then.12, label %if.merge.12
+
+  if.then.12:
+    %47 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 13
+    store i32 13, i32* %47
+    br label %if.cond.13
+
+  if.merge.12:
+
+  if.cond.13:
+    %48 = load i32, i32* %i
+    %49 = icmpgt i32 %48, 14
+    condbr %49, label %if.then.13, label %if.merge.13
+
+  if.then.13:
+    %50 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 14
+    store i32 14, i32* %50
+    br label %if.cond.14
+
+  if.merge.13:
+
+  if.cond.14:
+    %51 = load i32, i32* %i
+    %52 = icmpgt i32 %51, 15
+    condbr %52, label %if.then.14, label %if.merge.14
+
+  if.then.14:
+    %53 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 15
+    store i32 15, i32* %53
+    br label %if.cond.15
+
+  if.merge.14:
+
+  if.cond.15:
+    %54 = load i32, i32* %i
+    %55 = icmpgt i32 %54, 16
+    condbr %55, label %if.then.15, label %if.merge.15
+
+  if.then.15:
+    %56 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 16
+    store i32 16, i32* %56
+    br label %if.cond.16
+
+  if.merge.15:
+
+  if.cond.16:
+    %57 = load i32, i32* %i
+    %58 = icmpgt i32 %57, 17
+    condbr %58, label %if.then.16, label %if.merge.16
+
+  if.then.16:
+    %59 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 17
+    store i32 17, i32* %59
+    br label %if.cond.17
+
+  if.merge.16:
+
+  if.cond.17:
+    %60 = load i32, i32* %i
+    %61 = icmpgt i32 %60, 18
+    condbr %61, label %if.then.17, label %if.merge.17
+
+  if.then.17:
+    %62 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 18
+    store i32 18, i32* %62
+    br label %if.cond.18
+
+  if.merge.17:
+
+  if.cond.18:
+    %63 = load i32, i32* %i
+    %64 = icmpgt i32 %63, 19
+    condbr %64, label %if.then.18, label %if.merge.18
+
+  if.then.18:
+    %65 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 19
+    store i32 19, i32* %65
+    br label %if.cond.19
+
+  if.merge.18:
+
+  if.cond.19:
+    %66 = load i32, i32* %i
+    %67 = icmpgt i32 %66, 20
+    condbr %67, label %if.then.19, label %if.merge.19
+
+  if.then.19:
+    %68 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 20
+    store i32 20, i32* %68
+    br label %if.cond.20
+
+  if.merge.19:
+
+  if.cond.20:
+    %69 = load i32, i32* %i
+    %70 = icmpgt i32 %69, 21
+    condbr %70, label %if.then.20, label %if.merge.20
+
+  if.then.20:
+    %71 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 21
+    store i32 21, i32* %71
+    br label %if.cond.21
+
+  if.merge.20:
+
+  if.cond.21:
+    %72 = load i32, i32* %i
+    %73 = icmpgt i32 %72, 22
+    condbr %73, label %if.then.21, label %if.merge.21
+
+  if.then.21:
+    %74 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 22
+    store i32 22, i32* %74
+    br label %if.cond.22
+
+  if.merge.21:
+
+  if.cond.22:
+    %75 = load i32, i32* %i
+    %76 = icmpgt i32 %75, 23
+    condbr %76, label %if.then.22, label %if.merge.22
+
+  if.then.22:
+    %77 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 23
+    store i32 23, i32* %77
+    br label %if.cond.23
+
+  if.merge.22:
+
+  if.cond.23:
+    %78 = load i32, i32* %i
+    %79 = icmpgt i32 %78, 24
+    condbr %79, label %if.then.23, label %if.merge.23
+
+  if.then.23:
+    %80 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 24
+    store i32 24, i32* %80
+    br label %if.cond.24
+
+  if.merge.23:
+
+  if.cond.24:
+    %81 = load i32, i32* %i
+    %82 = icmpgt i32 %81, 25
+    condbr %82, label %if.then.24, label %if.merge.24
+
+  if.then.24:
+    %83 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 25
+    store i32 25, i32* %83
+    br label %if.cond.25
+
+  if.merge.24:
+
+  if.cond.25:
+    %84 = load i32, i32* %i
+    %85 = icmpgt i32 %84, 26
+    condbr %85, label %if.then.25, label %if.merge.25
+
+  if.then.25:
+    %86 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 26
+    store i32 26, i32* %86
+    br label %if.cond.26
+
+  if.merge.25:
+
+  if.cond.26:
+    %87 = load i32, i32* %i
+    %88 = icmpgt i32 %87, 27
+    condbr %88, label %if.then.26, label %if.merge.26
+
+  if.then.26:
+    %89 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 27
+    store i32 27, i32* %89
+    br label %if.cond.27
+
+  if.merge.26:
+
+  if.cond.27:
+    %90 = load i32, i32* %i
+    %91 = icmpgt i32 %90, 28
+    condbr %91, label %if.then.27, label %if.merge.27
+
+  if.then.27:
+    %92 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 28
+    store i32 28, i32* %92
+    br label %if.cond.28
+
+  if.merge.27:
+
+  if.cond.28:
+    %93 = load i32, i32* %i
+    %94 = icmpgt i32 %93, 29
+    condbr %94, label %if.then.28, label %if.merge.28
+
+  if.then.28:
+    %95 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 29
+    store i32 29, i32* %95
+    br label %if.cond.29
+
+  if.merge.28:
+
+  if.cond.29:
+    %96 = load i32, i32* %i
+    %97 = icmpgt i32 %96, 30
+    condbr %97, label %if.then.29, label %if.merge.29
+
+  if.then.29:
+    %98 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 30
+    store i32 30, i32* %98
+    br label %if.cond.30
+
+  if.merge.29:
+
+  if.cond.30:
+    %99 = load i32, i32* %i
+    %100 = icmpgt i32 %99, 31
+    condbr %100, label %if.then.30, label %if.merge.30
+
+  if.then.30:
+    %101 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 31
+    store i32 31, i32* %101
+    br label %if.cond.31
+
+  if.merge.30:
+
+  if.cond.31:
+    %102 = load i32, i32* %i
+    %103 = icmpgt i32 %102, 32
+    condbr %103, label %if.then.31, label %if.merge.31
+
+  if.then.31:
+    %104 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 32
+    store i32 32, i32* %104
+    br label %if.cond.32
+
+  if.merge.31:
+
+  if.cond.32:
+    %105 = load i32, i32* %i
+    %106 = icmpgt i32 %105, 33
+    condbr %106, label %if.then.32, label %if.merge.32
+
+  if.then.32:
+    %107 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 33
+    store i32 33, i32* %107
+    br label %if.cond.33
+
+  if.merge.32:
+
+  if.cond.33:
+    %108 = load i32, i32* %i
+    %109 = icmpgt i32 %108, 34
+    condbr %109, label %if.then.33, label %if.merge.33
+
+  if.then.33:
+    %110 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 34
+    store i32 34, i32* %110
+    br label %if.cond.34
+
+  if.merge.33:
+
+  if.cond.34:
+    %111 = load i32, i32* %i
+    %112 = icmpgt i32 %111, 35
+    condbr %112, label %if.then.34, label %if.merge.34
+
+  if.then.34:
+    %113 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 35
+    store i32 35, i32* %113
+    br label %if.cond.35
+
+  if.merge.34:
+
+  if.cond.35:
+    %114 = load i32, i32* %i
+    %115 = icmpgt i32 %114, 36
+    condbr %115, label %if.then.35, label %if.merge.35
+
+  if.then.35:
+    %116 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 36
+    store i32 36, i32* %116
+    br label %if.cond.36
+
+  if.merge.35:
+
+  if.cond.36:
+    %117 = load i32, i32* %i
+    %118 = icmpgt i32 %117, 37
+    condbr %118, label %if.then.36, label %if.merge.36
+
+  if.then.36:
+    %119 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 37
+    store i32 37, i32* %119
+    br label %if.cond.37
+
+  if.merge.36:
+
+  if.cond.37:
+    %120 = load i32, i32* %i
+    %121 = icmpgt i32 %120, 38
+    condbr %121, label %if.then.37, label %if.merge.37
+
+  if.then.37:
+    %122 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 38
+    store i32 38, i32* %122
+    br label %if.cond.38
+
+  if.merge.37:
+
+  if.cond.38:
+    %123 = load i32, i32* %i
+    %124 = icmpgt i32 %123, 39
+    condbr %124, label %if.then.38, label %if.merge.38
+
+  if.then.38:
+    %125 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 39
+    store i32 39, i32* %125
+    br label %if.cond.39
+
+  if.merge.38:
+
+  if.cond.39:
+    %126 = load i32, i32* %i
+    %127 = icmpgt i32 %126, 40
+    condbr %127, label %if.then.39, label %if.merge.39
+
+  if.then.39:
+    %128 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 40
+    store i32 40, i32* %128
+    br label %if.cond.40
+
+  if.merge.39:
+
+  if.cond.40:
+    %129 = load i32, i32* %i
+    %130 = icmpgt i32 %129, 41
+    condbr %130, label %if.then.40, label %if.merge.40
+
+  if.then.40:
+    %131 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 41
+    store i32 41, i32* %131
+    br label %if.cond.41
+
+  if.merge.40:
+
+  if.cond.41:
+    %132 = load i32, i32* %i
+    %133 = icmpgt i32 %132, 42
+    condbr %133, label %if.then.41, label %if.merge.41
+
+  if.then.41:
+    %134 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 42
+    store i32 42, i32* %134
+    br label %if.cond.42
+
+  if.merge.41:
+
+  if.cond.42:
+    %135 = load i32, i32* %i
+    %136 = icmpgt i32 %135, 43
+    condbr %136, label %if.then.42, label %if.merge.42
+
+  if.then.42:
+    %137 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 43
+    store i32 43, i32* %137
+    br label %if.cond.43
+
+  if.merge.42:
+
+  if.cond.43:
+    %138 = load i32, i32* %i
+    %139 = icmpgt i32 %138, 44
+    condbr %139, label %if.then.43, label %if.merge.43
+
+  if.then.43:
+    %140 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 44
+    store i32 44, i32* %140
+    br label %if.cond.44
+
+  if.merge.43:
+
+  if.cond.44:
+    %141 = load i32, i32* %i
+    %142 = icmpgt i32 %141, 45
+    condbr %142, label %if.then.44, label %if.merge.44
+
+  if.then.44:
+    %143 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 45
+    store i32 45, i32* %143
+    br label %if.cond.45
+
+  if.merge.44:
+
+  if.cond.45:
+    %144 = load i32, i32* %i
+    %145 = icmpgt i32 %144, 46
+    condbr %145, label %if.then.45, label %if.merge.45
+
+  if.then.45:
+    %146 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 46
+    store i32 46, i32* %146
+    br label %if.cond.46
+
+  if.merge.45:
+
+  if.cond.46:
+    %147 = load i32, i32* %i
+    %148 = icmpgt i32 %147, 47
+    condbr %148, label %if.then.46, label %if.merge.46
+
+  if.then.46:
+    %149 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 47
+    store i32 47, i32* %149
+    br label %if.cond.47
+
+  if.merge.46:
+
+  if.cond.47:
+    %150 = load i32, i32* %i
+    %151 = icmpgt i32 %150, 48
+    condbr %151, label %if.then.47, label %if.merge.47
+
+  if.then.47:
+    %152 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 48
+    store i32 48, i32* %152
+    br label %if.cond.48
+
+  if.merge.47:
+
+  if.cond.48:
+    %153 = load i32, i32* %i
+    %154 = icmpgt i32 %153, 49
+    condbr %154, label %if.then.48, label %if.merge.48
+
+  if.then.48:
+    %155 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 49
+    store i32 49, i32* %155
+    br label %if.cond.49
+
+  if.merge.48:
+
+  if.cond.49:
+    %156 = load i32, i32* %i
+    %157 = icmpgt i32 %156, 50
+    condbr %157, label %if.then.49, label %if.merge.49
+
+  if.then.49:
+    %158 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 50
+    store i32 50, i32* %158
+    br label %if.cond.50
+
+  if.merge.49:
+
+  if.cond.50:
+    %159 = load i32, i32* %i
+    %160 = icmpgt i32 %159, 51
+    condbr %160, label %if.then.50, label %if.merge.50
+
+  if.then.50:
+    %161 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 51
+    store i32 51, i32* %161
+    br label %if.cond.51
+
+  if.merge.50:
+
+  if.cond.51:
+    %162 = load i32, i32* %i
+    %163 = icmpgt i32 %162, 52
+    condbr %163, label %if.then.51, label %if.merge.51
+
+  if.then.51:
+    %164 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 52
+    store i32 52, i32* %164
+    br label %if.cond.52
+
+  if.merge.51:
+
+  if.cond.52:
+    %165 = load i32, i32* %i
+    %166 = icmpgt i32 %165, 53
+    condbr %166, label %if.then.52, label %if.merge.52
+
+  if.then.52:
+    %167 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 53
+    store i32 53, i32* %167
+    br label %if.cond.53
+
+  if.merge.52:
+
+  if.cond.53:
+    %168 = load i32, i32* %i
+    %169 = icmpgt i32 %168, 54
+    condbr %169, label %if.then.53, label %if.merge.53
+
+  if.then.53:
+    %170 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 54
+    store i32 54, i32* %170
+    br label %if.cond.54
+
+  if.merge.53:
+
+  if.cond.54:
+    %171 = load i32, i32* %i
+    %172 = icmpgt i32 %171, 55
+    condbr %172, label %if.then.54, label %if.merge.54
+
+  if.then.54:
+    %173 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 55
+    store i32 55, i32* %173
+    br label %if.cond.55
+
+  if.merge.54:
+
+  if.cond.55:
+    %174 = load i32, i32* %i
+    %175 = icmpgt i32 %174, 56
+    condbr %175, label %if.then.55, label %if.merge.55
+
+  if.then.55:
+    %176 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 56
+    store i32 56, i32* %176
+    br label %if.cond.56
+
+  if.merge.55:
+
+  if.cond.56:
+    %177 = load i32, i32* %i
+    %178 = icmpgt i32 %177, 57
+    condbr %178, label %if.then.56, label %if.merge.56
+
+  if.then.56:
+    %179 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 57
+    store i32 57, i32* %179
+    br label %if.cond.57
+
+  if.merge.56:
+
+  if.cond.57:
+    %180 = load i32, i32* %i
+    %181 = icmpgt i32 %180, 58
+    condbr %181, label %if.then.57, label %if.merge.57
+
+  if.then.57:
+    %182 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 58
+    store i32 58, i32* %182
+    br label %if.cond.58
+
+  if.merge.57:
+
+  if.cond.58:
+    %183 = load i32, i32* %i
+    %184 = icmpgt i32 %183, 59
+    condbr %184, label %if.then.58, label %if.merge.58
+
+  if.then.58:
+    %185 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 59
+    store i32 59, i32* %185
+    br label %if.cond.59
+
+  if.merge.58:
+
+  if.cond.59:
+    %186 = load i32, i32* %i
+    %187 = icmpgt i32 %186, 60
+    condbr %187, label %if.then.59, label %if.merge.59
+
+  if.then.59:
+    %188 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 60
+    store i32 60, i32* %188
+    br label %if.cond.60
+
+  if.merge.59:
+
+  if.cond.60:
+    %189 = load i32, i32* %i
+    %190 = icmpgt i32 %189, 61
+    condbr %190, label %if.then.60, label %if.merge.60
+
+  if.then.60:
+    %191 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 61
+    store i32 61, i32* %191
+    br label %if.cond.61
+
+  if.merge.60:
+
+  if.cond.61:
+    %192 = load i32, i32* %i
+    %193 = icmpgt i32 %192, 62
+    condbr %193, label %if.then.61, label %if.merge.61
+
+  if.then.61:
+    %194 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 62
+    store i32 62, i32* %194
+    br label %if.cond.62
+
+  if.merge.61:
+
+  if.cond.62:
+    %195 = load i32, i32* %i
+    %196 = icmpgt i32 %195, 63
+    condbr %196, label %if.then.62, label %if.merge.62
+
+  if.then.62:
+    %197 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 63
+    store i32 63, i32* %197
+    br label %if.cond.63
+
+  if.merge.62:
+
+  if.cond.63:
+    %198 = load i32, i32* %i
+    %199 = icmpgt i32 %198, 64
+    condbr %199, label %if.then.63, label %if.merge.63
+
+  if.then.63:
+    %200 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 64
+    store i32 64, i32* %200
+    br label %if.cond.64
+
+  if.merge.63:
+
+  if.cond.64:
+    %201 = load i32, i32* %i
+    %202 = icmpgt i32 %201, 65
+    condbr %202, label %if.then.64, label %if.merge.64
+
+  if.then.64:
+    %203 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 65
+    store i32 65, i32* %203
+    br label %if.cond.65
+
+  if.merge.64:
+
+  if.cond.65:
+    %204 = load i32, i32* %i
+    %205 = icmpgt i32 %204, 66
+    condbr %205, label %if.then.65, label %if.merge.65
+
+  if.then.65:
+    %206 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 66
+    store i32 66, i32* %206
+    br label %if.cond.66
+
+  if.merge.65:
+
+  if.cond.66:
+    %207 = load i32, i32* %i
+    %208 = icmpgt i32 %207, 67
+    condbr %208, label %if.then.66, label %if.merge.66
+
+  if.then.66:
+    %209 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 67
+    store i32 67, i32* %209
+    br label %if.cond.67
+
+  if.merge.66:
+
+  if.cond.67:
+    %210 = load i32, i32* %i
+    %211 = icmpgt i32 %210, 68
+    condbr %211, label %if.then.67, label %if.merge.67
+
+  if.then.67:
+    %212 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 68
+    store i32 68, i32* %212
+    br label %if.cond.68
+
+  if.merge.67:
+
+  if.cond.68:
+    %213 = load i32, i32* %i
+    %214 = icmpgt i32 %213, 69
+    condbr %214, label %if.then.68, label %if.merge.68
+
+  if.then.68:
+    %215 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 69
+    store i32 69, i32* %215
+    br label %if.cond.69
+
+  if.merge.68:
+
+  if.cond.69:
+    %216 = load i32, i32* %i
+    %217 = icmpgt i32 %216, 70
+    condbr %217, label %if.then.69, label %if.merge.69
+
+  if.then.69:
+    %218 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 70
+    store i32 70, i32* %218
+    br label %if.cond.70
+
+  if.merge.69:
+
+  if.cond.70:
+    %219 = load i32, i32* %i
+    %220 = icmpgt i32 %219, 71
+    condbr %220, label %if.then.70, label %if.merge.70
+
+  if.then.70:
+    %221 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 71
+    store i32 71, i32* %221
+    br label %if.cond.71
+
+  if.merge.70:
+
+  if.cond.71:
+    %222 = load i32, i32* %i
+    %223 = icmpgt i32 %222, 72
+    condbr %223, label %if.then.71, label %if.merge.71
+
+  if.then.71:
+    %224 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 72
+    store i32 72, i32* %224
+    br label %if.cond.72
+
+  if.merge.71:
+
+  if.cond.72:
+    %225 = load i32, i32* %i
+    %226 = icmpgt i32 %225, 73
+    condbr %226, label %if.then.72, label %if.merge.72
+
+  if.then.72:
+    %227 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 73
+    store i32 73, i32* %227
+    br label %if.cond.73
+
+  if.merge.72:
+
+  if.cond.73:
+    %228 = load i32, i32* %i
+    %229 = icmpgt i32 %228, 74
+    condbr %229, label %if.then.73, label %if.merge.73
+
+  if.then.73:
+    %230 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 74
+    store i32 74, i32* %230
+    br label %if.cond.74
+
+  if.merge.73:
+
+  if.cond.74:
+    %231 = load i32, i32* %i
+    %232 = icmpgt i32 %231, 75
+    condbr %232, label %if.then.74, label %if.merge.74
+
+  if.then.74:
+    %233 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 75
+    store i32 75, i32* %233
+    br label %if.cond.75
+
+  if.merge.74:
+
+  if.cond.75:
+    %234 = load i32, i32* %i
+    %235 = icmpgt i32 %234, 76
+    condbr %235, label %if.then.75, label %if.merge.75
+
+  if.then.75:
+    %236 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 76
+    store i32 76, i32* %236
+    br label %if.cond.76
+
+  if.merge.75:
+
+  if.cond.76:
+    %237 = load i32, i32* %i
+    %238 = icmpgt i32 %237, 77
+    condbr %238, label %if.then.76, label %if.merge.76
+
+  if.then.76:
+    %239 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 77
+    store i32 77, i32* %239
+    br label %if.cond.77
+
+  if.merge.76:
+
+  if.cond.77:
+    %240 = load i32, i32* %i
+    %241 = icmpgt i32 %240, 78
+    condbr %241, label %if.then.77, label %if.merge.77
+
+  if.then.77:
+    %242 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 78
+    store i32 78, i32* %242
+    br label %if.cond.78
+
+  if.merge.77:
+
+  if.cond.78:
+    %243 = load i32, i32* %i
+    %244 = icmpgt i32 %243, 79
+    condbr %244, label %if.then.78, label %if.merge.78
+
+  if.then.78:
+    %245 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 79
+    store i32 79, i32* %245
+    br label %if.cond.79
+
+  if.merge.78:
+
+  if.cond.79:
+    %246 = load i32, i32* %i
+    %247 = icmpgt i32 %246, 80
+    condbr %247, label %if.then.79, label %if.merge.79
+
+  if.then.79:
+    %248 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 80
+    store i32 80, i32* %248
+    br label %if.cond.80
+
+  if.merge.79:
+
+  if.cond.80:
+    %249 = load i32, i32* %i
+    %250 = icmpgt i32 %249, 81
+    condbr %250, label %if.then.80, label %if.merge.80
+
+  if.then.80:
+    %251 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 81
+    store i32 81, i32* %251
+    br label %if.cond.81
+
+  if.merge.80:
+
+  if.cond.81:
+    %252 = load i32, i32* %i
+    %253 = icmpgt i32 %252, 82
+    condbr %253, label %if.then.81, label %if.merge.81
+
+  if.then.81:
+    %254 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 82
+    store i32 82, i32* %254
+    br label %if.cond.82
+
+  if.merge.81:
+
+  if.cond.82:
+    %255 = load i32, i32* %i
+    %256 = icmpgt i32 %255, 83
+    condbr %256, label %if.then.82, label %if.merge.82
+
+  if.then.82:
+    %257 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 83
+    store i32 83, i32* %257
+    br label %if.cond.83
+
+  if.merge.82:
+
+  if.cond.83:
+    %258 = load i32, i32* %i
+    %259 = icmpgt i32 %258, 84
+    condbr %259, label %if.then.83, label %if.merge.83
+
+  if.then.83:
+    %260 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 84
+    store i32 84, i32* %260
+    br label %if.cond.84
+
+  if.merge.83:
+
+  if.cond.84:
+    %261 = load i32, i32* %i
+    %262 = icmpgt i32 %261, 85
+    condbr %262, label %if.then.84, label %if.merge.84
+
+  if.then.84:
+    %263 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 85
+    store i32 85, i32* %263
+    br label %if.cond.85
+
+  if.merge.84:
+
+  if.cond.85:
+    %264 = load i32, i32* %i
+    %265 = icmpgt i32 %264, 86
+    condbr %265, label %if.then.85, label %if.merge.85
+
+  if.then.85:
+    %266 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 86
+    store i32 86, i32* %266
+    br label %if.cond.86
+
+  if.merge.85:
+
+  if.cond.86:
+    %267 = load i32, i32* %i
+    %268 = icmpgt i32 %267, 87
+    condbr %268, label %if.then.86, label %if.merge.86
+
+  if.then.86:
+    %269 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 87
+    store i32 87, i32* %269
+    br label %if.cond.87
+
+  if.merge.86:
+
+  if.cond.87:
+    %270 = load i32, i32* %i
+    %271 = icmpgt i32 %270, 88
+    condbr %271, label %if.then.87, label %if.merge.87
+
+  if.then.87:
+    %272 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 88
+    store i32 88, i32* %272
+    br label %if.cond.88
+
+  if.merge.87:
+
+  if.cond.88:
+    %273 = load i32, i32* %i
+    %274 = icmpgt i32 %273, 89
+    condbr %274, label %if.then.88, label %if.merge.88
+
+  if.then.88:
+    %275 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 89
+    store i32 89, i32* %275
+    br label %if.cond.89
+
+  if.merge.88:
+
+  if.cond.89:
+    %276 = load i32, i32* %i
+    %277 = icmpgt i32 %276, 90
+    condbr %277, label %if.then.89, label %if.merge.89
+
+  if.then.89:
+    %278 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 90
+    store i32 90, i32* %278
+    br label %if.cond.90
+
+  if.merge.89:
+
+  if.cond.90:
+    %279 = load i32, i32* %i
+    %280 = icmpgt i32 %279, 91
+    condbr %280, label %if.then.90, label %if.merge.90
+
+  if.then.90:
+    %281 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 91
+    store i32 91, i32* %281
+    br label %if.cond.91
+
+  if.merge.90:
+
+  if.cond.91:
+    %282 = load i32, i32* %i
+    %283 = icmpgt i32 %282, 92
+    condbr %283, label %if.then.91, label %if.merge.91
+
+  if.then.91:
+    %284 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 92
+    store i32 92, i32* %284
+    br label %if.cond.92
+
+  if.merge.91:
+
+  if.cond.92:
+    %285 = load i32, i32* %i
+    %286 = icmpgt i32 %285, 93
+    condbr %286, label %if.then.92, label %if.merge.92
+
+  if.then.92:
+    %287 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 93
+    store i32 93, i32* %287
+    br label %if.cond.93
+
+  if.merge.92:
+
+  if.cond.93:
+    %288 = load i32, i32* %i
+    %289 = icmpgt i32 %288, 94
+    condbr %289, label %if.then.93, label %if.merge.93
+
+  if.then.93:
+    %290 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 94
+    store i32 94, i32* %290
+    br label %if.cond.94
+
+  if.merge.93:
+
+  if.cond.94:
+    %291 = load i32, i32* %i
+    %292 = icmpgt i32 %291, 95
+    condbr %292, label %if.then.94, label %if.merge.94
+
+  if.then.94:
+    %293 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 95
+    store i32 95, i32* %293
+    br label %if.cond.95
+
+  if.merge.94:
+
+  if.cond.95:
+    %294 = load i32, i32* %i
+    %295 = icmpgt i32 %294, 96
+    condbr %295, label %if.then.95, label %if.merge.95
+
+  if.then.95:
+    %296 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 96
+    store i32 96, i32* %296
+    br label %if.cond.96
+
+  if.merge.95:
+
+  if.cond.96:
+    %297 = load i32, i32* %i
+    %298 = icmpgt i32 %297, 97
+    condbr %298, label %if.then.96, label %if.merge.96
+
+  if.then.96:
+    %299 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 97
+    store i32 97, i32* %299
+    br label %if.cond.97
+
+  if.merge.96:
+
+  if.cond.97:
+    %300 = load i32, i32* %i
+    %301 = icmpgt i32 %300, 98
+    condbr %301, label %if.then.97, label %if.merge.97
+
+  if.then.97:
+    %302 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 98
+    store i32 98, i32* %302
+    br label %if.cond.98
+
+  if.merge.97:
+
+  if.cond.98:
+    %303 = load i32, i32* %i
+    %304 = icmpgt i32 %303, 99
+    condbr %304, label %if.then.98, label %if.merge.98
+
+  if.then.98:
+    %305 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 99
+    store i32 99, i32* %305
+    br label %if.merge.98
+
+  if.merge.98:
+
+  while.cond.2:
+    %308 = load i32, i32* %m
+    %309 = icmplt i32 %308, 100
+    condbr %309, label %while.body.2, label %while.exit.2
+
+  while.body.2:
+    %310 = load i32, i32* %sum
+    %311 = load i32, i32* %m
+    %312 = getelementptr inbounds [100 x i32], [100 x i32]* %s, i32 0, i32 %311
+    %313 = load i32, i32* %312
+    %314 = add i32 %310, %313
+    store i32 %314, i32* %sum
+    %315 = load i32, i32* %m
+    %316 = add i32 %315, 1
+    store i32 %316, i32* %m
+    br label %while.cond.2
+
+  while.exit.2:
+    %317 = load i32, i32* %sum
+    %318 = rem i32 %317, 65535
+    store i32 %318, i32* %sum
+
+}
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    @starttime() : void
+    %0 = call @getint() : i32
+    %loopcount = alloca i32
+    store i32 %0, i32* %loopcount
+    %1 = load i32, i32* %loopcount
+    %2 = call @func(%1) : i32
+    @putint(%2) : void
+    @putch(10) : void
+    @stoptime() : void
+    ret i32 0
+
+}
+

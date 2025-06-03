@@ -1,0 +1,226 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+@N = global i32 zeroinitializer
+
+@M = global i32 zeroinitializer
+
+@L = global i32 zeroinitializer
+
+define i32 @sub(float*, float*, float*, float*, float*, float*, float*, float*, float*) {
+  entry(%a0: float*, %a1: float*, %a2: float*, %b0: float*, %b1: float*, %b2: float*, %c0: float*, %c1: float*, %c2: float*):
+    br label %next
+
+  next:
+    %i = alloca i32
+    store i32 0, i32* %i
+    br label %while.cond.0
+
+  while.cond.0:
+    %0 = load i32, i32* %i
+    %1 = icmplt i32 %0, 3
+    condbr %1, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    %2 = load i32, i32* %i
+    %3 = getelementptr inbounds float, float* %c0, i32 0, i32 %2
+    %4 = load i32, i32* %i
+    %5 = getelementptr inbounds float, float* %a0, i32 0, i32 %4
+    %6 = load i32, i32* %i
+    %7 = getelementptr inbounds float, float* %b0, i32 0, i32 %6
+    %8 = load float, float* %5
+    %9 = load float, float* %7
+    %10 = fsub float %8, %9
+    store float %10, float* %3
+    %11 = load i32, i32* %i
+    %12 = getelementptr inbounds float, float* %c1, i32 0, i32 %11
+    %13 = load i32, i32* %i
+    %14 = getelementptr inbounds float, float* %a1, i32 0, i32 %13
+    %15 = load i32, i32* %i
+    %16 = getelementptr inbounds float, float* %b1, i32 0, i32 %15
+    %17 = load float, float* %14
+    %18 = load float, float* %16
+    %19 = fsub float %17, %18
+    store float %19, float* %12
+    %20 = load i32, i32* %i
+    %21 = getelementptr inbounds float, float* %c2, i32 0, i32 %20
+    %22 = load i32, i32* %i
+    %23 = getelementptr inbounds float, float* %a2, i32 0, i32 %22
+    %24 = load i32, i32* %i
+    %25 = getelementptr inbounds float, float* %b2, i32 0, i32 %24
+    %26 = load float, float* %23
+    %27 = load float, float* %25
+    %28 = fsub float %26, %27
+    store float %28, float* %21
+    %29 = load i32, i32* %i
+    %30 = add i32 %29, 1
+    store i32 %30, i32* %i
+    br label %while.cond.0
+
+  while.exit.0:
+    ret i32 0
+
+}
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    store i32 3, i32* @N
+    store i32 3, i32* @M
+    store i32 3, i32* @L
+    %a0 = alloca [3 x float]
+    %a1 = alloca [3 x float]
+    %a2 = alloca [3 x float]
+    %b0 = alloca [3 x float]
+    %b1 = alloca [3 x float]
+    %b2 = alloca [3 x float]
+    %c0 = alloca [6 x float]
+    %c1 = alloca [3 x float]
+    %c2 = alloca [3 x float]
+    %i = alloca i32
+    store i32 0, i32* %i
+    br label %while.cond.1
+
+  while.cond.1:
+    %0 = load i32, i32* %i
+    %1 = icmplt i32 %0, 3
+    condbr %1, label %while.body.1, label %while.exit.1
+
+  while.body.1:
+    %2 = load i32, i32* %i
+    %3 = getelementptr inbounds [3 x float], [3 x float]* %a0, i32 0, i32 %2
+    %4 = load i32, i32* %i
+    %5 = itoffloat %4
+    store float %5, float* %3
+    %6 = load i32, i32* %i
+    %7 = getelementptr inbounds [3 x float], [3 x float]* %a1, i32 0, i32 %6
+    %8 = load i32, i32* %i
+    %9 = itoffloat %8
+    store float %9, float* %7
+    %10 = load i32, i32* %i
+    %11 = getelementptr inbounds [3 x float], [3 x float]* %a2, i32 0, i32 %10
+    %12 = load i32, i32* %i
+    %13 = itoffloat %12
+    store float %13, float* %11
+    %14 = load i32, i32* %i
+    %15 = getelementptr inbounds [3 x float], [3 x float]* %b0, i32 0, i32 %14
+    %16 = load i32, i32* %i
+    %17 = itoffloat %16
+    store float %17, float* %15
+    %18 = load i32, i32* %i
+    %19 = getelementptr inbounds [3 x float], [3 x float]* %b1, i32 0, i32 %18
+    %20 = load i32, i32* %i
+    %21 = itoffloat %20
+    store float %21, float* %19
+    %22 = load i32, i32* %i
+    %23 = getelementptr inbounds [3 x float], [3 x float]* %b2, i32 0, i32 %22
+    %24 = load i32, i32* %i
+    %25 = itoffloat %24
+    store float %25, float* %23
+    %26 = load i32, i32* %i
+    %27 = add i32 %26, 1
+    store i32 %27, i32* %i
+    br label %while.cond.1
+
+  while.exit.1:
+    %28 = getelementptr inbounds [3 x float], [3 x float]* %a0, i32 0
+    %29 = getelementptr inbounds [3 x float], [3 x float]* %a1, i32 0
+    %30 = getelementptr inbounds [3 x float], [3 x float]* %a2, i32 0
+    %31 = getelementptr inbounds [3 x float], [3 x float]* %b0, i32 0
+    %32 = getelementptr inbounds [3 x float], [3 x float]* %b1, i32 0
+    %33 = getelementptr inbounds [3 x float], [3 x float]* %b2, i32 0
+    %34 = getelementptr inbounds [6 x float], [6 x float]* %c0, i32 0
+    %35 = getelementptr inbounds [3 x float], [3 x float]* %c1, i32 0
+    %36 = getelementptr inbounds [3 x float], [3 x float]* %c2, i32 0
+    %37 = call @sub(%28, %29, %30, %31, %32, %33, %34, %35, %36) : i32
+    store i32 %37, i32* %i
+    %x = alloca i32
+    br label %while.cond.2
+
+  while.cond.2:
+    %38 = load i32, i32* %i
+    %39 = icmplt i32 %38, 3
+    condbr %39, label %while.body.2, label %while.exit.2
+
+  while.body.2:
+    %40 = load i32, i32* %i
+    %41 = getelementptr inbounds [6 x float], [6 x float]* %c0, i32 0, i32 %40
+    %42 = load float, float* %41
+    %43 = ftoii32 %42
+    store i32 %43, i32* %x
+    %44 = load i32, i32* %x
+    @putint(%44) : void
+    %45 = load i32, i32* %i
+    %46 = add i32 %45, 1
+    store i32 %46, i32* %i
+    br label %while.cond.2
+
+  while.exit.2:
+    store i32 10, i32* %x
+    store i32 0, i32* %i
+    %47 = load i32, i32* %x
+    @putch(%47) : void
+    br label %while.cond.3
+
+  while.cond.3:
+    %48 = load i32, i32* %i
+    %49 = icmplt i32 %48, 3
+    condbr %49, label %while.body.3, label %while.exit.3
+
+  while.body.3:
+    %50 = load i32, i32* %i
+    %51 = getelementptr inbounds [3 x float], [3 x float]* %c1, i32 0, i32 %50
+    %52 = load float, float* %51
+    %53 = ftoii32 %52
+    store i32 %53, i32* %x
+    %54 = load i32, i32* %x
+    @putint(%54) : void
+    %55 = load i32, i32* %i
+    %56 = add i32 %55, 1
+    store i32 %56, i32* %i
+    br label %while.cond.3
+
+  while.exit.3:
+    store i32 10, i32* %x
+    store i32 0, i32* %i
+    %57 = load i32, i32* %x
+    @putch(%57) : void
+    br label %while.cond.4
+
+  while.cond.4:
+    %58 = load i32, i32* %i
+    %59 = icmplt i32 %58, 3
+    condbr %59, label %while.body.4, label %while.exit.4
+
+  while.body.4:
+    %60 = load i32, i32* %i
+    %61 = getelementptr inbounds [3 x float], [3 x float]* %c2, i32 0, i32 %60
+    %62 = load float, float* %61
+    %63 = ftoii32 %62
+    store i32 %63, i32* %x
+    %64 = load i32, i32* %x
+    @putint(%64) : void
+    %65 = load i32, i32* %i
+    %66 = add i32 %65, 1
+    store i32 %66, i32* %i
+    br label %while.cond.4
+
+  while.exit.4:
+    store i32 10, i32* %x
+    %67 = load i32, i32* %x
+    @putch(%67) : void
+    ret i32 0
+
+}
+

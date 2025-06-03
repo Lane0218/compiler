@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:39.390 ===
+[14:41:39.390] [INFO] SysY Compiler started
+[14:41:39.390] [INFO] Input file: ./testdata/performance/if-combine1.sy
+[14:41:39.390] [INFO] Stop after: ir
+[14:41:39.390] [INFO] IR optimization: enabled
+[14:41:39.390] [DEBUG] Input file opened successfully
+[14:41:39.390] [INFO] Starting lexical and syntax analysis...
+[14:41:39.397] [INFO] AST generation completed
+[14:41:39.397] [INFO] Starting IR generation...
+[14:41:39.400] [INFO] IR generation completed
+[14:41:39.400] [INFO] Stopping after IR generation
+[14:41:39.400] [INFO] Output written to: ./my_mid/my_ir/performance/if-combine1.ir
+=== Debug Session Ended at 14:41:39.400 ===
+
+
+=== Debug Session Started at 19:25:09.135 ===
+[19:25:09.135] [INFO] SysY Compiler started
+[19:25:09.136] [INFO] Input file: ./testdata/performance/if-combine1.sy
+[19:25:09.136] [INFO] Stop after: ir
+[19:25:09.136] [INFO] IR optimization: enabled
+[19:25:09.136] [DEBUG] Input file opened successfully
+[19:25:09.136] [INFO] Starting lexical and syntax analysis...
+[19:25:09.142] [INFO] AST generation completed
+[19:25:09.142] [INFO] Starting IR generation...
+[19:25:09.145] [INFO] IR generation completed
+[19:25:09.145] [INFO] Stopping after IR generation
+[19:25:09.145] [INFO] Output written to: ./my_mid/my_ir/performance/if-combine1.ir
+=== Debug Session Ended at 19:25:09.145 ===
+
+
+=== Debug Session Started at 19:27:52.260 ===
+[19:27:52.260] [INFO] SysY Compiler started
+[19:27:52.260] [INFO] Input file: ./testdata/performance/if-combine1.sy
+[19:27:52.260] [INFO] Stop after: ir
+[19:27:52.260] [INFO] IR optimization: enabled
+[19:27:52.260] [DEBUG] Input file opened successfully
+[19:27:52.260] [INFO] Starting lexical and syntax analysis...
+[19:27:52.266] [INFO] AST generation completed
+[19:27:52.266] [INFO] Starting IR generation...
+[19:27:52.269] [INFO] IR generation completed
+[19:27:52.269] [INFO] Stopping after IR generation
+[19:27:52.269] [INFO] Output written to: ./my_mid/my_ir/performance/if-combine1.ir
+=== Debug Session Ended at 19:27:52.269 ===
+
+
+=== Debug Session Started at 19:43:08.472 ===
+[19:43:08.473] [INFO] SysY Compiler started
+[19:43:08.473] [INFO] Input file: ./testdata/performance/if-combine1.sy
+[19:43:08.473] [INFO] Stop after: ir
+[19:43:08.473] [INFO] IR optimization: enabled
+[19:43:08.473] [DEBUG] Input file opened successfully
+[19:43:08.473] [INFO] Starting lexical and syntax analysis...
+[19:43:08.479] [INFO] AST generation completed
+[19:43:08.479] [INFO] Starting IR generation...
+[19:43:08.482] [INFO] IR generation completed
+[19:43:08.482] [INFO] Stopping after IR generation
+[19:43:08.483] [INFO] Output written to: ./my_mid/my_ir/performance/if-combine1.ir
+=== Debug Session Ended at 19:43:08.483 ===
+
+
+=== Debug Session Started at 21:03:19.209 ===
+[21:03:19.209] [INFO] SysY Compiler started
+[21:03:19.210] [INFO] Input file: ./testdata/performance/if-combine1.sy
+[21:03:19.210] [INFO] Stop after: ir
+[21:03:19.210] [INFO] IR optimization: enabled
+[21:03:19.210] [DEBUG] Input file opened successfully
+[21:03:19.210] [INFO] Starting lexical and syntax analysis...
+[21:03:19.216] [INFO] AST generation completed
+[21:03:19.216] [INFO] Starting IR generation...
+[21:03:19.219] [INFO] IR generation completed
+[21:03:19.219] [INFO] Stopping after IR generation
+[21:03:19.219] [INFO] Output written to: ./my_mid/my_ir/performance/if-combine1.ir
+=== Debug Session Ended at 21:03:19.219 ===
+

@@ -1,0 +1,3 @@
+llc: error: llc: my_mid/whole_ir/performance/sl1.ir:551:15: error: expected type
+    %0 = call @getint() : i32
+              ^

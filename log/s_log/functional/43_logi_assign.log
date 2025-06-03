@@ -1,0 +1,3 @@
+llc: error: llc: my_mid/whole_ir/functional/43_logi_assign.ir:546:15: error: expected type
+    %0 = call @getint() : i32
+              ^

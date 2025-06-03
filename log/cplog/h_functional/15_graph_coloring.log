@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:10.901 ===
+[14:41:10.901] [INFO] SysY Compiler started
+[14:41:10.901] [INFO] Input file: ./testdata/h_functional/15_graph_coloring.sy
+[14:41:10.901] [INFO] Stop after: ir
+[14:41:10.901] [INFO] IR optimization: enabled
+[14:41:10.901] [DEBUG] Input file opened successfully
+[14:41:10.901] [INFO] Starting lexical and syntax analysis...
+[14:41:10.903] [INFO] AST generation completed
+[14:41:10.903] [INFO] Starting IR generation...
+[14:41:10.904] [INFO] IR generation completed
+[14:41:10.904] [INFO] Stopping after IR generation
+[14:41:10.904] [INFO] Output written to: ./my_mid/my_ir/h_functional/15_graph_coloring.ir
+=== Debug Session Ended at 14:41:10.904 ===
+
+
+=== Debug Session Started at 19:24:41.321 ===
+[19:24:41.321] [INFO] SysY Compiler started
+[19:24:41.321] [INFO] Input file: ./testdata/h_functional/15_graph_coloring.sy
+[19:24:41.321] [INFO] Stop after: ir
+[19:24:41.321] [INFO] IR optimization: enabled
+[19:24:41.321] [DEBUG] Input file opened successfully
+[19:24:41.321] [INFO] Starting lexical and syntax analysis...
+[19:24:41.322] [INFO] AST generation completed
+[19:24:41.322] [INFO] Starting IR generation...
+[19:24:41.323] [INFO] IR generation completed
+[19:24:41.323] [INFO] Stopping after IR generation
+[19:24:41.323] [INFO] Output written to: ./my_mid/my_ir/h_functional/15_graph_coloring.ir
+=== Debug Session Ended at 19:24:41.323 ===
+
+
+=== Debug Session Started at 19:27:24.335 ===
+[19:27:24.336] [INFO] SysY Compiler started
+[19:27:24.336] [INFO] Input file: ./testdata/h_functional/15_graph_coloring.sy
+[19:27:24.336] [INFO] Stop after: ir
+[19:27:24.336] [INFO] IR optimization: enabled
+[19:27:24.336] [DEBUG] Input file opened successfully
+[19:27:24.336] [INFO] Starting lexical and syntax analysis...
+[19:27:24.337] [INFO] AST generation completed
+[19:27:24.337] [INFO] Starting IR generation...
+[19:27:24.337] [INFO] IR generation completed
+[19:27:24.337] [INFO] Stopping after IR generation
+[19:27:24.337] [INFO] Output written to: ./my_mid/my_ir/h_functional/15_graph_coloring.ir
+=== Debug Session Ended at 19:27:24.337 ===
+
+
+=== Debug Session Started at 19:42:40.936 ===
+[19:42:40.936] [INFO] SysY Compiler started
+[19:42:40.936] [INFO] Input file: ./testdata/h_functional/15_graph_coloring.sy
+[19:42:40.936] [INFO] Stop after: ir
+[19:42:40.936] [INFO] IR optimization: enabled
+[19:42:40.936] [DEBUG] Input file opened successfully
+[19:42:40.936] [INFO] Starting lexical and syntax analysis...
+[19:42:40.937] [INFO] AST generation completed
+[19:42:40.937] [INFO] Starting IR generation...
+[19:42:40.938] [INFO] IR generation completed
+[19:42:40.938] [INFO] Stopping after IR generation
+[19:42:40.938] [INFO] Output written to: ./my_mid/my_ir/h_functional/15_graph_coloring.ir
+=== Debug Session Ended at 19:42:40.938 ===
+
+
+=== Debug Session Started at 21:02:51.068 ===
+[21:02:51.068] [INFO] SysY Compiler started
+[21:02:51.069] [INFO] Input file: ./testdata/h_functional/15_graph_coloring.sy
+[21:02:51.069] [INFO] Stop after: ir
+[21:02:51.069] [INFO] IR optimization: enabled
+[21:02:51.069] [DEBUG] Input file opened successfully
+[21:02:51.069] [INFO] Starting lexical and syntax analysis...
+[21:02:51.070] [INFO] AST generation completed
+[21:02:51.070] [INFO] Starting IR generation...
+[21:02:51.070] [INFO] IR generation completed
+[21:02:51.070] [INFO] Stopping after IR generation
+[21:02:51.071] [INFO] Output written to: ./my_mid/my_ir/h_functional/15_graph_coloring.ir
+=== Debug Session Ended at 21:02:51.071 ===
+

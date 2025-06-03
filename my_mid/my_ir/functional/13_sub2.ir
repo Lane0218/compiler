@@ -1,0 +1,28 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+@a = constant i32 10
+
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %b = alloca i32
+    store i32 2, i32* %b
+    %0 = load i32, i32* %b
+    %1 = sub i32 %0, 10
+    ret i32 %1
+
+}
+

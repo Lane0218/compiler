@@ -1,0 +1,3 @@
+llc: error: llc: my_mid/whole_ir/performance/recursive_call_1.ir:538:3: error: expected instruction opcode
+  entry(%num: float):
+  ^

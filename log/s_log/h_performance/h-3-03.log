@@ -1,0 +1,3 @@
+llc: error: llc: my_mid/whole_ir/h_performance/h-3-03.ir:550:3: error: expected instruction opcode
+  entry(%m: i32, %n: i32, %data: i32*, %corr: i32*, %mean: i32*, %stddev: i32*):
+  ^

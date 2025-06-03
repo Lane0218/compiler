@@ -1,0 +1,98 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+define i32 @deepWhileBr(i32, i32) {
+  entry(%a: i32, %b: i32):
+    %a.addr = alloca i32
+    store i32 %a, i32* %a.addr
+    %b.addr = alloca i32
+    store i32 %b, i32* %b.addr
+    br label %next
+
+  next:
+    %c = alloca i32
+    %0 = load i32, i32* %a.addr
+    %1 = load i32, i32* %b.addr
+    %2 = add i32 %0, %1
+    store i32 %2, i32* %c
+    br label %while.cond.0
+
+  while.cond.0:
+    %3 = load i32, i32* %c
+    %4 = icmplt i32 %3, 75
+    condbr %4, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    %d = alloca i32
+    store i32 42, i32* %d
+    br label %if.cond.0
+
+  while.exit.0:
+    %17 = load i32, i32* %c
+    ret i32 %17
+
+  if.cond.0:
+    %5 = load i32, i32* %c
+    %6 = icmplt i32 %5, 100
+    condbr %6, label %if.then.0, label %if.merge.0
+
+  if.then.0:
+    %7 = load i32, i32* %c
+    %8 = load i32, i32* %d
+    %9 = add i32 %7, %8
+    store i32 %9, i32* %c
+    br label %if.cond.1
+
+  if.merge.0:
+
+  if.cond.1:
+    %10 = load i32, i32* %c
+    %11 = icmpgt i32 %10, 99
+    condbr %11, label %if.then.1, label %if.merge.1
+
+  if.then.1:
+    %e = alloca i32
+    %12 = load i32, i32* %d
+    %13 = mul i32 %12, 2
+    store i32 %13, i32* %e
+    br label %if.cond.2
+
+  if.merge.1:
+
+  if.cond.2:
+    %14 = icmpeq i32 1, 1
+    condbr %14, label %if.then.2, label %if.merge.2
+
+  if.then.2:
+    %15 = load i32, i32* %e
+    %16 = mul i32 %15, 2
+    store i32 %16, i32* %c
+    br label %if.merge.2
+
+  if.merge.2:
+
+}
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %p = alloca i32
+    store i32 2, i32* %p
+    %0 = load i32, i32* %p
+    %1 = load i32, i32* %p
+    %2 = call @deepWhileBr(%0, %1) : i32
+    ret i32 %2
+
+}
+
