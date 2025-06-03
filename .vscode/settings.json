@@ -112,7 +112,8 @@
         "__availability": "cpp",
         "filesystem": "cpp"
     },
-    "C_Cpp.errorSquiggles": "disabled",
+    "C_Cpp.errorSquiggles": "enabled",
     "Codegeex.RepoIndex": true,
-    "cmake.sourceDirectory": "/home/lianyi/compiler-2025-spring/haha/sysy"
+    "C_Cpp.default.compilerPath": "/usr/bin/g++",
+    "C_Cpp.default.intelliSenseMode": "linux-gcc-x64"
 }
