@@ -108,27 +108,53 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
     auto rightAny = ctx->mulExp()->accept(this);
 
     bool isAdd = ctx->ADD() != nullptr;
+    std::string opStr = isAdd ? "+" : "-";  // 操作符字符串
 
     Value* lval = std::any_cast<Value*>(leftAny);
     Value* rval = std::any_cast<Value*>(rightAny);
 
-    
+    // 调试输出：显示操作符和操作数类型
+    std::cout << "Visiting AddExp: op = '" << opStr << "'\n";
+    std::cout << "  Left operand type: " << lval->getType() 
+              << ", isConstant: " << lval->isConstant() << "\n";
+    std::cout << "  Right operand type: " << rval->getType()
+              << ", isConstant: " << rval->isConstant() << "\n";
+
     if(lval->isConstant() && rval->isConstant()) {
         auto* lconst = dynamic_cast<ConstantValue*>(lval);
         auto* rconst = dynamic_cast<ConstantValue*>(rval);
 
         if (lconst && rconst) {
+            // 调试输出：进入常量折叠
+            std::cout << "  Performing constant folding...\n";
+
             if (lconst->getType()->isI32() && rconst->getType()->isI32()) {
                 int l = lconst->getInt();
                 int r = rconst->getInt();
-                ConstantValue* res = ConstantValue::get(isAdd ? l + r : l - r);
-                return  static_cast<Value*>(res);
-            } else if ((lconst->getType()->isI32() || lconst->getType()->isFloat()) &&
-                    (rconst->getType()->isI32() || rconst->getType()->isFloat())) {
-                float l = lconst->getType()->isI32() ? static_cast<float>(lconst->getInt()) : lconst->getFloat();
-                float r = rconst->getType()->isI32() ? static_cast<float>(rconst->getInt()) : rconst->getFloat();
-                ConstantValue* res = ConstantValue::get(isAdd ? l + r : l - r);
-                return  static_cast<Value*>(res);
+                int result = isAdd ? (l + r) : (l - r);
+                
+                // 调试输出：整型操作详情
+                std::cout << "  Integer operation: " << l << " " << opStr << " " << r 
+                          << " = " << result << "\n";
+                
+                ConstantValue* res = ConstantValue::get(result);
+                return static_cast<Value*>(res);
+            } 
+            else if ((lconst->getType()->isI32() || lconst->getType()->isFloat()) &&
+                    (rconst->getType()->isI32() || rconst->getType()->isFloat())) 
+            {
+                float l = lconst->getType()->isI32() ? 
+                          static_cast<float>(lconst->getInt()) : lconst->getFloat();
+                float r = rconst->getType()->isI32() ? 
+                          static_cast<float>(rconst->getInt()) : rconst->getFloat();
+                float result = isAdd ? (l + r) : (l - r);
+                
+                // 调试输出：浮点操作详情
+                std::cerr << "  Float operation: " << l << " " << opStr << " " << r 
+                          << " = " << result << "\n";
+                
+                ConstantValue* res = ConstantValue::get(result);
+                return static_cast<Value*>(res);
             }
         }
     }
@@ -299,7 +325,7 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
     }
     else{
         // 普通变量
-        if (var->isConstant()) {
+        /*if (var->isConstant()) {
              if (isLeftValue) {
                 throw SemanticError("Cannot assign to constant value " + varName);
             } 
@@ -322,6 +348,25 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
                 return var;
             }
             
+        }*/
+       // 统一处理常量：全局和局部都返回ConstantValue对象
+        if (var->isConstant()) {
+            if (isLeftValue) {
+                throw SemanticError("Cannot assign to constant value " + varName);
+            }
+            
+            // 全局常量：直接返回初始化值
+            if (auto globalVar = dynamic_cast<GlobalValue*>(var)) {
+                return static_cast<Value*>(globalVar->init());
+            }
+            // 局部常量：返回ConstantValue对象本身
+            else if (auto constantVal = dynamic_cast<ConstantValue*>(var)) {
+                return static_cast<Value*>(constantVal);
+            }
+            // 其他常量类型
+            else {
+                return var;
+            }
         }
 
         if (var->getType()->isPointer()) {

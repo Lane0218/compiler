@@ -57,172 +57,6 @@ Value *createZeroValue(Type *type)
     }
 }
 
-/**
- * @brief 处理变量初始化，生成相应的IR代码
- *
- * @param ctx SysYParser解析出的初始化值上下文
- * @param type 变量的类型
- * @param generator SysYIRGenerator实例，用于生成IR代码
- * @return std::any 返回初始化值的IR表示
- * @author ljc
- */
-
-std::any SysYIRGenerator::processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<Value*>& dims)
-{
-
-    auto getExprValue = [&]() -> Value *
-    {
-        try
-        {
-            auto result = ctx->exp()->accept(generator);
-
-            // 处理变量引用情况
-            if (result.type() == typeid(Value *))
-            {
-                Value *val = any_cast<Value *>(result);
-                // 如果是变量引用（指针类型），需要先加载值
-                if (val->getType()->isPointer() && !val->getType()->isFunction())
-                {
-                    val = builder.createLoadInst(val);
-                }
-                return val;
-            }
-            else if (result.type() == typeid(int))
-            {
-                return ConstantValue::get(any_cast<int>(result));
-            }
-            else if (result.type() == typeid(float))
-            {
-                return ConstantValue::get(any_cast<float>(result));
-            }
-            throw std::runtime_error("Unsupported type");
-        }
-        catch (...)
-        {
-            return type->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
-        }
-    };  
-
-
-    if (ctx->exp())
-    {
-        try
-        {
-            Value *value = getExprValue();
-
-            // 类型检查
-            if (!value->getType()->isInt() && !value->getType()->isFloat())
-            {
-                throw std::runtime_error("Initializer type mismatch");
-            }
-
-            // 类型转换处理
-            if (type != value->getType())
-            {
-                if (type->isInt() && value->getType()->isFloat())
-                {
-                    return builder.createFtoIInst(value);
-                }
-                else if (type->isFloat() && value->getType()->isInt())
-                {
-                    return builder.createItoFInst(value);
-                }
-                else
-                {
-                    throw std::runtime_error("Type mismatch in initialization");
-                }
-            }
-            return value;
-        }
-        catch (...)
-        {
-            return type->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
-        }
-    }
-    // 处理没有表达式的情况（如数组初始化）
-    return type->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
-}
-
-
-
-/**
- * Process constant initialization expressions in SysY language
- * 
- * @param ctx The constant initialization value context from parser
- * @param type Expected type for the initialization
- * @param generator Reference to the IR generator instance
- * @return std::any containing either a constant Value* or nullptr
- * @author zyj
- * 
- * This function handles two cases:
- * 1. Scalar constant initialization - evaluates constant expressions
- * 2. Array initialization (currently commented out)
- * 
- * Performs compile-time constant evaluation and type checking.
- * Supports implicit conversions between int and float literals.
- * Throws runtime_error if initialization is invalid or non-constant.
- */
-std::any SysYIRGenerator::processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<size_t>& dims)
-{
-    auto getConstExpr = [&]() -> Value *
-    {
-        // 常量表达式必须能静态求值
-        auto result = ctx->constExp()->accept(generator);
-        // auto result = ctx->exp()->accept(generator);
-
-        // 处理字面量直接返回常量
-        if (result.type() == typeid(int))
-        {
-            return ConstantValue::get(any_cast<int>(result));
-        }
-        else if (result.type() == typeid(float))
-        {
-            return ConstantValue::get(any_cast<float>(result));
-        }
-
-        // 处理常量表达式计算结果
-        if (Value *v = any_cast<Value *>(result))
-        {
-            // 验证是否为编译期常量
-            if (!v->isConstant())
-            {
-                throw std::runtime_error("Non-constant in const initialization");
-            }
-            return v;
-        }
-
-        throw std::runtime_error("Invalid const initializer");
-    };
-
-    // 标量初始化
-    if (ctx->constExp())
-    {
-        Value *value = getConstExpr();
-
-        // 类型严格匹配检查
-        if (type != value->getType())
-        {
-            // 允许整型和浮点字面量隐式转换
-            if (ConstantValue *cv = dynamic_cast<ConstantValue *>(value))
-            {
-                if (type->isInt() && cv->isFloat())
-                {
-                    return ConstantValue::get(static_cast<int>(cv->getFloat()));
-                }
-                else if (type->isFloat() && cv->isInt())
-                {
-                    return ConstantValue::get(static_cast<float>(cv->getInt()));
-                }
-            }
-            throw std::runtime_error("Const init type mismatch");
-        }
-        return value;
-    }
-    // 数组初始化
-    
-    
-    return nullptr;
-}
 
 Type *safeResolveType(SysYParser::BTypeContext *btype)
 {
@@ -441,6 +275,7 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
             }
             else{ //没有显式初始化
                 GlobalValue* gv = module->createGlobalValue(name, pointerType, dims, initValue,isConst);
+                
                 mTables.insert(name, gv,arrType);
                 return gv;
             }
@@ -497,7 +332,7 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                             gepIndices.push_back(idx);
                         }*/
                         GetElementPtrInst * addr = builder.createGetElementPtrInst(pointerType, alloca, indices, dimensions, {0}, regName);
-                        LoadInst* load = builder.createLoadInst(static_cast<Value*>(addr));
+                        //LoadInst* load = builder.createLoadInst(static_cast<Value*>(addr));
                         
                         // 3. 存储到指定地址
                         builder.createStoreInst(e, static_cast<Value*>(addr));                 
@@ -538,6 +373,13 @@ std::any SysYIRGenerator::processConstDef(
     SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst, std::vector<size_t> dimensions)
 {
 
+    std::cerr << "[DEBUG] Processing variable: " << name 
+              << ", isConst: " << (isConst ? "true" : "false") 
+              << ", dimensions: [";
+    for (size_t dim : dimensions) {
+        std::cerr << dim << " ";
+    }
+    std::cerr << "]" << std::endl;
     // 1. 安全获取基本类型（增加调试输出）
     Type *baseType = safeResolveType(btype);
     if (!baseType)
@@ -606,10 +448,10 @@ std::any SysYIRGenerator::processConstDef(
                     initValue = std::any_cast<Value *>(expResult);
 
                     // 安全解引用
-                    if (initValue->getType()->isPointer() && !initValue->getType()->isFunction())
+                    /*if (initValue->getType()->isPointer() && !initValue->getType()->isFunction())
                     {
                         initValue = builder.createLoadInst(initValue);
-                    }
+                    }*/
 
                     // 类型转换
                     if (initValue->getType() != baseType)
@@ -724,15 +566,16 @@ std::any SysYIRGenerator::processConstDef(
             dims.push_back(dimValue);
         }
 
-        // 分配一次内存，够整个数组用
-        AllocaInst *alloca = builder.createAllocaInst(pointerType, dims, name);
-        if (!alloca) {
-            std::cerr << "ERROR: Failed to allocate memory for " << name << std::endl;
-            throw std::runtime_error("Memory allocation failed");
-        }
+        
 
         // 处理数组初始化
         if (!dimensions.empty()) {
+            // 分配一次内存，够整个数组用
+            AllocaInst *alloca = builder.createAllocaInst(pointerType, dims, name);
+            if (!alloca) {
+                std::cerr << "ERROR: Failed to allocate memory for " << name << std::endl;
+                throw std::runtime_error("Memory allocation failed");
+            }
             Type* arrayType = ArrayType::get(baseType, dimensions);
             if(initVal){
                 auto result = processConstArrayInit(initVal, baseType, this, dimensions);
@@ -773,7 +616,7 @@ std::any SysYIRGenerator::processConstDef(
                     }
                     index++;
                 }
-
+            
                 mTables.insert(name, alloca, arrayType);
                 return static_cast<Value*>(alloca);
             }
@@ -784,21 +627,13 @@ std::any SysYIRGenerator::processConstDef(
         }
 
         // 普通局部变量处理（非数组）
-        if (initValue && dimensions.empty()) {
-            try {
-                if (initValue->getType() != baseType) {
-                    std::cerr << "WARNING: Type mismatch when storing to " << name
-                            << " (expected " << baseType->kind << ", got "
-                            << initValue->getType()->kind << ")" << std::endl;
-                }
-                builder.createStoreInst(initValue, alloca);
-            } catch (...) {
-                std::cerr << "WARNING: Failed to store initial value for " << name << std::endl;
-            }
-        }
-
-        mTables.insert(name, alloca);
-        return static_cast<Value*>(alloca);
+        //ConstLocalValue* val = ;
+        //Value* val = builder.create;
+        //ConstantValue* val = ConstantValue::get();
+        //   module->createGlobalValue(name, pointerType, dims, initValue,isConst);
+        mTables.insert(name, initValue);
+        //return static_cast<Value*>(alloca);
+        return initValue;
     }
 
 }
@@ -1086,6 +921,8 @@ std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
                 
                // 解析数组维度
                 std::vector<size_t> dimensions;
+                
+            
                 for (auto dimExpr : varDef->constExp()) {
                     // 解析维度表达式
                     auto dimValue = visit(dimExpr);
@@ -1172,6 +1009,23 @@ std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx)
                 auto        initVal = constDef->constInitVal();
                 //解析数组
                 std::vector<size_t> dimensions;
+                /*auto expResult = initVal->exp()->accept(this);
+
+                // 处理整型字面量
+                if (expResult.type() == typeid(int))
+                {
+                    int val = std::any_cast<int>(expResult);
+                    if (baseType->isFloat())
+                    {
+                        initValue = ConstantValue::get(static_cast<float>(val));
+                        std::cout << "Created float constant: " << val << ".0" << std::endl;
+                    }
+                    else
+                    {
+                        initValue = ConstantValue::get(val);
+                    }
+                }*/
+                
                 for (auto dimExpr : constDef->constExp()) {
                     // 解析维度表达式
                     auto dimValue = visit(dimExpr);
