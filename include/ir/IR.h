@@ -176,6 +176,7 @@ public:
     {
         return paramTypes.size();
     }
+   
 }; // class FunctionType
 
 class ArrayType : public Type
@@ -1675,6 +1676,7 @@ public:
     // void print(std::ostream &os) const override{};
     void print(std::ostream &os) const override;
 }; // class GlobalValue
+
 
 //! IR unit for representing a SysY compile unit
 class Module
