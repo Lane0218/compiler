@@ -3,22 +3,24 @@
         {
             "name": "Linux",
             "includePath": [
-                "${workspaceFolder}/**",
-                "/usr/include/c++/11",
-                "/usr/include/x86_64-linux-gnu/c++/11",
-                "/usr/include/c++/11/backward",
-                "/usr/lib/gcc/x86_64-linux-gnu/11/include",
-                "/usr/local/include",
+                "${workspaceFolder}/**",   // 明确添加本地 include 目录
+                "build/src",                       // 生成的头文件路径（如 SysYParser.h）
+                "/usr/include/c++/11",            // 系统标准库路径
                 "/usr/include/x86_64-linux-gnu",
-                "/usr/include",
-                "build/src"  // 添加项目生成的头文件路径（如 SysYParser.h）
-                ,
-                "src"
+                "/usr/include"
             ],
             "compilerPath": "/usr/bin/g++",
             "cStandard": "c17",
             "cppStandard": "c++17",
-            "intelliSenseMode": "linux-gcc-x64"
+            "intelliSenseMode": "linux-gcc-x64",
+            "browse": {
+                "path": [
+                    "${workspaceFolder}",
+                    "/usr/include/c++/11",
+                    "/usr/include/x86_64-linux-gnu"
+                ],
+                "limitSymbolsToIncludedHeaders": true
+            }
         }
     ],
     "version": 4

@@ -6,6 +6,7 @@
 #include "codegen/MIRBuilder.h"
 #include "codegen/MIRUtils.h"
 #include "ir/IROptimizer.h"
+#include "target/arm/ARMInstructionSet.h"
 #include "utils/Debug.h"
 #include "visitor/SysYIRGenerator.h"
 #include <cstdlib>
@@ -286,17 +287,86 @@ void testMIRUtils()
     Utils::Debug::info("MIRUtils test completed");
 }
 
+void testARMInstructionSet()
+{
+    // 初始化指令集
+    ARM::ARMInstructionSet::initialize();
+
+    // 创建一些指令示例
+
+    // 1. 数据处理指令：add r0, r1, #10
+    auto addInst = ARM::ARMInstructionSet::createDataProcessing(
+        ARM::InstructionType::ADD, ARM::Register::R0, ARM::Register::R1, std::make_unique<ARM::ImmediateOperand>(10));
+    std::cout << addInst->toString() << std::endl;
+
+    // 2. 内存访问指令：ldr r2, [r3, #4]
+    auto memOp = std::make_unique<ARM::MemoryOperand>(ARM::Register::R3, std::make_unique<ARM::ImmediateOperand>(4));
+    auto ldrInst = ARM::ARMInstructionSet::createMemoryAccess(ARM::InstructionType::LDR, ARM::Register::R2, std::move(memOp));
+    std::cout << ldrInst->toString() << std::endl;
+
+    // 3. 条件分支指令：beq loop_start
+    auto branchInst = ARM::ARMInstructionSet::createBranch(ARM::InstructionType::B, "loop_start", ARM::ConditionCode::EQ);
+    std::cout << branchInst->toString() << std::endl;
+
+    // 4. 带移位的指令：add r0, r1, r2, lsl #2
+    auto shiftOp = std::make_unique<ARM::ShiftOperand>(ARM::Register::R2, ARM::ShiftType::LSL, std::make_unique<ARM::ImmediateOperand>(2));
+    auto shiftInst
+        = ARM::ARMInstructionSet::createDataProcessing(ARM::InstructionType::ADD, ARM::Register::R0, ARM::Register::R1, std::move(shiftOp));
+    std::cout << shiftInst->toString() << std::endl;
+
+    // 5. 寄存器列表指令：stm r13!, {r0-r3, r12, lr}
+    std::vector<ARM::Register> regList
+        = { ARM::Register::R0, ARM::Register::R1, ARM::Register::R2, ARM::Register::R3, ARM::Register::R12, ARM::Register::LR };
+    auto stmInst = std::make_unique<ARM::Instruction>(ARM::InstructionType::STM);
+    auto memOpWB = std::make_unique<ARM::MemoryOperand>(ARM::Register::SP, nullptr, true, true);
+    stmInst->addOperand(std::move(memOpWB));
+    stmInst->addOperand(std::make_unique<ARM::RegisterListOperand>(regList));
+    std::cout << stmInst->toString() << std::endl;
+
+    // 6. 多寄存器加载指令：ldm r13!, {r0-r3, r12, lr}
+    auto ldmInst = std::make_unique<ARM::Instruction>(ARM::InstructionType::LDM);
+    auto memOpWB2 = std::make_unique<ARM::MemoryOperand>(ARM::Register::SP, nullptr, true, true);
+    ldmInst->addOperand(std::move(memOpWB2));
+    ldmInst->addOperand(std::make_unique<ARM::RegisterListOperand>(regList));
+    std::cout << ldmInst->toString() << std::endl;
+
+    // 7. 乘法指令：mul r0, r1, r2
+    auto mulInst = ARM::ARMInstructionSet::createDataProcessing(
+        ARM::InstructionType::MUL, ARM::Register::R0, ARM::Register::R1, std::make_unique<ARM::RegisterOperand>(ARM::Register::R2));
+    std::cout << mulInst->toString() << std::endl;
+
+    // 8. 比较指令：cmp r0, #5
+    auto cmpInst = ARM::ARMInstructionSet::createDataProcessing(ARM::InstructionType::CMP,
+        ARM::Register::INVALID_REG, // CMP指令不需要目标寄存器
+        ARM::Register::R0, std::make_unique<ARM::ImmediateOperand>(5));
+    std::cout << cmpInst->toString() << std::endl;
+
+    // 9. 函数调用：bl function_name
+    auto callInst = ARM::ARMInstructionSet::createBranch(ARM::InstructionType::BL, "function_name", ARM::ConditionCode::AL);
+    std::cout << callInst->toString() << std::endl;
+
+    // 10. 字节加载指令：ldrb r0, [r1, #1]
+    auto byteMemOp = std::make_unique<ARM::MemoryOperand>(ARM::Register::R1, std::make_unique<ARM::ImmediateOperand>(1));
+    auto ldrbInst = ARM::ARMInstructionSet::createMemoryAccess(ARM::InstructionType::LDR, ARM::Register::R0, std::move(byteMemOp));
+    std::cout << ldrbInst->toString() << std::endl;
+}
+
 int main(int argc, char **argv)
 {
     parseArgs(argc, argv);
     setupDebug();
-/*
-    Utils::Debug::info("Running MIRUtils test...");
-    testMIRUtils();
+    /*
+        Utils::Debug::info("Running MIRUtils test...");
+        testMIRUtils();
+        Utils::Debug::cleanup();
+        return EXIT_SUCCESS;
+    */
+
+    Utils::Debug::info("Running ARMInstructionSet test...");
+    testARMInstructionSet();
     Utils::Debug::cleanup();
+    Utils::Debug::info("Running ARMInstructionSet test completed");
     return EXIT_SUCCESS;
-*/
-   
 
     Utils::Debug::info("SysY Compiler started");
     Utils::Debug::info("Input file: " + argInputFile);
