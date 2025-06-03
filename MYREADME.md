@@ -15,13 +15,13 @@ cd ..
 rm -rf build/
 cmake -S . -B build
 cmake --build build -j8
-./build/bin/sysyc -s ir ./classtest/test/01_add.sy
+./build/bin/compiler -s ir ./classtest/test/01_add.sy
 ```
 
 ## 🚀 基本用法
 
 ```bash
-sysyc [options] inputfile
+compiler [options] inputfile
 ```
 
 ## 📋 命令行选项
@@ -55,46 +55,46 @@ sysyc [options] inputfile
 ### 基本编译
 ```bash
 # 编译为汇编代码
-sysyc main.sy
+compiler main.sy
 
 # 编译并输出到文件
-sysyc main.sy -o main.s
+compiler main.sy -o main.s
 ```
 
 ### 查看中间表示
 ```bash
 # 查看抽象语法树
-sysyc main.sy -s ast
+compiler main.sy -s ast
 
 # 查看 IR 中间表示
-sysyc main.sy --emit-ir
-sysyc main.sy -s ir
+compiler main.sy --emit-ir
+compiler main.sy -s ir
 
 # 查看 MIR 机器中间表示
-sysyc main.sy --emit-mir
-sysyc main.sy -s mir
+compiler main.sy --emit-mir
+compiler main.sy -s mir
 ```
 
 ### 调试模式
 ```bash
 # 启用基本调试信息
-sysyc main.sy -d
+compiler main.sy -d
 
 # 启用详细调试信息
-sysyc main.sy -v
+compiler main.sy -v
 
 # 调试信息保存到文件
-sysyc main.sy -d -l debug.log
+compiler main.sy -d -l debug.log
 
 # 生成 MIR 并启用调试
-sysyc main.sy --emit-mir -v -l mir_debug.log
+compiler main.sy --emit-mir -v -l mir_debug.log
 ```
 
 ### 组合使用
 ```bash
 # 生成 IR 并保存到文件，同时记录调试信息
-sysyc main.sy --emit-ir -o main.ir -d -l compile.log
+compiler main.sy --emit-ir -o main.ir -d -l compile.log
 
 # 详细调试模式下生成汇编代码
-sysyc main.sy -v -o main.s
+compiler main.sy -v -o main.s
 ```
