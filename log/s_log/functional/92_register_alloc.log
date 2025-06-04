@@ -1,0 +1,3 @@
+llc: error: llc: my_mid/whole_ir/functional/92_register_alloc.ir:602:3: error: expected instruction opcode
+  entry(%a: i32, %b: i32):
+  ^

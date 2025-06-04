@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:10.597 ===
+[14:41:10.597] [INFO] SysY Compiler started
+[14:41:10.597] [INFO] Input file: ./testdata/functional/78_side_effect.sy
+[14:41:10.597] [INFO] Stop after: ir
+[14:41:10.597] [INFO] IR optimization: enabled
+[14:41:10.597] [DEBUG] Input file opened successfully
+[14:41:10.597] [INFO] Starting lexical and syntax analysis...
+[14:41:10.598] [INFO] AST generation completed
+[14:41:10.598] [INFO] Starting IR generation...
+[14:41:10.598] [INFO] IR generation completed
+[14:41:10.598] [INFO] Stopping after IR generation
+[14:41:10.598] [INFO] Output written to: ./my_mid/my_ir/functional/78_side_effect.ir
+=== Debug Session Ended at 14:41:10.598 ===
+
+
+=== Debug Session Started at 19:24:41.027 ===
+[19:24:41.027] [INFO] SysY Compiler started
+[19:24:41.028] [INFO] Input file: ./testdata/functional/78_side_effect.sy
+[19:24:41.028] [INFO] Stop after: ir
+[19:24:41.028] [INFO] IR optimization: enabled
+[19:24:41.028] [DEBUG] Input file opened successfully
+[19:24:41.028] [INFO] Starting lexical and syntax analysis...
+[19:24:41.029] [INFO] AST generation completed
+[19:24:41.029] [INFO] Starting IR generation...
+[19:24:41.029] [INFO] IR generation completed
+[19:24:41.029] [INFO] Stopping after IR generation
+[19:24:41.029] [INFO] Output written to: ./my_mid/my_ir/functional/78_side_effect.ir
+=== Debug Session Ended at 19:24:41.029 ===
+
+
+=== Debug Session Started at 19:27:24.051 ===
+[19:27:24.051] [INFO] SysY Compiler started
+[19:27:24.051] [INFO] Input file: ./testdata/functional/78_side_effect.sy
+[19:27:24.051] [INFO] Stop after: ir
+[19:27:24.051] [INFO] IR optimization: enabled
+[19:27:24.051] [DEBUG] Input file opened successfully
+[19:27:24.051] [INFO] Starting lexical and syntax analysis...
+[19:27:24.051] [INFO] AST generation completed
+[19:27:24.051] [INFO] Starting IR generation...
+[19:27:24.052] [INFO] IR generation completed
+[19:27:24.052] [INFO] Stopping after IR generation
+[19:27:24.052] [INFO] Output written to: ./my_mid/my_ir/functional/78_side_effect.ir
+=== Debug Session Ended at 19:27:24.052 ===
+
+
+=== Debug Session Started at 19:42:40.645 ===
+[19:42:40.645] [INFO] SysY Compiler started
+[19:42:40.645] [INFO] Input file: ./testdata/functional/78_side_effect.sy
+[19:42:40.645] [INFO] Stop after: ir
+[19:42:40.645] [INFO] IR optimization: enabled
+[19:42:40.645] [DEBUG] Input file opened successfully
+[19:42:40.645] [INFO] Starting lexical and syntax analysis...
+[19:42:40.646] [INFO] AST generation completed
+[19:42:40.646] [INFO] Starting IR generation...
+[19:42:40.646] [INFO] IR generation completed
+[19:42:40.646] [INFO] Stopping after IR generation
+[19:42:40.646] [INFO] Output written to: ./my_mid/my_ir/functional/78_side_effect.ir
+=== Debug Session Ended at 19:42:40.646 ===
+
+
+=== Debug Session Started at 21:02:50.779 ===
+[21:02:50.779] [INFO] SysY Compiler started
+[21:02:50.779] [INFO] Input file: ./testdata/functional/78_side_effect.sy
+[21:02:50.779] [INFO] Stop after: ir
+[21:02:50.779] [INFO] IR optimization: enabled
+[21:02:50.779] [DEBUG] Input file opened successfully
+[21:02:50.779] [INFO] Starting lexical and syntax analysis...
+[21:02:50.780] [INFO] AST generation completed
+[21:02:50.780] [INFO] Starting IR generation...
+[21:02:50.781] [INFO] IR generation completed
+[21:02:50.781] [INFO] Stopping after IR generation
+[21:02:50.781] [INFO] Output written to: ./my_mid/my_ir/functional/78_side_effect.ir
+=== Debug Session Ended at 21:02:50.781 ===
+

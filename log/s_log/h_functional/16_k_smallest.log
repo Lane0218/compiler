@@ -1,0 +1,3 @@
+llc: error: llc: my_mid/whole_ir/h_functional/16_k_smallest.ir:544:3: error: expected instruction opcode
+  entry(%i: i32, %j: i32):
+  ^

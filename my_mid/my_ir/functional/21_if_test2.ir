@@ -1,0 +1,101 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+define i32 @ifElseIf() {
+  entry:
+    br label %next
+
+  next:
+    %a = alloca i32
+    store i32 5, i32* %a
+    %b = alloca i32
+    store i32 10, i32* %b
+    br label %if.cond.0
+
+  if.cond.0:
+    %0 = load i32, i32* %a
+    %1 = icmpeq i32 %0, 6
+    condbr %1, label %if.then.0, label %lor.rhs.0
+
+  if.then.0:
+    %4 = load i32, i32* %a
+    ret i32 %4
+
+  if.merge.0:
+    %18 = load i32, i32* %a
+    ret i32 %18
+
+  if.else.0:
+    br label %if.cond.1
+
+  lor.rhs.0:
+    %2 = load i32, i32* %b
+    %3 = icmpeq i32 %2, 11
+    condbr %3, label %if.then.0, label %if.else.0
+
+  if.cond.1:
+    %5 = load i32, i32* %b
+    %6 = icmpeq i32 %5, 10
+    condbr %6, label %land.rhs.0, label %if.else.1
+
+  if.then.1:
+    store i32 25, i32* %a
+    br label %if.merge.1
+
+  if.merge.1:
+
+  if.else.1:
+    br label %if.cond.2
+
+  land.rhs.0:
+    %7 = load i32, i32* %a
+    %8 = icmpeq i32 %7, 1
+    condbr %8, label %if.then.1, label %if.else.1
+
+  if.cond.2:
+    %9 = load i32, i32* %b
+    %10 = icmpeq i32 %9, 10
+    condbr %10, label %land.rhs.1, label %if.else.2
+
+  if.then.2:
+    %14 = load i32, i32* %a
+    %15 = add i32 %14, 15
+    store i32 %15, i32* %a
+    br label %if.merge.2
+
+  if.merge.2:
+
+  if.else.2:
+    %16 = load i32, i32* %a
+    %17 = negi32 %16
+    store i32 %17, i32* %a
+    br label %if.merge.2
+
+  land.rhs.1:
+    %11 = load i32, i32* %a
+    %12 = negi32 5
+    %13 = icmpeq i32 %11, %12
+    condbr %13, label %if.then.2, label %if.else.2
+
+}
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %0 = call @ifElseIf() : i32
+    @putint(%0) : void
+    ret i32 0
+
+}
+

@@ -1,0 +1,31 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %a = alloca i32
+    %b0 = alloca i32
+    %_c = alloca i32
+    store i32 1, i32* %a
+    store i32 2, i32* %b0
+    store i32 3, i32* %_c
+    %0 = load i32, i32* %b0
+    %1 = load i32, i32* %_c
+    %2 = add i32 %0, %1
+    ret i32 %2
+
+}
+

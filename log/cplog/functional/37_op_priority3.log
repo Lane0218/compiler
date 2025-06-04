@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:10.468 ===
+[14:41:10.468] [INFO] SysY Compiler started
+[14:41:10.468] [INFO] Input file: ./testdata/functional/37_op_priority3.sy
+[14:41:10.468] [INFO] Stop after: ir
+[14:41:10.468] [INFO] IR optimization: enabled
+[14:41:10.468] [DEBUG] Input file opened successfully
+[14:41:10.468] [INFO] Starting lexical and syntax analysis...
+[14:41:10.469] [INFO] AST generation completed
+[14:41:10.469] [INFO] Starting IR generation...
+[14:41:10.469] [INFO] IR generation completed
+[14:41:10.469] [INFO] Stopping after IR generation
+[14:41:10.469] [INFO] Output written to: ./my_mid/my_ir/functional/37_op_priority3.ir
+=== Debug Session Ended at 14:41:10.469 ===
+
+
+=== Debug Session Started at 19:24:40.890 ===
+[19:24:40.890] [INFO] SysY Compiler started
+[19:24:40.890] [INFO] Input file: ./testdata/functional/37_op_priority3.sy
+[19:24:40.890] [INFO] Stop after: ir
+[19:24:40.890] [INFO] IR optimization: enabled
+[19:24:40.890] [DEBUG] Input file opened successfully
+[19:24:40.890] [INFO] Starting lexical and syntax analysis...
+[19:24:40.891] [INFO] AST generation completed
+[19:24:40.891] [INFO] Starting IR generation...
+[19:24:40.891] [INFO] IR generation completed
+[19:24:40.891] [INFO] Stopping after IR generation
+[19:24:40.891] [INFO] Output written to: ./my_mid/my_ir/functional/37_op_priority3.ir
+=== Debug Session Ended at 19:24:40.891 ===
+
+
+=== Debug Session Started at 19:27:23.929 ===
+[19:27:23.929] [INFO] SysY Compiler started
+[19:27:23.929] [INFO] Input file: ./testdata/functional/37_op_priority3.sy
+[19:27:23.929] [INFO] Stop after: ir
+[19:27:23.929] [INFO] IR optimization: enabled
+[19:27:23.929] [DEBUG] Input file opened successfully
+[19:27:23.929] [INFO] Starting lexical and syntax analysis...
+[19:27:23.930] [INFO] AST generation completed
+[19:27:23.930] [INFO] Starting IR generation...
+[19:27:23.930] [INFO] IR generation completed
+[19:27:23.930] [INFO] Stopping after IR generation
+[19:27:23.930] [INFO] Output written to: ./my_mid/my_ir/functional/37_op_priority3.ir
+=== Debug Session Ended at 19:27:23.930 ===
+
+
+=== Debug Session Started at 19:42:40.512 ===
+[19:42:40.512] [INFO] SysY Compiler started
+[19:42:40.512] [INFO] Input file: ./testdata/functional/37_op_priority3.sy
+[19:42:40.512] [INFO] Stop after: ir
+[19:42:40.512] [INFO] IR optimization: enabled
+[19:42:40.512] [DEBUG] Input file opened successfully
+[19:42:40.512] [INFO] Starting lexical and syntax analysis...
+[19:42:40.513] [INFO] AST generation completed
+[19:42:40.513] [INFO] Starting IR generation...
+[19:42:40.513] [INFO] IR generation completed
+[19:42:40.513] [INFO] Stopping after IR generation
+[19:42:40.513] [INFO] Output written to: ./my_mid/my_ir/functional/37_op_priority3.ir
+=== Debug Session Ended at 19:42:40.513 ===
+
+
+=== Debug Session Started at 21:02:50.647 ===
+[21:02:50.647] [INFO] SysY Compiler started
+[21:02:50.647] [INFO] Input file: ./testdata/functional/37_op_priority3.sy
+[21:02:50.647] [INFO] Stop after: ir
+[21:02:50.647] [INFO] IR optimization: enabled
+[21:02:50.647] [DEBUG] Input file opened successfully
+[21:02:50.647] [INFO] Starting lexical and syntax analysis...
+[21:02:50.648] [INFO] AST generation completed
+[21:02:50.648] [INFO] Starting IR generation...
+[21:02:50.648] [INFO] IR generation completed
+[21:02:50.648] [INFO] Stopping after IR generation
+[21:02:50.648] [INFO] Output written to: ./my_mid/my_ir/functional/37_op_priority3.ir
+=== Debug Session Ended at 21:02:50.648 ===
+

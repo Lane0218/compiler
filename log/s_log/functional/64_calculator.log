@@ -1,0 +1,3 @@
+llc: error: llc: my_mid/whole_ir/functional/64_calculator.ir:556:3: error: expected instruction opcode
+  entry(%x: i32):
+  ^

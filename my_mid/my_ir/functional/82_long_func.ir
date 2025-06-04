@@ -1,0 +1,5407 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+@SHIFT_TABLE = constant [16 x i32] [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768]
+
+define i32 @long_func() {
+  entry:
+    br label %next
+
+  next:
+    %ans = alloca i32
+    %i = alloca i32
+    %x = alloca i32
+    %y = alloca i32
+    %cur = alloca i32
+    %pl = alloca i32
+    store i32 2, i32* %pl
+    %pr = alloca i32
+    store i32 0, i32* %pr
+    %pres = alloca i32
+    store i32 1, i32* %pres
+    br label %while.cond.0
+
+  while.cond.0:
+    %0 = load i32, i32* %pr
+    %1 = icmpgt i32 %0, 0
+    condbr %1, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %2 = load i32, i32* %pr
+    store i32 %2, i32* %x
+    store i32 1, i32* %y
+    br label %while.cond.1
+
+  while.exit.0:
+    %483 = load i32, i32* %pres
+    store i32 %483, i32* %ans
+    %484 = load i32, i32* %ans
+    @putint(%484) : void
+    @putch(10) : void
+    %pl = alloca i32
+    store i32 2, i32* %pl
+    %pr = alloca i32
+    store i32 1, i32* %pr
+    %pres = alloca i32
+    store i32 1, i32* %pres
+    br label %while.cond.22
+
+  while.cond.1:
+    %3 = load i32, i32* %i
+    %4 = icmplt i32 %3, 16
+    condbr %4, label %while.body.1, label %while.exit.1
+
+  while.body.1:
+    br label %if.cond.0
+
+  while.exit.1:
+    br label %if.cond.1
+
+  if.cond.0:
+    %5 = load i32, i32* %x
+    %6 = rem i32 %5, 2
+    condbr %6, label %land.rhs.0, label %if.merge.0
+
+  if.then.0:
+    %9 = load i32, i32* %ans
+    %10 = load i32, i32* %i
+    %11 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %10
+    %12 = load i32, i32* %11
+    %13 = mul i32 1, %12
+    %14 = add i32 %9, %13
+    store i32 %14, i32* %ans
+    br label %if.merge.0
+
+  if.merge.0:
+    %15 = load i32, i32* %x
+    %16 = div i32 %15, 2
+    store i32 %16, i32* %x
+    %17 = load i32, i32* %y
+    %18 = div i32 %17, 2
+    store i32 %18, i32* %y
+    %19 = load i32, i32* %i
+    %20 = add i32 %19, 1
+    store i32 %20, i32* %i
+
+  land.rhs.0:
+    %7 = load i32, i32* %y
+    %8 = rem i32 %7, 2
+    condbr %8, label %if.then.0, label %if.merge.0
+
+  if.cond.1:
+    %21 = load i32, i32* %ans
+    condbr %21, label %if.then.1, label %if.merge.1
+
+  if.then.1:
+    %22 = load i32, i32* %pres
+    %ml = alloca i32
+    store i32 %22, i32* %ml
+    %23 = load i32, i32* %pl
+    %mr = alloca i32
+    store i32 %23, i32* %mr
+    %mres = alloca i32
+    store i32 0, i32* %mres
+    br label %while.cond.2
+
+  if.merge.1:
+    %238 = load i32, i32* %pl
+    %ml = alloca i32
+    store i32 %238, i32* %ml
+    %239 = load i32, i32* %pl
+    %mr = alloca i32
+    store i32 %239, i32* %mr
+    %mres = alloca i32
+    store i32 0, i32* %mres
+    br label %while.cond.12
+
+  while.cond.2:
+    %24 = load i32, i32* %mr
+    condbr %24, label %while.body.2, label %while.exit.2
+
+  while.body.2:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %25 = load i32, i32* %mr
+    store i32 %25, i32* %x
+    store i32 1, i32* %y
+    br label %while.cond.3
+
+  while.exit.2:
+    %236 = load i32, i32* %mres
+    store i32 %236, i32* %ans
+    %237 = load i32, i32* %ans
+    store i32 %237, i32* %pres
+
+  while.cond.3:
+    %26 = load i32, i32* %i
+    %27 = icmplt i32 %26, 16
+    condbr %27, label %while.body.3, label %while.exit.3
+
+  while.body.3:
+    br label %if.cond.2
+
+  while.exit.3:
+    br label %if.cond.3
+
+  if.cond.2:
+    %28 = load i32, i32* %x
+    %29 = rem i32 %28, 2
+    condbr %29, label %land.rhs.1, label %if.merge.2
+
+  if.then.2:
+    %32 = load i32, i32* %ans
+    %33 = load i32, i32* %i
+    %34 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %33
+    %35 = load i32, i32* %34
+    %36 = mul i32 1, %35
+    %37 = add i32 %32, %36
+    store i32 %37, i32* %ans
+    br label %if.merge.2
+
+  if.merge.2:
+    %38 = load i32, i32* %x
+    %39 = div i32 %38, 2
+    store i32 %39, i32* %x
+    %40 = load i32, i32* %y
+    %41 = div i32 %40, 2
+    store i32 %41, i32* %y
+    %42 = load i32, i32* %i
+    %43 = add i32 %42, 1
+    store i32 %43, i32* %i
+
+  land.rhs.1:
+    %30 = load i32, i32* %y
+    %31 = rem i32 %30, 2
+    condbr %31, label %if.then.2, label %if.merge.2
+
+  if.cond.3:
+    %44 = load i32, i32* %ans
+    condbr %44, label %if.then.3, label %if.merge.3
+
+  if.then.3:
+    %45 = load i32, i32* %mres
+    %al = alloca i32
+    store i32 %45, i32* %al
+    %46 = load i32, i32* %ml
+    %c = alloca i32
+    store i32 %46, i32* %c
+    %sum = alloca i32
+    br label %while.cond.4
+
+  if.merge.3:
+    %126 = load i32, i32* %ml
+    %al = alloca i32
+    store i32 %126, i32* %al
+    %127 = load i32, i32* %ml
+    %c = alloca i32
+    store i32 %127, i32* %c
+    %sum = alloca i32
+    br label %while.cond.8
+
+  while.cond.4:
+    %47 = load i32, i32* %c
+    condbr %47, label %while.body.4, label %while.exit.4
+
+  while.body.4:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %48 = load i32, i32* %al
+    store i32 %48, i32* %x
+    %49 = load i32, i32* %c
+    store i32 %49, i32* %y
+    br label %while.cond.5
+
+  while.exit.4:
+    %124 = load i32, i32* %al
+    store i32 %124, i32* %ans
+    %125 = load i32, i32* %ans
+    store i32 %125, i32* %mres
+
+  while.cond.5:
+    %50 = load i32, i32* %i
+    %51 = icmplt i32 %50, 16
+    condbr %51, label %while.body.5, label %while.exit.5
+
+  while.body.5:
+    br label %if.cond.4
+
+  while.exit.5:
+    %77 = load i32, i32* %ans
+    store i32 %77, i32* %sum
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %78 = load i32, i32* %al
+    store i32 %78, i32* %x
+    %79 = load i32, i32* %c
+    store i32 %79, i32* %y
+    br label %while.cond.6
+
+  if.cond.4:
+    %52 = load i32, i32* %x
+    %53 = rem i32 %52, 2
+    condbr %53, label %if.then.4, label %if.else.4
+
+  if.then.4:
+    br label %if.cond.5
+
+  if.merge.4:
+    %71 = load i32, i32* %x
+    %72 = div i32 %71, 2
+    store i32 %72, i32* %x
+    %73 = load i32, i32* %y
+    %74 = div i32 %73, 2
+    store i32 %74, i32* %y
+    %75 = load i32, i32* %i
+    %76 = add i32 %75, 1
+    store i32 %76, i32* %i
+
+  if.else.4:
+    br label %if.cond.6
+
+  if.cond.5:
+    %54 = load i32, i32* %y
+    %55 = rem i32 %54, 2
+    %56 = icmpeq i32 %55, 0
+    condbr %56, label %if.then.5, label %if.merge.5
+
+  if.then.5:
+    %57 = load i32, i32* %ans
+    %58 = load i32, i32* %i
+    %59 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %58
+    %60 = load i32, i32* %59
+    %61 = mul i32 1, %60
+    %62 = add i32 %57, %61
+    store i32 %62, i32* %ans
+    br label %if.merge.5
+
+  if.merge.5:
+
+  if.cond.6:
+    %63 = load i32, i32* %y
+    %64 = rem i32 %63, 2
+    condbr %64, label %if.then.6, label %if.merge.6
+
+  if.then.6:
+    %65 = load i32, i32* %ans
+    %66 = load i32, i32* %i
+    %67 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %66
+    %68 = load i32, i32* %67
+    %69 = mul i32 1, %68
+    %70 = add i32 %65, %69
+    store i32 %70, i32* %ans
+    br label %if.merge.6
+
+  if.merge.6:
+
+  while.cond.6:
+    %80 = load i32, i32* %i
+    %81 = icmplt i32 %80, 16
+    condbr %81, label %while.body.6, label %while.exit.6
+
+  while.body.6:
+    br label %if.cond.7
+
+  while.exit.6:
+    %98 = load i32, i32* %ans
+    store i32 %98, i32* %c
+    br label %if.cond.8
+
+  if.cond.7:
+    %82 = load i32, i32* %x
+    %83 = rem i32 %82, 2
+    condbr %83, label %land.rhs.2, label %if.merge.7
+
+  if.then.7:
+    %86 = load i32, i32* %ans
+    %87 = load i32, i32* %i
+    %88 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %87
+    %89 = load i32, i32* %88
+    %90 = mul i32 1, %89
+    %91 = add i32 %86, %90
+    store i32 %91, i32* %ans
+    br label %if.merge.7
+
+  if.merge.7:
+    %92 = load i32, i32* %x
+    %93 = div i32 %92, 2
+    store i32 %93, i32* %x
+    %94 = load i32, i32* %y
+    %95 = div i32 %94, 2
+    store i32 %95, i32* %y
+    %96 = load i32, i32* %i
+    %97 = add i32 %96, 1
+    store i32 %97, i32* %i
+
+  land.rhs.2:
+    %84 = load i32, i32* %y
+    %85 = rem i32 %84, 2
+    condbr %85, label %if.then.7, label %if.merge.7
+
+  if.cond.8:
+    %99 = icmpgt i32 1, 15
+    condbr %99, label %if.then.8, label %if.else.8
+
+  if.then.8:
+    store i32 0, i32* %ans
+    br label %if.merge.8
+
+  if.merge.8:
+    %122 = load i32, i32* %ans
+    store i32 %122, i32* %c
+    %123 = load i32, i32* %sum
+    store i32 %123, i32* %al
+
+  if.else.8:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %100 = load i32, i32* %c
+    %101 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 1
+    %102 = load i32, i32* %101
+    %103 = mul i32 %100, %102
+    store i32 %103, i32* %x
+    store i32 65535, i32* %y
+    br label %while.cond.7
+
+  while.cond.7:
+    %104 = load i32, i32* %i
+    %105 = icmplt i32 %104, 16
+    condbr %105, label %while.body.7, label %while.exit.7
+
+  while.body.7:
+    br label %if.cond.9
+
+  while.exit.7:
+
+  if.cond.9:
+    %106 = load i32, i32* %x
+    %107 = rem i32 %106, 2
+    condbr %107, label %land.rhs.3, label %if.merge.9
+
+  if.then.9:
+    %110 = load i32, i32* %ans
+    %111 = load i32, i32* %i
+    %112 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %111
+    %113 = load i32, i32* %112
+    %114 = mul i32 1, %113
+    %115 = add i32 %110, %114
+    store i32 %115, i32* %ans
+    br label %if.merge.9
+
+  if.merge.9:
+    %116 = load i32, i32* %x
+    %117 = div i32 %116, 2
+    store i32 %117, i32* %x
+    %118 = load i32, i32* %y
+    %119 = div i32 %118, 2
+    store i32 %119, i32* %y
+    %120 = load i32, i32* %i
+    %121 = add i32 %120, 1
+    store i32 %121, i32* %i
+
+  land.rhs.3:
+    %108 = load i32, i32* %y
+    %109 = rem i32 %108, 2
+    condbr %109, label %if.then.9, label %if.merge.9
+
+  while.cond.8:
+    %128 = load i32, i32* %c
+    condbr %128, label %while.body.8, label %while.exit.8
+
+  while.body.8:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %129 = load i32, i32* %al
+    store i32 %129, i32* %x
+    %130 = load i32, i32* %c
+    store i32 %130, i32* %y
+    br label %while.cond.9
+
+  while.exit.8:
+    %205 = load i32, i32* %al
+    store i32 %205, i32* %ans
+    %206 = load i32, i32* %ans
+    store i32 %206, i32* %ml
+    %207 = load i32, i32* %mr
+    store i32 %207, i32* %x
+    store i32 1, i32* %y
+    br label %if.cond.16
+
+  while.cond.9:
+    %131 = load i32, i32* %i
+    %132 = icmplt i32 %131, 16
+    condbr %132, label %while.body.9, label %while.exit.9
+
+  while.body.9:
+    br label %if.cond.10
+
+  while.exit.9:
+    %158 = load i32, i32* %ans
+    store i32 %158, i32* %sum
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %159 = load i32, i32* %al
+    store i32 %159, i32* %x
+    %160 = load i32, i32* %c
+    store i32 %160, i32* %y
+    br label %while.cond.10
+
+  if.cond.10:
+    %133 = load i32, i32* %x
+    %134 = rem i32 %133, 2
+    condbr %134, label %if.then.10, label %if.else.10
+
+  if.then.10:
+    br label %if.cond.11
+
+  if.merge.10:
+    %152 = load i32, i32* %x
+    %153 = div i32 %152, 2
+    store i32 %153, i32* %x
+    %154 = load i32, i32* %y
+    %155 = div i32 %154, 2
+    store i32 %155, i32* %y
+    %156 = load i32, i32* %i
+    %157 = add i32 %156, 1
+    store i32 %157, i32* %i
+
+  if.else.10:
+    br label %if.cond.12
+
+  if.cond.11:
+    %135 = load i32, i32* %y
+    %136 = rem i32 %135, 2
+    %137 = icmpeq i32 %136, 0
+    condbr %137, label %if.then.11, label %if.merge.11
+
+  if.then.11:
+    %138 = load i32, i32* %ans
+    %139 = load i32, i32* %i
+    %140 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %139
+    %141 = load i32, i32* %140
+    %142 = mul i32 1, %141
+    %143 = add i32 %138, %142
+    store i32 %143, i32* %ans
+    br label %if.merge.11
+
+  if.merge.11:
+
+  if.cond.12:
+    %144 = load i32, i32* %y
+    %145 = rem i32 %144, 2
+    condbr %145, label %if.then.12, label %if.merge.12
+
+  if.then.12:
+    %146 = load i32, i32* %ans
+    %147 = load i32, i32* %i
+    %148 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %147
+    %149 = load i32, i32* %148
+    %150 = mul i32 1, %149
+    %151 = add i32 %146, %150
+    store i32 %151, i32* %ans
+    br label %if.merge.12
+
+  if.merge.12:
+
+  while.cond.10:
+    %161 = load i32, i32* %i
+    %162 = icmplt i32 %161, 16
+    condbr %162, label %while.body.10, label %while.exit.10
+
+  while.body.10:
+    br label %if.cond.13
+
+  while.exit.10:
+    %179 = load i32, i32* %ans
+    store i32 %179, i32* %c
+    br label %if.cond.14
+
+  if.cond.13:
+    %163 = load i32, i32* %x
+    %164 = rem i32 %163, 2
+    condbr %164, label %land.rhs.4, label %if.merge.13
+
+  if.then.13:
+    %167 = load i32, i32* %ans
+    %168 = load i32, i32* %i
+    %169 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %168
+    %170 = load i32, i32* %169
+    %171 = mul i32 1, %170
+    %172 = add i32 %167, %171
+    store i32 %172, i32* %ans
+    br label %if.merge.13
+
+  if.merge.13:
+    %173 = load i32, i32* %x
+    %174 = div i32 %173, 2
+    store i32 %174, i32* %x
+    %175 = load i32, i32* %y
+    %176 = div i32 %175, 2
+    store i32 %176, i32* %y
+    %177 = load i32, i32* %i
+    %178 = add i32 %177, 1
+    store i32 %178, i32* %i
+
+  land.rhs.4:
+    %165 = load i32, i32* %y
+    %166 = rem i32 %165, 2
+    condbr %166, label %if.then.13, label %if.merge.13
+
+  if.cond.14:
+    %180 = icmpgt i32 1, 15
+    condbr %180, label %if.then.14, label %if.else.14
+
+  if.then.14:
+    store i32 0, i32* %ans
+    br label %if.merge.14
+
+  if.merge.14:
+    %203 = load i32, i32* %ans
+    store i32 %203, i32* %c
+    %204 = load i32, i32* %sum
+    store i32 %204, i32* %al
+
+  if.else.14:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %181 = load i32, i32* %c
+    %182 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 1
+    %183 = load i32, i32* %182
+    %184 = mul i32 %181, %183
+    store i32 %184, i32* %x
+    store i32 65535, i32* %y
+    br label %while.cond.11
+
+  while.cond.11:
+    %185 = load i32, i32* %i
+    %186 = icmplt i32 %185, 16
+    condbr %186, label %while.body.11, label %while.exit.11
+
+  while.body.11:
+    br label %if.cond.15
+
+  while.exit.11:
+
+  if.cond.15:
+    %187 = load i32, i32* %x
+    %188 = rem i32 %187, 2
+    condbr %188, label %land.rhs.5, label %if.merge.15
+
+  if.then.15:
+    %191 = load i32, i32* %ans
+    %192 = load i32, i32* %i
+    %193 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %192
+    %194 = load i32, i32* %193
+    %195 = mul i32 1, %194
+    %196 = add i32 %191, %195
+    store i32 %196, i32* %ans
+    br label %if.merge.15
+
+  if.merge.15:
+    %197 = load i32, i32* %x
+    %198 = div i32 %197, 2
+    store i32 %198, i32* %x
+    %199 = load i32, i32* %y
+    %200 = div i32 %199, 2
+    store i32 %200, i32* %y
+    %201 = load i32, i32* %i
+    %202 = add i32 %201, 1
+    store i32 %202, i32* %i
+
+  land.rhs.5:
+    %189 = load i32, i32* %y
+    %190 = rem i32 %189, 2
+    condbr %190, label %if.then.15, label %if.merge.15
+
+  if.cond.16:
+    %208 = load i32, i32* %y
+    %209 = icmpge i32 %208, 15
+    condbr %209, label %if.then.16, label %if.else.16
+
+  if.then.16:
+    br label %if.cond.17
+
+  if.merge.16:
+    %235 = load i32, i32* %ans
+    store i32 %235, i32* %mr
+
+  if.else.16:
+    br label %if.cond.18
+
+  if.cond.17:
+    %210 = load i32, i32* %x
+    %211 = icmplt i32 %210, 0
+    condbr %211, label %if.then.17, label %if.else.17
+
+  if.then.17:
+    store i32 65535, i32* %ans
+    br label %if.merge.17
+
+  if.merge.17:
+
+  if.else.17:
+    store i32 0, i32* %ans
+    br label %if.merge.17
+
+  if.cond.18:
+    %212 = load i32, i32* %y
+    %213 = icmpgt i32 %212, 0
+    condbr %213, label %if.then.18, label %if.else.18
+
+  if.then.18:
+    br label %if.cond.19
+
+  if.merge.18:
+
+  if.else.18:
+    %234 = load i32, i32* %x
+    store i32 %234, i32* %ans
+    br label %if.merge.18
+
+  if.cond.19:
+    %214 = load i32, i32* %x
+    %215 = icmpgt i32 %214, 32767
+    condbr %215, label %if.then.19, label %if.else.19
+
+  if.then.19:
+    %216 = load i32, i32* %x
+    %217 = load i32, i32* %y
+    %218 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %217
+    %219 = load i32, i32* %218
+    %220 = div i32 %216, %219
+    store i32 %220, i32* %x
+    %221 = load i32, i32* %x
+    %222 = add i32 %221, 65536
+    %223 = load i32, i32* %y
+    %224 = sub i32 15, %223
+    %225 = add i32 %224, 1
+    %226 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %225
+    %227 = load i32, i32* %226
+    %228 = sub i32 %222, %227
+    store i32 %228, i32* %ans
+    br label %if.merge.19
+
+  if.merge.19:
+
+  if.else.19:
+    %229 = load i32, i32* %x
+    %230 = load i32, i32* %y
+    %231 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %230
+    %232 = load i32, i32* %231
+    %233 = div i32 %229, %232
+    store i32 %233, i32* %ans
+    br label %if.merge.19
+
+  while.cond.12:
+    %240 = load i32, i32* %mr
+    condbr %240, label %while.body.12, label %while.exit.12
+
+  while.body.12:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %241 = load i32, i32* %mr
+    store i32 %241, i32* %x
+    store i32 1, i32* %y
+    br label %while.cond.13
+
+  while.exit.12:
+    %452 = load i32, i32* %mres
+    store i32 %452, i32* %ans
+    %453 = load i32, i32* %ans
+    store i32 %453, i32* %pl
+    %454 = load i32, i32* %pr
+    store i32 %454, i32* %x
+    store i32 1, i32* %y
+    br label %if.cond.38
+
+  while.cond.13:
+    %242 = load i32, i32* %i
+    %243 = icmplt i32 %242, 16
+    condbr %243, label %while.body.13, label %while.exit.13
+
+  while.body.13:
+    br label %if.cond.20
+
+  while.exit.13:
+    br label %if.cond.21
+
+  if.cond.20:
+    %244 = load i32, i32* %x
+    %245 = rem i32 %244, 2
+    condbr %245, label %land.rhs.6, label %if.merge.20
+
+  if.then.20:
+    %248 = load i32, i32* %ans
+    %249 = load i32, i32* %i
+    %250 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %249
+    %251 = load i32, i32* %250
+    %252 = mul i32 1, %251
+    %253 = add i32 %248, %252
+    store i32 %253, i32* %ans
+    br label %if.merge.20
+
+  if.merge.20:
+    %254 = load i32, i32* %x
+    %255 = div i32 %254, 2
+    store i32 %255, i32* %x
+    %256 = load i32, i32* %y
+    %257 = div i32 %256, 2
+    store i32 %257, i32* %y
+    %258 = load i32, i32* %i
+    %259 = add i32 %258, 1
+    store i32 %259, i32* %i
+
+  land.rhs.6:
+    %246 = load i32, i32* %y
+    %247 = rem i32 %246, 2
+    condbr %247, label %if.then.20, label %if.merge.20
+
+  if.cond.21:
+    %260 = load i32, i32* %ans
+    condbr %260, label %if.then.21, label %if.merge.21
+
+  if.then.21:
+    %261 = load i32, i32* %mres
+    %al = alloca i32
+    store i32 %261, i32* %al
+    %262 = load i32, i32* %ml
+    %c = alloca i32
+    store i32 %262, i32* %c
+    %sum = alloca i32
+    br label %while.cond.14
+
+  if.merge.21:
+    %342 = load i32, i32* %ml
+    %al = alloca i32
+    store i32 %342, i32* %al
+    %343 = load i32, i32* %ml
+    %c = alloca i32
+    store i32 %343, i32* %c
+    %sum = alloca i32
+    br label %while.cond.18
+
+  while.cond.14:
+    %263 = load i32, i32* %c
+    condbr %263, label %while.body.14, label %while.exit.14
+
+  while.body.14:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %264 = load i32, i32* %al
+    store i32 %264, i32* %x
+    %265 = load i32, i32* %c
+    store i32 %265, i32* %y
+    br label %while.cond.15
+
+  while.exit.14:
+    %340 = load i32, i32* %al
+    store i32 %340, i32* %ans
+    %341 = load i32, i32* %ans
+    store i32 %341, i32* %mres
+
+  while.cond.15:
+    %266 = load i32, i32* %i
+    %267 = icmplt i32 %266, 16
+    condbr %267, label %while.body.15, label %while.exit.15
+
+  while.body.15:
+    br label %if.cond.22
+
+  while.exit.15:
+    %293 = load i32, i32* %ans
+    store i32 %293, i32* %sum
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %294 = load i32, i32* %al
+    store i32 %294, i32* %x
+    %295 = load i32, i32* %c
+    store i32 %295, i32* %y
+    br label %while.cond.16
+
+  if.cond.22:
+    %268 = load i32, i32* %x
+    %269 = rem i32 %268, 2
+    condbr %269, label %if.then.22, label %if.else.22
+
+  if.then.22:
+    br label %if.cond.23
+
+  if.merge.22:
+    %287 = load i32, i32* %x
+    %288 = div i32 %287, 2
+    store i32 %288, i32* %x
+    %289 = load i32, i32* %y
+    %290 = div i32 %289, 2
+    store i32 %290, i32* %y
+    %291 = load i32, i32* %i
+    %292 = add i32 %291, 1
+    store i32 %292, i32* %i
+
+  if.else.22:
+    br label %if.cond.24
+
+  if.cond.23:
+    %270 = load i32, i32* %y
+    %271 = rem i32 %270, 2
+    %272 = icmpeq i32 %271, 0
+    condbr %272, label %if.then.23, label %if.merge.23
+
+  if.then.23:
+    %273 = load i32, i32* %ans
+    %274 = load i32, i32* %i
+    %275 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %274
+    %276 = load i32, i32* %275
+    %277 = mul i32 1, %276
+    %278 = add i32 %273, %277
+    store i32 %278, i32* %ans
+    br label %if.merge.23
+
+  if.merge.23:
+
+  if.cond.24:
+    %279 = load i32, i32* %y
+    %280 = rem i32 %279, 2
+    condbr %280, label %if.then.24, label %if.merge.24
+
+  if.then.24:
+    %281 = load i32, i32* %ans
+    %282 = load i32, i32* %i
+    %283 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %282
+    %284 = load i32, i32* %283
+    %285 = mul i32 1, %284
+    %286 = add i32 %281, %285
+    store i32 %286, i32* %ans
+    br label %if.merge.24
+
+  if.merge.24:
+
+  while.cond.16:
+    %296 = load i32, i32* %i
+    %297 = icmplt i32 %296, 16
+    condbr %297, label %while.body.16, label %while.exit.16
+
+  while.body.16:
+    br label %if.cond.25
+
+  while.exit.16:
+    %314 = load i32, i32* %ans
+    store i32 %314, i32* %c
+    br label %if.cond.26
+
+  if.cond.25:
+    %298 = load i32, i32* %x
+    %299 = rem i32 %298, 2
+    condbr %299, label %land.rhs.7, label %if.merge.25
+
+  if.then.25:
+    %302 = load i32, i32* %ans
+    %303 = load i32, i32* %i
+    %304 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %303
+    %305 = load i32, i32* %304
+    %306 = mul i32 1, %305
+    %307 = add i32 %302, %306
+    store i32 %307, i32* %ans
+    br label %if.merge.25
+
+  if.merge.25:
+    %308 = load i32, i32* %x
+    %309 = div i32 %308, 2
+    store i32 %309, i32* %x
+    %310 = load i32, i32* %y
+    %311 = div i32 %310, 2
+    store i32 %311, i32* %y
+    %312 = load i32, i32* %i
+    %313 = add i32 %312, 1
+    store i32 %313, i32* %i
+
+  land.rhs.7:
+    %300 = load i32, i32* %y
+    %301 = rem i32 %300, 2
+    condbr %301, label %if.then.25, label %if.merge.25
+
+  if.cond.26:
+    %315 = icmpgt i32 1, 15
+    condbr %315, label %if.then.26, label %if.else.26
+
+  if.then.26:
+    store i32 0, i32* %ans
+    br label %if.merge.26
+
+  if.merge.26:
+    %338 = load i32, i32* %ans
+    store i32 %338, i32* %c
+    %339 = load i32, i32* %sum
+    store i32 %339, i32* %al
+
+  if.else.26:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %316 = load i32, i32* %c
+    %317 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 1
+    %318 = load i32, i32* %317
+    %319 = mul i32 %316, %318
+    store i32 %319, i32* %x
+    store i32 65535, i32* %y
+    br label %while.cond.17
+
+  while.cond.17:
+    %320 = load i32, i32* %i
+    %321 = icmplt i32 %320, 16
+    condbr %321, label %while.body.17, label %while.exit.17
+
+  while.body.17:
+    br label %if.cond.27
+
+  while.exit.17:
+
+  if.cond.27:
+    %322 = load i32, i32* %x
+    %323 = rem i32 %322, 2
+    condbr %323, label %land.rhs.8, label %if.merge.27
+
+  if.then.27:
+    %326 = load i32, i32* %ans
+    %327 = load i32, i32* %i
+    %328 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %327
+    %329 = load i32, i32* %328
+    %330 = mul i32 1, %329
+    %331 = add i32 %326, %330
+    store i32 %331, i32* %ans
+    br label %if.merge.27
+
+  if.merge.27:
+    %332 = load i32, i32* %x
+    %333 = div i32 %332, 2
+    store i32 %333, i32* %x
+    %334 = load i32, i32* %y
+    %335 = div i32 %334, 2
+    store i32 %335, i32* %y
+    %336 = load i32, i32* %i
+    %337 = add i32 %336, 1
+    store i32 %337, i32* %i
+
+  land.rhs.8:
+    %324 = load i32, i32* %y
+    %325 = rem i32 %324, 2
+    condbr %325, label %if.then.27, label %if.merge.27
+
+  while.cond.18:
+    %344 = load i32, i32* %c
+    condbr %344, label %while.body.18, label %while.exit.18
+
+  while.body.18:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %345 = load i32, i32* %al
+    store i32 %345, i32* %x
+    %346 = load i32, i32* %c
+    store i32 %346, i32* %y
+    br label %while.cond.19
+
+  while.exit.18:
+    %421 = load i32, i32* %al
+    store i32 %421, i32* %ans
+    %422 = load i32, i32* %ans
+    store i32 %422, i32* %ml
+    %423 = load i32, i32* %mr
+    store i32 %423, i32* %x
+    store i32 1, i32* %y
+    br label %if.cond.34
+
+  while.cond.19:
+    %347 = load i32, i32* %i
+    %348 = icmplt i32 %347, 16
+    condbr %348, label %while.body.19, label %while.exit.19
+
+  while.body.19:
+    br label %if.cond.28
+
+  while.exit.19:
+    %374 = load i32, i32* %ans
+    store i32 %374, i32* %sum
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %375 = load i32, i32* %al
+    store i32 %375, i32* %x
+    %376 = load i32, i32* %c
+    store i32 %376, i32* %y
+    br label %while.cond.20
+
+  if.cond.28:
+    %349 = load i32, i32* %x
+    %350 = rem i32 %349, 2
+    condbr %350, label %if.then.28, label %if.else.28
+
+  if.then.28:
+    br label %if.cond.29
+
+  if.merge.28:
+    %368 = load i32, i32* %x
+    %369 = div i32 %368, 2
+    store i32 %369, i32* %x
+    %370 = load i32, i32* %y
+    %371 = div i32 %370, 2
+    store i32 %371, i32* %y
+    %372 = load i32, i32* %i
+    %373 = add i32 %372, 1
+    store i32 %373, i32* %i
+
+  if.else.28:
+    br label %if.cond.30
+
+  if.cond.29:
+    %351 = load i32, i32* %y
+    %352 = rem i32 %351, 2
+    %353 = icmpeq i32 %352, 0
+    condbr %353, label %if.then.29, label %if.merge.29
+
+  if.then.29:
+    %354 = load i32, i32* %ans
+    %355 = load i32, i32* %i
+    %356 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %355
+    %357 = load i32, i32* %356
+    %358 = mul i32 1, %357
+    %359 = add i32 %354, %358
+    store i32 %359, i32* %ans
+    br label %if.merge.29
+
+  if.merge.29:
+
+  if.cond.30:
+    %360 = load i32, i32* %y
+    %361 = rem i32 %360, 2
+    condbr %361, label %if.then.30, label %if.merge.30
+
+  if.then.30:
+    %362 = load i32, i32* %ans
+    %363 = load i32, i32* %i
+    %364 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %363
+    %365 = load i32, i32* %364
+    %366 = mul i32 1, %365
+    %367 = add i32 %362, %366
+    store i32 %367, i32* %ans
+    br label %if.merge.30
+
+  if.merge.30:
+
+  while.cond.20:
+    %377 = load i32, i32* %i
+    %378 = icmplt i32 %377, 16
+    condbr %378, label %while.body.20, label %while.exit.20
+
+  while.body.20:
+    br label %if.cond.31
+
+  while.exit.20:
+    %395 = load i32, i32* %ans
+    store i32 %395, i32* %c
+    br label %if.cond.32
+
+  if.cond.31:
+    %379 = load i32, i32* %x
+    %380 = rem i32 %379, 2
+    condbr %380, label %land.rhs.9, label %if.merge.31
+
+  if.then.31:
+    %383 = load i32, i32* %ans
+    %384 = load i32, i32* %i
+    %385 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %384
+    %386 = load i32, i32* %385
+    %387 = mul i32 1, %386
+    %388 = add i32 %383, %387
+    store i32 %388, i32* %ans
+    br label %if.merge.31
+
+  if.merge.31:
+    %389 = load i32, i32* %x
+    %390 = div i32 %389, 2
+    store i32 %390, i32* %x
+    %391 = load i32, i32* %y
+    %392 = div i32 %391, 2
+    store i32 %392, i32* %y
+    %393 = load i32, i32* %i
+    %394 = add i32 %393, 1
+    store i32 %394, i32* %i
+
+  land.rhs.9:
+    %381 = load i32, i32* %y
+    %382 = rem i32 %381, 2
+    condbr %382, label %if.then.31, label %if.merge.31
+
+  if.cond.32:
+    %396 = icmpgt i32 1, 15
+    condbr %396, label %if.then.32, label %if.else.32
+
+  if.then.32:
+    store i32 0, i32* %ans
+    br label %if.merge.32
+
+  if.merge.32:
+    %419 = load i32, i32* %ans
+    store i32 %419, i32* %c
+    %420 = load i32, i32* %sum
+    store i32 %420, i32* %al
+
+  if.else.32:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %397 = load i32, i32* %c
+    %398 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 1
+    %399 = load i32, i32* %398
+    %400 = mul i32 %397, %399
+    store i32 %400, i32* %x
+    store i32 65535, i32* %y
+    br label %while.cond.21
+
+  while.cond.21:
+    %401 = load i32, i32* %i
+    %402 = icmplt i32 %401, 16
+    condbr %402, label %while.body.21, label %while.exit.21
+
+  while.body.21:
+    br label %if.cond.33
+
+  while.exit.21:
+
+  if.cond.33:
+    %403 = load i32, i32* %x
+    %404 = rem i32 %403, 2
+    condbr %404, label %land.rhs.10, label %if.merge.33
+
+  if.then.33:
+    %407 = load i32, i32* %ans
+    %408 = load i32, i32* %i
+    %409 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %408
+    %410 = load i32, i32* %409
+    %411 = mul i32 1, %410
+    %412 = add i32 %407, %411
+    store i32 %412, i32* %ans
+    br label %if.merge.33
+
+  if.merge.33:
+    %413 = load i32, i32* %x
+    %414 = div i32 %413, 2
+    store i32 %414, i32* %x
+    %415 = load i32, i32* %y
+    %416 = div i32 %415, 2
+    store i32 %416, i32* %y
+    %417 = load i32, i32* %i
+    %418 = add i32 %417, 1
+    store i32 %418, i32* %i
+
+  land.rhs.10:
+    %405 = load i32, i32* %y
+    %406 = rem i32 %405, 2
+    condbr %406, label %if.then.33, label %if.merge.33
+
+  if.cond.34:
+    %424 = load i32, i32* %y
+    %425 = icmpge i32 %424, 15
+    condbr %425, label %if.then.34, label %if.else.34
+
+  if.then.34:
+    br label %if.cond.35
+
+  if.merge.34:
+    %451 = load i32, i32* %ans
+    store i32 %451, i32* %mr
+
+  if.else.34:
+    br label %if.cond.36
+
+  if.cond.35:
+    %426 = load i32, i32* %x
+    %427 = icmplt i32 %426, 0
+    condbr %427, label %if.then.35, label %if.else.35
+
+  if.then.35:
+    store i32 65535, i32* %ans
+    br label %if.merge.35
+
+  if.merge.35:
+
+  if.else.35:
+    store i32 0, i32* %ans
+    br label %if.merge.35
+
+  if.cond.36:
+    %428 = load i32, i32* %y
+    %429 = icmpgt i32 %428, 0
+    condbr %429, label %if.then.36, label %if.else.36
+
+  if.then.36:
+    br label %if.cond.37
+
+  if.merge.36:
+
+  if.else.36:
+    %450 = load i32, i32* %x
+    store i32 %450, i32* %ans
+    br label %if.merge.36
+
+  if.cond.37:
+    %430 = load i32, i32* %x
+    %431 = icmpgt i32 %430, 32767
+    condbr %431, label %if.then.37, label %if.else.37
+
+  if.then.37:
+    %432 = load i32, i32* %x
+    %433 = load i32, i32* %y
+    %434 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %433
+    %435 = load i32, i32* %434
+    %436 = div i32 %432, %435
+    store i32 %436, i32* %x
+    %437 = load i32, i32* %x
+    %438 = add i32 %437, 65536
+    %439 = load i32, i32* %y
+    %440 = sub i32 15, %439
+    %441 = add i32 %440, 1
+    %442 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %441
+    %443 = load i32, i32* %442
+    %444 = sub i32 %438, %443
+    store i32 %444, i32* %ans
+    br label %if.merge.37
+
+  if.merge.37:
+
+  if.else.37:
+    %445 = load i32, i32* %x
+    %446 = load i32, i32* %y
+    %447 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %446
+    %448 = load i32, i32* %447
+    %449 = div i32 %445, %448
+    store i32 %449, i32* %ans
+    br label %if.merge.37
+
+  if.cond.38:
+    %455 = load i32, i32* %y
+    %456 = icmpge i32 %455, 15
+    condbr %456, label %if.then.38, label %if.else.38
+
+  if.then.38:
+    br label %if.cond.39
+
+  if.merge.38:
+    %482 = load i32, i32* %ans
+    store i32 %482, i32* %pr
+
+  if.else.38:
+    br label %if.cond.40
+
+  if.cond.39:
+    %457 = load i32, i32* %x
+    %458 = icmplt i32 %457, 0
+    condbr %458, label %if.then.39, label %if.else.39
+
+  if.then.39:
+    store i32 65535, i32* %ans
+    br label %if.merge.39
+
+  if.merge.39:
+
+  if.else.39:
+    store i32 0, i32* %ans
+    br label %if.merge.39
+
+  if.cond.40:
+    %459 = load i32, i32* %y
+    %460 = icmpgt i32 %459, 0
+    condbr %460, label %if.then.40, label %if.else.40
+
+  if.then.40:
+    br label %if.cond.41
+
+  if.merge.40:
+
+  if.else.40:
+    %481 = load i32, i32* %x
+    store i32 %481, i32* %ans
+    br label %if.merge.40
+
+  if.cond.41:
+    %461 = load i32, i32* %x
+    %462 = icmpgt i32 %461, 32767
+    condbr %462, label %if.then.41, label %if.else.41
+
+  if.then.41:
+    %463 = load i32, i32* %x
+    %464 = load i32, i32* %y
+    %465 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %464
+    %466 = load i32, i32* %465
+    %467 = div i32 %463, %466
+    store i32 %467, i32* %x
+    %468 = load i32, i32* %x
+    %469 = add i32 %468, 65536
+    %470 = load i32, i32* %y
+    %471 = sub i32 15, %470
+    %472 = add i32 %471, 1
+    %473 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %472
+    %474 = load i32, i32* %473
+    %475 = sub i32 %469, %474
+    store i32 %475, i32* %ans
+    br label %if.merge.41
+
+  if.merge.41:
+
+  if.else.41:
+    %476 = load i32, i32* %x
+    %477 = load i32, i32* %y
+    %478 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %477
+    %479 = load i32, i32* %478
+    %480 = div i32 %476, %479
+    store i32 %480, i32* %ans
+    br label %if.merge.41
+
+  while.cond.22:
+    %485 = load i32, i32* %pr
+    %486 = icmpgt i32 %485, 0
+    condbr %486, label %while.body.22, label %while.exit.22
+
+  while.body.22:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %487 = load i32, i32* %pr
+    store i32 %487, i32* %x
+    store i32 1, i32* %y
+    br label %while.cond.23
+
+  while.exit.22:
+    %968 = load i32, i32* %pres
+    store i32 %968, i32* %ans
+    %969 = load i32, i32* %ans
+    @putint(%969) : void
+    @putch(10) : void
+    store i32 2, i32* %cur
+    br label %while.cond.44
+
+  while.cond.23:
+    %488 = load i32, i32* %i
+    %489 = icmplt i32 %488, 16
+    condbr %489, label %while.body.23, label %while.exit.23
+
+  while.body.23:
+    br label %if.cond.42
+
+  while.exit.23:
+    br label %if.cond.43
+
+  if.cond.42:
+    %490 = load i32, i32* %x
+    %491 = rem i32 %490, 2
+    condbr %491, label %land.rhs.11, label %if.merge.42
+
+  if.then.42:
+    %494 = load i32, i32* %ans
+    %495 = load i32, i32* %i
+    %496 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %495
+    %497 = load i32, i32* %496
+    %498 = mul i32 1, %497
+    %499 = add i32 %494, %498
+    store i32 %499, i32* %ans
+    br label %if.merge.42
+
+  if.merge.42:
+    %500 = load i32, i32* %x
+    %501 = div i32 %500, 2
+    store i32 %501, i32* %x
+    %502 = load i32, i32* %y
+    %503 = div i32 %502, 2
+    store i32 %503, i32* %y
+    %504 = load i32, i32* %i
+    %505 = add i32 %504, 1
+    store i32 %505, i32* %i
+
+  land.rhs.11:
+    %492 = load i32, i32* %y
+    %493 = rem i32 %492, 2
+    condbr %493, label %if.then.42, label %if.merge.42
+
+  if.cond.43:
+    %506 = load i32, i32* %ans
+    condbr %506, label %if.then.43, label %if.merge.43
+
+  if.then.43:
+    %507 = load i32, i32* %pres
+    %ml = alloca i32
+    store i32 %507, i32* %ml
+    %508 = load i32, i32* %pl
+    %mr = alloca i32
+    store i32 %508, i32* %mr
+    %mres = alloca i32
+    store i32 0, i32* %mres
+    br label %while.cond.24
+
+  if.merge.43:
+    %723 = load i32, i32* %pl
+    %ml = alloca i32
+    store i32 %723, i32* %ml
+    %724 = load i32, i32* %pl
+    %mr = alloca i32
+    store i32 %724, i32* %mr
+    %mres = alloca i32
+    store i32 0, i32* %mres
+    br label %while.cond.34
+
+  while.cond.24:
+    %509 = load i32, i32* %mr
+    condbr %509, label %while.body.24, label %while.exit.24
+
+  while.body.24:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %510 = load i32, i32* %mr
+    store i32 %510, i32* %x
+    store i32 1, i32* %y
+    br label %while.cond.25
+
+  while.exit.24:
+    %721 = load i32, i32* %mres
+    store i32 %721, i32* %ans
+    %722 = load i32, i32* %ans
+    store i32 %722, i32* %pres
+
+  while.cond.25:
+    %511 = load i32, i32* %i
+    %512 = icmplt i32 %511, 16
+    condbr %512, label %while.body.25, label %while.exit.25
+
+  while.body.25:
+    br label %if.cond.44
+
+  while.exit.25:
+    br label %if.cond.45
+
+  if.cond.44:
+    %513 = load i32, i32* %x
+    %514 = rem i32 %513, 2
+    condbr %514, label %land.rhs.12, label %if.merge.44
+
+  if.then.44:
+    %517 = load i32, i32* %ans
+    %518 = load i32, i32* %i
+    %519 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %518
+    %520 = load i32, i32* %519
+    %521 = mul i32 1, %520
+    %522 = add i32 %517, %521
+    store i32 %522, i32* %ans
+    br label %if.merge.44
+
+  if.merge.44:
+    %523 = load i32, i32* %x
+    %524 = div i32 %523, 2
+    store i32 %524, i32* %x
+    %525 = load i32, i32* %y
+    %526 = div i32 %525, 2
+    store i32 %526, i32* %y
+    %527 = load i32, i32* %i
+    %528 = add i32 %527, 1
+    store i32 %528, i32* %i
+
+  land.rhs.12:
+    %515 = load i32, i32* %y
+    %516 = rem i32 %515, 2
+    condbr %516, label %if.then.44, label %if.merge.44
+
+  if.cond.45:
+    %529 = load i32, i32* %ans
+    condbr %529, label %if.then.45, label %if.merge.45
+
+  if.then.45:
+    %530 = load i32, i32* %mres
+    %al = alloca i32
+    store i32 %530, i32* %al
+    %531 = load i32, i32* %ml
+    %c = alloca i32
+    store i32 %531, i32* %c
+    %sum = alloca i32
+    br label %while.cond.26
+
+  if.merge.45:
+    %611 = load i32, i32* %ml
+    %al = alloca i32
+    store i32 %611, i32* %al
+    %612 = load i32, i32* %ml
+    %c = alloca i32
+    store i32 %612, i32* %c
+    %sum = alloca i32
+    br label %while.cond.30
+
+  while.cond.26:
+    %532 = load i32, i32* %c
+    condbr %532, label %while.body.26, label %while.exit.26
+
+  while.body.26:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %533 = load i32, i32* %al
+    store i32 %533, i32* %x
+    %534 = load i32, i32* %c
+    store i32 %534, i32* %y
+    br label %while.cond.27
+
+  while.exit.26:
+    %609 = load i32, i32* %al
+    store i32 %609, i32* %ans
+    %610 = load i32, i32* %ans
+    store i32 %610, i32* %mres
+
+  while.cond.27:
+    %535 = load i32, i32* %i
+    %536 = icmplt i32 %535, 16
+    condbr %536, label %while.body.27, label %while.exit.27
+
+  while.body.27:
+    br label %if.cond.46
+
+  while.exit.27:
+    %562 = load i32, i32* %ans
+    store i32 %562, i32* %sum
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %563 = load i32, i32* %al
+    store i32 %563, i32* %x
+    %564 = load i32, i32* %c
+    store i32 %564, i32* %y
+    br label %while.cond.28
+
+  if.cond.46:
+    %537 = load i32, i32* %x
+    %538 = rem i32 %537, 2
+    condbr %538, label %if.then.46, label %if.else.46
+
+  if.then.46:
+    br label %if.cond.47
+
+  if.merge.46:
+    %556 = load i32, i32* %x
+    %557 = div i32 %556, 2
+    store i32 %557, i32* %x
+    %558 = load i32, i32* %y
+    %559 = div i32 %558, 2
+    store i32 %559, i32* %y
+    %560 = load i32, i32* %i
+    %561 = add i32 %560, 1
+    store i32 %561, i32* %i
+
+  if.else.46:
+    br label %if.cond.48
+
+  if.cond.47:
+    %539 = load i32, i32* %y
+    %540 = rem i32 %539, 2
+    %541 = icmpeq i32 %540, 0
+    condbr %541, label %if.then.47, label %if.merge.47
+
+  if.then.47:
+    %542 = load i32, i32* %ans
+    %543 = load i32, i32* %i
+    %544 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %543
+    %545 = load i32, i32* %544
+    %546 = mul i32 1, %545
+    %547 = add i32 %542, %546
+    store i32 %547, i32* %ans
+    br label %if.merge.47
+
+  if.merge.47:
+
+  if.cond.48:
+    %548 = load i32, i32* %y
+    %549 = rem i32 %548, 2
+    condbr %549, label %if.then.48, label %if.merge.48
+
+  if.then.48:
+    %550 = load i32, i32* %ans
+    %551 = load i32, i32* %i
+    %552 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %551
+    %553 = load i32, i32* %552
+    %554 = mul i32 1, %553
+    %555 = add i32 %550, %554
+    store i32 %555, i32* %ans
+    br label %if.merge.48
+
+  if.merge.48:
+
+  while.cond.28:
+    %565 = load i32, i32* %i
+    %566 = icmplt i32 %565, 16
+    condbr %566, label %while.body.28, label %while.exit.28
+
+  while.body.28:
+    br label %if.cond.49
+
+  while.exit.28:
+    %583 = load i32, i32* %ans
+    store i32 %583, i32* %c
+    br label %if.cond.50
+
+  if.cond.49:
+    %567 = load i32, i32* %x
+    %568 = rem i32 %567, 2
+    condbr %568, label %land.rhs.13, label %if.merge.49
+
+  if.then.49:
+    %571 = load i32, i32* %ans
+    %572 = load i32, i32* %i
+    %573 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %572
+    %574 = load i32, i32* %573
+    %575 = mul i32 1, %574
+    %576 = add i32 %571, %575
+    store i32 %576, i32* %ans
+    br label %if.merge.49
+
+  if.merge.49:
+    %577 = load i32, i32* %x
+    %578 = div i32 %577, 2
+    store i32 %578, i32* %x
+    %579 = load i32, i32* %y
+    %580 = div i32 %579, 2
+    store i32 %580, i32* %y
+    %581 = load i32, i32* %i
+    %582 = add i32 %581, 1
+    store i32 %582, i32* %i
+
+  land.rhs.13:
+    %569 = load i32, i32* %y
+    %570 = rem i32 %569, 2
+    condbr %570, label %if.then.49, label %if.merge.49
+
+  if.cond.50:
+    %584 = icmpgt i32 1, 15
+    condbr %584, label %if.then.50, label %if.else.50
+
+  if.then.50:
+    store i32 0, i32* %ans
+    br label %if.merge.50
+
+  if.merge.50:
+    %607 = load i32, i32* %ans
+    store i32 %607, i32* %c
+    %608 = load i32, i32* %sum
+    store i32 %608, i32* %al
+
+  if.else.50:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %585 = load i32, i32* %c
+    %586 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 1
+    %587 = load i32, i32* %586
+    %588 = mul i32 %585, %587
+    store i32 %588, i32* %x
+    store i32 65535, i32* %y
+    br label %while.cond.29
+
+  while.cond.29:
+    %589 = load i32, i32* %i
+    %590 = icmplt i32 %589, 16
+    condbr %590, label %while.body.29, label %while.exit.29
+
+  while.body.29:
+    br label %if.cond.51
+
+  while.exit.29:
+
+  if.cond.51:
+    %591 = load i32, i32* %x
+    %592 = rem i32 %591, 2
+    condbr %592, label %land.rhs.14, label %if.merge.51
+
+  if.then.51:
+    %595 = load i32, i32* %ans
+    %596 = load i32, i32* %i
+    %597 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %596
+    %598 = load i32, i32* %597
+    %599 = mul i32 1, %598
+    %600 = add i32 %595, %599
+    store i32 %600, i32* %ans
+    br label %if.merge.51
+
+  if.merge.51:
+    %601 = load i32, i32* %x
+    %602 = div i32 %601, 2
+    store i32 %602, i32* %x
+    %603 = load i32, i32* %y
+    %604 = div i32 %603, 2
+    store i32 %604, i32* %y
+    %605 = load i32, i32* %i
+    %606 = add i32 %605, 1
+    store i32 %606, i32* %i
+
+  land.rhs.14:
+    %593 = load i32, i32* %y
+    %594 = rem i32 %593, 2
+    condbr %594, label %if.then.51, label %if.merge.51
+
+  while.cond.30:
+    %613 = load i32, i32* %c
+    condbr %613, label %while.body.30, label %while.exit.30
+
+  while.body.30:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %614 = load i32, i32* %al
+    store i32 %614, i32* %x
+    %615 = load i32, i32* %c
+    store i32 %615, i32* %y
+    br label %while.cond.31
+
+  while.exit.30:
+    %690 = load i32, i32* %al
+    store i32 %690, i32* %ans
+    %691 = load i32, i32* %ans
+    store i32 %691, i32* %ml
+    %692 = load i32, i32* %mr
+    store i32 %692, i32* %x
+    store i32 1, i32* %y
+    br label %if.cond.58
+
+  while.cond.31:
+    %616 = load i32, i32* %i
+    %617 = icmplt i32 %616, 16
+    condbr %617, label %while.body.31, label %while.exit.31
+
+  while.body.31:
+    br label %if.cond.52
+
+  while.exit.31:
+    %643 = load i32, i32* %ans
+    store i32 %643, i32* %sum
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %644 = load i32, i32* %al
+    store i32 %644, i32* %x
+    %645 = load i32, i32* %c
+    store i32 %645, i32* %y
+    br label %while.cond.32
+
+  if.cond.52:
+    %618 = load i32, i32* %x
+    %619 = rem i32 %618, 2
+    condbr %619, label %if.then.52, label %if.else.52
+
+  if.then.52:
+    br label %if.cond.53
+
+  if.merge.52:
+    %637 = load i32, i32* %x
+    %638 = div i32 %637, 2
+    store i32 %638, i32* %x
+    %639 = load i32, i32* %y
+    %640 = div i32 %639, 2
+    store i32 %640, i32* %y
+    %641 = load i32, i32* %i
+    %642 = add i32 %641, 1
+    store i32 %642, i32* %i
+
+  if.else.52:
+    br label %if.cond.54
+
+  if.cond.53:
+    %620 = load i32, i32* %y
+    %621 = rem i32 %620, 2
+    %622 = icmpeq i32 %621, 0
+    condbr %622, label %if.then.53, label %if.merge.53
+
+  if.then.53:
+    %623 = load i32, i32* %ans
+    %624 = load i32, i32* %i
+    %625 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %624
+    %626 = load i32, i32* %625
+    %627 = mul i32 1, %626
+    %628 = add i32 %623, %627
+    store i32 %628, i32* %ans
+    br label %if.merge.53
+
+  if.merge.53:
+
+  if.cond.54:
+    %629 = load i32, i32* %y
+    %630 = rem i32 %629, 2
+    condbr %630, label %if.then.54, label %if.merge.54
+
+  if.then.54:
+    %631 = load i32, i32* %ans
+    %632 = load i32, i32* %i
+    %633 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %632
+    %634 = load i32, i32* %633
+    %635 = mul i32 1, %634
+    %636 = add i32 %631, %635
+    store i32 %636, i32* %ans
+    br label %if.merge.54
+
+  if.merge.54:
+
+  while.cond.32:
+    %646 = load i32, i32* %i
+    %647 = icmplt i32 %646, 16
+    condbr %647, label %while.body.32, label %while.exit.32
+
+  while.body.32:
+    br label %if.cond.55
+
+  while.exit.32:
+    %664 = load i32, i32* %ans
+    store i32 %664, i32* %c
+    br label %if.cond.56
+
+  if.cond.55:
+    %648 = load i32, i32* %x
+    %649 = rem i32 %648, 2
+    condbr %649, label %land.rhs.15, label %if.merge.55
+
+  if.then.55:
+    %652 = load i32, i32* %ans
+    %653 = load i32, i32* %i
+    %654 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %653
+    %655 = load i32, i32* %654
+    %656 = mul i32 1, %655
+    %657 = add i32 %652, %656
+    store i32 %657, i32* %ans
+    br label %if.merge.55
+
+  if.merge.55:
+    %658 = load i32, i32* %x
+    %659 = div i32 %658, 2
+    store i32 %659, i32* %x
+    %660 = load i32, i32* %y
+    %661 = div i32 %660, 2
+    store i32 %661, i32* %y
+    %662 = load i32, i32* %i
+    %663 = add i32 %662, 1
+    store i32 %663, i32* %i
+
+  land.rhs.15:
+    %650 = load i32, i32* %y
+    %651 = rem i32 %650, 2
+    condbr %651, label %if.then.55, label %if.merge.55
+
+  if.cond.56:
+    %665 = icmpgt i32 1, 15
+    condbr %665, label %if.then.56, label %if.else.56
+
+  if.then.56:
+    store i32 0, i32* %ans
+    br label %if.merge.56
+
+  if.merge.56:
+    %688 = load i32, i32* %ans
+    store i32 %688, i32* %c
+    %689 = load i32, i32* %sum
+    store i32 %689, i32* %al
+
+  if.else.56:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %666 = load i32, i32* %c
+    %667 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 1
+    %668 = load i32, i32* %667
+    %669 = mul i32 %666, %668
+    store i32 %669, i32* %x
+    store i32 65535, i32* %y
+    br label %while.cond.33
+
+  while.cond.33:
+    %670 = load i32, i32* %i
+    %671 = icmplt i32 %670, 16
+    condbr %671, label %while.body.33, label %while.exit.33
+
+  while.body.33:
+    br label %if.cond.57
+
+  while.exit.33:
+
+  if.cond.57:
+    %672 = load i32, i32* %x
+    %673 = rem i32 %672, 2
+    condbr %673, label %land.rhs.16, label %if.merge.57
+
+  if.then.57:
+    %676 = load i32, i32* %ans
+    %677 = load i32, i32* %i
+    %678 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %677
+    %679 = load i32, i32* %678
+    %680 = mul i32 1, %679
+    %681 = add i32 %676, %680
+    store i32 %681, i32* %ans
+    br label %if.merge.57
+
+  if.merge.57:
+    %682 = load i32, i32* %x
+    %683 = div i32 %682, 2
+    store i32 %683, i32* %x
+    %684 = load i32, i32* %y
+    %685 = div i32 %684, 2
+    store i32 %685, i32* %y
+    %686 = load i32, i32* %i
+    %687 = add i32 %686, 1
+    store i32 %687, i32* %i
+
+  land.rhs.16:
+    %674 = load i32, i32* %y
+    %675 = rem i32 %674, 2
+    condbr %675, label %if.then.57, label %if.merge.57
+
+  if.cond.58:
+    %693 = load i32, i32* %y
+    %694 = icmpge i32 %693, 15
+    condbr %694, label %if.then.58, label %if.else.58
+
+  if.then.58:
+    br label %if.cond.59
+
+  if.merge.58:
+    %720 = load i32, i32* %ans
+    store i32 %720, i32* %mr
+
+  if.else.58:
+    br label %if.cond.60
+
+  if.cond.59:
+    %695 = load i32, i32* %x
+    %696 = icmplt i32 %695, 0
+    condbr %696, label %if.then.59, label %if.else.59
+
+  if.then.59:
+    store i32 65535, i32* %ans
+    br label %if.merge.59
+
+  if.merge.59:
+
+  if.else.59:
+    store i32 0, i32* %ans
+    br label %if.merge.59
+
+  if.cond.60:
+    %697 = load i32, i32* %y
+    %698 = icmpgt i32 %697, 0
+    condbr %698, label %if.then.60, label %if.else.60
+
+  if.then.60:
+    br label %if.cond.61
+
+  if.merge.60:
+
+  if.else.60:
+    %719 = load i32, i32* %x
+    store i32 %719, i32* %ans
+    br label %if.merge.60
+
+  if.cond.61:
+    %699 = load i32, i32* %x
+    %700 = icmpgt i32 %699, 32767
+    condbr %700, label %if.then.61, label %if.else.61
+
+  if.then.61:
+    %701 = load i32, i32* %x
+    %702 = load i32, i32* %y
+    %703 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %702
+    %704 = load i32, i32* %703
+    %705 = div i32 %701, %704
+    store i32 %705, i32* %x
+    %706 = load i32, i32* %x
+    %707 = add i32 %706, 65536
+    %708 = load i32, i32* %y
+    %709 = sub i32 15, %708
+    %710 = add i32 %709, 1
+    %711 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %710
+    %712 = load i32, i32* %711
+    %713 = sub i32 %707, %712
+    store i32 %713, i32* %ans
+    br label %if.merge.61
+
+  if.merge.61:
+
+  if.else.61:
+    %714 = load i32, i32* %x
+    %715 = load i32, i32* %y
+    %716 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %715
+    %717 = load i32, i32* %716
+    %718 = div i32 %714, %717
+    store i32 %718, i32* %ans
+    br label %if.merge.61
+
+  while.cond.34:
+    %725 = load i32, i32* %mr
+    condbr %725, label %while.body.34, label %while.exit.34
+
+  while.body.34:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %726 = load i32, i32* %mr
+    store i32 %726, i32* %x
+    store i32 1, i32* %y
+    br label %while.cond.35
+
+  while.exit.34:
+    %937 = load i32, i32* %mres
+    store i32 %937, i32* %ans
+    %938 = load i32, i32* %ans
+    store i32 %938, i32* %pl
+    %939 = load i32, i32* %pr
+    store i32 %939, i32* %x
+    store i32 1, i32* %y
+    br label %if.cond.80
+
+  while.cond.35:
+    %727 = load i32, i32* %i
+    %728 = icmplt i32 %727, 16
+    condbr %728, label %while.body.35, label %while.exit.35
+
+  while.body.35:
+    br label %if.cond.62
+
+  while.exit.35:
+    br label %if.cond.63
+
+  if.cond.62:
+    %729 = load i32, i32* %x
+    %730 = rem i32 %729, 2
+    condbr %730, label %land.rhs.17, label %if.merge.62
+
+  if.then.62:
+    %733 = load i32, i32* %ans
+    %734 = load i32, i32* %i
+    %735 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %734
+    %736 = load i32, i32* %735
+    %737 = mul i32 1, %736
+    %738 = add i32 %733, %737
+    store i32 %738, i32* %ans
+    br label %if.merge.62
+
+  if.merge.62:
+    %739 = load i32, i32* %x
+    %740 = div i32 %739, 2
+    store i32 %740, i32* %x
+    %741 = load i32, i32* %y
+    %742 = div i32 %741, 2
+    store i32 %742, i32* %y
+    %743 = load i32, i32* %i
+    %744 = add i32 %743, 1
+    store i32 %744, i32* %i
+
+  land.rhs.17:
+    %731 = load i32, i32* %y
+    %732 = rem i32 %731, 2
+    condbr %732, label %if.then.62, label %if.merge.62
+
+  if.cond.63:
+    %745 = load i32, i32* %ans
+    condbr %745, label %if.then.63, label %if.merge.63
+
+  if.then.63:
+    %746 = load i32, i32* %mres
+    %al = alloca i32
+    store i32 %746, i32* %al
+    %747 = load i32, i32* %ml
+    %c = alloca i32
+    store i32 %747, i32* %c
+    %sum = alloca i32
+    br label %while.cond.36
+
+  if.merge.63:
+    %827 = load i32, i32* %ml
+    %al = alloca i32
+    store i32 %827, i32* %al
+    %828 = load i32, i32* %ml
+    %c = alloca i32
+    store i32 %828, i32* %c
+    %sum = alloca i32
+    br label %while.cond.40
+
+  while.cond.36:
+    %748 = load i32, i32* %c
+    condbr %748, label %while.body.36, label %while.exit.36
+
+  while.body.36:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %749 = load i32, i32* %al
+    store i32 %749, i32* %x
+    %750 = load i32, i32* %c
+    store i32 %750, i32* %y
+    br label %while.cond.37
+
+  while.exit.36:
+    %825 = load i32, i32* %al
+    store i32 %825, i32* %ans
+    %826 = load i32, i32* %ans
+    store i32 %826, i32* %mres
+
+  while.cond.37:
+    %751 = load i32, i32* %i
+    %752 = icmplt i32 %751, 16
+    condbr %752, label %while.body.37, label %while.exit.37
+
+  while.body.37:
+    br label %if.cond.64
+
+  while.exit.37:
+    %778 = load i32, i32* %ans
+    store i32 %778, i32* %sum
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %779 = load i32, i32* %al
+    store i32 %779, i32* %x
+    %780 = load i32, i32* %c
+    store i32 %780, i32* %y
+    br label %while.cond.38
+
+  if.cond.64:
+    %753 = load i32, i32* %x
+    %754 = rem i32 %753, 2
+    condbr %754, label %if.then.64, label %if.else.64
+
+  if.then.64:
+    br label %if.cond.65
+
+  if.merge.64:
+    %772 = load i32, i32* %x
+    %773 = div i32 %772, 2
+    store i32 %773, i32* %x
+    %774 = load i32, i32* %y
+    %775 = div i32 %774, 2
+    store i32 %775, i32* %y
+    %776 = load i32, i32* %i
+    %777 = add i32 %776, 1
+    store i32 %777, i32* %i
+
+  if.else.64:
+    br label %if.cond.66
+
+  if.cond.65:
+    %755 = load i32, i32* %y
+    %756 = rem i32 %755, 2
+    %757 = icmpeq i32 %756, 0
+    condbr %757, label %if.then.65, label %if.merge.65
+
+  if.then.65:
+    %758 = load i32, i32* %ans
+    %759 = load i32, i32* %i
+    %760 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %759
+    %761 = load i32, i32* %760
+    %762 = mul i32 1, %761
+    %763 = add i32 %758, %762
+    store i32 %763, i32* %ans
+    br label %if.merge.65
+
+  if.merge.65:
+
+  if.cond.66:
+    %764 = load i32, i32* %y
+    %765 = rem i32 %764, 2
+    condbr %765, label %if.then.66, label %if.merge.66
+
+  if.then.66:
+    %766 = load i32, i32* %ans
+    %767 = load i32, i32* %i
+    %768 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %767
+    %769 = load i32, i32* %768
+    %770 = mul i32 1, %769
+    %771 = add i32 %766, %770
+    store i32 %771, i32* %ans
+    br label %if.merge.66
+
+  if.merge.66:
+
+  while.cond.38:
+    %781 = load i32, i32* %i
+    %782 = icmplt i32 %781, 16
+    condbr %782, label %while.body.38, label %while.exit.38
+
+  while.body.38:
+    br label %if.cond.67
+
+  while.exit.38:
+    %799 = load i32, i32* %ans
+    store i32 %799, i32* %c
+    br label %if.cond.68
+
+  if.cond.67:
+    %783 = load i32, i32* %x
+    %784 = rem i32 %783, 2
+    condbr %784, label %land.rhs.18, label %if.merge.67
+
+  if.then.67:
+    %787 = load i32, i32* %ans
+    %788 = load i32, i32* %i
+    %789 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %788
+    %790 = load i32, i32* %789
+    %791 = mul i32 1, %790
+    %792 = add i32 %787, %791
+    store i32 %792, i32* %ans
+    br label %if.merge.67
+
+  if.merge.67:
+    %793 = load i32, i32* %x
+    %794 = div i32 %793, 2
+    store i32 %794, i32* %x
+    %795 = load i32, i32* %y
+    %796 = div i32 %795, 2
+    store i32 %796, i32* %y
+    %797 = load i32, i32* %i
+    %798 = add i32 %797, 1
+    store i32 %798, i32* %i
+
+  land.rhs.18:
+    %785 = load i32, i32* %y
+    %786 = rem i32 %785, 2
+    condbr %786, label %if.then.67, label %if.merge.67
+
+  if.cond.68:
+    %800 = icmpgt i32 1, 15
+    condbr %800, label %if.then.68, label %if.else.68
+
+  if.then.68:
+    store i32 0, i32* %ans
+    br label %if.merge.68
+
+  if.merge.68:
+    %823 = load i32, i32* %ans
+    store i32 %823, i32* %c
+    %824 = load i32, i32* %sum
+    store i32 %824, i32* %al
+
+  if.else.68:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %801 = load i32, i32* %c
+    %802 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 1
+    %803 = load i32, i32* %802
+    %804 = mul i32 %801, %803
+    store i32 %804, i32* %x
+    store i32 65535, i32* %y
+    br label %while.cond.39
+
+  while.cond.39:
+    %805 = load i32, i32* %i
+    %806 = icmplt i32 %805, 16
+    condbr %806, label %while.body.39, label %while.exit.39
+
+  while.body.39:
+    br label %if.cond.69
+
+  while.exit.39:
+
+  if.cond.69:
+    %807 = load i32, i32* %x
+    %808 = rem i32 %807, 2
+    condbr %808, label %land.rhs.19, label %if.merge.69
+
+  if.then.69:
+    %811 = load i32, i32* %ans
+    %812 = load i32, i32* %i
+    %813 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %812
+    %814 = load i32, i32* %813
+    %815 = mul i32 1, %814
+    %816 = add i32 %811, %815
+    store i32 %816, i32* %ans
+    br label %if.merge.69
+
+  if.merge.69:
+    %817 = load i32, i32* %x
+    %818 = div i32 %817, 2
+    store i32 %818, i32* %x
+    %819 = load i32, i32* %y
+    %820 = div i32 %819, 2
+    store i32 %820, i32* %y
+    %821 = load i32, i32* %i
+    %822 = add i32 %821, 1
+    store i32 %822, i32* %i
+
+  land.rhs.19:
+    %809 = load i32, i32* %y
+    %810 = rem i32 %809, 2
+    condbr %810, label %if.then.69, label %if.merge.69
+
+  while.cond.40:
+    %829 = load i32, i32* %c
+    condbr %829, label %while.body.40, label %while.exit.40
+
+  while.body.40:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %830 = load i32, i32* %al
+    store i32 %830, i32* %x
+    %831 = load i32, i32* %c
+    store i32 %831, i32* %y
+    br label %while.cond.41
+
+  while.exit.40:
+    %906 = load i32, i32* %al
+    store i32 %906, i32* %ans
+    %907 = load i32, i32* %ans
+    store i32 %907, i32* %ml
+    %908 = load i32, i32* %mr
+    store i32 %908, i32* %x
+    store i32 1, i32* %y
+    br label %if.cond.76
+
+  while.cond.41:
+    %832 = load i32, i32* %i
+    %833 = icmplt i32 %832, 16
+    condbr %833, label %while.body.41, label %while.exit.41
+
+  while.body.41:
+    br label %if.cond.70
+
+  while.exit.41:
+    %859 = load i32, i32* %ans
+    store i32 %859, i32* %sum
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %860 = load i32, i32* %al
+    store i32 %860, i32* %x
+    %861 = load i32, i32* %c
+    store i32 %861, i32* %y
+    br label %while.cond.42
+
+  if.cond.70:
+    %834 = load i32, i32* %x
+    %835 = rem i32 %834, 2
+    condbr %835, label %if.then.70, label %if.else.70
+
+  if.then.70:
+    br label %if.cond.71
+
+  if.merge.70:
+    %853 = load i32, i32* %x
+    %854 = div i32 %853, 2
+    store i32 %854, i32* %x
+    %855 = load i32, i32* %y
+    %856 = div i32 %855, 2
+    store i32 %856, i32* %y
+    %857 = load i32, i32* %i
+    %858 = add i32 %857, 1
+    store i32 %858, i32* %i
+
+  if.else.70:
+    br label %if.cond.72
+
+  if.cond.71:
+    %836 = load i32, i32* %y
+    %837 = rem i32 %836, 2
+    %838 = icmpeq i32 %837, 0
+    condbr %838, label %if.then.71, label %if.merge.71
+
+  if.then.71:
+    %839 = load i32, i32* %ans
+    %840 = load i32, i32* %i
+    %841 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %840
+    %842 = load i32, i32* %841
+    %843 = mul i32 1, %842
+    %844 = add i32 %839, %843
+    store i32 %844, i32* %ans
+    br label %if.merge.71
+
+  if.merge.71:
+
+  if.cond.72:
+    %845 = load i32, i32* %y
+    %846 = rem i32 %845, 2
+    condbr %846, label %if.then.72, label %if.merge.72
+
+  if.then.72:
+    %847 = load i32, i32* %ans
+    %848 = load i32, i32* %i
+    %849 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %848
+    %850 = load i32, i32* %849
+    %851 = mul i32 1, %850
+    %852 = add i32 %847, %851
+    store i32 %852, i32* %ans
+    br label %if.merge.72
+
+  if.merge.72:
+
+  while.cond.42:
+    %862 = load i32, i32* %i
+    %863 = icmplt i32 %862, 16
+    condbr %863, label %while.body.42, label %while.exit.42
+
+  while.body.42:
+    br label %if.cond.73
+
+  while.exit.42:
+    %880 = load i32, i32* %ans
+    store i32 %880, i32* %c
+    br label %if.cond.74
+
+  if.cond.73:
+    %864 = load i32, i32* %x
+    %865 = rem i32 %864, 2
+    condbr %865, label %land.rhs.20, label %if.merge.73
+
+  if.then.73:
+    %868 = load i32, i32* %ans
+    %869 = load i32, i32* %i
+    %870 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %869
+    %871 = load i32, i32* %870
+    %872 = mul i32 1, %871
+    %873 = add i32 %868, %872
+    store i32 %873, i32* %ans
+    br label %if.merge.73
+
+  if.merge.73:
+    %874 = load i32, i32* %x
+    %875 = div i32 %874, 2
+    store i32 %875, i32* %x
+    %876 = load i32, i32* %y
+    %877 = div i32 %876, 2
+    store i32 %877, i32* %y
+    %878 = load i32, i32* %i
+    %879 = add i32 %878, 1
+    store i32 %879, i32* %i
+
+  land.rhs.20:
+    %866 = load i32, i32* %y
+    %867 = rem i32 %866, 2
+    condbr %867, label %if.then.73, label %if.merge.73
+
+  if.cond.74:
+    %881 = icmpgt i32 1, 15
+    condbr %881, label %if.then.74, label %if.else.74
+
+  if.then.74:
+    store i32 0, i32* %ans
+    br label %if.merge.74
+
+  if.merge.74:
+    %904 = load i32, i32* %ans
+    store i32 %904, i32* %c
+    %905 = load i32, i32* %sum
+    store i32 %905, i32* %al
+
+  if.else.74:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %882 = load i32, i32* %c
+    %883 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 1
+    %884 = load i32, i32* %883
+    %885 = mul i32 %882, %884
+    store i32 %885, i32* %x
+    store i32 65535, i32* %y
+    br label %while.cond.43
+
+  while.cond.43:
+    %886 = load i32, i32* %i
+    %887 = icmplt i32 %886, 16
+    condbr %887, label %while.body.43, label %while.exit.43
+
+  while.body.43:
+    br label %if.cond.75
+
+  while.exit.43:
+
+  if.cond.75:
+    %888 = load i32, i32* %x
+    %889 = rem i32 %888, 2
+    condbr %889, label %land.rhs.21, label %if.merge.75
+
+  if.then.75:
+    %892 = load i32, i32* %ans
+    %893 = load i32, i32* %i
+    %894 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %893
+    %895 = load i32, i32* %894
+    %896 = mul i32 1, %895
+    %897 = add i32 %892, %896
+    store i32 %897, i32* %ans
+    br label %if.merge.75
+
+  if.merge.75:
+    %898 = load i32, i32* %x
+    %899 = div i32 %898, 2
+    store i32 %899, i32* %x
+    %900 = load i32, i32* %y
+    %901 = div i32 %900, 2
+    store i32 %901, i32* %y
+    %902 = load i32, i32* %i
+    %903 = add i32 %902, 1
+    store i32 %903, i32* %i
+
+  land.rhs.21:
+    %890 = load i32, i32* %y
+    %891 = rem i32 %890, 2
+    condbr %891, label %if.then.75, label %if.merge.75
+
+  if.cond.76:
+    %909 = load i32, i32* %y
+    %910 = icmpge i32 %909, 15
+    condbr %910, label %if.then.76, label %if.else.76
+
+  if.then.76:
+    br label %if.cond.77
+
+  if.merge.76:
+    %936 = load i32, i32* %ans
+    store i32 %936, i32* %mr
+
+  if.else.76:
+    br label %if.cond.78
+
+  if.cond.77:
+    %911 = load i32, i32* %x
+    %912 = icmplt i32 %911, 0
+    condbr %912, label %if.then.77, label %if.else.77
+
+  if.then.77:
+    store i32 65535, i32* %ans
+    br label %if.merge.77
+
+  if.merge.77:
+
+  if.else.77:
+    store i32 0, i32* %ans
+    br label %if.merge.77
+
+  if.cond.78:
+    %913 = load i32, i32* %y
+    %914 = icmpgt i32 %913, 0
+    condbr %914, label %if.then.78, label %if.else.78
+
+  if.then.78:
+    br label %if.cond.79
+
+  if.merge.78:
+
+  if.else.78:
+    %935 = load i32, i32* %x
+    store i32 %935, i32* %ans
+    br label %if.merge.78
+
+  if.cond.79:
+    %915 = load i32, i32* %x
+    %916 = icmpgt i32 %915, 32767
+    condbr %916, label %if.then.79, label %if.else.79
+
+  if.then.79:
+    %917 = load i32, i32* %x
+    %918 = load i32, i32* %y
+    %919 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %918
+    %920 = load i32, i32* %919
+    %921 = div i32 %917, %920
+    store i32 %921, i32* %x
+    %922 = load i32, i32* %x
+    %923 = add i32 %922, 65536
+    %924 = load i32, i32* %y
+    %925 = sub i32 15, %924
+    %926 = add i32 %925, 1
+    %927 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %926
+    %928 = load i32, i32* %927
+    %929 = sub i32 %923, %928
+    store i32 %929, i32* %ans
+    br label %if.merge.79
+
+  if.merge.79:
+
+  if.else.79:
+    %930 = load i32, i32* %x
+    %931 = load i32, i32* %y
+    %932 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %931
+    %933 = load i32, i32* %932
+    %934 = div i32 %930, %933
+    store i32 %934, i32* %ans
+    br label %if.merge.79
+
+  if.cond.80:
+    %940 = load i32, i32* %y
+    %941 = icmpge i32 %940, 15
+    condbr %941, label %if.then.80, label %if.else.80
+
+  if.then.80:
+    br label %if.cond.81
+
+  if.merge.80:
+    %967 = load i32, i32* %ans
+    store i32 %967, i32* %pr
+
+  if.else.80:
+    br label %if.cond.82
+
+  if.cond.81:
+    %942 = load i32, i32* %x
+    %943 = icmplt i32 %942, 0
+    condbr %943, label %if.then.81, label %if.else.81
+
+  if.then.81:
+    store i32 65535, i32* %ans
+    br label %if.merge.81
+
+  if.merge.81:
+
+  if.else.81:
+    store i32 0, i32* %ans
+    br label %if.merge.81
+
+  if.cond.82:
+    %944 = load i32, i32* %y
+    %945 = icmpgt i32 %944, 0
+    condbr %945, label %if.then.82, label %if.else.82
+
+  if.then.82:
+    br label %if.cond.83
+
+  if.merge.82:
+
+  if.else.82:
+    %966 = load i32, i32* %x
+    store i32 %966, i32* %ans
+    br label %if.merge.82
+
+  if.cond.83:
+    %946 = load i32, i32* %x
+    %947 = icmpgt i32 %946, 32767
+    condbr %947, label %if.then.83, label %if.else.83
+
+  if.then.83:
+    %948 = load i32, i32* %x
+    %949 = load i32, i32* %y
+    %950 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %949
+    %951 = load i32, i32* %950
+    %952 = div i32 %948, %951
+    store i32 %952, i32* %x
+    %953 = load i32, i32* %x
+    %954 = add i32 %953, 65536
+    %955 = load i32, i32* %y
+    %956 = sub i32 15, %955
+    %957 = add i32 %956, 1
+    %958 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %957
+    %959 = load i32, i32* %958
+    %960 = sub i32 %954, %959
+    store i32 %960, i32* %ans
+    br label %if.merge.83
+
+  if.merge.83:
+
+  if.else.83:
+    %961 = load i32, i32* %x
+    %962 = load i32, i32* %y
+    %963 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %962
+    %964 = load i32, i32* %963
+    %965 = div i32 %961, %964
+    store i32 %965, i32* %ans
+    br label %if.merge.83
+
+  while.cond.44:
+    %970 = load i32, i32* %cur
+    %971 = icmplt i32 %970, 16
+    condbr %971, label %while.body.44, label %while.exit.44
+
+  while.body.44:
+    %pl = alloca i32
+    store i32 2, i32* %pl
+    %972 = load i32, i32* %cur
+    %pr = alloca i32
+    store i32 %972, i32* %pr
+    %pres = alloca i32
+    store i32 1, i32* %pres
+    br label %while.cond.45
+
+  while.exit.44:
+    store i32 0, i32* %cur
+    br label %while.cond.67
+
+  while.cond.45:
+    %973 = load i32, i32* %pr
+    %974 = icmpgt i32 %973, 0
+    condbr %974, label %while.body.45, label %while.exit.45
+
+  while.body.45:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %975 = load i32, i32* %pr
+    store i32 %975, i32* %x
+    store i32 1, i32* %y
+    br label %while.cond.46
+
+  while.exit.45:
+    %1456 = load i32, i32* %pres
+    store i32 %1456, i32* %ans
+    %1457 = load i32, i32* %ans
+    @putint(%1457) : void
+    @putch(10) : void
+    %1458 = load i32, i32* %cur
+    %1459 = add i32 %1458, 1
+    store i32 %1459, i32* %cur
+
+  while.cond.46:
+    %976 = load i32, i32* %i
+    %977 = icmplt i32 %976, 16
+    condbr %977, label %while.body.46, label %while.exit.46
+
+  while.body.46:
+    br label %if.cond.84
+
+  while.exit.46:
+    br label %if.cond.85
+
+  if.cond.84:
+    %978 = load i32, i32* %x
+    %979 = rem i32 %978, 2
+    condbr %979, label %land.rhs.22, label %if.merge.84
+
+  if.then.84:
+    %982 = load i32, i32* %ans
+    %983 = load i32, i32* %i
+    %984 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %983
+    %985 = load i32, i32* %984
+    %986 = mul i32 1, %985
+    %987 = add i32 %982, %986
+    store i32 %987, i32* %ans
+    br label %if.merge.84
+
+  if.merge.84:
+    %988 = load i32, i32* %x
+    %989 = div i32 %988, 2
+    store i32 %989, i32* %x
+    %990 = load i32, i32* %y
+    %991 = div i32 %990, 2
+    store i32 %991, i32* %y
+    %992 = load i32, i32* %i
+    %993 = add i32 %992, 1
+    store i32 %993, i32* %i
+
+  land.rhs.22:
+    %980 = load i32, i32* %y
+    %981 = rem i32 %980, 2
+    condbr %981, label %if.then.84, label %if.merge.84
+
+  if.cond.85:
+    %994 = load i32, i32* %ans
+    condbr %994, label %if.then.85, label %if.merge.85
+
+  if.then.85:
+    %995 = load i32, i32* %pres
+    %ml = alloca i32
+    store i32 %995, i32* %ml
+    %996 = load i32, i32* %pl
+    %mr = alloca i32
+    store i32 %996, i32* %mr
+    %mres = alloca i32
+    store i32 0, i32* %mres
+    br label %while.cond.47
+
+  if.merge.85:
+    %1211 = load i32, i32* %pl
+    %ml = alloca i32
+    store i32 %1211, i32* %ml
+    %1212 = load i32, i32* %pl
+    %mr = alloca i32
+    store i32 %1212, i32* %mr
+    %mres = alloca i32
+    store i32 0, i32* %mres
+    br label %while.cond.57
+
+  while.cond.47:
+    %997 = load i32, i32* %mr
+    condbr %997, label %while.body.47, label %while.exit.47
+
+  while.body.47:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %998 = load i32, i32* %mr
+    store i32 %998, i32* %x
+    store i32 1, i32* %y
+    br label %while.cond.48
+
+  while.exit.47:
+    %1209 = load i32, i32* %mres
+    store i32 %1209, i32* %ans
+    %1210 = load i32, i32* %ans
+    store i32 %1210, i32* %pres
+
+  while.cond.48:
+    %999 = load i32, i32* %i
+    %1000 = icmplt i32 %999, 16
+    condbr %1000, label %while.body.48, label %while.exit.48
+
+  while.body.48:
+    br label %if.cond.86
+
+  while.exit.48:
+    br label %if.cond.87
+
+  if.cond.86:
+    %1001 = load i32, i32* %x
+    %1002 = rem i32 %1001, 2
+    condbr %1002, label %land.rhs.23, label %if.merge.86
+
+  if.then.86:
+    %1005 = load i32, i32* %ans
+    %1006 = load i32, i32* %i
+    %1007 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1006
+    %1008 = load i32, i32* %1007
+    %1009 = mul i32 1, %1008
+    %1010 = add i32 %1005, %1009
+    store i32 %1010, i32* %ans
+    br label %if.merge.86
+
+  if.merge.86:
+    %1011 = load i32, i32* %x
+    %1012 = div i32 %1011, 2
+    store i32 %1012, i32* %x
+    %1013 = load i32, i32* %y
+    %1014 = div i32 %1013, 2
+    store i32 %1014, i32* %y
+    %1015 = load i32, i32* %i
+    %1016 = add i32 %1015, 1
+    store i32 %1016, i32* %i
+
+  land.rhs.23:
+    %1003 = load i32, i32* %y
+    %1004 = rem i32 %1003, 2
+    condbr %1004, label %if.then.86, label %if.merge.86
+
+  if.cond.87:
+    %1017 = load i32, i32* %ans
+    condbr %1017, label %if.then.87, label %if.merge.87
+
+  if.then.87:
+    %1018 = load i32, i32* %mres
+    %al = alloca i32
+    store i32 %1018, i32* %al
+    %1019 = load i32, i32* %ml
+    %c = alloca i32
+    store i32 %1019, i32* %c
+    %sum = alloca i32
+    br label %while.cond.49
+
+  if.merge.87:
+    %1099 = load i32, i32* %ml
+    %al = alloca i32
+    store i32 %1099, i32* %al
+    %1100 = load i32, i32* %ml
+    %c = alloca i32
+    store i32 %1100, i32* %c
+    %sum = alloca i32
+    br label %while.cond.53
+
+  while.cond.49:
+    %1020 = load i32, i32* %c
+    condbr %1020, label %while.body.49, label %while.exit.49
+
+  while.body.49:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1021 = load i32, i32* %al
+    store i32 %1021, i32* %x
+    %1022 = load i32, i32* %c
+    store i32 %1022, i32* %y
+    br label %while.cond.50
+
+  while.exit.49:
+    %1097 = load i32, i32* %al
+    store i32 %1097, i32* %ans
+    %1098 = load i32, i32* %ans
+    store i32 %1098, i32* %mres
+
+  while.cond.50:
+    %1023 = load i32, i32* %i
+    %1024 = icmplt i32 %1023, 16
+    condbr %1024, label %while.body.50, label %while.exit.50
+
+  while.body.50:
+    br label %if.cond.88
+
+  while.exit.50:
+    %1050 = load i32, i32* %ans
+    store i32 %1050, i32* %sum
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1051 = load i32, i32* %al
+    store i32 %1051, i32* %x
+    %1052 = load i32, i32* %c
+    store i32 %1052, i32* %y
+    br label %while.cond.51
+
+  if.cond.88:
+    %1025 = load i32, i32* %x
+    %1026 = rem i32 %1025, 2
+    condbr %1026, label %if.then.88, label %if.else.88
+
+  if.then.88:
+    br label %if.cond.89
+
+  if.merge.88:
+    %1044 = load i32, i32* %x
+    %1045 = div i32 %1044, 2
+    store i32 %1045, i32* %x
+    %1046 = load i32, i32* %y
+    %1047 = div i32 %1046, 2
+    store i32 %1047, i32* %y
+    %1048 = load i32, i32* %i
+    %1049 = add i32 %1048, 1
+    store i32 %1049, i32* %i
+
+  if.else.88:
+    br label %if.cond.90
+
+  if.cond.89:
+    %1027 = load i32, i32* %y
+    %1028 = rem i32 %1027, 2
+    %1029 = icmpeq i32 %1028, 0
+    condbr %1029, label %if.then.89, label %if.merge.89
+
+  if.then.89:
+    %1030 = load i32, i32* %ans
+    %1031 = load i32, i32* %i
+    %1032 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1031
+    %1033 = load i32, i32* %1032
+    %1034 = mul i32 1, %1033
+    %1035 = add i32 %1030, %1034
+    store i32 %1035, i32* %ans
+    br label %if.merge.89
+
+  if.merge.89:
+
+  if.cond.90:
+    %1036 = load i32, i32* %y
+    %1037 = rem i32 %1036, 2
+    condbr %1037, label %if.then.90, label %if.merge.90
+
+  if.then.90:
+    %1038 = load i32, i32* %ans
+    %1039 = load i32, i32* %i
+    %1040 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1039
+    %1041 = load i32, i32* %1040
+    %1042 = mul i32 1, %1041
+    %1043 = add i32 %1038, %1042
+    store i32 %1043, i32* %ans
+    br label %if.merge.90
+
+  if.merge.90:
+
+  while.cond.51:
+    %1053 = load i32, i32* %i
+    %1054 = icmplt i32 %1053, 16
+    condbr %1054, label %while.body.51, label %while.exit.51
+
+  while.body.51:
+    br label %if.cond.91
+
+  while.exit.51:
+    %1071 = load i32, i32* %ans
+    store i32 %1071, i32* %c
+    br label %if.cond.92
+
+  if.cond.91:
+    %1055 = load i32, i32* %x
+    %1056 = rem i32 %1055, 2
+    condbr %1056, label %land.rhs.24, label %if.merge.91
+
+  if.then.91:
+    %1059 = load i32, i32* %ans
+    %1060 = load i32, i32* %i
+    %1061 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1060
+    %1062 = load i32, i32* %1061
+    %1063 = mul i32 1, %1062
+    %1064 = add i32 %1059, %1063
+    store i32 %1064, i32* %ans
+    br label %if.merge.91
+
+  if.merge.91:
+    %1065 = load i32, i32* %x
+    %1066 = div i32 %1065, 2
+    store i32 %1066, i32* %x
+    %1067 = load i32, i32* %y
+    %1068 = div i32 %1067, 2
+    store i32 %1068, i32* %y
+    %1069 = load i32, i32* %i
+    %1070 = add i32 %1069, 1
+    store i32 %1070, i32* %i
+
+  land.rhs.24:
+    %1057 = load i32, i32* %y
+    %1058 = rem i32 %1057, 2
+    condbr %1058, label %if.then.91, label %if.merge.91
+
+  if.cond.92:
+    %1072 = icmpgt i32 1, 15
+    condbr %1072, label %if.then.92, label %if.else.92
+
+  if.then.92:
+    store i32 0, i32* %ans
+    br label %if.merge.92
+
+  if.merge.92:
+    %1095 = load i32, i32* %ans
+    store i32 %1095, i32* %c
+    %1096 = load i32, i32* %sum
+    store i32 %1096, i32* %al
+
+  if.else.92:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1073 = load i32, i32* %c
+    %1074 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 1
+    %1075 = load i32, i32* %1074
+    %1076 = mul i32 %1073, %1075
+    store i32 %1076, i32* %x
+    store i32 65535, i32* %y
+    br label %while.cond.52
+
+  while.cond.52:
+    %1077 = load i32, i32* %i
+    %1078 = icmplt i32 %1077, 16
+    condbr %1078, label %while.body.52, label %while.exit.52
+
+  while.body.52:
+    br label %if.cond.93
+
+  while.exit.52:
+
+  if.cond.93:
+    %1079 = load i32, i32* %x
+    %1080 = rem i32 %1079, 2
+    condbr %1080, label %land.rhs.25, label %if.merge.93
+
+  if.then.93:
+    %1083 = load i32, i32* %ans
+    %1084 = load i32, i32* %i
+    %1085 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1084
+    %1086 = load i32, i32* %1085
+    %1087 = mul i32 1, %1086
+    %1088 = add i32 %1083, %1087
+    store i32 %1088, i32* %ans
+    br label %if.merge.93
+
+  if.merge.93:
+    %1089 = load i32, i32* %x
+    %1090 = div i32 %1089, 2
+    store i32 %1090, i32* %x
+    %1091 = load i32, i32* %y
+    %1092 = div i32 %1091, 2
+    store i32 %1092, i32* %y
+    %1093 = load i32, i32* %i
+    %1094 = add i32 %1093, 1
+    store i32 %1094, i32* %i
+
+  land.rhs.25:
+    %1081 = load i32, i32* %y
+    %1082 = rem i32 %1081, 2
+    condbr %1082, label %if.then.93, label %if.merge.93
+
+  while.cond.53:
+    %1101 = load i32, i32* %c
+    condbr %1101, label %while.body.53, label %while.exit.53
+
+  while.body.53:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1102 = load i32, i32* %al
+    store i32 %1102, i32* %x
+    %1103 = load i32, i32* %c
+    store i32 %1103, i32* %y
+    br label %while.cond.54
+
+  while.exit.53:
+    %1178 = load i32, i32* %al
+    store i32 %1178, i32* %ans
+    %1179 = load i32, i32* %ans
+    store i32 %1179, i32* %ml
+    %1180 = load i32, i32* %mr
+    store i32 %1180, i32* %x
+    store i32 1, i32* %y
+    br label %if.cond.100
+
+  while.cond.54:
+    %1104 = load i32, i32* %i
+    %1105 = icmplt i32 %1104, 16
+    condbr %1105, label %while.body.54, label %while.exit.54
+
+  while.body.54:
+    br label %if.cond.94
+
+  while.exit.54:
+    %1131 = load i32, i32* %ans
+    store i32 %1131, i32* %sum
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1132 = load i32, i32* %al
+    store i32 %1132, i32* %x
+    %1133 = load i32, i32* %c
+    store i32 %1133, i32* %y
+    br label %while.cond.55
+
+  if.cond.94:
+    %1106 = load i32, i32* %x
+    %1107 = rem i32 %1106, 2
+    condbr %1107, label %if.then.94, label %if.else.94
+
+  if.then.94:
+    br label %if.cond.95
+
+  if.merge.94:
+    %1125 = load i32, i32* %x
+    %1126 = div i32 %1125, 2
+    store i32 %1126, i32* %x
+    %1127 = load i32, i32* %y
+    %1128 = div i32 %1127, 2
+    store i32 %1128, i32* %y
+    %1129 = load i32, i32* %i
+    %1130 = add i32 %1129, 1
+    store i32 %1130, i32* %i
+
+  if.else.94:
+    br label %if.cond.96
+
+  if.cond.95:
+    %1108 = load i32, i32* %y
+    %1109 = rem i32 %1108, 2
+    %1110 = icmpeq i32 %1109, 0
+    condbr %1110, label %if.then.95, label %if.merge.95
+
+  if.then.95:
+    %1111 = load i32, i32* %ans
+    %1112 = load i32, i32* %i
+    %1113 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1112
+    %1114 = load i32, i32* %1113
+    %1115 = mul i32 1, %1114
+    %1116 = add i32 %1111, %1115
+    store i32 %1116, i32* %ans
+    br label %if.merge.95
+
+  if.merge.95:
+
+  if.cond.96:
+    %1117 = load i32, i32* %y
+    %1118 = rem i32 %1117, 2
+    condbr %1118, label %if.then.96, label %if.merge.96
+
+  if.then.96:
+    %1119 = load i32, i32* %ans
+    %1120 = load i32, i32* %i
+    %1121 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1120
+    %1122 = load i32, i32* %1121
+    %1123 = mul i32 1, %1122
+    %1124 = add i32 %1119, %1123
+    store i32 %1124, i32* %ans
+    br label %if.merge.96
+
+  if.merge.96:
+
+  while.cond.55:
+    %1134 = load i32, i32* %i
+    %1135 = icmplt i32 %1134, 16
+    condbr %1135, label %while.body.55, label %while.exit.55
+
+  while.body.55:
+    br label %if.cond.97
+
+  while.exit.55:
+    %1152 = load i32, i32* %ans
+    store i32 %1152, i32* %c
+    br label %if.cond.98
+
+  if.cond.97:
+    %1136 = load i32, i32* %x
+    %1137 = rem i32 %1136, 2
+    condbr %1137, label %land.rhs.26, label %if.merge.97
+
+  if.then.97:
+    %1140 = load i32, i32* %ans
+    %1141 = load i32, i32* %i
+    %1142 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1141
+    %1143 = load i32, i32* %1142
+    %1144 = mul i32 1, %1143
+    %1145 = add i32 %1140, %1144
+    store i32 %1145, i32* %ans
+    br label %if.merge.97
+
+  if.merge.97:
+    %1146 = load i32, i32* %x
+    %1147 = div i32 %1146, 2
+    store i32 %1147, i32* %x
+    %1148 = load i32, i32* %y
+    %1149 = div i32 %1148, 2
+    store i32 %1149, i32* %y
+    %1150 = load i32, i32* %i
+    %1151 = add i32 %1150, 1
+    store i32 %1151, i32* %i
+
+  land.rhs.26:
+    %1138 = load i32, i32* %y
+    %1139 = rem i32 %1138, 2
+    condbr %1139, label %if.then.97, label %if.merge.97
+
+  if.cond.98:
+    %1153 = icmpgt i32 1, 15
+    condbr %1153, label %if.then.98, label %if.else.98
+
+  if.then.98:
+    store i32 0, i32* %ans
+    br label %if.merge.98
+
+  if.merge.98:
+    %1176 = load i32, i32* %ans
+    store i32 %1176, i32* %c
+    %1177 = load i32, i32* %sum
+    store i32 %1177, i32* %al
+
+  if.else.98:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1154 = load i32, i32* %c
+    %1155 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 1
+    %1156 = load i32, i32* %1155
+    %1157 = mul i32 %1154, %1156
+    store i32 %1157, i32* %x
+    store i32 65535, i32* %y
+    br label %while.cond.56
+
+  while.cond.56:
+    %1158 = load i32, i32* %i
+    %1159 = icmplt i32 %1158, 16
+    condbr %1159, label %while.body.56, label %while.exit.56
+
+  while.body.56:
+    br label %if.cond.99
+
+  while.exit.56:
+
+  if.cond.99:
+    %1160 = load i32, i32* %x
+    %1161 = rem i32 %1160, 2
+    condbr %1161, label %land.rhs.27, label %if.merge.99
+
+  if.then.99:
+    %1164 = load i32, i32* %ans
+    %1165 = load i32, i32* %i
+    %1166 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1165
+    %1167 = load i32, i32* %1166
+    %1168 = mul i32 1, %1167
+    %1169 = add i32 %1164, %1168
+    store i32 %1169, i32* %ans
+    br label %if.merge.99
+
+  if.merge.99:
+    %1170 = load i32, i32* %x
+    %1171 = div i32 %1170, 2
+    store i32 %1171, i32* %x
+    %1172 = load i32, i32* %y
+    %1173 = div i32 %1172, 2
+    store i32 %1173, i32* %y
+    %1174 = load i32, i32* %i
+    %1175 = add i32 %1174, 1
+    store i32 %1175, i32* %i
+
+  land.rhs.27:
+    %1162 = load i32, i32* %y
+    %1163 = rem i32 %1162, 2
+    condbr %1163, label %if.then.99, label %if.merge.99
+
+  if.cond.100:
+    %1181 = load i32, i32* %y
+    %1182 = icmpge i32 %1181, 15
+    condbr %1182, label %if.then.100, label %if.else.100
+
+  if.then.100:
+    br label %if.cond.101
+
+  if.merge.100:
+    %1208 = load i32, i32* %ans
+    store i32 %1208, i32* %mr
+
+  if.else.100:
+    br label %if.cond.102
+
+  if.cond.101:
+    %1183 = load i32, i32* %x
+    %1184 = icmplt i32 %1183, 0
+    condbr %1184, label %if.then.101, label %if.else.101
+
+  if.then.101:
+    store i32 65535, i32* %ans
+    br label %if.merge.101
+
+  if.merge.101:
+
+  if.else.101:
+    store i32 0, i32* %ans
+    br label %if.merge.101
+
+  if.cond.102:
+    %1185 = load i32, i32* %y
+    %1186 = icmpgt i32 %1185, 0
+    condbr %1186, label %if.then.102, label %if.else.102
+
+  if.then.102:
+    br label %if.cond.103
+
+  if.merge.102:
+
+  if.else.102:
+    %1207 = load i32, i32* %x
+    store i32 %1207, i32* %ans
+    br label %if.merge.102
+
+  if.cond.103:
+    %1187 = load i32, i32* %x
+    %1188 = icmpgt i32 %1187, 32767
+    condbr %1188, label %if.then.103, label %if.else.103
+
+  if.then.103:
+    %1189 = load i32, i32* %x
+    %1190 = load i32, i32* %y
+    %1191 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1190
+    %1192 = load i32, i32* %1191
+    %1193 = div i32 %1189, %1192
+    store i32 %1193, i32* %x
+    %1194 = load i32, i32* %x
+    %1195 = add i32 %1194, 65536
+    %1196 = load i32, i32* %y
+    %1197 = sub i32 15, %1196
+    %1198 = add i32 %1197, 1
+    %1199 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1198
+    %1200 = load i32, i32* %1199
+    %1201 = sub i32 %1195, %1200
+    store i32 %1201, i32* %ans
+    br label %if.merge.103
+
+  if.merge.103:
+
+  if.else.103:
+    %1202 = load i32, i32* %x
+    %1203 = load i32, i32* %y
+    %1204 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1203
+    %1205 = load i32, i32* %1204
+    %1206 = div i32 %1202, %1205
+    store i32 %1206, i32* %ans
+    br label %if.merge.103
+
+  while.cond.57:
+    %1213 = load i32, i32* %mr
+    condbr %1213, label %while.body.57, label %while.exit.57
+
+  while.body.57:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1214 = load i32, i32* %mr
+    store i32 %1214, i32* %x
+    store i32 1, i32* %y
+    br label %while.cond.58
+
+  while.exit.57:
+    %1425 = load i32, i32* %mres
+    store i32 %1425, i32* %ans
+    %1426 = load i32, i32* %ans
+    store i32 %1426, i32* %pl
+    %1427 = load i32, i32* %pr
+    store i32 %1427, i32* %x
+    store i32 1, i32* %y
+    br label %if.cond.122
+
+  while.cond.58:
+    %1215 = load i32, i32* %i
+    %1216 = icmplt i32 %1215, 16
+    condbr %1216, label %while.body.58, label %while.exit.58
+
+  while.body.58:
+    br label %if.cond.104
+
+  while.exit.58:
+    br label %if.cond.105
+
+  if.cond.104:
+    %1217 = load i32, i32* %x
+    %1218 = rem i32 %1217, 2
+    condbr %1218, label %land.rhs.28, label %if.merge.104
+
+  if.then.104:
+    %1221 = load i32, i32* %ans
+    %1222 = load i32, i32* %i
+    %1223 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1222
+    %1224 = load i32, i32* %1223
+    %1225 = mul i32 1, %1224
+    %1226 = add i32 %1221, %1225
+    store i32 %1226, i32* %ans
+    br label %if.merge.104
+
+  if.merge.104:
+    %1227 = load i32, i32* %x
+    %1228 = div i32 %1227, 2
+    store i32 %1228, i32* %x
+    %1229 = load i32, i32* %y
+    %1230 = div i32 %1229, 2
+    store i32 %1230, i32* %y
+    %1231 = load i32, i32* %i
+    %1232 = add i32 %1231, 1
+    store i32 %1232, i32* %i
+
+  land.rhs.28:
+    %1219 = load i32, i32* %y
+    %1220 = rem i32 %1219, 2
+    condbr %1220, label %if.then.104, label %if.merge.104
+
+  if.cond.105:
+    %1233 = load i32, i32* %ans
+    condbr %1233, label %if.then.105, label %if.merge.105
+
+  if.then.105:
+    %1234 = load i32, i32* %mres
+    %al = alloca i32
+    store i32 %1234, i32* %al
+    %1235 = load i32, i32* %ml
+    %c = alloca i32
+    store i32 %1235, i32* %c
+    %sum = alloca i32
+    br label %while.cond.59
+
+  if.merge.105:
+    %1315 = load i32, i32* %ml
+    %al = alloca i32
+    store i32 %1315, i32* %al
+    %1316 = load i32, i32* %ml
+    %c = alloca i32
+    store i32 %1316, i32* %c
+    %sum = alloca i32
+    br label %while.cond.63
+
+  while.cond.59:
+    %1236 = load i32, i32* %c
+    condbr %1236, label %while.body.59, label %while.exit.59
+
+  while.body.59:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1237 = load i32, i32* %al
+    store i32 %1237, i32* %x
+    %1238 = load i32, i32* %c
+    store i32 %1238, i32* %y
+    br label %while.cond.60
+
+  while.exit.59:
+    %1313 = load i32, i32* %al
+    store i32 %1313, i32* %ans
+    %1314 = load i32, i32* %ans
+    store i32 %1314, i32* %mres
+
+  while.cond.60:
+    %1239 = load i32, i32* %i
+    %1240 = icmplt i32 %1239, 16
+    condbr %1240, label %while.body.60, label %while.exit.60
+
+  while.body.60:
+    br label %if.cond.106
+
+  while.exit.60:
+    %1266 = load i32, i32* %ans
+    store i32 %1266, i32* %sum
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1267 = load i32, i32* %al
+    store i32 %1267, i32* %x
+    %1268 = load i32, i32* %c
+    store i32 %1268, i32* %y
+    br label %while.cond.61
+
+  if.cond.106:
+    %1241 = load i32, i32* %x
+    %1242 = rem i32 %1241, 2
+    condbr %1242, label %if.then.106, label %if.else.106
+
+  if.then.106:
+    br label %if.cond.107
+
+  if.merge.106:
+    %1260 = load i32, i32* %x
+    %1261 = div i32 %1260, 2
+    store i32 %1261, i32* %x
+    %1262 = load i32, i32* %y
+    %1263 = div i32 %1262, 2
+    store i32 %1263, i32* %y
+    %1264 = load i32, i32* %i
+    %1265 = add i32 %1264, 1
+    store i32 %1265, i32* %i
+
+  if.else.106:
+    br label %if.cond.108
+
+  if.cond.107:
+    %1243 = load i32, i32* %y
+    %1244 = rem i32 %1243, 2
+    %1245 = icmpeq i32 %1244, 0
+    condbr %1245, label %if.then.107, label %if.merge.107
+
+  if.then.107:
+    %1246 = load i32, i32* %ans
+    %1247 = load i32, i32* %i
+    %1248 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1247
+    %1249 = load i32, i32* %1248
+    %1250 = mul i32 1, %1249
+    %1251 = add i32 %1246, %1250
+    store i32 %1251, i32* %ans
+    br label %if.merge.107
+
+  if.merge.107:
+
+  if.cond.108:
+    %1252 = load i32, i32* %y
+    %1253 = rem i32 %1252, 2
+    condbr %1253, label %if.then.108, label %if.merge.108
+
+  if.then.108:
+    %1254 = load i32, i32* %ans
+    %1255 = load i32, i32* %i
+    %1256 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1255
+    %1257 = load i32, i32* %1256
+    %1258 = mul i32 1, %1257
+    %1259 = add i32 %1254, %1258
+    store i32 %1259, i32* %ans
+    br label %if.merge.108
+
+  if.merge.108:
+
+  while.cond.61:
+    %1269 = load i32, i32* %i
+    %1270 = icmplt i32 %1269, 16
+    condbr %1270, label %while.body.61, label %while.exit.61
+
+  while.body.61:
+    br label %if.cond.109
+
+  while.exit.61:
+    %1287 = load i32, i32* %ans
+    store i32 %1287, i32* %c
+    br label %if.cond.110
+
+  if.cond.109:
+    %1271 = load i32, i32* %x
+    %1272 = rem i32 %1271, 2
+    condbr %1272, label %land.rhs.29, label %if.merge.109
+
+  if.then.109:
+    %1275 = load i32, i32* %ans
+    %1276 = load i32, i32* %i
+    %1277 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1276
+    %1278 = load i32, i32* %1277
+    %1279 = mul i32 1, %1278
+    %1280 = add i32 %1275, %1279
+    store i32 %1280, i32* %ans
+    br label %if.merge.109
+
+  if.merge.109:
+    %1281 = load i32, i32* %x
+    %1282 = div i32 %1281, 2
+    store i32 %1282, i32* %x
+    %1283 = load i32, i32* %y
+    %1284 = div i32 %1283, 2
+    store i32 %1284, i32* %y
+    %1285 = load i32, i32* %i
+    %1286 = add i32 %1285, 1
+    store i32 %1286, i32* %i
+
+  land.rhs.29:
+    %1273 = load i32, i32* %y
+    %1274 = rem i32 %1273, 2
+    condbr %1274, label %if.then.109, label %if.merge.109
+
+  if.cond.110:
+    %1288 = icmpgt i32 1, 15
+    condbr %1288, label %if.then.110, label %if.else.110
+
+  if.then.110:
+    store i32 0, i32* %ans
+    br label %if.merge.110
+
+  if.merge.110:
+    %1311 = load i32, i32* %ans
+    store i32 %1311, i32* %c
+    %1312 = load i32, i32* %sum
+    store i32 %1312, i32* %al
+
+  if.else.110:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1289 = load i32, i32* %c
+    %1290 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 1
+    %1291 = load i32, i32* %1290
+    %1292 = mul i32 %1289, %1291
+    store i32 %1292, i32* %x
+    store i32 65535, i32* %y
+    br label %while.cond.62
+
+  while.cond.62:
+    %1293 = load i32, i32* %i
+    %1294 = icmplt i32 %1293, 16
+    condbr %1294, label %while.body.62, label %while.exit.62
+
+  while.body.62:
+    br label %if.cond.111
+
+  while.exit.62:
+
+  if.cond.111:
+    %1295 = load i32, i32* %x
+    %1296 = rem i32 %1295, 2
+    condbr %1296, label %land.rhs.30, label %if.merge.111
+
+  if.then.111:
+    %1299 = load i32, i32* %ans
+    %1300 = load i32, i32* %i
+    %1301 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1300
+    %1302 = load i32, i32* %1301
+    %1303 = mul i32 1, %1302
+    %1304 = add i32 %1299, %1303
+    store i32 %1304, i32* %ans
+    br label %if.merge.111
+
+  if.merge.111:
+    %1305 = load i32, i32* %x
+    %1306 = div i32 %1305, 2
+    store i32 %1306, i32* %x
+    %1307 = load i32, i32* %y
+    %1308 = div i32 %1307, 2
+    store i32 %1308, i32* %y
+    %1309 = load i32, i32* %i
+    %1310 = add i32 %1309, 1
+    store i32 %1310, i32* %i
+
+  land.rhs.30:
+    %1297 = load i32, i32* %y
+    %1298 = rem i32 %1297, 2
+    condbr %1298, label %if.then.111, label %if.merge.111
+
+  while.cond.63:
+    %1317 = load i32, i32* %c
+    condbr %1317, label %while.body.63, label %while.exit.63
+
+  while.body.63:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1318 = load i32, i32* %al
+    store i32 %1318, i32* %x
+    %1319 = load i32, i32* %c
+    store i32 %1319, i32* %y
+    br label %while.cond.64
+
+  while.exit.63:
+    %1394 = load i32, i32* %al
+    store i32 %1394, i32* %ans
+    %1395 = load i32, i32* %ans
+    store i32 %1395, i32* %ml
+    %1396 = load i32, i32* %mr
+    store i32 %1396, i32* %x
+    store i32 1, i32* %y
+    br label %if.cond.118
+
+  while.cond.64:
+    %1320 = load i32, i32* %i
+    %1321 = icmplt i32 %1320, 16
+    condbr %1321, label %while.body.64, label %while.exit.64
+
+  while.body.64:
+    br label %if.cond.112
+
+  while.exit.64:
+    %1347 = load i32, i32* %ans
+    store i32 %1347, i32* %sum
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1348 = load i32, i32* %al
+    store i32 %1348, i32* %x
+    %1349 = load i32, i32* %c
+    store i32 %1349, i32* %y
+    br label %while.cond.65
+
+  if.cond.112:
+    %1322 = load i32, i32* %x
+    %1323 = rem i32 %1322, 2
+    condbr %1323, label %if.then.112, label %if.else.112
+
+  if.then.112:
+    br label %if.cond.113
+
+  if.merge.112:
+    %1341 = load i32, i32* %x
+    %1342 = div i32 %1341, 2
+    store i32 %1342, i32* %x
+    %1343 = load i32, i32* %y
+    %1344 = div i32 %1343, 2
+    store i32 %1344, i32* %y
+    %1345 = load i32, i32* %i
+    %1346 = add i32 %1345, 1
+    store i32 %1346, i32* %i
+
+  if.else.112:
+    br label %if.cond.114
+
+  if.cond.113:
+    %1324 = load i32, i32* %y
+    %1325 = rem i32 %1324, 2
+    %1326 = icmpeq i32 %1325, 0
+    condbr %1326, label %if.then.113, label %if.merge.113
+
+  if.then.113:
+    %1327 = load i32, i32* %ans
+    %1328 = load i32, i32* %i
+    %1329 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1328
+    %1330 = load i32, i32* %1329
+    %1331 = mul i32 1, %1330
+    %1332 = add i32 %1327, %1331
+    store i32 %1332, i32* %ans
+    br label %if.merge.113
+
+  if.merge.113:
+
+  if.cond.114:
+    %1333 = load i32, i32* %y
+    %1334 = rem i32 %1333, 2
+    condbr %1334, label %if.then.114, label %if.merge.114
+
+  if.then.114:
+    %1335 = load i32, i32* %ans
+    %1336 = load i32, i32* %i
+    %1337 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1336
+    %1338 = load i32, i32* %1337
+    %1339 = mul i32 1, %1338
+    %1340 = add i32 %1335, %1339
+    store i32 %1340, i32* %ans
+    br label %if.merge.114
+
+  if.merge.114:
+
+  while.cond.65:
+    %1350 = load i32, i32* %i
+    %1351 = icmplt i32 %1350, 16
+    condbr %1351, label %while.body.65, label %while.exit.65
+
+  while.body.65:
+    br label %if.cond.115
+
+  while.exit.65:
+    %1368 = load i32, i32* %ans
+    store i32 %1368, i32* %c
+    br label %if.cond.116
+
+  if.cond.115:
+    %1352 = load i32, i32* %x
+    %1353 = rem i32 %1352, 2
+    condbr %1353, label %land.rhs.31, label %if.merge.115
+
+  if.then.115:
+    %1356 = load i32, i32* %ans
+    %1357 = load i32, i32* %i
+    %1358 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1357
+    %1359 = load i32, i32* %1358
+    %1360 = mul i32 1, %1359
+    %1361 = add i32 %1356, %1360
+    store i32 %1361, i32* %ans
+    br label %if.merge.115
+
+  if.merge.115:
+    %1362 = load i32, i32* %x
+    %1363 = div i32 %1362, 2
+    store i32 %1363, i32* %x
+    %1364 = load i32, i32* %y
+    %1365 = div i32 %1364, 2
+    store i32 %1365, i32* %y
+    %1366 = load i32, i32* %i
+    %1367 = add i32 %1366, 1
+    store i32 %1367, i32* %i
+
+  land.rhs.31:
+    %1354 = load i32, i32* %y
+    %1355 = rem i32 %1354, 2
+    condbr %1355, label %if.then.115, label %if.merge.115
+
+  if.cond.116:
+    %1369 = icmpgt i32 1, 15
+    condbr %1369, label %if.then.116, label %if.else.116
+
+  if.then.116:
+    store i32 0, i32* %ans
+    br label %if.merge.116
+
+  if.merge.116:
+    %1392 = load i32, i32* %ans
+    store i32 %1392, i32* %c
+    %1393 = load i32, i32* %sum
+    store i32 %1393, i32* %al
+
+  if.else.116:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1370 = load i32, i32* %c
+    %1371 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 1
+    %1372 = load i32, i32* %1371
+    %1373 = mul i32 %1370, %1372
+    store i32 %1373, i32* %x
+    store i32 65535, i32* %y
+    br label %while.cond.66
+
+  while.cond.66:
+    %1374 = load i32, i32* %i
+    %1375 = icmplt i32 %1374, 16
+    condbr %1375, label %while.body.66, label %while.exit.66
+
+  while.body.66:
+    br label %if.cond.117
+
+  while.exit.66:
+
+  if.cond.117:
+    %1376 = load i32, i32* %x
+    %1377 = rem i32 %1376, 2
+    condbr %1377, label %land.rhs.32, label %if.merge.117
+
+  if.then.117:
+    %1380 = load i32, i32* %ans
+    %1381 = load i32, i32* %i
+    %1382 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1381
+    %1383 = load i32, i32* %1382
+    %1384 = mul i32 1, %1383
+    %1385 = add i32 %1380, %1384
+    store i32 %1385, i32* %ans
+    br label %if.merge.117
+
+  if.merge.117:
+    %1386 = load i32, i32* %x
+    %1387 = div i32 %1386, 2
+    store i32 %1387, i32* %x
+    %1388 = load i32, i32* %y
+    %1389 = div i32 %1388, 2
+    store i32 %1389, i32* %y
+    %1390 = load i32, i32* %i
+    %1391 = add i32 %1390, 1
+    store i32 %1391, i32* %i
+
+  land.rhs.32:
+    %1378 = load i32, i32* %y
+    %1379 = rem i32 %1378, 2
+    condbr %1379, label %if.then.117, label %if.merge.117
+
+  if.cond.118:
+    %1397 = load i32, i32* %y
+    %1398 = icmpge i32 %1397, 15
+    condbr %1398, label %if.then.118, label %if.else.118
+
+  if.then.118:
+    br label %if.cond.119
+
+  if.merge.118:
+    %1424 = load i32, i32* %ans
+    store i32 %1424, i32* %mr
+
+  if.else.118:
+    br label %if.cond.120
+
+  if.cond.119:
+    %1399 = load i32, i32* %x
+    %1400 = icmplt i32 %1399, 0
+    condbr %1400, label %if.then.119, label %if.else.119
+
+  if.then.119:
+    store i32 65535, i32* %ans
+    br label %if.merge.119
+
+  if.merge.119:
+
+  if.else.119:
+    store i32 0, i32* %ans
+    br label %if.merge.119
+
+  if.cond.120:
+    %1401 = load i32, i32* %y
+    %1402 = icmpgt i32 %1401, 0
+    condbr %1402, label %if.then.120, label %if.else.120
+
+  if.then.120:
+    br label %if.cond.121
+
+  if.merge.120:
+
+  if.else.120:
+    %1423 = load i32, i32* %x
+    store i32 %1423, i32* %ans
+    br label %if.merge.120
+
+  if.cond.121:
+    %1403 = load i32, i32* %x
+    %1404 = icmpgt i32 %1403, 32767
+    condbr %1404, label %if.then.121, label %if.else.121
+
+  if.then.121:
+    %1405 = load i32, i32* %x
+    %1406 = load i32, i32* %y
+    %1407 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1406
+    %1408 = load i32, i32* %1407
+    %1409 = div i32 %1405, %1408
+    store i32 %1409, i32* %x
+    %1410 = load i32, i32* %x
+    %1411 = add i32 %1410, 65536
+    %1412 = load i32, i32* %y
+    %1413 = sub i32 15, %1412
+    %1414 = add i32 %1413, 1
+    %1415 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1414
+    %1416 = load i32, i32* %1415
+    %1417 = sub i32 %1411, %1416
+    store i32 %1417, i32* %ans
+    br label %if.merge.121
+
+  if.merge.121:
+
+  if.else.121:
+    %1418 = load i32, i32* %x
+    %1419 = load i32, i32* %y
+    %1420 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1419
+    %1421 = load i32, i32* %1420
+    %1422 = div i32 %1418, %1421
+    store i32 %1422, i32* %ans
+    br label %if.merge.121
+
+  if.cond.122:
+    %1428 = load i32, i32* %y
+    %1429 = icmpge i32 %1428, 15
+    condbr %1429, label %if.then.122, label %if.else.122
+
+  if.then.122:
+    br label %if.cond.123
+
+  if.merge.122:
+    %1455 = load i32, i32* %ans
+    store i32 %1455, i32* %pr
+
+  if.else.122:
+    br label %if.cond.124
+
+  if.cond.123:
+    %1430 = load i32, i32* %x
+    %1431 = icmplt i32 %1430, 0
+    condbr %1431, label %if.then.123, label %if.else.123
+
+  if.then.123:
+    store i32 65535, i32* %ans
+    br label %if.merge.123
+
+  if.merge.123:
+
+  if.else.123:
+    store i32 0, i32* %ans
+    br label %if.merge.123
+
+  if.cond.124:
+    %1432 = load i32, i32* %y
+    %1433 = icmpgt i32 %1432, 0
+    condbr %1433, label %if.then.124, label %if.else.124
+
+  if.then.124:
+    br label %if.cond.125
+
+  if.merge.124:
+
+  if.else.124:
+    %1454 = load i32, i32* %x
+    store i32 %1454, i32* %ans
+    br label %if.merge.124
+
+  if.cond.125:
+    %1434 = load i32, i32* %x
+    %1435 = icmpgt i32 %1434, 32767
+    condbr %1435, label %if.then.125, label %if.else.125
+
+  if.then.125:
+    %1436 = load i32, i32* %x
+    %1437 = load i32, i32* %y
+    %1438 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1437
+    %1439 = load i32, i32* %1438
+    %1440 = div i32 %1436, %1439
+    store i32 %1440, i32* %x
+    %1441 = load i32, i32* %x
+    %1442 = add i32 %1441, 65536
+    %1443 = load i32, i32* %y
+    %1444 = sub i32 15, %1443
+    %1445 = add i32 %1444, 1
+    %1446 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1445
+    %1447 = load i32, i32* %1446
+    %1448 = sub i32 %1442, %1447
+    store i32 %1448, i32* %ans
+    br label %if.merge.125
+
+  if.merge.125:
+
+  if.else.125:
+    %1449 = load i32, i32* %x
+    %1450 = load i32, i32* %y
+    %1451 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1450
+    %1452 = load i32, i32* %1451
+    %1453 = div i32 %1449, %1452
+    store i32 %1453, i32* %ans
+    br label %if.merge.125
+
+  while.cond.67:
+    %1460 = load i32, i32* %cur
+    %1461 = icmplt i32 %1460, 16
+    condbr %1461, label %while.body.67, label %while.exit.67
+
+  while.body.67:
+    %pl = alloca i32
+    store i32 2, i32* %pl
+    %1462 = load i32, i32* %cur
+    %pr = alloca i32
+    store i32 %1462, i32* %pr
+    %pres = alloca i32
+    store i32 1, i32* %pres
+    br label %while.cond.68
+
+  while.exit.67:
+    ret i32 0
+
+  while.cond.68:
+    %1463 = load i32, i32* %pr
+    %1464 = icmpgt i32 %1463, 0
+    condbr %1464, label %while.body.68, label %while.exit.68
+
+  while.body.68:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1465 = load i32, i32* %pr
+    store i32 %1465, i32* %x
+    store i32 1, i32* %y
+    br label %while.cond.69
+
+  while.exit.68:
+    %1946 = load i32, i32* %pres
+    store i32 %1946, i32* %ans
+    br label %if.cond.168
+
+  while.cond.69:
+    %1466 = load i32, i32* %i
+    %1467 = icmplt i32 %1466, 16
+    condbr %1467, label %while.body.69, label %while.exit.69
+
+  while.body.69:
+    br label %if.cond.126
+
+  while.exit.69:
+    br label %if.cond.127
+
+  if.cond.126:
+    %1468 = load i32, i32* %x
+    %1469 = rem i32 %1468, 2
+    condbr %1469, label %land.rhs.33, label %if.merge.126
+
+  if.then.126:
+    %1472 = load i32, i32* %ans
+    %1473 = load i32, i32* %i
+    %1474 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1473
+    %1475 = load i32, i32* %1474
+    %1476 = mul i32 1, %1475
+    %1477 = add i32 %1472, %1476
+    store i32 %1477, i32* %ans
+    br label %if.merge.126
+
+  if.merge.126:
+    %1478 = load i32, i32* %x
+    %1479 = div i32 %1478, 2
+    store i32 %1479, i32* %x
+    %1480 = load i32, i32* %y
+    %1481 = div i32 %1480, 2
+    store i32 %1481, i32* %y
+    %1482 = load i32, i32* %i
+    %1483 = add i32 %1482, 1
+    store i32 %1483, i32* %i
+
+  land.rhs.33:
+    %1470 = load i32, i32* %y
+    %1471 = rem i32 %1470, 2
+    condbr %1471, label %if.then.126, label %if.merge.126
+
+  if.cond.127:
+    %1484 = load i32, i32* %ans
+    condbr %1484, label %if.then.127, label %if.merge.127
+
+  if.then.127:
+    %1485 = load i32, i32* %pres
+    %ml = alloca i32
+    store i32 %1485, i32* %ml
+    %1486 = load i32, i32* %pl
+    %mr = alloca i32
+    store i32 %1486, i32* %mr
+    %mres = alloca i32
+    store i32 0, i32* %mres
+    br label %while.cond.70
+
+  if.merge.127:
+    %1701 = load i32, i32* %pl
+    %ml = alloca i32
+    store i32 %1701, i32* %ml
+    %1702 = load i32, i32* %pl
+    %mr = alloca i32
+    store i32 %1702, i32* %mr
+    %mres = alloca i32
+    store i32 0, i32* %mres
+    br label %while.cond.80
+
+  while.cond.70:
+    %1487 = load i32, i32* %mr
+    condbr %1487, label %while.body.70, label %while.exit.70
+
+  while.body.70:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1488 = load i32, i32* %mr
+    store i32 %1488, i32* %x
+    store i32 1, i32* %y
+    br label %while.cond.71
+
+  while.exit.70:
+    %1699 = load i32, i32* %mres
+    store i32 %1699, i32* %ans
+    %1700 = load i32, i32* %ans
+    store i32 %1700, i32* %pres
+
+  while.cond.71:
+    %1489 = load i32, i32* %i
+    %1490 = icmplt i32 %1489, 16
+    condbr %1490, label %while.body.71, label %while.exit.71
+
+  while.body.71:
+    br label %if.cond.128
+
+  while.exit.71:
+    br label %if.cond.129
+
+  if.cond.128:
+    %1491 = load i32, i32* %x
+    %1492 = rem i32 %1491, 2
+    condbr %1492, label %land.rhs.34, label %if.merge.128
+
+  if.then.128:
+    %1495 = load i32, i32* %ans
+    %1496 = load i32, i32* %i
+    %1497 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1496
+    %1498 = load i32, i32* %1497
+    %1499 = mul i32 1, %1498
+    %1500 = add i32 %1495, %1499
+    store i32 %1500, i32* %ans
+    br label %if.merge.128
+
+  if.merge.128:
+    %1501 = load i32, i32* %x
+    %1502 = div i32 %1501, 2
+    store i32 %1502, i32* %x
+    %1503 = load i32, i32* %y
+    %1504 = div i32 %1503, 2
+    store i32 %1504, i32* %y
+    %1505 = load i32, i32* %i
+    %1506 = add i32 %1505, 1
+    store i32 %1506, i32* %i
+
+  land.rhs.34:
+    %1493 = load i32, i32* %y
+    %1494 = rem i32 %1493, 2
+    condbr %1494, label %if.then.128, label %if.merge.128
+
+  if.cond.129:
+    %1507 = load i32, i32* %ans
+    condbr %1507, label %if.then.129, label %if.merge.129
+
+  if.then.129:
+    %1508 = load i32, i32* %mres
+    %al = alloca i32
+    store i32 %1508, i32* %al
+    %1509 = load i32, i32* %ml
+    %c = alloca i32
+    store i32 %1509, i32* %c
+    %sum = alloca i32
+    br label %while.cond.72
+
+  if.merge.129:
+    %1589 = load i32, i32* %ml
+    %al = alloca i32
+    store i32 %1589, i32* %al
+    %1590 = load i32, i32* %ml
+    %c = alloca i32
+    store i32 %1590, i32* %c
+    %sum = alloca i32
+    br label %while.cond.76
+
+  while.cond.72:
+    %1510 = load i32, i32* %c
+    condbr %1510, label %while.body.72, label %while.exit.72
+
+  while.body.72:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1511 = load i32, i32* %al
+    store i32 %1511, i32* %x
+    %1512 = load i32, i32* %c
+    store i32 %1512, i32* %y
+    br label %while.cond.73
+
+  while.exit.72:
+    %1587 = load i32, i32* %al
+    store i32 %1587, i32* %ans
+    %1588 = load i32, i32* %ans
+    store i32 %1588, i32* %mres
+
+  while.cond.73:
+    %1513 = load i32, i32* %i
+    %1514 = icmplt i32 %1513, 16
+    condbr %1514, label %while.body.73, label %while.exit.73
+
+  while.body.73:
+    br label %if.cond.130
+
+  while.exit.73:
+    %1540 = load i32, i32* %ans
+    store i32 %1540, i32* %sum
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1541 = load i32, i32* %al
+    store i32 %1541, i32* %x
+    %1542 = load i32, i32* %c
+    store i32 %1542, i32* %y
+    br label %while.cond.74
+
+  if.cond.130:
+    %1515 = load i32, i32* %x
+    %1516 = rem i32 %1515, 2
+    condbr %1516, label %if.then.130, label %if.else.130
+
+  if.then.130:
+    br label %if.cond.131
+
+  if.merge.130:
+    %1534 = load i32, i32* %x
+    %1535 = div i32 %1534, 2
+    store i32 %1535, i32* %x
+    %1536 = load i32, i32* %y
+    %1537 = div i32 %1536, 2
+    store i32 %1537, i32* %y
+    %1538 = load i32, i32* %i
+    %1539 = add i32 %1538, 1
+    store i32 %1539, i32* %i
+
+  if.else.130:
+    br label %if.cond.132
+
+  if.cond.131:
+    %1517 = load i32, i32* %y
+    %1518 = rem i32 %1517, 2
+    %1519 = icmpeq i32 %1518, 0
+    condbr %1519, label %if.then.131, label %if.merge.131
+
+  if.then.131:
+    %1520 = load i32, i32* %ans
+    %1521 = load i32, i32* %i
+    %1522 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1521
+    %1523 = load i32, i32* %1522
+    %1524 = mul i32 1, %1523
+    %1525 = add i32 %1520, %1524
+    store i32 %1525, i32* %ans
+    br label %if.merge.131
+
+  if.merge.131:
+
+  if.cond.132:
+    %1526 = load i32, i32* %y
+    %1527 = rem i32 %1526, 2
+    condbr %1527, label %if.then.132, label %if.merge.132
+
+  if.then.132:
+    %1528 = load i32, i32* %ans
+    %1529 = load i32, i32* %i
+    %1530 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1529
+    %1531 = load i32, i32* %1530
+    %1532 = mul i32 1, %1531
+    %1533 = add i32 %1528, %1532
+    store i32 %1533, i32* %ans
+    br label %if.merge.132
+
+  if.merge.132:
+
+  while.cond.74:
+    %1543 = load i32, i32* %i
+    %1544 = icmplt i32 %1543, 16
+    condbr %1544, label %while.body.74, label %while.exit.74
+
+  while.body.74:
+    br label %if.cond.133
+
+  while.exit.74:
+    %1561 = load i32, i32* %ans
+    store i32 %1561, i32* %c
+    br label %if.cond.134
+
+  if.cond.133:
+    %1545 = load i32, i32* %x
+    %1546 = rem i32 %1545, 2
+    condbr %1546, label %land.rhs.35, label %if.merge.133
+
+  if.then.133:
+    %1549 = load i32, i32* %ans
+    %1550 = load i32, i32* %i
+    %1551 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1550
+    %1552 = load i32, i32* %1551
+    %1553 = mul i32 1, %1552
+    %1554 = add i32 %1549, %1553
+    store i32 %1554, i32* %ans
+    br label %if.merge.133
+
+  if.merge.133:
+    %1555 = load i32, i32* %x
+    %1556 = div i32 %1555, 2
+    store i32 %1556, i32* %x
+    %1557 = load i32, i32* %y
+    %1558 = div i32 %1557, 2
+    store i32 %1558, i32* %y
+    %1559 = load i32, i32* %i
+    %1560 = add i32 %1559, 1
+    store i32 %1560, i32* %i
+
+  land.rhs.35:
+    %1547 = load i32, i32* %y
+    %1548 = rem i32 %1547, 2
+    condbr %1548, label %if.then.133, label %if.merge.133
+
+  if.cond.134:
+    %1562 = icmpgt i32 1, 15
+    condbr %1562, label %if.then.134, label %if.else.134
+
+  if.then.134:
+    store i32 0, i32* %ans
+    br label %if.merge.134
+
+  if.merge.134:
+    %1585 = load i32, i32* %ans
+    store i32 %1585, i32* %c
+    %1586 = load i32, i32* %sum
+    store i32 %1586, i32* %al
+
+  if.else.134:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1563 = load i32, i32* %c
+    %1564 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 1
+    %1565 = load i32, i32* %1564
+    %1566 = mul i32 %1563, %1565
+    store i32 %1566, i32* %x
+    store i32 65535, i32* %y
+    br label %while.cond.75
+
+  while.cond.75:
+    %1567 = load i32, i32* %i
+    %1568 = icmplt i32 %1567, 16
+    condbr %1568, label %while.body.75, label %while.exit.75
+
+  while.body.75:
+    br label %if.cond.135
+
+  while.exit.75:
+
+  if.cond.135:
+    %1569 = load i32, i32* %x
+    %1570 = rem i32 %1569, 2
+    condbr %1570, label %land.rhs.36, label %if.merge.135
+
+  if.then.135:
+    %1573 = load i32, i32* %ans
+    %1574 = load i32, i32* %i
+    %1575 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1574
+    %1576 = load i32, i32* %1575
+    %1577 = mul i32 1, %1576
+    %1578 = add i32 %1573, %1577
+    store i32 %1578, i32* %ans
+    br label %if.merge.135
+
+  if.merge.135:
+    %1579 = load i32, i32* %x
+    %1580 = div i32 %1579, 2
+    store i32 %1580, i32* %x
+    %1581 = load i32, i32* %y
+    %1582 = div i32 %1581, 2
+    store i32 %1582, i32* %y
+    %1583 = load i32, i32* %i
+    %1584 = add i32 %1583, 1
+    store i32 %1584, i32* %i
+
+  land.rhs.36:
+    %1571 = load i32, i32* %y
+    %1572 = rem i32 %1571, 2
+    condbr %1572, label %if.then.135, label %if.merge.135
+
+  while.cond.76:
+    %1591 = load i32, i32* %c
+    condbr %1591, label %while.body.76, label %while.exit.76
+
+  while.body.76:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1592 = load i32, i32* %al
+    store i32 %1592, i32* %x
+    %1593 = load i32, i32* %c
+    store i32 %1593, i32* %y
+    br label %while.cond.77
+
+  while.exit.76:
+    %1668 = load i32, i32* %al
+    store i32 %1668, i32* %ans
+    %1669 = load i32, i32* %ans
+    store i32 %1669, i32* %ml
+    %1670 = load i32, i32* %mr
+    store i32 %1670, i32* %x
+    store i32 1, i32* %y
+    br label %if.cond.142
+
+  while.cond.77:
+    %1594 = load i32, i32* %i
+    %1595 = icmplt i32 %1594, 16
+    condbr %1595, label %while.body.77, label %while.exit.77
+
+  while.body.77:
+    br label %if.cond.136
+
+  while.exit.77:
+    %1621 = load i32, i32* %ans
+    store i32 %1621, i32* %sum
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1622 = load i32, i32* %al
+    store i32 %1622, i32* %x
+    %1623 = load i32, i32* %c
+    store i32 %1623, i32* %y
+    br label %while.cond.78
+
+  if.cond.136:
+    %1596 = load i32, i32* %x
+    %1597 = rem i32 %1596, 2
+    condbr %1597, label %if.then.136, label %if.else.136
+
+  if.then.136:
+    br label %if.cond.137
+
+  if.merge.136:
+    %1615 = load i32, i32* %x
+    %1616 = div i32 %1615, 2
+    store i32 %1616, i32* %x
+    %1617 = load i32, i32* %y
+    %1618 = div i32 %1617, 2
+    store i32 %1618, i32* %y
+    %1619 = load i32, i32* %i
+    %1620 = add i32 %1619, 1
+    store i32 %1620, i32* %i
+
+  if.else.136:
+    br label %if.cond.138
+
+  if.cond.137:
+    %1598 = load i32, i32* %y
+    %1599 = rem i32 %1598, 2
+    %1600 = icmpeq i32 %1599, 0
+    condbr %1600, label %if.then.137, label %if.merge.137
+
+  if.then.137:
+    %1601 = load i32, i32* %ans
+    %1602 = load i32, i32* %i
+    %1603 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1602
+    %1604 = load i32, i32* %1603
+    %1605 = mul i32 1, %1604
+    %1606 = add i32 %1601, %1605
+    store i32 %1606, i32* %ans
+    br label %if.merge.137
+
+  if.merge.137:
+
+  if.cond.138:
+    %1607 = load i32, i32* %y
+    %1608 = rem i32 %1607, 2
+    condbr %1608, label %if.then.138, label %if.merge.138
+
+  if.then.138:
+    %1609 = load i32, i32* %ans
+    %1610 = load i32, i32* %i
+    %1611 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1610
+    %1612 = load i32, i32* %1611
+    %1613 = mul i32 1, %1612
+    %1614 = add i32 %1609, %1613
+    store i32 %1614, i32* %ans
+    br label %if.merge.138
+
+  if.merge.138:
+
+  while.cond.78:
+    %1624 = load i32, i32* %i
+    %1625 = icmplt i32 %1624, 16
+    condbr %1625, label %while.body.78, label %while.exit.78
+
+  while.body.78:
+    br label %if.cond.139
+
+  while.exit.78:
+    %1642 = load i32, i32* %ans
+    store i32 %1642, i32* %c
+    br label %if.cond.140
+
+  if.cond.139:
+    %1626 = load i32, i32* %x
+    %1627 = rem i32 %1626, 2
+    condbr %1627, label %land.rhs.37, label %if.merge.139
+
+  if.then.139:
+    %1630 = load i32, i32* %ans
+    %1631 = load i32, i32* %i
+    %1632 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1631
+    %1633 = load i32, i32* %1632
+    %1634 = mul i32 1, %1633
+    %1635 = add i32 %1630, %1634
+    store i32 %1635, i32* %ans
+    br label %if.merge.139
+
+  if.merge.139:
+    %1636 = load i32, i32* %x
+    %1637 = div i32 %1636, 2
+    store i32 %1637, i32* %x
+    %1638 = load i32, i32* %y
+    %1639 = div i32 %1638, 2
+    store i32 %1639, i32* %y
+    %1640 = load i32, i32* %i
+    %1641 = add i32 %1640, 1
+    store i32 %1641, i32* %i
+
+  land.rhs.37:
+    %1628 = load i32, i32* %y
+    %1629 = rem i32 %1628, 2
+    condbr %1629, label %if.then.139, label %if.merge.139
+
+  if.cond.140:
+    %1643 = icmpgt i32 1, 15
+    condbr %1643, label %if.then.140, label %if.else.140
+
+  if.then.140:
+    store i32 0, i32* %ans
+    br label %if.merge.140
+
+  if.merge.140:
+    %1666 = load i32, i32* %ans
+    store i32 %1666, i32* %c
+    %1667 = load i32, i32* %sum
+    store i32 %1667, i32* %al
+
+  if.else.140:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1644 = load i32, i32* %c
+    %1645 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 1
+    %1646 = load i32, i32* %1645
+    %1647 = mul i32 %1644, %1646
+    store i32 %1647, i32* %x
+    store i32 65535, i32* %y
+    br label %while.cond.79
+
+  while.cond.79:
+    %1648 = load i32, i32* %i
+    %1649 = icmplt i32 %1648, 16
+    condbr %1649, label %while.body.79, label %while.exit.79
+
+  while.body.79:
+    br label %if.cond.141
+
+  while.exit.79:
+
+  if.cond.141:
+    %1650 = load i32, i32* %x
+    %1651 = rem i32 %1650, 2
+    condbr %1651, label %land.rhs.38, label %if.merge.141
+
+  if.then.141:
+    %1654 = load i32, i32* %ans
+    %1655 = load i32, i32* %i
+    %1656 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1655
+    %1657 = load i32, i32* %1656
+    %1658 = mul i32 1, %1657
+    %1659 = add i32 %1654, %1658
+    store i32 %1659, i32* %ans
+    br label %if.merge.141
+
+  if.merge.141:
+    %1660 = load i32, i32* %x
+    %1661 = div i32 %1660, 2
+    store i32 %1661, i32* %x
+    %1662 = load i32, i32* %y
+    %1663 = div i32 %1662, 2
+    store i32 %1663, i32* %y
+    %1664 = load i32, i32* %i
+    %1665 = add i32 %1664, 1
+    store i32 %1665, i32* %i
+
+  land.rhs.38:
+    %1652 = load i32, i32* %y
+    %1653 = rem i32 %1652, 2
+    condbr %1653, label %if.then.141, label %if.merge.141
+
+  if.cond.142:
+    %1671 = load i32, i32* %y
+    %1672 = icmpge i32 %1671, 15
+    condbr %1672, label %if.then.142, label %if.else.142
+
+  if.then.142:
+    br label %if.cond.143
+
+  if.merge.142:
+    %1698 = load i32, i32* %ans
+    store i32 %1698, i32* %mr
+
+  if.else.142:
+    br label %if.cond.144
+
+  if.cond.143:
+    %1673 = load i32, i32* %x
+    %1674 = icmplt i32 %1673, 0
+    condbr %1674, label %if.then.143, label %if.else.143
+
+  if.then.143:
+    store i32 65535, i32* %ans
+    br label %if.merge.143
+
+  if.merge.143:
+
+  if.else.143:
+    store i32 0, i32* %ans
+    br label %if.merge.143
+
+  if.cond.144:
+    %1675 = load i32, i32* %y
+    %1676 = icmpgt i32 %1675, 0
+    condbr %1676, label %if.then.144, label %if.else.144
+
+  if.then.144:
+    br label %if.cond.145
+
+  if.merge.144:
+
+  if.else.144:
+    %1697 = load i32, i32* %x
+    store i32 %1697, i32* %ans
+    br label %if.merge.144
+
+  if.cond.145:
+    %1677 = load i32, i32* %x
+    %1678 = icmpgt i32 %1677, 32767
+    condbr %1678, label %if.then.145, label %if.else.145
+
+  if.then.145:
+    %1679 = load i32, i32* %x
+    %1680 = load i32, i32* %y
+    %1681 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1680
+    %1682 = load i32, i32* %1681
+    %1683 = div i32 %1679, %1682
+    store i32 %1683, i32* %x
+    %1684 = load i32, i32* %x
+    %1685 = add i32 %1684, 65536
+    %1686 = load i32, i32* %y
+    %1687 = sub i32 15, %1686
+    %1688 = add i32 %1687, 1
+    %1689 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1688
+    %1690 = load i32, i32* %1689
+    %1691 = sub i32 %1685, %1690
+    store i32 %1691, i32* %ans
+    br label %if.merge.145
+
+  if.merge.145:
+
+  if.else.145:
+    %1692 = load i32, i32* %x
+    %1693 = load i32, i32* %y
+    %1694 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1693
+    %1695 = load i32, i32* %1694
+    %1696 = div i32 %1692, %1695
+    store i32 %1696, i32* %ans
+    br label %if.merge.145
+
+  while.cond.80:
+    %1703 = load i32, i32* %mr
+    condbr %1703, label %while.body.80, label %while.exit.80
+
+  while.body.80:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1704 = load i32, i32* %mr
+    store i32 %1704, i32* %x
+    store i32 1, i32* %y
+    br label %while.cond.81
+
+  while.exit.80:
+    %1915 = load i32, i32* %mres
+    store i32 %1915, i32* %ans
+    %1916 = load i32, i32* %ans
+    store i32 %1916, i32* %pl
+    %1917 = load i32, i32* %pr
+    store i32 %1917, i32* %x
+    store i32 1, i32* %y
+    br label %if.cond.164
+
+  while.cond.81:
+    %1705 = load i32, i32* %i
+    %1706 = icmplt i32 %1705, 16
+    condbr %1706, label %while.body.81, label %while.exit.81
+
+  while.body.81:
+    br label %if.cond.146
+
+  while.exit.81:
+    br label %if.cond.147
+
+  if.cond.146:
+    %1707 = load i32, i32* %x
+    %1708 = rem i32 %1707, 2
+    condbr %1708, label %land.rhs.39, label %if.merge.146
+
+  if.then.146:
+    %1711 = load i32, i32* %ans
+    %1712 = load i32, i32* %i
+    %1713 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1712
+    %1714 = load i32, i32* %1713
+    %1715 = mul i32 1, %1714
+    %1716 = add i32 %1711, %1715
+    store i32 %1716, i32* %ans
+    br label %if.merge.146
+
+  if.merge.146:
+    %1717 = load i32, i32* %x
+    %1718 = div i32 %1717, 2
+    store i32 %1718, i32* %x
+    %1719 = load i32, i32* %y
+    %1720 = div i32 %1719, 2
+    store i32 %1720, i32* %y
+    %1721 = load i32, i32* %i
+    %1722 = add i32 %1721, 1
+    store i32 %1722, i32* %i
+
+  land.rhs.39:
+    %1709 = load i32, i32* %y
+    %1710 = rem i32 %1709, 2
+    condbr %1710, label %if.then.146, label %if.merge.146
+
+  if.cond.147:
+    %1723 = load i32, i32* %ans
+    condbr %1723, label %if.then.147, label %if.merge.147
+
+  if.then.147:
+    %1724 = load i32, i32* %mres
+    %al = alloca i32
+    store i32 %1724, i32* %al
+    %1725 = load i32, i32* %ml
+    %c = alloca i32
+    store i32 %1725, i32* %c
+    %sum = alloca i32
+    br label %while.cond.82
+
+  if.merge.147:
+    %1805 = load i32, i32* %ml
+    %al = alloca i32
+    store i32 %1805, i32* %al
+    %1806 = load i32, i32* %ml
+    %c = alloca i32
+    store i32 %1806, i32* %c
+    %sum = alloca i32
+    br label %while.cond.86
+
+  while.cond.82:
+    %1726 = load i32, i32* %c
+    condbr %1726, label %while.body.82, label %while.exit.82
+
+  while.body.82:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1727 = load i32, i32* %al
+    store i32 %1727, i32* %x
+    %1728 = load i32, i32* %c
+    store i32 %1728, i32* %y
+    br label %while.cond.83
+
+  while.exit.82:
+    %1803 = load i32, i32* %al
+    store i32 %1803, i32* %ans
+    %1804 = load i32, i32* %ans
+    store i32 %1804, i32* %mres
+
+  while.cond.83:
+    %1729 = load i32, i32* %i
+    %1730 = icmplt i32 %1729, 16
+    condbr %1730, label %while.body.83, label %while.exit.83
+
+  while.body.83:
+    br label %if.cond.148
+
+  while.exit.83:
+    %1756 = load i32, i32* %ans
+    store i32 %1756, i32* %sum
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1757 = load i32, i32* %al
+    store i32 %1757, i32* %x
+    %1758 = load i32, i32* %c
+    store i32 %1758, i32* %y
+    br label %while.cond.84
+
+  if.cond.148:
+    %1731 = load i32, i32* %x
+    %1732 = rem i32 %1731, 2
+    condbr %1732, label %if.then.148, label %if.else.148
+
+  if.then.148:
+    br label %if.cond.149
+
+  if.merge.148:
+    %1750 = load i32, i32* %x
+    %1751 = div i32 %1750, 2
+    store i32 %1751, i32* %x
+    %1752 = load i32, i32* %y
+    %1753 = div i32 %1752, 2
+    store i32 %1753, i32* %y
+    %1754 = load i32, i32* %i
+    %1755 = add i32 %1754, 1
+    store i32 %1755, i32* %i
+
+  if.else.148:
+    br label %if.cond.150
+
+  if.cond.149:
+    %1733 = load i32, i32* %y
+    %1734 = rem i32 %1733, 2
+    %1735 = icmpeq i32 %1734, 0
+    condbr %1735, label %if.then.149, label %if.merge.149
+
+  if.then.149:
+    %1736 = load i32, i32* %ans
+    %1737 = load i32, i32* %i
+    %1738 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1737
+    %1739 = load i32, i32* %1738
+    %1740 = mul i32 1, %1739
+    %1741 = add i32 %1736, %1740
+    store i32 %1741, i32* %ans
+    br label %if.merge.149
+
+  if.merge.149:
+
+  if.cond.150:
+    %1742 = load i32, i32* %y
+    %1743 = rem i32 %1742, 2
+    condbr %1743, label %if.then.150, label %if.merge.150
+
+  if.then.150:
+    %1744 = load i32, i32* %ans
+    %1745 = load i32, i32* %i
+    %1746 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1745
+    %1747 = load i32, i32* %1746
+    %1748 = mul i32 1, %1747
+    %1749 = add i32 %1744, %1748
+    store i32 %1749, i32* %ans
+    br label %if.merge.150
+
+  if.merge.150:
+
+  while.cond.84:
+    %1759 = load i32, i32* %i
+    %1760 = icmplt i32 %1759, 16
+    condbr %1760, label %while.body.84, label %while.exit.84
+
+  while.body.84:
+    br label %if.cond.151
+
+  while.exit.84:
+    %1777 = load i32, i32* %ans
+    store i32 %1777, i32* %c
+    br label %if.cond.152
+
+  if.cond.151:
+    %1761 = load i32, i32* %x
+    %1762 = rem i32 %1761, 2
+    condbr %1762, label %land.rhs.40, label %if.merge.151
+
+  if.then.151:
+    %1765 = load i32, i32* %ans
+    %1766 = load i32, i32* %i
+    %1767 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1766
+    %1768 = load i32, i32* %1767
+    %1769 = mul i32 1, %1768
+    %1770 = add i32 %1765, %1769
+    store i32 %1770, i32* %ans
+    br label %if.merge.151
+
+  if.merge.151:
+    %1771 = load i32, i32* %x
+    %1772 = div i32 %1771, 2
+    store i32 %1772, i32* %x
+    %1773 = load i32, i32* %y
+    %1774 = div i32 %1773, 2
+    store i32 %1774, i32* %y
+    %1775 = load i32, i32* %i
+    %1776 = add i32 %1775, 1
+    store i32 %1776, i32* %i
+
+  land.rhs.40:
+    %1763 = load i32, i32* %y
+    %1764 = rem i32 %1763, 2
+    condbr %1764, label %if.then.151, label %if.merge.151
+
+  if.cond.152:
+    %1778 = icmpgt i32 1, 15
+    condbr %1778, label %if.then.152, label %if.else.152
+
+  if.then.152:
+    store i32 0, i32* %ans
+    br label %if.merge.152
+
+  if.merge.152:
+    %1801 = load i32, i32* %ans
+    store i32 %1801, i32* %c
+    %1802 = load i32, i32* %sum
+    store i32 %1802, i32* %al
+
+  if.else.152:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1779 = load i32, i32* %c
+    %1780 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 1
+    %1781 = load i32, i32* %1780
+    %1782 = mul i32 %1779, %1781
+    store i32 %1782, i32* %x
+    store i32 65535, i32* %y
+    br label %while.cond.85
+
+  while.cond.85:
+    %1783 = load i32, i32* %i
+    %1784 = icmplt i32 %1783, 16
+    condbr %1784, label %while.body.85, label %while.exit.85
+
+  while.body.85:
+    br label %if.cond.153
+
+  while.exit.85:
+
+  if.cond.153:
+    %1785 = load i32, i32* %x
+    %1786 = rem i32 %1785, 2
+    condbr %1786, label %land.rhs.41, label %if.merge.153
+
+  if.then.153:
+    %1789 = load i32, i32* %ans
+    %1790 = load i32, i32* %i
+    %1791 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1790
+    %1792 = load i32, i32* %1791
+    %1793 = mul i32 1, %1792
+    %1794 = add i32 %1789, %1793
+    store i32 %1794, i32* %ans
+    br label %if.merge.153
+
+  if.merge.153:
+    %1795 = load i32, i32* %x
+    %1796 = div i32 %1795, 2
+    store i32 %1796, i32* %x
+    %1797 = load i32, i32* %y
+    %1798 = div i32 %1797, 2
+    store i32 %1798, i32* %y
+    %1799 = load i32, i32* %i
+    %1800 = add i32 %1799, 1
+    store i32 %1800, i32* %i
+
+  land.rhs.41:
+    %1787 = load i32, i32* %y
+    %1788 = rem i32 %1787, 2
+    condbr %1788, label %if.then.153, label %if.merge.153
+
+  while.cond.86:
+    %1807 = load i32, i32* %c
+    condbr %1807, label %while.body.86, label %while.exit.86
+
+  while.body.86:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1808 = load i32, i32* %al
+    store i32 %1808, i32* %x
+    %1809 = load i32, i32* %c
+    store i32 %1809, i32* %y
+    br label %while.cond.87
+
+  while.exit.86:
+    %1884 = load i32, i32* %al
+    store i32 %1884, i32* %ans
+    %1885 = load i32, i32* %ans
+    store i32 %1885, i32* %ml
+    %1886 = load i32, i32* %mr
+    store i32 %1886, i32* %x
+    store i32 1, i32* %y
+    br label %if.cond.160
+
+  while.cond.87:
+    %1810 = load i32, i32* %i
+    %1811 = icmplt i32 %1810, 16
+    condbr %1811, label %while.body.87, label %while.exit.87
+
+  while.body.87:
+    br label %if.cond.154
+
+  while.exit.87:
+    %1837 = load i32, i32* %ans
+    store i32 %1837, i32* %sum
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1838 = load i32, i32* %al
+    store i32 %1838, i32* %x
+    %1839 = load i32, i32* %c
+    store i32 %1839, i32* %y
+    br label %while.cond.88
+
+  if.cond.154:
+    %1812 = load i32, i32* %x
+    %1813 = rem i32 %1812, 2
+    condbr %1813, label %if.then.154, label %if.else.154
+
+  if.then.154:
+    br label %if.cond.155
+
+  if.merge.154:
+    %1831 = load i32, i32* %x
+    %1832 = div i32 %1831, 2
+    store i32 %1832, i32* %x
+    %1833 = load i32, i32* %y
+    %1834 = div i32 %1833, 2
+    store i32 %1834, i32* %y
+    %1835 = load i32, i32* %i
+    %1836 = add i32 %1835, 1
+    store i32 %1836, i32* %i
+
+  if.else.154:
+    br label %if.cond.156
+
+  if.cond.155:
+    %1814 = load i32, i32* %y
+    %1815 = rem i32 %1814, 2
+    %1816 = icmpeq i32 %1815, 0
+    condbr %1816, label %if.then.155, label %if.merge.155
+
+  if.then.155:
+    %1817 = load i32, i32* %ans
+    %1818 = load i32, i32* %i
+    %1819 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1818
+    %1820 = load i32, i32* %1819
+    %1821 = mul i32 1, %1820
+    %1822 = add i32 %1817, %1821
+    store i32 %1822, i32* %ans
+    br label %if.merge.155
+
+  if.merge.155:
+
+  if.cond.156:
+    %1823 = load i32, i32* %y
+    %1824 = rem i32 %1823, 2
+    condbr %1824, label %if.then.156, label %if.merge.156
+
+  if.then.156:
+    %1825 = load i32, i32* %ans
+    %1826 = load i32, i32* %i
+    %1827 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1826
+    %1828 = load i32, i32* %1827
+    %1829 = mul i32 1, %1828
+    %1830 = add i32 %1825, %1829
+    store i32 %1830, i32* %ans
+    br label %if.merge.156
+
+  if.merge.156:
+
+  while.cond.88:
+    %1840 = load i32, i32* %i
+    %1841 = icmplt i32 %1840, 16
+    condbr %1841, label %while.body.88, label %while.exit.88
+
+  while.body.88:
+    br label %if.cond.157
+
+  while.exit.88:
+    %1858 = load i32, i32* %ans
+    store i32 %1858, i32* %c
+    br label %if.cond.158
+
+  if.cond.157:
+    %1842 = load i32, i32* %x
+    %1843 = rem i32 %1842, 2
+    condbr %1843, label %land.rhs.42, label %if.merge.157
+
+  if.then.157:
+    %1846 = load i32, i32* %ans
+    %1847 = load i32, i32* %i
+    %1848 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1847
+    %1849 = load i32, i32* %1848
+    %1850 = mul i32 1, %1849
+    %1851 = add i32 %1846, %1850
+    store i32 %1851, i32* %ans
+    br label %if.merge.157
+
+  if.merge.157:
+    %1852 = load i32, i32* %x
+    %1853 = div i32 %1852, 2
+    store i32 %1853, i32* %x
+    %1854 = load i32, i32* %y
+    %1855 = div i32 %1854, 2
+    store i32 %1855, i32* %y
+    %1856 = load i32, i32* %i
+    %1857 = add i32 %1856, 1
+    store i32 %1857, i32* %i
+
+  land.rhs.42:
+    %1844 = load i32, i32* %y
+    %1845 = rem i32 %1844, 2
+    condbr %1845, label %if.then.157, label %if.merge.157
+
+  if.cond.158:
+    %1859 = icmpgt i32 1, 15
+    condbr %1859, label %if.then.158, label %if.else.158
+
+  if.then.158:
+    store i32 0, i32* %ans
+    br label %if.merge.158
+
+  if.merge.158:
+    %1882 = load i32, i32* %ans
+    store i32 %1882, i32* %c
+    %1883 = load i32, i32* %sum
+    store i32 %1883, i32* %al
+
+  if.else.158:
+    store i32 0, i32* %ans
+    store i32 0, i32* %i
+    %1860 = load i32, i32* %c
+    %1861 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 1
+    %1862 = load i32, i32* %1861
+    %1863 = mul i32 %1860, %1862
+    store i32 %1863, i32* %x
+    store i32 65535, i32* %y
+    br label %while.cond.89
+
+  while.cond.89:
+    %1864 = load i32, i32* %i
+    %1865 = icmplt i32 %1864, 16
+    condbr %1865, label %while.body.89, label %while.exit.89
+
+  while.body.89:
+    br label %if.cond.159
+
+  while.exit.89:
+
+  if.cond.159:
+    %1866 = load i32, i32* %x
+    %1867 = rem i32 %1866, 2
+    condbr %1867, label %land.rhs.43, label %if.merge.159
+
+  if.then.159:
+    %1870 = load i32, i32* %ans
+    %1871 = load i32, i32* %i
+    %1872 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1871
+    %1873 = load i32, i32* %1872
+    %1874 = mul i32 1, %1873
+    %1875 = add i32 %1870, %1874
+    store i32 %1875, i32* %ans
+    br label %if.merge.159
+
+  if.merge.159:
+    %1876 = load i32, i32* %x
+    %1877 = div i32 %1876, 2
+    store i32 %1877, i32* %x
+    %1878 = load i32, i32* %y
+    %1879 = div i32 %1878, 2
+    store i32 %1879, i32* %y
+    %1880 = load i32, i32* %i
+    %1881 = add i32 %1880, 1
+    store i32 %1881, i32* %i
+
+  land.rhs.43:
+    %1868 = load i32, i32* %y
+    %1869 = rem i32 %1868, 2
+    condbr %1869, label %if.then.159, label %if.merge.159
+
+  if.cond.160:
+    %1887 = load i32, i32* %y
+    %1888 = icmpge i32 %1887, 15
+    condbr %1888, label %if.then.160, label %if.else.160
+
+  if.then.160:
+    br label %if.cond.161
+
+  if.merge.160:
+    %1914 = load i32, i32* %ans
+    store i32 %1914, i32* %mr
+
+  if.else.160:
+    br label %if.cond.162
+
+  if.cond.161:
+    %1889 = load i32, i32* %x
+    %1890 = icmplt i32 %1889, 0
+    condbr %1890, label %if.then.161, label %if.else.161
+
+  if.then.161:
+    store i32 65535, i32* %ans
+    br label %if.merge.161
+
+  if.merge.161:
+
+  if.else.161:
+    store i32 0, i32* %ans
+    br label %if.merge.161
+
+  if.cond.162:
+    %1891 = load i32, i32* %y
+    %1892 = icmpgt i32 %1891, 0
+    condbr %1892, label %if.then.162, label %if.else.162
+
+  if.then.162:
+    br label %if.cond.163
+
+  if.merge.162:
+
+  if.else.162:
+    %1913 = load i32, i32* %x
+    store i32 %1913, i32* %ans
+    br label %if.merge.162
+
+  if.cond.163:
+    %1893 = load i32, i32* %x
+    %1894 = icmpgt i32 %1893, 32767
+    condbr %1894, label %if.then.163, label %if.else.163
+
+  if.then.163:
+    %1895 = load i32, i32* %x
+    %1896 = load i32, i32* %y
+    %1897 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1896
+    %1898 = load i32, i32* %1897
+    %1899 = div i32 %1895, %1898
+    store i32 %1899, i32* %x
+    %1900 = load i32, i32* %x
+    %1901 = add i32 %1900, 65536
+    %1902 = load i32, i32* %y
+    %1903 = sub i32 15, %1902
+    %1904 = add i32 %1903, 1
+    %1905 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1904
+    %1906 = load i32, i32* %1905
+    %1907 = sub i32 %1901, %1906
+    store i32 %1907, i32* %ans
+    br label %if.merge.163
+
+  if.merge.163:
+
+  if.else.163:
+    %1908 = load i32, i32* %x
+    %1909 = load i32, i32* %y
+    %1910 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1909
+    %1911 = load i32, i32* %1910
+    %1912 = div i32 %1908, %1911
+    store i32 %1912, i32* %ans
+    br label %if.merge.163
+
+  if.cond.164:
+    %1918 = load i32, i32* %y
+    %1919 = icmpge i32 %1918, 15
+    condbr %1919, label %if.then.164, label %if.else.164
+
+  if.then.164:
+    br label %if.cond.165
+
+  if.merge.164:
+    %1945 = load i32, i32* %ans
+    store i32 %1945, i32* %pr
+
+  if.else.164:
+    br label %if.cond.166
+
+  if.cond.165:
+    %1920 = load i32, i32* %x
+    %1921 = icmplt i32 %1920, 0
+    condbr %1921, label %if.then.165, label %if.else.165
+
+  if.then.165:
+    store i32 65535, i32* %ans
+    br label %if.merge.165
+
+  if.merge.165:
+
+  if.else.165:
+    store i32 0, i32* %ans
+    br label %if.merge.165
+
+  if.cond.166:
+    %1922 = load i32, i32* %y
+    %1923 = icmpgt i32 %1922, 0
+    condbr %1923, label %if.then.166, label %if.else.166
+
+  if.then.166:
+    br label %if.cond.167
+
+  if.merge.166:
+
+  if.else.166:
+    %1944 = load i32, i32* %x
+    store i32 %1944, i32* %ans
+    br label %if.merge.166
+
+  if.cond.167:
+    %1924 = load i32, i32* %x
+    %1925 = icmpgt i32 %1924, 32767
+    condbr %1925, label %if.then.167, label %if.else.167
+
+  if.then.167:
+    %1926 = load i32, i32* %x
+    %1927 = load i32, i32* %y
+    %1928 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1927
+    %1929 = load i32, i32* %1928
+    %1930 = div i32 %1926, %1929
+    store i32 %1930, i32* %x
+    %1931 = load i32, i32* %x
+    %1932 = add i32 %1931, 65536
+    %1933 = load i32, i32* %y
+    %1934 = sub i32 15, %1933
+    %1935 = add i32 %1934, 1
+    %1936 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1935
+    %1937 = load i32, i32* %1936
+    %1938 = sub i32 %1932, %1937
+    store i32 %1938, i32* %ans
+    br label %if.merge.167
+
+  if.merge.167:
+
+  if.else.167:
+    %1939 = load i32, i32* %x
+    %1940 = load i32, i32* %y
+    %1941 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1940
+    %1942 = load i32, i32* %1941
+    %1943 = div i32 %1939, %1942
+    store i32 %1943, i32* %ans
+    br label %if.merge.167
+
+  if.cond.168:
+    %1947 = load i32, i32* %cur
+    %1948 = getelementptr inbounds [16 x i32], [16 x i32]* @SHIFT_TABLE, i32 0, i32 %1947
+    %1949 = load i32, i32* %ans
+    %1950 = load i32, i32* %1948
+    %1951 = icmpne i32 %1950, %1949
+    condbr %1951, label %if.then.168, label %if.merge.168
+
+  if.then.168:
+    ret i32 1
+
+  if.merge.168:
+    %1952 = load i32, i32* %cur
+    %1953 = add i32 %1952, 1
+    store i32 %1953, i32* %cur
+
+}
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %0 = call @long_func() : i32
+    ret i32 %0
+
+}
+

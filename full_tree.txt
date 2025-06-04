@@ -1,0 +1,52 @@
+目录结构可视化:
+Root
+├── my_mid
+├── ├── my_exe
+├── │   ├── functional
+├── │   ├── h_functional
+├── │   ├── h_performance
+├── │   └── performance
+├── ├── my_ir
+├── │   ├── functional
+├── │   ├── h_functional
+├── │   ├── h_performance
+├── │   ├── performance
+├── │   └── sh
+├── ├── my_s
+├── │   ├── functional
+├── │   ├── h_functional
+├── │   ├── h_performance
+├── │   └── performance
+├── └── whole_ir
+│   ├── functional
+│   ├── h_functional
+│   ├── h_performance
+│   └── performance
+├── log
+├── ├── cplog
+├── │   ├── functional
+├── │   ├── h_functional
+├── │   ├── h_performance
+├── │   └── performance
+├── ├── e_log
+├── │   ├── functional
+├── │   ├── h_functional
+├── │   ├── h_performance
+├── │   └── performance
+├── ├── r_log
+├── │   ├── functional
+├── │   ├── h_functional
+├── │   ├── h_performance
+├── │   └── performance
+├── └── s_log
+│   ├── functional
+│   ├── h_functional
+│   ├── h_performance
+│   └── performance
+├── ir_gene.py
+├── IR.sh
+├── comb.sh
+├── exec1.sh
+├── exec2.sh
+├── run.sh
+└── cmp.sh

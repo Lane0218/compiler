@@ -1,0 +1,3 @@
+llc: error: llc: my_mid/whole_ir/h_functional/39_fp_params.ir:540:3: error: expected instruction opcode
+  entry(%x0: float, %x1: float, %x2: float, %x3: float, %x4: float, %x5: float, %x6: float, %x7: float, %x8: float, %x9: float, %x10: float, %x11: float, %x12: float, %x13: float, %x14: float, %x15: float, %x16: float, %x17: float, %x18: float, %x19: float, %x20: float, %x21: float, %x22: float, %x23: float, %x24: float, %x25: float, %x26: float, %x27: float, %x28: float, %x29: float, %x30: float, %x31: float, %x32: float, %x33: float, %x34: float, %x35: float, %x36: float, %x37: float, %x38: float, %x39: float):
+  ^

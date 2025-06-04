@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:10.487 ===
+[14:41:10.487] [INFO] SysY Compiler started
+[14:41:10.487] [INFO] Input file: ./testdata/functional/45_comment1.sy
+[14:41:10.487] [INFO] Stop after: ir
+[14:41:10.487] [INFO] IR optimization: enabled
+[14:41:10.487] [DEBUG] Input file opened successfully
+[14:41:10.487] [INFO] Starting lexical and syntax analysis...
+[14:41:10.488] [INFO] AST generation completed
+[14:41:10.488] [INFO] Starting IR generation...
+[14:41:10.488] [INFO] IR generation completed
+[14:41:10.488] [INFO] Stopping after IR generation
+[14:41:10.488] [INFO] Output written to: ./my_mid/my_ir/functional/45_comment1.ir
+=== Debug Session Ended at 14:41:10.488 ===
+
+
+=== Debug Session Started at 19:24:40.909 ===
+[19:24:40.909] [INFO] SysY Compiler started
+[19:24:40.910] [INFO] Input file: ./testdata/functional/45_comment1.sy
+[19:24:40.910] [INFO] Stop after: ir
+[19:24:40.910] [INFO] IR optimization: enabled
+[19:24:40.910] [DEBUG] Input file opened successfully
+[19:24:40.910] [INFO] Starting lexical and syntax analysis...
+[19:24:40.910] [INFO] AST generation completed
+[19:24:40.910] [INFO] Starting IR generation...
+[19:24:40.910] [INFO] IR generation completed
+[19:24:40.910] [INFO] Stopping after IR generation
+[19:24:40.910] [INFO] Output written to: ./my_mid/my_ir/functional/45_comment1.ir
+=== Debug Session Ended at 19:24:40.910 ===
+
+
+=== Debug Session Started at 19:27:23.947 ===
+[19:27:23.947] [INFO] SysY Compiler started
+[19:27:23.948] [INFO] Input file: ./testdata/functional/45_comment1.sy
+[19:27:23.948] [INFO] Stop after: ir
+[19:27:23.948] [INFO] IR optimization: enabled
+[19:27:23.948] [DEBUG] Input file opened successfully
+[19:27:23.948] [INFO] Starting lexical and syntax analysis...
+[19:27:23.948] [INFO] AST generation completed
+[19:27:23.948] [INFO] Starting IR generation...
+[19:27:23.948] [INFO] IR generation completed
+[19:27:23.948] [INFO] Stopping after IR generation
+[19:27:23.948] [INFO] Output written to: ./my_mid/my_ir/functional/45_comment1.ir
+=== Debug Session Ended at 19:27:23.948 ===
+
+
+=== Debug Session Started at 19:42:40.531 ===
+[19:42:40.531] [INFO] SysY Compiler started
+[19:42:40.531] [INFO] Input file: ./testdata/functional/45_comment1.sy
+[19:42:40.531] [INFO] Stop after: ir
+[19:42:40.531] [INFO] IR optimization: enabled
+[19:42:40.531] [DEBUG] Input file opened successfully
+[19:42:40.531] [INFO] Starting lexical and syntax analysis...
+[19:42:40.532] [INFO] AST generation completed
+[19:42:40.532] [INFO] Starting IR generation...
+[19:42:40.532] [INFO] IR generation completed
+[19:42:40.532] [INFO] Stopping after IR generation
+[19:42:40.532] [INFO] Output written to: ./my_mid/my_ir/functional/45_comment1.ir
+=== Debug Session Ended at 19:42:40.532 ===
+
+
+=== Debug Session Started at 21:02:50.667 ===
+[21:02:50.667] [INFO] SysY Compiler started
+[21:02:50.667] [INFO] Input file: ./testdata/functional/45_comment1.sy
+[21:02:50.667] [INFO] Stop after: ir
+[21:02:50.667] [INFO] IR optimization: enabled
+[21:02:50.667] [DEBUG] Input file opened successfully
+[21:02:50.667] [INFO] Starting lexical and syntax analysis...
+[21:02:50.667] [INFO] AST generation completed
+[21:02:50.667] [INFO] Starting IR generation...
+[21:02:50.668] [INFO] IR generation completed
+[21:02:50.668] [INFO] Stopping after IR generation
+[21:02:50.668] [INFO] Output written to: ./my_mid/my_ir/functional/45_comment1.ir
+=== Debug Session Ended at 21:02:50.668 ===
+

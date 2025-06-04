@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:34.532 ===
+[14:41:34.532] [INFO] SysY Compiler started
+[14:41:34.532] [INFO] Input file: ./testdata/h_functional/26_scope4.sy
+[14:41:34.532] [INFO] Stop after: ir
+[14:41:34.532] [INFO] IR optimization: enabled
+[14:41:34.532] [DEBUG] Input file opened successfully
+[14:41:34.532] [INFO] Starting lexical and syntax analysis...
+[14:41:34.534] [INFO] AST generation completed
+[14:41:34.534] [INFO] Starting IR generation...
+[14:41:34.534] [INFO] IR generation completed
+[14:41:34.534] [INFO] Stopping after IR generation
+[14:41:34.534] [INFO] Output written to: ./my_mid/my_ir/h_functional/26_scope4.ir
+=== Debug Session Ended at 14:41:34.535 ===
+
+
+=== Debug Session Started at 19:25:04.572 ===
+[19:25:04.572] [INFO] SysY Compiler started
+[19:25:04.572] [INFO] Input file: ./testdata/h_functional/26_scope4.sy
+[19:25:04.573] [INFO] Stop after: ir
+[19:25:04.573] [INFO] IR optimization: enabled
+[19:25:04.573] [DEBUG] Input file opened successfully
+[19:25:04.573] [INFO] Starting lexical and syntax analysis...
+[19:25:04.574] [INFO] AST generation completed
+[19:25:04.574] [INFO] Starting IR generation...
+[19:25:04.574] [INFO] IR generation completed
+[19:25:04.574] [INFO] Stopping after IR generation
+[19:25:04.576] [INFO] Output written to: ./my_mid/my_ir/h_functional/26_scope4.ir
+=== Debug Session Ended at 19:25:04.576 ===
+
+
+=== Debug Session Started at 19:27:47.738 ===
+[19:27:47.738] [INFO] SysY Compiler started
+[19:27:47.738] [INFO] Input file: ./testdata/h_functional/26_scope4.sy
+[19:27:47.738] [INFO] Stop after: ir
+[19:27:47.738] [INFO] IR optimization: enabled
+[19:27:47.738] [DEBUG] Input file opened successfully
+[19:27:47.738] [INFO] Starting lexical and syntax analysis...
+[19:27:47.739] [INFO] AST generation completed
+[19:27:47.739] [INFO] Starting IR generation...
+[19:27:47.739] [INFO] IR generation completed
+[19:27:47.739] [INFO] Stopping after IR generation
+[19:27:47.740] [INFO] Output written to: ./my_mid/my_ir/h_functional/26_scope4.ir
+=== Debug Session Ended at 19:27:47.740 ===
+
+
+=== Debug Session Started at 19:43:03.967 ===
+[19:43:03.967] [INFO] SysY Compiler started
+[19:43:03.968] [INFO] Input file: ./testdata/h_functional/26_scope4.sy
+[19:43:03.968] [INFO] Stop after: ir
+[19:43:03.968] [INFO] IR optimization: enabled
+[19:43:03.968] [DEBUG] Input file opened successfully
+[19:43:03.968] [INFO] Starting lexical and syntax analysis...
+[19:43:03.969] [INFO] AST generation completed
+[19:43:03.969] [INFO] Starting IR generation...
+[19:43:03.969] [INFO] IR generation completed
+[19:43:03.970] [INFO] Stopping after IR generation
+[19:43:03.970] [INFO] Output written to: ./my_mid/my_ir/h_functional/26_scope4.ir
+=== Debug Session Ended at 19:43:03.970 ===
+
+
+=== Debug Session Started at 21:03:14.552 ===
+[21:03:14.552] [INFO] SysY Compiler started
+[21:03:14.552] [INFO] Input file: ./testdata/h_functional/26_scope4.sy
+[21:03:14.552] [INFO] Stop after: ir
+[21:03:14.552] [INFO] IR optimization: enabled
+[21:03:14.552] [DEBUG] Input file opened successfully
+[21:03:14.552] [INFO] Starting lexical and syntax analysis...
+[21:03:14.554] [INFO] AST generation completed
+[21:03:14.554] [INFO] Starting IR generation...
+[21:03:14.554] [INFO] IR generation completed
+[21:03:14.554] [INFO] Stopping after IR generation
+[21:03:14.555] [INFO] Output written to: ./my_mid/my_ir/h_functional/26_scope4.ir
+=== Debug Session Ended at 21:03:14.555 ===
+

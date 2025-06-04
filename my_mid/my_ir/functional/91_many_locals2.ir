@@ -1,0 +1,229 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+@n = global i32 zeroinitializer
+
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %a0 = alloca i32
+    %a1 = alloca i32
+    %a2 = alloca i32
+    %a3 = alloca i32
+    %a4 = alloca i32
+    %a5 = alloca i32
+    %a6 = alloca i32
+    %a7 = alloca i32
+    %a8 = alloca i32
+    %a9 = alloca i32
+    %a10 = alloca i32
+    %a11 = alloca i32
+    %a12 = alloca i32
+    %a13 = alloca i32
+    %a14 = alloca i32
+    %a15 = alloca i32
+    %a16 = alloca i32
+    %a17 = alloca i32
+    %a18 = alloca i32
+    %a19 = alloca i32
+    %a20 = alloca i32
+    %a21 = alloca i32
+    %a22 = alloca i32
+    %a23 = alloca i32
+    %a24 = alloca i32
+    %a25 = alloca i32
+    %a26 = alloca i32
+    %a27 = alloca i32
+    %a28 = alloca i32
+    %a29 = alloca i32
+    %b = alloca i32
+    %0 = call @getint() : i32
+    store i32 %0, i32* %b
+    br label %while.cond.0
+
+  while.cond.0:
+    %1 = load i32, i32* %b
+    %2 = icmpeq i32 %1, 5
+    condbr %2, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    %3 = load i32, i32* %b
+    %4 = add i32 %3, 1
+    store i32 %4, i32* %b
+    br label %while.cond.0
+
+  while.exit.0:
+    store i32 0, i32* %a0
+    %5 = load i32, i32* %a0
+    %6 = add i32 %5, 1
+    store i32 %6, i32* %a1
+    %7 = load i32, i32* %a1
+    %8 = add i32 %7, 1
+    store i32 %8, i32* %a2
+    %9 = load i32, i32* %a2
+    %10 = add i32 %9, 1
+    store i32 %10, i32* %a3
+    %11 = load i32, i32* %a3
+    %12 = add i32 %11, 1
+    store i32 %12, i32* %a4
+    %13 = load i32, i32* %a4
+    %14 = add i32 %13, 1
+    store i32 %14, i32* %a5
+    %15 = load i32, i32* %a5
+    %16 = add i32 %15, 1
+    store i32 %16, i32* %a6
+    %17 = load i32, i32* %a6
+    %18 = add i32 %17, 1
+    store i32 %18, i32* %a7
+    %19 = load i32, i32* %a7
+    %20 = add i32 %19, 1
+    store i32 %20, i32* %a8
+    %21 = load i32, i32* %a8
+    %22 = add i32 %21, 1
+    store i32 %22, i32* %a9
+    %23 = load i32, i32* %a9
+    %24 = add i32 %23, 1
+    store i32 %24, i32* %a10
+    %25 = load i32, i32* %a10
+    %26 = add i32 %25, 1
+    store i32 %26, i32* %a11
+    %27 = load i32, i32* %a11
+    %28 = add i32 %27, 1
+    store i32 %28, i32* %a12
+    %29 = load i32, i32* %a12
+    %30 = add i32 %29, 1
+    store i32 %30, i32* %a13
+    %31 = load i32, i32* %a13
+    %32 = add i32 %31, 1
+    store i32 %32, i32* %a14
+    %33 = load i32, i32* %a14
+    %34 = add i32 %33, 1
+    store i32 %34, i32* %a15
+    %35 = load i32, i32* %a15
+    %36 = add i32 %35, 1
+    store i32 %36, i32* %a16
+    %37 = load i32, i32* %a16
+    %38 = add i32 %37, 1
+    store i32 %38, i32* %a17
+    %39 = load i32, i32* %a17
+    %40 = add i32 %39, 1
+    store i32 %40, i32* %a18
+    %41 = load i32, i32* %a18
+    %42 = add i32 %41, 1
+    store i32 %42, i32* %a19
+    %43 = load i32, i32* %a19
+    %44 = add i32 %43, 1
+    store i32 %44, i32* %a20
+    %45 = load i32, i32* %a20
+    %46 = add i32 %45, 1
+    store i32 %46, i32* %a21
+    %47 = load i32, i32* %a21
+    %48 = add i32 %47, 1
+    store i32 %48, i32* %a22
+    %49 = load i32, i32* %a22
+    %50 = add i32 %49, 1
+    store i32 %50, i32* %a23
+    %51 = load i32, i32* %a23
+    %52 = add i32 %51, 1
+    store i32 %52, i32* %a24
+    %53 = load i32, i32* %a24
+    %54 = add i32 %53, 1
+    store i32 %54, i32* %a25
+    %55 = load i32, i32* %a25
+    %56 = add i32 %55, 1
+    store i32 %56, i32* %a26
+    %57 = load i32, i32* %a26
+    %58 = add i32 %57, 1
+    store i32 %58, i32* %a27
+    %59 = load i32, i32* %a27
+    %60 = add i32 %59, 1
+    store i32 %60, i32* %a28
+    %61 = load i32, i32* %a28
+    %62 = add i32 %61, 1
+    store i32 %62, i32* %a29
+    %t = alloca i32
+    %63 = load i32, i32* %a0
+    @putint(%63) : void
+    %64 = load i32, i32* %a1
+    @putint(%64) : void
+    %65 = load i32, i32* %a2
+    @putint(%65) : void
+    %66 = load i32, i32* %a3
+    @putint(%66) : void
+    %67 = load i32, i32* %a4
+    @putint(%67) : void
+    %68 = load i32, i32* %a5
+    @putint(%68) : void
+    %69 = load i32, i32* %a6
+    @putint(%69) : void
+    %70 = load i32, i32* %a7
+    @putint(%70) : void
+    %71 = load i32, i32* %a8
+    @putint(%71) : void
+    %72 = load i32, i32* %a9
+    @putint(%72) : void
+    %73 = load i32, i32* %a10
+    @putint(%73) : void
+    %74 = load i32, i32* %a11
+    @putint(%74) : void
+    %75 = load i32, i32* %a12
+    @putint(%75) : void
+    %76 = load i32, i32* %a13
+    @putint(%76) : void
+    %77 = load i32, i32* %a14
+    @putint(%77) : void
+    %78 = load i32, i32* %a15
+    @putint(%78) : void
+    %79 = load i32, i32* %a16
+    @putint(%79) : void
+    %80 = load i32, i32* %a17
+    @putint(%80) : void
+    %81 = load i32, i32* %a18
+    @putint(%81) : void
+    %82 = load i32, i32* %a19
+    @putint(%82) : void
+    %83 = load i32, i32* %a20
+    @putint(%83) : void
+    %84 = load i32, i32* %a21
+    @putint(%84) : void
+    %85 = load i32, i32* %a22
+    @putint(%85) : void
+    %86 = load i32, i32* %a23
+    @putint(%86) : void
+    %87 = load i32, i32* %a24
+    @putint(%87) : void
+    %88 = load i32, i32* %a25
+    @putint(%88) : void
+    %89 = load i32, i32* %a26
+    @putint(%89) : void
+    %90 = load i32, i32* %a27
+    @putint(%90) : void
+    %91 = load i32, i32* %a28
+    @putint(%91) : void
+    %92 = load i32, i32* %a29
+    @putint(%92) : void
+    %newline = alloca i32
+    store i32 10, i32* %newline
+    %93 = load i32, i32* %newline
+    @putch(%93) : void
+    %94 = load i32, i32* %b
+    @putint(%94) : void
+    %95 = load i32, i32* %newline
+    @putch(%95) : void
+    %96 = load i32, i32* %a25
+    ret i32 %96
+
+}
+

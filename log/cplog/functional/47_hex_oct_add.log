@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:10.491 ===
+[14:41:10.491] [INFO] SysY Compiler started
+[14:41:10.491] [INFO] Input file: ./testdata/functional/47_hex_oct_add.sy
+[14:41:10.491] [INFO] Stop after: ir
+[14:41:10.491] [INFO] IR optimization: enabled
+[14:41:10.491] [DEBUG] Input file opened successfully
+[14:41:10.491] [INFO] Starting lexical and syntax analysis...
+[14:41:10.492] [INFO] AST generation completed
+[14:41:10.492] [INFO] Starting IR generation...
+[14:41:10.492] [INFO] IR generation completed
+[14:41:10.492] [INFO] Stopping after IR generation
+[14:41:10.492] [INFO] Output written to: ./my_mid/my_ir/functional/47_hex_oct_add.ir
+=== Debug Session Ended at 14:41:10.492 ===
+
+
+=== Debug Session Started at 19:24:40.914 ===
+[19:24:40.914] [INFO] SysY Compiler started
+[19:24:40.914] [INFO] Input file: ./testdata/functional/47_hex_oct_add.sy
+[19:24:40.914] [INFO] Stop after: ir
+[19:24:40.914] [INFO] IR optimization: enabled
+[19:24:40.914] [DEBUG] Input file opened successfully
+[19:24:40.914] [INFO] Starting lexical and syntax analysis...
+[19:24:40.915] [INFO] AST generation completed
+[19:24:40.915] [INFO] Starting IR generation...
+[19:24:40.915] [INFO] IR generation completed
+[19:24:40.915] [INFO] Stopping after IR generation
+[19:24:40.915] [INFO] Output written to: ./my_mid/my_ir/functional/47_hex_oct_add.ir
+=== Debug Session Ended at 19:24:40.915 ===
+
+
+=== Debug Session Started at 19:27:23.951 ===
+[19:27:23.951] [INFO] SysY Compiler started
+[19:27:23.951] [INFO] Input file: ./testdata/functional/47_hex_oct_add.sy
+[19:27:23.951] [INFO] Stop after: ir
+[19:27:23.951] [INFO] IR optimization: enabled
+[19:27:23.951] [DEBUG] Input file opened successfully
+[19:27:23.951] [INFO] Starting lexical and syntax analysis...
+[19:27:23.952] [INFO] AST generation completed
+[19:27:23.952] [INFO] Starting IR generation...
+[19:27:23.952] [INFO] IR generation completed
+[19:27:23.952] [INFO] Stopping after IR generation
+[19:27:23.952] [INFO] Output written to: ./my_mid/my_ir/functional/47_hex_oct_add.ir
+=== Debug Session Ended at 19:27:23.952 ===
+
+
+=== Debug Session Started at 19:42:40.536 ===
+[19:42:40.536] [INFO] SysY Compiler started
+[19:42:40.536] [INFO] Input file: ./testdata/functional/47_hex_oct_add.sy
+[19:42:40.536] [INFO] Stop after: ir
+[19:42:40.536] [INFO] IR optimization: enabled
+[19:42:40.536] [DEBUG] Input file opened successfully
+[19:42:40.536] [INFO] Starting lexical and syntax analysis...
+[19:42:40.536] [INFO] AST generation completed
+[19:42:40.536] [INFO] Starting IR generation...
+[19:42:40.537] [INFO] IR generation completed
+[19:42:40.537] [INFO] Stopping after IR generation
+[19:42:40.537] [INFO] Output written to: ./my_mid/my_ir/functional/47_hex_oct_add.ir
+=== Debug Session Ended at 19:42:40.537 ===
+
+
+=== Debug Session Started at 21:02:50.671 ===
+[21:02:50.671] [INFO] SysY Compiler started
+[21:02:50.671] [INFO] Input file: ./testdata/functional/47_hex_oct_add.sy
+[21:02:50.671] [INFO] Stop after: ir
+[21:02:50.671] [INFO] IR optimization: enabled
+[21:02:50.671] [DEBUG] Input file opened successfully
+[21:02:50.671] [INFO] Starting lexical and syntax analysis...
+[21:02:50.672] [INFO] AST generation completed
+[21:02:50.672] [INFO] Starting IR generation...
+[21:02:50.672] [INFO] IR generation completed
+[21:02:50.672] [INFO] Stopping after IR generation
+[21:02:50.672] [INFO] Output written to: ./my_mid/my_ir/functional/47_hex_oct_add.ir
+=== Debug Session Ended at 21:02:50.672 ===
+

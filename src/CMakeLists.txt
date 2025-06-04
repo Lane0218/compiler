@@ -1,4 +1,4 @@
-project(sysy)
+project(compiler)
 
 # add all src files in current directory
 aux_source_directory(. SRC_FILES)
@@ -16,12 +16,12 @@ add_subdirectory(backend)
 add_subdirectory(visitor)
 
 # 添加主程序
-add_executable(sysyc ${SRC_FILES})
+add_executable(compiler ${SRC_FILES})
 
 # 设置包含目录
 include_directories(${CMAKE_SOURCE_DIR}/include)
 
-target_link_libraries(sysyc PUBLIC 
+target_link_libraries(compiler PUBLIC 
     antlr4_sysy
     antlr4-runtime
     backend          # 后端主控制
@@ -32,7 +32,7 @@ target_link_libraries(sysyc PUBLIC
     ir               # IR层
     visitor          # 访问者
 )
-add_dependencies(sysyc 
+add_dependencies(compiler 
     antlr4_sysy    
     backend          # 后端主控制
     target           # 目标架构支持
