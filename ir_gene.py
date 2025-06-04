@@ -10,7 +10,7 @@ D_name="./testdata/"+dirname+"/"
 irD_name="./my_mid/my_ir/"+dirname+"/"
 lgD_name="./log/cplog/"+dirname+"/"
 file_name="./my_mid/my_ir/sh/ir_"+dirname+".sh"
-sysy_name="./build/bin/sysyc"
+sysy_name="./build/bin/compiler"
 control="--emit-ir -o"
 
 str_list=[sysy_name,"",control,"","-d -l",""]

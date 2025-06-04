@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/h_functional/36_rotate.ir:547:22: error: floating point constant invalid for type
-@PI = constant float 3.14159
-                     ^

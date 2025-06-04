@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/91_many_locals2.ir:575:15: error: expected type
-    %0 = call @getint() : i32
-              ^

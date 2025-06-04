@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/19_mod.ir:545:10: error: expected instruction opcode
-    %1 = div i32 %0, 3
-         ^

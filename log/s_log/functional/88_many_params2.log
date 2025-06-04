@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/88_many_params2.ir:538:3: error: expected instruction opcode
-  entry(%a: i32, %b: i32*, %c: i32, %d: i32*, %e: i32, %f: i32, %g: i32*, %h: i32, %i: i32):
-  ^

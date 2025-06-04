@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/h_functional/28_side_effect2.ir:542:3: error: expected instruction opcode
-  entry(%i: i32, %j: i32):
-  ^

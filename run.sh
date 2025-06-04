@@ -9,11 +9,11 @@ for subdir in "${SUBDIRS[@]}"; do
     log_subdir="$LOG_DIR/$subdir"
     
     echo "处理目录: $source_subdir → $log_subdir"
-    find "$source_subdir" -maxdepth 1 -type f -name "*" -print0 | while IFS= read -r -d $'\0' source_file; do
+    find "$source_subdir" -maxdepth 1 -type f -name "*.exe" -print0 | while IFS= read -r -d $'\0' source_file; do
 
         filename=$(basename "$source_file")
 
-        log_filename="${filename%}.rlog"
+        log_filename="${filename%.exe}.rlog"
         log_file="$log_subdir/$log_filename"
         
         ./"$source_file" >"$log_file"

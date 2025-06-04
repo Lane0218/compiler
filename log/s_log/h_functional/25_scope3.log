@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/h_functional/25_scope3.ir:542:5: error: expected instruction opcode
-    @putch(97) : void
-    ^

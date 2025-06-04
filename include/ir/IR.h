@@ -595,6 +595,8 @@ private:
             // Base case: print the actual element
             if (elements[pos])
             {
+                elements[pos]->getType()->print(os);
+                os<<' ';
                 elements[pos]->print(os);
             }
             else
@@ -937,7 +939,7 @@ public:
         case kMul:
             return "mul";
         case kDiv:
-            return "div";
+            return "sdiv";
         case kRem:
             return "rem";
         case kLoad:
@@ -951,7 +953,7 @@ public:
         case kCondBr:
             return "condbr";
         case kReturn:
-            return "return";
+            return "ret";
         case kAlloca:
             return "alloca";
         case kGetElementPtr:

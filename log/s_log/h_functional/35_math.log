@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/h_functional/35_math.ir:537:21: error: floating point constant invalid for type
-@e = constant float 2.71828
-                    ^

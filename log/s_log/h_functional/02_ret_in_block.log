@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/h_functional/02_ret_in_block.ir:546:5: error: multiple definition of local value named 'a'
-    %a = alloca i32
-    ^

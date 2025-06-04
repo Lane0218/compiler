@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/11_add2.ir:545:10: error: expected instruction opcode
-    %0 = negi32 1
-         ^

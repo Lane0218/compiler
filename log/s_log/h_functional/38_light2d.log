@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/h_functional/38_light2d.ir:543:22: error: floating point constant invalid for type
-@PI = constant float 3.14159
-                     ^

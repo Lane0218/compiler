@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/34_arr_expr_len.ir:539:26: error: expected type
-@arr = global [6 x i32] [1, 2, 33, 4, 5, 6]
-                         ^

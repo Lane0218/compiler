@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/82_long_func.ir:537:37: error: expected type
-@SHIFT_TABLE = constant [16 x i32] [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768]
-                                    ^

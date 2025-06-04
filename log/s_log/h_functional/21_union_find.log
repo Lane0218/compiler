@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/h_functional/21_union_find.ir:542:3: error: expected instruction opcode
-  entry(%root: i32):
-  ^
