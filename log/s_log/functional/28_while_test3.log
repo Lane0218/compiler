@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/28_while_test3.ir:562:10: error: expected instruction opcode
-    %1 = icmplt i32 %0, 20
-         ^

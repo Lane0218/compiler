@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/59_sort_test5.ir:540:3: error: expected instruction opcode
-  entry(%array: i32*, %i: i32, %j: i32):
-  ^

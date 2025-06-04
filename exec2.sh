@@ -18,7 +18,7 @@ for subdir in "${SUBDIRS[@]}"; do
 
         filename=$(basename "$source_file")
         
-        output_filename="${filename%.s}"
+        output_filename="${filename%.s}.exe"
         output_file="$output_subdir/$output_filename"
 
         log_filename="${filename%.s}.log"

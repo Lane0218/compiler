@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/h_functional/01_multiple_returns.ir:555:5: error: instruction expected to be numbered '%5'
-    %4 = load i32, i32* %a
-    ^

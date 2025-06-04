@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/56_sort_test2.ir:540:3: error: expected instruction opcode
-  entry(%a: i32*):
-  ^

@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/48_assign_complex_expr.ir:550:10: error: expected instruction opcode
-    %0 = negi32 2
-         ^

@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/h_functional/31_many_indirections.ir:556:10: error: expected instruction opcode
-    %1 = icmplt i32 %0, 20
-         ^

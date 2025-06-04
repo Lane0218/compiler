@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/49_if_complex_expr.ir:556:10: error: expected instruction opcode
-    %2 = div i32 %1, 2
-         ^
