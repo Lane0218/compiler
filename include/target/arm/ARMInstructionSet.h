@@ -2,6 +2,7 @@
 #ifndef ARM_INSTRUCTION_SET_H
 #define ARM_INSTRUCTION_SET_H
 
+#include "target/arm/ARMRegisterInfo.h" // 引入寄存器定义
 #include <map>
 #include <memory>
 #include <string>
@@ -9,36 +10,6 @@
 
 namespace ARM
 {
-
-// ARM寄存器枚举
-enum class Register
-{
-    R0 = 0,
-    R1,
-    R2,
-    R3,
-    R4,
-    R5,
-    R6,
-    R7,
-    R8,
-    R9,
-    R10,
-    R11,
-    R12,
-    R13,
-    R14,
-    R15,
-    // 别名寄存器
-    SP = R13, // Stack Pointer
-    LR = R14, // Link Register
-    PC = R15, // Program Counter
-    // CPSR寄存器
-    CPSR,
-    // 无效寄存器
-    INVALID_REG
-};
-
 // ARM条件码枚举
 enum class ConditionCode
 {
