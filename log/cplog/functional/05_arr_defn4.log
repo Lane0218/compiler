@@ -1,0 +1,65 @@
+
+=== Debug Session Started at 14:41:10.389 ===
+[14:41:10.390] [INFO] SysY Compiler started
+[14:41:10.390] [INFO] Input file: ./testdata/functional/05_arr_defn4.sy
+[14:41:10.390] [INFO] Stop after: ir
+[14:41:10.390] [INFO] IR optimization: enabled
+[14:41:10.390] [DEBUG] Input file opened successfully
+[14:41:10.390] [INFO] Starting lexical and syntax analysis...
+[14:41:10.390] [INFO] AST generation completed
+[14:41:10.390] [INFO] Starting IR generation...
+[14:41:10.391] [ERROR] Compilation failed: Undefined variable: e
+=== Debug Session Ended at 14:41:10.391 ===
+
+
+=== Debug Session Started at 19:24:40.809 ===
+[19:24:40.809] [INFO] SysY Compiler started
+[19:24:40.809] [INFO] Input file: ./testdata/functional/05_arr_defn4.sy
+[19:24:40.809] [INFO] Stop after: ir
+[19:24:40.809] [INFO] IR optimization: enabled
+[19:24:40.809] [DEBUG] Input file opened successfully
+[19:24:40.809] [INFO] Starting lexical and syntax analysis...
+[19:24:40.810] [INFO] AST generation completed
+[19:24:40.810] [INFO] Starting IR generation...
+[19:24:40.811] [ERROR] Compilation failed: Undefined variable: e
+=== Debug Session Ended at 19:24:40.811 ===
+
+
+=== Debug Session Started at 19:27:23.862 ===
+[19:27:23.862] [INFO] SysY Compiler started
+[19:27:23.862] [INFO] Input file: ./testdata/functional/05_arr_defn4.sy
+[19:27:23.862] [INFO] Stop after: ir
+[19:27:23.862] [INFO] IR optimization: enabled
+[19:27:23.862] [DEBUG] Input file opened successfully
+[19:27:23.862] [INFO] Starting lexical and syntax analysis...
+[19:27:23.862] [INFO] AST generation completed
+[19:27:23.863] [INFO] Starting IR generation...
+[19:27:23.863] [ERROR] Compilation failed: Undefined variable: e
+=== Debug Session Ended at 19:27:23.863 ===
+
+
+=== Debug Session Started at 19:42:40.435 ===
+[19:42:40.435] [INFO] SysY Compiler started
+[19:42:40.436] [INFO] Input file: ./testdata/functional/05_arr_defn4.sy
+[19:42:40.436] [INFO] Stop after: ir
+[19:42:40.436] [INFO] IR optimization: enabled
+[19:42:40.436] [DEBUG] Input file opened successfully
+[19:42:40.436] [INFO] Starting lexical and syntax analysis...
+[19:42:40.436] [INFO] AST generation completed
+[19:42:40.437] [INFO] Starting IR generation...
+[19:42:40.437] [ERROR] Compilation failed: Undefined variable: e
+=== Debug Session Ended at 19:42:40.437 ===
+
+
+=== Debug Session Started at 21:02:50.565 ===
+[21:02:50.565] [INFO] SysY Compiler started
+[21:02:50.566] [INFO] Input file: ./testdata/functional/05_arr_defn4.sy
+[21:02:50.566] [INFO] Stop after: ir
+[21:02:50.566] [INFO] IR optimization: enabled
+[21:02:50.566] [DEBUG] Input file opened successfully
+[21:02:50.566] [INFO] Starting lexical and syntax analysis...
+[21:02:50.566] [INFO] AST generation completed
+[21:02:50.566] [INFO] Starting IR generation...
+[21:02:50.567] [ERROR] Compilation failed: Undefined variable: e
+=== Debug Session Ended at 21:02:50.567 ===
+

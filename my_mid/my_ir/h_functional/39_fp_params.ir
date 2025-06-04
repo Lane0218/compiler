@@ -1,0 +1,1921 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+@k = global i32 zeroinitializer
+
+define float @params_f40(float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float) {
+  entry(%x0: float, %x1: float, %x2: float, %x3: float, %x4: float, %x5: float, %x6: float, %x7: float, %x8: float, %x9: float, %x10: float, %x11: float, %x12: float, %x13: float, %x14: float, %x15: float, %x16: float, %x17: float, %x18: float, %x19: float, %x20: float, %x21: float, %x22: float, %x23: float, %x24: float, %x25: float, %x26: float, %x27: float, %x28: float, %x29: float, %x30: float, %x31: float, %x32: float, %x33: float, %x34: float, %x35: float, %x36: float, %x37: float, %x38: float, %x39: float):
+    %x0.addr = alloca float
+    store float %x0, float* %x0.addr
+    %x1.addr = alloca float
+    store float %x1, float* %x1.addr
+    %x2.addr = alloca float
+    store float %x2, float* %x2.addr
+    %x3.addr = alloca float
+    store float %x3, float* %x3.addr
+    %x4.addr = alloca float
+    store float %x4, float* %x4.addr
+    %x5.addr = alloca float
+    store float %x5, float* %x5.addr
+    %x6.addr = alloca float
+    store float %x6, float* %x6.addr
+    %x7.addr = alloca float
+    store float %x7, float* %x7.addr
+    %x8.addr = alloca float
+    store float %x8, float* %x8.addr
+    %x9.addr = alloca float
+    store float %x9, float* %x9.addr
+    %x10.addr = alloca float
+    store float %x10, float* %x10.addr
+    %x11.addr = alloca float
+    store float %x11, float* %x11.addr
+    %x12.addr = alloca float
+    store float %x12, float* %x12.addr
+    %x13.addr = alloca float
+    store float %x13, float* %x13.addr
+    %x14.addr = alloca float
+    store float %x14, float* %x14.addr
+    %x15.addr = alloca float
+    store float %x15, float* %x15.addr
+    %x16.addr = alloca float
+    store float %x16, float* %x16.addr
+    %x17.addr = alloca float
+    store float %x17, float* %x17.addr
+    %x18.addr = alloca float
+    store float %x18, float* %x18.addr
+    %x19.addr = alloca float
+    store float %x19, float* %x19.addr
+    %x20.addr = alloca float
+    store float %x20, float* %x20.addr
+    %x21.addr = alloca float
+    store float %x21, float* %x21.addr
+    %x22.addr = alloca float
+    store float %x22, float* %x22.addr
+    %x23.addr = alloca float
+    store float %x23, float* %x23.addr
+    %x24.addr = alloca float
+    store float %x24, float* %x24.addr
+    %x25.addr = alloca float
+    store float %x25, float* %x25.addr
+    %x26.addr = alloca float
+    store float %x26, float* %x26.addr
+    %x27.addr = alloca float
+    store float %x27, float* %x27.addr
+    %x28.addr = alloca float
+    store float %x28, float* %x28.addr
+    %x29.addr = alloca float
+    store float %x29, float* %x29.addr
+    %x30.addr = alloca float
+    store float %x30, float* %x30.addr
+    %x31.addr = alloca float
+    store float %x31, float* %x31.addr
+    %x32.addr = alloca float
+    store float %x32, float* %x32.addr
+    %x33.addr = alloca float
+    store float %x33, float* %x33.addr
+    %x34.addr = alloca float
+    store float %x34, float* %x34.addr
+    %x35.addr = alloca float
+    store float %x35, float* %x35.addr
+    %x36.addr = alloca float
+    store float %x36, float* %x36.addr
+    %x37.addr = alloca float
+    store float %x37, float* %x37.addr
+    %x38.addr = alloca float
+    store float %x38, float* %x38.addr
+    %x39.addr = alloca float
+    store float %x39, float* %x39.addr
+    br label %next
+
+  next:
+    br label %if.cond.0
+
+  if.cond.0:
+    %0 = load float, float* %x39.addr
+    %1 = itoffloat 0
+    %2 = fcmpne float %0, %1
+    condbr %2, label %if.then.0, label %if.else.0
+
+  if.then.0:
+    %arr = alloca [10 x float]
+    %3 = load float, float* %x0.addr
+    %4 = load float, float* %x1.addr
+    %5 = fadd float %3, %4
+    %6 = load float, float* %x2.addr
+    %7 = fadd float %5, %6
+    %8 = load float, float* %x3.addr
+    %9 = fadd float %7, %8
+    %10 = load float, float* %x4.addr
+    %11 = load float, float* %x5.addr
+    %12 = fadd float %10, %11
+    %13 = load float, float* %x6.addr
+    %14 = fadd float %12, %13
+    %15 = load float, float* %x7.addr
+    %16 = fadd float %14, %15
+    %17 = load float, float* %x8.addr
+    %18 = load float, float* %x9.addr
+    %19 = fadd float %17, %18
+    %20 = load float, float* %x10.addr
+    %21 = fadd float %19, %20
+    %22 = load float, float* %x11.addr
+    %23 = fadd float %21, %22
+    %24 = load float, float* %x12.addr
+    %25 = load float, float* %x13.addr
+    %26 = fadd float %24, %25
+    %27 = load float, float* %x14.addr
+    %28 = fadd float %26, %27
+    %29 = load float, float* %x15.addr
+    %30 = fadd float %28, %29
+    %31 = load float, float* %x16.addr
+    %32 = load float, float* %x17.addr
+    %33 = fadd float %31, %32
+    %34 = load float, float* %x18.addr
+    %35 = fadd float %33, %34
+    %36 = load float, float* %x19.addr
+    %37 = fadd float %35, %36
+    %38 = load float, float* %x20.addr
+    %39 = load float, float* %x21.addr
+    %40 = fadd float %38, %39
+    %41 = load float, float* %x22.addr
+    %42 = fadd float %40, %41
+    %43 = load float, float* %x23.addr
+    %44 = fadd float %42, %43
+    %45 = load float, float* %x24.addr
+    %46 = load float, float* %x25.addr
+    %47 = fadd float %45, %46
+    %48 = load float, float* %x26.addr
+    %49 = fadd float %47, %48
+    %50 = load float, float* %x27.addr
+    %51 = fadd float %49, %50
+    %52 = load float, float* %x28.addr
+    %53 = load float, float* %x29.addr
+    %54 = fadd float %52, %53
+    %55 = load float, float* %x30.addr
+    %56 = fadd float %54, %55
+    %57 = load float, float* %x31.addr
+    %58 = fadd float %56, %57
+    %59 = load float, float* %x32.addr
+    %60 = load float, float* %x33.addr
+    %61 = fadd float %59, %60
+    %62 = load float, float* %x34.addr
+    %63 = fadd float %61, %62
+    %64 = load float, float* %x35.addr
+    %65 = fadd float %63, %64
+    %66 = load float, float* %x36.addr
+    %67 = load float, float* %x37.addr
+    %68 = fadd float %66, %67
+    %69 = load float, float* %x38.addr
+    %70 = fadd float %68, %69
+    %71 = load float, float* %x39.addr
+    %72 = fadd float %70, %71
+    %arr_0 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 0
+    %73 = load [10 x float], [10 x float]* %arr_0
+    store float %9, float* %arr_0
+    %arr_1 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 1
+    %74 = load [10 x float], [10 x float]* %arr_1
+    store float %16, float* %arr_1
+    %arr_2 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 2
+    %75 = load [10 x float], [10 x float]* %arr_2
+    store float %23, float* %arr_2
+    %arr_3 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 3
+    %76 = load [10 x float], [10 x float]* %arr_3
+    store float %30, float* %arr_3
+    %arr_4 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 4
+    %77 = load [10 x float], [10 x float]* %arr_4
+    store float %37, float* %arr_4
+    %arr_5 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 5
+    %78 = load [10 x float], [10 x float]* %arr_5
+    store float %44, float* %arr_5
+    %arr_6 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 6
+    %79 = load [10 x float], [10 x float]* %arr_6
+    store float %51, float* %arr_6
+    %arr_7 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 7
+    %80 = load [10 x float], [10 x float]* %arr_7
+    store float %58, float* %arr_7
+    %arr_8 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 8
+    %81 = load [10 x float], [10 x float]* %arr_8
+    store float %65, float* %arr_8
+    %arr_9 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 9
+    %82 = load [10 x float], [10 x float]* %arr_9
+    store float %72, float* %arr_9
+    %83 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0
+    @putfarray(10, %83) : void
+    %84 = load i32, i32* @k
+    %85 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 %84
+    %86 = load float, float* %85
+    ret float %86
+
+  if.merge.0:
+
+  if.else.0:
+    %87 = load float, float* %x1.addr
+    %88 = load float, float* %x2.addr
+    %89 = load float, float* %x3.addr
+    %90 = load float, float* %x4.addr
+    %91 = load float, float* %x5.addr
+    %92 = load float, float* %x6.addr
+    %93 = load float, float* %x7.addr
+    %94 = load float, float* %x8.addr
+    %95 = load float, float* %x9.addr
+    %96 = load float, float* %x10.addr
+    %97 = load float, float* %x11.addr
+    %98 = load float, float* %x12.addr
+    %99 = load float, float* %x13.addr
+    %100 = load float, float* %x14.addr
+    %101 = load float, float* %x15.addr
+    %102 = load float, float* %x16.addr
+    %103 = load float, float* %x17.addr
+    %104 = load float, float* %x18.addr
+    %105 = load float, float* %x19.addr
+    %106 = load float, float* %x20.addr
+    %107 = load float, float* %x21.addr
+    %108 = load float, float* %x22.addr
+    %109 = load float, float* %x23.addr
+    %110 = load float, float* %x24.addr
+    %111 = load float, float* %x25.addr
+    %112 = load float, float* %x26.addr
+    %113 = load float, float* %x27.addr
+    %114 = load float, float* %x28.addr
+    %115 = load float, float* %x29.addr
+    %116 = load float, float* %x30.addr
+    %117 = load float, float* %x31.addr
+    %118 = load float, float* %x32.addr
+    %119 = load float, float* %x33.addr
+    %120 = load float, float* %x34.addr
+    %121 = load float, float* %x35.addr
+    %122 = load float, float* %x36.addr
+    %123 = load float, float* %x37.addr
+    %124 = load float, float* %x38.addr
+    %125 = load float, float* %x39.addr
+    %126 = load float, float* %x0.addr
+    %127 = load float, float* %x1.addr
+    %128 = fadd float %126, %127
+    %129 = load float, float* %x2.addr
+    %130 = fadd float %128, %129
+    %131 = call @params_f40(%87, %88, %89, %90, %91, %92, %93, %94, %95, %96, %97, %98, %99, %100, %101, %102, %103, %104, %105, %106, %107, %108, %109, %110, %111, %112, %113, %114, %115, %116, %117, %118, %119, %120, %121, %122, %123, %124, %125, %130) : float
+    ret float %131
+
+}
+define float @params_f40_i24(i32, i32, i32, float, i32, i32, i32, float, float, float, i32, float, float, i32, float, i32, float, float, float, float, float, float, i32, float, i32, i32, float, float, float, float, float, i32, float, i32, float, float, float, float, i32, i32, float, float, float, i32, float, i32, i32, float, float, float, float, i32, i32, i32, float, float, float, float, float, float, i32, float, i32, float) {
+  entry(%i23: i32, %i2: i32, %i6: i32, %x4: float, %i1: i32, %i4: i32, %i5: i32, %x8: float, %x15: float, %x7: float, %i22: i32, %x3: float, %x28: float, %i0: i32, %x37: float, %i19: i32, %x30: float, %x12: float, %x1: float, %x11: float, %x38: float, %x6: float, %i7: i32, %x32: float, %i10: i32, %i13: i32, %x20: float, %x33: float, %x23: float, %x9: float, %x25: float, %i8: i32, %x39: float, %i17: i32, %x21: float, %x16: float, %x5: float, %x34: float, %i18: i32, %i9: i32, %x14: float, %x10: float, %x0: float, %i12: i32, %x31: float, %i11: i32, %i16: i32, %x27: float, %x24: float, %x13: float, %x29: float, %i3: i32, %i21: i32, %i20: i32, %x18: float, %x19: float, %x22: float, %x26: float, %x36: float, %x17: float, %i15: i32, %x2: float, %i14: i32, %x35: float):
+    %i23.addr = alloca i32
+    store i32 %i23, i32* %i23.addr
+    %i2.addr = alloca i32
+    store i32 %i2, i32* %i2.addr
+    %i6.addr = alloca i32
+    store i32 %i6, i32* %i6.addr
+    %x4.addr = alloca float
+    store float %x4, float* %x4.addr
+    %i1.addr = alloca i32
+    store i32 %i1, i32* %i1.addr
+    %i4.addr = alloca i32
+    store i32 %i4, i32* %i4.addr
+    %i5.addr = alloca i32
+    store i32 %i5, i32* %i5.addr
+    %x8.addr = alloca float
+    store float %x8, float* %x8.addr
+    %x15.addr = alloca float
+    store float %x15, float* %x15.addr
+    %x7.addr = alloca float
+    store float %x7, float* %x7.addr
+    %i22.addr = alloca i32
+    store i32 %i22, i32* %i22.addr
+    %x3.addr = alloca float
+    store float %x3, float* %x3.addr
+    %x28.addr = alloca float
+    store float %x28, float* %x28.addr
+    %i0.addr = alloca i32
+    store i32 %i0, i32* %i0.addr
+    %x37.addr = alloca float
+    store float %x37, float* %x37.addr
+    %i19.addr = alloca i32
+    store i32 %i19, i32* %i19.addr
+    %x30.addr = alloca float
+    store float %x30, float* %x30.addr
+    %x12.addr = alloca float
+    store float %x12, float* %x12.addr
+    %x1.addr = alloca float
+    store float %x1, float* %x1.addr
+    %x11.addr = alloca float
+    store float %x11, float* %x11.addr
+    %x38.addr = alloca float
+    store float %x38, float* %x38.addr
+    %x6.addr = alloca float
+    store float %x6, float* %x6.addr
+    %i7.addr = alloca i32
+    store i32 %i7, i32* %i7.addr
+    %x32.addr = alloca float
+    store float %x32, float* %x32.addr
+    %i10.addr = alloca i32
+    store i32 %i10, i32* %i10.addr
+    %i13.addr = alloca i32
+    store i32 %i13, i32* %i13.addr
+    %x20.addr = alloca float
+    store float %x20, float* %x20.addr
+    %x33.addr = alloca float
+    store float %x33, float* %x33.addr
+    %x23.addr = alloca float
+    store float %x23, float* %x23.addr
+    %x9.addr = alloca float
+    store float %x9, float* %x9.addr
+    %x25.addr = alloca float
+    store float %x25, float* %x25.addr
+    %i8.addr = alloca i32
+    store i32 %i8, i32* %i8.addr
+    %x39.addr = alloca float
+    store float %x39, float* %x39.addr
+    %i17.addr = alloca i32
+    store i32 %i17, i32* %i17.addr
+    %x21.addr = alloca float
+    store float %x21, float* %x21.addr
+    %x16.addr = alloca float
+    store float %x16, float* %x16.addr
+    %x5.addr = alloca float
+    store float %x5, float* %x5.addr
+    %x34.addr = alloca float
+    store float %x34, float* %x34.addr
+    %i18.addr = alloca i32
+    store i32 %i18, i32* %i18.addr
+    %i9.addr = alloca i32
+    store i32 %i9, i32* %i9.addr
+    %x14.addr = alloca float
+    store float %x14, float* %x14.addr
+    %x10.addr = alloca float
+    store float %x10, float* %x10.addr
+    %x0.addr = alloca float
+    store float %x0, float* %x0.addr
+    %i12.addr = alloca i32
+    store i32 %i12, i32* %i12.addr
+    %x31.addr = alloca float
+    store float %x31, float* %x31.addr
+    %i11.addr = alloca i32
+    store i32 %i11, i32* %i11.addr
+    %i16.addr = alloca i32
+    store i32 %i16, i32* %i16.addr
+    %x27.addr = alloca float
+    store float %x27, float* %x27.addr
+    %x24.addr = alloca float
+    store float %x24, float* %x24.addr
+    %x13.addr = alloca float
+    store float %x13, float* %x13.addr
+    %x29.addr = alloca float
+    store float %x29, float* %x29.addr
+    %i3.addr = alloca i32
+    store i32 %i3, i32* %i3.addr
+    %i21.addr = alloca i32
+    store i32 %i21, i32* %i21.addr
+    %i20.addr = alloca i32
+    store i32 %i20, i32* %i20.addr
+    %x18.addr = alloca float
+    store float %x18, float* %x18.addr
+    %x19.addr = alloca float
+    store float %x19, float* %x19.addr
+    %x22.addr = alloca float
+    store float %x22, float* %x22.addr
+    %x26.addr = alloca float
+    store float %x26, float* %x26.addr
+    %x36.addr = alloca float
+    store float %x36, float* %x36.addr
+    %x17.addr = alloca float
+    store float %x17, float* %x17.addr
+    %i15.addr = alloca i32
+    store i32 %i15, i32* %i15.addr
+    %x2.addr = alloca float
+    store float %x2, float* %x2.addr
+    %i14.addr = alloca i32
+    store i32 %i14, i32* %i14.addr
+    %x35.addr = alloca float
+    store float %x35, float* %x35.addr
+    br label %next
+
+  next:
+    br label %if.cond.1
+
+  if.cond.1:
+    %0 = load i32, i32* %i23.addr
+    %1 = icmpne i32 %0, 0
+    condbr %1, label %if.then.1, label %if.else.1
+
+  if.then.1:
+    %arr = alloca [10 x float]
+    %2 = load float, float* %x0.addr
+    %3 = load float, float* %x1.addr
+    %4 = fadd float %2, %3
+    %5 = load float, float* %x2.addr
+    %6 = fadd float %4, %5
+    %7 = load float, float* %x3.addr
+    %8 = fadd float %6, %7
+    %9 = load float, float* %x4.addr
+    %10 = load float, float* %x5.addr
+    %11 = fadd float %9, %10
+    %12 = load float, float* %x6.addr
+    %13 = fadd float %11, %12
+    %14 = load float, float* %x7.addr
+    %15 = fadd float %13, %14
+    %16 = load float, float* %x8.addr
+    %17 = load float, float* %x9.addr
+    %18 = fadd float %16, %17
+    %19 = load float, float* %x10.addr
+    %20 = fadd float %18, %19
+    %21 = load float, float* %x11.addr
+    %22 = fadd float %20, %21
+    %23 = load float, float* %x12.addr
+    %24 = load float, float* %x13.addr
+    %25 = fadd float %23, %24
+    %26 = load float, float* %x14.addr
+    %27 = fadd float %25, %26
+    %28 = load float, float* %x15.addr
+    %29 = fadd float %27, %28
+    %30 = load float, float* %x16.addr
+    %31 = load float, float* %x17.addr
+    %32 = fadd float %30, %31
+    %33 = load float, float* %x18.addr
+    %34 = fadd float %32, %33
+    %35 = load float, float* %x19.addr
+    %36 = fadd float %34, %35
+    %37 = load float, float* %x20.addr
+    %38 = load float, float* %x21.addr
+    %39 = fadd float %37, %38
+    %40 = load float, float* %x22.addr
+    %41 = fadd float %39, %40
+    %42 = load float, float* %x23.addr
+    %43 = fadd float %41, %42
+    %44 = load float, float* %x24.addr
+    %45 = load float, float* %x25.addr
+    %46 = fadd float %44, %45
+    %47 = load float, float* %x26.addr
+    %48 = fadd float %46, %47
+    %49 = load float, float* %x27.addr
+    %50 = fadd float %48, %49
+    %51 = load float, float* %x28.addr
+    %52 = load float, float* %x29.addr
+    %53 = fadd float %51, %52
+    %54 = load float, float* %x30.addr
+    %55 = fadd float %53, %54
+    %56 = load float, float* %x31.addr
+    %57 = fadd float %55, %56
+    %58 = load float, float* %x32.addr
+    %59 = load float, float* %x33.addr
+    %60 = fadd float %58, %59
+    %61 = load float, float* %x34.addr
+    %62 = fadd float %60, %61
+    %63 = load float, float* %x35.addr
+    %64 = fadd float %62, %63
+    %65 = load float, float* %x36.addr
+    %66 = load float, float* %x37.addr
+    %67 = fadd float %65, %66
+    %68 = load float, float* %x38.addr
+    %69 = fadd float %67, %68
+    %70 = load float, float* %x39.addr
+    %71 = fadd float %69, %70
+    %arr_0 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 0
+    %72 = load [10 x float], [10 x float]* %arr_0
+    store float %8, float* %arr_0
+    %arr_1 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 1
+    %73 = load [10 x float], [10 x float]* %arr_1
+    store float %15, float* %arr_1
+    %arr_2 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 2
+    %74 = load [10 x float], [10 x float]* %arr_2
+    store float %22, float* %arr_2
+    %arr_3 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 3
+    %75 = load [10 x float], [10 x float]* %arr_3
+    store float %29, float* %arr_3
+    %arr_4 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 4
+    %76 = load [10 x float], [10 x float]* %arr_4
+    store float %36, float* %arr_4
+    %arr_5 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 5
+    %77 = load [10 x float], [10 x float]* %arr_5
+    store float %43, float* %arr_5
+    %arr_6 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 6
+    %78 = load [10 x float], [10 x float]* %arr_6
+    store float %50, float* %arr_6
+    %arr_7 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 7
+    %79 = load [10 x float], [10 x float]* %arr_7
+    store float %57, float* %arr_7
+    %arr_8 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 8
+    %80 = load [10 x float], [10 x float]* %arr_8
+    store float %64, float* %arr_8
+    %arr_9 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 9
+    %81 = load [10 x float], [10 x float]* %arr_9
+    store float %71, float* %arr_9
+    %arr2 = alloca [8 x i32]
+    %82 = load i32, i32* %i0.addr
+    %83 = load i32, i32* %i1.addr
+    %84 = add i32 %82, %83
+    %85 = load i32, i32* %i2.addr
+    %86 = add i32 %84, %85
+    %87 = load i32, i32* %i3.addr
+    %88 = load i32, i32* %i4.addr
+    %89 = add i32 %87, %88
+    %90 = load i32, i32* %i5.addr
+    %91 = add i32 %89, %90
+    %92 = load i32, i32* %i6.addr
+    %93 = load i32, i32* %i7.addr
+    %94 = add i32 %92, %93
+    %95 = load i32, i32* %i8.addr
+    %96 = add i32 %94, %95
+    %97 = load i32, i32* %i9.addr
+    %98 = load i32, i32* %i10.addr
+    %99 = add i32 %97, %98
+    %100 = load i32, i32* %i11.addr
+    %101 = add i32 %99, %100
+    %102 = load i32, i32* %i12.addr
+    %103 = load i32, i32* %i13.addr
+    %104 = add i32 %102, %103
+    %105 = load i32, i32* %i14.addr
+    %106 = add i32 %104, %105
+    %107 = load i32, i32* %i15.addr
+    %108 = load i32, i32* %i16.addr
+    %109 = add i32 %107, %108
+    %110 = load i32, i32* %i17.addr
+    %111 = add i32 %109, %110
+    %112 = load i32, i32* %i18.addr
+    %113 = load i32, i32* %i19.addr
+    %114 = add i32 %112, %113
+    %115 = load i32, i32* %i20.addr
+    %116 = add i32 %114, %115
+    %117 = load i32, i32* %i21.addr
+    %118 = load i32, i32* %i22.addr
+    %119 = add i32 %117, %118
+    %120 = load i32, i32* %i23.addr
+    %121 = add i32 %119, %120
+    %arr2_0 = getelementptr inbounds [8 x i32], [8 x i32]* %arr2, i32 0, i32 0
+    %122 = load [8 x i32], [8 x i32]* %arr2_0
+    store i32 %86, i32* %arr2_0
+    %arr2_1 = getelementptr inbounds [8 x i32], [8 x i32]* %arr2, i32 0, i32 1
+    %123 = load [8 x i32], [8 x i32]* %arr2_1
+    store i32 %91, i32* %arr2_1
+    %arr2_2 = getelementptr inbounds [8 x i32], [8 x i32]* %arr2, i32 0, i32 2
+    %124 = load [8 x i32], [8 x i32]* %arr2_2
+    store i32 %96, i32* %arr2_2
+    %arr2_3 = getelementptr inbounds [8 x i32], [8 x i32]* %arr2, i32 0, i32 3
+    %125 = load [8 x i32], [8 x i32]* %arr2_3
+    store i32 %101, i32* %arr2_3
+    %arr2_4 = getelementptr inbounds [8 x i32], [8 x i32]* %arr2, i32 0, i32 4
+    %126 = load [8 x i32], [8 x i32]* %arr2_4
+    store i32 %106, i32* %arr2_4
+    %arr2_5 = getelementptr inbounds [8 x i32], [8 x i32]* %arr2, i32 0, i32 5
+    %127 = load [8 x i32], [8 x i32]* %arr2_5
+    store i32 %111, i32* %arr2_5
+    %arr2_6 = getelementptr inbounds [8 x i32], [8 x i32]* %arr2, i32 0, i32 6
+    %128 = load [8 x i32], [8 x i32]* %arr2_6
+    store i32 %116, i32* %arr2_6
+    %arr2_7 = getelementptr inbounds [8 x i32], [8 x i32]* %arr2, i32 0, i32 7
+    %129 = load [8 x i32], [8 x i32]* %arr2_7
+    store i32 %121, i32* %arr2_7
+    %130 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0
+    @putfarray(10, %130) : void
+    %131 = getelementptr inbounds [8 x i32], [8 x i32]* %arr2, i32 0
+    @putarray(8, %131) : void
+    %i = alloca i32
+    store i32 0, i32* %i
+    br label %while.cond.0
+
+  if.merge.1:
+
+  if.else.1:
+    %151 = load i32, i32* %i1.addr
+    %152 = load i32, i32* %i2.addr
+    %153 = load i32, i32* %i6.addr
+    %154 = load float, float* %x4.addr
+    %155 = load i32, i32* %i1.addr
+    %156 = load i32, i32* %i4.addr
+    %157 = load i32, i32* %i5.addr
+    %158 = load float, float* %x8.addr
+    %159 = load float, float* %x15.addr
+    %160 = load float, float* %x7.addr
+    %161 = load i32, i32* %i22.addr
+    %162 = load float, float* %x3.addr
+    %163 = load float, float* %x28.addr
+    %164 = load i32, i32* %i0.addr
+    %165 = load float, float* %x37.addr
+    %166 = load i32, i32* %i19.addr
+    %167 = load float, float* %x30.addr
+    %168 = load float, float* %x12.addr
+    %169 = load float, float* %x1.addr
+    %170 = load float, float* %x11.addr
+    %171 = load float, float* %x38.addr
+    %172 = load float, float* %x6.addr
+    %173 = load i32, i32* %i7.addr
+    %174 = load float, float* %x32.addr
+    %175 = load i32, i32* %i10.addr
+    %176 = load i32, i32* %i13.addr
+    %177 = load float, float* %x20.addr
+    %178 = load float, float* %x33.addr
+    %179 = load float, float* %x23.addr
+    %180 = load float, float* %x9.addr
+    %181 = load float, float* %x25.addr
+    %182 = load i32, i32* %i8.addr
+    %183 = load float, float* %x39.addr
+    %184 = load i32, i32* %i17.addr
+    %185 = load float, float* %x21.addr
+    %186 = load float, float* %x16.addr
+    %187 = load float, float* %x5.addr
+    %188 = load float, float* %x34.addr
+    %189 = load i32, i32* %i18.addr
+    %190 = load i32, i32* %i9.addr
+    %191 = load float, float* %x14.addr
+    %192 = load float, float* %x10.addr
+    %193 = load float, float* %x0.addr
+    %194 = load i32, i32* %i12.addr
+    %195 = load float, float* %x31.addr
+    %196 = load i32, i32* %i11.addr
+    %197 = load i32, i32* %i16.addr
+    %198 = load float, float* %x27.addr
+    %199 = load float, float* %x24.addr
+    %200 = load float, float* %x13.addr
+    %201 = load float, float* %x29.addr
+    %202 = load i32, i32* %i3.addr
+    %203 = load i32, i32* %i21.addr
+    %204 = load i32, i32* %i20.addr
+    %205 = load float, float* %x18.addr
+    %206 = load float, float* %x19.addr
+    %207 = load float, float* %x22.addr
+    %208 = load float, float* %x26.addr
+    %209 = load float, float* %x36.addr
+    %210 = load float, float* %x17.addr
+    %211 = load i32, i32* %i15.addr
+    %212 = load float, float* %x2.addr
+    %213 = load i32, i32* %i14.addr
+    %214 = load float, float* %x35.addr
+    %215 = call @params_f40_i24(%151, %152, %153, %154, %155, %156, %157, %158, %159, %160, %161, %162, %163, %164, %165, %166, %167, %168, %169, %170, %171, %172, %173, %174, %175, %176, %177, %178, %179, %180, %181, %182, %183, %184, %185, %186, %187, %188, %189, %190, %191, %192, %193, %194, %195, %196, %197, %198, %199, %200, %201, %202, %203, %204, %205, %206, %207, %208, %209, %210, %211, %212, %213, %214) : float
+    ret float %215
+
+  while.cond.0:
+    %132 = load i32, i32* %i
+    %133 = icmplt i32 %132, 8
+    condbr %133, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    %134 = load i32, i32* %i
+    %135 = getelementptr inbounds [8 x i32], [8 x i32]* %arr2, i32 0, i32 %134
+    %136 = load i32, i32* %i
+    %137 = getelementptr inbounds [8 x i32], [8 x i32]* %arr2, i32 0, i32 %136
+    %138 = load i32, i32* %i
+    %139 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 %138
+    %140 = load i32, i32* %137
+    %141 = load float, float* %139
+    %142 = itoffloat %140
+    %143 = fsub float %142, %141
+    %144 = ftoii32 %143
+    store i32 %144, i32* %135
+    %145 = load i32, i32* %i
+    %146 = add i32 %145, 1
+    store i32 %146, i32* %i
+    br label %while.cond.0
+
+  while.exit.0:
+    %147 = load i32, i32* @k
+    %148 = getelementptr inbounds [8 x i32], [8 x i32]* %arr2, i32 0, i32 %147
+    %149 = load i32, i32* %148
+    %150 = itoffloat %149
+    ret float %150
+
+}
+define float @params_fa40(float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*, float*) {
+  entry(%x0: float*, %x1: float*, %x2: float*, %x3: float*, %x4: float*, %x5: float*, %x6: float*, %x7: float*, %x8: float*, %x9: float*, %x10: float*, %x11: float*, %x12: float*, %x13: float*, %x14: float*, %x15: float*, %x16: float*, %x17: float*, %x18: float*, %x19: float*, %x20: float*, %x21: float*, %x22: float*, %x23: float*, %x24: float*, %x25: float*, %x26: float*, %x27: float*, %x28: float*, %x29: float*, %x30: float*, %x31: float*, %x32: float*, %x33: float*, %x34: float*, %x35: float*, %x36: float*, %x37: float*, %x38: float*, %x39: float*):
+    br label %next
+
+  next:
+    %arr = alloca [10 x float]
+    %0 = load i32, i32* @k
+    %1 = getelementptr inbounds float, float* %x0, i32 0, i32 %0
+    %2 = load i32, i32* @k
+    %3 = getelementptr inbounds float, float* %x1, i32 0, i32 %2
+    %4 = load float, float* %1
+    %5 = load float, float* %3
+    %6 = fadd float %4, %5
+    %7 = load i32, i32* @k
+    %8 = getelementptr inbounds float, float* %x2, i32 0, i32 %7
+    %9 = load float, float* %8
+    %10 = fadd float %6, %9
+    %11 = load i32, i32* @k
+    %12 = getelementptr inbounds float, float* %x3, i32 0, i32 %11
+    %13 = load float, float* %12
+    %14 = fadd float %10, %13
+    %15 = load i32, i32* @k
+    %16 = getelementptr inbounds float, float* %x4, i32 0, i32 %15
+    %17 = load i32, i32* @k
+    %18 = getelementptr inbounds float, float* %x5, i32 0, i32 %17
+    %19 = load float, float* %16
+    %20 = load float, float* %18
+    %21 = fadd float %19, %20
+    %22 = load i32, i32* @k
+    %23 = getelementptr inbounds float, float* %x6, i32 0, i32 %22
+    %24 = load float, float* %23
+    %25 = fadd float %21, %24
+    %26 = load i32, i32* @k
+    %27 = getelementptr inbounds float, float* %x7, i32 0, i32 %26
+    %28 = load float, float* %27
+    %29 = fadd float %25, %28
+    %30 = load i32, i32* @k
+    %31 = getelementptr inbounds float, float* %x8, i32 0, i32 %30
+    %32 = load i32, i32* @k
+    %33 = getelementptr inbounds float, float* %x9, i32 0, i32 %32
+    %34 = load float, float* %31
+    %35 = load float, float* %33
+    %36 = fadd float %34, %35
+    %37 = load i32, i32* @k
+    %38 = getelementptr inbounds float, float* %x10, i32 0, i32 %37
+    %39 = load float, float* %38
+    %40 = fadd float %36, %39
+    %41 = load i32, i32* @k
+    %42 = getelementptr inbounds float, float* %x11, i32 0, i32 %41
+    %43 = load float, float* %42
+    %44 = fadd float %40, %43
+    %45 = load i32, i32* @k
+    %46 = getelementptr inbounds float, float* %x12, i32 0, i32 %45
+    %47 = load i32, i32* @k
+    %48 = getelementptr inbounds float, float* %x13, i32 0, i32 %47
+    %49 = load float, float* %46
+    %50 = load float, float* %48
+    %51 = fadd float %49, %50
+    %52 = load i32, i32* @k
+    %53 = getelementptr inbounds float, float* %x14, i32 0, i32 %52
+    %54 = load float, float* %53
+    %55 = fadd float %51, %54
+    %56 = load i32, i32* @k
+    %57 = getelementptr inbounds float, float* %x15, i32 0, i32 %56
+    %58 = load float, float* %57
+    %59 = fadd float %55, %58
+    %60 = load i32, i32* @k
+    %61 = getelementptr inbounds float, float* %x16, i32 0, i32 %60
+    %62 = load i32, i32* @k
+    %63 = getelementptr inbounds float, float* %x17, i32 0, i32 %62
+    %64 = load float, float* %61
+    %65 = load float, float* %63
+    %66 = fadd float %64, %65
+    %67 = load i32, i32* @k
+    %68 = getelementptr inbounds float, float* %x18, i32 0, i32 %67
+    %69 = load float, float* %68
+    %70 = fadd float %66, %69
+    %71 = load i32, i32* @k
+    %72 = getelementptr inbounds float, float* %x19, i32 0, i32 %71
+    %73 = load float, float* %72
+    %74 = fadd float %70, %73
+    %75 = load i32, i32* @k
+    %76 = getelementptr inbounds float, float* %x20, i32 0, i32 %75
+    %77 = load i32, i32* @k
+    %78 = getelementptr inbounds float, float* %x21, i32 0, i32 %77
+    %79 = load float, float* %76
+    %80 = load float, float* %78
+    %81 = fadd float %79, %80
+    %82 = load i32, i32* @k
+    %83 = getelementptr inbounds float, float* %x22, i32 0, i32 %82
+    %84 = load float, float* %83
+    %85 = fadd float %81, %84
+    %86 = load i32, i32* @k
+    %87 = getelementptr inbounds float, float* %x23, i32 0, i32 %86
+    %88 = load float, float* %87
+    %89 = fadd float %85, %88
+    %90 = load i32, i32* @k
+    %91 = getelementptr inbounds float, float* %x24, i32 0, i32 %90
+    %92 = load i32, i32* @k
+    %93 = getelementptr inbounds float, float* %x25, i32 0, i32 %92
+    %94 = load float, float* %91
+    %95 = load float, float* %93
+    %96 = fadd float %94, %95
+    %97 = load i32, i32* @k
+    %98 = getelementptr inbounds float, float* %x26, i32 0, i32 %97
+    %99 = load float, float* %98
+    %100 = fadd float %96, %99
+    %101 = load i32, i32* @k
+    %102 = getelementptr inbounds float, float* %x27, i32 0, i32 %101
+    %103 = load float, float* %102
+    %104 = fadd float %100, %103
+    %105 = load i32, i32* @k
+    %106 = getelementptr inbounds float, float* %x28, i32 0, i32 %105
+    %107 = load i32, i32* @k
+    %108 = getelementptr inbounds float, float* %x29, i32 0, i32 %107
+    %109 = load float, float* %106
+    %110 = load float, float* %108
+    %111 = fadd float %109, %110
+    %112 = load i32, i32* @k
+    %113 = getelementptr inbounds float, float* %x30, i32 0, i32 %112
+    %114 = load float, float* %113
+    %115 = fadd float %111, %114
+    %116 = load i32, i32* @k
+    %117 = getelementptr inbounds float, float* %x31, i32 0, i32 %116
+    %118 = load float, float* %117
+    %119 = fadd float %115, %118
+    %120 = load i32, i32* @k
+    %121 = getelementptr inbounds float, float* %x32, i32 0, i32 %120
+    %122 = load i32, i32* @k
+    %123 = getelementptr inbounds float, float* %x33, i32 0, i32 %122
+    %124 = load float, float* %121
+    %125 = load float, float* %123
+    %126 = fadd float %124, %125
+    %127 = load i32, i32* @k
+    %128 = getelementptr inbounds float, float* %x34, i32 0, i32 %127
+    %129 = load float, float* %128
+    %130 = fadd float %126, %129
+    %131 = load i32, i32* @k
+    %132 = getelementptr inbounds float, float* %x35, i32 0, i32 %131
+    %133 = load float, float* %132
+    %134 = fadd float %130, %133
+    %135 = load i32, i32* @k
+    %136 = getelementptr inbounds float, float* %x36, i32 0, i32 %135
+    %137 = load i32, i32* @k
+    %138 = getelementptr inbounds float, float* %x37, i32 0, i32 %137
+    %139 = load float, float* %136
+    %140 = load float, float* %138
+    %141 = fadd float %139, %140
+    %142 = load i32, i32* @k
+    %143 = getelementptr inbounds float, float* %x38, i32 0, i32 %142
+    %144 = load float, float* %143
+    %145 = fadd float %141, %144
+    %146 = load i32, i32* @k
+    %147 = getelementptr inbounds float, float* %x39, i32 0, i32 %146
+    %148 = load float, float* %147
+    %149 = fadd float %145, %148
+    %arr_0 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 0
+    %150 = load [10 x float], [10 x float]* %arr_0
+    store float %14, float* %arr_0
+    %arr_1 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 1
+    %151 = load [10 x float], [10 x float]* %arr_1
+    store float %29, float* %arr_1
+    %arr_2 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 2
+    %152 = load [10 x float], [10 x float]* %arr_2
+    store float %44, float* %arr_2
+    %arr_3 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 3
+    %153 = load [10 x float], [10 x float]* %arr_3
+    store float %59, float* %arr_3
+    %arr_4 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 4
+    %154 = load [10 x float], [10 x float]* %arr_4
+    store float %74, float* %arr_4
+    %arr_5 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 5
+    %155 = load [10 x float], [10 x float]* %arr_5
+    store float %89, float* %arr_5
+    %arr_6 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 6
+    %156 = load [10 x float], [10 x float]* %arr_6
+    store float %104, float* %arr_6
+    %arr_7 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 7
+    %157 = load [10 x float], [10 x float]* %arr_7
+    store float %119, float* %arr_7
+    %arr_8 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 8
+    %158 = load [10 x float], [10 x float]* %arr_8
+    store float %134, float* %arr_8
+    %arr_9 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 9
+    %159 = load [10 x float], [10 x float]* %arr_9
+    store float %149, float* %arr_9
+    br label %if.cond.2
+
+  if.cond.2:
+    %160 = load i32, i32* @k
+    %161 = getelementptr inbounds float, float* %x39, i32 0, i32 %160
+    %162 = load float, float* %161
+    %163 = itoffloat 0
+    %164 = fcmpne float %162, %163
+    %165 = itoffloat 0
+    %166 = fcmpne float %164, %165
+    %167 = fcmpne float %166, 0
+    %168 = fcmpne float %167, 0
+    condbr %168, label %if.then.2, label %if.else.2
+
+  if.then.2:
+    %169 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0
+    @putfarray(10, %169) : void
+    %170 = load i32, i32* @k
+    %171 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 %170
+    %172 = load float, float* %171
+    ret float %172
+
+  if.merge.2:
+
+  if.else.2:
+    %173 = getelementptr inbounds float, float* %x1, i32 0
+    %174 = getelementptr inbounds float, float* %x2, i32 0
+    %175 = getelementptr inbounds float, float* %x3, i32 0
+    %176 = getelementptr inbounds float, float* %x4, i32 0
+    %177 = getelementptr inbounds float, float* %x5, i32 0
+    %178 = getelementptr inbounds float, float* %x6, i32 0
+    %179 = getelementptr inbounds float, float* %x7, i32 0
+    %180 = getelementptr inbounds float, float* %x8, i32 0
+    %181 = getelementptr inbounds float, float* %x9, i32 0
+    %182 = getelementptr inbounds float, float* %x10, i32 0
+    %183 = getelementptr inbounds float, float* %x11, i32 0
+    %184 = getelementptr inbounds float, float* %x12, i32 0
+    %185 = getelementptr inbounds float, float* %x13, i32 0
+    %186 = getelementptr inbounds float, float* %x14, i32 0
+    %187 = getelementptr inbounds float, float* %x15, i32 0
+    %188 = getelementptr inbounds float, float* %x16, i32 0
+    %189 = getelementptr inbounds float, float* %x17, i32 0
+    %190 = getelementptr inbounds float, float* %x18, i32 0
+    %191 = getelementptr inbounds float, float* %x19, i32 0
+    %192 = getelementptr inbounds float, float* %x20, i32 0
+    %193 = getelementptr inbounds float, float* %x21, i32 0
+    %194 = getelementptr inbounds float, float* %x22, i32 0
+    %195 = getelementptr inbounds float, float* %x23, i32 0
+    %196 = getelementptr inbounds float, float* %x24, i32 0
+    %197 = getelementptr inbounds float, float* %x25, i32 0
+    %198 = getelementptr inbounds float, float* %x26, i32 0
+    %199 = getelementptr inbounds float, float* %x27, i32 0
+    %200 = getelementptr inbounds float, float* %x28, i32 0
+    %201 = getelementptr inbounds float, float* %x29, i32 0
+    %202 = getelementptr inbounds float, float* %x30, i32 0
+    %203 = getelementptr inbounds float, float* %x31, i32 0
+    %204 = getelementptr inbounds float, float* %x32, i32 0
+    %205 = getelementptr inbounds float, float* %x33, i32 0
+    %206 = getelementptr inbounds float, float* %x34, i32 0
+    %207 = getelementptr inbounds float, float* %x35, i32 0
+    %208 = getelementptr inbounds float, float* %x36, i32 0
+    %209 = getelementptr inbounds float, float* %x37, i32 0
+    %210 = getelementptr inbounds float, float* %x38, i32 0
+    %211 = getelementptr inbounds float, float* %x39, i32 0
+    %212 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0
+    %213 = call @params_fa40(%173, %174, %175, %176, %177, %178, %179, %180, %181, %182, %183, %184, %185, %186, %187, %188, %189, %190, %191, %192, %193, %194, %195, %196, %197, %198, %199, %200, %201, %202, %203, %204, %205, %206, %207, %208, %209, %210, %211, %212) : float
+    ret float %213
+
+}
+define i32 @params_mix(float, i32*, i32, float*, float, i32, float, float, float*, i32*, i32, i32, float*, i32*, i32*, i32, float*, float*, float, float, float, float*, i32, float, float, float, i32*, float*, i32*, i32*, float*, float, float, i32*, i32, float*, float*, float, float, i32*, i32*, i32, i32, float, float, i32*, i32, float*, i32, i32*, i32*, float, float, float*, i32, i32*, float*, float, i32, float, float*, float*, float, i32) {
+  entry(%x0: float, %i1: i32*, %i2: i32, %x3: float*, %x4: float, %i5: i32, %x6: float, %x7: float, %x8: float*, %i9: i32*, %i10: i32, %i11: i32, %x12: float*, %i13: i32*, %i14: i32*, %i15: i32, %x16: float*, %x17: float*, %x18: float, %x19: float, %x20: float, %x21: float*, %i22: i32, %x23: float, %x24: float, %x25: float, %i26: i32*, %x27: float*, %i28: i32*, %i29: i32*, %x30: float*, %x31: float, %x32: float, %i33: i32*, %i34: i32, %x35: float*, %x36: float*, %x37: float, %x38: float, %i39: i32*, %i40: i32*, %i41: i32, %i42: i32, %x43: float, %x44: float, %i45: i32*, %i46: i32, %x47: float*, %i48: i32, %i49: i32*, %i50: i32*, %x51: float, %x52: float, %x53: float*, %i54: i32, %i55: i32*, %x56: float*, %x57: float, %i58: i32, %x59: float, %x60: float*, %x61: float*, %x62: float, %i63: i32):
+    %x0.addr = alloca float
+    store float %x0, float* %x0.addr
+    %i2.addr = alloca i32
+    store i32 %i2, i32* %i2.addr
+    %x4.addr = alloca float
+    store float %x4, float* %x4.addr
+    %i5.addr = alloca i32
+    store i32 %i5, i32* %i5.addr
+    %x6.addr = alloca float
+    store float %x6, float* %x6.addr
+    %x7.addr = alloca float
+    store float %x7, float* %x7.addr
+    %i10.addr = alloca i32
+    store i32 %i10, i32* %i10.addr
+    %i11.addr = alloca i32
+    store i32 %i11, i32* %i11.addr
+    %i15.addr = alloca i32
+    store i32 %i15, i32* %i15.addr
+    %x18.addr = alloca float
+    store float %x18, float* %x18.addr
+    %x19.addr = alloca float
+    store float %x19, float* %x19.addr
+    %x20.addr = alloca float
+    store float %x20, float* %x20.addr
+    %i22.addr = alloca i32
+    store i32 %i22, i32* %i22.addr
+    %x23.addr = alloca float
+    store float %x23, float* %x23.addr
+    %x24.addr = alloca float
+    store float %x24, float* %x24.addr
+    %x25.addr = alloca float
+    store float %x25, float* %x25.addr
+    %x31.addr = alloca float
+    store float %x31, float* %x31.addr
+    %x32.addr = alloca float
+    store float %x32, float* %x32.addr
+    %i34.addr = alloca i32
+    store i32 %i34, i32* %i34.addr
+    %x37.addr = alloca float
+    store float %x37, float* %x37.addr
+    %x38.addr = alloca float
+    store float %x38, float* %x38.addr
+    %i41.addr = alloca i32
+    store i32 %i41, i32* %i41.addr
+    %i42.addr = alloca i32
+    store i32 %i42, i32* %i42.addr
+    %x43.addr = alloca float
+    store float %x43, float* %x43.addr
+    %x44.addr = alloca float
+    store float %x44, float* %x44.addr
+    %i46.addr = alloca i32
+    store i32 %i46, i32* %i46.addr
+    %i48.addr = alloca i32
+    store i32 %i48, i32* %i48.addr
+    %x51.addr = alloca float
+    store float %x51, float* %x51.addr
+    %x52.addr = alloca float
+    store float %x52, float* %x52.addr
+    %i54.addr = alloca i32
+    store i32 %i54, i32* %i54.addr
+    %x57.addr = alloca float
+    store float %x57, float* %x57.addr
+    %i58.addr = alloca i32
+    store i32 %i58, i32* %i58.addr
+    %x59.addr = alloca float
+    store float %x59, float* %x59.addr
+    %x62.addr = alloca float
+    store float %x62, float* %x62.addr
+    %i63.addr = alloca i32
+    store i32 %i63, i32* %i63.addr
+    br label %next
+
+  next:
+    %arr = alloca [10 x float]
+    %0 = load float, float* %x0.addr
+    %1 = load i32, i32* @k
+    %2 = getelementptr inbounds float, float* %x3, i32 0, i32 %1
+    %3 = load float, float* %2
+    %4 = fadd float %0, %3
+    %5 = load float, float* %x4.addr
+    %6 = fadd float %4, %5
+    %7 = load float, float* %x6.addr
+    %8 = fadd float %6, %7
+    %9 = load float, float* %x7.addr
+    %10 = load i32, i32* @k
+    %11 = getelementptr inbounds float, float* %x8, i32 0, i32 %10
+    %12 = load float, float* %11
+    %13 = fadd float %9, %12
+    %14 = load i32, i32* @k
+    %15 = getelementptr inbounds float, float* %x12, i32 0, i32 %14
+    %16 = load float, float* %15
+    %17 = fadd float %13, %16
+    %18 = load i32, i32* @k
+    %19 = getelementptr inbounds float, float* %x16, i32 0, i32 %18
+    %20 = load float, float* %19
+    %21 = fadd float %17, %20
+    %22 = load i32, i32* @k
+    %23 = getelementptr inbounds float, float* %x17, i32 0, i32 %22
+    %24 = load float, float* %x18.addr
+    %25 = load float, float* %23
+    %26 = fadd float %25, %24
+    %27 = load float, float* %x19.addr
+    %28 = fadd float %26, %27
+    %29 = load float, float* %x20.addr
+    %30 = fadd float %28, %29
+    %31 = load i32, i32* @k
+    %32 = getelementptr inbounds float, float* %x21, i32 0, i32 %31
+    %33 = load float, float* %x23.addr
+    %34 = load float, float* %32
+    %35 = fadd float %34, %33
+    %36 = load float, float* %x24.addr
+    %37 = fadd float %35, %36
+    %38 = load float, float* %x25.addr
+    %39 = fadd float %37, %38
+    %40 = load i32, i32* @k
+    %41 = getelementptr inbounds float, float* %x27, i32 0, i32 %40
+    %42 = load i32, i32* @k
+    %43 = getelementptr inbounds float, float* %x30, i32 0, i32 %42
+    %44 = load float, float* %41
+    %45 = load float, float* %43
+    %46 = fadd float %44, %45
+    %47 = load float, float* %x31.addr
+    %48 = fadd float %46, %47
+    %49 = load float, float* %x32.addr
+    %50 = fadd float %48, %49
+    %51 = load i32, i32* @k
+    %52 = getelementptr inbounds float, float* %x35, i32 0, i32 %51
+    %53 = load i32, i32* @k
+    %54 = getelementptr inbounds float, float* %x36, i32 0, i32 %53
+    %55 = load float, float* %52
+    %56 = load float, float* %54
+    %57 = fadd float %55, %56
+    %58 = load float, float* %x37.addr
+    %59 = fadd float %57, %58
+    %60 = load float, float* %x38.addr
+    %61 = fadd float %59, %60
+    %62 = load float, float* %x43.addr
+    %63 = load float, float* %x44.addr
+    %64 = fadd float %62, %63
+    %65 = load i32, i32* @k
+    %66 = getelementptr inbounds float, float* %x47, i32 0, i32 %65
+    %67 = load float, float* %66
+    %68 = fadd float %64, %67
+    %69 = load float, float* %x51.addr
+    %70 = fadd float %68, %69
+    %71 = load float, float* %x52.addr
+    %72 = load i32, i32* @k
+    %73 = getelementptr inbounds float, float* %x53, i32 0, i32 %72
+    %74 = load float, float* %73
+    %75 = fadd float %71, %74
+    %76 = load i32, i32* @k
+    %77 = getelementptr inbounds float, float* %x56, i32 0, i32 %76
+    %78 = load float, float* %77
+    %79 = fadd float %75, %78
+    %80 = load float, float* %x57.addr
+    %81 = fadd float %79, %80
+    %82 = load float, float* %x59.addr
+    %83 = load i32, i32* @k
+    %84 = getelementptr inbounds float, float* %x60, i32 0, i32 %83
+    %85 = load float, float* %84
+    %86 = fadd float %82, %85
+    %87 = load i32, i32* @k
+    %88 = getelementptr inbounds float, float* %x61, i32 0, i32 %87
+    %89 = load float, float* %88
+    %90 = fadd float %86, %89
+    %91 = load float, float* %x62.addr
+    %92 = fadd float %90, %91
+    %arr_0 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 0
+    %93 = load [10 x float], [10 x float]* %arr_0
+    store float %8, float* %arr_0
+    %arr_1 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 1
+    %94 = load [10 x float], [10 x float]* %arr_1
+    store float %21, float* %arr_1
+    %arr_2 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 2
+    %95 = load [10 x float], [10 x float]* %arr_2
+    store float %30, float* %arr_2
+    %arr_3 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 3
+    %96 = load [10 x float], [10 x float]* %arr_3
+    store float %39, float* %arr_3
+    %arr_4 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 4
+    %97 = load [10 x float], [10 x float]* %arr_4
+    store float %50, float* %arr_4
+    %arr_5 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 5
+    %98 = load [10 x float], [10 x float]* %arr_5
+    store float %61, float* %arr_5
+    %arr_6 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 6
+    %99 = load [10 x float], [10 x float]* %arr_6
+    store float %70, float* %arr_6
+    %arr_7 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 7
+    %100 = load [10 x float], [10 x float]* %arr_7
+    store float %81, float* %arr_7
+    %arr_8 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 8
+    %101 = load [10 x float], [10 x float]* %arr_8
+    store float %92, float* %arr_8
+    %arr2 = alloca [10 x i32]
+    %102 = load i32, i32* @k
+    %103 = getelementptr inbounds i32, i32* %i1, i32 0, i32 %102
+    %104 = load i32, i32* %i2.addr
+    %105 = load i32, i32* %103
+    %106 = add i32 %105, %104
+    %107 = load i32, i32* %i5.addr
+    %108 = add i32 %106, %107
+    %109 = load i32, i32* @k
+    %110 = getelementptr inbounds i32, i32* %i9, i32 0, i32 %109
+    %111 = load i32, i32* %i10.addr
+    %112 = load i32, i32* %110
+    %113 = add i32 %112, %111
+    %114 = load i32, i32* %i11.addr
+    %115 = add i32 %113, %114
+    %116 = load i32, i32* @k
+    %117 = getelementptr inbounds i32, i32* %i13, i32 0, i32 %116
+    %118 = load i32, i32* @k
+    %119 = getelementptr inbounds i32, i32* %i14, i32 0, i32 %118
+    %120 = load i32, i32* %117
+    %121 = load i32, i32* %119
+    %122 = add i32 %120, %121
+    %123 = load i32, i32* %i15.addr
+    %124 = add i32 %122, %123
+    %125 = load i32, i32* %i22.addr
+    %126 = load i32, i32* @k
+    %127 = getelementptr inbounds i32, i32* %i26, i32 0, i32 %126
+    %128 = load i32, i32* %127
+    %129 = add i32 %125, %128
+    %130 = load i32, i32* @k
+    %131 = getelementptr inbounds i32, i32* %i28, i32 0, i32 %130
+    %132 = load i32, i32* %131
+    %133 = add i32 %129, %132
+    %134 = load i32, i32* @k
+    %135 = getelementptr inbounds i32, i32* %i29, i32 0, i32 %134
+    %136 = load i32, i32* @k
+    %137 = getelementptr inbounds i32, i32* %i33, i32 0, i32 %136
+    %138 = load i32, i32* %135
+    %139 = load i32, i32* %137
+    %140 = add i32 %138, %139
+    %141 = load i32, i32* %i34.addr
+    %142 = add i32 %140, %141
+    %143 = load i32, i32* @k
+    %144 = getelementptr inbounds i32, i32* %i39, i32 0, i32 %143
+    %145 = load i32, i32* @k
+    %146 = getelementptr inbounds i32, i32* %i40, i32 0, i32 %145
+    %147 = load i32, i32* %144
+    %148 = load i32, i32* %146
+    %149 = add i32 %147, %148
+    %150 = load i32, i32* %i41.addr
+    %151 = add i32 %149, %150
+    %152 = load i32, i32* %i42.addr
+    %153 = load i32, i32* @k
+    %154 = getelementptr inbounds i32, i32* %i45, i32 0, i32 %153
+    %155 = load i32, i32* %154
+    %156 = add i32 %152, %155
+    %157 = load i32, i32* %i46.addr
+    %158 = add i32 %156, %157
+    %159 = load i32, i32* %i48.addr
+    %160 = load i32, i32* @k
+    %161 = getelementptr inbounds i32, i32* %i49, i32 0, i32 %160
+    %162 = load i32, i32* %161
+    %163 = add i32 %159, %162
+    %164 = load i32, i32* @k
+    %165 = getelementptr inbounds i32, i32* %i50, i32 0, i32 %164
+    %166 = load i32, i32* %165
+    %167 = add i32 %163, %166
+    %168 = load i32, i32* %i54.addr
+    %169 = load i32, i32* @k
+    %170 = getelementptr inbounds i32, i32* %i55, i32 0, i32 %169
+    %171 = load i32, i32* %170
+    %172 = add i32 %168, %171
+    %173 = load i32, i32* %i58.addr
+    %174 = add i32 %172, %173
+    %175 = load i32, i32* %i63.addr
+    %176 = add i32 %174, %175
+    %arr2_0 = getelementptr inbounds [10 x i32], [10 x i32]* %arr2, i32 0, i32 0
+    %177 = load [10 x i32], [10 x i32]* %arr2_0
+    store i32 %108, i32* %arr2_0
+    %arr2_1 = getelementptr inbounds [10 x i32], [10 x i32]* %arr2, i32 0, i32 1
+    %178 = load [10 x i32], [10 x i32]* %arr2_1
+    store i32 %115, i32* %arr2_1
+    %arr2_2 = getelementptr inbounds [10 x i32], [10 x i32]* %arr2, i32 0, i32 2
+    %179 = load [10 x i32], [10 x i32]* %arr2_2
+    store i32 %124, i32* %arr2_2
+    %arr2_3 = getelementptr inbounds [10 x i32], [10 x i32]* %arr2, i32 0, i32 3
+    %180 = load [10 x i32], [10 x i32]* %arr2_3
+    store i32 %133, i32* %arr2_3
+    %arr2_4 = getelementptr inbounds [10 x i32], [10 x i32]* %arr2, i32 0, i32 4
+    %181 = load [10 x i32], [10 x i32]* %arr2_4
+    store i32 %142, i32* %arr2_4
+    %arr2_5 = getelementptr inbounds [10 x i32], [10 x i32]* %arr2, i32 0, i32 5
+    %182 = load [10 x i32], [10 x i32]* %arr2_5
+    store i32 %151, i32* %arr2_5
+    %arr2_6 = getelementptr inbounds [10 x i32], [10 x i32]* %arr2, i32 0, i32 6
+    %183 = load [10 x i32], [10 x i32]* %arr2_6
+    store i32 %158, i32* %arr2_6
+    %arr2_7 = getelementptr inbounds [10 x i32], [10 x i32]* %arr2, i32 0, i32 7
+    %184 = load [10 x i32], [10 x i32]* %arr2_7
+    store i32 %167, i32* %arr2_7
+    %arr2_8 = getelementptr inbounds [10 x i32], [10 x i32]* %arr2, i32 0, i32 8
+    %185 = load [10 x i32], [10 x i32]* %arr2_8
+    store i32 %176, i32* %arr2_8
+    br label %if.cond.3
+
+  if.cond.3:
+    %186 = load i32, i32* %i63.addr
+    %187 = icmpne i32 %186, 0
+    condbr %187, label %if.then.3, label %if.else.3
+
+  if.then.3:
+    %188 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0
+    @putfarray(10, %188) : void
+    %189 = getelementptr inbounds [10 x i32], [10 x i32]* %arr2, i32 0
+    @putarray(10, %189) : void
+    %i = alloca i32
+    store i32 0, i32* %i
+    br label %while.cond.1
+
+  if.merge.3:
+
+  if.else.3:
+    %213 = load float, float* %x0.addr
+    %214 = getelementptr inbounds [10 x i32], [10 x i32]* %arr2, i32 0
+    %215 = load i32, i32* %i2.addr
+    %216 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0
+    %217 = load float, float* %x4.addr
+    %218 = load i32, i32* %i5.addr
+    %219 = load float, float* %x6.addr
+    %220 = load float, float* %x7.addr
+    %221 = getelementptr inbounds float, float* %x8, i32 0
+    %222 = getelementptr inbounds i32, i32* %i9, i32 0
+    %223 = load i32, i32* %i10.addr
+    %224 = load i32, i32* %i11.addr
+    %225 = getelementptr inbounds float, float* %x12, i32 0
+    %226 = getelementptr inbounds i32, i32* %i13, i32 0
+    %227 = getelementptr inbounds i32, i32* %i14, i32 0
+    %228 = load i32, i32* %i15.addr
+    %229 = getelementptr inbounds float, float* %x16, i32 0
+    %230 = getelementptr inbounds float, float* %x17, i32 0
+    %231 = load float, float* %x18.addr
+    %232 = load float, float* %x19.addr
+    %233 = load float, float* %x20.addr
+    %234 = getelementptr inbounds float, float* %x21, i32 0
+    %235 = load i32, i32* %i22.addr
+    %236 = load float, float* %x23.addr
+    %237 = load float, float* %x24.addr
+    %238 = load float, float* %x25.addr
+    %239 = getelementptr inbounds i32, i32* %i26, i32 0
+    %240 = getelementptr inbounds float, float* %x27, i32 0
+    %241 = getelementptr inbounds i32, i32* %i28, i32 0
+    %242 = getelementptr inbounds i32, i32* %i29, i32 0
+    %243 = getelementptr inbounds float, float* %x30, i32 0
+    %244 = load float, float* %x31.addr
+    %245 = load float, float* %x32.addr
+    %246 = getelementptr inbounds i32, i32* %i33, i32 0
+    %247 = load i32, i32* %i34.addr
+    %248 = getelementptr inbounds float, float* %x35, i32 0
+    %249 = getelementptr inbounds float, float* %x36, i32 0
+    %250 = load float, float* %x37.addr
+    %251 = load float, float* %x38.addr
+    %252 = getelementptr inbounds i32, i32* %i39, i32 0
+    %253 = getelementptr inbounds i32, i32* %i40, i32 0
+    %254 = load i32, i32* %i41.addr
+    %255 = load i32, i32* %i42.addr
+    %256 = load float, float* %x43.addr
+    %257 = load float, float* %x44.addr
+    %258 = getelementptr inbounds i32, i32* %i45, i32 0
+    %259 = load i32, i32* %i46.addr
+    %260 = getelementptr inbounds float, float* %x47, i32 0
+    %261 = load i32, i32* %i48.addr
+    %262 = getelementptr inbounds i32, i32* %i49, i32 0
+    %263 = getelementptr inbounds i32, i32* %i50, i32 0
+    %264 = load float, float* %x51.addr
+    %265 = load float, float* %x52.addr
+    %266 = getelementptr inbounds float, float* %x53, i32 0
+    %267 = load i32, i32* %i54.addr
+    %268 = getelementptr inbounds i32, i32* %i55, i32 0
+    %269 = getelementptr inbounds float, float* %x56, i32 0
+    %270 = load float, float* %x57.addr
+    %271 = load i32, i32* %i58.addr
+    %272 = load float, float* %x59.addr
+    %273 = getelementptr inbounds float, float* %x60, i32 0
+    %274 = getelementptr inbounds float, float* %x61, i32 0
+    %275 = load i32, i32* %i63.addr
+    %276 = load float, float* %x62.addr
+    %277 = itoffloat %275
+    %278 = ftoii32 %276
+    %279 = call @params_mix(%213, %214, %215, %216, %217, %218, %219, %220, %221, %222, %223, %224, %225, %226, %227, %228, %229, %230, %231, %232, %233, %234, %235, %236, %237, %238, %239, %240, %241, %242, %243, %244, %245, %246, %247, %248, %249, %250, %251, %252, %253, %254, %255, %256, %257, %258, %259, %260, %261, %262, %263, %264, %265, %266, %267, %268, %269, %270, %271, %272, %273, %274, %277, %278) : i32
+    ret i32 %279
+
+  while.cond.1:
+    %190 = load i32, i32* %i
+    %191 = icmplt i32 %190, 10
+    condbr %191, label %while.body.1, label %while.exit.1
+
+  while.body.1:
+    %192 = load i32, i32* %i
+    %193 = getelementptr inbounds [10 x i32], [10 x i32]* %arr2, i32 0, i32 %192
+    %194 = load i32, i32* %i
+    %195 = getelementptr inbounds [10 x i32], [10 x i32]* %arr2, i32 0, i32 %194
+    %196 = load i32, i32* %i
+    %197 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 %196
+    %198 = load i32, i32* %195
+    %199 = load float, float* %197
+    %200 = itoffloat %198
+    %201 = fsub float %200, %199
+    %202 = ftoii32 %201
+    store i32 %202, i32* %193
+    %203 = load i32, i32* %i
+    %204 = add i32 %203, 1
+    store i32 %204, i32* %i
+    br label %while.cond.1
+
+  while.exit.1:
+    %205 = load i32, i32* @k
+    %206 = getelementptr inbounds [10 x i32], [10 x i32]* %arr2, i32 0, i32 %205
+    %207 = getelementptr inbounds [10 x float], [10 x float]* %arr, i32 0, i32 8
+    %208 = load i32, i32* %206
+    %209 = load float, float* %207
+    %210 = itoffloat %208
+    %211 = fmul float %210, %209
+    %212 = ftoii32 %211
+    ret i32 %212
+
+}
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %arr = alloca [40 x [3 x float]]
+    %arr2 = alloca [24 x [3 x i32]]
+    %i = alloca i32
+    %0 = call @getint() : i32
+    store i32 %0, i32* @k
+    store i32 0, i32* %i
+    br label %while.cond.2
+
+  while.cond.2:
+    %1 = load i32, i32* %i
+    %2 = icmplt i32 %1, 40
+    condbr %2, label %while.body.2, label %while.exit.2
+
+  while.body.2:
+    %3 = load i32, i32* %i
+    %4 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 %3
+    %5 = call @getfarray(%4) : i32
+    %6 = load i32, i32* %i
+    %7 = add i32 %6, 1
+    store i32 %7, i32* %i
+    br label %while.cond.2
+
+  while.exit.2:
+    store i32 0, i32* %i
+    br label %while.cond.3
+
+  while.cond.3:
+    %8 = load i32, i32* %i
+    %9 = icmplt i32 %8, 24
+    condbr %9, label %while.body.3, label %while.exit.3
+
+  while.body.3:
+    %10 = load i32, i32* %i
+    %11 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 %10
+    %12 = call @getarray(%11) : i32
+    %13 = load i32, i32* %i
+    %14 = add i32 %13, 1
+    store i32 %14, i32* %i
+    br label %while.cond.3
+
+  while.exit.3:
+    %15 = load i32, i32* @k
+    %16 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 0, i32 %15
+    %17 = load i32, i32* @k
+    %18 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 1, i32 %17
+    %19 = load i32, i32* @k
+    %20 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 2, i32 %19
+    %21 = load i32, i32* @k
+    %22 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 3, i32 %21
+    %23 = load i32, i32* @k
+    %24 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 4, i32 %23
+    %25 = load i32, i32* @k
+    %26 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 5, i32 %25
+    %27 = load i32, i32* @k
+    %28 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 6, i32 %27
+    %29 = load i32, i32* @k
+    %30 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 7, i32 %29
+    %31 = load i32, i32* @k
+    %32 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 8, i32 %31
+    %33 = load i32, i32* @k
+    %34 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 9, i32 %33
+    %35 = load i32, i32* @k
+    %36 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 10, i32 %35
+    %37 = load i32, i32* @k
+    %38 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 11, i32 %37
+    %39 = load i32, i32* @k
+    %40 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 12, i32 %39
+    %41 = load i32, i32* @k
+    %42 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 13, i32 %41
+    %43 = load i32, i32* @k
+    %44 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 14, i32 %43
+    %45 = load i32, i32* @k
+    %46 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 15, i32 %45
+    %47 = load i32, i32* @k
+    %48 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 16, i32 %47
+    %49 = load i32, i32* @k
+    %50 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 17, i32 %49
+    %51 = load i32, i32* @k
+    %52 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 18, i32 %51
+    %53 = load i32, i32* @k
+    %54 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 19, i32 %53
+    %55 = load i32, i32* @k
+    %56 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 20, i32 %55
+    %57 = load i32, i32* @k
+    %58 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 21, i32 %57
+    %59 = load i32, i32* @k
+    %60 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 22, i32 %59
+    %61 = load i32, i32* @k
+    %62 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 23, i32 %61
+    %63 = load i32, i32* @k
+    %64 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 24, i32 %63
+    %65 = load i32, i32* @k
+    %66 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 25, i32 %65
+    %67 = load i32, i32* @k
+    %68 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 26, i32 %67
+    %69 = load i32, i32* @k
+    %70 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 27, i32 %69
+    %71 = load i32, i32* @k
+    %72 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 28, i32 %71
+    %73 = load i32, i32* @k
+    %74 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 29, i32 %73
+    %75 = load i32, i32* @k
+    %76 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 30, i32 %75
+    %77 = load i32, i32* @k
+    %78 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 31, i32 %77
+    %79 = load i32, i32* @k
+    %80 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 32, i32 %79
+    %81 = load i32, i32* @k
+    %82 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 33, i32 %81
+    %83 = load i32, i32* @k
+    %84 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 34, i32 %83
+    %85 = load i32, i32* @k
+    %86 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 35, i32 %85
+    %87 = load i32, i32* @k
+    %88 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 36, i32 %87
+    %89 = load i32, i32* @k
+    %90 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 37, i32 %89
+    %91 = load i32, i32* @k
+    %92 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 38, i32 %91
+    %93 = load i32, i32* @k
+    %94 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 39, i32 %93
+    %95 = load float, float* %16
+    %96 = load float, float* %18
+    %97 = load float, float* %20
+    %98 = load float, float* %22
+    %99 = load float, float* %24
+    %100 = load float, float* %26
+    %101 = load float, float* %28
+    %102 = load float, float* %30
+    %103 = load float, float* %32
+    %104 = load float, float* %34
+    %105 = load float, float* %36
+    %106 = load float, float* %38
+    %107 = load float, float* %40
+    %108 = load float, float* %42
+    %109 = load float, float* %44
+    %110 = load float, float* %46
+    %111 = load float, float* %48
+    %112 = load float, float* %50
+    %113 = load float, float* %52
+    %114 = load float, float* %54
+    %115 = load float, float* %56
+    %116 = load float, float* %58
+    %117 = load float, float* %60
+    %118 = load float, float* %62
+    %119 = load float, float* %64
+    %120 = load float, float* %66
+    %121 = load float, float* %68
+    %122 = load float, float* %70
+    %123 = load float, float* %72
+    %124 = load float, float* %74
+    %125 = load float, float* %76
+    %126 = load float, float* %78
+    %127 = load float, float* %80
+    %128 = load float, float* %82
+    %129 = load float, float* %84
+    %130 = load float, float* %86
+    %131 = load float, float* %88
+    %132 = load float, float* %90
+    %133 = load float, float* %92
+    %134 = load float, float* %94
+    %135 = call @params_f40(%95, %96, %97, %98, %99, %100, %101, %102, %103, %104, %105, %106, %107, %108, %109, %110, %111, %112, %113, %114, %115, %116, %117, %118, %119, %120, %121, %122, %123, %124, %125, %126, %127, %128, %129, %130, %131, %132, %133, %134) : float
+    %ret0 = alloca float
+    store float %135, float* %ret0
+    %136 = load i32, i32* @k
+    %137 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 23, i32 %136
+    %138 = load i32, i32* @k
+    %139 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 2, i32 %138
+    %140 = load i32, i32* @k
+    %141 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 6, i32 %140
+    %142 = load i32, i32* @k
+    %143 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 4, i32 %142
+    %144 = load i32, i32* @k
+    %145 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 1, i32 %144
+    %146 = load i32, i32* @k
+    %147 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 4, i32 %146
+    %148 = load i32, i32* @k
+    %149 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 5, i32 %148
+    %150 = load i32, i32* @k
+    %151 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 8, i32 %150
+    %152 = load i32, i32* @k
+    %153 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 15, i32 %152
+    %154 = load i32, i32* @k
+    %155 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 7, i32 %154
+    %156 = load i32, i32* @k
+    %157 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 22, i32 %156
+    %158 = load i32, i32* @k
+    %159 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 3, i32 %158
+    %160 = load i32, i32* @k
+    %161 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 28, i32 %160
+    %162 = load i32, i32* @k
+    %163 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 0, i32 %162
+    %164 = load i32, i32* @k
+    %165 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 37, i32 %164
+    %166 = load i32, i32* @k
+    %167 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 19, i32 %166
+    %168 = load i32, i32* @k
+    %169 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 30, i32 %168
+    %170 = load i32, i32* @k
+    %171 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 12, i32 %170
+    %172 = load i32, i32* @k
+    %173 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 1, i32 %172
+    %174 = load i32, i32* @k
+    %175 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 11, i32 %174
+    %176 = load i32, i32* @k
+    %177 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 38, i32 %176
+    %178 = load i32, i32* @k
+    %179 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 6, i32 %178
+    %180 = load i32, i32* @k
+    %181 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 7, i32 %180
+    %182 = load i32, i32* @k
+    %183 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 32, i32 %182
+    %184 = load i32, i32* @k
+    %185 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 10, i32 %184
+    %186 = load i32, i32* @k
+    %187 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 13, i32 %186
+    %188 = load i32, i32* @k
+    %189 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 20, i32 %188
+    %190 = load i32, i32* @k
+    %191 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 33, i32 %190
+    %192 = load i32, i32* @k
+    %193 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 23, i32 %192
+    %194 = load i32, i32* @k
+    %195 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 9, i32 %194
+    %196 = load i32, i32* @k
+    %197 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 25, i32 %196
+    %198 = load i32, i32* @k
+    %199 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 8, i32 %198
+    %200 = load i32, i32* @k
+    %201 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 39, i32 %200
+    %202 = load i32, i32* @k
+    %203 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 17, i32 %202
+    %204 = load i32, i32* @k
+    %205 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 21, i32 %204
+    %206 = load i32, i32* @k
+    %207 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 16, i32 %206
+    %208 = load i32, i32* @k
+    %209 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 5, i32 %208
+    %210 = load i32, i32* @k
+    %211 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 34, i32 %210
+    %212 = load i32, i32* @k
+    %213 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 18, i32 %212
+    %214 = load i32, i32* @k
+    %215 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 9, i32 %214
+    %216 = load i32, i32* @k
+    %217 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 14, i32 %216
+    %218 = load i32, i32* @k
+    %219 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 10, i32 %218
+    %220 = load i32, i32* @k
+    %221 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 0, i32 %220
+    %222 = load i32, i32* @k
+    %223 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 12, i32 %222
+    %224 = load i32, i32* @k
+    %225 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 31, i32 %224
+    %226 = load i32, i32* @k
+    %227 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 11, i32 %226
+    %228 = load i32, i32* @k
+    %229 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 16, i32 %228
+    %230 = load i32, i32* @k
+    %231 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 27, i32 %230
+    %232 = load i32, i32* @k
+    %233 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 24, i32 %232
+    %234 = load i32, i32* @k
+    %235 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 13, i32 %234
+    %236 = load i32, i32* @k
+    %237 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 29, i32 %236
+    %238 = load i32, i32* @k
+    %239 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 3, i32 %238
+    %240 = load i32, i32* @k
+    %241 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 21, i32 %240
+    %242 = load i32, i32* @k
+    %243 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 20, i32 %242
+    %244 = load i32, i32* @k
+    %245 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 18, i32 %244
+    %246 = load i32, i32* @k
+    %247 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 19, i32 %246
+    %248 = load i32, i32* @k
+    %249 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 22, i32 %248
+    %250 = load i32, i32* @k
+    %251 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 26, i32 %250
+    %252 = load i32, i32* @k
+    %253 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 36, i32 %252
+    %254 = load i32, i32* @k
+    %255 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 17, i32 %254
+    %256 = load i32, i32* @k
+    %257 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 15, i32 %256
+    %258 = load i32, i32* @k
+    %259 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 2, i32 %258
+    %260 = load i32, i32* @k
+    %261 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 14, i32 %260
+    %262 = load i32, i32* @k
+    %263 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 35, i32 %262
+    %264 = load i32, i32* %137
+    %265 = load i32, i32* %139
+    %266 = load i32, i32* %141
+    %267 = load float, float* %143
+    %268 = load i32, i32* %145
+    %269 = load i32, i32* %147
+    %270 = load i32, i32* %149
+    %271 = load float, float* %151
+    %272 = load float, float* %153
+    %273 = load float, float* %155
+    %274 = load i32, i32* %157
+    %275 = load float, float* %159
+    %276 = load float, float* %161
+    %277 = load i32, i32* %163
+    %278 = load float, float* %165
+    %279 = load i32, i32* %167
+    %280 = load float, float* %169
+    %281 = load float, float* %171
+    %282 = load float, float* %173
+    %283 = load float, float* %175
+    %284 = load float, float* %177
+    %285 = load float, float* %179
+    %286 = load i32, i32* %181
+    %287 = load float, float* %183
+    %288 = load i32, i32* %185
+    %289 = load i32, i32* %187
+    %290 = load float, float* %189
+    %291 = load float, float* %191
+    %292 = load float, float* %193
+    %293 = load float, float* %195
+    %294 = load float, float* %197
+    %295 = load i32, i32* %199
+    %296 = load float, float* %201
+    %297 = load i32, i32* %203
+    %298 = load float, float* %205
+    %299 = load float, float* %207
+    %300 = load float, float* %209
+    %301 = load float, float* %211
+    %302 = load i32, i32* %213
+    %303 = load i32, i32* %215
+    %304 = load float, float* %217
+    %305 = load float, float* %219
+    %306 = load float, float* %221
+    %307 = load i32, i32* %223
+    %308 = load float, float* %225
+    %309 = load i32, i32* %227
+    %310 = load i32, i32* %229
+    %311 = load float, float* %231
+    %312 = load float, float* %233
+    %313 = load float, float* %235
+    %314 = load float, float* %237
+    %315 = load i32, i32* %239
+    %316 = load i32, i32* %241
+    %317 = load i32, i32* %243
+    %318 = load float, float* %245
+    %319 = load float, float* %247
+    %320 = load float, float* %249
+    %321 = load float, float* %251
+    %322 = load float, float* %253
+    %323 = load float, float* %255
+    %324 = load i32, i32* %257
+    %325 = load float, float* %259
+    %326 = load i32, i32* %261
+    %327 = load float, float* %263
+    %328 = call @params_f40_i24(%264, %265, %266, %267, %268, %269, %270, %271, %272, %273, %274, %275, %276, %277, %278, %279, %280, %281, %282, %283, %284, %285, %286, %287, %288, %289, %290, %291, %292, %293, %294, %295, %296, %297, %298, %299, %300, %301, %302, %303, %304, %305, %306, %307, %308, %309, %310, %311, %312, %313, %314, %315, %316, %317, %318, %319, %320, %321, %322, %323, %324, %325, %326, %327) : float
+    %ret1 = alloca float
+    store float %328, float* %ret1
+    %329 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 0
+    %330 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 1
+    %331 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 2
+    %332 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 3
+    %333 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 4
+    %334 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 5
+    %335 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 6
+    %336 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 7
+    %337 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 8
+    %338 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 9
+    %339 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 10
+    %340 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 11
+    %341 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 12
+    %342 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 13
+    %343 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 14
+    %344 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 15
+    %345 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 16
+    %346 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 17
+    %347 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 18
+    %348 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 19
+    %349 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 20
+    %350 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 21
+    %351 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 22
+    %352 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 23
+    %353 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 24
+    %354 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 25
+    %355 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 26
+    %356 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 27
+    %357 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 28
+    %358 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 29
+    %359 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 30
+    %360 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 31
+    %361 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 32
+    %362 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 33
+    %363 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 34
+    %364 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 35
+    %365 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 36
+    %366 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 37
+    %367 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 38
+    %368 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 39
+    %369 = call @params_fa40(%329, %330, %331, %332, %333, %334, %335, %336, %337, %338, %339, %340, %341, %342, %343, %344, %345, %346, %347, %348, %349, %350, %351, %352, %353, %354, %355, %356, %357, %358, %359, %360, %361, %362, %363, %364, %365, %366, %367, %368) : float
+    %ret2 = alloca float
+    store float %369, float* %ret2
+    %370 = load i32, i32* @k
+    %371 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 0, i32 %370
+    %372 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 0
+    %373 = load i32, i32* @k
+    %374 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 1, i32 %373
+    %375 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 1
+    %376 = load i32, i32* @k
+    %377 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 2, i32 %376
+    %378 = load i32, i32* @k
+    %379 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 2, i32 %378
+    %380 = load i32, i32* @k
+    %381 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 3, i32 %380
+    %382 = load i32, i32* @k
+    %383 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 4, i32 %382
+    %384 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 5
+    %385 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 3
+    %386 = load i32, i32* @k
+    %387 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 4, i32 %386
+    %388 = load i32, i32* @k
+    %389 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 5, i32 %388
+    %390 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 6
+    %391 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 6
+    %392 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 7
+    %393 = load i32, i32* @k
+    %394 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 8, i32 %393
+    %395 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 7
+    %396 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 8
+    %397 = load i32, i32* @k
+    %398 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 9, i32 %397
+    %399 = load i32, i32* @k
+    %400 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 10, i32 %399
+    %401 = load i32, i32* @k
+    %402 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 11, i32 %401
+    %403 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 12
+    %404 = load i32, i32* @k
+    %405 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 9, i32 %404
+    %406 = load i32, i32* @k
+    %407 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 13, i32 %406
+    %408 = load i32, i32* @k
+    %409 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 14, i32 %408
+    %410 = load i32, i32* @k
+    %411 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 15, i32 %410
+    %412 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 10
+    %413 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 16
+    %414 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 11
+    %415 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 12
+    %416 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 17
+    %417 = load i32, i32* @k
+    %418 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 18, i32 %417
+    %419 = load i32, i32* @k
+    %420 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 19, i32 %419
+    %421 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 13
+    %422 = load i32, i32* @k
+    %423 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 14, i32 %422
+    %424 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 20
+    %425 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 21
+    %426 = load i32, i32* @k
+    %427 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 22, i32 %426
+    %428 = load i32, i32* @k
+    %429 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 23, i32 %428
+    %430 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 15
+    %431 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 16
+    %432 = load i32, i32* @k
+    %433 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 17, i32 %432
+    %434 = load i32, i32* @k
+    %435 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 18, i32 %434
+    %436 = load i32, i32* @k
+    %437 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 24, i32 %436
+    %438 = load i32, i32* @k
+    %439 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 25, i32 %438
+    %440 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 19
+    %441 = load i32, i32* @k
+    %442 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 20, i32 %441
+    %443 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 26
+    %444 = load i32, i32* @k
+    %445 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 21, i32 %444
+    %446 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 22
+    %447 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 23
+    %448 = load i32, i32* @k
+    %449 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 27, i32 %448
+    %450 = load i32, i32* @k
+    %451 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 28, i32 %450
+    %452 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 29
+    %453 = load i32, i32* @k
+    %454 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 0, i32 %453
+    %455 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 1
+    %456 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 30
+    %457 = load i32, i32* @k
+    %458 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 31, i32 %457
+    %459 = load i32, i32* @k
+    %460 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 2, i32 %459
+    %461 = load i32, i32* @k
+    %462 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 32, i32 %461
+    %463 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 33
+    %464 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 34
+    %465 = load i32, i32* @k
+    %466 = getelementptr inbounds [40 x [3 x float]], [40 x [3 x float]]* %arr, i32 0, i32 35, i32 %465
+    %467 = load i32, i32* @k
+    %468 = getelementptr inbounds [24 x [3 x i32]], [24 x [3 x i32]]* %arr2, i32 0, i32 3, i32 %467
+    %469 = load float, float* %371
+    %470 = load i32, i32* %374
+    %471 = load float, float* %377
+    %472 = load i32, i32* %379
+    %473 = load float, float* %381
+    %474 = load float, float* %383
+    %475 = load i32, i32* %387
+    %476 = load i32, i32* %389
+    %477 = load i32, i32* %394
+    %478 = load float, float* %398
+    %479 = load float, float* %400
+    %480 = load float, float* %402
+    %481 = load i32, i32* %405
+    %482 = load float, float* %407
+    %483 = load float, float* %409
+    %484 = load float, float* %411
+    %485 = load float, float* %418
+    %486 = load float, float* %420
+    %487 = load i32, i32* %423
+    %488 = load float, float* %427
+    %489 = load float, float* %429
+    %490 = load i32, i32* %433
+    %491 = load i32, i32* %435
+    %492 = load float, float* %437
+    %493 = load float, float* %439
+    %494 = load i32, i32* %442
+    %495 = load i32, i32* %445
+    %496 = load float, float* %449
+    %497 = load float, float* %451
+    %498 = load i32, i32* %454
+    %499 = load float, float* %458
+    %500 = load i32, i32* %460
+    %501 = load float, float* %462
+    %502 = load float, float* %466
+    %503 = load i32, i32* %468
+    %504 = call @params_mix(%469, %372, %470, %375, %471, %472, %473, %474, %384, %385, %475, %476, %390, %391, %392, %477, %395, %396, %478, %479, %480, %403, %481, %482, %483, %484, %412, %413, %414, %415, %416, %485, %486, %421, %487, %424, %425, %488, %489, %430, %431, %490, %491, %492, %493, %440, %494, %443, %495, %446, %447, %496, %497, %452, %498, %455, %456, %499, %500, %501, %463, %464, %502, %503) : i32
+    %ret3 = alloca i32
+    store i32 %504, i32* %ret3
+    %505 = load float, float* %ret0
+    @putfloat(%505) : void
+    @putch(10) : void
+    %506 = load float, float* %ret1
+    @putfloat(%506) : void
+    @putch(10) : void
+    %507 = load float, float* %ret2
+    @putfloat(%507) : void
+    @putch(10) : void
+    %508 = load i32, i32* %ret3
+    @putint(%508) : void
+    @putch(10) : void
+    ret i32 0
+
+}
+

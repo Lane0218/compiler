@@ -1,0 +1,209 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+@N = constant i32 100010
+
+@M = constant i32 3000000
+
+@x = global [100010 x i32] zeroinitializer
+
+@y = global [3000000 x i32] zeroinitializer
+
+@v = global [3000000 x i32] zeroinitializer
+
+@a = global [100010 x i32] zeroinitializer
+
+@b = global [100010 x i32] zeroinitializer
+
+@c = global [100010 x i32] zeroinitializer
+
+define void @spmv(i32, i32*, i32*, i32*, i32*, i32*) {
+  entry(%n: i32, %xptr: i32*, %yidx: i32*, %vals: i32*, %b: i32*, %x: i32*):
+    %n.addr = alloca i32
+    store i32 %n, i32* %n.addr
+    br label %next
+
+  next:
+    %i = alloca i32
+    %j = alloca i32
+    %k = alloca i32
+    store i32 0, i32* %i
+    br label %while.cond.0
+
+  while.cond.0:
+    %0 = load i32, i32* %i
+    %1 = load i32, i32* %n.addr
+    %2 = icmplt i32 %0, %1
+    condbr %2, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    %3 = load i32, i32* %i
+    %4 = getelementptr inbounds i32, i32* %x, i32 0, i32 %3
+    store i32 0, i32* %4
+    %5 = load i32, i32* %i
+    %6 = add i32 %5, 1
+    store i32 %6, i32* %i
+    br label %while.cond.0
+
+  while.exit.0:
+    store i32 0, i32* %i
+    br label %while.cond.1
+
+  while.cond.1:
+    %7 = load i32, i32* %i
+    %8 = load i32, i32* %n.addr
+    %9 = icmplt i32 %7, %8
+    condbr %9, label %while.body.1, label %while.exit.1
+
+  while.body.1:
+    %10 = load i32, i32* %i
+    %11 = getelementptr inbounds i32, i32* %xptr, i32 0, i32 %10
+    %12 = load i32, i32* %11
+    store i32 %12, i32* %j
+    br label %while.cond.2
+
+  while.exit.1:
+
+  while.cond.2:
+    %13 = load i32, i32* %j
+    %14 = load i32, i32* %i
+    %15 = add i32 %14, 1
+    %16 = getelementptr inbounds i32, i32* %xptr, i32 0, i32 %15
+    %17 = load i32, i32* %16
+    %18 = icmplt i32 %13, %17
+    condbr %18, label %while.body.2, label %while.exit.2
+
+  while.body.2:
+    %19 = load i32, i32* %j
+    %20 = getelementptr inbounds i32, i32* %yidx, i32 0, i32 %19
+    %21 = load i32, i32* %20
+    %22 = getelementptr inbounds i32, i32* %x, i32 0, i32 %21
+    %23 = load i32, i32* %j
+    %24 = getelementptr inbounds i32, i32* %yidx, i32 0, i32 %23
+    %25 = load i32, i32* %24
+    %26 = getelementptr inbounds i32, i32* %x, i32 0, i32 %25
+    %27 = load i32, i32* %j
+    %28 = getelementptr inbounds i32, i32* %vals, i32 0, i32 %27
+    %29 = load i32, i32* %26
+    %30 = load i32, i32* %28
+    %31 = add i32 %29, %30
+    store i32 %31, i32* %22
+    %32 = load i32, i32* %j
+    %33 = add i32 %32, 1
+    store i32 %33, i32* %j
+    br label %while.cond.2
+
+  while.exit.2:
+    %34 = load i32, i32* %i
+    %35 = getelementptr inbounds i32, i32* %xptr, i32 0, i32 %34
+    %36 = load i32, i32* %35
+    store i32 %36, i32* %j
+    br label %while.cond.3
+
+  while.cond.3:
+    %37 = load i32, i32* %j
+    %38 = load i32, i32* %i
+    %39 = add i32 %38, 1
+    %40 = getelementptr inbounds i32, i32* %xptr, i32 0, i32 %39
+    %41 = load i32, i32* %40
+    %42 = icmplt i32 %37, %41
+    condbr %42, label %while.body.3, label %while.exit.3
+
+  while.body.3:
+    %43 = load i32, i32* %j
+    %44 = getelementptr inbounds i32, i32* %yidx, i32 0, i32 %43
+    %45 = load i32, i32* %44
+    %46 = getelementptr inbounds i32, i32* %x, i32 0, i32 %45
+    %47 = load i32, i32* %j
+    %48 = getelementptr inbounds i32, i32* %yidx, i32 0, i32 %47
+    %49 = load i32, i32* %48
+    %50 = getelementptr inbounds i32, i32* %x, i32 0, i32 %49
+    %51 = load i32, i32* %j
+    %52 = getelementptr inbounds i32, i32* %vals, i32 0, i32 %51
+    %53 = load i32, i32* %i
+    %54 = getelementptr inbounds i32, i32* %b, i32 0, i32 %53
+    %55 = load i32, i32* %54
+    %56 = sub i32 %55, 1
+    %57 = load i32, i32* %52
+    %58 = mul i32 %57, %56
+    %59 = load i32, i32* %50
+    %60 = add i32 %59, %58
+    store i32 %60, i32* %46
+    %61 = load i32, i32* %j
+    %62 = add i32 %61, 1
+    store i32 %62, i32* %j
+    br label %while.cond.3
+
+  while.exit.3:
+    %63 = load i32, i32* %i
+    %64 = add i32 %63, 1
+    store i32 %64, i32* %i
+
+}
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %0 = getelementptr inbounds [100010 x i32], [100010 x i32]* @x, i32 0
+    %1 = call @getarray(%0) : i32
+    %2 = sub i32 %1, 1
+    %n = alloca i32
+    store i32 %2, i32* %n
+    %3 = getelementptr inbounds [3000000 x i32], [3000000 x i32]* @y, i32 0
+    %4 = call @getarray(%3) : i32
+    %m = alloca i32
+    store i32 %4, i32* %m
+    %5 = getelementptr inbounds [3000000 x i32], [3000000 x i32]* @v, i32 0
+    %6 = call @getarray(%5) : i32
+    %7 = getelementptr inbounds [100010 x i32], [100010 x i32]* @a, i32 0
+    %8 = call @getarray(%7) : i32
+    @starttime() : void
+    %i = alloca i32
+    store i32 0, i32* %i
+    br label %while.cond.4
+
+  while.cond.4:
+    %9 = load i32, i32* %i
+    %10 = icmplt i32 %9, 100
+    condbr %10, label %while.body.4, label %while.exit.4
+
+  while.body.4:
+    %11 = load i32, i32* %n
+    %12 = getelementptr inbounds [100010 x i32], [100010 x i32]* @x, i32 0
+    %13 = getelementptr inbounds [3000000 x i32], [3000000 x i32]* @y, i32 0
+    %14 = getelementptr inbounds [3000000 x i32], [3000000 x i32]* @v, i32 0
+    %15 = getelementptr inbounds [100010 x i32], [100010 x i32]* @a, i32 0
+    %16 = getelementptr inbounds [100010 x i32], [100010 x i32]* @b, i32 0
+    @spmv(%11, %12, %13, %14, %15, %16) : void
+    %17 = load i32, i32* %n
+    %18 = getelementptr inbounds [100010 x i32], [100010 x i32]* @x, i32 0
+    %19 = getelementptr inbounds [3000000 x i32], [3000000 x i32]* @y, i32 0
+    %20 = getelementptr inbounds [3000000 x i32], [3000000 x i32]* @v, i32 0
+    %21 = getelementptr inbounds [100010 x i32], [100010 x i32]* @b, i32 0
+    %22 = getelementptr inbounds [100010 x i32], [100010 x i32]* @a, i32 0
+    @spmv(%17, %18, %19, %20, %21, %22) : void
+    %23 = load i32, i32* %i
+    %24 = add i32 %23, 1
+    store i32 %24, i32* %i
+    br label %while.cond.4
+
+  while.exit.4:
+    @stoptime() : void
+    %25 = load i32, i32* %n
+    %26 = getelementptr inbounds [100010 x i32], [100010 x i32]* @b, i32 0
+    @putarray(%25, %26) : void
+    ret i32 0
+
+}
+

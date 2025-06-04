@@ -1,0 +1,26 @@
+[chdir]处理目录: log/r_log/functional → testdata/functional
+36_op_priority2.rlog：执行结果相同
+00_main.rlog：执行结果相同
+47_hex_oct_add.rlog：执行结果相同
+06_const_var_defn2.rlog：执行结果相同
+03_arr_defn2.rlog：执行结果相同
+42_empty_stmt.rlog：执行结果相同
+46_hex_defn.rlog：执行结果相同
+18_divc.rlog：执行结果相同
+35_op_priority1.rlog：执行结果相同
+15_mul.rlog：执行结果相同
+07_const_var_defn3.rlog：执行结果相同
+02_var_defn3.rlog：执行结果相同
+01_var_defn2.rlog：执行结果相同
+86_long_code2.rlog：执行结果相同
+13_sub2.rlog：执行结果相同
+45_comment1.rlog：执行结果相同
+16_mulc.rlog：执行结果相同
+12_addc.rlog：执行结果相同
+14_subc.rlog：执行结果相同
+[chdir]处理目录: log/r_log/h_functional → testdata/h_functional
+00_comment2.rlog：执行结果不同
+06_func_name.rlog：执行结果不同
+[chdir]处理目录: log/r_log/performance → testdata/performance
+[chdir]处理目录: log/r_log/h_performance → testdata/h_performance
+执行正确比例：19/198

@@ -1,0 +1,124 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+@lim = global i32 zeroinitializer
+
+@mod = constant i32 1000000007
+
+define i32 @fun(i32, i32) {
+  entry(%n: i32, %dep: i32):
+    %n.addr = alloca i32
+    store i32 %n, i32* %n.addr
+    %dep.addr = alloca i32
+    store i32 %dep, i32* %dep.addr
+    br label %next
+
+  next:
+    br label %if.cond.0
+
+  if.cond.0:
+    %0 = load i32, i32* %n.addr
+    %1 = icmpeq i32 %0, 1
+    condbr %1, label %if.then.0, label %if.else.0
+
+  if.then.0:
+    %2 = load i32, i32* %dep.addr
+    ret i32 %2
+
+  if.merge.0:
+
+  if.else.0:
+    br label %if.cond.1
+
+  if.cond.1:
+    %3 = load i32, i32* %n.addr
+    %4 = rem i32 %3, 2
+    %5 = icmpeq i32 %4, 0
+    condbr %5, label %if.then.1, label %if.else.1
+
+  if.then.1:
+    %6 = load i32, i32* %n.addr
+    %7 = div i32 %6, 2
+    %8 = load i32, i32* %dep.addr
+    %9 = add i32 %8, 1
+    %10 = call @fun(%7, %9) : i32
+    ret i32 %10
+
+  if.merge.1:
+
+  if.else.1:
+    br label %if.cond.2
+
+  if.cond.2:
+    %11 = load i32, i32* %n.addr
+    %12 = mul i32 %11, 3
+    %13 = add i32 %12, 1
+    %14 = load i32, i32* @lim
+    %15 = icmple i32 %13, %14
+    condbr %15, label %if.then.2, label %if.else.2
+
+  if.then.2:
+    %16 = load i32, i32* %n.addr
+    %17 = mul i32 %16, 3
+    %18 = add i32 %17, 1
+    %19 = load i32, i32* %dep.addr
+    %20 = add i32 %19, 1
+    %21 = call @fun(%18, %20) : i32
+    ret i32 %21
+
+  if.merge.2:
+
+  if.else.2:
+    ret i32 0
+
+}
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %0 = call @getint() : i32
+    store i32 %0, i32* @lim
+    %ans = alloca i32
+    store i32 0, i32* %ans
+    %i = alloca i32
+    store i32 1, i32* %i
+    @starttime() : void
+    br label %while.cond.0
+
+  while.cond.0:
+    %1 = load i32, i32* %i
+    %2 = load i32, i32* @lim
+    %3 = icmple i32 %1, %2
+    condbr %3, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    %4 = load i32, i32* %ans
+    %5 = load i32, i32* %i
+    %6 = call @fun(%5, 0) : i32
+    %7 = add i32 %4, %6
+    %8 = rem i32 %7, 1000000007
+    store i32 %8, i32* %ans
+    %9 = load i32, i32* %i
+    %10 = add i32 %9, 1
+    store i32 %10, i32* %i
+    br label %while.cond.0
+
+  while.exit.0:
+    @stoptime() : void
+    %11 = load i32, i32* %ans
+    @putint(%11) : void
+    @putch(10) : void
+
+}
+

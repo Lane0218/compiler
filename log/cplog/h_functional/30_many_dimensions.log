@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:34.652 ===
+[14:41:34.652] [INFO] SysY Compiler started
+[14:41:34.652] [INFO] Input file: ./testdata/h_functional/30_many_dimensions.sy
+[14:41:34.652] [INFO] Stop after: ir
+[14:41:34.652] [INFO] IR optimization: enabled
+[14:41:34.652] [DEBUG] Input file opened successfully
+[14:41:34.652] [INFO] Starting lexical and syntax analysis...
+[14:41:34.654] [INFO] AST generation completed
+[14:41:34.654] [INFO] Starting IR generation...
+[14:41:34.662] [INFO] IR generation completed
+[14:41:34.662] [INFO] Stopping after IR generation
+[14:41:34.662] [INFO] Output written to: ./my_mid/my_ir/h_functional/30_many_dimensions.ir
+=== Debug Session Ended at 14:41:34.662 ===
+
+
+=== Debug Session Started at 19:25:04.693 ===
+[19:25:04.693] [INFO] SysY Compiler started
+[19:25:04.693] [INFO] Input file: ./testdata/h_functional/30_many_dimensions.sy
+[19:25:04.693] [INFO] Stop after: ir
+[19:25:04.693] [INFO] IR optimization: enabled
+[19:25:04.693] [DEBUG] Input file opened successfully
+[19:25:04.693] [INFO] Starting lexical and syntax analysis...
+[19:25:04.696] [INFO] AST generation completed
+[19:25:04.696] [INFO] Starting IR generation...
+[19:25:04.703] [INFO] IR generation completed
+[19:25:04.703] [INFO] Stopping after IR generation
+[19:25:04.703] [INFO] Output written to: ./my_mid/my_ir/h_functional/30_many_dimensions.ir
+=== Debug Session Ended at 19:25:04.704 ===
+
+
+=== Debug Session Started at 19:27:47.856 ===
+[19:27:47.856] [INFO] SysY Compiler started
+[19:27:47.856] [INFO] Input file: ./testdata/h_functional/30_many_dimensions.sy
+[19:27:47.856] [INFO] Stop after: ir
+[19:27:47.856] [INFO] IR optimization: enabled
+[19:27:47.856] [DEBUG] Input file opened successfully
+[19:27:47.856] [INFO] Starting lexical and syntax analysis...
+[19:27:47.858] [INFO] AST generation completed
+[19:27:47.858] [INFO] Starting IR generation...
+[19:27:47.866] [INFO] IR generation completed
+[19:27:47.866] [INFO] Stopping after IR generation
+[19:27:47.866] [INFO] Output written to: ./my_mid/my_ir/h_functional/30_many_dimensions.ir
+=== Debug Session Ended at 19:27:47.866 ===
+
+
+=== Debug Session Started at 19:43:04.087 ===
+[19:43:04.087] [INFO] SysY Compiler started
+[19:43:04.088] [INFO] Input file: ./testdata/h_functional/30_many_dimensions.sy
+[19:43:04.088] [INFO] Stop after: ir
+[19:43:04.088] [INFO] IR optimization: enabled
+[19:43:04.088] [DEBUG] Input file opened successfully
+[19:43:04.088] [INFO] Starting lexical and syntax analysis...
+[19:43:04.091] [INFO] AST generation completed
+[19:43:04.091] [INFO] Starting IR generation...
+[19:43:04.099] [INFO] IR generation completed
+[19:43:04.099] [INFO] Stopping after IR generation
+[19:43:04.099] [INFO] Output written to: ./my_mid/my_ir/h_functional/30_many_dimensions.ir
+=== Debug Session Ended at 19:43:04.099 ===
+
+
+=== Debug Session Started at 21:03:14.672 ===
+[21:03:14.672] [INFO] SysY Compiler started
+[21:03:14.673] [INFO] Input file: ./testdata/h_functional/30_many_dimensions.sy
+[21:03:14.673] [INFO] Stop after: ir
+[21:03:14.673] [INFO] IR optimization: enabled
+[21:03:14.673] [DEBUG] Input file opened successfully
+[21:03:14.673] [INFO] Starting lexical and syntax analysis...
+[21:03:14.676] [INFO] AST generation completed
+[21:03:14.676] [INFO] Starting IR generation...
+[21:03:14.683] [INFO] IR generation completed
+[21:03:14.683] [INFO] Stopping after IR generation
+[21:03:14.684] [INFO] Output written to: ./my_mid/my_ir/h_functional/30_many_dimensions.ir
+=== Debug Session Ended at 21:03:14.684 ===
+

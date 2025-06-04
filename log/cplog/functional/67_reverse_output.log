@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:10.553 ===
+[14:41:10.553] [INFO] SysY Compiler started
+[14:41:10.553] [INFO] Input file: ./testdata/functional/67_reverse_output.sy
+[14:41:10.553] [INFO] Stop after: ir
+[14:41:10.553] [INFO] IR optimization: enabled
+[14:41:10.553] [DEBUG] Input file opened successfully
+[14:41:10.553] [INFO] Starting lexical and syntax analysis...
+[14:41:10.554] [INFO] AST generation completed
+[14:41:10.554] [INFO] Starting IR generation...
+[14:41:10.554] [INFO] IR generation completed
+[14:41:10.554] [INFO] Stopping after IR generation
+[14:41:10.554] [INFO] Output written to: ./my_mid/my_ir/functional/67_reverse_output.ir
+=== Debug Session Ended at 14:41:10.554 ===
+
+
+=== Debug Session Started at 19:24:40.982 ===
+[19:24:40.982] [INFO] SysY Compiler started
+[19:24:40.982] [INFO] Input file: ./testdata/functional/67_reverse_output.sy
+[19:24:40.982] [INFO] Stop after: ir
+[19:24:40.982] [INFO] IR optimization: enabled
+[19:24:40.982] [DEBUG] Input file opened successfully
+[19:24:40.982] [INFO] Starting lexical and syntax analysis...
+[19:24:40.983] [INFO] AST generation completed
+[19:24:40.983] [INFO] Starting IR generation...
+[19:24:40.983] [INFO] IR generation completed
+[19:24:40.983] [INFO] Stopping after IR generation
+[19:24:40.983] [INFO] Output written to: ./my_mid/my_ir/functional/67_reverse_output.ir
+=== Debug Session Ended at 19:24:40.983 ===
+
+
+=== Debug Session Started at 19:27:24.010 ===
+[19:27:24.010] [INFO] SysY Compiler started
+[19:27:24.010] [INFO] Input file: ./testdata/functional/67_reverse_output.sy
+[19:27:24.010] [INFO] Stop after: ir
+[19:27:24.010] [INFO] IR optimization: enabled
+[19:27:24.010] [DEBUG] Input file opened successfully
+[19:27:24.010] [INFO] Starting lexical and syntax analysis...
+[19:27:24.010] [INFO] AST generation completed
+[19:27:24.010] [INFO] Starting IR generation...
+[19:27:24.010] [INFO] IR generation completed
+[19:27:24.010] [INFO] Stopping after IR generation
+[19:27:24.011] [INFO] Output written to: ./my_mid/my_ir/functional/67_reverse_output.ir
+=== Debug Session Ended at 19:27:24.011 ===
+
+
+=== Debug Session Started at 19:42:40.601 ===
+[19:42:40.601] [INFO] SysY Compiler started
+[19:42:40.601] [INFO] Input file: ./testdata/functional/67_reverse_output.sy
+[19:42:40.601] [INFO] Stop after: ir
+[19:42:40.601] [INFO] IR optimization: enabled
+[19:42:40.601] [DEBUG] Input file opened successfully
+[19:42:40.601] [INFO] Starting lexical and syntax analysis...
+[19:42:40.602] [INFO] AST generation completed
+[19:42:40.602] [INFO] Starting IR generation...
+[19:42:40.602] [INFO] IR generation completed
+[19:42:40.602] [INFO] Stopping after IR generation
+[19:42:40.602] [INFO] Output written to: ./my_mid/my_ir/functional/67_reverse_output.ir
+=== Debug Session Ended at 19:42:40.602 ===
+
+
+=== Debug Session Started at 21:02:50.736 ===
+[21:02:50.736] [INFO] SysY Compiler started
+[21:02:50.736] [INFO] Input file: ./testdata/functional/67_reverse_output.sy
+[21:02:50.736] [INFO] Stop after: ir
+[21:02:50.736] [INFO] IR optimization: enabled
+[21:02:50.736] [DEBUG] Input file opened successfully
+[21:02:50.736] [INFO] Starting lexical and syntax analysis...
+[21:02:50.737] [INFO] AST generation completed
+[21:02:50.737] [INFO] Starting IR generation...
+[21:02:50.737] [INFO] IR generation completed
+[21:02:50.737] [INFO] Stopping after IR generation
+[21:02:50.737] [INFO] Output written to: ./my_mid/my_ir/functional/67_reverse_output.ir
+=== Debug Session Ended at 21:02:50.737 ===
+

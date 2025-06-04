@@ -1,0 +1,51 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+@N = constant i32 -1
+
+@arr = global [6 x i32] [1, 2, 33, 4, 5, 6]
+
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %i = alloca i32
+    store i32 0, i32* %i
+    %sum = alloca i32
+    store i32 0, i32* %sum
+    br label %while.cond.0
+
+  while.cond.0:
+    %0 = load i32, i32* %i
+    %1 = icmplt i32 %0, 6
+    condbr %1, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    %2 = load i32, i32* %sum
+    %3 = load i32, i32* %i
+    %4 = getelementptr inbounds [6 x i32], [6 x i32]* @arr, i32 0, i32 %3
+    %5 = load i32, i32* %4
+    %6 = add i32 %2, %5
+    store i32 %6, i32* %sum
+    %7 = load i32, i32* %i
+    %8 = add i32 %7, 1
+    store i32 %8, i32* %i
+    br label %while.cond.0
+
+  while.exit.0:
+    %9 = load i32, i32* %sum
+    ret i32 %9
+
+}
+

@@ -1,0 +1,278 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+@n = global i32 zeroinitializer
+
+@m = global i32 zeroinitializer
+
+@fa = global [100005 x i32] zeroinitializer
+
+define i32 @quick_read() {
+  entry:
+    br label %next
+
+  next:
+    %0 = call @getch() : i32
+    %ch = alloca i32
+    store i32 %0, i32* %ch
+    %x = alloca i32
+    store i32 0, i32* %x
+    %f = alloca i32
+    store i32 0, i32* %f
+    br label %while.cond.0
+
+  while.cond.0:
+    %1 = load i32, i32* %ch
+    %2 = icmplt i32 %1, 48
+    condbr %2, label %while.cond.0, label %lor.rhs.0
+
+  while.body.0:
+    br label %if.cond.0
+
+  while.exit.0:
+    br label %while.cond.1
+
+  lor.rhs.0:
+    %3 = load i32, i32* %ch
+    %4 = icmpgt i32 %3, 57
+    condbr %4, label %while.body.0, label %while.exit.0
+
+  if.cond.0:
+    %5 = load i32, i32* %ch
+    %6 = icmpeq i32 %5, 45
+    condbr %6, label %if.then.0, label %if.merge.0
+
+  if.then.0:
+    store i32 1, i32* %f
+    br label %if.merge.0
+
+  if.merge.0:
+    %7 = call @getch() : i32
+    store i32 %7, i32* %ch
+
+  while.cond.1:
+    %8 = load i32, i32* %ch
+    %9 = icmpge i32 %8, 48
+    condbr %9, label %land.rhs.0, label %while.exit.1
+
+  while.body.1:
+    %12 = load i32, i32* %x
+    %13 = mul i32 %12, 10
+    %14 = load i32, i32* %ch
+    %15 = add i32 %13, %14
+    %16 = sub i32 %15, 48
+    store i32 %16, i32* %x
+    %17 = call @getch() : i32
+    store i32 %17, i32* %ch
+    br label %while.cond.1
+
+  while.exit.1:
+    br label %if.cond.1
+
+  land.rhs.0:
+    %10 = load i32, i32* %ch
+    %11 = icmple i32 %10, 57
+    condbr %11, label %while.body.1, label %while.exit.1
+
+  if.cond.1:
+    %18 = load i32, i32* %f
+    condbr %18, label %if.then.1, label %if.else.1
+
+  if.then.1:
+    %19 = load i32, i32* %x
+    %20 = negi32 %19
+    ret i32 %20
+
+  if.merge.1:
+
+  if.else.1:
+    %21 = load i32, i32* %x
+    ret i32 %21
+
+}
+define void @init() {
+  entry:
+    br label %next
+
+  next:
+    %i = alloca i32
+    store i32 1, i32* %i
+    br label %while.cond.2
+
+  while.cond.2:
+    %0 = load i32, i32* %i
+    %1 = load i32, i32* @n
+    %2 = icmple i32 %0, %1
+    condbr %2, label %while.body.2, label %while.exit.2
+
+  while.body.2:
+    %3 = load i32, i32* %i
+    %4 = getelementptr inbounds [100005 x i32], [100005 x i32]* @fa, i32 0, i32 %3
+    %5 = load i32, i32* %i
+    store i32 %5, i32* %4
+    %6 = load i32, i32* %i
+    %7 = add i32 %6, 1
+    store i32 %7, i32* %i
+    br label %while.cond.2
+
+  while.exit.2:
+
+}
+define i32 @find(i32) {
+  entry(%x: i32):
+    %x.addr = alloca i32
+    store i32 %x, i32* %x.addr
+    br label %next
+
+  next:
+    br label %if.cond.2
+
+  if.cond.2:
+    %0 = load i32, i32* %x.addr
+    %1 = getelementptr inbounds [100005 x i32], [100005 x i32]* @fa, i32 0, i32 %0
+    %2 = load i32, i32* %x.addr
+    %3 = load i32, i32* %1
+    %4 = icmpeq i32 %3, %2
+    condbr %4, label %if.then.2, label %if.else.2
+
+  if.then.2:
+    %5 = load i32, i32* %x.addr
+    ret i32 %5
+
+  if.merge.2:
+
+  if.else.2:
+    %6 = load i32, i32* %x.addr
+    %7 = getelementptr inbounds [100005 x i32], [100005 x i32]* @fa, i32 0, i32 %6
+    %8 = load i32, i32* %7
+    %9 = call @find(%8) : i32
+    %pa = alloca i32
+    store i32 %9, i32* %pa
+    %10 = load i32, i32* %x.addr
+    %11 = getelementptr inbounds [100005 x i32], [100005 x i32]* @fa, i32 0, i32 %10
+    %12 = load i32, i32* %pa
+    store i32 %12, i32* %11
+    %13 = load i32, i32* %pa
+    ret i32 %13
+
+}
+define i32 @same(i32, i32) {
+  entry(%x: i32, %y: i32):
+    %x.addr = alloca i32
+    store i32 %x, i32* %x.addr
+    %y.addr = alloca i32
+    store i32 %y, i32* %y.addr
+    br label %next
+
+  next:
+    br label %if.cond.3
+
+  if.cond.3:
+    %0 = load i32, i32* %x.addr
+    %1 = call @find(%0) : i32
+    %2 = load i32, i32* %y.addr
+    %3 = call @find(%2) : i32
+    %4 = icmpeq i32 %1, %3
+    condbr %4, label %if.then.3, label %if.merge.3
+
+  if.then.3:
+    ret i32 1
+
+  if.merge.3:
+    ret i32 0
+
+}
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %0 = call @quick_read() : i32
+    store i32 %0, i32* @n
+    %1 = call @quick_read() : i32
+    store i32 %1, i32* @m
+    @init() : void
+    br label %while.cond.3
+
+  while.cond.3:
+    %2 = load i32, i32* @m
+    condbr %2, label %while.body.3, label %while.exit.3
+
+  while.body.3:
+    %3 = call @getch() : i32
+    %ch = alloca i32
+    store i32 %3, i32* %ch
+    br label %while.cond.4
+
+  while.exit.3:
+    ret i32 0
+
+  while.cond.4:
+    %4 = load i32, i32* %ch
+    %5 = icmpne i32 %4, 81
+    condbr %5, label %land.rhs.1, label %while.exit.4
+
+  while.body.4:
+    %8 = call @getch() : i32
+    store i32 %8, i32* %ch
+    br label %while.cond.4
+
+  while.exit.4:
+    br label %if.cond.4
+
+  land.rhs.1:
+    %6 = load i32, i32* %ch
+    %7 = icmpne i32 %6, 85
+    condbr %7, label %while.body.4, label %while.exit.4
+
+  if.cond.4:
+    %9 = load i32, i32* %ch
+    %10 = icmpeq i32 %9, 81
+    condbr %10, label %if.then.4, label %if.else.4
+
+  if.then.4:
+    %11 = call @quick_read() : i32
+    %x = alloca i32
+    store i32 %11, i32* %x
+    %12 = call @quick_read() : i32
+    %y = alloca i32
+    store i32 %12, i32* %y
+    %13 = load i32, i32* %x
+    %14 = load i32, i32* %y
+    %15 = call @same(%13, %14) : i32
+    @putint(%15) : void
+    @putch(10) : void
+    br label %if.merge.4
+
+  if.merge.4:
+    %23 = load i32, i32* @m
+    %24 = sub i32 %23, 1
+    store i32 %24, i32* @m
+
+  if.else.4:
+    %16 = call @quick_read() : i32
+    %17 = call @find(%16) : i32
+    %x = alloca i32
+    store i32 %17, i32* %x
+    %18 = call @quick_read() : i32
+    %19 = call @find(%18) : i32
+    %y = alloca i32
+    store i32 %19, i32* %y
+    %20 = load i32, i32* %x
+    %21 = getelementptr inbounds [100005 x i32], [100005 x i32]* @fa, i32 0, i32 %20
+    %22 = load i32, i32* %y
+    store i32 %22, i32* %21
+    br label %if.merge.4
+
+}
+

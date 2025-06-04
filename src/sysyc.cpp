@@ -362,11 +362,11 @@ int main(int argc, char **argv)
         return EXIT_SUCCESS;
     */
 
-    Utils::Debug::info("Running ARMInstructionSet test...");
+    /*Utils::Debug::info("Running ARMInstructionSet test...");
     testARMInstructionSet();
     Utils::Debug::cleanup();
     Utils::Debug::info("Running ARMInstructionSet test completed");
-    return EXIT_SUCCESS;
+    return EXIT_SUCCESS;*/
 
     Utils::Debug::info("SysY Compiler started");
     Utils::Debug::info("Input file: " + argInputFile);
