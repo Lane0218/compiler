@@ -31,6 +31,13 @@
 *.out
 *.app
 
+# logs and middle products
+**/*.ir
+**/*.s
+**/*.log
+**/*.rlog
+
+
 .cache
 .~
 doxygen

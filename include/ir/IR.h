@@ -595,6 +595,8 @@ private:
             // Base case: print the actual element
             if (elements[pos])
             {
+                elements[pos]->getType()->print(os);
+                os<<' ';
                 elements[pos]->print(os);
             }
             else
