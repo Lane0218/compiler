@@ -405,11 +405,56 @@ Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
     if (from->getType() == to)
         return from;
     if (from->getType()->isFloat() && to->isI32())
-    {
         return builder.createFtoIInst(from);
-    }
     if (from->getType()->isI32() && to->isFloat())
         return builder.createItoFInst(from);
+    // 从 i1 转换到数值类型
+    if (from->getType()->isI1()) {
+        if (to->isI32()) {
+            // 如果是常量值，直接创建 i32 类型的常量
+            if (auto constVal = dynamic_cast<ConstantValue*>(from)) {
+                return ConstantValue::get(constVal->getBool() ? 1 : 0);
+            }
+            // 对于非常量值，使用比较指令
+            ConstantValue* zero = ConstantValue::get(0);
+            Value* zerov = static_cast<Value*>(zero);
+            return builder.createICmpNEInst(from, zerov);
+        } else if (to->isFloat()) {
+            // 如果是常量值，直接创建 float 类型的常量
+            if (auto constVal = dynamic_cast<ConstantValue*>(from)) {
+                return ConstantValue::get(constVal->getBool() ? 1.0f : 0.0f);
+            }
+            // 对于非常量值，先转为 i32 再转为 float
+            ConstantValue* zero = ConstantValue::get(0);
+            Value* zerov = static_cast<Value*>(zero);
+            Value* i32Val = builder.createICmpNEInst(from, zerov);
+            return builder.createItoFInst(i32Val);
+        }
+    }
+    if (to->isI1()) {
+        // 如果是常量值，直接创建 i1 类型的常量
+        if (auto constVal = dynamic_cast<ConstantValue*>(from)) {
+            bool boolVal = false;
+            if (constVal->getType()->isI32()) {
+                boolVal = constVal->getInt() != 0;
+            } else if (constVal->getType()->isFloat()) {
+                boolVal = constVal->getFloat() != 0.0f;
+            }
+            return ConstantValue::get(boolVal);
+        }
+        // 对于非常量值，创建比较指令
+        if (from->getType()->isI32()) {
+            ConstantValue* zero = ConstantValue::get(0);
+            Value* zerov = static_cast<Value*>(zero);
+            BinaryInst* cmpne = builder.createICmpNEInst(from, zerov);
+            return static_cast<Value*>(cmpne);
+        } else if (from->getType()->isFloat()) {
+            ConstantValue* zero = ConstantValue::get(0.0f);
+            Value* zerov = static_cast<Value*>(zero);
+            BinaryInst* cmpne = builder.createFCmpNEInst(from, zerov);
+            return static_cast<Value*>(cmpne);
+        }
+    }
     throw SemanticError("Type mismatch: cannot convert");
 }
 
