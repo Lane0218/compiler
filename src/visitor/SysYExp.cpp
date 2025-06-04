@@ -750,7 +750,30 @@ std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
         // 如果是指针类型，需要先加载值
         val = derefIfPointer(val);
 
-       return val;
+        // 如果已经是 i1 类型，直接返回
+        if (val->getType()->isI1()) {
+            return val;
+        }
+
+        // 对于常量值，直接创建 i1 类型的常量
+        if (auto constVal = dynamic_cast<ConstantValue*>(val)) {
+            bool boolVal = false;
+            if (constVal->getType()->isI32()) {
+                boolVal = constVal->getInt() != 0;
+            } else if (constVal->getType()->isFloat()) {
+                boolVal = constVal->getFloat() != 0.0f;
+            }
+            return ConstantValue::get(boolVal);
+        }
+
+        // 对于非常量值，创建比较指令
+        if (val->getType()->isI32()) {
+            return builder.createICmpNEInst(val, ConstantValue::get(0));
+        } else if (val->getType()->isFloat()) {
+            return builder.createFCmpNEInst(val, ConstantValue::get(0.0f));
+        }
+
+        throw SemanticError("Condition must be convertible to boolean");
     }
     catch (const std::bad_any_cast &e)
     {
