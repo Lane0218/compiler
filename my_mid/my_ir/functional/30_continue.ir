@@ -1,0 +1,60 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %i = alloca i32
+    store i32 0, i32* %i
+    %sum = alloca i32
+    store i32 0, i32* %sum
+    br label %while.cond.0
+
+  while.cond.0:
+    %0 = load i32, i32* %i
+    %1 = icmplt i32 %0, 100
+    condbr %1, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    br label %if.cond.0
+
+  while.exit.0:
+    %11 = load i32, i32* %sum
+    ret i32 %11
+
+  if.cond.0:
+    %2 = load i32, i32* %i
+    %3 = icmpeq i32 %2, 50
+    condbr %3, label %if.then.0, label %if.merge.0
+
+  if.then.0:
+    %4 = load i32, i32* %i
+    %5 = add i32 %4, 1
+    store i32 %5, i32* %i
+    br label %while.cond.0
+
+  if.merge.0:
+    %6 = load i32, i32* %sum
+    %7 = load i32, i32* %i
+    %8 = add i32 %6, %7
+    store i32 %8, i32* %sum
+    %9 = load i32, i32* %i
+    %10 = add i32 %9, 1
+    store i32 %10, i32* %i
+
+  continue.unreachable:
+
+}
+

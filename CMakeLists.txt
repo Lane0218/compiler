@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.19)
 set(CMAKE_DISABLE_IN_SOURCE_BUILD ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-project(sysy
+project(compiler
   VERSION 0.0.0.1
   DESCRIPTION "The SysY language compiler"
   LANGUAGES CXX

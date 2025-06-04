@@ -1,0 +1,26 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+@a = constant [5 x i32] [0, 1, 2, 3, 4]
+
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %0 = getelementptr inbounds [5 x i32], [5 x i32]* @a, i32 0, i32 4
+    %1 = load i32, i32* %0
+    ret i32 %1
+
+}
+

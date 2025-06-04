@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:10.846 ===
+[14:41:10.846] [INFO] SysY Compiler started
+[14:41:10.846] [INFO] Input file: ./testdata/h_functional/04_break_continue.sy
+[14:41:10.846] [INFO] Stop after: ir
+[14:41:10.846] [INFO] IR optimization: enabled
+[14:41:10.846] [DEBUG] Input file opened successfully
+[14:41:10.846] [INFO] Starting lexical and syntax analysis...
+[14:41:10.847] [INFO] AST generation completed
+[14:41:10.847] [INFO] Starting IR generation...
+[14:41:10.847] [INFO] IR generation completed
+[14:41:10.847] [INFO] Stopping after IR generation
+[14:41:10.847] [INFO] Output written to: ./my_mid/my_ir/h_functional/04_break_continue.ir
+=== Debug Session Ended at 14:41:10.847 ===
+
+
+=== Debug Session Started at 19:24:41.266 ===
+[19:24:41.266] [INFO] SysY Compiler started
+[19:24:41.266] [INFO] Input file: ./testdata/h_functional/04_break_continue.sy
+[19:24:41.266] [INFO] Stop after: ir
+[19:24:41.266] [INFO] IR optimization: enabled
+[19:24:41.266] [DEBUG] Input file opened successfully
+[19:24:41.266] [INFO] Starting lexical and syntax analysis...
+[19:24:41.267] [INFO] AST generation completed
+[19:24:41.267] [INFO] Starting IR generation...
+[19:24:41.268] [INFO] IR generation completed
+[19:24:41.268] [INFO] Stopping after IR generation
+[19:24:41.268] [INFO] Output written to: ./my_mid/my_ir/h_functional/04_break_continue.ir
+=== Debug Session Ended at 19:24:41.268 ===
+
+
+=== Debug Session Started at 19:27:24.284 ===
+[19:27:24.284] [INFO] SysY Compiler started
+[19:27:24.284] [INFO] Input file: ./testdata/h_functional/04_break_continue.sy
+[19:27:24.284] [INFO] Stop after: ir
+[19:27:24.284] [INFO] IR optimization: enabled
+[19:27:24.284] [DEBUG] Input file opened successfully
+[19:27:24.284] [INFO] Starting lexical and syntax analysis...
+[19:27:24.285] [INFO] AST generation completed
+[19:27:24.285] [INFO] Starting IR generation...
+[19:27:24.285] [INFO] IR generation completed
+[19:27:24.285] [INFO] Stopping after IR generation
+[19:27:24.285] [INFO] Output written to: ./my_mid/my_ir/h_functional/04_break_continue.ir
+=== Debug Session Ended at 19:27:24.285 ===
+
+
+=== Debug Session Started at 19:42:40.882 ===
+[19:42:40.882] [INFO] SysY Compiler started
+[19:42:40.882] [INFO] Input file: ./testdata/h_functional/04_break_continue.sy
+[19:42:40.882] [INFO] Stop after: ir
+[19:42:40.882] [INFO] IR optimization: enabled
+[19:42:40.882] [DEBUG] Input file opened successfully
+[19:42:40.882] [INFO] Starting lexical and syntax analysis...
+[19:42:40.883] [INFO] AST generation completed
+[19:42:40.883] [INFO] Starting IR generation...
+[19:42:40.883] [INFO] IR generation completed
+[19:42:40.883] [INFO] Stopping after IR generation
+[19:42:40.883] [INFO] Output written to: ./my_mid/my_ir/h_functional/04_break_continue.ir
+=== Debug Session Ended at 19:42:40.883 ===
+
+
+=== Debug Session Started at 21:02:51.014 ===
+[21:02:51.014] [INFO] SysY Compiler started
+[21:02:51.014] [INFO] Input file: ./testdata/h_functional/04_break_continue.sy
+[21:02:51.014] [INFO] Stop after: ir
+[21:02:51.014] [INFO] IR optimization: enabled
+[21:02:51.014] [DEBUG] Input file opened successfully
+[21:02:51.014] [INFO] Starting lexical and syntax analysis...
+[21:02:51.015] [INFO] AST generation completed
+[21:02:51.015] [INFO] Starting IR generation...
+[21:02:51.016] [INFO] IR generation completed
+[21:02:51.016] [INFO] Stopping after IR generation
+[21:02:51.016] [INFO] Output written to: ./my_mid/my_ir/h_functional/04_break_continue.ir
+=== Debug Session Ended at 21:02:51.016 ===
+

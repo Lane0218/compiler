@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:10.387 ===
+[14:41:10.387] [INFO] SysY Compiler started
+[14:41:10.387] [INFO] Input file: ./testdata/functional/04_arr_defn3.sy
+[14:41:10.387] [INFO] Stop after: ir
+[14:41:10.387] [INFO] IR optimization: enabled
+[14:41:10.387] [DEBUG] Input file opened successfully
+[14:41:10.387] [INFO] Starting lexical and syntax analysis...
+[14:41:10.388] [INFO] AST generation completed
+[14:41:10.388] [INFO] Starting IR generation...
+[14:41:10.388] [INFO] IR generation completed
+[14:41:10.388] [INFO] Stopping after IR generation
+[14:41:10.388] [INFO] Output written to: ./my_mid/my_ir/functional/04_arr_defn3.ir
+=== Debug Session Ended at 14:41:10.388 ===
+
+
+=== Debug Session Started at 19:24:40.806 ===
+[19:24:40.806] [INFO] SysY Compiler started
+[19:24:40.806] [INFO] Input file: ./testdata/functional/04_arr_defn3.sy
+[19:24:40.806] [INFO] Stop after: ir
+[19:24:40.806] [INFO] IR optimization: enabled
+[19:24:40.806] [DEBUG] Input file opened successfully
+[19:24:40.806] [INFO] Starting lexical and syntax analysis...
+[19:24:40.807] [INFO] AST generation completed
+[19:24:40.807] [INFO] Starting IR generation...
+[19:24:40.807] [INFO] IR generation completed
+[19:24:40.807] [INFO] Stopping after IR generation
+[19:24:40.807] [INFO] Output written to: ./my_mid/my_ir/functional/04_arr_defn3.ir
+=== Debug Session Ended at 19:24:40.808 ===
+
+
+=== Debug Session Started at 19:27:23.859 ===
+[19:27:23.859] [INFO] SysY Compiler started
+[19:27:23.859] [INFO] Input file: ./testdata/functional/04_arr_defn3.sy
+[19:27:23.859] [INFO] Stop after: ir
+[19:27:23.859] [INFO] IR optimization: enabled
+[19:27:23.859] [DEBUG] Input file opened successfully
+[19:27:23.859] [INFO] Starting lexical and syntax analysis...
+[19:27:23.860] [INFO] AST generation completed
+[19:27:23.860] [INFO] Starting IR generation...
+[19:27:23.860] [INFO] IR generation completed
+[19:27:23.860] [INFO] Stopping after IR generation
+[19:27:23.861] [INFO] Output written to: ./my_mid/my_ir/functional/04_arr_defn3.ir
+=== Debug Session Ended at 19:27:23.861 ===
+
+
+=== Debug Session Started at 19:42:40.433 ===
+[19:42:40.433] [INFO] SysY Compiler started
+[19:42:40.433] [INFO] Input file: ./testdata/functional/04_arr_defn3.sy
+[19:42:40.433] [INFO] Stop after: ir
+[19:42:40.433] [INFO] IR optimization: enabled
+[19:42:40.433] [DEBUG] Input file opened successfully
+[19:42:40.433] [INFO] Starting lexical and syntax analysis...
+[19:42:40.434] [INFO] AST generation completed
+[19:42:40.434] [INFO] Starting IR generation...
+[19:42:40.434] [INFO] IR generation completed
+[19:42:40.434] [INFO] Stopping after IR generation
+[19:42:40.434] [INFO] Output written to: ./my_mid/my_ir/functional/04_arr_defn3.ir
+=== Debug Session Ended at 19:42:40.434 ===
+
+
+=== Debug Session Started at 21:02:50.563 ===
+[21:02:50.563] [INFO] SysY Compiler started
+[21:02:50.563] [INFO] Input file: ./testdata/functional/04_arr_defn3.sy
+[21:02:50.563] [INFO] Stop after: ir
+[21:02:50.563] [INFO] IR optimization: enabled
+[21:02:50.563] [DEBUG] Input file opened successfully
+[21:02:50.563] [INFO] Starting lexical and syntax analysis...
+[21:02:50.564] [INFO] AST generation completed
+[21:02:50.564] [INFO] Starting IR generation...
+[21:02:50.564] [INFO] IR generation completed
+[21:02:50.564] [INFO] Stopping after IR generation
+[21:02:50.564] [INFO] Output written to: ./my_mid/my_ir/functional/04_arr_defn3.ir
+=== Debug Session Ended at 21:02:50.564 ===
+

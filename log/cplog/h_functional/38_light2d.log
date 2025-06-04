@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:36.639 ===
+[14:41:36.639] [INFO] SysY Compiler started
+[14:41:36.639] [INFO] Input file: ./testdata/h_functional/38_light2d.sy
+[14:41:36.639] [INFO] Stop after: ir
+[14:41:36.639] [INFO] IR optimization: enabled
+[14:41:36.639] [DEBUG] Input file opened successfully
+[14:41:36.639] [INFO] Starting lexical and syntax analysis...
+[14:41:36.641] [INFO] AST generation completed
+[14:41:36.641] [INFO] Starting IR generation...
+[14:41:36.642] [INFO] IR generation completed
+[14:41:36.642] [INFO] Stopping after IR generation
+[14:41:36.642] [INFO] Output written to: ./my_mid/my_ir/h_functional/38_light2d.ir
+=== Debug Session Ended at 14:41:36.642 ===
+
+
+=== Debug Session Started at 19:25:06.441 ===
+[19:25:06.441] [INFO] SysY Compiler started
+[19:25:06.441] [INFO] Input file: ./testdata/h_functional/38_light2d.sy
+[19:25:06.441] [INFO] Stop after: ir
+[19:25:06.441] [INFO] IR optimization: enabled
+[19:25:06.441] [DEBUG] Input file opened successfully
+[19:25:06.441] [INFO] Starting lexical and syntax analysis...
+[19:25:06.442] [INFO] AST generation completed
+[19:25:06.442] [INFO] Starting IR generation...
+[19:25:06.443] [INFO] IR generation completed
+[19:25:06.443] [INFO] Stopping after IR generation
+[19:25:06.443] [INFO] Output written to: ./my_mid/my_ir/h_functional/38_light2d.ir
+=== Debug Session Ended at 19:25:06.443 ===
+
+
+=== Debug Session Started at 19:27:49.615 ===
+[19:27:49.615] [INFO] SysY Compiler started
+[19:27:49.615] [INFO] Input file: ./testdata/h_functional/38_light2d.sy
+[19:27:49.615] [INFO] Stop after: ir
+[19:27:49.615] [INFO] IR optimization: enabled
+[19:27:49.615] [DEBUG] Input file opened successfully
+[19:27:49.615] [INFO] Starting lexical and syntax analysis...
+[19:27:49.617] [INFO] AST generation completed
+[19:27:49.617] [INFO] Starting IR generation...
+[19:27:49.618] [INFO] IR generation completed
+[19:27:49.618] [INFO] Stopping after IR generation
+[19:27:49.618] [INFO] Output written to: ./my_mid/my_ir/h_functional/38_light2d.ir
+=== Debug Session Ended at 19:27:49.618 ===
+
+
+=== Debug Session Started at 19:43:05.837 ===
+[19:43:05.837] [INFO] SysY Compiler started
+[19:43:05.837] [INFO] Input file: ./testdata/h_functional/38_light2d.sy
+[19:43:05.837] [INFO] Stop after: ir
+[19:43:05.837] [INFO] IR optimization: enabled
+[19:43:05.837] [DEBUG] Input file opened successfully
+[19:43:05.837] [INFO] Starting lexical and syntax analysis...
+[19:43:05.839] [INFO] AST generation completed
+[19:43:05.839] [INFO] Starting IR generation...
+[19:43:05.840] [INFO] IR generation completed
+[19:43:05.840] [INFO] Stopping after IR generation
+[19:43:05.840] [INFO] Output written to: ./my_mid/my_ir/h_functional/38_light2d.ir
+=== Debug Session Ended at 19:43:05.840 ===
+
+
+=== Debug Session Started at 21:03:16.549 ===
+[21:03:16.549] [INFO] SysY Compiler started
+[21:03:16.549] [INFO] Input file: ./testdata/h_functional/38_light2d.sy
+[21:03:16.549] [INFO] Stop after: ir
+[21:03:16.549] [INFO] IR optimization: enabled
+[21:03:16.549] [DEBUG] Input file opened successfully
+[21:03:16.549] [INFO] Starting lexical and syntax analysis...
+[21:03:16.550] [INFO] AST generation completed
+[21:03:16.550] [INFO] Starting IR generation...
+[21:03:16.551] [INFO] IR generation completed
+[21:03:16.551] [INFO] Stopping after IR generation
+[21:03:16.552] [INFO] Output written to: ./my_mid/my_ir/h_functional/38_light2d.ir
+=== Debug Session Ended at 21:03:16.552 ===
+

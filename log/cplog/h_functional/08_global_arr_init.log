@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:10.856 ===
+[14:41:10.856] [INFO] SysY Compiler started
+[14:41:10.856] [INFO] Input file: ./testdata/h_functional/08_global_arr_init.sy
+[14:41:10.856] [INFO] Stop after: ir
+[14:41:10.856] [INFO] IR optimization: enabled
+[14:41:10.856] [DEBUG] Input file opened successfully
+[14:41:10.856] [INFO] Starting lexical and syntax analysis...
+[14:41:10.857] [INFO] AST generation completed
+[14:41:10.857] [INFO] Starting IR generation...
+[14:41:10.858] [INFO] IR generation completed
+[14:41:10.858] [INFO] Stopping after IR generation
+[14:41:10.858] [INFO] Output written to: ./my_mid/my_ir/h_functional/08_global_arr_init.ir
+=== Debug Session Ended at 14:41:10.858 ===
+
+
+=== Debug Session Started at 19:24:41.276 ===
+[19:24:41.276] [INFO] SysY Compiler started
+[19:24:41.277] [INFO] Input file: ./testdata/h_functional/08_global_arr_init.sy
+[19:24:41.277] [INFO] Stop after: ir
+[19:24:41.277] [INFO] IR optimization: enabled
+[19:24:41.277] [DEBUG] Input file opened successfully
+[19:24:41.277] [INFO] Starting lexical and syntax analysis...
+[19:24:41.277] [INFO] AST generation completed
+[19:24:41.277] [INFO] Starting IR generation...
+[19:24:41.278] [INFO] IR generation completed
+[19:24:41.278] [INFO] Stopping after IR generation
+[19:24:41.278] [INFO] Output written to: ./my_mid/my_ir/h_functional/08_global_arr_init.ir
+=== Debug Session Ended at 19:24:41.278 ===
+
+
+=== Debug Session Started at 19:27:24.293 ===
+[19:27:24.293] [INFO] SysY Compiler started
+[19:27:24.293] [INFO] Input file: ./testdata/h_functional/08_global_arr_init.sy
+[19:27:24.293] [INFO] Stop after: ir
+[19:27:24.293] [INFO] IR optimization: enabled
+[19:27:24.293] [DEBUG] Input file opened successfully
+[19:27:24.293] [INFO] Starting lexical and syntax analysis...
+[19:27:24.294] [INFO] AST generation completed
+[19:27:24.294] [INFO] Starting IR generation...
+[19:27:24.294] [INFO] IR generation completed
+[19:27:24.294] [INFO] Stopping after IR generation
+[19:27:24.294] [INFO] Output written to: ./my_mid/my_ir/h_functional/08_global_arr_init.ir
+=== Debug Session Ended at 19:27:24.294 ===
+
+
+=== Debug Session Started at 19:42:40.891 ===
+[19:42:40.891] [INFO] SysY Compiler started
+[19:42:40.892] [INFO] Input file: ./testdata/h_functional/08_global_arr_init.sy
+[19:42:40.892] [INFO] Stop after: ir
+[19:42:40.892] [INFO] IR optimization: enabled
+[19:42:40.892] [DEBUG] Input file opened successfully
+[19:42:40.892] [INFO] Starting lexical and syntax analysis...
+[19:42:40.893] [INFO] AST generation completed
+[19:42:40.893] [INFO] Starting IR generation...
+[19:42:40.893] [INFO] IR generation completed
+[19:42:40.893] [INFO] Stopping after IR generation
+[19:42:40.893] [INFO] Output written to: ./my_mid/my_ir/h_functional/08_global_arr_init.ir
+=== Debug Session Ended at 19:42:40.893 ===
+
+
+=== Debug Session Started at 21:02:51.024 ===
+[21:02:51.024] [INFO] SysY Compiler started
+[21:02:51.024] [INFO] Input file: ./testdata/h_functional/08_global_arr_init.sy
+[21:02:51.024] [INFO] Stop after: ir
+[21:02:51.024] [INFO] IR optimization: enabled
+[21:02:51.024] [DEBUG] Input file opened successfully
+[21:02:51.024] [INFO] Starting lexical and syntax analysis...
+[21:02:51.025] [INFO] AST generation completed
+[21:02:51.025] [INFO] Starting IR generation...
+[21:02:51.026] [INFO] IR generation completed
+[21:02:51.026] [INFO] Stopping after IR generation
+[21:02:51.026] [INFO] Output written to: ./my_mid/my_ir/h_functional/08_global_arr_init.ir
+=== Debug Session Ended at 21:02:51.026 ===
+

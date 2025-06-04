@@ -1,0 +1,120 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+@__HELLO = global [100 x i32] [87, 101, 108, 99, 111, 109, 101, 32, 116, 111, 32, 116, 104, 101, 32, 74, 97, 112, 97, 114, 105, 32, 80, 97, 114, 107, 33, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+@N4__mE___ = global [6 x [50 x i32]] [[83, 97, 97, 98, 97, 114, 117, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [75, 97, 98, 97, 110, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [72, 97, 115, 104, 105, 98, 105, 114, 111, 107, 111, 117, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [65, 114, 97, 105, 103, 117, 109, 97, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [72, 117, 110, 98, 111, 114, 117, 116, 111, 32, 80, 101, 110, 103, 105, 110, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [84, 97, 105, 114, 105, 107, 117, 32, 79, 111, 107, 97, 109, 105, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]
+
+@saY_HeI10_To = global [40 x i32] [32, 115, 97, 121, 115, 32, 104, 101, 108, 108, 111, 32, 116, 111, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+@RET = global [5 x i32] [10, 0, 0, 0, 0]
+
+define i32 @putstr(i32*) {
+  entry(%str: i32*):
+    br label %next
+
+  next:
+    %iNd__1X = alloca i32
+    store i32 0, i32* %iNd__1X
+    br label %while.cond.0
+
+  while.cond.0:
+    %0 = load i32, i32* %iNd__1X
+    %1 = getelementptr inbounds i32, i32* %str, i32 0, i32 %0
+    %2 = load i32, i32* %1
+    condbr %1, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    %3 = load i32, i32* %iNd__1X
+    %4 = getelementptr inbounds i32, i32* %str, i32 0, i32 %3
+    %5 = load i32, i32* %4
+    @putch(%5) : void
+    %6 = load i32, i32* %iNd__1X
+    %7 = add i32 %6, 1
+    store i32 %7, i32* %iNd__1X
+    br label %while.cond.0
+
+  while.exit.0:
+    %8 = load i32, i32* %iNd__1X
+    ret i32 %8
+
+}
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %0 = getelementptr inbounds [100 x i32], [100 x i32]* @__HELLO, i32 0
+    %1 = call @putstr(%0) : i32
+    %i = alloca i32
+    store i32 0, i32* %i
+    br label %while.cond.1
+
+  while.cond.1:
+    condbr 1, label %while.body.1, label %while.exit.1
+
+  while.body.1:
+    %2 = load i32, i32* %i
+    %3 = div i32 %2, 6
+    %_ = alloca i32
+    store i32 %3, i32* %_
+    %4 = load i32, i32* %i
+    %5 = rem i32 %4, 6
+    %__ = alloca i32
+    store i32 %5, i32* %__
+    br label %if.cond.0
+
+  while.exit.1:
+    ret i32 0
+
+  if.cond.0:
+    %6 = load i32, i32* %_
+    %7 = load i32, i32* %__
+    %8 = icmpne i32 %6, %7
+    condbr %8, label %if.then.0, label %if.merge.0
+
+  if.then.0:
+    %9 = load i32, i32* %_
+    %10 = getelementptr inbounds [6 x [50 x i32]], [6 x [50 x i32]]* @N4__mE___, i32 0, i32 %9
+    %11 = call @putstr(%10) : i32
+    %12 = getelementptr inbounds [40 x i32], [40 x i32]* @saY_HeI10_To, i32 0
+    %13 = call @putstr(%12) : i32
+    %14 = load i32, i32* %__
+    %15 = getelementptr inbounds [6 x [50 x i32]], [6 x [50 x i32]]* @N4__mE___, i32 0, i32 %14
+    %16 = call @putstr(%15) : i32
+    %17 = getelementptr inbounds [5 x i32], [5 x i32]* @RET, i32 0
+    %18 = call @putstr(%17) : i32
+    br label %if.merge.0
+
+  if.merge.0:
+    %19 = load i32, i32* %i
+    %20 = mul i32 %19, 17
+    %21 = add i32 %20, 23
+    %22 = rem i32 %21, 32
+    store i32 %22, i32* %i
+    br label %if.cond.1
+
+  if.cond.1:
+    %23 = load i32, i32* %i
+    %24 = icmpeq i32 %23, 0
+    condbr %24, label %if.then.1, label %if.merge.1
+
+  if.then.1:
+    br label %while.exit.1
+
+  if.merge.1:
+
+  break.unreachable:
+
+}
+

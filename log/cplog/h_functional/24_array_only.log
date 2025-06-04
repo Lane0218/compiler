@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:34.522 ===
+[14:41:34.522] [INFO] SysY Compiler started
+[14:41:34.522] [INFO] Input file: ./testdata/h_functional/24_array_only.sy
+[14:41:34.522] [INFO] Stop after: ir
+[14:41:34.522] [INFO] IR optimization: enabled
+[14:41:34.522] [DEBUG] Input file opened successfully
+[14:41:34.522] [INFO] Starting lexical and syntax analysis...
+[14:41:34.526] [INFO] AST generation completed
+[14:41:34.526] [INFO] Starting IR generation...
+[14:41:34.526] [INFO] IR generation completed
+[14:41:34.526] [INFO] Stopping after IR generation
+[14:41:34.527] [INFO] Output written to: ./my_mid/my_ir/h_functional/24_array_only.ir
+=== Debug Session Ended at 14:41:34.527 ===
+
+
+=== Debug Session Started at 19:25:04.562 ===
+[19:25:04.562] [INFO] SysY Compiler started
+[19:25:04.564] [INFO] Input file: ./testdata/h_functional/24_array_only.sy
+[19:25:04.564] [INFO] Stop after: ir
+[19:25:04.564] [INFO] IR optimization: enabled
+[19:25:04.564] [DEBUG] Input file opened successfully
+[19:25:04.564] [INFO] Starting lexical and syntax analysis...
+[19:25:04.566] [INFO] AST generation completed
+[19:25:04.566] [INFO] Starting IR generation...
+[19:25:04.566] [INFO] IR generation completed
+[19:25:04.566] [INFO] Stopping after IR generation
+[19:25:04.566] [INFO] Output written to: ./my_mid/my_ir/h_functional/24_array_only.ir
+=== Debug Session Ended at 19:25:04.566 ===
+
+
+=== Debug Session Started at 19:27:47.731 ===
+[19:27:47.731] [INFO] SysY Compiler started
+[19:27:47.732] [INFO] Input file: ./testdata/h_functional/24_array_only.sy
+[19:27:47.732] [INFO] Stop after: ir
+[19:27:47.732] [INFO] IR optimization: enabled
+[19:27:47.732] [DEBUG] Input file opened successfully
+[19:27:47.732] [INFO] Starting lexical and syntax analysis...
+[19:27:47.733] [INFO] AST generation completed
+[19:27:47.733] [INFO] Starting IR generation...
+[19:27:47.733] [INFO] IR generation completed
+[19:27:47.733] [INFO] Stopping after IR generation
+[19:27:47.734] [INFO] Output written to: ./my_mid/my_ir/h_functional/24_array_only.ir
+=== Debug Session Ended at 19:27:47.734 ===
+
+
+=== Debug Session Started at 19:43:03.958 ===
+[19:43:03.958] [INFO] SysY Compiler started
+[19:43:03.959] [INFO] Input file: ./testdata/h_functional/24_array_only.sy
+[19:43:03.959] [INFO] Stop after: ir
+[19:43:03.959] [INFO] IR optimization: enabled
+[19:43:03.959] [DEBUG] Input file opened successfully
+[19:43:03.959] [INFO] Starting lexical and syntax analysis...
+[19:43:03.961] [INFO] AST generation completed
+[19:43:03.961] [INFO] Starting IR generation...
+[19:43:03.962] [INFO] IR generation completed
+[19:43:03.962] [INFO] Stopping after IR generation
+[19:43:03.962] [INFO] Output written to: ./my_mid/my_ir/h_functional/24_array_only.ir
+=== Debug Session Ended at 19:43:03.962 ===
+
+
+=== Debug Session Started at 21:03:14.537 ===
+[21:03:14.538] [INFO] SysY Compiler started
+[21:03:14.538] [INFO] Input file: ./testdata/h_functional/24_array_only.sy
+[21:03:14.538] [INFO] Stop after: ir
+[21:03:14.538] [INFO] IR optimization: enabled
+[21:03:14.538] [DEBUG] Input file opened successfully
+[21:03:14.538] [INFO] Starting lexical and syntax analysis...
+[21:03:14.541] [INFO] AST generation completed
+[21:03:14.541] [INFO] Starting IR generation...
+[21:03:14.542] [INFO] IR generation completed
+[21:03:14.542] [INFO] Stopping after IR generation
+[21:03:14.542] [INFO] Output written to: ./my_mid/my_ir/h_functional/24_array_only.ir
+=== Debug Session Ended at 21:03:14.542 ===
+
