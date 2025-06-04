@@ -497,7 +497,7 @@ public:
 public:
     static ConstantValue *get(int value);
     static ConstantValue *get(float value);
-    static ConstantValue *get(bool value); // 添加布尔静态方法
+    static ConstantValue *get(bool value);
 
 public:
     static bool classof(const Value *value)

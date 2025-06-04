@@ -226,6 +226,17 @@ ConstantValue *ConstantValue::get(float value) {
   return result.first->second.get();
 }
 
+ConstantValue *ConstantValue::get(bool value) {
+  static std::map<bool, std::unique_ptr<ConstantValue>> boolConstants;
+  auto iter = boolConstants.find(value);
+  if (iter != boolConstants.end())
+    return iter->second.get();
+  auto constant = new ConstantValue(value);
+  assert(constant);
+  auto result = boolConstants.emplace(value, constant);
+  return result.first->second.get();
+}
+
 void ConstantValue::print(ostream &os) const {
   if (isI32())
     os << getInt();

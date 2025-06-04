@@ -748,9 +748,9 @@ std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
         std::cerr << "Condition value type: " << (val->getType() ? val->getType()->kind : -1) << std::endl;
 
         // 如果是指针类型，需要先加载值
-        derefIfPointer(val);
+        val = derefIfPointer(val);
 
-        return val;
+       return val;
     }
     catch (const std::bad_any_cast &e)
     {

@@ -285,6 +285,36 @@ public:
     std::string toString() const;
     std::string getOpcodeName() const;
 
+    // 判断操作数是否为定义操作数
+    bool isDefOperand(size_t index) const {
+        // 根据指令类型和操作数位置判断
+        switch (opcode) {
+            case MachineOpcode::MOVE:
+            case MachineOpcode::COPY:
+                return index == 0;  // 第一个操作数是定义
+            case MachineOpcode::STORE:
+                return index == 1;  // 第二个操作数是定义
+            default:
+                return false;
+        }
+    }
+
+    // 判断操作数是否为使用操作数
+    bool isUseOperand(size_t index) const {
+        // 根据指令类型和操作数位置判断
+        switch (opcode) {
+            case MachineOpcode::MOVE:
+            case MachineOpcode::COPY:
+                return index == 1;  // 第二个操作数是使用
+            case MachineOpcode::STORE:
+                return index == 0;  // 第一个操作数是使用
+            case MachineOpcode::LOAD:
+                return index == 1;  // 第二个操作数是使用
+            default:
+                return true;  // 其他指令的操作数都是使用
+        }
+    }
+
     // 禁用拷贝构造和赋值
     MachineInstruction(const MachineInstruction &) = delete;
     MachineInstruction &operator=(const MachineInstruction &) = delete;

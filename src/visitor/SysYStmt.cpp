@@ -309,13 +309,15 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
 
     // 2. 生成唯一ID（与while相同的计数器方式）
     static int ifCounter = 0;
-    int        currentIfID = ifCounter++;
+    int currentIfID = ifCounter++;
 
-    // 3. 创建所有基本块（完全仿照while的结构）
-    auto       *condBlock = func->addBasicBlock("if.cond." + std::to_string(currentIfID));
-    auto       *thenBlock = func->addBasicBlock("if.then." + std::to_string(currentIfID));
-    auto       *mergeBlock = func->addBasicBlock("if.merge." + std::to_string(currentIfID));
-    BasicBlock *elseBlock = ctx->stmt().size() > 1 ? func->addBasicBlock("if.else." + std::to_string(currentIfID)) : nullptr;
+    // 3. 创建条件判断块和then块
+    auto *condBlock = func->addBasicBlock("if.cond." + std::to_string(currentIfID));
+    auto *thenBlock = func->addBasicBlock("if.then." + std::to_string(currentIfID));
+    BasicBlock *elseBlock = nullptr;
+    if (ctx->stmt().size() > 1) {
+        elseBlock = func->addBasicBlock("if.else." + std::to_string(currentIfID));
+    }
 
     // 4. 跳转到条件判断块（与while相同的跳转逻辑）
     builder.createUncondBrInst(condBlock, {});
@@ -323,55 +325,48 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
     // 5. 处理条件判断块（与while相同的结构）
     builder.setPosition(condBlock, condBlock->begin());
     Value *condValue = nullptr;
-    try
-    {
-
-        builder.pushTF(thenBlock, elseBlock ? elseBlock : mergeBlock);
+    try {
+        builder.pushTF(thenBlock, elseBlock ? elseBlock : nullptr);
         condValue = std::any_cast<Value *>(visitCond(ctx->cond()));
         builder.popTF();
-
-        if (condValue->getType()->isPointer())
-        {
-            condValue = builder.createLoadInst(condValue);
-        }
     }
     catch (...)
     {
         throw SemanticError("Invalid condition in if statement");
     }
 
-    // 6. 根据是否有else分支处理跳转（保持与while相似的控制流）
-    if (ctx->stmt().size() == 1)
-    {
+    // 6. 根据是否有else分支处理跳转
+    if (ctx->stmt().size() == 1) {
         // 只有then块的情况
-        builder.createCondBrInst(condValue, thenBlock, mergeBlock, {}, {});
-    }
-    else
-    {
+        builder.createCondBrInst(condValue, thenBlock, nullptr, {}, {});
+    } else {
         // if-else情况
         builder.createCondBrInst(condValue, thenBlock, elseBlock, {}, {});
     }
 
-    // 7. 处理then块（与while的body块处理方式一致）
+    // 7. 处理then块
     builder.setPosition(thenBlock, thenBlock->begin());
     ctx->stmt(0)->accept(this);
-    if (!thenBlock->getInstructions().empty() && !thenBlock->getInstructions().back()->isTerminator())
-    {
-        builder.createUncondBrInst(mergeBlock, {});
-    }
-
+    
     // 8. 处理else块（如果有）
     if (elseBlock)
     {
         builder.setPosition(elseBlock, elseBlock->begin());
         ctx->stmt(1)->accept(this);
-        if (!elseBlock->getInstructions().empty() && !elseBlock->getInstructions().back()->isTerminator())
-        {
-            builder.createUncondBrInst(mergeBlock, {});
-        }
     }
 
-    // 9. 设置合并块位置（与while的exit块对应）
+    // 9. 创建并设置合并块
+    auto *mergeBlock = func->addBasicBlock("if.merge." + std::to_string(currentIfID));
+    
+    // 10. 确保then块和else块都跳转到合并块
+    if (!thenBlock->getInstructions().empty() && !thenBlock->getInstructions().back()->isTerminator()) {
+        builder.createUncondBrInst(mergeBlock, {});
+    }
+    if (elseBlock && !elseBlock->getInstructions().empty() && !elseBlock->getInstructions().back()->isTerminator()) {
+        builder.createUncondBrInst(mergeBlock, {});
+    }
+
+    // 11. 设置合并块位置
     builder.setPosition(mergeBlock, mergeBlock->begin());
     return nullptr;
 }
