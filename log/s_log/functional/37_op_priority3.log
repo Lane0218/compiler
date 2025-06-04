@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/37_op_priority3.ir:547:10: error: expected instruction opcode
-    %1 = negi32 5
-         ^

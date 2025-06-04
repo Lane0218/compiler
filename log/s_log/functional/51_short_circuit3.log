@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/51_short_circuit3.ir:544:3: error: expected instruction opcode
-  entry(%val: i32):
-  ^

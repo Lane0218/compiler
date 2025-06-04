@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/63_big_int_mul.ir:551:39: error: '%mult1_0' defined with type 'i32*' but expected '[20 x i32]*'
-    %0 = load [20 x i32], [20 x i32]* %mult1_0
-                                      ^

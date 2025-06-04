@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/08_const_array_defn.ir:537:26: error: expected type
-@a = constant [5 x i32] [0, 1, 2, 3, 4]
-                         ^

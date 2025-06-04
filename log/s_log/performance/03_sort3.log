@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/performance/03_sort3.ir:544:3: error: expected instruction opcode
-  entry(%n: i32, %arr: i32*):
-  ^

@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/09_func_defn.ir:540:3: error: expected instruction opcode
-  entry(%p: i32):
-  ^

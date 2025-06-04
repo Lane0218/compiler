@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/h_performance/h-1-01.ir:542:3: error: expected instruction opcode
-  entry(%n: i32, %dep: i32):
-  ^

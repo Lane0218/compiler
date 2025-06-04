@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/performance/large_loop_array_3.ir:540:3: error: expected instruction opcode
-  entry(%x: float*, %y: float*, %length: i32):
-  ^
