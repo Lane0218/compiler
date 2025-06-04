@@ -448,10 +448,10 @@ std::any SysYIRGenerator::processConstDef(
                     initValue = std::any_cast<Value *>(expResult);
 
                     // 安全解引用
-                    /*if (initValue->getType()->isPointer() && !initValue->getType()->isFunction())
+                    if (initValue->getType()->isPointer() && !initValue->getType()->isFunction())
                     {
                         initValue = builder.createLoadInst(initValue);
-                    }*/
+                    }
 
                     // 类型转换
                     if (initValue->getType() != baseType)
@@ -609,7 +609,6 @@ std::any SysYIRGenerator::processConstDef(
                             gepIndices.push_back(idx);
                         }*/
                         GetElementPtrInst * addr = builder.createGetElementPtrInst(pointerType, alloca, indices, dimensions, {0}, regName);
-                        LoadInst* load = builder.createLoadInst(static_cast<Value*>(addr));
                         
                         // 3. 存储到指定地址
                         builder.createStoreInst(e, static_cast<Value*>(addr));                 
@@ -822,14 +821,14 @@ std::any SysYIRGenerator:: processConstArrayInit(SysYParser::ConstInitValContext
     std::cout << "Filled elements: " << filled << "/" << total << std::endl;
 
     // 全局变量填充剩余零值（保险）
-    if (mTables.isGlobalScope()) {
+    //if (mTables.isGlobalScope()) {
 
         for (auto& val : init) {
             if (!val) {
                 val = createZeroValue(elemType);
             }
         }
-    }
+    //}
     return init;
 }
 /**
