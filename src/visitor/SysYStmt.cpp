@@ -337,8 +337,9 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
 
     // 6. 根据是否有else分支处理跳转
     if (ctx->stmt().size() == 1) {
-        // 只有then块的情况
-        builder.createCondBrInst(condValue, thenBlock, nullptr, {}, {});
+        // 只有then块的情况，创建一个空的else块
+        elseBlock = func->addBasicBlock("if.else." + std::to_string(currentIfID));
+        builder.createCondBrInst(condValue, thenBlock, elseBlock, {}, {});
     } else {
         // if-else情况
         builder.createCondBrInst(condValue, thenBlock, elseBlock, {}, {});
@@ -348,10 +349,9 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
     builder.setPosition(thenBlock, thenBlock->begin());
     ctx->stmt(0)->accept(this);
     
-    // 8. 处理else块（如果有）
-    if (elseBlock)
-    {
-        builder.setPosition(elseBlock, elseBlock->begin());
+    // 8. 处理else块
+    builder.setPosition(elseBlock, elseBlock->begin());
+    if (ctx->stmt().size() > 1) {
         ctx->stmt(1)->accept(this);
     }
 

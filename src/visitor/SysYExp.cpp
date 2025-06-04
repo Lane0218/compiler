@@ -92,6 +92,12 @@ Value *SysYIRGenerator::derefIfPointer(Value *val)
 Type *SysYIRGenerator::getCommonType(Type *a, Type *b) {
     if (a == b)
         return a;
+    // 如果有一个是 i1 类型，另一个是数值类型，应该提升为数值类型
+    if (a->isI1() && (b->isI32() || b->isFloat()))
+        return b;
+    if (b->isI1() && (a->isI32() || a->isFloat()))
+        return a;
+    // 其他情况按照原来的逻辑处理
     if (a->isFloat() || b->isFloat())
         return Type::getFloatType();  // 优先提升为 float
     return Type::getI32Type();     // 否则为 i32
@@ -744,40 +750,31 @@ std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
 
     try
     {
-        Value *val = std::any_cast<Value *>(result);
+        Value *val = nullptr;
+        if (result.type() == typeid(Value*)) {
+            val = std::any_cast<Value*>(result);
+        } else {
+            std::cerr << "visitLOrExp returned type: " << result.type().name() << std::endl;
+            throw std::runtime_error("visitLOrExp returned non-Value* type");
+        }
+
+        if (!val) {
+            throw std::runtime_error("visitLOrExp returned null Value*");
+        }
+
         std::cerr << "Condition value type: " << (val->getType() ? val->getType()->kind : -1) << std::endl;
 
         // 如果是指针类型，需要先加载值
         val = derefIfPointer(val);
 
-        // 如果已经是 i1 类型，直接返回
-        if (val->getType()->isI1()) {
-            return val;
-        }
-
-        // 对于常量值，直接创建 i1 类型的常量
-        if (auto constVal = dynamic_cast<ConstantValue*>(val)) {
-            bool boolVal = false;
-            if (constVal->getType()->isI32()) {
-                boolVal = constVal->getInt() != 0;
-            } else if (constVal->getType()->isFloat()) {
-                boolVal = constVal->getFloat() != 0.0f;
-            }
-            return ConstantValue::get(boolVal);
-        }
-
-        // 对于非常量值，创建比较指令
-        if (val->getType()->isI32()) {
-            return builder.createICmpNEInst(val, ConstantValue::get(0));
-        } else if (val->getType()->isFloat()) {
-            return builder.createFCmpNEInst(val, ConstantValue::get(0.0f));
-        }
-
-        throw SemanticError("Condition must be convertible to boolean");
+        // 使用 tryAutoCast 转换为 i1 类型
+        return tryAutoCast(val, Type::getI1Type());
     }
     catch (const std::bad_any_cast &e)
     {
-        throw std::runtime_error("Failed to cast result to Value*: " + std::string(e.what()));
+        std::cerr << "Failed to cast result to Value*: " << e.what() << std::endl;
+        std::cerr << "Result type: " << result.type().name() << std::endl;
+        throw;
     }
 }
 
@@ -822,6 +819,9 @@ std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
     // 处理左侧表达式
     builder.pushTF(builder.getTrueTarget(), rhsBB);
     Value *lhs = std::any_cast<Value *>(ctx->lOrExp()->accept(this));
+    lhs=derefIfPointer(lhs);
+    // 确保 lhs 是 i1 类型
+    lhs=tryAutoCast(lhs,Type::getI1Type());
 
     // 条件跳转
     builder.createCondBrInst(lhs, builder.getTrueTarget(), rhsBB, {}, {});
@@ -862,6 +862,9 @@ std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
     // 处理左侧表达式
     builder.pushTF(rhsBB, builder.getFalseTarget());
     Value *lhs = std::any_cast<Value *>(ctx->lAndExp()->accept(this));
+    lhs=derefIfPointer(lhs);
+    // 确保 lhs 是 i1 类型
+    lhs=tryAutoCast(lhs,Type::getI1Type());
 
     // 条件跳转
     builder.createCondBrInst(lhs, rhsBB, builder.getFalseTarget(), {}, {});
@@ -908,7 +911,7 @@ std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
 
 
     // 类型对齐（统一为int或float）
-    Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat()) ? Type::getFloatType() : Type::getI32Type();
+    Type *targetType = getCommonType(lhs->getType(),rhs->getType());
 
     lhs = tryAutoCast(lhs, targetType);
     rhs = tryAutoCast(rhs, targetType);
@@ -962,7 +965,7 @@ std::any SysYIRGenerator::visitRelExp(SysYParser::RelExpContext *ctx)
         throw SemanticError("RelExp operand is null");
 
     // 类型对齐
-    Type *targetType = (lhs->getType()->isFloat() || rhs->getType()->isFloat()) ? Type::getFloatType() : Type::getI32Type();
+    Type *targetType = getCommonType(lhs->getType(),rhs->getType());
 
     lhs = tryAutoCast(lhs, targetType);
     rhs = tryAutoCast(rhs, targetType);
