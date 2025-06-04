@@ -727,14 +727,14 @@ std::any SysYIRGenerator::processArrayInit(
     std::cout << "Filled elements: " << filled << "/" << total << std::endl;
 
     // 全局变量填充剩余零值（保险）
-    if (mTables.isGlobalScope()) {
+    //if (mTables.isGlobalScope()) {
 
         for (auto& val : init) {
             if (!val) {
                 val = createZeroValue(elemType);
             }
         }
-    }
+    //}
     return init;
 }
 
