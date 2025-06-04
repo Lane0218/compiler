@@ -283,7 +283,7 @@ Instruction::Instruction(Kind kind, Type *type, BasicBlock *parent,
 
 void CallInst::print(std::ostream &os) const {
   if (not getType()->isVoid())
-    printVarName(os, this) << " = call "<< *getType();
+    printVarName(os, this) << " = call "<< *getType()<<" ";
   printFunctionName(os, getCallee()) << '(';
   auto args = getArguments();
   auto b = args.begin(), e = args.end();
@@ -319,7 +319,7 @@ void UnaryInst::print(std::ostream &os) const {
   default:
     assert(false);
   }
-  os<< *getType()<<" ";
+  os<<" "<<*getType()<<" ";
   printOperand(os, getOperand());
 }
 
@@ -336,28 +336,28 @@ void BinaryInst::print(std::ostream &os) const {
     os << "mul";
     break;
   case kDiv:
-    os << "div";
+    os << "sdiv";
     break;
   case kRem:
-    os << "rem";
+    os << "srem";
     break;
   case kICmpEQ:
-    os << "icmpeq";
+    os << "icmp eq";
     break;
   case kICmpNE:
-    os << "icmpne";
+    os << "icmp ne";
     break;
   case kICmpLT:
-    os << "icmplt";
+    os << "icmp slt";
     break;
   case kICmpGT:
-    os << "icmpgt";
+    os << "icmp sgt";
     break;
   case kICmpLE:
-    os << "icmple";
+    os << "icmp sle";
     break;
   case kICmpGE:
-    os << "icmpge";
+    os << "icmp sge";
     break;
   case kFAdd:
     os << "fadd";
@@ -375,22 +375,22 @@ void BinaryInst::print(std::ostream &os) const {
     os << "frem";
     break;
   case kFCmpEQ:
-    os << "fcmpeq";
+    os << "fcmp eq";
     break;
   case kFCmpNE:
-    os << "fcmpne";
+    os << "fcmp ne";
     break;
   case kFCmpLT:
-    os << "fcmplt";
+    os << "fcmp slt";
     break;
   case kFCmpGT:
-    os << "fcmpgt";
+    os << "fcmp sgt";
     break;
   case kFCmpLE:
-    os << "fcmple";
+    os << "fcmp sle";
     break;
   case kFCmpGE:
-    os << "fcmpge";
+    os << "fcmp sge";
     break;
   default:
     assert(false);
@@ -425,7 +425,7 @@ void UncondBrInst::print(std::ostream &os) const {
 }
 
 void CondBrInst::print(std::ostream &os) const {
-  os << "condbr ";
+  os << "br i1 ";
   printOperand(os, getCondition()) << ", label %";
   printBlockName(os, getThenBlock());
   {

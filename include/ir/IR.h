@@ -939,7 +939,7 @@ public:
         case kMul:
             return "mul";
         case kDiv:
-            return "div";
+            return "sdiv";
         case kRem:
             return "rem";
         case kLoad:
@@ -953,7 +953,7 @@ public:
         case kCondBr:
             return "condbr";
         case kReturn:
-            return "return";
+            return "ret";
         case kAlloca:
             return "alloca";
         case kGetElementPtr:
