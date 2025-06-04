@@ -256,6 +256,7 @@ void BasicBlock::print(std::ostream &os) const {
   assert(hasName());
   os << "  ";
   printBlockName(os, this);
+  /*
   auto args = getArguments();
   auto b = args.begin(), e = args.end();
   if (b != e) {
@@ -266,7 +267,7 @@ void BasicBlock::print(std::ostream &os) const {
       printVarName(os, arg.get()) << ": " << *arg->getType();
     }
     os << ')';
-  }
+  }*/
   os << ":\n";
   for (auto &inst : instructions) {
     os << "    " << *inst << '\n';
@@ -282,18 +283,19 @@ Instruction::Instruction(Kind kind, Type *type, BasicBlock *parent,
 
 void CallInst::print(std::ostream &os) const {
   if (not getType()->isVoid())
-    printVarName(os, this) << " = call ";
+    printVarName(os, this) << " = call "<< *getType();
   printFunctionName(os, getCallee()) << '(';
   auto args = getArguments();
   auto b = args.begin(), e = args.end();
   if (b != e) {
+    os<<*b->getType()<<" ";
     printOperand(os, *b);
     for (auto arg : make_range(std::next(b), e)) {
-      os << ", ";
+      os << ", "<<*arg->getType()<<" ";
       printOperand(os, arg);
     }
   }
-  os << ") : " << *getType();
+  os << ")";
 }
 
 void UnaryInst::print(std::ostream &os) const {
@@ -577,11 +579,22 @@ void Function::print(std::ostream &os) const {
   auto paramTypes = getParamTypes();
   os << "define " << *returnType << ' ';
   printFunctionName(os, this) << '(';
+  /*
   auto b = paramTypes.begin(), e = paramTypes.end();
   if (b != e) {
     os << *(*b);
     for (auto type : make_range(std::next(b), e))
       os << ", " << *type;
+  }*/
+  auto args = getEntryBlock()->getArguments();
+  auto b = args.begin(), e = args.end();
+  if (b != e) {
+    os<<*b->get()->getType()<<" ";
+    printVarName(os, b->get());
+    for (auto &arg : make_range(std::next(b), e)) {
+      os << ", "<< *arg->getType()<<" ";
+      printVarName(os, arg.get());
+    }
   }
   os << ") {\n";
   for (auto &bb : getBasicBlocks()) {
