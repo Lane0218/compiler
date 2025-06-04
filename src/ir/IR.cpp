@@ -15,6 +15,11 @@
 #include <vector>
 using namespace std;
 
+
+string funcnames[13]={"getint","getch","getfloat","getarray","getfarray","putint","putch","putfloat","putarray","putfarray","putf","starttime","stoptime"};
+
+
+
 namespace sysy {
 
 template <typename T>
@@ -27,6 +32,7 @@ ostream &interleave(ostream &os, const T &container, const string sep = ", ") {
     os << sep << *b;
   return os;
 }
+
 static inline ostream &printVarName(ostream &os, const Value *var) {
   return os << (dyncast<GlobalValue>(var) ? '@' : '%')
             << var->getName();
@@ -311,7 +317,8 @@ void UnaryInst::print(std::ostream &os) const {
   default:
     assert(false);
   }
-  printOperand(os, getOperand()) << " : " << *getType();
+  os<< *getType()<<" ";
+  printOperand(os, getOperand());
 }
 
 void BinaryInst::print(std::ostream &os) const {
@@ -386,16 +393,16 @@ void BinaryInst::print(std::ostream &os) const {
   default:
     assert(false);
   }
-  os << ' ';
+  os << ' '<< *getType()<<" ";
   printOperand(os, getLhs()) << ", ";
-  printOperand(os, getRhs()) << " : " << *getType();
+  printOperand(os, getRhs());
 }
 
 void ReturnInst::print(std::ostream &os) const {
-  os << "return";
+  os << "ret";
   if (auto value = getReturnValue()) {
-    os << ' ';
-    printOperand(os, value) << " : " << *value->getType();
+    os << ' '<<*value->getType()<<' ';
+    printOperand(os, value) ;
   }
 }
 
@@ -520,16 +527,17 @@ void LoadInst::print(std::ostream &os) const {
   if (getNumIndices())
     cerr << "not implemented yet\n";
   printVarName(os, this) << " = ";
-  os << "load ";
-  printOperand(os, getPointer()) << " : " << *getType();
+  os << "load "<< *getType()<<", "<<*getType()<<"* ";
+  printOperand(os, getPointer());
 }
 
 void StoreInst::print(std::ostream &os) const {
   /*if (getNumIndices())
     cerr << "not implemented yet\n";*/
-  os << "store ";
+  os << "store "<<*getValue()->getType()<<" ";
   printOperand(os, getValue()) << ", ";
-  printOperand(os, getPointer()) << " : " << *getValue()->getType();
+  os<<*getValue()->getType()<<"* ";
+  printOperand(os, getPointer());
 }
 
 
@@ -556,13 +564,15 @@ void GetElementPtrInst::print(std::ostream& os) const {
     os << ", i32 ";
     printOperand(os, getIndex(i));
   }
-
- 
-
-
 }
 
 void Function::print(std::ostream &os) const {
+  string name=this->getName();
+  for(int i=0;i<13;++i)
+  {
+      if(funcnames[i]==name)
+        return;
+  }
   auto returnType = getReturnType();
   auto paramTypes = getParamTypes();
   os << "define " << *returnType << ' ';

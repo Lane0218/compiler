@@ -1,0 +1,185 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+@ascii_0 = constant i32 48
+
+define i32 @my_getint() {
+  entry:
+    br label %next
+
+  next:
+    %sum = alloca i32
+    store i32 0, i32* %sum
+    %c = alloca i32
+    br label %while.cond.0
+
+  while.cond.0:
+    condbr 1, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    %0 = call @getch() : i32
+    %1 = sub i32 %0, 48
+    store i32 %1, i32* %c
+    br label %if.cond.0
+
+  while.exit.0:
+    %6 = load i32, i32* %c
+    store i32 %6, i32* %sum
+    br label %while.cond.1
+
+  if.cond.0:
+    %2 = load i32, i32* %c
+    %3 = icmplt i32 %2, 0
+    condbr %3, label %if.then.0, label %lor.rhs.0
+
+  if.then.0:
+    br label %while.cond.0
+
+  if.merge.0:
+
+  if.else.0:
+    br label %while.exit.0
+
+  lor.rhs.0:
+    %4 = load i32, i32* %c
+    %5 = icmpgt i32 %4, 9
+    condbr %5, label %if.then.0, label %if.else.0
+
+  continue.unreachable:
+
+  break.unreachable:
+
+  while.cond.1:
+    condbr 1, label %while.body.1, label %while.exit.1
+
+  while.body.1:
+    %7 = call @getch() : i32
+    %8 = sub i32 %7, 48
+    store i32 %8, i32* %c
+    br label %if.cond.1
+
+  while.exit.1:
+    %17 = load i32, i32* %sum
+    ret i32 %17
+
+  if.cond.1:
+    %9 = load i32, i32* %c
+    %10 = icmpge i32 %9, 0
+    condbr %10, label %land.rhs.0, label %if.else.1
+
+  if.then.1:
+    %13 = load i32, i32* %sum
+    %14 = mul i32 %13, 10
+    %15 = load i32, i32* %c
+    %16 = add i32 %14, %15
+    store i32 %16, i32* %sum
+    br label %if.merge.1
+
+  if.merge.1:
+
+  if.else.1:
+    br label %while.exit.1
+
+  land.rhs.0:
+    %11 = load i32, i32* %c
+    %12 = icmple i32 %11, 9
+    condbr %12, label %if.then.1, label %if.else.1
+
+  break.unreachable:
+
+}
+define void @my_putint(i32) {
+  entry(%a: i32):
+    %a.addr = alloca i32
+    store i32 %a, i32* %a.addr
+    br label %next
+
+  next:
+    %b = alloca [16 x i32]
+    %i = alloca i32
+    store i32 0, i32* %i
+    br label %while.cond.2
+
+  while.cond.2:
+    %0 = load i32, i32* %a.addr
+    %1 = icmpgt i32 %0, 0
+    condbr %1, label %while.body.2, label %while.exit.2
+
+  while.body.2:
+    %2 = load i32, i32* %i
+    %3 = getelementptr inbounds [16 x i32], [16 x i32]* %b, i32 0, i32 %2
+    %4 = load i32, i32* %a.addr
+    %5 = rem i32 %4, 10
+    %6 = add i32 %5, 48
+    store i32 %6, i32* %3
+    %7 = load i32, i32* %a.addr
+    %8 = div i32 %7, 10
+    store i32 %8, i32* %a.addr
+    %9 = load i32, i32* %i
+    %10 = add i32 %9, 1
+    store i32 %10, i32* %i
+    br label %while.cond.2
+
+  while.exit.2:
+    br label %while.cond.3
+
+  while.cond.3:
+    %11 = load i32, i32* %i
+    %12 = icmpgt i32 %11, 0
+    condbr %12, label %while.body.3, label %while.exit.3
+
+  while.body.3:
+    %13 = load i32, i32* %i
+    %14 = sub i32 %13, 1
+    store i32 %14, i32* %i
+    %15 = load i32, i32* %i
+    %16 = getelementptr inbounds [16 x i32], [16 x i32]* %b, i32 0, i32 %15
+    %17 = load i32, i32* %16
+    @putch(%17) : void
+    br label %while.cond.3
+
+  while.exit.3:
+
+}
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %0 = call @my_getint() : i32
+    %n = alloca i32
+    store i32 %0, i32* %n
+    br label %while.cond.4
+
+  while.cond.4:
+    %1 = load i32, i32* %n
+    %2 = icmpgt i32 %1, 0
+    condbr %2, label %while.body.4, label %while.exit.4
+
+  while.body.4:
+    %3 = call @my_getint() : i32
+    %m = alloca i32
+    store i32 %3, i32* %m
+    %4 = load i32, i32* %m
+    @my_putint(%4) : void
+    @putch(10) : void
+    %5 = load i32, i32* %n
+    %6 = sub i32 %5, 1
+    store i32 %6, i32* %n
+    br label %while.cond.4
+
+  while.exit.4:
+    ret i32 0
+
+}
+

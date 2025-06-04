@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:10.534 ===
+[14:41:10.534] [INFO] SysY Compiler started
+[14:41:10.534] [INFO] Input file: ./testdata/functional/62_percolation.sy
+[14:41:10.534] [INFO] Stop after: ir
+[14:41:10.534] [INFO] IR optimization: enabled
+[14:41:10.534] [DEBUG] Input file opened successfully
+[14:41:10.534] [INFO] Starting lexical and syntax analysis...
+[14:41:10.535] [INFO] AST generation completed
+[14:41:10.535] [INFO] Starting IR generation...
+[14:41:10.536] [INFO] IR generation completed
+[14:41:10.536] [INFO] Stopping after IR generation
+[14:41:10.536] [INFO] Output written to: ./my_mid/my_ir/functional/62_percolation.ir
+=== Debug Session Ended at 14:41:10.536 ===
+
+
+=== Debug Session Started at 19:24:40.960 ===
+[19:24:40.960] [INFO] SysY Compiler started
+[19:24:40.960] [INFO] Input file: ./testdata/functional/62_percolation.sy
+[19:24:40.960] [INFO] Stop after: ir
+[19:24:40.960] [INFO] IR optimization: enabled
+[19:24:40.960] [DEBUG] Input file opened successfully
+[19:24:40.960] [INFO] Starting lexical and syntax analysis...
+[19:24:40.961] [INFO] AST generation completed
+[19:24:40.962] [INFO] Starting IR generation...
+[19:24:40.962] [INFO] IR generation completed
+[19:24:40.962] [INFO] Stopping after IR generation
+[19:24:40.962] [INFO] Output written to: ./my_mid/my_ir/functional/62_percolation.ir
+=== Debug Session Ended at 19:24:40.962 ===
+
+
+=== Debug Session Started at 19:27:23.991 ===
+[19:27:23.991] [INFO] SysY Compiler started
+[19:27:23.991] [INFO] Input file: ./testdata/functional/62_percolation.sy
+[19:27:23.991] [INFO] Stop after: ir
+[19:27:23.991] [INFO] IR optimization: enabled
+[19:27:23.991] [DEBUG] Input file opened successfully
+[19:27:23.991] [INFO] Starting lexical and syntax analysis...
+[19:27:23.992] [INFO] AST generation completed
+[19:27:23.992] [INFO] Starting IR generation...
+[19:27:23.993] [INFO] IR generation completed
+[19:27:23.993] [INFO] Stopping after IR generation
+[19:27:23.993] [INFO] Output written to: ./my_mid/my_ir/functional/62_percolation.ir
+=== Debug Session Ended at 19:27:23.993 ===
+
+
+=== Debug Session Started at 19:42:40.581 ===
+[19:42:40.581] [INFO] SysY Compiler started
+[19:42:40.581] [INFO] Input file: ./testdata/functional/62_percolation.sy
+[19:42:40.581] [INFO] Stop after: ir
+[19:42:40.581] [INFO] IR optimization: enabled
+[19:42:40.581] [DEBUG] Input file opened successfully
+[19:42:40.581] [INFO] Starting lexical and syntax analysis...
+[19:42:40.583] [INFO] AST generation completed
+[19:42:40.583] [INFO] Starting IR generation...
+[19:42:40.584] [INFO] IR generation completed
+[19:42:40.584] [INFO] Stopping after IR generation
+[19:42:40.584] [INFO] Output written to: ./my_mid/my_ir/functional/62_percolation.ir
+=== Debug Session Ended at 19:42:40.584 ===
+
+
+=== Debug Session Started at 21:02:50.716 ===
+[21:02:50.716] [INFO] SysY Compiler started
+[21:02:50.716] [INFO] Input file: ./testdata/functional/62_percolation.sy
+[21:02:50.716] [INFO] Stop after: ir
+[21:02:50.716] [INFO] IR optimization: enabled
+[21:02:50.716] [DEBUG] Input file opened successfully
+[21:02:50.716] [INFO] Starting lexical and syntax analysis...
+[21:02:50.717] [INFO] AST generation completed
+[21:02:50.717] [INFO] Starting IR generation...
+[21:02:50.718] [INFO] IR generation completed
+[21:02:50.718] [INFO] Stopping after IR generation
+[21:02:50.718] [INFO] Output written to: ./my_mid/my_ir/functional/62_percolation.ir
+=== Debug Session Ended at 21:02:50.718 ===
+

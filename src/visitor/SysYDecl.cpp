@@ -448,10 +448,10 @@ std::any SysYIRGenerator::processConstDef(
                     initValue = std::any_cast<Value *>(expResult);
 
                     // 安全解引用
-                    /*if (initValue->getType()->isPointer() && !initValue->getType()->isFunction())
+                    if (initValue->getType()->isPointer() && !initValue->getType()->isFunction())
                     {
                         initValue = builder.createLoadInst(initValue);
-                    }*/
+                    }
 
                     // 类型转换
                     if (initValue->getType() != baseType)
@@ -609,7 +609,6 @@ std::any SysYIRGenerator::processConstDef(
                             gepIndices.push_back(idx);
                         }*/
                         GetElementPtrInst * addr = builder.createGetElementPtrInst(pointerType, alloca, indices, dimensions, {0}, regName);
-                        LoadInst* load = builder.createLoadInst(static_cast<Value*>(addr));
                         
                         // 3. 存储到指定地址
                         builder.createStoreInst(e, static_cast<Value*>(addr));                 
@@ -700,7 +699,7 @@ std::any SysYIRGenerator::processArrayInit(
                     size_t new_pos = ((global_pos / step) + 1) * step;
                     global_pos = std::min(new_pos, init.size());  // 防止越界
                 }
-                
+                size_t start_of_current_array = global_pos; // 记录当前子数组起始位置
                 for (auto child : node->initVal()) {
                     dfs(child, dim + 1);
                     childCount++;
@@ -708,11 +707,20 @@ std::any SysYIRGenerator::processArrayInit(
                 }
                 
                 // 对齐到当前维度的结束位置
-                if(dim > 0)
+                /*if(dim > 0)
                 if (global_pos % strides[dim-1] != 0) {
                     size_t step = strides[dim-1];
+                    if(global_pos % step != 0)
                     size_t new_pos = ((global_pos / step) + 1) * step;
                     global_pos = std::min(new_pos, init.size());  // 防止越界
+                }*/
+                if (dim > 0) {
+                    size_t step = strides[dim-1];
+                    size_t end_of_current_array = start_of_current_array + step;
+                    // 如果未填充满当前子数组，强制跳到结束位置
+                    if (global_pos < end_of_current_array) {
+                        global_pos = std::min(end_of_current_array, init.size());
+                    }
                 }
             }
 
@@ -727,14 +735,14 @@ std::any SysYIRGenerator::processArrayInit(
     std::cout << "Filled elements: " << filled << "/" << total << std::endl;
 
     // 全局变量填充剩余零值（保险）
-    if (mTables.isGlobalScope()) {
+    //if (mTables.isGlobalScope()) {
 
         for (auto& val : init) {
             if (!val) {
                 val = createZeroValue(elemType);
             }
         }
-    }
+    //}
     return init;
 }
 
@@ -795,7 +803,7 @@ std::any SysYIRGenerator:: processConstArrayInit(SysYParser::ConstInitValContext
                     size_t new_pos = ((global_pos / step) + 1) * step;
                     global_pos = std::min(new_pos, init.size());  // 防止越界
                 }
-                
+                size_t start_of_current_array = global_pos; // 记录当前子数组起始位置
                 for (auto child : node->constInitVal()) {
                     dfs(child, dim + 1);
                     childCount++;
@@ -803,11 +811,13 @@ std::any SysYIRGenerator:: processConstArrayInit(SysYParser::ConstInitValContext
                 }
                 
                 // 对齐到当前维度的结束位置
-                if(dim > 0)
-                if (global_pos % strides[dim-1] != 0) {
+                 if (dim > 0) {
                     size_t step = strides[dim-1];
-                    size_t new_pos = ((global_pos / step) + 1) * step;
-                    global_pos = std::min(new_pos, init.size());  // 防止越界
+                    size_t end_of_current_array = start_of_current_array + step;
+                    // 如果未填充满当前子数组，强制跳到结束位置
+                    if (global_pos < end_of_current_array) {
+                        global_pos = std::min(end_of_current_array, init.size());
+                    }
                 }
             }
 
@@ -822,14 +832,14 @@ std::any SysYIRGenerator:: processConstArrayInit(SysYParser::ConstInitValContext
     std::cout << "Filled elements: " << filled << "/" << total << std::endl;
 
     // 全局变量填充剩余零值（保险）
-    if (mTables.isGlobalScope()) {
+    //if (mTables.isGlobalScope()) {
 
         for (auto& val : init) {
             if (!val) {
                 val = createZeroValue(elemType);
             }
         }
-    }
+    //}
     return init;
 }
 /**

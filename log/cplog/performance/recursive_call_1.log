@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:39.445 ===
+[14:41:39.445] [INFO] SysY Compiler started
+[14:41:39.445] [INFO] Input file: ./testdata/performance/recursive_call_1.sy
+[14:41:39.445] [INFO] Stop after: ir
+[14:41:39.445] [INFO] IR optimization: enabled
+[14:41:39.445] [DEBUG] Input file opened successfully
+[14:41:39.445] [INFO] Starting lexical and syntax analysis...
+[14:41:39.446] [INFO] AST generation completed
+[14:41:39.446] [INFO] Starting IR generation...
+[14:41:39.447] [INFO] IR generation completed
+[14:41:39.447] [INFO] Stopping after IR generation
+[14:41:39.447] [INFO] Output written to: ./my_mid/my_ir/performance/recursive_call_1.ir
+=== Debug Session Ended at 14:41:39.447 ===
+
+
+=== Debug Session Started at 19:25:09.192 ===
+[19:25:09.192] [INFO] SysY Compiler started
+[19:25:09.193] [INFO] Input file: ./testdata/performance/recursive_call_1.sy
+[19:25:09.193] [INFO] Stop after: ir
+[19:25:09.193] [INFO] IR optimization: enabled
+[19:25:09.193] [DEBUG] Input file opened successfully
+[19:25:09.193] [INFO] Starting lexical and syntax analysis...
+[19:25:09.194] [INFO] AST generation completed
+[19:25:09.194] [INFO] Starting IR generation...
+[19:25:09.194] [INFO] IR generation completed
+[19:25:09.194] [INFO] Stopping after IR generation
+[19:25:09.194] [INFO] Output written to: ./my_mid/my_ir/performance/recursive_call_1.ir
+=== Debug Session Ended at 19:25:09.194 ===
+
+
+=== Debug Session Started at 19:27:52.312 ===
+[19:27:52.312] [INFO] SysY Compiler started
+[19:27:52.312] [INFO] Input file: ./testdata/performance/recursive_call_1.sy
+[19:27:52.312] [INFO] Stop after: ir
+[19:27:52.312] [INFO] IR optimization: enabled
+[19:27:52.312] [DEBUG] Input file opened successfully
+[19:27:52.312] [INFO] Starting lexical and syntax analysis...
+[19:27:52.313] [INFO] AST generation completed
+[19:27:52.313] [INFO] Starting IR generation...
+[19:27:52.313] [INFO] IR generation completed
+[19:27:52.313] [INFO] Stopping after IR generation
+[19:27:52.313] [INFO] Output written to: ./my_mid/my_ir/performance/recursive_call_1.ir
+=== Debug Session Ended at 19:27:52.313 ===
+
+
+=== Debug Session Started at 19:43:08.528 ===
+[19:43:08.528] [INFO] SysY Compiler started
+[19:43:08.528] [INFO] Input file: ./testdata/performance/recursive_call_1.sy
+[19:43:08.528] [INFO] Stop after: ir
+[19:43:08.528] [INFO] IR optimization: enabled
+[19:43:08.528] [DEBUG] Input file opened successfully
+[19:43:08.528] [INFO] Starting lexical and syntax analysis...
+[19:43:08.529] [INFO] AST generation completed
+[19:43:08.529] [INFO] Starting IR generation...
+[19:43:08.530] [INFO] IR generation completed
+[19:43:08.530] [INFO] Stopping after IR generation
+[19:43:08.530] [INFO] Output written to: ./my_mid/my_ir/performance/recursive_call_1.ir
+=== Debug Session Ended at 19:43:08.530 ===
+
+
+=== Debug Session Started at 21:03:19.265 ===
+[21:03:19.265] [INFO] SysY Compiler started
+[21:03:19.265] [INFO] Input file: ./testdata/performance/recursive_call_1.sy
+[21:03:19.265] [INFO] Stop after: ir
+[21:03:19.265] [INFO] IR optimization: enabled
+[21:03:19.265] [DEBUG] Input file opened successfully
+[21:03:19.265] [INFO] Starting lexical and syntax analysis...
+[21:03:19.266] [INFO] AST generation completed
+[21:03:19.266] [INFO] Starting IR generation...
+[21:03:19.266] [INFO] IR generation completed
+[21:03:19.266] [INFO] Stopping after IR generation
+[21:03:19.266] [INFO] Output written to: ./my_mid/my_ir/performance/recursive_call_1.ir
+=== Debug Session Ended at 21:03:19.266 ===
+

@@ -1,0 +1,81 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+define i32 @whileIf() {
+  entry:
+    br label %next
+
+  next:
+    %a = alloca i32
+    store i32 0, i32* %a
+    %b = alloca i32
+    store i32 0, i32* %b
+    br label %while.cond.0
+
+  while.cond.0:
+    %0 = load i32, i32* %a
+    %1 = icmplt i32 %0, 100
+    condbr %1, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    br label %if.cond.0
+
+  while.exit.0:
+    %10 = load i32, i32* %b
+    ret i32 %10
+
+  if.cond.0:
+    %2 = load i32, i32* %a
+    %3 = icmpeq i32 %2, 5
+    condbr %3, label %if.then.0, label %if.else.0
+
+  if.then.0:
+    store i32 25, i32* %b
+    br label %if.merge.0
+
+  if.merge.0:
+    %8 = load i32, i32* %a
+    %9 = add i32 %8, 1
+    store i32 %9, i32* %a
+
+  if.else.0:
+    br label %if.cond.1
+
+  if.cond.1:
+    %4 = load i32, i32* %a
+    %5 = icmpeq i32 %4, 10
+    condbr %5, label %if.then.1, label %if.else.1
+
+  if.then.1:
+    store i32 42, i32* %b
+    br label %if.merge.1
+
+  if.merge.1:
+
+  if.else.1:
+    %6 = load i32, i32* %a
+    %7 = mul i32 %6, 2
+    store i32 %7, i32* %b
+    br label %if.merge.1
+
+}
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %0 = call @whileIf() : i32
+    ret i32 %0
+
+}
+

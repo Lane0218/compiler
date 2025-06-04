@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:10.458 ===
+[14:41:10.458] [INFO] SysY Compiler started
+[14:41:10.458] [INFO] Input file: ./testdata/functional/33_while_if_test3.sy
+[14:41:10.458] [INFO] Stop after: ir
+[14:41:10.458] [INFO] IR optimization: enabled
+[14:41:10.458] [DEBUG] Input file opened successfully
+[14:41:10.458] [INFO] Starting lexical and syntax analysis...
+[14:41:10.459] [INFO] AST generation completed
+[14:41:10.459] [INFO] Starting IR generation...
+[14:41:10.459] [INFO] IR generation completed
+[14:41:10.459] [INFO] Stopping after IR generation
+[14:41:10.459] [INFO] Output written to: ./my_mid/my_ir/functional/33_while_if_test3.ir
+=== Debug Session Ended at 14:41:10.460 ===
+
+
+=== Debug Session Started at 19:24:40.880 ===
+[19:24:40.880] [INFO] SysY Compiler started
+[19:24:40.880] [INFO] Input file: ./testdata/functional/33_while_if_test3.sy
+[19:24:40.880] [INFO] Stop after: ir
+[19:24:40.880] [INFO] IR optimization: enabled
+[19:24:40.880] [DEBUG] Input file opened successfully
+[19:24:40.880] [INFO] Starting lexical and syntax analysis...
+[19:24:40.881] [INFO] AST generation completed
+[19:24:40.881] [INFO] Starting IR generation...
+[19:24:40.881] [INFO] IR generation completed
+[19:24:40.881] [INFO] Stopping after IR generation
+[19:24:40.881] [INFO] Output written to: ./my_mid/my_ir/functional/33_while_if_test3.ir
+=== Debug Session Ended at 19:24:40.881 ===
+
+
+=== Debug Session Started at 19:27:23.920 ===
+[19:27:23.920] [INFO] SysY Compiler started
+[19:27:23.921] [INFO] Input file: ./testdata/functional/33_while_if_test3.sy
+[19:27:23.921] [INFO] Stop after: ir
+[19:27:23.921] [INFO] IR optimization: enabled
+[19:27:23.921] [DEBUG] Input file opened successfully
+[19:27:23.921] [INFO] Starting lexical and syntax analysis...
+[19:27:23.921] [INFO] AST generation completed
+[19:27:23.921] [INFO] Starting IR generation...
+[19:27:23.921] [INFO] IR generation completed
+[19:27:23.921] [INFO] Stopping after IR generation
+[19:27:23.922] [INFO] Output written to: ./my_mid/my_ir/functional/33_while_if_test3.ir
+=== Debug Session Ended at 19:27:23.922 ===
+
+
+=== Debug Session Started at 19:42:40.502 ===
+[19:42:40.502] [INFO] SysY Compiler started
+[19:42:40.502] [INFO] Input file: ./testdata/functional/33_while_if_test3.sy
+[19:42:40.502] [INFO] Stop after: ir
+[19:42:40.502] [INFO] IR optimization: enabled
+[19:42:40.502] [DEBUG] Input file opened successfully
+[19:42:40.502] [INFO] Starting lexical and syntax analysis...
+[19:42:40.503] [INFO] AST generation completed
+[19:42:40.503] [INFO] Starting IR generation...
+[19:42:40.503] [INFO] IR generation completed
+[19:42:40.504] [INFO] Stopping after IR generation
+[19:42:40.504] [INFO] Output written to: ./my_mid/my_ir/functional/33_while_if_test3.ir
+=== Debug Session Ended at 19:42:40.504 ===
+
+
+=== Debug Session Started at 21:02:50.637 ===
+[21:02:50.637] [INFO] SysY Compiler started
+[21:02:50.637] [INFO] Input file: ./testdata/functional/33_while_if_test3.sy
+[21:02:50.637] [INFO] Stop after: ir
+[21:02:50.637] [INFO] IR optimization: enabled
+[21:02:50.637] [DEBUG] Input file opened successfully
+[21:02:50.637] [INFO] Starting lexical and syntax analysis...
+[21:02:50.638] [INFO] AST generation completed
+[21:02:50.638] [INFO] Starting IR generation...
+[21:02:50.639] [INFO] IR generation completed
+[21:02:50.639] [INFO] Stopping after IR generation
+[21:02:50.639] [INFO] Output written to: ./my_mid/my_ir/functional/33_while_if_test3.ir
+=== Debug Session Ended at 21:02:50.639 ===
+

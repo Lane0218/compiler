@@ -1,0 +1,136 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+@b = global i32 5
+
+@c = global [4 x i32] [6, 7, 8, 9]
+
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %a = alloca i32
+    store i32 1, i32* %a
+    %a = alloca i32
+    store i32 2, i32* %a
+    store i32 3, i32* %a
+    %0 = load i32, i32* %a
+    @putint(%0) : void
+    %1 = load i32, i32* %a
+    @putint(%1) : void
+    %2 = load i32, i32* %a
+    @putint(%2) : void
+    @putch(10) : void
+    br label %while.cond.0
+
+  while.cond.0:
+    %3 = load i32, i32* %a
+    %4 = icmplt i32 %3, 5
+    condbr %4, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    %a = alloca i32
+    store i32 0, i32* %a
+    %5 = load i32, i32* %a
+    %6 = add i32 %5, 1
+    store i32 %6, i32* %a
+    br label %if.cond.0
+
+  while.exit.0:
+    %8 = load i32, i32* %a
+    @putint(%8) : void
+    @putch(10) : void
+    %9 = getelementptr inbounds [4 x i32], [4 x i32]* @c, i32 0, i32 2
+    store i32 1, i32* %9
+    %c = alloca [2 x [8 x i32]]
+    %c_0 = getelementptr inbounds [2 x [8 x i32]], [2 x [8 x i32]]* %c, i32 0, i32 0, i32 0
+    %10 = load [2 x [8 x i32]], [2 x [8 x i32]]* %c_0
+    store i32 0, i32* %c_0
+    %c_1 = getelementptr inbounds [2 x [8 x i32]], [2 x [8 x i32]]* %c, i32 0, i32 0, i32 1
+    %11 = load [2 x [8 x i32]], [2 x [8 x i32]]* %c_1
+    store i32 9, i32* %c_1
+    %c_8 = getelementptr inbounds [2 x [8 x i32]], [2 x [8 x i32]]* %c, i32 0, i32 1, i32 0
+    %12 = load [2 x [8 x i32]], [2 x [8 x i32]]* %c_8
+    store i32 8, i32* %c_8
+    %c_9 = getelementptr inbounds [2 x [8 x i32]], [2 x [8 x i32]]* %c, i32 0, i32 1, i32 1
+    %13 = load [2 x [8 x i32]], [2 x [8 x i32]]* %c_9
+    store i32 3, i32* %c_9
+    %b = alloca i32
+    store i32 2, i32* %b
+    br label %if.cond.1
+
+  if.cond.0:
+    %7 = load i32, i32* %a
+    condbr %7, label %if.then.0, label %if.merge.0
+
+  if.then.0:
+    br label %while.exit.0
+
+  if.merge.0:
+
+  break.unreachable:
+
+  if.cond.1:
+    %14 = getelementptr inbounds [4 x i32], [4 x i32]* @c, i32 0, i32 2
+    %15 = load i32, i32* %14
+    %16 = load i32, i32* %14
+    condbr %16, label %if.then.1, label %if.merge.1
+
+  if.then.1:
+    %c = alloca [7 x [1 x [5 x i32]]]
+    %c_0 = getelementptr inbounds [7 x [1 x [5 x i32]]], [7 x [1 x [5 x i32]]]* %c, i32 0, i32 0, i32 0, i32 0
+    %17 = load [7 x [1 x [5 x i32]]], [7 x [1 x [5 x i32]]]* %c_0
+    store i32 2, i32* %c_0
+    %c_1 = getelementptr inbounds [7 x [1 x [5 x i32]]], [7 x [1 x [5 x i32]]]* %c, i32 0, i32 0, i32 0, i32 1
+    %18 = load [7 x [1 x [5 x i32]]], [7 x [1 x [5 x i32]]]* %c_1
+    store i32 1, i32* %c_1
+    %c_2 = getelementptr inbounds [7 x [1 x [5 x i32]]], [7 x [1 x [5 x i32]]]* %c, i32 0, i32 0, i32 0, i32 2
+    %19 = load [7 x [1 x [5 x i32]]], [7 x [1 x [5 x i32]]]* %c_2
+    store i32 8, i32* %c_2
+    %20 = load i32, i32* %b
+    %21 = getelementptr inbounds [7 x [1 x [5 x i32]]], [7 x [1 x [5 x i32]]]* %c, i32 0, i32 %20, i32 0, i32 0
+    %22 = load i32, i32* %21
+    @putint(%22) : void
+    %23 = load i32, i32* %b
+    %24 = getelementptr inbounds [7 x [1 x [5 x i32]]], [7 x [1 x [5 x i32]]]* %c, i32 0, i32 %23, i32 0, i32 1
+    %25 = load i32, i32* %24
+    @putint(%25) : void
+    %26 = load i32, i32* %b
+    %27 = getelementptr inbounds [7 x [1 x [5 x i32]]], [7 x [1 x [5 x i32]]]* %c, i32 0, i32 %26, i32 0, i32 2
+    %28 = load i32, i32* %27
+    @putint(%28) : void
+    br label %if.merge.1
+
+  if.merge.1:
+    @putch(10) : void
+    %29 = load i32, i32* @b
+    @putint(%29) : void
+    @putch(10) : void
+    %30 = getelementptr inbounds [4 x i32], [4 x i32]* @c, i32 0, i32 0
+    %31 = load i32, i32* %30
+    @putint(%31) : void
+    %32 = getelementptr inbounds [4 x i32], [4 x i32]* @c, i32 0, i32 1
+    %33 = load i32, i32* %32
+    @putint(%33) : void
+    %34 = getelementptr inbounds [4 x i32], [4 x i32]* @c, i32 0, i32 2
+    %35 = load i32, i32* %34
+    @putint(%35) : void
+    %36 = getelementptr inbounds [4 x i32], [4 x i32]* @c, i32 0, i32 3
+    %37 = load i32, i32* %36
+    @putint(%37) : void
+    @putch(10) : void
+    ret i32 0
+
+}
+

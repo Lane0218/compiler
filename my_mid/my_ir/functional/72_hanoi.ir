@@ -1,0 +1,107 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+define void @move(i32, i32) {
+  entry(%x: i32, %y: i32):
+    %x.addr = alloca i32
+    store i32 %x, i32* %x.addr
+    %y.addr = alloca i32
+    store i32 %y, i32* %y.addr
+    br label %next
+
+  next:
+    %0 = load i32, i32* %x.addr
+    @putint(%0) : void
+    @putch(32) : void
+    %1 = load i32, i32* %y.addr
+    @putint(%1) : void
+    @putch(44) : void
+    @putch(32) : void
+
+}
+define void @hanoi(i32, i32, i32, i32) {
+  entry(%n: i32, %one: i32, %two: i32, %three: i32):
+    %n.addr = alloca i32
+    store i32 %n, i32* %n.addr
+    %one.addr = alloca i32
+    store i32 %one, i32* %one.addr
+    %two.addr = alloca i32
+    store i32 %two, i32* %two.addr
+    %three.addr = alloca i32
+    store i32 %three, i32* %three.addr
+    br label %next
+
+  next:
+    br label %if.cond.0
+
+  if.cond.0:
+    %0 = load i32, i32* %n.addr
+    %1 = icmpeq i32 %0, 1
+    condbr %1, label %if.then.0, label %if.else.0
+
+  if.then.0:
+    %2 = load i32, i32* %one.addr
+    %3 = load i32, i32* %three.addr
+    @move(%2, %3) : void
+    br label %if.merge.0
+
+  if.merge.0:
+
+  if.else.0:
+    %4 = load i32, i32* %n.addr
+    %5 = sub i32 %4, 1
+    %6 = load i32, i32* %one.addr
+    %7 = load i32, i32* %three.addr
+    %8 = load i32, i32* %two.addr
+    @hanoi(%5, %6, %7, %8) : void
+    %9 = load i32, i32* %one.addr
+    %10 = load i32, i32* %three.addr
+    @move(%9, %10) : void
+    %11 = load i32, i32* %n.addr
+    %12 = sub i32 %11, 1
+    %13 = load i32, i32* %two.addr
+    %14 = load i32, i32* %one.addr
+    %15 = load i32, i32* %three.addr
+    @hanoi(%12, %13, %14, %15) : void
+    br label %if.merge.0
+
+}
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %0 = call @getint() : i32
+    %n = alloca i32
+    store i32 %0, i32* %n
+    br label %while.cond.0
+
+  while.cond.0:
+    %1 = load i32, i32* %n
+    %2 = icmpgt i32 %1, 0
+    condbr %2, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    %3 = call @getint() : i32
+    @hanoi(%3, 1, 2, 3) : void
+    @putch(10) : void
+    %4 = load i32, i32* %n
+    %5 = sub i32 %4, 1
+    store i32 %5, i32* %n
+    br label %while.cond.0
+
+  while.exit.0:
+    ret i32 0
+
+}
+

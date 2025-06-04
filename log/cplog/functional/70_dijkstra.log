@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:10.563 ===
+[14:41:10.563] [INFO] SysY Compiler started
+[14:41:10.563] [INFO] Input file: ./testdata/functional/70_dijkstra.sy
+[14:41:10.563] [INFO] Stop after: ir
+[14:41:10.563] [INFO] IR optimization: enabled
+[14:41:10.563] [DEBUG] Input file opened successfully
+[14:41:10.563] [INFO] Starting lexical and syntax analysis...
+[14:41:10.565] [INFO] AST generation completed
+[14:41:10.565] [INFO] Starting IR generation...
+[14:41:10.565] [INFO] IR generation completed
+[14:41:10.565] [INFO] Stopping after IR generation
+[14:41:10.566] [INFO] Output written to: ./my_mid/my_ir/functional/70_dijkstra.ir
+=== Debug Session Ended at 14:41:10.566 ===
+
+
+=== Debug Session Started at 19:24:40.993 ===
+[19:24:40.993] [INFO] SysY Compiler started
+[19:24:40.993] [INFO] Input file: ./testdata/functional/70_dijkstra.sy
+[19:24:40.993] [INFO] Stop after: ir
+[19:24:40.993] [INFO] IR optimization: enabled
+[19:24:40.993] [DEBUG] Input file opened successfully
+[19:24:40.993] [INFO] Starting lexical and syntax analysis...
+[19:24:40.995] [INFO] AST generation completed
+[19:24:40.995] [INFO] Starting IR generation...
+[19:24:40.996] [INFO] IR generation completed
+[19:24:40.996] [INFO] Stopping after IR generation
+[19:24:40.996] [INFO] Output written to: ./my_mid/my_ir/functional/70_dijkstra.ir
+=== Debug Session Ended at 19:24:40.996 ===
+
+
+=== Debug Session Started at 19:27:24.019 ===
+[19:27:24.019] [INFO] SysY Compiler started
+[19:27:24.019] [INFO] Input file: ./testdata/functional/70_dijkstra.sy
+[19:27:24.019] [INFO] Stop after: ir
+[19:27:24.019] [INFO] IR optimization: enabled
+[19:27:24.019] [DEBUG] Input file opened successfully
+[19:27:24.019] [INFO] Starting lexical and syntax analysis...
+[19:27:24.021] [INFO] AST generation completed
+[19:27:24.021] [INFO] Starting IR generation...
+[19:27:24.021] [INFO] IR generation completed
+[19:27:24.021] [INFO] Stopping after IR generation
+[19:27:24.021] [INFO] Output written to: ./my_mid/my_ir/functional/70_dijkstra.ir
+=== Debug Session Ended at 19:27:24.021 ===
+
+
+=== Debug Session Started at 19:42:40.611 ===
+[19:42:40.611] [INFO] SysY Compiler started
+[19:42:40.612] [INFO] Input file: ./testdata/functional/70_dijkstra.sy
+[19:42:40.612] [INFO] Stop after: ir
+[19:42:40.612] [INFO] IR optimization: enabled
+[19:42:40.612] [DEBUG] Input file opened successfully
+[19:42:40.612] [INFO] Starting lexical and syntax analysis...
+[19:42:40.613] [INFO] AST generation completed
+[19:42:40.613] [INFO] Starting IR generation...
+[19:42:40.614] [INFO] IR generation completed
+[19:42:40.614] [INFO] Stopping after IR generation
+[19:42:40.614] [INFO] Output written to: ./my_mid/my_ir/functional/70_dijkstra.ir
+=== Debug Session Ended at 19:42:40.614 ===
+
+
+=== Debug Session Started at 21:02:50.746 ===
+[21:02:50.746] [INFO] SysY Compiler started
+[21:02:50.747] [INFO] Input file: ./testdata/functional/70_dijkstra.sy
+[21:02:50.747] [INFO] Stop after: ir
+[21:02:50.747] [INFO] IR optimization: enabled
+[21:02:50.747] [DEBUG] Input file opened successfully
+[21:02:50.747] [INFO] Starting lexical and syntax analysis...
+[21:02:50.748] [INFO] AST generation completed
+[21:02:50.748] [INFO] Starting IR generation...
+[21:02:50.749] [INFO] IR generation completed
+[21:02:50.749] [INFO] Stopping after IR generation
+[21:02:50.749] [INFO] Output written to: ./my_mid/my_ir/functional/70_dijkstra.ir
+=== Debug Session Ended at 21:02:50.749 ===
+

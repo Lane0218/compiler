@@ -1,0 +1,3 @@
+llc: error: llc: my_mid/whole_ir/functional/73_int_io.ir:550:5: error: expected instruction opcode
+    condbr 1, label %while.body.0, label %while.exit.0
+    ^

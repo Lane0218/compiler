@@ -1,0 +1,3 @@
+llc: error: llc: my_mid/whole_ir/functional/10_var_defn_func.ir:550:15: error: expected type
+    %0 = call @defn() : i32
+              ^

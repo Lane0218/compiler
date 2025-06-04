@@ -1,0 +1,357 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+@m = global i32 800
+
+@n = global i32 800
+
+@data = global [800 x [800 x i32]] zeroinitializer
+
+@corr = global [800 x [800 x i32]] zeroinitializer
+
+@mean = global [800 x i32] zeroinitializer
+
+@stddev = global [800 x i32] zeroinitializer
+
+define void @kernel_correlation(i32, i32, i32*, i32*, i32*, i32*) {
+  entry(%m: i32, %n: i32, %data: i32*, %corr: i32*, %mean: i32*, %stddev: i32*):
+    %m.addr = alloca i32
+    store i32 %m, i32* %m.addr
+    %n.addr = alloca i32
+    store i32 %n, i32* %n.addr
+    br label %next
+
+  next:
+    %i = alloca i32
+    %j = alloca i32
+    %k = alloca i32
+    store i32 0, i32* %j
+    br label %while.cond.0
+
+  while.cond.0:
+    %0 = load i32, i32* %j
+    %1 = load i32, i32* %m.addr
+    %2 = icmplt i32 %0, %1
+    condbr %2, label %while.body.0, label %while.exit.0
+
+  while.body.0:
+    %3 = load i32, i32* %j
+    %4 = getelementptr inbounds i32, i32* %mean, i32 0, i32 %3
+    store i32 0, i32* %4
+    store i32 0, i32* %i
+    br label %while.cond.1
+
+  while.exit.0:
+    store i32 0, i32* %j
+    br label %while.cond.2
+
+  while.cond.1:
+    %5 = load i32, i32* %i
+    %6 = load i32, i32* %n.addr
+    %7 = icmplt i32 %5, %6
+    condbr %7, label %while.body.1, label %while.exit.1
+
+  while.body.1:
+    %8 = load i32, i32* %j
+    %9 = getelementptr inbounds i32, i32* %mean, i32 0, i32 %8
+    %10 = load i32, i32* %j
+    %11 = getelementptr inbounds i32, i32* %mean, i32 0, i32 %10
+    %12 = load i32, i32* %i
+    %13 = load i32, i32* %j
+    %14 = getelementptr inbounds i32, i32* %data, i32 0, i32 %12, i32 %13
+    %15 = load i32, i32* %11
+    %16 = load i32, i32* %14
+    %17 = add i32 %15, %16
+    store i32 %17, i32* %9
+    %18 = load i32, i32* %i
+    %19 = add i32 %18, 1
+    store i32 %19, i32* %i
+    br label %while.cond.1
+
+  while.exit.1:
+    %20 = load i32, i32* %j
+    %21 = getelementptr inbounds i32, i32* %mean, i32 0, i32 %20
+    %22 = load i32, i32* %j
+    %23 = getelementptr inbounds i32, i32* %mean, i32 0, i32 %22
+    %24 = load i32, i32* %n.addr
+    %25 = load i32, i32* %23
+    %26 = div i32 %25, %24
+    store i32 %26, i32* %21
+    %27 = load i32, i32* %j
+    %28 = add i32 %27, 1
+    store i32 %28, i32* %j
+
+  while.cond.2:
+    %29 = load i32, i32* %j
+    %30 = load i32, i32* %m.addr
+    %31 = icmplt i32 %29, %30
+    condbr %31, label %while.body.2, label %while.exit.2
+
+  while.body.2:
+    %32 = load i32, i32* %j
+    %33 = getelementptr inbounds i32, i32* %stddev, i32 0, i32 %32
+    store i32 0, i32* %33
+    store i32 0, i32* %i
+    br label %while.cond.3
+
+  while.exit.2:
+    store i32 0, i32* %i
+    br label %while.cond.4
+
+  while.cond.3:
+    %34 = load i32, i32* %i
+    %35 = load i32, i32* %n.addr
+    %36 = icmplt i32 %34, %35
+    condbr %36, label %while.body.3, label %while.exit.3
+
+  while.body.3:
+    %37 = load i32, i32* %j
+    %38 = getelementptr inbounds i32, i32* %stddev, i32 0, i32 %37
+    %39 = load i32, i32* %j
+    %40 = getelementptr inbounds i32, i32* %stddev, i32 0, i32 %39
+    %41 = load i32, i32* %i
+    %42 = load i32, i32* %j
+    %43 = getelementptr inbounds i32, i32* %data, i32 0, i32 %41, i32 %42
+    %44 = load i32, i32* %j
+    %45 = getelementptr inbounds i32, i32* %mean, i32 0, i32 %44
+    %46 = load i32, i32* %43
+    %47 = load i32, i32* %45
+    %48 = sub i32 %46, %47
+    %49 = load i32, i32* %i
+    %50 = load i32, i32* %j
+    %51 = getelementptr inbounds i32, i32* %data, i32 0, i32 %49, i32 %50
+    %52 = load i32, i32* %j
+    %53 = getelementptr inbounds i32, i32* %mean, i32 0, i32 %52
+    %54 = load i32, i32* %51
+    %55 = load i32, i32* %53
+    %56 = sub i32 %54, %55
+    %57 = mul i32 %48, %56
+    %58 = load i32, i32* %40
+    %59 = add i32 %58, %57
+    store i32 %59, i32* %38
+    %60 = load i32, i32* %i
+    %61 = add i32 %60, 1
+    store i32 %61, i32* %i
+    br label %while.cond.3
+
+  while.exit.3:
+    %62 = load i32, i32* %j
+    %63 = getelementptr inbounds i32, i32* %stddev, i32 0, i32 %62
+    %64 = load i32, i32* %j
+    %65 = getelementptr inbounds i32, i32* %stddev, i32 0, i32 %64
+    %66 = load i32, i32* %n.addr
+    %67 = load i32, i32* %65
+    %68 = div i32 %67, %66
+    store i32 %68, i32* %63
+    %69 = load i32, i32* %j
+    %70 = getelementptr inbounds i32, i32* %stddev, i32 0, i32 %69
+    %71 = load i32, i32* %j
+    %72 = getelementptr inbounds i32, i32* %stddev, i32 0, i32 %71
+    %73 = load i32, i32* %j
+    %74 = getelementptr inbounds i32, i32* %stddev, i32 0, i32 %73
+    %75 = load i32, i32* %72
+    %76 = load i32, i32* %74
+    %77 = mul i32 %75, %76
+    store i32 %77, i32* %70
+    br label %if.cond.0
+
+  if.cond.0:
+    %78 = load i32, i32* %j
+    %79 = getelementptr inbounds i32, i32* %stddev, i32 0, i32 %78
+    %80 = load i32, i32* %79
+    %81 = icmple i32 %80, 1
+    condbr %81, label %if.then.0, label %if.merge.0
+
+  if.then.0:
+    %82 = load i32, i32* %j
+    %83 = getelementptr inbounds i32, i32* %stddev, i32 0, i32 %82
+    store i32 1, i32* %83
+    br label %if.merge.0
+
+  if.merge.0:
+    %84 = load i32, i32* %j
+    %85 = add i32 %84, 1
+    store i32 %85, i32* %j
+
+  while.cond.4:
+    %86 = load i32, i32* %i
+    %87 = load i32, i32* %n.addr
+    %88 = icmplt i32 %86, %87
+    condbr %88, label %while.body.4, label %while.exit.4
+
+  while.body.4:
+    store i32 0, i32* %j
+    br label %while.cond.5
+
+  while.exit.4:
+    store i32 0, i32* %i
+    br label %while.cond.6
+
+  while.cond.5:
+    %89 = load i32, i32* %j
+    %90 = load i32, i32* %m.addr
+    %91 = icmplt i32 %89, %90
+    condbr %91, label %while.body.5, label %while.exit.5
+
+  while.body.5:
+    %92 = load i32, i32* %i
+    %93 = load i32, i32* %j
+    %94 = getelementptr inbounds i32, i32* %data, i32 0, i32 %92, i32 %93
+    %95 = load i32, i32* %i
+    %96 = load i32, i32* %j
+    %97 = getelementptr inbounds i32, i32* %data, i32 0, i32 %95, i32 %96
+    %98 = load i32, i32* %j
+    %99 = getelementptr inbounds i32, i32* %mean, i32 0, i32 %98
+    %100 = load i32, i32* %97
+    %101 = load i32, i32* %99
+    %102 = sub i32 %100, %101
+    store i32 %102, i32* %94
+    %103 = load i32, i32* %i
+    %104 = load i32, i32* %j
+    %105 = getelementptr inbounds i32, i32* %data, i32 0, i32 %103, i32 %104
+    %106 = load i32, i32* %i
+    %107 = load i32, i32* %j
+    %108 = getelementptr inbounds i32, i32* %data, i32 0, i32 %106, i32 %107
+    %109 = load i32, i32* %n.addr
+    %110 = load i32, i32* %n.addr
+    %111 = mul i32 %109, %110
+    %112 = load i32, i32* %j
+    %113 = getelementptr inbounds i32, i32* %stddev, i32 0, i32 %112
+    %114 = load i32, i32* %113
+    %115 = mul i32 %111, %114
+    %116 = load i32, i32* %108
+    %117 = div i32 %116, %115
+    store i32 %117, i32* %105
+    %118 = load i32, i32* %j
+    %119 = add i32 %118, 1
+    store i32 %119, i32* %j
+    br label %while.cond.5
+
+  while.exit.5:
+    %120 = load i32, i32* %i
+    %121 = add i32 %120, 1
+    store i32 %121, i32* %i
+
+  while.cond.6:
+    %122 = load i32, i32* %i
+    %123 = load i32, i32* %m.addr
+    %124 = sub i32 %123, 1
+    %125 = icmplt i32 %122, %124
+    condbr %125, label %while.body.6, label %while.exit.6
+
+  while.body.6:
+    %126 = load i32, i32* %i
+    %127 = load i32, i32* %i
+    %128 = getelementptr inbounds i32, i32* %corr, i32 0, i32 %126, i32 %127
+    store i32 1, i32* %128
+    %129 = load i32, i32* %i
+    %130 = add i32 %129, 1
+    store i32 %130, i32* %j
+    br label %while.cond.7
+
+  while.exit.6:
+    %170 = load i32, i32* %m.addr
+    %171 = sub i32 %170, 1
+    %172 = load i32, i32* %m.addr
+    %173 = sub i32 %172, 1
+    %174 = getelementptr inbounds i32, i32* %corr, i32 0, i32 %171, i32 %173
+    store i32 1, i32* %174
+
+  while.cond.7:
+    %131 = load i32, i32* %j
+    %132 = load i32, i32* %m.addr
+    %133 = icmplt i32 %131, %132
+    condbr %133, label %while.body.7, label %while.exit.7
+
+  while.body.7:
+    %134 = load i32, i32* %i
+    %135 = load i32, i32* %j
+    %136 = getelementptr inbounds i32, i32* %corr, i32 0, i32 %134, i32 %135
+    store i32 0, i32* %136
+    store i32 0, i32* %k
+    br label %while.cond.8
+
+  while.exit.7:
+    %168 = load i32, i32* %i
+    %169 = add i32 %168, 1
+    store i32 %169, i32* %i
+
+  while.cond.8:
+    %137 = load i32, i32* %k
+    %138 = load i32, i32* %n.addr
+    %139 = icmplt i32 %137, %138
+    condbr %139, label %while.body.8, label %while.exit.8
+
+  while.body.8:
+    %140 = load i32, i32* %i
+    %141 = load i32, i32* %j
+    %142 = getelementptr inbounds i32, i32* %corr, i32 0, i32 %140, i32 %141
+    %143 = load i32, i32* %i
+    %144 = load i32, i32* %j
+    %145 = getelementptr inbounds i32, i32* %corr, i32 0, i32 %143, i32 %144
+    %146 = load i32, i32* %k
+    %147 = load i32, i32* %i
+    %148 = getelementptr inbounds i32, i32* %data, i32 0, i32 %146, i32 %147
+    %149 = load i32, i32* %k
+    %150 = load i32, i32* %j
+    %151 = getelementptr inbounds i32, i32* %data, i32 0, i32 %149, i32 %150
+    %152 = load i32, i32* %148
+    %153 = load i32, i32* %151
+    %154 = mul i32 %152, %153
+    %155 = load i32, i32* %145
+    %156 = add i32 %155, %154
+    store i32 %156, i32* %142
+    %157 = load i32, i32* %k
+    %158 = add i32 %157, 1
+    store i32 %158, i32* %k
+    br label %while.cond.8
+
+  while.exit.8:
+    %159 = load i32, i32* %j
+    %160 = load i32, i32* %i
+    %161 = getelementptr inbounds i32, i32* %corr, i32 0, i32 %159, i32 %160
+    %162 = load i32, i32* %i
+    %163 = load i32, i32* %j
+    %164 = getelementptr inbounds i32, i32* %corr, i32 0, i32 %162, i32 %163
+    %165 = load i32, i32* %164
+    store i32 %165, i32* %161
+    %166 = load i32, i32* %j
+    %167 = add i32 %166, 1
+    store i32 %167, i32* %j
+
+}
+define i32 @main() {
+  entry:
+    br label %next
+
+  next:
+    %0 = getelementptr inbounds [800 x [800 x i32]], [800 x [800 x i32]]* @data, i32 0
+    %1 = call @getarray(%0) : i32
+    @starttime() : void
+    %2 = load i32, i32* @m
+    %3 = load i32, i32* @n
+    %4 = getelementptr inbounds [800 x [800 x i32]], [800 x [800 x i32]]* @data, i32 0
+    %5 = getelementptr inbounds [800 x [800 x i32]], [800 x [800 x i32]]* @corr, i32 0
+    %6 = getelementptr inbounds [800 x i32], [800 x i32]* @mean, i32 0
+    %7 = getelementptr inbounds [800 x i32], [800 x i32]* @stddev, i32 0
+    @kernel_correlation(%2, %3, %4, %5, %6, %7) : void
+    @stoptime() : void
+    %8 = load i32, i32* @m
+    %9 = load i32, i32* @m
+    %10 = mul i32 %8, %9
+    %11 = getelementptr inbounds [800 x [800 x i32]], [800 x [800 x i32]]* @corr, i32 0
+    @putarray(%10, %11) : void
+    ret i32 0
+
+}
+

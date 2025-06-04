@@ -1,0 +1,75 @@
+
+=== Debug Session Started at 14:41:10.767 ===
+[14:41:10.767] [INFO] SysY Compiler started
+[14:41:10.767] [INFO] Input file: ./testdata/functional/88_many_params2.sy
+[14:41:10.767] [INFO] Stop after: ir
+[14:41:10.767] [INFO] IR optimization: enabled
+[14:41:10.767] [DEBUG] Input file opened successfully
+[14:41:10.767] [INFO] Starting lexical and syntax analysis...
+[14:41:10.769] [INFO] AST generation completed
+[14:41:10.769] [INFO] Starting IR generation...
+[14:41:10.769] [INFO] IR generation completed
+[14:41:10.769] [INFO] Stopping after IR generation
+[14:41:10.770] [INFO] Output written to: ./my_mid/my_ir/functional/88_many_params2.ir
+=== Debug Session Ended at 14:41:10.770 ===
+
+
+=== Debug Session Started at 19:24:41.193 ===
+[19:24:41.193] [INFO] SysY Compiler started
+[19:24:41.193] [INFO] Input file: ./testdata/functional/88_many_params2.sy
+[19:24:41.193] [INFO] Stop after: ir
+[19:24:41.193] [INFO] IR optimization: enabled
+[19:24:41.193] [DEBUG] Input file opened successfully
+[19:24:41.193] [INFO] Starting lexical and syntax analysis...
+[19:24:41.194] [INFO] AST generation completed
+[19:24:41.194] [INFO] Starting IR generation...
+[19:24:41.195] [INFO] IR generation completed
+[19:24:41.195] [INFO] Stopping after IR generation
+[19:24:41.195] [INFO] Output written to: ./my_mid/my_ir/functional/88_many_params2.ir
+=== Debug Session Ended at 19:24:41.195 ===
+
+
+=== Debug Session Started at 19:27:24.217 ===
+[19:27:24.217] [INFO] SysY Compiler started
+[19:27:24.217] [INFO] Input file: ./testdata/functional/88_many_params2.sy
+[19:27:24.217] [INFO] Stop after: ir
+[19:27:24.217] [INFO] IR optimization: enabled
+[19:27:24.217] [DEBUG] Input file opened successfully
+[19:27:24.217] [INFO] Starting lexical and syntax analysis...
+[19:27:24.218] [INFO] AST generation completed
+[19:27:24.218] [INFO] Starting IR generation...
+[19:27:24.219] [INFO] IR generation completed
+[19:27:24.219] [INFO] Stopping after IR generation
+[19:27:24.219] [INFO] Output written to: ./my_mid/my_ir/functional/88_many_params2.ir
+=== Debug Session Ended at 19:27:24.219 ===
+
+
+=== Debug Session Started at 19:42:40.807 ===
+[19:42:40.807] [INFO] SysY Compiler started
+[19:42:40.807] [INFO] Input file: ./testdata/functional/88_many_params2.sy
+[19:42:40.807] [INFO] Stop after: ir
+[19:42:40.807] [INFO] IR optimization: enabled
+[19:42:40.807] [DEBUG] Input file opened successfully
+[19:42:40.807] [INFO] Starting lexical and syntax analysis...
+[19:42:40.808] [INFO] AST generation completed
+[19:42:40.808] [INFO] Starting IR generation...
+[19:42:40.809] [INFO] IR generation completed
+[19:42:40.809] [INFO] Stopping after IR generation
+[19:42:40.809] [INFO] Output written to: ./my_mid/my_ir/functional/88_many_params2.ir
+=== Debug Session Ended at 19:42:40.809 ===
+
+
+=== Debug Session Started at 21:02:50.943 ===
+[21:02:50.943] [INFO] SysY Compiler started
+[21:02:50.943] [INFO] Input file: ./testdata/functional/88_many_params2.sy
+[21:02:50.943] [INFO] Stop after: ir
+[21:02:50.943] [INFO] IR optimization: enabled
+[21:02:50.943] [DEBUG] Input file opened successfully
+[21:02:50.943] [INFO] Starting lexical and syntax analysis...
+[21:02:50.945] [INFO] AST generation completed
+[21:02:50.945] [INFO] Starting IR generation...
+[21:02:50.945] [INFO] IR generation completed
+[21:02:50.945] [INFO] Stopping after IR generation
+[21:02:50.945] [INFO] Output written to: ./my_mid/my_ir/functional/88_many_params2.ir
+=== Debug Session Ended at 21:02:50.945 ===
+
