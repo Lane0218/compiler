@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/76_n_queens.ir:564:10: error: expected instruction opcode
-    %4 = icmple i32 %2, %3
-         ^

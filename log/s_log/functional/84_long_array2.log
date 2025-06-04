@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/84_long_array2.ir:540:3: error: expected instruction opcode
-  entry(%b: i32*):
-  ^

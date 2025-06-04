@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/functional/75_max_flow.ir:550:3: error: expected instruction opcode
-  entry(%arr: i32*, %val: i32, %n: i32):
-  ^

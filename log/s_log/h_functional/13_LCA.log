@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/h_functional/13_LCA.ir:560:15: error: expected type
-    %0 = call @getch() : i32
-              ^

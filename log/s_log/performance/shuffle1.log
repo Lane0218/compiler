@@ -1,3 +1,0 @@
-llc: error: llc: my_mid/whole_ir/performance/shuffle1.ir:566:3: error: expected instruction opcode
-  entry(%k: i32):
-  ^

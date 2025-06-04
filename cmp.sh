@@ -38,3 +38,4 @@ total=$(wc -l < "$tmpfile")
 rm "$tmpfile"  # 删除临时文件
 
 echo "执行正确比例：$total/$total_n" >> "./testLOG/$log_filename"
+cat "./testLOG/$log_filename"
