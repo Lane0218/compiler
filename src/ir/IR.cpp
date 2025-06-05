@@ -553,7 +553,7 @@ void StoreInst::print(std::ostream &os) const {
   auto val=getValue();
   auto ptr=getPointer();
   os << "store "<<*val->getType()<<" ";
-  printOperand(os, val)<< ", "<<*ptr->getType()->as<PointerType>()->getBaseType()<<" ";
+  printOperand(os, val)<< ", "<<*ptr->getType()->as<PointerType>()<<" ";
   printOperand(os, ptr);
 }
 
