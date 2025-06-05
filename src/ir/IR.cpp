@@ -17,7 +17,7 @@ using namespace std;
 
 
 string funcnames[13]={"getint","getch","getfloat","getarray","getfarray","putint","putch","putfloat","putarray","putfarray","putf","starttime","stoptime"};
-
+int tmp_num=0;
 
 
 namespace sysy {
@@ -330,7 +330,7 @@ void UnaryInst::print(std::ostream &os) const {
   default:
     assert(false);
   }
-  os<<" "<<*getType()<<" ";
+  os<<" "<<*getOperand()->getType()<<" ";
   printOperand(os, getOperand());
 }
 
@@ -406,7 +406,7 @@ void BinaryInst::print(std::ostream &os) const {
   default:
     assert(false);
   }
-  os << ' '<< *getType()<<" ";
+  os << ' '<< *getLhs()->getType()<<" ";
   printOperand(os, getLhs()) << ", ";
   printOperand(os, getRhs());
 }
@@ -436,8 +436,10 @@ void UncondBrInst::print(std::ostream &os) const {
 }
 
 void CondBrInst::print(std::ostream &os) const {
-  os << "br i1 ";
-  printOperand(os, getCondition()) << ", label %";
+  auto cdt=getCondition();
+  os << "%tmpcmp_"<<tmp_num<<" = icmp ne "<<*cdt->getType()<<" ";
+  printOperand(os, cdt)<<", 0\n";
+  os << "    br i1 %tmpcmp_"<<tmp_num++<< ", label %";
   printBlockName(os, getThenBlock());
   {
     auto args = getThenArguments();
