@@ -7,6 +7,7 @@
 #include "codegen/MIRUtils.h"
 #include "ir/IROptimizer.h"
 #include "target/arm/ARMInstructionSet.h"
+#include "target/arm/ARMRegisterInfo.h"
 #include "utils/Debug.h"
 #include "visitor/SysYIRGenerator.h"
 #include <cstdlib>
@@ -287,86 +288,97 @@ void testMIRUtils()
     Utils::Debug::info("MIRUtils test completed");
 }
 
-void testARMInstructionSet()
+// 测试ARM寄存器信息类
+void testARMRegisterInfo()
 {
-    // 初始化指令集
-    ARM::ARMInstructionSet::initialize();
+    Utils::Debug::setDebugLevel(Utils::DebugLevel::DEBUG);
+    Utils::Debug::info("Starting ARM RegisterInfo test...");
 
-    // 创建一些指令示例
+    // 测试获取寄存器名称
+    Utils::Debug::info("1. 测试寄存器名称:");
+    Utils::Debug::info("  X0: " + ARM::RegisterInfo::getName(ARM::Register::X0));
+    Utils::Debug::info("  X29 (FP): " + ARM::RegisterInfo::getName(ARM::Register::X29));
+    Utils::Debug::info("  SP: " + ARM::RegisterInfo::getName(ARM::Register::SP));
+    Utils::Debug::info("  V8: " + ARM::RegisterInfo::getName(ARM::Register::V8));
 
-    // 1. 数据处理指令：add r0, r1, #10
-    auto addInst = ARM::ARMInstructionSet::createDataProcessing(
-        ARM::InstructionType::ADD, ARM::Register::R0, ARM::Register::R1, std::make_unique<ARM::ImmediateOperand>(10));
-    std::cout << addInst->toString() << std::endl;
+    // 测试寄存器类型
+    Utils::Debug::info("\n2. 测试寄存器类型:");
+    Utils::Debug::info("  X0 类型: " + std::to_string(static_cast<int>(ARM::RegisterInfo::getType(ARM::Register::X0))));
+    Utils::Debug::info("  V0 类型: " + std::to_string(static_cast<int>(ARM::RegisterInfo::getType(ARM::Register::V0))));
+    Utils::Debug::info("  SP 类型: " + std::to_string(static_cast<int>(ARM::RegisterInfo::getType(ARM::Register::SP))));
 
-    // 2. 内存访问指令：ldr r2, [r3, #4]
-    auto memOp = std::make_unique<ARM::MemoryOperand>(ARM::Register::R3, std::make_unique<ARM::ImmediateOperand>(4));
-    auto ldrInst = ARM::ARMInstructionSet::createMemoryAccess(ARM::InstructionType::LDR, ARM::Register::R2, std::move(memOp));
-    std::cout << ldrInst->toString() << std::endl;
+    // 测试调用约定
+    Utils::Debug::info("\n3. 测试调用约定:");
+    Utils::Debug::info("  X0 约定: " + std::to_string(static_cast<int>(ARM::RegisterInfo::getCallingConvention(ARM::Register::X0))));
+    Utils::Debug::info("  X19 约定: " + std::to_string(static_cast<int>(ARM::RegisterInfo::getCallingConvention(ARM::Register::X19))));
 
-    // 3. 条件分支指令：beq loop_start
-    auto branchInst = ARM::ARMInstructionSet::createBranch(ARM::InstructionType::B, "loop_start", ARM::ConditionCode::EQ);
-    std::cout << branchInst->toString() << std::endl;
+    // 测试参数寄存器
+    Utils::Debug::info("\n4. 测试参数寄存器:");
+    Utils::Debug::info("  X0 是参数寄存器: " + std::string(ARM::RegisterInfo::isParameterRegister(ARM::Register::X0) ? "是" : "否"));
+    Utils::Debug::info("  X8 是参数寄存器: " + std::string(ARM::RegisterInfo::isParameterRegister(ARM::Register::X8) ? "是" : "否"));
+    Utils::Debug::info("  V0 是浮点参数寄存器: " + std::string(ARM::RegisterInfo::isFloatParameterRegister(ARM::Register::V0) ? "是" : "否"));
 
-    // 4. 带移位的指令：add r0, r1, r2, lsl #2
-    auto shiftOp = std::make_unique<ARM::ShiftOperand>(ARM::Register::R2, ARM::ShiftType::LSL, std::make_unique<ARM::ImmediateOperand>(2));
-    auto shiftInst
-        = ARM::ARMInstructionSet::createDataProcessing(ARM::InstructionType::ADD, ARM::Register::R0, ARM::Register::R1, std::move(shiftOp));
-    std::cout << shiftInst->toString() << std::endl;
+    // 测试获取所有参数寄存器
+    auto argRegs = ARM::RegisterInfo::getArgumentRegisters();
+    Utils::Debug::info("\n5. 所有参数寄存器:");
+    std::string regList = "  ";
+    for (auto reg : argRegs)
+    {
+        regList += ARM::RegisterInfo::getName(reg) + ", ";
+    }
+    Utils::Debug::info(regList);
 
-    // 5. 寄存器列表指令：stm r13!, {r0-r3, r12, lr}
-    std::vector<ARM::Register> regList
-        = { ARM::Register::R0, ARM::Register::R1, ARM::Register::R2, ARM::Register::R3, ARM::Register::R12, ARM::Register::LR };
-    auto stmInst = std::make_unique<ARM::Instruction>(ARM::InstructionType::STM);
-    auto memOpWB = std::make_unique<ARM::MemoryOperand>(ARM::Register::SP, nullptr, true, true);
-    stmInst->addOperand(std::move(memOpWB));
-    stmInst->addOperand(std::make_unique<ARM::RegisterListOperand>(regList));
-    std::cout << stmInst->toString() << std::endl;
+    // 测试被调用者保存寄存器
+    auto calleeSavedRegs = ARM::RegisterInfo::getCalleeSavedRegisters();
+    Utils::Debug::info("\n6. 被调用者保存寄存器:");
+    regList = "  ";
+    for (auto reg : calleeSavedRegs)
+    {
+        regList += ARM::RegisterInfo::getName(reg) + ", ";
+    }
+    Utils::Debug::info(regList);
 
-    // 6. 多寄存器加载指令：ldm r13!, {r0-r3, r12, lr}
-    auto ldmInst = std::make_unique<ARM::Instruction>(ARM::InstructionType::LDM);
-    auto memOpWB2 = std::make_unique<ARM::MemoryOperand>(ARM::Register::SP, nullptr, true, true);
-    ldmInst->addOperand(std::move(memOpWB2));
-    ldmInst->addOperand(std::make_unique<ARM::RegisterListOperand>(regList));
-    std::cout << ldmInst->toString() << std::endl;
+    // 测试特殊寄存器功能
+    Utils::Debug::info("\n7. 特殊寄存器功能:");
+    Utils::Debug::info("  链接寄存器: " + ARM::RegisterInfo::getName(ARM::RegisterInfo::getLinkRegister()));
+    Utils::Debug::info("  栈指针寄存器: " + ARM::RegisterInfo::getName(ARM::RegisterInfo::getStackPointerRegister()));
+    Utils::Debug::info("  帧指针寄存器: " + ARM::RegisterInfo::getName(ARM::RegisterInfo::getFramePointerRegister()));
+    Utils::Debug::info("  X0 是零寄存器: " + std::string(ARM::RegisterInfo::isZeroRegister(ARM::Register::X0) ? "是" : "否"));
+    Utils::Debug::info("  XZR 是零寄存器: " + std::string(ARM::RegisterInfo::isZeroRegister(ARM::Register::XZR) ? "是" : "否"));
 
-    // 7. 乘法指令：mul r0, r1, r2
-    auto mulInst = ARM::ARMInstructionSet::createDataProcessing(
-        ARM::InstructionType::MUL, ARM::Register::R0, ARM::Register::R1, std::make_unique<ARM::RegisterOperand>(ARM::Register::R2));
-    std::cout << mulInst->toString() << std::endl;
+    // 测试获取函数返回值寄存器
+    Utils::Debug::info("\n8. 函数返回值寄存器:");
+    Utils::Debug::info("  整数返回值寄存器: " + ARM::RegisterInfo::getName(ARM::RegisterInfo::getReturnRegister(false)));
+    Utils::Debug::info("  浮点返回值寄存器: " + ARM::RegisterInfo::getName(ARM::RegisterInfo::getReturnRegister(true)));
 
-    // 8. 比较指令：cmp r0, #5
-    auto cmpInst = ARM::ARMInstructionSet::createDataProcessing(ARM::InstructionType::CMP,
-        ARM::Register::INVALID_REG, // CMP指令不需要目标寄存器
-        ARM::Register::R0, std::make_unique<ARM::ImmediateOperand>(5));
-    std::cout << cmpInst->toString() << std::endl;
+    // 测试向量寄存器名称
+    Utils::Debug::info("\n9. 向量寄存器名称:");
+    Utils::Debug::info("  V0 (4S): " + ARM::RegisterInfo::getVectorName(ARM::Register::V0, ARM::VectorArrangement::S));
+    Utils::Debug::info("  V1 (2D): " + ARM::RegisterInfo::getVectorName(ARM::Register::V1, ARM::VectorArrangement::D));
+    Utils::Debug::info("  V2 (8H): " + ARM::RegisterInfo::getVectorName(ARM::Register::V2, ARM::VectorArrangement::H));
 
-    // 9. 函数调用：bl function_name
-    auto callInst = ARM::ARMInstructionSet::createBranch(ARM::InstructionType::BL, "function_name", ARM::ConditionCode::AL);
-    std::cout << callInst->toString() << std::endl;
+    // 测试标量浮点名称
+    Utils::Debug::info("\n10. 标量浮点寄存器名称:");
+    Utils::Debug::info("  V0 (单精度): " + ARM::RegisterInfo::getScalarFloatName(ARM::Register::V0, false));
+    Utils::Debug::info("  V1 (双精度): " + ARM::RegisterInfo::getScalarFloatName(ARM::Register::V1, true));
 
-    // 10. 字节加载指令：ldrb r0, [r1, #1]
-    auto byteMemOp = std::make_unique<ARM::MemoryOperand>(ARM::Register::R1, std::make_unique<ARM::ImmediateOperand>(1));
-    auto ldrbInst = ARM::ARMInstructionSet::createMemoryAccess(ARM::InstructionType::LDR, ARM::Register::R0, std::move(byteMemOp));
-    std::cout << ldrbInst->toString() << std::endl;
+    Utils::Debug::info("\nARM RegisterInfo 测试完成");
 }
 
 int main(int argc, char **argv)
 {
     parseArgs(argc, argv);
     setupDebug();
-    /*
-        Utils::Debug::info("Running MIRUtils test...");
-        testMIRUtils();
-        Utils::Debug::cleanup();
-        return EXIT_SUCCESS;
-    */
 
-    /*Utils::Debug::info("Running ARMInstructionSet test...");
-    testARMInstructionSet();
-    Utils::Debug::cleanup();
-    Utils::Debug::info("Running ARMInstructionSet test completed");
-    return EXIT_SUCCESS;*/
+    // Utils::Debug::info("Running MIRUtils test...");
+    // testMIRUtils();
+    // Utils::Debug::cleanup();
+    // return EXIT_SUCCESS;
+
+    // Utils::Debug::info("Running ARM RegisterInfo test...");
+    // testARMRegisterInfo();
+    // Utils::Debug::cleanup();
+    // return EXIT_SUCCESS;
 
     Utils::Debug::info("SysY Compiler started");
     Utils::Debug::info("Input file: " + argInputFile);
