@@ -542,17 +542,19 @@ void LoadInst::print(std::ostream &os) const {
   if (getNumIndices())
     cerr << "not implemented yet\n";
   printVarName(os, this) << " = ";
-  os << "load "<< *getType()<<", "<<*getType()<<"* ";
-  printOperand(os, getPointer());
+  auto ptr=getPointer();
+  os << "load "<<*getType()<<", "<<*ptr->getType()->as<PointerType>();
+  printOperand(os, ptr);
 }
 
 void StoreInst::print(std::ostream &os) const {
   /*if (getNumIndices())
     cerr << "not implemented yet\n";*/
-  os << "store "<<*getValue()->getType()<<" ";
-  printOperand(os, getValue()) << ", ";
-  os<<*getValue()->getType()<<"* ";
-  printOperand(os, getPointer());
+  auto val=getValue();
+  auto ptr=getPointer();
+  os << "store "<<*val->getType()<<" ";
+  printOperand(os, val)<< ", "<<*ptr->getType()->as<PointerType>()->getBaseType()<<" ";
+  printOperand(os, ptr);
 }
 
 
