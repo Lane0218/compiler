@@ -365,6 +365,65 @@ void testARMRegisterInfo()
     Utils::Debug::info("\nARM RegisterInfo 测试完成");
 }
 
+// 测试ARM指令集信息类
+void testARMInstructionSet()
+{
+    Utils::Debug::setDebugLevel(Utils::DebugLevel::DEBUG);
+    Utils::Debug::info("Starting ARM InstructionSet test...");
+
+    // 1. 测试操作码名称获取
+    Utils::Debug::info("\n1. 测试操作码名称:");
+    Utils::Debug::info("  ADD: " + ARM::InstructionSet::getOpcodeName(ARM::Opcode::ADD));
+    Utils::Debug::info("  LDR: " + ARM::InstructionSet::getOpcodeName(ARM::Opcode::LDR));
+    Utils::Debug::info("  BL: " + ARM::InstructionSet::getOpcodeName(ARM::Opcode::BL));
+    Utils::Debug::info("  FADD: " + ARM::InstructionSet::getOpcodeName(ARM::Opcode::FADD));
+    Utils::Debug::info("  VFADD: " + ARM::InstructionSet::getOpcodeName(ARM::Opcode::VFADD));
+
+    // 2. 测试条件码名称
+    Utils::Debug::info("\n2. 测试条件码名称:");
+    Utils::Debug::info("  EQ: " + ARM::InstructionSet::getConditionCodeName(ARM::ConditionCode::EQ));
+    Utils::Debug::info("  NE: " + ARM::InstructionSet::getConditionCodeName(ARM::ConditionCode::NE));
+    Utils::Debug::info("  GT: " + ARM::InstructionSet::getConditionCodeName(ARM::ConditionCode::GT));
+    Utils::Debug::info("  LE: " + ARM::InstructionSet::getConditionCodeName(ARM::ConditionCode::LE));
+
+    // 3. 测试条件分支指令名称
+    Utils::Debug::info("\n3. 测试条件分支指令名称:");
+    Utils::Debug::info("  B.eq: " + ARM::InstructionSet::getBranchWithCondName(ARM::ConditionCode::EQ));
+    Utils::Debug::info("  B.ne: " + ARM::InstructionSet::getBranchWithCondName(ARM::ConditionCode::NE));
+    Utils::Debug::info("  B.gt: " + ARM::InstructionSet::getBranchWithCondName(ARM::ConditionCode::GT));
+
+    // 4. 测试指令类型判断
+    Utils::Debug::info("\n4. 测试指令类型判断:");
+    Utils::Debug::info("  ADD 是浮点指令: " + std::string(ARM::InstructionSet::isFloatingPoint(ARM::Opcode::ADD) ? "是" : "否"));
+    Utils::Debug::info("  FADD 是浮点指令: " + std::string(ARM::InstructionSet::isFloatingPoint(ARM::Opcode::FADD) ? "是" : "否"));
+    Utils::Debug::info("  VFADD 是向量指令: " + std::string(ARM::InstructionSet::isVector(ARM::Opcode::VFADD) ? "是" : "否"));
+    Utils::Debug::info("  B 是控制流指令: " + std::string(ARM::InstructionSet::isControlFlow(ARM::Opcode::B) ? "是" : "否"));
+    Utils::Debug::info("  LDR 是内存操作指令: " + std::string(ARM::InstructionSet::isMemoryOperation(ARM::Opcode::LDR) ? "是" : "否"));
+    Utils::Debug::info("  SUB 是算术指令: " + std::string(ARM::InstructionSet::isArithmetic(ARM::Opcode::SUB) ? "是" : "否"));
+    Utils::Debug::info("  BCOND 是条件分支: " + std::string(ARM::InstructionSet::isConditionalBranch(ARM::Opcode::BCOND) ? "是" : "否"));
+
+    // 5. 测试获取支持的寻址模式
+    Utils::Debug::info("\n5. 测试获取支持的寻址模式:");
+    auto ldrAddressingModes = ARM::InstructionSet::getSupportedAddressingModes(ARM::Opcode::LDR);
+    Utils::Debug::info("  LDR 支持的寻址模式数量: " + std::to_string(ldrAddressingModes.size()));
+
+    auto ldpAddressingModes = ARM::InstructionSet::getSupportedAddressingModes(ARM::Opcode::LDP);
+    Utils::Debug::info("  LDP 支持的寻址模式数量: " + std::to_string(ldpAddressingModes.size()));
+
+    auto addAddressingModes = ARM::InstructionSet::getSupportedAddressingModes(ARM::Opcode::ADD);
+    Utils::Debug::info("  ADD 支持的寻址模式数量: " + std::to_string(addAddressingModes.size()));
+
+    // 6. 测试获取指令的默认操作数数量
+    Utils::Debug::info("\n6. 测试指令的默认操作数数量:");
+    Utils::Debug::info("  ADD 的操作数数量: " + std::to_string(ARM::InstructionSet::getDefaultOperandCount(ARM::Opcode::ADD)));
+    Utils::Debug::info("  MOV 的操作数数量: " + std::to_string(ARM::InstructionSet::getDefaultOperandCount(ARM::Opcode::MOV)));
+    Utils::Debug::info("  B 的操作数数量: " + std::to_string(ARM::InstructionSet::getDefaultOperandCount(ARM::Opcode::B)));
+    Utils::Debug::info("  LDR 的操作数数量: " + std::to_string(ARM::InstructionSet::getDefaultOperandCount(ARM::Opcode::LDR)));
+    Utils::Debug::info("  LDP 的操作数数量: " + std::to_string(ARM::InstructionSet::getDefaultOperandCount(ARM::Opcode::LDP)));
+
+    Utils::Debug::info("\nARM InstructionSet 测试完成");
+}
+
 int main(int argc, char **argv)
 {
     parseArgs(argc, argv);
@@ -377,6 +436,11 @@ int main(int argc, char **argv)
 
     // Utils::Debug::info("Running ARM RegisterInfo test...");
     // testARMRegisterInfo();
+    // Utils::Debug::cleanup();
+    // return EXIT_SUCCESS;
+
+    // Utils::Debug::info("Running ARM InstructionSet test...");
+    // testARMInstructionSet();
     // Utils::Debug::cleanup();
     // return EXIT_SUCCESS;
 
