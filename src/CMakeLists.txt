@@ -9,7 +9,7 @@ add_subdirectory(antlr4)
 # 添加其他库
 add_subdirectory(utils)
 add_subdirectory(ir)
-add_subdirectory(codegen)
+add_subdirectory(mir)
 add_subdirectory(analysis)
 add_subdirectory(target)
 add_subdirectory(backend)
@@ -27,7 +27,7 @@ target_link_libraries(compiler PUBLIC
     backend          # 后端主控制
     target           # 目标架构支持
     analysis         # 分析Pass
-    codegen          # MIR层
+    mir              # MIR层
     utils            # 工具库
     ir               # IR层
     visitor          # 访问者
@@ -37,7 +37,7 @@ add_dependencies(compiler
     backend          # 后端主控制
     target           # 目标架构支持
     analysis         # 分析Pass
-    codegen          # MIR层
+    mir              # MIR层
     utils            # 工具库
     ir               # IR层
     visitor          # 访问者

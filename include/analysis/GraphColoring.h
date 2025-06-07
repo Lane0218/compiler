@@ -1,7 +1,7 @@
 #pragma once
 
 #include "analysis/InterferenceGraph.h"
-#include "codegen/MIR.h"
+#include "mir/MIR.h"
 #include <unordered_map>
 #include <stack>
 #include <vector>

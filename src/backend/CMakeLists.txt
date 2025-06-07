@@ -25,7 +25,7 @@ target_link_libraries(backend
     PUBLIC 
         target          # 目标架构支持
         analysis        # 分析Pass
-        codegen         # MIR层
+        mir         # MIR层
         utils           # 工具库
         ir              # IR层
 )

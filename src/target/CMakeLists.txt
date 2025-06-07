@@ -14,7 +14,7 @@ target_include_directories(target
 
 # 链接依赖库 - 使用INTERFACE关键字
 target_link_libraries(target 
-    INTERFACE utils codegen arm_target
+    INTERFACE utils mir arm_target
 )
 
 # 设置库属性 - 为INTERFACE库适配属性

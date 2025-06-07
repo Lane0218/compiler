@@ -1,5 +1,5 @@
 // MIR构建器
-#include "codegen/MIRBuilder.h"
+#include "mir/MIRBuilder.h"
 #include "utils/Debug.h"
 #include <cassert>
 

@@ -1,6 +1,6 @@
 // MIR核心数据结构
-#ifndef CODEGEN_MIR_H
-#define CODEGEN_MIR_H
+#ifndef MIR_MIR_H
+#define MIR_MIR_H
 
 #include <iostream>
 #include <memory>
@@ -651,4 +651,4 @@ std::string opcodeToString(MachineOpcode opcode);
 
 } // namespace MIR
 
-#endif // CODEGEN_MIR_H
+#endif // MIR_MIR_H
