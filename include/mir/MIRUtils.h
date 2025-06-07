@@ -1,5 +1,5 @@
-#ifndef CODEGEN_MIRUTILS_H
-#define CODEGEN_MIRUTILS_H
+#ifndef MIR_MIRUTILS_H
+#define MIR_MIRUTILS_H
 
 #include "MIR.h"
 #include "ir/IR.h"
@@ -253,4 +253,4 @@ size_t hashInstruction(const MachineInstruction *instruction);
 
 } // namespace MIR
 
-#endif // CODEGEN_MIRUTILS_H
+#endif // MIR_MIRUTILS_H

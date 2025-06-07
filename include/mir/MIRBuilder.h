@@ -1,5 +1,5 @@
-#ifndef CODEGEN_MIRBUILDER_H
-#define CODEGEN_MIRBUILDER_H
+#ifndef MIR_MIRBUILDER_H
+#define MIR_MIRBUILDER_H
 
 #include "MIR.h"
 #include "MIRUtils.h"
@@ -119,4 +119,4 @@ private:
 
 } // namespace MIR
 
-#endif // CODEGEN_MIRBUILDER_H
+#endif // MIR_MIRBUILDER_H

@@ -1,5 +1,5 @@
 // MIR核心数据结构
-#include "codegen/MIR.h"
+#include "mir/MIR.h"
 #include "utils/Debug.h"
 #include <algorithm>
 #include <cassert>

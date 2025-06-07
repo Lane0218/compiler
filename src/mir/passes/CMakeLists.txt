@@ -12,11 +12,11 @@ set(MIR_PASS_SOURCES
 )
 
 set(MIR_PASS_HEADERS
-    ${CMAKE_SOURCE_DIR}/include/codegen/passes/DeadMachineInstructionElimination.h
-    ${CMAKE_SOURCE_DIR}/include/codegen/passes/MachineConstantFolding.h
-    ${CMAKE_SOURCE_DIR}/include/codegen/passes/MachinePeephole.h
-    ${CMAKE_SOURCE_DIR}/include/codegen/passes/MachineBlockMerging.h
-    ${CMAKE_SOURCE_DIR}/include/codegen/passes/RegisterCoalescing.h
+    ${CMAKE_SOURCE_DIR}/include/mir/passes/DeadMachineInstructionElimination.h
+    ${CMAKE_SOURCE_DIR}/include/mir/passes/MachineConstantFolding.h
+    ${CMAKE_SOURCE_DIR}/include/mir/passes/MachinePeephole.h
+    ${CMAKE_SOURCE_DIR}/include/mir/passes/MachineBlockMerging.h
+    ${CMAKE_SOURCE_DIR}/include/mir/passes/RegisterCoalescing.h
 )
 
 # 创建静态库
@@ -31,8 +31,8 @@ target_include_directories(mir_passes
 # 链接依赖库
 target_link_libraries(mir_passes 
     PUBLIC utils
-    # 注意：不能链接codegen库，因为codegen库会链接mir_passes，会造成循环依赖
-    # 所以mir_passes只能使用codegen的头文件，不能链接codegen库
+    # 注意：不能链接mir库，因为mir库会链接mir_passes，会造成循环依赖
+    # 所以mir_passes只能使用mir的头文件，不能链接mir库
 )
 
 # 编译选项

@@ -1,4 +1,4 @@
-#include "codegen/MIRUtils.h"
+#include "mir/MIRUtils.h"
 #include "utils/Debug.h"
 #include <algorithm>
 #include <cassert>

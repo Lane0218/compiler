@@ -28,7 +28,7 @@ target_include_directories(analysis
 
 # 链接依赖库
 target_link_libraries(analysis 
-    PUBLIC codegen utils
+    PUBLIC mir utils
 )
 
 # 编译选项

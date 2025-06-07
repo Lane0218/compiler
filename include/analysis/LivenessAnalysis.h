@@ -1,7 +1,7 @@
 // 活跃性分析
 #pragma once
 
-#include "codegen/MIR.h"
+#include "mir/MIR.h"
 #include <unordered_set>
 #include <unordered_map>
 #include <vector>
