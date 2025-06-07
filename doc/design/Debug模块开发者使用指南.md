@@ -70,51 +70,6 @@ void MIRBuilder::lowerInstruction(Instruction* inst) {
 }
 ```
 
-### 在 ARM 代码生成中使用
-```cpp
-// 在 ARMCodeGen.cpp 中
-void ARMCodeGen::generateInstruction(MIR::MachineInstruction* instr) {
-    DEBUG_INFO_CAT(Utils::DebugCategory::CODE_GEN, 
-                   "生成ARM指令: " + opcodeToString(instr->getOpcode()));
-    
-    switch (instr->getOpcode()) {
-    case MIR::MachineOpcode::ADD:
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::CODE_GEN, 
-                        "生成ADD指令");
-        generateAddInstruction(instr);
-        break;
-    case MIR::MachineOpcode::LOAD:
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::CODE_GEN, 
-                        "生成LDR指令");
-        generateLoadInstruction(instr);
-        break;
-    }
-}
-
-void ARMCodeGen::generateAddInstruction(MIR::MachineInstruction* instr) {
-    auto& operands = instr->getOperands();
-    
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::CODE_GEN, 
-                      "ADD指令操作数数量: " + std::to_string(operands.size()));
-    
-    for (size_t i = 0; i < operands.size(); ++i) {
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::CODE_GEN, 
-                          "操作数[" + std::to_string(i) + "]: " + 
-                          operands[i].toString());
-    }
-    
-    // 生成实际的ARM指令
-    std::string armInstr = "add r" + std::to_string(getReg(operands[0])) + 
-                          ", r" + std::to_string(getReg(operands[1])) + 
-                          ", r" + std::to_string(getReg(operands[2]));
-    
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::CODE_GEN, 
-                    "生成的ARM指令: " + armInstr);
-    
-    outputInstructions.push_back(armInstr);
-}
-```
-
 ## 🔍 实际开发场景示例
 
 ### 场景1：调试 IR 到 MIR 转换问题
@@ -248,20 +203,6 @@ void Backend::compile(Module* module) {
     auto mirTime = std::chrono::duration_cast<std::chrono::milliseconds>(mirEnd - mirStart);
     DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, 
                    "IR->MIR 转换耗时: " + std::to_string(mirTime.count()) + "ms");
-    
-    // Code generation
-    auto codegenStart = std::chrono::high_resolution_clock::now();
-    ARMCodeGen codegen;
-    std::string assembly = codegen.generateAssembly(machineModule.get());
-    auto codegenEnd = std::chrono::high_resolution_clock::now();
-    
-    auto codegenTime = std::chrono::duration_cast<std::chrono::milliseconds>(codegenEnd - codegenStart);
-    DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, 
-                   "代码生成耗时: " + std::to_string(codegenTime.count()) + "ms");
-    
-    auto totalTime = std::chrono::duration_cast<std::chrono::milliseconds>(codegenEnd - startTime);
-    DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, 
-                   "总编译耗时: " + std::to_string(totalTime.count()) + "ms");
 }
 ```
 
