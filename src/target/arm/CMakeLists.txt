@@ -9,6 +9,8 @@ set(ARM_TARGET_SOURCES
     ARMInstrSelect.cpp
     ARMAsmPrinter.cpp
     ARMCallingConv.cpp
+    ARMRegisterAllocator.cpp
+    ARMInstruction.cpp
 )
 
 set(ARM_TARGET_HEADERS
@@ -19,6 +21,8 @@ set(ARM_TARGET_HEADERS
     ${CMAKE_SOURCE_DIR}/include/target/arm/ARMInstrSelect.h
     ${CMAKE_SOURCE_DIR}/include/target/arm/ARMAsmPrinter.h
     ${CMAKE_SOURCE_DIR}/include/target/arm/ARMCallingConv.h
+    ${CMAKE_SOURCE_DIR}/include/target/arm/ARMRegisterAllocator.h
+    ${CMAKE_SOURCE_DIR}/include/target/arm/ARMInstruction.h
 )
 
 # 创建静态库
@@ -32,7 +36,7 @@ target_include_directories(arm_target
 
 # 链接依赖库
 target_link_libraries(arm_target 
-    PUBLIC codegen utils
+    PUBLIC mir utils
 )
 
 # 编译选项

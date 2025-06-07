@@ -2,12 +2,14 @@
 #include "SysYParser.h"
 #include "antlr4-runtime.h"
 #include "backend/Backend.h"
-#include "codegen/MIR.h"
-#include "codegen/MIRBuilder.h"
-#include "codegen/MIRUtils.h"
+#include "mir/MIR.h"
+#include "mir/MIRBuilder.h"
+#include "mir/MIRUtils.h"
 #include "ir/IROptimizer.h"
 #include "target/arm/ARMInstructionSet.h"
 #include "target/arm/ARMRegisterInfo.h"
+#include "target/arm/ARMInstruction.h"
+#include "target/arm/ARMAsmPrinter.h"
 #include "utils/Debug.h"
 #include "visitor/SysYIRGenerator.h"
 #include <cstdlib>
@@ -15,6 +17,7 @@
 #include <getopt.h>
 #include <iostream>
 #include <unistd.h>
+#include <sstream>
 
 using namespace std;
 using namespace antlr4;
@@ -424,6 +427,92 @@ void testARMInstructionSet()
     Utils::Debug::info("\nARM InstructionSet 测试完成");
 }
 
+// 测试ARM指令和汇编打印器
+void testARMInstruction()
+{
+    Utils::Debug::setDebugLevel(Utils::DebugLevel::DEBUG);
+    Utils::Debug::info("开始测试ARM指令和汇编打印器...");
+
+    // 创建一个字符串流用于输出
+    std::stringstream ss;
+    ARM::ARMAsmPrinter printer(ss);
+
+    Utils::Debug::info("1. 创建基本ARM指令并打印");
+
+    // 创建ADD指令: add x0, x1, x2
+    auto addInst = std::make_unique<Target::ARM::ARMInstruction>(Target::ARM::ARMInstrType::ADD);
+    addInst->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(ARM::Register::X0)));
+    addInst->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(ARM::Register::X1)));
+    addInst->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(ARM::Register::X2)));
+    
+    // 打印ADD指令
+    printer.printInstruction(addInst.get(), "简单的ADD指令");
+    
+    // 创建SUB指令: sub x3, x4, #42
+    auto subInst = std::make_unique<Target::ARM::ARMInstruction>(Target::ARM::ARMInstrType::SUB);
+    subInst->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(ARM::Register::X3)));
+    subInst->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(ARM::Register::X4)));
+    subInst->addOperand(Target::ARM::ARMOperand::createImmediate(42));
+    
+    // 打印SUB指令
+    printer.printInstruction(subInst.get(), "带立即数的SUB指令");
+    
+    // 创建LDR指令: ldr x5, [x6, #16]
+    auto ldrInst = std::make_unique<Target::ARM::ARMInstruction>(Target::ARM::ARMInstrType::LDR);
+    ldrInst->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(ARM::Register::X5)));
+    ldrInst->addOperand(Target::ARM::ARMOperand::createMemory(static_cast<int>(ARM::Register::X6), 16));
+    
+    // 打印LDR指令
+    printer.printInstruction(ldrInst.get(), "内存加载指令");
+    
+    // 创建条件分支指令: b.eq label1
+    auto branchInst = std::make_unique<Target::ARM::ARMInstruction>(Target::ARM::ARMInstrType::BCOND);
+    branchInst->setCondition(ARM::ConditionCode::EQ);
+    branchInst->addOperand(Target::ARM::ARMOperand::createLabel(".label1"));
+    
+    // 打印条件分支指令
+    printer.printInstruction(branchInst.get(), "条件分支指令");
+    
+    Utils::Debug::info("2. 从MIR指令创建ARM指令");
+    
+    // 创建一个MIR ADD指令
+    auto mirAddInst = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::ADD);
+    mirAddInst->addOperand(MIR::MachineOperand::createVReg(1, MIR::VRegType::Integer)); // 目标寄存器
+    mirAddInst->addOperand(MIR::MachineOperand::createVReg(2, MIR::VRegType::Integer)); // 源寄存器1
+    mirAddInst->addOperand(MIR::MachineOperand::createImmediate(123)); // 源操作数2（立即数）
+    
+    // 将MIR指令转换为ARM指令
+    auto armInsts = Target::ARM::ARMInstruction::fromMIR(mirAddInst.get());
+    
+    Utils::Debug::info("MIR ADD指令转换为" + std::to_string(armInsts.size()) + "条ARM指令");
+    
+    // 打印转换后的ARM指令
+    for (const auto& armInst : armInsts) {
+        printer.printInstruction(armInst.get(), "从MIR转换: " + mirAddInst->toString());
+    }
+    
+    // 创建一个MIR SUB指令
+    auto mirSubInst = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::SUB);
+    mirSubInst->addOperand(MIR::MachineOperand::createVReg(3, MIR::VRegType::Integer)); // 目标寄存器
+    mirSubInst->addOperand(MIR::MachineOperand::createVReg(4, MIR::VRegType::Integer)); // 源寄存器1
+    mirSubInst->addOperand(MIR::MachineOperand::createVReg(5, MIR::VRegType::Integer)); // 源寄存器2
+    
+    // 将MIR指令转换为ARM指令
+    armInsts = Target::ARM::ARMInstruction::fromMIR(mirSubInst.get());
+    
+    Utils::Debug::info("MIR SUB指令转换为" + std::to_string(armInsts.size()) + "条ARM指令");
+    
+    // 打印转换后的ARM指令
+    for (const auto& armInst : armInsts) {
+        printer.printInstruction(armInst.get(), "从MIR转换: " + mirSubInst->toString());
+    }
+    
+    // 输出生成的汇编代码
+    Utils::Debug::info("\n生成的ARM汇编代码:\n" + ss.str());
+    
+    Utils::Debug::info("ARM指令和汇编打印器测试完成");
+}
+
 int main(int argc, char **argv)
 {
     parseArgs(argc, argv);
@@ -444,6 +533,13 @@ int main(int argc, char **argv)
     // Utils::Debug::cleanup();
     // return EXIT_SUCCESS;
 
+    // 运行ARM指令和汇编打印器测试
+    Utils::Debug::info("Running ARM Instruction and AsmPrinter test...");
+    testARMInstruction();
+    Utils::Debug::cleanup();
+    return EXIT_SUCCESS;
+
+    // 原始编译器代码从这里开始
     Utils::Debug::info("SysY Compiler started");
     Utils::Debug::info("Input file: " + argInputFile);
     if (!argStopAfter.empty())
@@ -579,14 +675,14 @@ int main(int argc, char **argv)
         Utils::Debug::info("Starting assembly generation...");
 
         // 暂时使用原来的代码生成器，直到新后端实现
-        CodeGen codegen(moduleIR);
-        string  asmCode = codegen.code_gen();
+        // CodeGen codegen(moduleIR);
+        // string  asmCode = codegen.code_gen();
 
         Utils::Debug::info("Assembly generation completed");
 
         if (argStopAfter == "asm" || argStopAfter.empty())
         {
-            writeOutput(asmCode);
+            // writeOutput(asmCode);
             Utils::Debug::cleanup();
             return EXIT_SUCCESS;
         }
