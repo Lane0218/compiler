@@ -1,0 +1,217 @@
+#ifndef ARM_INSTRUCTION_H
+#define ARM_INSTRUCTION_H
+
+#include "mir/MIR.h"
+#include "target/arm/ARMInstructionSet.h"
+#include <string>
+#include <vector>
+#include <memory>
+
+namespace Target {
+namespace ARM {
+
+// 使用ARM命名空间中的类型
+using ARMInstrType = ::ARM::Opcode;
+using ARMCondition = ::ARM::ConditionCode;
+
+/**
+ * @brief ARM指令操作数类型
+ */
+enum class ARMOperandType {
+    REGISTER,       // 寄存器操作数
+    IMMEDIATE,      // 立即数操作数
+    MEMORY,         // 内存操作数
+    LABEL,          // 标签操作数
+    CONDITION,      // 条件码操作数
+    SHIFT,          // 移位操作数
+    NONE            // 无操作数
+};
+
+// 前向声明
+class ARMInstruction;
+
+/**
+ * @brief ARM指令操作数类
+ */
+class ARMOperand {
+public:
+    // 构造函数
+    ARMOperand() : type(ARMOperandType::NONE), value(0), offset(0), shift(0), shiftType(0) {}
+    
+    // 创建寄存器操作数
+    static ARMOperand createRegister(int regNum) {
+        ARMOperand op;
+        op.type = ARMOperandType::REGISTER;
+        op.value = regNum;
+        return op;
+    }
+    
+    // 创建立即数操作数
+    static ARMOperand createImmediate(int64_t imm) {
+        ARMOperand op;
+        op.type = ARMOperandType::IMMEDIATE;
+        op.value = imm;
+        return op;
+    }
+    
+    // 创建内存操作数 [base, offset]
+    static ARMOperand createMemory(int baseReg, int offset = 0) {
+        ARMOperand op;
+        op.type = ARMOperandType::MEMORY;
+        op.value = baseReg;
+        op.offset = offset;
+        return op;
+    }
+    
+    // 创建标签操作数
+    static ARMOperand createLabel(const std::string& labelName) {
+        ARMOperand op;
+        op.type = ARMOperandType::LABEL;
+        op.label = labelName;
+        return op;
+    }
+    
+    // 创建带移位的寄存器操作数
+    static ARMOperand createShiftedRegister(int regNum, int shiftAmount, int shiftType) {
+        ARMOperand op;
+        op.type = ARMOperandType::REGISTER;
+        op.value = regNum;
+        op.shift = shiftAmount;
+        op.shiftType = shiftType;
+        return op;
+    }
+    
+    // 创建条件码操作数
+    static ARMOperand createCondition(ARMCondition cond) {
+        ARMOperand op;
+        op.type = ARMOperandType::CONDITION;
+        op.value = static_cast<int>(cond);
+        return op;
+    }
+    
+    // 获取操作数类型
+    ARMOperandType getType() const { return type; }
+    
+    // 获取操作数值
+    int64_t getValue() const { return value; }
+    
+    // 获取偏移量
+    int getOffset() const { return offset; }
+    
+    // 获取标签名
+    const std::string& getLabel() const { return label; }
+    
+    // 获取移位量
+    int getShift() const { return shift; }
+    
+    // 获取移位类型
+    int getShiftType() const { return shiftType; }
+    
+    // 判断是否为寄存器操作数
+    bool isRegister() const { return type == ARMOperandType::REGISTER; }
+    
+    // 判断是否为立即数操作数
+    bool isImmediate() const { return type == ARMOperandType::IMMEDIATE; }
+    
+    // 判断是否为内存操作数
+    bool isMemory() const { return type == ARMOperandType::MEMORY; }
+    
+    // 判断是否为标签操作数
+    bool isLabel() const { return type == ARMOperandType::LABEL; }
+    
+    // 判断是否为条件码操作数
+    bool isCondition() const { return type == ARMOperandType::CONDITION; }
+    
+    // 获取操作数的字符串表示
+    std::string toString() const;
+    
+private:
+    ARMOperandType type;    // 操作数类型
+    int64_t value;          // 操作数值（寄存器编号、立即数值、条件码）
+    int offset;             // 内存操作数的偏移量
+    std::string label;      // 标签名
+    int shift;              // 移位量
+    int shiftType;          // 移位类型
+};
+
+/**
+ * @brief ARM指令类
+ * 
+ * 表示一条完整的ARM指令，包括操作码和操作数
+ */
+class ARMInstruction {
+public:
+    /**
+     * @brief 构造函数
+     * 
+     * @param type 指令类型
+     */
+    ARMInstruction(ARMInstrType type);
+    
+    /**
+     * @brief 获取指令类型
+     */
+    ARMInstrType getType() const { return type; }
+    
+    /**
+     * @brief 获取指令条件码
+     */
+    ARMCondition getCondition() const { return condition; }
+    
+    /**
+     * @brief 设置指令条件码
+     * 
+     * @param cond 条件码
+     */
+    void setCondition(ARMCondition cond) { condition = cond; }
+    
+    /**
+     * @brief 添加操作数
+     * 
+     * @param op 操作数
+     */
+    void addOperand(const ARMOperand& op) { operands.push_back(op); }
+    
+    /**
+     * @brief 获取操作数数量
+     */
+    size_t getNumOperands() const { return operands.size(); }
+    
+    /**
+     * @brief 获取指定索引的操作数
+     * 
+     * @param index 操作数索引
+     */
+    const ARMOperand& getOperand(size_t index) const { return operands[index]; }
+    
+    /**
+     * @brief 设置指定索引的操作数
+     * 
+     * @param index 操作数索引
+     * @param op 新的操作数
+     */
+    void setOperand(size_t index, const ARMOperand& op) { operands[index] = op; }
+    
+    /**
+     * @brief 获取指令的字符串表示
+     */
+    std::string toString() const;
+    
+    /**
+     * @brief 从MIR指令创建ARM指令
+     * 
+     * @param mirInst MIR指令
+     * @return 创建的ARM指令列表
+     */
+    static std::vector<std::unique_ptr<ARMInstruction>> fromMIR(const MIR::MachineInstruction* mirInst);
+    
+private:
+    ARMInstrType type;                  // 指令类型
+    ARMCondition condition;             // 条件码
+    std::vector<ARMOperand> operands;   // 操作数列表
+};
+
+} // namespace ARM
+} // namespace Target
+
+#endif // ARM_INSTRUCTION_H 

@@ -1,1 +1,674 @@
-// ARM汇编输出
+#include "target/arm/ARMAsmPrinter.h"
+#include "target/arm/ARMInstruction.h"
+#include "utils/Debug.h"
+#include <iomanip>
+
+namespace ARM
+{
+
+// 构造函数
+ARMAsmPrinter::ARMAsmPrinter(std::ostream &os) : os(os), ownStream(false)
+{
+}
+
+ARMAsmPrinter::ARMAsmPrinter(const std::string &filename) : os(fileStream), ownStream(true)
+{
+    fileStream.open(filename);
+    if (!fileStream)
+    {
+        DEBUG_ERROR_CAT(Utils::DebugCategory::ASM_PRINT, "Could not open output file: " + filename);
+        throw std::runtime_error("Failed to open output file");
+    }
+}
+
+ARMAsmPrinter::~ARMAsmPrinter()
+{
+    if (ownStream && fileStream.is_open())
+    {
+        fileStream.close();
+    }
+}
+
+// 主要打印函数
+void ARMAsmPrinter::printModule(const MIR::MachineModule *module)
+{
+    DEBUG_INFO_CAT(Utils::DebugCategory::ASM_PRINT, "开始生成ARM汇编: " + module->getName());
+    
+    // 打印汇编头部
+    os << "// Generated ARM Assembly for: " << module->getName() << "\n\n";
+    
+    // 打印全局数据部分
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::ASM_PRINT, "生成全局数据段");
+    printGlobalData(module);
+    
+    // 打印每个函数
+    // 使用MachineModule提供的const方法访问函数列表
+    const auto &functions = module->getFunctions();
+    DEBUG_INFO_CAT(Utils::DebugCategory::ASM_PRINT, "总共有 " + std::to_string(functions.size()) + " 个函数需要生成");
+    
+    for (const auto &func : functions)
+    {
+        if (!func->getExternal())
+        {
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::ASM_PRINT, "生成函数: " + func->getName());
+            printFunction(func.get());
+        }
+        else
+        {
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::ASM_PRINT, "跳过外部函数: " + func->getName());
+        }
+    }
+    
+    DEBUG_INFO_CAT(Utils::DebugCategory::ASM_PRINT, "ARM汇编生成完成");
+}
+
+void ARMAsmPrinter::printFunction(const MIR::MachineFunction *func)
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::ASM_PRINT, "开始生成函数: " + func->getName());
+    
+    os << "\n";
+    os << ".global " << func->getName() << "\n";
+    os << ".type " << func->getName() << ", %function\n";
+    os << func->getName() << ":\n";
+    
+    // 打印函数序言
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::ASM_PRINT, "生成函数序言");
+    printFunctionPrologue(func);
+    
+    // 打印每个基本块
+    // 使用MachineFunction提供的const方法访问基本块列表
+    const auto &blocks = func->getBasicBlocks();
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::ASM_PRINT, 
+                     "函数 " + func->getName() + " 包含 " + std::to_string(blocks.size()) + " 个基本块");
+    
+    for (const auto &block : blocks)
+    {
+        DEBUG_VERBOSE_CAT(Utils::DebugCategory::ASM_PRINT, "生成基本块: " + block->getName());
+        printBasicBlock(block.get());
+    }
+    
+    // 打印函数尾声
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::ASM_PRINT, "生成函数尾声");
+    printFunctionEpilogue(func);
+    
+    os << ".size " << func->getName() << ", .-" << func->getName() << "\n";
+    
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::ASM_PRINT, "函数 " + func->getName() + " 生成完成");
+}
+
+void ARMAsmPrinter::printBasicBlock(const MIR::MachineBasicBlock *block)
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::ASM_PRINT, "开始生成基本块: " + block->getName());
+    
+    // 打印基本块标签
+    os << "." << block->getName() << ":\n";
+    
+    // 打印每条指令
+    indentLevel++;
+    
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::ASM_PRINT, 
+                     "基本块 " + block->getName() + " 包含 " + 
+                     std::to_string(block->getInstructionCount()) + " 条指令");
+    
+    // 遍历基本块中的每条MIR指令
+    const auto& instructions = block->getInstructions();
+    for (const auto& mirInst : instructions)
+    {
+        // 将MIR指令转换为ARM指令
+        auto armInsts = Target::ARM::ARMInstruction::fromMIR(mirInst.get());
+        
+        // 打印每条转换后的ARM指令
+        for (const auto& armInst : armInsts)
+        {
+            // 使用指令的字符串表示作为注释
+            std::string comment = "MIR: " + mirInst->toString();
+            printInstruction(armInst.get(), comment);
+        }
+    }
+    
+    indentLevel--;
+    
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::ASM_PRINT, "基本块 " + block->getName() + " 生成完成");
+}
+
+// 新增：打印ARMInstruction对象
+void ARMAsmPrinter::printInstruction(const Target::ARM::ARMInstruction* inst, const std::string &comment)
+{
+    printIndent();
+    
+    // 获取指令的字符串表示
+    std::string instStr = inst->toString();
+    os << instStr;
+    
+    // 添加注释
+    if (!comment.empty())
+    {
+        alignToColumn(40);
+        printComment(comment);
+    }
+    else
+    {
+        os << "\n";
+    }
+}
+
+// ARM特定指令打印
+void ARMAsmPrinter::printInstruction(const ARM::Opcode opcode, const std::vector<MIR::MachineOperand> &operands, const std::string &comment)
+{
+    printIndent();
+    
+    // 根据指令类型选择不同的格式化函数
+    if (InstructionSet::isArithmetic(opcode))
+    {
+        printArithmeticInst(opcode, operands);
+    }
+    else if (InstructionSet::isMemoryOperation(opcode))
+    {
+        printMemoryInst(opcode, operands);
+    }
+    else if (InstructionSet::isControlFlow(opcode))
+    {
+        printControlFlowInst(opcode, operands);
+    }
+    else if (InstructionSet::isFloatingPoint(opcode))
+    {
+        printFloatInst(opcode, operands);
+    }
+    else
+    {
+        // 默认情况下，打印指令名和所有操作数
+        os << InstructionSet::getOpcodeName(opcode);
+        
+        for (size_t i = 0; i < operands.size(); ++i)
+        {
+            os << (i == 0 ? " " : ", ") << formatOperand(operands[i]);
+        }
+    }
+    
+    // 添加注释
+    if (!comment.empty())
+    {
+        alignToColumn(40);
+        printComment(comment);
+    }
+    else
+    {
+        os << "\n";
+    }
+}
+
+// 打印带条件码的分支指令
+void ARMAsmPrinter::printBranchInstruction(
+    ARM::Opcode opcode, ARM::ConditionCode condCode, const std::vector<MIR::MachineOperand> &operands, const std::string &comment)
+{
+    printIndent();
+    
+    // 获取带有条件码的指令名
+    std::string instrName;
+    if (opcode == Opcode::BCOND)
+    {
+        instrName = InstructionSet::getBranchWithCondName(condCode);
+    }
+    else
+    {
+        instrName = InstructionSet::getOpcodeName(opcode) + "." + InstructionSet::getConditionCodeName(condCode);
+    }
+    
+    os << instrName;
+    
+    // 打印操作数
+    for (size_t i = 0; i < operands.size(); ++i)
+    {
+        os << (i == 0 ? " " : ", ") << formatOperand(operands[i]);
+    }
+    
+    // 添加注释
+    if (!comment.empty())
+    {
+        alignToColumn(40);
+        printComment(comment);
+    }
+    else
+    {
+        os << "\n";
+    }
+}
+
+// 全局数据打印
+void ARMAsmPrinter::printGlobalData(const MIR::MachineModule *module)
+{
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::ASM_PRINT, "开始生成全局数据段");
+    
+    os << ".data\n";
+    
+    // 打印全局变量
+    // 使用MachineModule提供的const方法访问全局变量列表
+    const auto &globalVars = module->getGlobalVariables();
+    
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::ASM_PRINT, 
+                   "模块包含 " + std::to_string(globalVars.size()) + " 个全局变量");
+    
+    for (const auto &globalVar : globalVars)
+    {
+        const std::string &name = globalVar->getName();
+        
+        DEBUG_VERBOSE_CAT(Utils::DebugCategory::ASM_PRINT, "生成全局变量: " + name);
+        
+        os << ".global " << name << "\n";
+        os << ".align " << globalVar->getAlignment() << "\n";
+        os << name << ":\n";
+        
+        // 如果是常量
+        if (globalVar->getConstant())
+        {
+            printDirective(".section .rodata");
+        }
+        
+        // 根据变量类型打印相应的数据指令
+        const std::vector<uint8_t> &data = globalVar->getInitialData();
+        
+        if (data.empty())
+        {
+            // 未初始化的数据
+            os << "    .zero " << globalVar->getSize() << "\n";
+        }
+        else
+        {
+            // 已初始化的数据
+            os << "    .byte ";
+            for (size_t j = 0; j < data.size(); ++j)
+            {
+                if (j > 0)
+                {
+                    os << ", ";
+                }
+                os << static_cast<int>(data[j]);
+            }
+            os << "\n";
+        }
+    }
+    
+    os << "\n.text\n";
+}
+
+// 函数序言
+void ARMAsmPrinter::printFunctionPrologue(const MIR::MachineFunction *func)
+{
+    printIndent();
+    os << "// 函数序言\n";
+    
+    printIndent();
+    os << "stp x29, x30, [sp, #-16]!\n";
+    
+    printIndent();
+    os << "mov x29, sp\n";
+    
+    // 如果有局部变量，为它们分配栈空间
+    int frameSize = func->getStackFrameSize();
+    if (frameSize > 0)
+    {
+        printIndent();
+        os << "sub sp, sp, #" << frameSize << "\n";
+    }
+    
+    // 保存被调用者保存的寄存器
+    // 这里简化处理，实际应该根据函数中使用的寄存器情况决定
+    printIndent();
+    os << "// 保存被调用者保存的寄存器\n";
+}
+
+// 函数尾声
+void ARMAsmPrinter::printFunctionEpilogue(const MIR::MachineFunction *func)
+{
+    printIndent();
+    os << "// 函数尾声\n";
+    
+    // 恢复被调用者保存的寄存器
+    printIndent();
+    os << "// 恢复被调用者保存的寄存器\n";
+    
+    // 如果有局部变量，释放为它们分配的栈空间
+    int frameSize = func->getStackFrameSize();
+    if (frameSize > 0)
+    {
+        printIndent();
+        os << "add sp, sp, #" << frameSize << "\n";
+    }
+    
+    printIndent();
+    os << "ldp x29, x30, [sp], #16\n";
+    
+    printIndent();
+    os << "ret\n";
+}
+
+// 不同指令类型的格式化
+void ARMAsmPrinter::printArithmeticInst(ARM::Opcode opcode, const std::vector<MIR::MachineOperand> &ops)
+{
+    os << InstructionSet::getOpcodeName(opcode);
+    
+    switch (opcode)
+    {
+    case Opcode::ADD:
+    case Opcode::SUB:
+    case Opcode::MUL:
+    case Opcode::SDIV:
+        // 标准三操作数格式: ADD dst, src1, src2
+        if (ops.size() >= 3)
+        {
+            os << " " << formatOperand(ops[0]) << ", " << formatOperand(ops[1]) << ", " << formatOperand(ops[2]);
+        }
+        break;
+        
+    case Opcode::MOV:
+        // 两操作数格式: MOV dst, src
+        if (ops.size() >= 2)
+        {
+            os << " " << formatOperand(ops[0]) << ", " << formatOperand(ops[1]);
+        }
+        break;
+        
+    case Opcode::CMP:
+        // 两操作数格式: CMP src1, src2
+        if (ops.size() >= 2)
+        {
+            os << " " << formatOperand(ops[0]) << ", " << formatOperand(ops[1]);
+        }
+        break;
+        
+    default:
+        // 默认情况下，打印所有操作数
+        for (size_t i = 0; i < ops.size(); ++i)
+        {
+            os << (i == 0 ? " " : ", ") << formatOperand(ops[i]);
+        }
+    }
+    
+    os << "\n";
+}
+
+void ARMAsmPrinter::printMemoryInst(ARM::Opcode opcode, const std::vector<MIR::MachineOperand> &ops)
+{
+    os << InstructionSet::getOpcodeName(opcode);
+    
+    switch (opcode)
+    {
+    case Opcode::LDR:
+    case Opcode::STR:
+        // 内存访问格式: LDR dst, [base, offset]
+        if (ops.size() >= 3)
+        {
+            os << " " << formatOperand(ops[0]) << ", " << formatMemoryOperand(ops[1], ops[2], AddressingMode::RegisterOffset);
+        }
+        else if (ops.size() >= 2)
+        {
+            // 简单内存地址: LDR dst, [base]
+            os << " " << formatOperand(ops[0]) << ", [" << formatOperand(ops[1]) << "]";
+        }
+        break;
+        
+    case Opcode::LDP:
+    case Opcode::STP:
+        // 对寄存器格式: STP x0, x1, [sp, #16]
+        if (ops.size() >= 4)
+        {
+            os << " " << formatOperand(ops[0]) << ", " << formatOperand(ops[1]) << ", ";
+            os << formatMemoryOperand(ops[2], ops[3], AddressingMode::RegisterOffset);
+        }
+        break;
+        
+    case Opcode::ADRP:
+        // 地址计算: ADRP dst, symbol
+        if (ops.size() >= 2)
+        {
+            os << " " << formatOperand(ops[0]) << ", " << formatOperand(ops[1]);
+        }
+        break;
+        
+    default:
+        // 默认情况下，打印所有操作数
+        for (size_t i = 0; i < ops.size(); ++i)
+        {
+            os << (i == 0 ? " " : ", ") << formatOperand(ops[i]);
+        }
+    }
+    
+    os << "\n";
+}
+
+void ARMAsmPrinter::printControlFlowInst(ARM::Opcode opcode, const std::vector<MIR::MachineOperand> &ops)
+{
+    os << InstructionSet::getOpcodeName(opcode);
+    
+    switch (opcode)
+    {
+    case Opcode::B:
+    case Opcode::BL:
+        // 无条件跳转: B label
+        if (ops.size() >= 1)
+        {
+            os << " " << formatOperand(ops[0]);
+        }
+        break;
+        
+    case Opcode::CBZ:
+    case Opcode::CBNZ:
+        // 比较跳转: CBZ reg, label
+        if (ops.size() >= 2)
+        {
+            os << " " << formatOperand(ops[0]) << ", " << formatOperand(ops[1]);
+        }
+        break;
+        
+    case Opcode::RET:
+        // 返回指令: RET [lr]
+        if (ops.size() >= 1)
+        {
+            os << " " << formatOperand(ops[0]);
+        }
+        break;
+        
+    default:
+        // 默认情况下，打印所有操作数
+        for (size_t i = 0; i < ops.size(); ++i)
+        {
+            os << (i == 0 ? " " : ", ") << formatOperand(ops[i]);
+        }
+    }
+    
+    os << "\n";
+}
+
+void ARMAsmPrinter::printFloatInst(ARM::Opcode opcode, const std::vector<MIR::MachineOperand> &ops)
+{
+    os << InstructionSet::getOpcodeName(opcode);
+    
+    switch (opcode)
+    {
+    case Opcode::FADD:
+    case Opcode::FSUB:
+    case Opcode::FMUL:
+    case Opcode::FDIV:
+        // 标准三操作数格式: FADD dst, src1, src2
+        if (ops.size() >= 3)
+        {
+            os << " " << formatOperand(ops[0]) << ", " << formatOperand(ops[1]) << ", " << formatOperand(ops[2]);
+        }
+        break;
+        
+    case Opcode::FMOV:
+        // 两操作数格式: FMOV dst, src
+        if (ops.size() >= 2)
+        {
+            os << " " << formatOperand(ops[0]) << ", " << formatOperand(ops[1]);
+        }
+        break;
+        
+    case Opcode::FCMP:
+        // 两操作数格式: FCMP src1, src2
+        if (ops.size() >= 2)
+        {
+            os << " " << formatOperand(ops[0]) << ", " << formatOperand(ops[1]);
+        }
+        break;
+        
+    default:
+        // 默认情况下，打印所有操作数
+        for (size_t i = 0; i < ops.size(); ++i)
+        {
+            os << (i == 0 ? " " : ", ") << formatOperand(ops[i]);
+        }
+    }
+    
+    os << "\n";
+}
+
+// 操作数格式化
+std::string ARMAsmPrinter::formatOperand(const MIR::MachineOperand &op)
+{
+    std::string result;
+    
+    switch (op.getType())
+    {
+    case MIR::OperandType::VirtualRegister:
+        {
+            int regId = op.getVirtualReg();
+            result = "v" + std::to_string(regId);
+        }
+        break;
+        
+    case MIR::OperandType::PhysicalRegister:
+        {
+            int regId = op.getPhysicalReg();
+            bool isFloat = (op.getRegType() == MIR::VRegType::Float);
+            result = getRegisterName(regId, isFloat);
+        }
+        break;
+        
+    case MIR::OperandType::Immediate:
+        result = "#" + std::to_string(op.getImmediate());
+        break;
+        
+    case MIR::OperandType::GlobalSymbol:
+        result = op.getSymbolName();
+        break;
+        
+    case MIR::OperandType::BasicBlock:
+    case MIR::OperandType::BasicBlockLabel:
+        if (op.getTargetBlock())
+        {
+            result = "." + op.getTargetBlock()->getName();
+        }
+        else
+        {
+            result = "<invalid_block>";
+        }
+        break;
+        
+    case MIR::OperandType::MemoryAddress:
+        result = "[fp, #" + std::to_string(op.getMemoryOffset()) + "]";
+        break;
+        
+    default:
+        result = "<unknown_operand>";
+    }
+    
+    return result;
+}
+
+std::string ARMAsmPrinter::formatMemoryOperand(const MIR::MachineOperand &base, const MIR::MachineOperand &offset, ARM::AddressingMode mode)
+{
+    std::string result;
+    
+    switch (mode)
+    {
+    case AddressingMode::RegisterOffset:
+        result = "[" + formatOperand(base) + ", " + formatOperand(offset) + "]";
+        break;
+        
+    case AddressingMode::PreIndex:
+        result = "[" + formatOperand(base) + ", " + formatOperand(offset) + "]!";
+        break;
+        
+    case AddressingMode::PostIndex:
+        result = "[" + formatOperand(base) + "], " + formatOperand(offset);
+        break;
+        
+    default:
+        result = "[" + formatOperand(base) + "]";
+    }
+    
+    return result;
+}
+
+// 寄存器名称
+std::string ARMAsmPrinter::getRegisterName(int regNum, bool isFloat)
+{
+    Register reg = static_cast<Register>(regNum);
+    
+    if (isFloat)
+    {
+        // 浮点寄存器
+        return "s" + RegisterInfo::getName(reg);
+    }
+    else
+    {
+        // 整数寄存器
+        return RegisterInfo::getName(reg);
+    }
+}
+
+// 辅助格式化方法
+void ARMAsmPrinter::printIndent()
+{
+    for (int i = 0; i < indentLevel * indentSize; ++i)
+    {
+        os << " ";
+    }
+}
+
+void ARMAsmPrinter::printLabel(const std::string &label)
+{
+    os << label << ":\n";
+}
+
+void ARMAsmPrinter::printComment(const std::string &comment)
+{
+    os << "// " << comment << "\n";
+}
+
+void ARMAsmPrinter::printDirective(const std::string &directive)
+{
+    printIndent();
+    os << directive << "\n";
+}
+
+std::string ARMAsmPrinter::generateTempLabel()
+{
+    return ".L" + std::to_string(tempLabelCounter++);
+}
+
+// 指令字符串对齐
+void ARMAsmPrinter::alignToColumn(int column)
+{
+    int currentColumn = 0;
+    // 计算当前列位置
+    // 简化处理，假设每个缩进是indentSize个空格
+    currentColumn = indentLevel * indentSize;
+    
+    // 如果当前列已经超过目标列，至少添加一个空格
+    if (currentColumn >= column)
+    {
+        os << " ";
+    }
+    else
+    {
+        // 添加空格直到达到目标列
+        for (int i = currentColumn; i < column; ++i)
+        {
+            os << " ";
+        }
+    }
+}
+
+} // namespace ARM
