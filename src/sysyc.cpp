@@ -534,10 +534,10 @@ int main(int argc, char **argv)
     // return EXIT_SUCCESS;
 
     // 运行ARM指令和汇编打印器测试
-    Utils::Debug::info("Running ARM Instruction and AsmPrinter test...");
-    testARMInstruction();
-    Utils::Debug::cleanup();
-    return EXIT_SUCCESS;
+    // Utils::Debug::info("Running ARM Instruction and AsmPrinter test...");
+    // testARMInstruction();
+    // Utils::Debug::cleanup();
+    // return EXIT_SUCCESS;
 
     // 原始编译器代码从这里开始
     Utils::Debug::info("SysY Compiler started");
