@@ -29,17 +29,6 @@ std::any SysYIRGenerator::visitDecl(SysYParser::DeclContext *ctx)
     }
 }
 
-/**
- * @brief 处理变量初始化,支持标量和数组的初始化
- * @param ctx SysYParser的InitVal上下文指针
- * @param type 变量的类型
- * @param generator SysYIR生成器指针
- * @return std::any 返回初始化后的Value*值
- *
- * 该函数根据上下文处理变量的初始化:
- * - 对于标量变量,直接返回表达式的值
- * - 对于数组变量,递归处理每个元素的初始化,并创建数组初始化器
- */
 
 Value *createZeroValue(Type *type)
 {
@@ -314,27 +303,19 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                         // 2. 计算存储位置（使用 CreateGEP）
                         // CreateGEP 计算指针偏移，得到目标地址
                         std::string regName = name + "_" + std::to_string(index);  
-                        //Value * addr = std::any_cast<Value *>(builder.createGetElementPtrInst(baseType, alloca, {indexValue}, {}, {}, regName));
-                         // 生成多维索引（例如 dimensions=[2,3], linearIndex=4 → indices=[1,1]）
+                        
+                        // 生成多维索引（例如 dimensions=[2,3], linearIndex=4 → indices=[1,1]）
                         std::vector<Value*> indices;
                         size_t remaining = index;
-                       
+                        
                         for (size_t dimSize : strides) {
                             indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
                             remaining %= dimSize;
                         }
-                        // 预计算维度步长
 
-                        /* 构建 GEP 索引 [0, i, j, ...]
-                        std::vector<Value*> gepIndices;
-                        gepIndices.push_back(ConstantValue::get(0)); // 必须的初始0索引
-                        for (auto* idx : indices) {
-                            gepIndices.push_back(idx);
-                        }*/
-                        GetElementPtrInst * addr = builder.createGetElementPtrInst(pointerType, alloca, indices, dimensions, {0}, regName);
-                        //LoadInst* load = builder.createLoadInst(static_cast<Value*>(addr));
+                        // 使用 baseType 的指针类型作为结果类型
+                        GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, regName);
                         
-                        // 3. 存储到指定地址
                         builder.createStoreInst(e, static_cast<Value*>(addr));                 
                     }
                     index++;
@@ -608,7 +589,7 @@ std::any SysYIRGenerator::processConstDef(
                         for (auto* idx : indices) {
                             gepIndices.push_back(idx);
                         }*/
-                        GetElementPtrInst * addr = builder.createGetElementPtrInst(pointerType, alloca, indices, dimensions, {0}, regName);
+                        GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, regName);
                         
                         // 3. 存储到指定地址
                         builder.createStoreInst(e, static_cast<Value*>(addr));                 

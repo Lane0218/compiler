@@ -98,3 +98,23 @@ compiler main.sy --emit-ir -o main.ir -d -l compile.log
 # 详细调试模式下生成汇编代码
 compiler main.sy -v -o main.s
 ```
+
+#1)bash ./fresh.sh 这一步是重新编译
+#2)bash ./IR.sh 这一步是生成IR，没有留报错日志。log/cplog里面是刘学长写的那个debug日志
+#3)bash ./comb.sh 这一步是复制库IR到文件头，没有留报错日志
+#4)bash ./exec1.sh 这一步是生成s文件，报错日志在log/s_log（空的就是对的）
+#5)bash ./exec2.sh 这一步是生成exe文件，报错日志在log/e_log（空的就是对的，缺的就是没编s的）
+#6)bash ./run.sh 这一步是运行exe文件，输出结果在log/r_log
+#7)bash ./cmp.sh 这一是统计输出结果。命令行有显示，但是会留存用时间戳命名的日志到testLOG文件夹里。每一个执行成功的都会有记录，/xxx/xxx.ir:执行结果相同or不同。testdata里面的.out和r_log里的.rlog比。
+
+#这种是对整个testdata文件夹进行编译
+bash ./fresh.sh
+bash ./IR.sh
+bash ./comb.sh
+bash ./exec1.sh
+bash ./exec2.sh
+bash ./run.sh
+bash ./cmp.sh
+
+#这种是对单独的sysy文件进行编译
+./compile_ir.sh testdata/h_functional/02_ret_in_block.sy

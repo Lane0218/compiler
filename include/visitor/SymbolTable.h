@@ -5,7 +5,6 @@
 #include <memory>
 #include <forward_list>
 #include <unordered_map>
-
 namespace sysy {
 
 class SymbolTable {
@@ -20,11 +19,8 @@ class SymbolTable {
   struct SymbolEntry {
     sysy::Value* value;        // 实际的 Value（对于数组是 alloca 指令）
     sysy::Type* originalType;  // 原始类型（对于数组是 ArrayType）
-   
     SymbolEntry() : value(nullptr), originalType(nullptr) {}
-    
-    SymbolEntry(sysy::Value* val, sysy::Type* type) 
-        : value(val), originalType(type) {}
+    SymbolEntry(sysy::Value* val, sysy::Type* type) : value(val), originalType(type) {}
   };
 
 public:
@@ -63,6 +59,9 @@ public:
 private:
   /** 符号表的实现 */
   std::forward_list<std::pair<ScopeKind, std::unordered_map<std::string, SymbolEntry>>> symbols; 
+  
+  /** 变量计数器，用于生成唯一的LLVM变量名 */
+  static int varCounter;
 
 public:
   SymbolTable() = default;
@@ -78,17 +77,35 @@ public:
     return !symbols.empty() && symbols.front().first == Block;
   }
 
+  /** 生成唯一的LLVM变量名 */
+  std::string generateUniqueName(const std::string& originalName) {
+    if (isGlobalScope()) {
+      // 全局变量
+      return  originalName;
+    } else {
+      return originalName + "." + std::to_string(varCounter++);
+    }
+  }
+
   /** 为当前作用域插入符号 */
   
-  // 原有的简单插入方法（向后兼容）
+  // 修改后的插入方法，自动生成唯一名称并设置Value的名称
   void insert(const std::string& name, sysy::Value* value) {
     assert(not symbols.empty());
+    std::string uniqueName = generateUniqueName(name);
+    
+    // 设置Value对象的名称（去掉前缀，因为printVarName会自动添加）
+    value->setName(uniqueName);
     symbols.front().second[name] = SymbolEntry(value, value->getType());
   }
   
   // 新的插入方法，支持指定原始类型
   void insert(const std::string& name, sysy::Value* value, sysy::Type* originalType) {
     assert(not symbols.empty());
+    std::string uniqueName = generateUniqueName(name);
+    
+    // 设置Value对象的名称（去掉前缀，因为printVarName会自动添加）
+    value->setName(uniqueName);
     symbols.front().second[name] = SymbolEntry(value, originalType);
   }
   
@@ -97,9 +114,12 @@ public:
     insert(name, allocaInst, arrayType);
   }
   
-  // 专门用于插入函数的方法（为了语义清晰）
+  // 专门用于插入函数的方法（为了语义清晰）  
   void insertFunction(const std::string& name, sysy::Value* function, sysy::Type* functionType) {
-    insert(name, function, functionType);
+    assert(not symbols.empty());
+    // 函数名不需要唯一后缀，直接使用原名
+    std::string functionName = name;
+    symbols.front().second[name] = SymbolEntry(function, functionType);
   }
 
   /** 查找符号 - 多个版本 */
@@ -179,4 +199,7 @@ private:
   }
 };
 
-} // namespace sysy （（是不是要给符号表加个逻辑
+// 静态成员声明
+inline int SymbolTable::varCounter = 0;
+
+}
