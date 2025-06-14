@@ -314,10 +314,8 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
     // 3. 创建条件判断块和then块
     auto *condBlock = func->addBasicBlock("if.cond." + std::to_string(currentIfID));
     auto *thenBlock = func->addBasicBlock("if.then." + std::to_string(currentIfID));
-    BasicBlock *elseBlock = nullptr;
-    if (ctx->stmt().size() > 1) {
-        elseBlock = func->addBasicBlock("if.else." + std::to_string(currentIfID));
-    }
+    auto *elseBlock = func->addBasicBlock("if.else." + std::to_string(currentIfID));
+
 
     // 4. 跳转到条件判断块（与while相同的跳转逻辑）
     builder.createUncondBrInst(condBlock, {});
@@ -326,7 +324,7 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
     builder.setPosition(condBlock, condBlock->begin());
     Value *condValue = nullptr;
     try {
-        builder.pushTF(thenBlock, elseBlock ? elseBlock : nullptr);
+        builder.pushTF(thenBlock, elseBlock);
         condValue = std::any_cast<Value *>(visitCond(ctx->cond()));
         builder.popTF();
     }
@@ -335,15 +333,9 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
         throw SemanticError("Invalid condition in if statement");
     }
 
-    // 6. 根据是否有else分支处理跳转
-    if (ctx->stmt().size() == 1) {
-        // 只有then块的情况，创建一个空的else块
-        elseBlock = func->addBasicBlock("if.else." + std::to_string(currentIfID));
-        builder.createCondBrInst(condValue, thenBlock, elseBlock, {}, {});
-    } else {
-        // if-else情况
-        builder.createCondBrInst(condValue, thenBlock, elseBlock, {}, {});
-    }
+
+    builder.createCondBrInst(condValue, thenBlock, elseBlock, {}, {});
+    
 
     // 7. 处理then块
     builder.setPosition(thenBlock, thenBlock->begin());

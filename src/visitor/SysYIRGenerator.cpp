@@ -195,10 +195,7 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
         }
     }
 
-    auto nextBlock = func->addBasicBlock("next");
-    auto brInst = builder.createUncondBrInst(nextBlock, {});
-    builder.setPosition(nextBlock, nextBlock->begin());
-
+    // 直接访问函数体，让visitBlock创建新的基本块
     visitBlock(ctx->block());
 
     return func;
@@ -468,19 +465,33 @@ Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
  * @return 返回std::any类型的空指针，表示该函数不返回具体值。
  * @author ljc
  */
-std::any SysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx)
-{
-    // 创建新的作用域
+// 简单版本（修正了原始问题）
+std::any SysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx) {
     SymbolTable::BlockScope scope(mTables);
-
-    // 遍历所有blockItem
-    for (auto blockItem : ctx->blockItem())
-    {
-        visitBlockItem(blockItem);
+    
+    Function *func = builder.getBasicBlock()->getParent();
+    if (!func) {
+        throw SemanticError("Block outside a function");
     }
+    
+    BasicBlock *curBlock = builder.getBasicBlock();
+    
+    for (auto blockItem : ctx->blockItem()) {
+        if (!curBlock) break;
+        
+        // 安全检查终结符
+        const auto &instructions = curBlock->getInstructions();
+        if (!instructions.empty() && instructions.back()->isTerminator()) {
+            break;
+        }
+        
+        builder.setPosition(curBlock, curBlock->end());
+        visitBlockItem(blockItem);
+        curBlock = builder.getBasicBlock();
+    }
+    
     return builder.getBasicBlock();
 }
-
 /**
  * @brief 访问并处理块级项目（BlockItem）。
  *
