@@ -1,0 +1,9 @@
+int main(int x)
+{
+    int a = 1;
+    if(x > 0)
+        a += 1;
+    else
+        a = 0;
+    return 0;
+}

@@ -1447,6 +1447,7 @@ private:
 class PhiInst : public Instruction
 {
     friend class IRBuilder;
+    AllocaInst* alloca; // 关联的alloca指令
 
 public:
     PhiInst(Type *type, BasicBlock *parent, const std::string &name = "")
@@ -1481,21 +1482,9 @@ public:
     {
         return dyncast<BasicBlock>(getOperand(2 * i + 1));
     }
-
-    void print(std::ostream &os) const override
-    {
-        //os << getName() << " = phi " << *getType() << " ";
-        for (int i = 0; i < getNumIncomings(); ++i)
-        {
-            if (i != 0)
-                os << ", ";
-            os << "[ ";
-            getIncomingValue(i)->print(os);
-            os << ", ";
-            os << getIncomingBlock(i)->getName();
-            os << " ]";
-        }
-    }
+    void setAlloca(AllocaInst* a) { alloca = a; }
+    AllocaInst* getAlloca() const { return alloca; }
+    void print(std::ostream &os) const override;
 }; // class PhiInst
 
 class Module;

@@ -585,6 +585,8 @@ int main(int argc, char **argv)
 
         if (argStopAfter == "ir")
         {
+            argEnableOptimization = false;  // 明确禁用优化
+            argDisableOptimization = true;
             Utils::Debug::info("Stopping after IR generation");
             ostringstream oss;
             moduleIR->print(oss);
@@ -598,16 +600,17 @@ int main(int argc, char **argv)
         {
             Utils::Debug::info("Starting IR optimization...");
             // 实现以后再启用
-            // IR::IROptimizer optimizer;
-            // bool            optimized = optimizer.optimize(moduleIR);
-            // if (optimized)
-            // {
-            //     Utils::Debug::info("IR optimization completed - transformations applied");
-            // }
-            // else
-            // {
-            //     Utils::Debug::info("IR optimization completed - no transformations needed");
-            // }
+            pass::IROptimizer optimizer;
+            bool            optimized = optimizer.optimize(moduleIR);
+            if (optimized)
+            {
+                 Utils::Debug::info("IR optimization completed - transformations applied");
+            
+            }
+            else
+            {
+                 Utils::Debug::info("IR optimization completed - no transformations needed");
+            }
         }
         else
         {
