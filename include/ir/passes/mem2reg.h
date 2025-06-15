@@ -3,6 +3,7 @@
 #define MEM2REG_H
 
 #include "ir/IR.h"
+#include "ir/IRBuilder.h"
 #include <vector>
 #include <map>
 #include <set>
@@ -10,6 +11,7 @@
 #include <queue>
 
 #include "ir/IRPass.h"
+#include "ir/IRPassManager.h"
 /*class Mem2RegPass : public IRPass {
 public:
   void run(Function& func) override;  // 核心优化逻辑
@@ -23,6 +25,9 @@ private:
     std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>> doms;
     std::map<sysy::BasicBlock*, sysy::BasicBlock*> idom;
     std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>> dominanceFrontier;
+    std::map<sysy::BasicBlock*, std::vector<sysy::BasicBlock*>> children; // 添加
+public:
+    const std::vector<sysy::BasicBlock*>& getChildren(sysy::BasicBlock* block) const;
     //const std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>>& getDominanceFrontier() const;
 
     void computeDominance();
@@ -38,38 +43,39 @@ public:
     const std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>>& getDominanceFrontier() const ;
 };
 
-class Mem2Reg : public IR::FunctionPass{
+
+
+class Mem2RegPass : public pass::FunctionPass {
 private:
-    sysy::Function* function;
-    DominatorTree domTree;
-    std::vector<sysy::AllocaInst*> candidates;
-    
-    // For SSA construction
     struct VariableState {
         std::stack<sysy::Value*> stack;
         std::set<sysy::Instruction*> deadInstructions;
     };
     
-    void collectCandidates();
-    void insertPhiNodes(sysy::AllocaInst* alloca);
-    void renameVariables(sysy::BasicBlock* block, sysy::AllocaInst* alloca, 
-                         std::map<sysy::AllocaInst*, VariableState>& states);
+    bool isAllocaPromotable(sysy::AllocaInst* alloca);
+    std::set<sysy::BasicBlock*> computeLiveInBlocks(sysy::AllocaInst* alloca);
+    void collectCandidates(sysy::Function* func, 
+                           std::vector<sysy::AllocaInst*>& candidates);
+    void insertPhiNodes(sysy::AllocaInst* alloca, 
+                       sysy::Function* func,
+                       DominatorTree& domTree);
+    void renameVariables(sysy::BasicBlock* block, 
+                         sysy::AllocaInst* alloca, 
+                         std::map<sysy::AllocaInst*, VariableState>& states,
+                         sysy::Function* func,
+                         DominatorTree& domTree);
     void removeDeadInstructions(sysy::AllocaInst* alloca, 
-                                const std::set<sysy::Instruction*>& deadInstructions);
+                                const std::set<sysy::Instruction*>& deadInstructions,
+                                sysy::Function* func);
+    sysy::PhiInst* createPhiNode(sysy::BasicBlock* block, sysy::AllocaInst* alloca);
     
 public:
-    // 正确写法（显式初始化基类）
-    Mem2Reg(sysy::Function* func) 
-        : IR::FunctionPass("Mem2Reg"),  // 调用基类构造函数
-        function(func), 
-        domTree(func) {}
-    
-    //bool run();
-      bool run(sysy::Function& func);/*{
-      Mem2Reg mem2reg(&func);
-      mem2reg.run();
-    }*/
+    Mem2RegPass() : pass::FunctionPass("Mem2Reg") {}  // 无参构造函数
+
+    bool runOnFunction(sysy::Function *function) override;
+    sysy::Value* getUndefValue(sysy::Type* type);
 };
+
 
 } 
 

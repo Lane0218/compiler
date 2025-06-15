@@ -15,7 +15,7 @@ class Function;
 class BasicBlock;
 }
 
-namespace IR
+namespace pass
 {
 
 class IRPassManager
@@ -59,6 +59,9 @@ public:
     }
     void resetStatistics();
     void printStatistics() const;
+    // Existing code...
+    size_t getTransformations() const { return totalTransformations; }  // ✅ New getter
+    //size_t getPassesRun() const { return passesRun; }                   // ✅ New getter
 
     // 调试
     void listPasses() const;

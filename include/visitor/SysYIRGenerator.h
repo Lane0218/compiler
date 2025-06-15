@@ -38,6 +38,8 @@ private:
 
     Value *ensureValue(std::any &result);
     Value *getLoadedValue(std::any &result);
+    void collectLocalVars(SysYParser::BlockContext *ctx, 
+                                     std::vector<std::pair<std::string, Type*>>& localVars);
 
 private:
     // 注册SysY运行时库函数到符号表和IR模块中。

@@ -4,7 +4,7 @@
 
 #include <memory>
 #include <string>
-
+#include "IR.h"
 // 使用正确的命名空间
 namespace sysy
 {
@@ -13,7 +13,7 @@ class Function;
 class BasicBlock;
 }
 
-namespace IR
+namespace pass
 {
 
 // Pass类型
