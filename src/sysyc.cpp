@@ -9,6 +9,7 @@
 #include "target/arm/ARMInstructionSet.h"
 #include "target/arm/ARMRegisterInfo.h"
 #include "target/arm/ARMInstruction.h"
+#include "target/arm/ARMInstrSelect.h"
 #include "target/arm/ARMAsmPrinter.h"
 #include "utils/Debug.h"
 #include "visitor/SysYIRGenerator.h"
@@ -513,6 +514,88 @@ void testARMInstruction()
     Utils::Debug::info("ARM指令和汇编打印器测试完成");
 }
 
+// 测试MIR->汇编码流程
+void testMIRToAssembly() {
+    Utils::Debug::setDebugLevel(Utils::DebugLevel::DEBUG);
+    Utils::Debug::info("开始测试MIR->汇编码流程");
+
+    // 创建模块
+    auto module = std::make_unique<MIR::MachineModule>("test_module");
+
+    // 创建函数
+    auto func = std::make_unique<MIR::MachineFunction>("main");
+    func->setReturnType(MIR::VRegType::Integer);
+
+    // 创建基本块
+    auto entryBlock = std::make_unique<MIR::MachineBasicBlock>("entry");
+
+    // 创建虚拟寄存器
+    int vreg1 = func->createVirtualRegister(MIR::VRegType::Integer);
+    int vreg2 = func->createVirtualRegister(MIR::VRegType::Integer);
+
+    // 创建指令：vreg1 = 3
+    auto moveInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::MOVE);
+    moveInstr->addOperand(MIR::MachineOperand::createVReg(vreg1, MIR::VRegType::Integer));
+    moveInstr->addOperand(MIR::MachineOperand::createImmediate(3));
+    moveInstr->setComment("load constant 3");
+    Utils::Debug::info("创建MOVE指令: " + moveInstr->toString());
+
+    // 创建ADD指令：vreg2 = vreg1 + 7
+    auto addInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::ADD);
+    addInstr->addOperand(MIR::MachineOperand::createVReg(vreg2, MIR::VRegType::Integer));
+    addInstr->addOperand(MIR::MachineOperand::createVReg(vreg1, MIR::VRegType::Integer));
+    addInstr->addOperand(MIR::MachineOperand::createImmediate(7));
+    addInstr->setComment("add vreg1 + 7");
+    Utils::Debug::info("创建ADD指令: " + addInstr->toString());
+
+    // 创建返回指令：return vreg2
+    auto retInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::RETURN);
+    retInstr->addOperand(MIR::MachineOperand::createVReg(vreg2, MIR::VRegType::Integer));
+    Utils::Debug::info("创建RETURN指令: " + retInstr->toString());
+
+    // 将指令添加到基本块
+    entryBlock->addInstruction(std::move(moveInstr));
+    entryBlock->addInstruction(std::move(addInstr));
+    entryBlock->addInstruction(std::move(retInstr));
+
+    // 将基本块添加到函数
+    func->addBasicBlock(std::move(entryBlock));
+
+    // 将函数添加到模块
+    module->addFunction(std::move(func));
+    
+    Utils::Debug::info("MIR模块创建完成: \n" + module->toString());
+
+    // 创建ARM指令选择器
+    Target::ARM::ARMInstrSelect instrSelect;
+    Utils::Debug::info("开始执行ARM指令选择...");
+
+    // 执行指令选择
+    bool changed = instrSelect.runOnModule(module.get());
+    Utils::Debug::info("指令选择完成，changed = " + std::to_string(changed));
+    Utils::Debug::info("指令选择后的MIR模块: \n" + module->toString());
+
+    // 创建ARM汇编打印器
+    std::stringstream ss;
+    ARM::ARMAsmPrinter printer(ss);
+    Utils::Debug::info("开始生成ARM汇编代码...");
+
+    // 打印汇编代码
+    printer.printModule(module.get());
+    std::string asmCode = ss.str();
+    Utils::Debug::info("生成的汇编代码：\n" + asmCode);
+
+    // 输出到文件
+    std::ofstream fout("test_output.s");
+    if (fout) {
+        fout << asmCode;
+        fout.close();
+        Utils::Debug::info("汇编代码已写入 test_output.s");
+    } else {
+        Utils::Debug::error("无法打开输出文件 test_output.s");
+    }
+}
+
 int main(int argc, char **argv)
 {
     parseArgs(argc, argv);
@@ -537,6 +620,12 @@ int main(int argc, char **argv)
     // Utils::Debug::info("Running ARM Instruction and AsmPrinter test...");
     // testARMInstruction();
     // Utils::Debug::cleanup();
+    // return EXIT_SUCCESS;
+
+    // Utils::Debug::info("Running MIR to Assembly test...[BEGIN]");
+    // testMIRToAssembly();
+    // Utils::Debug::cleanup();
+    // Utils::Debug::info("Running MIR to Assembly test...[END]");
     // return EXIT_SUCCESS;
 
     // 原始编译器代码从这里开始
@@ -699,6 +788,8 @@ int main(int argc, char **argv)
         Utils::Debug::cleanup();
         return EXIT_FAILURE;
     }
+
+    testMIRToAssembly();
 
     Utils::Debug::info("Compilation completed successfully");
     Utils::Debug::cleanup();
