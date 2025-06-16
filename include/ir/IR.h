@@ -1531,14 +1531,8 @@ protected:
     int        variableID;
     int        blockID;
     block_list blocks;
-    // Value* retValPtr=nullptr;
-    // BasicBlock* exitBlock = nullptr;
 
 public:
-    // void setRetValPtr(Value *ptr) { retValPtr = ptr; }
-    // Value *getRetValPtr() const { return retValPtr; }
-
-    // BasicBlock* getExitBlock() const { return exitBlock; }
 
     Type *getReturnType() const
     {
@@ -1629,26 +1623,7 @@ public:
 
 public:
     void print(std::ostream &os) const override;
-}; // class Function
-
-// class ArrayValue : public User {
-// protected:
-//   ArrayValue(Type *type, const std::vector<Value *> &values = {})
-//       : User(type, "") {
-//     addOperands(values);
-//   }
-
-// public:
-//   static ArrayValue *get(Type *type, const std::vector<Value *> &values);
-//   static ArrayValue *get(const std::vector<int> &values);
-//   static ArrayValue *get(const std::vector<float> &values);
-
-// public:
-//   auto getValues() const { return getOperands(); }
-
-// public:
-//   void print(std::ostream &os) const override{};
-// }; // class ConstantArray
+}; 
 
 //! Global value declared at file scope
 class GlobalValue : public User
@@ -1661,15 +1636,6 @@ protected:
     bool    isConst;
 
 protected:
-    /*
-      GlobalValue(Module *parent, Type *type, const std::string &name,
-                  const std::vector<Value *> &dims = {}, Value *init = nullptr)
-          : User(kGlobal, type, name), parent(parent), hasInit(init) {
-        assert(type->isPointer());
-        addOperands(dims);
-        if (init)
-          addOperand(init);
-      }*/
     GlobalValue(Module *parent, Type *type, const std::string &name,
             const std::vector<Value *> &dims = {},
             Value *init = nullptr,
@@ -1726,7 +1692,7 @@ public:
     }
 
 public:
-    // void print(std::ostream &os) const override{};
+
     void print(std::ostream &os) const override;
 }; // class GlobalValue
 
