@@ -2,6 +2,7 @@
 #include "target/arm/ARMInstruction.h"
 #include "utils/Debug.h"
 #include <iomanip>
+#include <algorithm>  // 添加 algorithm 头文件，用于 std::transform
 
 namespace ARM
 {
@@ -91,6 +92,7 @@ void ARMAsmPrinter::printFunction(const MIR::MachineFunction *func)
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::ASM_PRINT, "生成函数尾声");
     printFunctionEpilogue(func);
     
+    // 打印函数大小指示符，但只打印一次
     os << ".size " << func->getName() << ", .-" << func->getName() << "\n";
     
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::ASM_PRINT, "函数 " + func->getName() + " 生成完成");
@@ -152,8 +154,11 @@ void ARMAsmPrinter::printInstruction(const Target::ARM::ARMInstruction* inst, co
         case Target::ARM::ARMInstrType::SUB:
         case Target::ARM::ARMInstrType::MUL:
         case Target::ARM::ARMInstrType::SDIV: {
-            // 打印算术指令：ADD dst, src1, src2
-            os << ::ARM::InstructionSet::getOpcodeName(static_cast<::ARM::Opcode>(type)) << " ";
+            // 打印算术指令：add dst, src1, src2 (小写指令名)
+            std::string opName = ::ARM::InstructionSet::getOpcodeName(static_cast<::ARM::Opcode>(type));
+            // 转换为小写
+            std::transform(opName.begin(), opName.end(), opName.begin(), ::tolower);
+            os << opName << " ";
             
             // 打印三个操作数
             if (inst->getNumOperands() >= 3) {
@@ -168,8 +173,8 @@ void ARMAsmPrinter::printInstruction(const Target::ARM::ARMInstruction* inst, co
         }
         
         case Target::ARM::ARMInstrType::MOV: {
-            // 打印MOV指令：MOV dst, src
-            os << "MOV ";
+            // 打印MOV指令：mov dst, src (小写指令名)
+            os << "mov ";
             
             // 打印两个操作数
             if (inst->getNumOperands() >= 2) {
@@ -183,8 +188,8 @@ void ARMAsmPrinter::printInstruction(const Target::ARM::ARMInstruction* inst, co
         }
         
         case Target::ARM::ARMInstrType::LDR: {
-            // 打印LDR指令：LDR dst, [addr] 或 LDR dst, [addr, #offset]
-            os << "LDR ";
+            // 打印LDR指令：ldr dst, [addr] 或 ldr dst, [addr, #offset] (小写指令名)
+            os << "ldr ";
             
             // 打印目标寄存器
             if (inst->getNumOperands() >= 2) {
@@ -198,8 +203,8 @@ void ARMAsmPrinter::printInstruction(const Target::ARM::ARMInstruction* inst, co
         }
         
         case Target::ARM::ARMInstrType::STR: {
-            // 打印STR指令：STR src, [addr] 或 STR src, [addr, #offset]
-            os << "STR ";
+            // 打印STR指令：str src, [addr] 或 str src, [addr, #offset] (小写指令名)
+            os << "str ";
             
             // 打印源寄存器和地址
             if (inst->getNumOperands() >= 2) {
@@ -213,8 +218,8 @@ void ARMAsmPrinter::printInstruction(const Target::ARM::ARMInstruction* inst, co
         }
         
         case Target::ARM::ARMInstrType::CMP: {
-            // 打印CMP指令：CMP src1, src2
-            os << "CMP ";
+            // 打印CMP指令：cmp src1, src2 (小写指令名)
+            os << "cmp ";
             
             // 打印两个操作数
             if (inst->getNumOperands() >= 2) {
@@ -228,8 +233,8 @@ void ARMAsmPrinter::printInstruction(const Target::ARM::ARMInstruction* inst, co
         }
         
         case Target::ARM::ARMInstrType::B: {
-            // 打印B指令：B label
-            os << "B ";
+            // 打印B指令：b label (小写指令名)
+            os << "b ";
             
             // 打印标签
             if (inst->getNumOperands() >= 1) {
@@ -242,8 +247,10 @@ void ARMAsmPrinter::printInstruction(const Target::ARM::ARMInstruction* inst, co
         }
         
         case Target::ARM::ARMInstrType::BCOND: {
-            // 打印条件分支指令：B.cond label
-            os << "B." << ::ARM::InstructionSet::getConditionCodeName(condition) << " ";
+            // 打印条件分支指令：b.cond label (小写指令名)
+            std::string condName = ::ARM::InstructionSet::getConditionCodeName(condition);
+            std::transform(condName.begin(), condName.end(), condName.begin(), ::tolower);
+            os << "b." << condName << " ";
             
             // 打印标签
             if (inst->getNumOperands() >= 1) {
@@ -256,8 +263,8 @@ void ARMAsmPrinter::printInstruction(const Target::ARM::ARMInstruction* inst, co
         }
         
         case Target::ARM::ARMInstrType::BL: {
-            // 打印BL指令：BL label
-            os << "BL ";
+            // 打印BL指令：bl label (小写指令名)
+            os << "bl ";
             
             // 打印标签
             if (inst->getNumOperands() >= 1) {
@@ -270,18 +277,20 @@ void ARMAsmPrinter::printInstruction(const Target::ARM::ARMInstruction* inst, co
         }
         
         case Target::ARM::ARMInstrType::RET: {
-            // 打印RET指令：RET
-            os << "RET";
+            // 打印RET指令：ret (小写指令名)
+            os << "ret";
             break;
         }
         
         default:
             // 对于其他未专门处理的指令类型，使用通用的toString方法
-            os << inst->toString();
+            std::string instrStr = inst->toString();
+            std::transform(instrStr.begin(), instrStr.begin() + 3, instrStr.begin(), ::tolower);
+            os << instrStr;
             break;
     }
     
-    // 添加注释
+    // 添加注释，确保指令和注释之间有足够的空格
     if (!comment.empty()) {
         alignToColumn(40);
         printComment(comment);
@@ -429,55 +438,49 @@ void ARMAsmPrinter::printGlobalData(const MIR::MachineModule *module)
     os << "\n.text\n";
 }
 
-// 函数序言
+// 函数序言和尾声
 void ARMAsmPrinter::printFunctionPrologue(const MIR::MachineFunction *func)
 {
+    // 不重复打印函数标签，因为已经在printFunction中打印过了
+    
+    // 打印函数序言注释
     printIndent();
     os << "// 函数序言\n";
     
+    // 保存帧指针和链接寄存器
     printIndent();
     os << "stp x29, x30, [sp, #-16]!\n";
     
+    // 设置帧指针
     printIndent();
     os << "mov x29, sp\n";
     
-    // 如果有局部变量，为它们分配栈空间
-    int frameSize = func->getStackFrameSize();
-    if (frameSize > 0)
-    {
-        printIndent();
-        os << "sub sp, sp, #" << frameSize << "\n";
-    }
-    
-    // 保存被调用者保存的寄存器
-    // 这里简化处理，实际应该根据函数中使用的寄存器情况决定
+    // 添加被调用者保存寄存器注释
     printIndent();
     os << "// 保存被调用者保存的寄存器\n";
 }
 
-// 函数尾声
 void ARMAsmPrinter::printFunctionEpilogue(const MIR::MachineFunction *func)
 {
+    // 打印函数尾声注释
     printIndent();
     os << "// 函数尾声\n";
     
-    // 恢复被调用者保存的寄存器
+    // 添加恢复被调用者保存寄存器注释
     printIndent();
     os << "// 恢复被调用者保存的寄存器\n";
     
-    // 如果有局部变量，释放为它们分配的栈空间
-    int frameSize = func->getStackFrameSize();
-    if (frameSize > 0)
-    {
-        printIndent();
-        os << "add sp, sp, #" << frameSize << "\n";
-    }
-    
+    // 恢复帧指针和链接寄存器
     printIndent();
     os << "ldp x29, x30, [sp], #16\n";
     
+    // 返回指令 - 注意：ret指令应该只在确实需要时生成，避免重复
+    // 如果基本块中已经有RETURN指令生成了ret，则可能不需要在这里生成
+    // 不过为安全起见，此处保留一个ret指令
     printIndent();
     os << "ret\n";
+    
+    // 不要在这里重复打印函数大小指示，因为已经在printFunction中打印过了
 }
 
 // 不同指令类型的格式化

@@ -533,11 +533,11 @@ void testMIRToAssembly() {
     int vreg1 = func->createVirtualRegister(MIR::VRegType::Integer);
     int vreg2 = func->createVirtualRegister(MIR::VRegType::Integer);
 
-    // 创建指令：vreg1 = 3
+    // 创建指令：vreg1 = 5
     auto moveInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::MOVE);
     moveInstr->addOperand(MIR::MachineOperand::createVReg(vreg1, MIR::VRegType::Integer));
-    moveInstr->addOperand(MIR::MachineOperand::createImmediate(3));
-    moveInstr->setComment("load constant 3");
+    moveInstr->addOperand(MIR::MachineOperand::createImmediate(5));
+    moveInstr->setComment("load constant 5");
     Utils::Debug::info("创建MOVE指令: " + moveInstr->toString());
 
     // 创建ADD指令：vreg2 = vreg1 + 7
@@ -622,11 +622,11 @@ int main(int argc, char **argv)
     // Utils::Debug::cleanup();
     // return EXIT_SUCCESS;
 
-    // Utils::Debug::info("Running MIR to Assembly test...[BEGIN]");
-    // testMIRToAssembly();
-    // Utils::Debug::cleanup();
-    // Utils::Debug::info("Running MIR to Assembly test...[END]");
-    // return EXIT_SUCCESS;
+    Utils::Debug::info("Running MIR to Assembly test...[BEGIN]");
+    testMIRToAssembly();
+    Utils::Debug::cleanup();
+    Utils::Debug::info("Running MIR to Assembly test...[END]");
+    return EXIT_SUCCESS;
 
     // 原始编译器代码从这里开始
     Utils::Debug::info("SysY Compiler started");
