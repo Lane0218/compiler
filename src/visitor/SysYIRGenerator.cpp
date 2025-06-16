@@ -141,6 +141,11 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
     SymbolTable::LocalScope scope(mTables);
     auto entryBlock = func->getEntryBlock();
     builder.setPosition(entryBlock, entryBlock->begin());
+
+    // 创建nextBlock，用于所有跳转
+    auto nextBlock = func->addBasicBlock("next");
+    builder.pushTF(nextBlock, nextBlock);
+
     if (ctx->funcFParams())
     {
         auto params = ctx->funcFParams()->funcFParam();
@@ -194,6 +199,13 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
             }
         }
     }
+
+    // 在entry块末尾添加无条件跳转到nextBlock
+    builder.createUncondBrInst(nextBlock, {});
+
+    // 恢复builder位置到nextBlock
+    builder.setPosition(nextBlock, nextBlock->begin());
+    builder.popTF();
 
     // 直接访问函数体，让visitBlock创建新的基本块
     visitBlock(ctx->block());

@@ -15,6 +15,8 @@ private:
   // 真假跳转目标栈
   std::stack<std::pair<BasicBlock*, BasicBlock*>> tfStack;
 
+  // merge目标栈 - 用于嵌套控制结构
+    std::stack<BasicBlock*> mergeStack;
 public:
   IRBuilder() = default;
   IRBuilder(BasicBlock *block) : block(block), position(block->end()) {}
@@ -46,6 +48,39 @@ public:
   BasicBlock* getFalseTarget() const {
     return tfStack.empty() ? nullptr : tfStack.top().second;
   }
+  // merge目标栈相关函数
+  void pushMergeTarget(BasicBlock* mergeTarget) {
+      mergeStack.push(mergeTarget);
+  }
+
+  void popMergeTarget() {
+      if (!mergeStack.empty()) {
+          mergeStack.pop();
+      }
+  }
+
+  BasicBlock* getCurrentMergeTarget() const {
+      return mergeStack.empty() ? nullptr : mergeStack.top();
+  }
+
+  bool hasMergeTarget() const {
+      return !mergeStack.empty();
+  }
+
+  // 便利函数：获取当前应该跳转到的merge块
+BasicBlock* getEffectiveMergeTarget(BasicBlock* localMerge) const {
+    BasicBlock* parentMerge = getCurrentMergeTarget();
+    
+    // 添加详细调试
+    std::cout << "getEffectiveMergeTarget DEBUG:" << std::endl;
+    std::cout << "  localMerge: " << (localMerge ? localMerge->getName() : "nullptr") << std::endl;
+    std::cout << "  parentMerge: " << (parentMerge ? parentMerge->getName() : "nullptr") << std::endl;
+    
+    BasicBlock* result = parentMerge ? parentMerge : localMerge;
+    std::cout << "  returning: " << (result ? result->getName() : "nullptr") << std::endl;
+    
+    return result;
+}
 
   void setInsertPoint(BasicBlock* block) {
     this->block = block;
