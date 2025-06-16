@@ -594,7 +594,29 @@ void GetElementPtrInst::print(std::ostream& os) const {
     printOperand(os, getIndex(i));
   }
 }
-// 修改后的Function::print方法
+
+void PhiInst::print(std::ostream &os) const {
+    // 如果有名称则打印名称
+    if (hasName()) {
+        os << '%' << getName() << " = ";
+    }
+    
+    // 打印phi指令和类型
+    os << "phi " << *getType() << " ";
+    
+    // 打印所有incoming值/块对
+    for (int i = 0; i < getNumIncomings(); ++i) {
+        if (i != 0) {
+            os << ", ";
+        }
+        os << "[ ";
+        printOperand(os, getIncomingValue(i));  // 打印值
+        os << ", ";
+        os << getIncomingBlock(i)->getName();  // 打印基本块名称
+        os << " ]";
+    }
+}
+
 void Function::print(std::ostream &os) const {
     std::string name = this->getName();
 

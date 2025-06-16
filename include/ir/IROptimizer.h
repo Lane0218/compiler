@@ -4,14 +4,14 @@
 
 #include "IRPassManager.h"
 #include <memory>
-
+#include "passes/mem2reg.h"
 // 使用正确的命名空间
 namespace sysy
 {
 class Module;
 }
 
-namespace IR
+namespace pass
 {
 
 class IROptimizer
@@ -42,6 +42,8 @@ public:
         return statisticsEnabled;
     }
     void setupDefaultPasses();
+    
+    
 
     // 统计信息
     void printOptimizationSummary() const;
