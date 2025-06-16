@@ -119,6 +119,7 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
  * 5. 访问函数体block节点
  * @author zly
  */
+/*
 std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
 {
     assert(module && "Error: module is not initialized.");
@@ -141,6 +142,11 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
     SymbolTable::LocalScope scope(mTables);
     auto entryBlock = func->getEntryBlock();
     builder.setPosition(entryBlock, entryBlock->begin());
+
+    // 创建nextBlock，用于所有跳转
+    auto nextBlock = func->addBasicBlock("next");
+    builder.pushTF(nextBlock, nextBlock);
+
     if (ctx->funcFParams())
     {
         auto params = ctx->funcFParams()->funcFParam();
@@ -195,15 +201,115 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
         }
     }
 
-    auto nextBlock = func->addBasicBlock("next");
-    auto brInst = builder.createUncondBrInst(nextBlock, {});
-    builder.setPosition(nextBlock, nextBlock->begin());
+    // 在entry块末尾添加无条件跳转到nextBlock
+    builder.createUncondBrInst(nextBlock, {});
 
+    // 恢复builder位置到nextBlock
+    builder.setPosition(nextBlock, nextBlock->begin());
+    builder.popTF();
+
+    // 直接访问函数体，让visitBlock创建新的基本块
+    visitBlock(ctx->block());
+
+    return func;
+}
+*/
+std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx) {
+    assert(module && "Error: module is not initialized.");
+    const auto funcName = ctx->IDENT()->getText();
+    Function *func = module->getFunction(funcName);
+    std::vector<Type *> paramTypes;
+
+    // 1. 创建或获取函数
+    if (!func) {
+        if (ctx->funcFParams())
+            paramTypes = std::any_cast<std::vector<Type *>>(visitFuncFParams(ctx->funcFParams()));
+        const auto retType = std::any_cast<Type *>(visitFuncType(ctx->funcType()));
+        const auto functionType = Type::getFunctionType(retType, paramTypes);
+        func = module->createFunction(funcName, functionType);
+    }
+
+    if (!ctx->block())
+        return func;
+
+    // 2. 创建新的作用域
+    SymbolTable::LocalScope scope(mTables);
+    auto entryBlock = func->getEntryBlock();
+    builder.setPosition(entryBlock, entryBlock->begin());
+
+    // 3. 处理函数参数
+    if (ctx->funcFParams()) {
+        auto params = ctx->funcFParams()->funcFParam();
+        assert(params.size() == paramTypes.size());
+
+        for (size_t i = 0; i < paramTypes.size(); ++i) {
+            auto paramType = paramTypes[i];
+            auto paramName = params[i]->IDENT()->getText();
+            auto paramValue = entryBlock->createArgument(paramType, paramName);
+
+            bool isArray = !params[i]->LBRACK().empty();
+            if (isArray) {
+                // 数组参数处理
+                auto baseType = std::any_cast<Type *>(visitBType(params[i]->bType()));
+                std::vector<size_t> dims;
+                dims.push_back(0); // 第一维省略
+                
+                for (auto exp : params[i]->exp()) {
+                    Value *val = std::any_cast<Value *>(exp->accept(this));
+                    auto *constVal = dynamic_cast<ConstantValue *>(val);
+                    if (!constVal)
+                        throw SemanticError("Array parameter dimension must be a constant expression.");
+                    dims.push_back(constVal->getInt());
+                }
+                
+                if (!dims.empty()) {
+                    ArrayType* arrayType = ArrayType::get(baseType, dims);
+                    mTables.insertArray(paramName, paramValue, arrayType);
+                } else {
+                    mTables.insert(paramName, paramValue, paramType);
+                }
+            } else {
+                // 普通参数：创建 alloca 并存储参数值
+                Type *pointerType = Type::getPointerType(paramType);
+                auto paramAlloca = builder.createAllocaInst(pointerType, {}, paramName + ".addr");
+                builder.createStoreInst(paramValue, paramAlloca);
+                mTables.insert(paramName, paramAlloca, paramType);
+            }
+        }
+    }
+
+    // 4. 访问函数体
+    builder.setPosition(entryBlock, entryBlock->end());
     visitBlock(ctx->block());
 
     return func;
 }
 
+// 辅助函数：收集局部变量声明
+void SysYIRGenerator::collectLocalVars(SysYParser::BlockContext *ctx, 
+                                     std::vector<std::pair<std::string, Type*>>& localVars) {
+    if (!ctx) return;
+
+    // 遍历块中的所有项目
+    for (auto blockItem : ctx->blockItem()) {
+        if (auto decl = blockItem->decl()) {
+            if (auto varDecl = decl->varDecl()) {
+                auto type = std::any_cast<Type*>(visitBType(varDecl->bType()));
+                for (auto def : varDecl->varDef()) {
+                    localVars.emplace_back(def->IDENT()->getText(), type);
+                }
+            }
+        }
+        // 递归处理嵌套块
+        if (auto stmt = blockItem->stmt()) {
+            if (auto blockStmt = stmt->blockStmt()) {
+                if (auto block = blockStmt->block()) {
+                    collectLocalVars(block, localVars);
+                }
+            }
+        }
+    }
+}
 
 /**
  * @brief 访问函数返回值类型节点,生成对应的 LLVM IR 类型
@@ -468,19 +574,33 @@ Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
  * @return 返回std::any类型的空指针，表示该函数不返回具体值。
  * @author ljc
  */
-std::any SysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx)
-{
-    // 创建新的作用域
+// 简单版本（修正了原始问题）
+std::any SysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx) {
     SymbolTable::BlockScope scope(mTables);
-
-    // 遍历所有blockItem
-    for (auto blockItem : ctx->blockItem())
-    {
-        visitBlockItem(blockItem);
+    
+    Function *func = builder.getBasicBlock()->getParent();
+    if (!func) {
+        throw SemanticError("Block outside a function");
     }
+    
+    BasicBlock *curBlock = builder.getBasicBlock();
+    
+    for (auto blockItem : ctx->blockItem()) {
+        if (!curBlock) break;
+        
+        // 安全检查终结符
+        const auto &instructions = curBlock->getInstructions();
+        if (!instructions.empty() && instructions.back()->isTerminator()) {
+            break;
+        }
+        
+        builder.setPosition(curBlock, curBlock->end());
+        visitBlockItem(blockItem);
+        curBlock = builder.getBasicBlock();
+    }
+    
     return builder.getBasicBlock();
 }
-
 /**
  * @brief 访问并处理块级项目（BlockItem）。
  *

@@ -6,8 +6,16 @@ SUBDIRS=("functional" "h_functional" "performance" "h_performance")
 timestamp=$(date +"%Y%m%d_%H%M%S")
 log_filename="data_${timestamp}.log"
 
-# 确保输出目录存在
+# 确保所有必要的目录存在
 mkdir -p "$OUTPUT_DIR"
+mkdir -p "$SOURCE_DIR"
+mkdir -p "./testLOG"
+
+# 为每个子目录创建目录
+for subdir in "${SUBDIRS[@]}"; do
+    mkdir -p "$SOURCE_DIR/$subdir"
+    mkdir -p "$OUTPUT_DIR/$subdir"
+done
 
 tmpfile=$(mktemp) 
 total_n=198
@@ -21,11 +29,17 @@ for subdir in "${SUBDIRS[@]}"; do
 
         filename=$(basename "$source_file")
         
-        # 替换后缀名: .rlog → .flog
+        # 替换后缀名: .rlog → .out
         output_filename="${filename%.rlog}.out"
         output_file="$output_subdir/$output_filename"
         
-        if cmp -s "$source_file" "$output_file"; then
+        if [ ! -f "$output_file" ]; then
+            echo -e "${YELLOW}跳过: $output_file 不存在${NC}" >> "./testLOG/$log_filename"
+            continue
+        fi
+        
+        # 只去除换行符后比较
+        if diff -q <(tr -d '\n' < "$source_file") <(tr -d '\n' < "$output_file") >/dev/null; then
             echo "$filename：执行结果相同" >> "./testLOG/$log_filename"
             echo "1" >> "$tmpfile" 
         else

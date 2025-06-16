@@ -802,30 +802,31 @@ std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
 {
     if (!ctx->OR())
     {
-        return visitLAndExp(ctx->lAndExp());
+        return ctx->lAndExp()->accept(this);
     }
 
     // 生成唯一ID用于基本块命名
     static int orCounter = 0;
-    int        currentOrID = orCounter++;
+    int currentOrID = orCounter++;
 
     auto *func = builder.getBasicBlock()->getParent();
     auto *rhsBB = func->addBasicBlock("lor.rhs." + std::to_string(currentOrID));
 
-    // 设置控制流关系
-    rhsBB->getPredecessors().push_back(builder.getBasicBlock());
-    builder.getBasicBlock()->getSuccessors().push_back(rhsBB);
-
     // 处理左侧表达式
     builder.pushTF(builder.getTrueTarget(), rhsBB);
     Value *lhs = std::any_cast<Value *>(ctx->lOrExp()->accept(this));
-    lhs=derefIfPointer(lhs);
+    // 重新获取目标块，因为可能在访问过程中被修改
+    auto *trueTarget = builder.getTrueTarget();
+    auto *falseTarget = builder.getFalseTarget();
+    builder.popTF();
+
+    lhs = derefIfPointer(lhs);
     // 确保 lhs 是 i1 类型
-    lhs=tryAutoCast(lhs,Type::getI1Type());
+    lhs = tryAutoCast(lhs, Type::getI1Type());
 
     // 条件跳转
-    builder.createCondBrInst(lhs, builder.getTrueTarget(), rhsBB, {}, {});
-    builder.popTF();
+    std::vector<Value*> emptyArgs;
+    builder.createCondBrInst(lhs, trueTarget, falseTarget, emptyArgs, emptyArgs);
 
     // 处理右侧表达式
     builder.setPosition(rhsBB, rhsBB->begin());
@@ -854,23 +855,18 @@ std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
 
     auto *func = builder.getBasicBlock()->getParent();
     auto *rhsBB = func->addBasicBlock("land.rhs." + std::to_string(currentAndID));
-
-    // 设置控制流关系
-    rhsBB->getPredecessors().push_back(builder.getBasicBlock());
-    builder.getBasicBlock()->getSuccessors().push_back(rhsBB);
-
+    
     // 处理左侧表达式
     builder.pushTF(rhsBB, builder.getFalseTarget());
     Value *lhs = std::any_cast<Value *>(ctx->lAndExp()->accept(this));
-    lhs=derefIfPointer(lhs);
-    // 确保 lhs 是 i1 类型
-    lhs=tryAutoCast(lhs,Type::getI1Type());
-
-    // 条件跳转
-    builder.createCondBrInst(lhs, rhsBB, builder.getFalseTarget(), {}, {});
+    // 重新获取目标块，因为可能在访问过程中被修改
+    auto *trueTarget = builder.getTrueTarget();
+    auto *falseTarget = builder.getFalseTarget();
     builder.popTF();
-
-    // 处理右侧表达式
+    lhs = derefIfPointer(lhs);
+    // 确保 lhs 是 i1 类型
+    lhs = tryAutoCast(lhs, Type::getI1Type());
+    builder.createCondBrInst(lhs, trueTarget, falseTarget,{},{});
     builder.setPosition(rhsBB, rhsBB->begin());
     return ctx->eqExp()->accept(this);
 }
@@ -918,13 +914,26 @@ std::any SysYIRGenerator::visitEqExp(SysYParser::EqExpContext *ctx)
 
     // 生成比较指令
     Value *result = nullptr;
-    if (targetType->isI32())
-    {   
-        result = opType == EQ ? builder.createICmpEQInst(lhs, rhs) : builder.createICmpNEInst(lhs, rhs);
-    }
-    else
-    {
-        result = opType == EQ ? builder.createFCmpEQInst(lhs, rhs) : builder.createFCmpNEInst(lhs, rhs);
+    // 检查是否都是常量值
+    if (auto lconst = dynamic_cast<ConstantValue*>(lhs), rconst = dynamic_cast<ConstantValue*>(rhs); lconst && rconst) {
+        bool boolResult = false;
+        if (targetType->isI1()) {
+            boolResult = (opType == EQ) ? (lconst->getBool() == rconst->getBool()) : (lconst->getBool() != rconst->getBool());
+        } else if (targetType->isI32()) {
+            boolResult = (opType == EQ) ? (lconst->getInt() == rconst->getInt()) : (lconst->getInt() != rconst->getInt());
+        } else if (targetType->isFloat()) {
+            boolResult = (opType == EQ) ? (lconst->getFloat() == rconst->getFloat()) : (lconst->getFloat() != rconst->getFloat());
+        }
+        result = ConstantValue::get(boolResult);
+    } else {
+        if (targetType->isI32())
+        {   
+            result = opType == EQ ? builder.createICmpEQInst(lhs, rhs) : builder.createICmpNEInst(lhs, rhs);
+        }
+        else
+        {
+            result = opType == EQ ? builder.createFCmpEQInst(lhs, rhs) : builder.createFCmpNEInst(lhs, rhs);
+        }
     }
 
     // 必须显式转换为Value*类型返回

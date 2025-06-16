@@ -13,6 +13,11 @@ file_name="./my_mid/my_ir/sh/ir_"+dirname+".sh"
 sysy_name="./build/bin/compiler"
 control="--emit-ir -o"
 
+# 创建必要的目录
+os.makedirs(os.path.dirname(file_name), exist_ok=True)
+os.makedirs(irD_name, exist_ok=True)
+os.makedirs(lgD_name, exist_ok=True)
+
 str_list=[sysy_name,"",control,"","-d -l",""]
 
 F=open(file_name,"w")
