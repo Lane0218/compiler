@@ -53,9 +53,14 @@ for subdir in "${SUBDIRS[@]}"; do
             # 测试失败，保留日志文件并输出错误信息
             echo -e "${RED}  错误: 转换失败: $source_file${NC}"
             echo -e "${RED}  查看日志: $log_file${NC}"
-            # 在日志文件开头添加源文件路径信息
-            echo "源文件: $source_file" > "$log_file"
-            echo "输出文件: $output_file" >> "$log_file"
+            # 获取绝对路径并写入日志文件
+            abs_source_file=$(realpath "$source_file")
+            # 获取对应的.sy文件路径
+            sy_file="testdata/${subdir}/${filename%.ir}.sy"
+            abs_sy_file=$(realpath "$sy_file")
+            # 写入日志文件
+            echo "$abs_source_file" > "$log_file"
+            echo "$abs_sy_file" >> "$log_file"
             echo "----------------------------------------" >> "$log_file"
             # 追加llc的错误输出
             llc -march=x86-64 "$source_file" -o "$output_file" 2>> "$log_file"
