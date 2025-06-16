@@ -622,11 +622,11 @@ int main(int argc, char **argv)
     // Utils::Debug::cleanup();
     // return EXIT_SUCCESS;
 
-    Utils::Debug::info("Running MIR to Assembly test...[BEGIN]");
-    testMIRToAssembly();
-    Utils::Debug::cleanup();
-    Utils::Debug::info("Running MIR to Assembly test...[END]");
-    return EXIT_SUCCESS;
+    // Utils::Debug::info("Running MIR to Assembly test...[BEGIN]");
+    // testMIRToAssembly();
+    // Utils::Debug::cleanup();
+    // Utils::Debug::info("Running MIR to Assembly test...[END]");
+    // return EXIT_SUCCESS;
 
     // 原始编译器代码从这里开始
     Utils::Debug::info("SysY Compiler started");
@@ -766,15 +766,42 @@ int main(int argc, char **argv)
         // generate assembly
         Utils::Debug::info("Starting assembly generation...");
 
-        // 暂时使用原来的代码生成器，直到新后端实现
-        // CodeGen codegen(moduleIR);
-        // string  asmCode = codegen.code_gen();
+        // 使用新的后端代码生成流程
+        // 步骤1：使用MIRBuilder将IR转换为MIR
+        MIR::MIRBuilder mirBuilder;
+        auto machineModule = mirBuilder.lowerModule(moduleIR);
+        
+        if (!machineModule) {
+            Utils::Debug::error("Failed to convert IR to Machine IR");
+            throw std::runtime_error("MIR generation failed");
+        }
+        
+        // 步骤2：使用ARMInstrSelect选择ARM指令
+        Target::ARM::ARMInstrSelect instrSelect;
+        bool changed = instrSelect.runOnModule(machineModule.get());
+        Utils::Debug::info("Instruction selection " + std::string(changed ? "applied transformations" : "made no changes"));
+        
+        // 步骤3：使用ARMAsmPrinter生成ARM汇编代码
+        std::stringstream asmStream;
+        ARM::ARMAsmPrinter asmPrinter(asmStream);
+        asmPrinter.printModule(machineModule.get());
+        std::string asmCode = asmStream.str();
+        
+        // 将汇编代码写入输出文件
+        std::ofstream asmOut("test_output.s");
+        if (asmOut.is_open()) {
+            asmOut << asmCode;
+            asmOut.close();
+            Utils::Debug::info("Assembly code written to test_output.s");
+        } else {
+            Utils::Debug::error("Failed to write assembly code to test_output.s");
+        }
 
         Utils::Debug::info("Assembly generation completed");
 
         if (argStopAfter == "asm" || argStopAfter.empty())
         {
-            // writeOutput(asmCode);
+            writeOutput(asmCode);
             Utils::Debug::cleanup();
             return EXIT_SUCCESS;
         }
@@ -791,8 +818,6 @@ int main(int argc, char **argv)
         Utils::Debug::cleanup();
         return EXIT_FAILURE;
     }
-
-    testMIRToAssembly();
 
     Utils::Debug::info("Compilation completed successfully");
     Utils::Debug::cleanup();
