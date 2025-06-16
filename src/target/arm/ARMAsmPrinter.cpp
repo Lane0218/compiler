@@ -115,14 +115,20 @@ void ARMAsmPrinter::printBasicBlock(const MIR::MachineBasicBlock *block)
     for (const auto& mirInst : instructions)
     {
         // 将MIR指令转换为ARM指令
-        auto armInsts = Target::ARM::ARMInstruction::fromMIR(mirInst.get());
+        auto armInstrs = Target::ARM::ARMInstruction::fromMIR(mirInst.get());
         
-        // 打印每条转换后的ARM指令
-        for (const auto& armInst : armInsts)
-        {
-            // 使用指令的字符串表示作为注释
-            std::string comment = "MIR: " + mirInst->toString();
-            printInstruction(armInst.get(), comment);
+        if (armInstrs.empty()) {
+            // 如果转换失败，直接打印MIR指令作为注释
+            printIndent();
+            os << "// 未实现的MIR指令: " << mirInst->toString() << "\n";
+        } else {
+            // 打印每条转换后的ARM指令
+            for (const auto& armInst : armInstrs)
+            {
+                // 使用指令的字符串表示作为注释
+                std::string comment = "MIR: " + mirInst->toString();
+                printInstruction(armInst.get(), comment);
+            }
         }
     }
     
@@ -136,18 +142,150 @@ void ARMAsmPrinter::printInstruction(const Target::ARM::ARMInstruction* inst, co
 {
     printIndent();
     
-    // 获取指令的字符串表示
-    std::string instStr = inst->toString();
-    os << instStr;
+    // 获取指令类型和条件码
+    auto type = inst->getType();
+    auto condition = inst->getCondition();
+    
+    // 根据指令类型打印
+    switch (type) {
+        case Target::ARM::ARMInstrType::ADD:
+        case Target::ARM::ARMInstrType::SUB:
+        case Target::ARM::ARMInstrType::MUL:
+        case Target::ARM::ARMInstrType::SDIV: {
+            // 打印算术指令：ADD dst, src1, src2
+            os << ::ARM::InstructionSet::getOpcodeName(static_cast<::ARM::Opcode>(type)) << " ";
+            
+            // 打印三个操作数
+            if (inst->getNumOperands() >= 3) {
+                os << inst->getOperand(0).toString() << ", ";
+                os << inst->getOperand(1).toString() << ", ";
+                os << inst->getOperand(2).toString();
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("算术指令操作数不足");
+            }
+            break;
+        }
+        
+        case Target::ARM::ARMInstrType::MOV: {
+            // 打印MOV指令：MOV dst, src
+            os << "MOV ";
+            
+            // 打印两个操作数
+            if (inst->getNumOperands() >= 2) {
+                os << inst->getOperand(0).toString() << ", ";
+                os << inst->getOperand(1).toString();
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("MOV指令操作数不足");
+            }
+            break;
+        }
+        
+        case Target::ARM::ARMInstrType::LDR: {
+            // 打印LDR指令：LDR dst, [addr] 或 LDR dst, [addr, #offset]
+            os << "LDR ";
+            
+            // 打印目标寄存器
+            if (inst->getNumOperands() >= 2) {
+                os << inst->getOperand(0).toString() << ", ";
+                os << inst->getOperand(1).toString();
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("LDR指令操作数不足");
+            }
+            break;
+        }
+        
+        case Target::ARM::ARMInstrType::STR: {
+            // 打印STR指令：STR src, [addr] 或 STR src, [addr, #offset]
+            os << "STR ";
+            
+            // 打印源寄存器和地址
+            if (inst->getNumOperands() >= 2) {
+                os << inst->getOperand(0).toString() << ", ";
+                os << inst->getOperand(1).toString();
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("STR指令操作数不足");
+            }
+            break;
+        }
+        
+        case Target::ARM::ARMInstrType::CMP: {
+            // 打印CMP指令：CMP src1, src2
+            os << "CMP ";
+            
+            // 打印两个操作数
+            if (inst->getNumOperands() >= 2) {
+                os << inst->getOperand(0).toString() << ", ";
+                os << inst->getOperand(1).toString();
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("CMP指令操作数不足");
+            }
+            break;
+        }
+        
+        case Target::ARM::ARMInstrType::B: {
+            // 打印B指令：B label
+            os << "B ";
+            
+            // 打印标签
+            if (inst->getNumOperands() >= 1) {
+                os << inst->getOperand(0).toString();
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("B指令操作数不足");
+            }
+            break;
+        }
+        
+        case Target::ARM::ARMInstrType::BCOND: {
+            // 打印条件分支指令：B.cond label
+            os << "B." << ::ARM::InstructionSet::getConditionCodeName(condition) << " ";
+            
+            // 打印标签
+            if (inst->getNumOperands() >= 1) {
+                os << inst->getOperand(0).toString();
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("BCOND指令操作数不足");
+            }
+            break;
+        }
+        
+        case Target::ARM::ARMInstrType::BL: {
+            // 打印BL指令：BL label
+            os << "BL ";
+            
+            // 打印标签
+            if (inst->getNumOperands() >= 1) {
+                os << inst->getOperand(0).toString();
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("BL指令操作数不足");
+            }
+            break;
+        }
+        
+        case Target::ARM::ARMInstrType::RET: {
+            // 打印RET指令：RET
+            os << "RET";
+            break;
+        }
+        
+        default:
+            // 对于其他未专门处理的指令类型，使用通用的toString方法
+            os << inst->toString();
+            break;
+    }
     
     // 添加注释
-    if (!comment.empty())
-    {
+    if (!comment.empty()) {
         alignToColumn(40);
         printComment(comment);
-    }
-    else
-    {
+    } else {
         os << "\n";
     }
 }
