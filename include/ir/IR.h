@@ -7,11 +7,14 @@
 #include <iterator>
 #include <list>
 #include <map>
+#include <set>
 #include <memory>
 #include <ostream>
 #include <string>
 #include <type_traits>
 #include <vector>
+#include <algorithm>
+
 namespace sysy
 {
 
@@ -683,9 +686,7 @@ class Function;
  * `BasicBlock` maintains a list of `Instruction`s, with the last one being
  * a terminator (branch or return). Besides, `BasicBlock` stores its arguments
  * and records its predecessor and successor `BasicBlock`s.
- */
-class BasicBlock : public Value
-{
+ */class BasicBlock : public Value {
     friend class Function;
 
 public:
@@ -702,70 +703,83 @@ protected:
     block_list predecessors;
 
 protected:
+    // 原有的构造函数（依赖函数）
     explicit BasicBlock(Function *parent, const std::string &name = "");
 
 public:
-    static bool classof(const Value *value)
-    {
+    // 新增：独立构造函数（不依赖函数）
+    explicit BasicBlock(const std::string &name = "") 
+        : Value(kBasicBlock, nullptr, name), parent(nullptr) {}
+
+    static bool classof(const Value *value) {
         return value->getKind() == kBasicBlock;
     }
 
 public:
-    size_t getNumInstructions() const
-    {
+    // 新增：设置父函数的方法
+    void setParent(Function *func) {
+        parent = func;
+    }
+
+    // 新增：检查是否已经有父函数
+    bool hasParent() const {
+        return parent != nullptr;
+    }
+
+    size_t getNumInstructions() const {
         return instructions.size();
     }
-    size_t getNumArguments() const
-    {
+
+    size_t getNumArguments() const {
         return arguments.size();
     }
-    size_t getNumPredecessors() const
-    {
+
+    size_t getNumPredecessors() const {
         return predecessors.size();
     }
-    size_t getNumSuccessors() const
-    {
+
+    size_t getNumSuccessors() const {
         return successors.size();
     }
-    Function *getParent() const
-    {
+
+    Function *getParent() const {
         return parent;
     }
-    inst_list &getInstructions()
-    {
+
+    inst_list &getInstructions() {
         return instructions;
     }
-    auto getArguments() const
-    {
+
+    auto getArguments() const {
         return make_range(arguments);
     }
-    block_list &getPredecessors()
-    {
+
+    block_list &getPredecessors() {
         return predecessors;
     }
-    block_list &getSuccessors()
-    {
+
+    block_list &getSuccessors() {
         return successors;
     }
-    iterator begin()
-    {
+
+    iterator begin() {
         return instructions.begin();
     }
-    iterator end()
-    {
+
+    iterator end() {
         return instructions.end();
     }
-    iterator terminator()
-    {
+
+    iterator terminator() {
         return std::prev(end());
     }
-    Argument *createArgument(Type *type, const std::string &name = "")
-    {
+
+    Argument *createArgument(Type *type, const std::string &name = "") {
         auto arg = new Argument(type, this, arguments.size(), name);
         assert(arg);
         arguments.emplace_back(arg);
         return arguments.back().get();
-    };
+    }
 
 public:
     void print(std::ostream &os) const override;
@@ -1563,6 +1577,54 @@ public:
         }
         return blocks.back().get();
     }
+     // 新增：添加已创建的基本块
+    BasicBlock *addBasicBlock(std::unique_ptr<BasicBlock> block) {
+        if (!block) return nullptr;
+        
+        // 设置父函数
+        block->setParent(this);
+        
+        BasicBlock *ptr = block.get();
+        blocks.push_back(std::move(block));
+        return ptr;
+    }
+    // 新增：添加已创建的基本块（裸指针版本，会转换为unique_ptr）
+    BasicBlock *addBasicBlock(BasicBlock *block) {
+        if (!block) return nullptr;
+        
+        // 设置父函数
+        block->setParent(this);
+        
+        blocks.push_back(std::unique_ptr<BasicBlock>(block));
+        return block;
+    }
+
+    // 新增：按指定顺序重新排列基本块
+    void reorderBasicBlocks(const std::vector<BasicBlock*>& newOrder) {
+        // 创建新的blocks列表
+        block_list newBlocks;
+        
+        // 按照newOrder的顺序重新排列
+        for (BasicBlock* block : newOrder) {
+            // 找到对应的unique_ptr
+            auto it = std::find_if(blocks.begin(), blocks.end(),
+                [block](const std::unique_ptr<BasicBlock>& ptr) {
+                    return ptr.get() == block;
+                });
+            
+            if (it != blocks.end()) {
+                newBlocks.push_back(std::move(*it));
+            }
+        }
+        
+        // 替换原有的blocks
+        blocks = std::move(newBlocks);
+    }
+
+    // 获取基本块列表
+    block_list &getBasicBlockList() {
+        return blocks;
+    }
     void removeBasicBlock(BasicBlock *block)
     {
         blocks.remove_if([&](std::unique_ptr<BasicBlock> &b) -> bool { return block == b.get(); });
@@ -1680,6 +1742,15 @@ public:
 }; // class GlobalValue
 
 
+// IR模块级别的支持
+class IRModule {
+private:
+   
+    
+public:
+    
+};
+
 //! IR unit for representing a SysY compile unit
 class Module
 {
@@ -1702,6 +1773,7 @@ public:
         functions.emplace(name, func);
         return func;
     };
+
     GlobalValue *createGlobalValue(const std::string &name, Type *type, const std::vector<Value *> &dims = {}, Value *init = nullptr, bool isConst = false)
     {
         if (globals.count(name))
@@ -1733,6 +1805,7 @@ public:
     {
         return &functions;
     }
+    
     std::map<std::string, GlobalValue *> *getGlobalValues()
     {
         return &globals;
