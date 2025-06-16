@@ -297,77 +297,188 @@ std::any SysYIRGenerator::visitContinueStmt(SysYParser::ContinueStmtContext *ctx
  * @return std::any 返回值为空，因为该函数主要用于生成中间表示代码。
  * @author zyj
  */
+/*
 std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
 {
-
-    // 1. 获取当前函数（与while完全一致）
+    // 1. 获取当前函数
     auto *func = builder.getBasicBlock()->getParent();
-    if (!func)
-    {
+    if (!func) {
         throw SemanticError("If statement outside a function");
     }
 
-    // 2. 生成唯一ID（与while相同的计数器方式）
+    // 2. 生成唯一ID
     static int ifCounter = 0;
     int currentIfID = ifCounter++;
 
-    // 3. 创建条件判断块和then块
-    auto *condBlock = func->addBasicBlock("if.cond." + std::to_string(currentIfID));
-    auto *thenBlock = func->addBasicBlock("if.then." + std::to_string(currentIfID));
-    BasicBlock *elseBlock = nullptr;
+    // 3. 创建基本块但不立即添加到函数中
+    auto condBlock = std::make_unique<BasicBlock>("if.cond." + std::to_string(currentIfID));
+    auto thenBlock = std::make_unique<BasicBlock>("if.then." + std::to_string(currentIfID));
+    auto mergeBlock = std::make_unique<BasicBlock>("if.merge." + std::to_string(currentIfID));
+    
+    std::unique_ptr<BasicBlock> elseBlock = nullptr;
     if (ctx->stmt().size() > 1) {
-        elseBlock = func->addBasicBlock("if.else." + std::to_string(currentIfID));
+        elseBlock = std::make_unique<BasicBlock>("if.else." + std::to_string(currentIfID));
     }
 
-    // 4. 跳转到条件判断块（与while相同的跳转逻辑）
-    builder.createUncondBrInst(condBlock, {});
+    // 4. 获取裸指针用于后续操作
+    BasicBlock *condPtr = condBlock.get();
+    BasicBlock *thenPtr = thenBlock.get();
+    BasicBlock *mergePtr = mergeBlock.get();
+    BasicBlock *elsePtr = elseBlock ? elseBlock.get() : nullptr;
 
-    // 5. 处理条件判断块（与while相同的结构）
-    builder.setPosition(condBlock, condBlock->begin());
+    // 5. 按正确顺序添加基本块到函数中
+    func->addBasicBlock(std::move(condBlock));
+    
+    // 跳转到条件判断块
+    builder.createUncondBrInst(condPtr, {});
+
+    // 6. 处理条件判断块
+    builder.setPosition(condPtr, condPtr->begin());
     Value *condValue = nullptr;
     try {
-        builder.pushTF(thenBlock, elseBlock ? elseBlock : nullptr);
+        BasicBlock *falseTarget = elsePtr ? elsePtr : mergePtr;
+        builder.pushTF(thenPtr, falseTarget);
         condValue = std::any_cast<Value *>(visitCond(ctx->cond()));
         builder.popTF();
     }
-    catch (...)
-    {
+    catch (...) {
         throw SemanticError("Invalid condition in if statement");
     }
 
-    // 6. 根据是否有else分支处理跳转
-    if (ctx->stmt().size() == 1) {
-        // 只有then块的情况，创建一个空的else块
-        elseBlock = func->addBasicBlock("if.else." + std::to_string(currentIfID));
-        builder.createCondBrInst(condValue, thenBlock, elseBlock, {}, {});
-    } else {
-        // if-else情况
-        builder.createCondBrInst(condValue, thenBlock, elseBlock, {}, {});
-    }
+    BasicBlock *falseTarget = elsePtr ? elsePtr : mergePtr;
+    builder.createCondBrInst(condValue, thenPtr, falseTarget, {}, {});
 
-    // 7. 处理then块
-    builder.setPosition(thenBlock, thenBlock->begin());
+    // 7. 添加并处理then块
+    func->addBasicBlock(std::move(thenBlock));
+    builder.setPosition(thenPtr, thenPtr->begin());
     ctx->stmt(0)->accept(this);
     
-    // 8. 处理else块
-    builder.setPosition(elseBlock, elseBlock->begin());
-    if (ctx->stmt().size() > 1) {
+    // 确保then块跳转到merge块
+    if (thenPtr->getInstructions().empty() || 
+        !thenPtr->getInstructions().back()->isTerminator()) {
+        builder.setPosition(thenPtr, thenPtr->end());
+        builder.createUncondBrInst(mergePtr, {});
+    }
+
+    // 8. 处理else块（如果存在）
+    if (elseBlock) {
+        func->addBasicBlock(std::move(elseBlock));
+        builder.setPosition(elsePtr, elsePtr->begin());
         ctx->stmt(1)->accept(this);
+        
+        // 确保else块跳转到merge块
+        if (elsePtr->getInstructions().empty() || 
+            !elsePtr->getInstructions().back()->isTerminator()) {
+            builder.setPosition(elsePtr, elsePtr->end());
+            builder.createUncondBrInst(mergePtr, {});
+        }
     }
 
-    // 9. 创建并设置合并块
-    auto *mergeBlock = func->addBasicBlock("if.merge." + std::to_string(currentIfID));
+    // 9. 最后添加merge块
+    func->addBasicBlock(std::move(mergeBlock));
+    builder.setPosition(mergePtr, mergePtr->begin());
+    return nullptr;
+}
+
+*/
+bool usedExternalMerge = false;
+
+std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
+{
+    std::cout << "=== visitIfStmt DEBUG ===" << std::endl;
+    std::cout << "Current merge target: " << 
+        (builder.getCurrentMergeTarget() ? 
+         builder.getCurrentMergeTarget()->getName() : "nullptr") << std::endl;
+    std::cout << "Has merge target: " << builder.hasMergeTarget() << std::endl;
+    auto *func = builder.getBasicBlock()->getParent();
+    static int ifCounter = 0;
+    int currentIfID = ifCounter++;
     
-    // 10. 确保then块和else块都跳转到合并块
-    if (!thenBlock->getInstructions().empty() && !thenBlock->getInstructions().back()->isTerminator()) {
-        builder.createUncondBrInst(mergeBlock, {});
-    }
-    if (elseBlock && !elseBlock->getInstructions().empty() && !elseBlock->getInstructions().back()->isTerminator()) {
-        builder.createUncondBrInst(mergeBlock, {});
+    // 创建基本块
+    auto condBlock = std::make_unique<BasicBlock>("if.cond." + std::to_string(currentIfID));
+    auto thenBlock = std::make_unique<BasicBlock>("if.then." + std::to_string(currentIfID));
+    
+    std::unique_ptr<BasicBlock> elseBlock = nullptr;
+    if (ctx->stmt().size() > 1) {
+        elseBlock = std::make_unique<BasicBlock>("if.else." + std::to_string(currentIfID));
     }
 
-    // 11. 设置合并块位置
-    builder.setPosition(mergeBlock, mergeBlock->begin());
+    // 创建本地merge块
+    auto mergeBlock = std::make_unique<BasicBlock>("if.merge." + std::to_string(currentIfID));
+    BasicBlock *mergePtr = mergeBlock.get();
+    
+    // 获取有效的merge目标（可能是外层的merge块）
+    BasicBlock *effectiveMerge = builder.getEffectiveMergeTarget(mergePtr);
+    bool useLocalMerge = (effectiveMerge == mergePtr);
+
+    BasicBlock *condPtr = condBlock.get();
+    BasicBlock *thenPtr = thenBlock.get();
+    BasicBlock *elsePtr = elseBlock ? elseBlock.get() : nullptr;
+
+    // 处理条件块
+    func->addBasicBlock(std::move(condBlock));
+    builder.createUncondBrInst(condPtr, {});
+    builder.setPosition(condPtr, condPtr->begin());
+    
+    BasicBlock *falseTarget = elsePtr ? elsePtr : effectiveMerge;
+    builder.pushTF(thenPtr, falseTarget);
+    Value *condValue = std::any_cast<Value *>(visitCond(ctx->cond()));
+    builder.popTF();
+    builder.createCondBrInst(condValue, thenPtr, falseTarget, {}, {});
+
+    // 设置merge目标并处理then块
+    if (useLocalMerge) {
+        builder.pushMergeTarget(mergePtr);
+    }
+    
+    func->addBasicBlock(std::move(thenBlock));
+    builder.setPosition(thenPtr, thenPtr->begin());
+    ctx->stmt(0)->accept(this);
+    
+
+
+    bool thenNeedsMerge = thenPtr->getInstructions().empty() ||                            
+                      !thenPtr->getInstructions().back()->isTerminator();
+
+    // 处理else块
+    bool elseNeedsMerge = false;
+    if (elseBlock) {
+        func->addBasicBlock(std::move(elseBlock));
+        builder.setPosition(elsePtr, elsePtr->begin());
+        ctx->stmt(1)->accept(this);
+        
+        elseNeedsMerge = elsePtr->getInstructions().empty() || 
+                        !elsePtr->getInstructions().back()->isTerminator();
+                       
+    } else {
+        elseNeedsMerge = true;
+    }
+
+    // 清理merge目标栈
+    if (useLocalMerge) {
+        builder.popMergeTarget();
+    }
+    // 只有在需要且使用本地merge时才添加merge块
+    if ((thenNeedsMerge || elseNeedsMerge||usedExternalMerge) && useLocalMerge) {
+        func->addBasicBlock(std::move(mergeBlock));
+    }
+
+    // 添加跳转指令
+    if (thenNeedsMerge) {
+        usedExternalMerge=true;
+        builder.setPosition(thenPtr, thenPtr->end());
+        builder.createUncondBrInst(effectiveMerge, {});
+        
+    }
+    
+    if (elseNeedsMerge && elsePtr) {
+        usedExternalMerge=true;
+        builder.setPosition(elsePtr, elsePtr->end());
+        builder.createUncondBrInst(effectiveMerge, {});
+        
+    }
+    //正确设置builder位置
+    builder.setPosition(mergePtr, mergePtr->begin());
     return nullptr;
 }
 
@@ -388,10 +499,11 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
  */
 std::any SysYIRGenerator::visitWhileStmt(SysYParser::WhileStmtContext *ctx)
 {
+
+    
     // 获取当前基本块所属的函数
     auto *func = builder.getBasicBlock()->getParent();
-    if (!func)
-    {
+    if (!func) {
         // 如果当前基本块不属于任何函数，报错并退出
         cerr << "Error: While statement outside a function." << endl;
         exit(EXIT_FAILURE);
@@ -399,42 +511,53 @@ std::any SysYIRGenerator::visitWhileStmt(SysYParser::WhileStmtContext *ctx)
 
     // 生成唯一ID用于嵌套循环
     static int whileCounter = 0;
-    int        currentWhileID = whileCounter++;
+    int currentWhileID = whileCounter++;
 
-    // 创建基本块
-    auto *condBlock = func->addBasicBlock("while.cond." + std::to_string(currentWhileID));
-    auto *bodyBlock = func->addBasicBlock("while.body." + std::to_string(currentWhileID));
-    auto *exitBlock = func->addBasicBlock("while.exit." + std::to_string(currentWhileID));
+    // 创建基本块（先创建，后插入）
+    auto condBlock = std::make_unique<BasicBlock>("while.cond." + std::to_string(currentWhileID));
+    auto bodyBlock = std::make_unique<BasicBlock>("while.body." + std::to_string(currentWhileID));
+    auto exitBlock = std::make_unique<BasicBlock>("while.exit." + std::to_string(currentWhileID));
 
-    // 跳转到条件判断块（添加空参数列表）
-    builder.createUncondBrInst(condBlock, {});
+    // 获取指针（在move之前）
+    BasicBlock *condPtr = condBlock.get();
+    BasicBlock *bodyPtr = bodyBlock.get();
+    BasicBlock *exitPtr = exitBlock.get();
+
+    // 跳转到条件判断块
+    builder.createUncondBrInst(condPtr, {});
+
+    // 按顺序插入基本块到函数中
+    func->addBasicBlock(std::move(condBlock));
+    func->addBasicBlock(std::move(bodyBlock));
+    func->addBasicBlock(std::move(exitBlock));
 
     // 处理条件判断块
-    builder.setPosition(condBlock, condBlock->begin());
-    builder.pushTF(condBlock, exitBlock); // 设置break/continue目标
+    builder.setPosition(condPtr, condPtr->begin());
+    builder.pushTF(bodyPtr, exitPtr); // 设置break/continue目标
 
     // 获取条件值（已经是i1类型）
     Value *condValue = std::any_cast<Value *>(visitCond(ctx->cond()));
+    builder.popTF();
 
     // 直接使用比较结果跳转
-    builder.createCondBrInst(condValue, bodyBlock, exitBlock, {}, {});
+    builder.createCondBrInst(condValue, bodyPtr, exitPtr, {}, {});
 
     // 处理循环体
-    builder.setPosition(bodyBlock, bodyBlock->begin());
+    builder.setPosition(bodyPtr, bodyPtr->begin());
     ctx->stmt()->accept(this);
 
     // 检查循环体是否以终止指令结束
-    bool isTerminated = !bodyBlock->getInstructions().empty() && bodyBlock->getInstructions().back()->isTerminator();
+    bool isTerminated = !bodyPtr->getInstructions().empty() && 
+                       bodyPtr->getInstructions().back()->isTerminator();
 
-    // 如果循环体没有终止指令，跳回条件判断块（添加空参数列表）
-    if (!isTerminated)
-    {
-        builder.createUncondBrInst(condBlock, {});
+    // 如果循环体没有终止指令，跳回条件判断块
+    if (!isTerminated) {
+        builder.createUncondBrInst(condPtr, {});
     }
 
-    // 设置退出块
-    builder.popTF();
-    builder.setPosition(exitBlock, exitBlock->begin());
+    // 设置退出块位置
+    builder.setPosition(exitPtr, exitPtr->begin());
+
     return nullptr;
 }
 

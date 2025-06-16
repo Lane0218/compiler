@@ -15,6 +15,8 @@ private:
   // 真假跳转目标栈
   std::stack<std::pair<BasicBlock*, BasicBlock*>> tfStack;
 
+  // merge目标栈 - 用于嵌套控制结构
+    std::stack<BasicBlock*> mergeStack;
 public:
   IRBuilder() = default;
   IRBuilder(BasicBlock *block) : block(block), position(block->end()) {}
@@ -46,6 +48,39 @@ public:
   BasicBlock* getFalseTarget() const {
     return tfStack.empty() ? nullptr : tfStack.top().second;
   }
+  // merge目标栈相关函数
+  void pushMergeTarget(BasicBlock* mergeTarget) {
+      mergeStack.push(mergeTarget);
+  }
+
+  void popMergeTarget() {
+      if (!mergeStack.empty()) {
+          mergeStack.pop();
+      }
+  }
+
+  BasicBlock* getCurrentMergeTarget() const {
+      return mergeStack.empty() ? nullptr : mergeStack.top();
+  }
+
+  bool hasMergeTarget() const {
+      return !mergeStack.empty();
+  }
+
+  // 便利函数：获取当前应该跳转到的merge块
+BasicBlock* getEffectiveMergeTarget(BasicBlock* localMerge) const {
+    BasicBlock* parentMerge = getCurrentMergeTarget();
+    
+    // 添加详细调试
+    std::cout << "getEffectiveMergeTarget DEBUG:" << std::endl;
+    std::cout << "  localMerge: " << (localMerge ? localMerge->getName() : "nullptr") << std::endl;
+    std::cout << "  parentMerge: " << (parentMerge ? parentMerge->getName() : "nullptr") << std::endl;
+    
+    BasicBlock* result = parentMerge ? parentMerge : localMerge;
+    std::cout << "  returning: " << (result ? result->getName() : "nullptr") << std::endl;
+    
+    return result;
+}
 
   void setInsertPoint(BasicBlock* block) {
     this->block = block;
@@ -321,38 +356,12 @@ public:
                                             const std::vector<size_t>& dims = {},
                                             const std::vector<size_t>& cur_dims = {},
                                             const std::string& name = "") {
-    /*auto inst = new GetElementPtrInst(type, pointer, indices, dims, cur_dims, block, name);
-    assert(inst);
-    block->getInstructions().emplace(position, inst);
-    return inst;*/
-    // 1. Verify pointer is actually a pointer type
+  
     PointerType* ptrType = dynamic_cast<PointerType*>(pointer->getType());
     assert(ptrType && "GEP pointer operand must be pointer type");
-    
-    // 2. Get the element type the pointer points to
-    //Type* currentType = ptrType->getBaseType();
-    
-    // 3. Create full indices vector with leading 0 for pointer dereference
     std::vector<Value*> fullIndices;
     fullIndices.push_back(ConstantValue::get(0)); // First index must be 0
     fullIndices.insert(fullIndices.end(), indices.begin(), indices.end());
-    
-    // 4. Walk through the types to verify indices are correct
-    /*
-    Type* walkType = currentType;
-    for (size_t i = 1; i < fullIndices.size(); ++i) { // 跳过第一个索引(0)
-        if (auto* arrayTy = dynamic_cast<ArrayType*>(walkType)) {
-            walkType = arrayTy->getElementType();
-        } else {
-            assert(false && "GEP index exceeds array dimensions");
-        }
-    }
-    
-    // 5. 结果类型是指向最终元素类型的指针
-    Type* resultType = PointerType::get(walkType);
-    */
-    
-    // 6. Create the GEP instruction
     auto* inst = new GetElementPtrInst(resultType, pointer, fullIndices, {}, {}, block, name);
     
     block->getInstructions().emplace(position, inst);
