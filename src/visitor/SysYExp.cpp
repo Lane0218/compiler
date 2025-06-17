@@ -254,21 +254,6 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
         throw std::runtime_error("Undefined variable: " + varName);
     }
 
-    // 添加调试信息
-/*
-    std::cerr << "[DEBUG] Visiting LVal: " << varName << std::endl;
-    std::cerr << "  - Variable type: " << (var->getType() ? var->getType()->kind : -1) << std::endl;
-    std::cerr << "  - Is pointer: " << (var->getType() ? var->getType()->isPointer() : false) << std::endl;
-    std::cerr << "  - Is constant: " << var->isConstant() << std::endl;
-    if (auto gv = dynamic_cast<GlobalValue*>(var)) {
-        std::cerr << "  - Is global constant: " << gv->isConstant() << std::endl;
-    }
-
-*/
-
-
-    
-
     // 判断是否是左值（出现在 AssignStmt 的 lVal 部分）
     bool isLeftValue = false;
     if (ctx->parent)
@@ -337,11 +322,11 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
             indices.push_back(index);
             dimIdx++;
         }
+        std::cerr << "Base element type: " << arrType->getBaseElementType() << std::endl;
         auto ptrType =Type::getPointerType(arrType->getBaseElementType());
-        //auto arrPtrType = Type::getPointerType(arrType);
-        // 最终获取目标元素的地址
         var = builder.createGetElementPtrInst(ptrType, var, indices);
-        
+        //auto arrPtrType = Type::getPointerType(arrType);
+        //var = builder.createGetElementPtrInst(arrPtrType, var, indices);
         
         return static_cast<Value*>(var);
     }
