@@ -254,11 +254,14 @@ void testMIRUtils()
     Utils::Debug::info("Created instruction: " + addInstr->toString());
 
     // 测试类型转换
+    /*
     Utils::Debug::info("Type sizes:");
     Utils::Debug::info("  Integer: " + std::to_string(MIR::TypeConverter::getTypeSize(MIR::VRegType::Integer)) + " bytes");
     Utils::Debug::info("  Float: " + std::to_string(MIR::TypeConverter::getTypeSize(MIR::VRegType::Float)) + " bytes");
     Utils::Debug::info("  Pointer: " + std::to_string(MIR::TypeConverter::getTypeSize(MIR::VRegType::Pointer)) + " bytes");
 
+    */
+    
     // 测试验证器
     std::vector<std::string> errors;
     bool                     valid = MIR::MIRValidator::validateInstruction(addInstr.get(), errors);
@@ -687,11 +690,11 @@ int main(int argc, char **argv)
     // Utils::Debug::cleanup();
     // return EXIT_SUCCESS;
 
-    Utils::Debug::info("Running MIR to Assembly test...[BEGIN]");
-    testMIRToAssembly();
-    Utils::Debug::cleanup();
-    Utils::Debug::info("Running MIR to Assembly test...[END]");
-    return EXIT_SUCCESS;
+    //Utils::Debug::info("Running MIR to Assembly test...[BEGIN]");
+    //testMIRToAssembly();
+    //Utils::Debug::cleanup();
+    //Utils::Debug::info("Running MIR to Assembly test...[END]");
+    //return EXIT_SUCCESS;
 
     // 原始编译器代码从这里开始
     Utils::Debug::info("SysY Compiler started");
