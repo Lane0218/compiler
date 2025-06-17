@@ -237,6 +237,8 @@ ConstantValue *ConstantValue::get(bool value) {
 void ConstantValue::print(ostream &os) const {
   if (isI32())
     os << getInt();
+  else if(isI1())
+    os << getBool();
   else
     os << getFloat();
 }
@@ -309,32 +311,38 @@ void CallInst::print(std::ostream &os) const {
   }
   os << ")";
 }
-
 void UnaryInst::print(std::ostream &os) const {
   printVarName(os, this) << " = ";
+
   switch (getKind()) {
   case kNeg:
-    os << "neg";
-    break;
-  case kNot:
-    os << "not";
+    os << "sub i32 0, ";
+    printOperand(os, getOperand());
     break;
   case kFNeg:
-    os << "fneg";
+    os << "fsub float 0.0, ";
+    printOperand(os, getOperand());
     break;
+  case kNot:
+    os << "xor " << *getOperand()->getType() << " ";
+    printOperand(os, getOperand());
+    os << ", -1";
+    return;  // 提前返回，避免下面多余输出
   case kFtoI:
-    os << "ftoi";
-    break;
+    os << "fptosi " << *getOperand()->getType() << " ";
+    printOperand(os, getOperand());
+    os << " to " << *getType();  // getType() 是当前指令的结果类型
+    return;
   case kIToF:
-    os << "itof";
-    break;
+    os << "sitofp " << *getOperand()->getType() << " ";
+    printOperand(os, getOperand());
+    os << " to " << *getType();
+    return;
   default:
-    assert(false);
+    os << "unknown unary op";
+    return;
   }
-  os<<" "<<*getOperand()->getType()<<" ";
-  printOperand(os, getOperand());
 }
-
 void BinaryInst::print(std::ostream &os) const {
   printVarName(os, this) << " = ";
   switch (getKind()) {
