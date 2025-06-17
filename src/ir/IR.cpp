@@ -617,6 +617,15 @@ void PhiInst::print(std::ostream &os) const {
     }
 }
 
+void ZextInst::print(std::ostream &os) const {
+    if (hasName()) {
+      os << '%' << getName() << " = ";
+    }
+    auto val = getValue();
+    os << "zext " << *val->getType() << " ";
+    printOperand(os, val) << " to " << *getTargetType();
+}
+
 void Function::print(std::ostream &os) const {
     std::string name = this->getName();
 

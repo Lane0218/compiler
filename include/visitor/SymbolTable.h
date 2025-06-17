@@ -98,8 +98,8 @@ public:
     value->setName(uniqueName);
     symbols.front().second[name] = SymbolEntry(value, value->getType());
   }
-  
-  // 新的插入方法，支持指定原始类型
+
+    // 新的插入方法，支持指定原始类型
   void insert(const std::string& name, sysy::Value* value, sysy::Type* originalType) {
     assert(not symbols.empty());
     std::string uniqueName = generateUniqueName(name);
@@ -107,6 +107,18 @@ public:
     // 设置Value对象的名称（去掉前缀，因为printVarName会自动添加）
     value->setName(uniqueName);
     symbols.front().second[name] = SymbolEntry(value, originalType);
+  }
+
+
+  void insertWithUniqueName(const std::string& Uniquename, sysy::Value* value) {
+    assert(not symbols.empty());
+    symbols.front().second[Uniquename] = SymbolEntry(value, value->getType());
+  }
+  
+
+  void insertWithUniqueName(const std::string& Uniquename, sysy::Value* value, sysy::Type* originalType) {
+    assert(not symbols.empty());
+    symbols.front().second[Uniquename] = SymbolEntry(value, originalType);
   }
   
   // 专门用于插入数组的方法（为了语义清晰）
@@ -124,6 +136,14 @@ public:
 
   /** 查找符号 - 多个版本 */
   
+  std::string getUniqueName(const std::string& name) const {
+      const auto* entry = lookupEntry(name);
+      if (entry && entry->value) {
+          return entry->value->getName();
+      }
+      return "";  // 符号不存在
+  }
+
   // 原有的查找方法（向后兼容）
   sysy::Value* lookup(const std::string& name) const {
     for (const auto& scope : symbols) {

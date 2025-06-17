@@ -810,10 +810,11 @@ std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
     int currentOrID = orCounter++;
 
     auto *func = builder.getBasicBlock()->getParent();
-    auto *rhsBB = func->addBasicBlock("lor.rhs." + std::to_string(currentOrID));
+    auto rhsBB = std::make_unique<BasicBlock>("lor.rhs." + std::to_string(currentOrID));
+    BasicBlock *rhsPtr = rhsBB.get();
 
     // 处理左侧表达式
-    builder.pushTF(builder.getTrueTarget(), rhsBB);
+    builder.pushTF(builder.getTrueTarget(), rhsPtr);
     Value *lhs = std::any_cast<Value *>(ctx->lOrExp()->accept(this));
     // 重新获取目标块，因为可能在访问过程中被修改
     auto *trueTarget = builder.getTrueTarget();
@@ -829,7 +830,8 @@ std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
     builder.createCondBrInst(lhs, trueTarget, falseTarget, emptyArgs, emptyArgs);
 
     // 处理右侧表达式
-    builder.setPosition(rhsBB, rhsBB->begin());
+    func->addBasicBlock(std::move(rhsBB));
+    builder.setPosition(rhsPtr, rhsPtr->begin());
     return ctx->lAndExp()->accept(this);
 }
 
@@ -854,10 +856,10 @@ std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
     int        currentAndID = andCounter++;
 
     auto *func = builder.getBasicBlock()->getParent();
-    auto *rhsBB = func->addBasicBlock("land.rhs." + std::to_string(currentAndID));
-    
+    auto rhsBB = std::make_unique<BasicBlock>("land.rhs." + std::to_string(currentAndID));
+    BasicBlock *rhsPtr = rhsBB.get();
     // 处理左侧表达式
-    builder.pushTF(rhsBB, builder.getFalseTarget());
+    builder.pushTF(rhsPtr, builder.getFalseTarget());
     Value *lhs = std::any_cast<Value *>(ctx->lAndExp()->accept(this));
     // 重新获取目标块，因为可能在访问过程中被修改
     auto *trueTarget = builder.getTrueTarget();
@@ -867,7 +869,9 @@ std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
     // 确保 lhs 是 i1 类型
     lhs = tryAutoCast(lhs, Type::getI1Type());
     builder.createCondBrInst(lhs, trueTarget, falseTarget,{},{});
-    builder.setPosition(rhsBB, rhsBB->begin());
+    
+    func->addBasicBlock(std::move(rhsBB));
+    builder.setPosition(rhsPtr, rhsPtr->begin());
     return ctx->eqExp()->accept(this);
 }
 
