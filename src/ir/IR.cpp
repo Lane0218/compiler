@@ -15,10 +15,7 @@
 #include <vector>
 using namespace std;
 
-
-string funcnames[13]={"getint","getch","getfloat","getarray","getfarray","putint","putch","putfloat","putarray","putfarray","putf","starttime","stoptime"};
 int tmp_num=0;
-
 
 namespace sysy {
 
@@ -293,16 +290,20 @@ Instruction::Instruction(Kind kind, Type *type, BasicBlock *parent,
 }
 
 void CallInst::print(std::ostream &os) const {
-  if (not getType()->isVoid())
-    printVarName(os, this) << " = call "<< *getType()<<" ";
+  if (!getType()->isVoid()) {
+    printVarName(os, this) << " = ";
+  }
+
+  os << "call " << *getType() << " ";
   printFunctionName(os, getCallee()) << '(';
+
   auto args = getArguments();
   auto b = args.begin(), e = args.end();
   if (b != e) {
-    os<<*b->getType()<<" ";
+    os << *b->getType() << " ";
     printOperand(os, *b);
     for (auto arg : make_range(std::next(b), e)) {
-      os << ", "<<*arg->getType()<<" ";
+      os << ", " << *arg->getType() << " ";
       printOperand(os, arg);
     }
   }
@@ -609,40 +610,72 @@ void PhiInst::print(std::ostream &os) const {
         os << " ]";
     }
 }
-void Function::print(std::ostream &os) const {
-  string name=this->getName();
-  for(int i=0;i<13;++i)
-  {
-      if(funcnames[i]==name)
-        return;
-  }
-  auto returnType = getReturnType();
-  auto paramTypes = getParamTypes();
-  os << "define " << *returnType << ' ';
-  printFunctionName(os, this) << '(';
-  /*
-  auto b = paramTypes.begin(), e = paramTypes.end();
-  if (b != e) {
-    os << *(*b);
-    for (auto type : make_range(std::next(b), e))
-      os << ", " << *type;
-  }*/
-  auto args = getEntryBlock()->getArguments();
-  auto b = args.begin(), e = args.end();
-  if (b != e) {
-    os<<*b->get()->getType()<<" ";
-    printVarName(os, b->get());
-    for (auto &arg : make_range(std::next(b), e)) {
-      os << ", "<< *arg->getType()<<" ";
-      printVarName(os, arg.get());
+
+void ZextInst::print(std::ostream &os) const {
+    if (hasName()) {
+      os << '%' << getName() << " = ";
     }
-  }
-  os << ") {\n";
-  for (auto &bb : getBasicBlocks()) {
-    os << *bb << '\n';
-  }
-  os << "}";
+    auto val = getValue();
+    os << "zext " << *val->getType() << " ";
+    printOperand(os, val) << " to " << *getTargetType();
 }
+
+void Function::print(std::ostream &os) const {
+    std::string name = this->getName();
+
+    // 硬编码的运行时库函数列表
+    const std::string funcnames[] = {
+        "getint", "getch", "getfloat", "getarray", "getfarray",
+        "putint", "putch", "putfloat", "putarray", "putfarray", "putf",
+        "starttime", "stoptime"
+    };
+
+    for (const auto &fname : funcnames) {
+        if (fname == name) {
+            /*
+            os << "declare " << *getReturnType() << " @" << name << "(";
+
+            // 从 FunctionType 获取参数类型
+            if (auto *funcType = dynamic_cast<FunctionType *>(getType())) {
+                const auto &paramTypes = funcType->getParamTypes();
+                bool first = true;
+                for (const auto &type : paramTypes) {
+                    if (!first) os << ", ";
+                    os << *type;
+                    first = false;
+                }
+            }
+
+            os << ")\n";
+            */           
+            return;
+        }
+    }
+
+    // 用户定义函数的正常打印逻辑
+    auto returnType = getReturnType();
+    os << "define " << *returnType << " ";
+    printFunctionName(os, this) << "(";
+
+    auto args = getEntryBlock()->getArguments();
+    auto b = args.begin(), e = args.end();
+    if (b != e) {
+        os << *b->get()->getType() << " ";
+        printVarName(os, b->get());
+        for (auto it = std::next(b); it != e; ++it) {
+            os << ", " << *it->get()->getType() << " ";
+            printVarName(os, it->get());
+        }
+    }
+    os << ") {\n";
+
+    for (auto &bb : getBasicBlocks()) {
+        os << *bb << '\n';
+    }
+    os << "}";
+}
+
+
 /*
 void GlobalValue::print(std::ostream &os) const {
   // 1. 名称：以 @ 开头
