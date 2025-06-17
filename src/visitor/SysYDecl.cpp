@@ -297,14 +297,17 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                 for (int i = dimensions.size()-2; i >=0; --i)
                         strides[i] = strides[i+1] * dimensions[i+1];
 
+                // 先插入符号表，获取符号表中的名字
+                mTables.insert(name, alloca, arrayType);
+                std::string symName = mTables.getUniqueName(name);
+
                 for (auto *e : elem) {
                     if (e) {
                         Value *indexValue = ConstantValue::get(static_cast<int>(index));
-                        // 2. 计算存储位置（使用 CreateGEP）
-                        // CreateGEP 计算指针偏移，得到目标地址
-                        std::string regName = name+ "_" + std::to_string(index);  
+                        // 使用符号表中的名字生成新的元素名称
+                        std::string elemName = symName + "_" + std::to_string(index);
                         
-                        // 生成多维索引（例如 dimensions=[2,3], linearIndex=4 → indices=[1,1]）
+                        // 生成多维索引
                         std::vector<Value*> indices;
                         size_t remaining = index;
                         
@@ -313,15 +316,13 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                             remaining %= dimSize;
                         }
 
-                        // 使用 baseType 的指针类型作为结果类型
-                        GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, regName);
+                        GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
                         
                         builder.createStoreInst(e, static_cast<Value*>(addr));                 
                     }
                     index++;
                 }
 
-                mTables.insert(name, alloca, arrayType);
                 return static_cast<Value*>(alloca);
             }
             else{
@@ -566,14 +567,17 @@ std::any SysYIRGenerator::processConstDef(
                 for (int i = dimensions.size()-2; i >=0; --i)
                         strides[i] = strides[i+1] * dimensions[i+1];
 
+                // 先插入符号表，获取符号表中的名字
+                mTables.insert(name, alloca, arrayType);
+                std::string symName = mTables.getUniqueName(name);
+
                 for (auto *e : elem) {
                     if (e) {
                         Value *indexValue = ConstantValue::get(static_cast<int>(index));
-                        // 2. 计算存储位置（使用 CreateGEP）
-                        // CreateGEP 计算指针偏移，得到目标地址
-                        std::string regName = name + "_" + std::to_string(index);
+                        // 使用符号表中的名字生成新的元素名称
+                        std::string elemName = symName + "_" + std::to_string(index);
                         
-                        // 生成多维索引（例如 dimensions=[2,3], linearIndex=4 → indices=[1,1]）
+                        // 生成多维索引
                         std::vector<Value*> indices;
                         size_t remaining = index;
                        
@@ -581,23 +585,14 @@ std::any SysYIRGenerator::processConstDef(
                             indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
                             remaining %= dimSize;
                         }
-                        // 预计算维度步长
 
-                        /* 构建 GEP 索引 [0, i, j, ...]
-                        std::vector<Value*> gepIndices;
-                        gepIndices.push_back(ConstantValue::get(0)); // 必须的初始0索引
-                        for (auto* idx : indices) {
-                            gepIndices.push_back(idx);
-                        }*/
-                        GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, regName);
+                        GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
                         
-                        // 3. 存储到指定地址
                         builder.createStoreInst(e, static_cast<Value*>(addr));                 
                     }
                     index++;
                 }
             
-                mTables.insert(name, alloca, arrayType);
                 return static_cast<Value*>(alloca);
             }
             else{
