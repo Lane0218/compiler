@@ -1,7 +1,8 @@
 #!/bin/bash
 SOURCE_DIR="my_mid/my_exe"
 LOG_DIR="log/r_log"
-SUBDIRS=("functional" "h_functional" "performance" "h_performance")
+INPUT_DIR="testdata"
+SUBDIRS=("functional" "h_functional" "performance")
 
 # 确保日志目录存在
 mkdir -p "$LOG_DIR"
@@ -9,6 +10,7 @@ mkdir -p "$LOG_DIR"
 for subdir in "${SUBDIRS[@]}"; do
     source_subdir="$SOURCE_DIR/$subdir"
     log_subdir="$LOG_DIR/$subdir"
+    input_subdir="$INPUT_DIR/$subdir"
     
     # 为每个子目录创建日志目录
     mkdir -p "$log_subdir"
@@ -20,14 +22,18 @@ for subdir in "${SUBDIRS[@]}"; do
 
         log_filename="${filename%.exe}.rlog"
         log_file="$log_subdir/$log_filename"
-        
-        # 运行程序并保存输出
+
+        input_filename="${filename%.exe}.in"
+        input_file="$input_subdir/$input_filename"
+
+        if test -e "$input_file";then
+        ./"$source_file" > "$log_file" < "$input_file"
+        else
         ./"$source_file" > "$log_file"
-        # 直接追加退出码，不添加额外的换行符
+        fi
         echo -n "$?" >> "$log_file"
-        
         echo "  已执行: $source_file → $log_file"
     done
-done
+done 
 
 echo "操作完成! 所有可执行文件执行完毕，记录保存在 $LOG_DIR 目录"
