@@ -376,6 +376,7 @@ public:
         kGlobal = 0x1UL << 41,
         kGetElementPtr = 0x1UL << 42,
         kPhi = 0x1UL << 43,
+        kZext = 0x1UL << 44,
     };
 
 protected:
@@ -1500,6 +1501,43 @@ public:
     AllocaInst* getAlloca() const { return alloca; }
     void print(std::ostream &os) const override;
 }; // class PhiInst
+
+//! Zero extend a value to a wider integer type
+class ZextInst : public Instruction {
+    friend class IRBuilder;
+
+protected:
+    ZextInst(Value *value, Type *targetType, BasicBlock *parent = nullptr, const std::string &name = "")
+        : Instruction(kZext, targetType, parent, name)
+    {
+        addOperand(value);
+    }
+
+public:
+    static bool classof(const Value *value)
+    {
+        return value->getKind() == kZext;
+    }
+
+public:
+    Value *getValue() const
+    {
+        return getOperand(0);
+    }
+    
+    Type *getSourceType() const
+    {
+        return getValue()->getType();
+    }
+    
+    Type *getTargetType() const
+    {
+        return getType();
+    }
+
+public:
+    void print(std::ostream &os) const override;
+}; // class ZextInst
 
 class Module;
 //! Function definition
