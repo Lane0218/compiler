@@ -1,4 +1,5 @@
 #include "ir/IROptimizer.h"
+#include "ir/passes/ConstantFolding.h"
 #include "utils/Debug.h"
 
 
@@ -33,6 +34,7 @@ bool IROptimizer::optimize(sysy::Module *module) {
 
 void IROptimizer::setupDefaultPasses() {
     passManager->addPass(std::make_unique<Mem2RegPass>()); // 仅加载mem2reg
+    //passManager->addPass(std::make_unique<ConstantPropagation>()); //常量传播和优化
 }
 void pass::IROptimizer::printOptimizationSummary() const {
     // 示例：打印优化统计信息
