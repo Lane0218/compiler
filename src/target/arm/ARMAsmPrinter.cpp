@@ -148,6 +148,17 @@ void ARMAsmPrinter::printInstruction(const Target::ARM::ARMInstruction* inst, co
     auto type = inst->getType();
     auto condition = inst->getCondition();
     
+    Utils::Debug::verbose("打印指令: 类型=" + std::to_string(static_cast<int>(type)) + 
+                       ", 操作数数量=" + std::to_string(inst->getNumOperands()));
+    
+    // 打印每个操作数的调试信息
+    for (size_t i = 0; i < inst->getNumOperands(); ++i) {
+        const auto& op = inst->getOperand(i);
+        Utils::Debug::verbose("  操作数[" + std::to_string(i) + "]: " + op.toString() + 
+                           ", 类型=" + std::to_string(static_cast<int>(op.getType())) + 
+                           ", 值=" + std::to_string(op.getValue()));
+    }
+    
     // 根据指令类型打印
     switch (type) {
         case Target::ARM::ARMInstrType::ADD:
@@ -261,8 +272,8 @@ void ARMAsmPrinter::printInstruction(const Target::ARM::ARMInstruction* inst, co
         
         // 新增：整数转浮点指令
         case Target::ARM::ARMInstrType::FCVT: {
-            // 打印FCVT指令：fcvt dst, src (小写指令名)
-            os << "fcvt ";
+            // 打印FCVT指令：scvtf dst, src (小写指令名)
+            os << "scvtf ";
             
             // 打印两个操作数
             if (inst->getNumOperands() >= 2) {
@@ -302,6 +313,50 @@ void ARMAsmPrinter::printInstruction(const Target::ARM::ARMInstruction* inst, co
             } else {
                 os << "INVALID_OPERANDS";
                 Utils::Debug::warn("MOV指令操作数不足");
+            }
+            break;
+        }
+        
+        // 添加MOVZ指令处理
+        case Target::ARM::ARMInstrType::MOVZ: {
+            // 打印MOVZ指令：movz dst, #imm {, lsl #shift} (小写指令名)
+            os << "movz ";
+            
+            // 打印操作数
+            if (inst->getNumOperands() >= 2) {
+                os << inst->getOperand(0).toString() << ", ";
+                os << inst->getOperand(1).toString();
+                
+                // 如果有第三个操作数，它是移位量
+                if (inst->getNumOperands() >= 3) {
+                    os << ", lsl #" << inst->getOperand(2).getValue();
+                    Utils::Debug::info("MOVZ指令包含移位: LSL #" + std::to_string(inst->getOperand(2).getValue()));
+                }
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("MOVZ指令操作数不足");
+            }
+            break;
+        }
+        
+        // 添加MOVK指令处理
+        case Target::ARM::ARMInstrType::MOVK: {
+            // 打印MOVK指令：movk dst, #imm {, lsl #shift} (小写指令名)
+            os << "movk ";
+            
+            // 打印操作数
+            if (inst->getNumOperands() >= 2) {
+                os << inst->getOperand(0).toString() << ", ";
+                os << inst->getOperand(1).toString();
+                
+                // 如果有第三个操作数，它是移位量
+                if (inst->getNumOperands() >= 3) {
+                    os << ", lsl #" << inst->getOperand(2).getValue();
+                    Utils::Debug::info("MOVK指令包含移位: LSL #" + std::to_string(inst->getOperand(2).getValue()));
+                }
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("MOVK指令操作数不足");
             }
             break;
         }

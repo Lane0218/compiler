@@ -35,6 +35,9 @@ public:
     void printModule(const MIR::MachineModule *module);
     void printFunction(const MIR::MachineFunction *func);
     void printBasicBlock(const MIR::MachineBasicBlock *block);
+    
+    // 添加打印机器指令函数声明
+    void printMachineInstruction(const MIR::MachineInstruction *inst);
 
     // ARM特定指令打印
     void printInstruction(const ARM::Opcode opcode, const std::vector<MIR::MachineOperand> &operands, const std::string &comment = "");
