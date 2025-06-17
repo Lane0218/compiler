@@ -32,7 +32,7 @@ public:
 
     void computeDominance();
     void computeDominanceFrontier();
-    
+    void getDominanceOrder(std::vector<sysy::BasicBlock*>& order);
     
 public:
     void setFunction(sysy::Function* func);  // 添加声明
@@ -52,6 +52,14 @@ private:
         std::set<sysy::Instruction*> deadInstructions;
     };
     
+    // 新增变量值追踪相关方法
+    void trackVariableValues(sysy::Function* func,
+                           std::map<sysy::AllocaInst*, sysy::Value*>& currentValue,
+                           std::vector<sysy::Instruction*>& toRemove);
+    void removeDeadInstructions(sysy::Function* func,
+                              const std::vector<sysy::Instruction*>& toRemove);
+    void removeUnusedAlloca(sysy::Function* func);
+    
     bool isAllocaPromotable(sysy::AllocaInst* alloca);
     std::set<sysy::BasicBlock*> computeLiveInBlocks(sysy::AllocaInst* alloca);
     void collectCandidates(sysy::Function* func, 
@@ -59,21 +67,20 @@ private:
     void insertPhiNodes(sysy::AllocaInst* alloca, 
                        sysy::Function* func,
                        DominatorTree& domTree);
-    void renameVariables(sysy::BasicBlock* block, 
-                         sysy::AllocaInst* alloca, 
-                         std::map<sysy::AllocaInst*, VariableState>& states,
-                         sysy::Function* func,
-                         DominatorTree& domTree);
-    void removeDeadInstructions(sysy::AllocaInst* alloca, 
-                                const std::set<sysy::Instruction*>& deadInstructions,
-                                sysy::Function* func);
-    sysy::PhiInst* createPhiNode(sysy::BasicBlock* block, sysy::AllocaInst* alloca);
+    void renameVariables(sysy::Function* function,
+                        std::vector<sysy::AllocaInst*>& candidates,
+                        std::map<sysy::AllocaInst*, VariableState>& states,
+                        DominatorTree& domTree);
+    void replaceAllUses(sysy::LoadInst* load, sysy::Value* newValue);
+    bool hasSingleStore(sysy::AllocaInst* alloca);
+    bool optimizeSingleStoreAlloca(sysy::AllocaInst* alloca, DominatorTree& domTree);
+    sysy::Value* getUndefValue(sysy::Type* type);
+
     
 public:
-    Mem2RegPass() : pass::FunctionPass("Mem2Reg") {}  // 无参构造函数
-
+    Mem2RegPass() : pass::FunctionPass("Mem2Reg") {}
     bool runOnFunction(sysy::Function *function) override;
-    sysy::Value* getUndefValue(sysy::Type* type);
+    const char* getPassName() const { return "Mem2Reg"; }
 };
 
 

@@ -792,7 +792,7 @@ public:
 class User : public Value
 {
 protected:
-    std::vector<Use> operands;
+    std::list<Use> operands;  // 改用std::list替代std::vector
 
 protected:
     User(Kind kind, Type *type, const std::string &name = "")
@@ -802,10 +802,10 @@ protected:
     }
 
 public:
-    using use_iterator = std::vector<Use>::const_iterator;
-    struct operand_iterator : public std::vector<Use>::const_iterator
+    using use_iterator = std::list<Use>::const_iterator;
+    struct operand_iterator : public std::list<Use>::const_iterator
     {
-        using Base = std::vector<Use>::const_iterator;
+        using Base = std::list<Use>::const_iterator;
         operand_iterator(const Base &iter)
             : Base(iter)
         {
@@ -820,12 +820,6 @@ public:
             return Base::operator*().getValue();
         }
     };
-    // struct const_operand_iterator : std::vector<Use>::const_iterator {
-    //   using Base = std::vector<Use>::const_iterator;
-    //   const_operand_iterator(const Base &iter) : Base(iter) {}
-    //   using value_type = Value *;
-    //   value_type operator->() { return operator*().getValue(); }
-    // };
 
 public:
     int getNumOperands() const
@@ -846,20 +840,30 @@ public:
     }
     Value *getOperand(int index) const
     {
-        return operands[index].getValue();
+        auto it = operands.begin();
+        std::advance(it, index);
+        return it->getValue();
     }
+    
+    // 单个添加操作数
     void addOperand(Value *value)
     {
         operands.emplace_back(operands.size(), this, value);
         value->addUse(&operands.back());
     }
-    template <typename ContainerT> void addOperands(const ContainerT &operands)
+    
+    // 批量添加操作数
+    void addOperands(const std::vector<Value*>& values)
     {
-        for (auto value : operands)
-            addOperand(value);
+        size_t start_index = operands.size();
+        for (size_t i = 0; i < values.size(); ++i) {
+            operands.emplace_back(start_index + i, this, values[i]);
+            values[i]->addUse(&operands.back());
+        }
     }
-    void replaceOperand(int index, Value *value);
+    
     void setOperand(int index, Value *value);
+    void replaceOperand(int index, Value *value);
 }; // class User
 
 /*!
@@ -1316,8 +1320,15 @@ protected:
     LoadInst(Value *pointer, const std::vector<Value *> &indices = {}, BasicBlock *parent = nullptr, const std::string &name = "")
         : Instruction(kLoad, pointer->getType()->as<PointerType>()->getBaseType(), parent, name)
     {
-        addOperand(pointer);
-        addOperands(indices);
+        // 添加指针操作数
+        if (pointer) {
+            addOperand(pointer);
+        }
+        
+        // 批量添加索引操作数
+        if (!indices.empty()) {
+            addOperands(indices);
+        }
     }
 
 public:
@@ -1357,9 +1368,16 @@ protected:
     StoreInst(Value *value, Value *pointer, const std::vector<Value *> &indices = {}, BasicBlock *parent = nullptr, const std::string &name = "")
         : Instruction(kStore, Type::getVoidType(), parent, name)
     {
+        // 添加第一个操作数（value）
         addOperand(value);
+        
+        // 添加第二个操作数（pointer）
         addOperand(pointer);
-        addOperands(indices);
+        
+        // 批量添加索引操作数
+        if (!indices.empty()) {
+            addOperands(indices);
+        }
     }
 
 public:
