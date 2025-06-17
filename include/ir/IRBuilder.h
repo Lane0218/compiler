@@ -17,6 +17,7 @@ private:
 
   // merge目标栈 - 用于嵌套的if结构
   std::stack<BasicBlock*> mergeStack;
+  bool usedExternalMerge= false;
 
   //循环控制跳转栈(condexit)
   std::stack<std::pair<BasicBlock*, BasicBlock*>> condexitStack;
@@ -40,6 +41,20 @@ public:
     this->block = block;
     this->position = block->end();
   }
+
+  void TusedExternalMerge(){
+    usedExternalMerge=true;
+  }
+
+  void FusedExternalMerge(){
+    usedExternalMerge=false;
+  }
+
+  bool ifusedExternalMerge(){
+    return usedExternalMerge;
+  }
+
+
   // 真假跳转目标栈相关函数
   void pushTF(BasicBlock* trueTarget, BasicBlock* falseTarget) {
     tfStack.push({trueTarget, falseTarget});
@@ -77,15 +92,8 @@ public:
 
   BasicBlock* getEffectiveMergeTarget(BasicBlock* localMerge) const {
     BasicBlock* parentMerge = getCurrentMergeTarget();
-    
-    // 添加详细调试
-    std::cout << "getEffectiveMergeTarget DEBUG:" << std::endl;
-    std::cout << "  localMerge: " << (localMerge ? localMerge->getName() : "nullptr") << std::endl;
-    std::cout << "  parentMerge: " << (parentMerge ? parentMerge->getName() : "nullptr") << std::endl;
-    
     BasicBlock* result = parentMerge ? parentMerge : localMerge;
-    std::cout << "  returning: " << (result ? result->getName() : "nullptr") << std::endl;
-    
+ 
     return result;
   }
 
@@ -324,6 +332,12 @@ public:
 
   }
 
+  ZextInst *createZextInst(Value *value, Type *targetType) {
+    auto inst = new ZextInst(value, targetType, block);
+    assert(inst);
+    block->getInstructions().emplace(position, inst);
+    return inst;
+}
 
 };
 
