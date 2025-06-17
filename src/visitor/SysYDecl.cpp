@@ -281,7 +281,6 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
 
         // 分配一次内存，够整个数组用
         AllocaInst *alloca = builder.createAllocaInst(pointerType, dims, name);
-        std::string uniquename=mTables.generateUniqueName(name);
         if (!alloca) {
             std::cerr << "ERROR: Failed to allocate memory for " << name << std::endl;
             throw std::runtime_error("Memory allocation failed");
@@ -303,7 +302,7 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                         Value *indexValue = ConstantValue::get(static_cast<int>(index));
                         // 2. 计算存储位置（使用 CreateGEP）
                         // CreateGEP 计算指针偏移，得到目标地址
-                        std::string regName = uniquename + "_" + std::to_string(index);  
+                        std::string regName = name+ "_" + std::to_string(index);  
                         
                         // 生成多维索引（例如 dimensions=[2,3], linearIndex=4 → indices=[1,1]）
                         std::vector<Value*> indices;
@@ -322,11 +321,11 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                     index++;
                 }
 
-                mTables.insertWithUniqueName(uniquename, alloca, arrayType);
+                mTables.insert(name, alloca, arrayType);
                 return static_cast<Value*>(alloca);
             }
             else{
-                mTables.insertWithUniqueName(uniquename, alloca, arrayType);
+                mTables.insert(name, alloca, arrayType);
                 return static_cast<Value*>(alloca);
             }
         }
@@ -554,7 +553,6 @@ std::any SysYIRGenerator::processConstDef(
         if (!dimensions.empty()) {
             // 分配一次内存，够整个数组用
             AllocaInst *alloca = builder.createAllocaInst(pointerType, dims, name);
-            std::string uniquename=mTables.getUniqueName(name);
             if (!alloca) {
                 std::cerr << "ERROR: Failed to allocate memory for " << name << std::endl;
                 throw std::runtime_error("Memory allocation failed");
@@ -573,9 +571,9 @@ std::any SysYIRGenerator::processConstDef(
                         Value *indexValue = ConstantValue::get(static_cast<int>(index));
                         // 2. 计算存储位置（使用 CreateGEP）
                         // CreateGEP 计算指针偏移，得到目标地址
-                        std::string regName = uniquename+ "_" + std::to_string(index);  
-                        //Value * addr = std::any_cast<Value *>(builder.createGetElementPtrInst(baseType, alloca, {indexValue}, {}, {}, regName));
-                         // 生成多维索引（例如 dimensions=[2,3], linearIndex=4 → indices=[1,1]）
+                        std::string regName = name + "_" + std::to_string(index);
+                        
+                        // 生成多维索引（例如 dimensions=[2,3], linearIndex=4 → indices=[1,1]）
                         std::vector<Value*> indices;
                         size_t remaining = index;
                        
@@ -599,11 +597,11 @@ std::any SysYIRGenerator::processConstDef(
                     index++;
                 }
             
-                mTables.insertWithUniqueName(uniquename, alloca, arrayType);
+                mTables.insert(name, alloca, arrayType);
                 return static_cast<Value*>(alloca);
             }
             else{
-                mTables.insertWithUniqueName(uniquename, alloca, arrayType);
+                mTables.insert(name, alloca, arrayType);
                 return static_cast<Value*>(alloca);
             }
         }
