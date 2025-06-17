@@ -949,18 +949,65 @@ std::vector<MIR::MachineInstruction*> ARMInstrSelect::convertARMToMIR(const std:
 }
 
 bool ARMInstrSelect::loadImmediate(int64_t imm, int destReg, std::vector<ARMInstruction*>& armInsts) {
-    // 创建MOV指令
-    auto movInst = new ARMInstruction(ARMInstrType::MOV);
-    
-    // 添加目标寄存器
-    movInst->addOperand(ARMOperand::createRegister(destReg));
-    
-    // 添加立即数
-    movInst->addOperand(ARMOperand::createImmediate(imm));
-    
-    armInsts.push_back(movInst);
-    
-    return true;
+    // 判断是否是小立即数（可以用一条指令加载）
+    if ((imm >= 0 && imm < 65536) || (imm < 0 && imm >= -65536)) {
+        // 创建MOV指令
+        auto movInst = new ARMInstruction(ARMInstrType::MOV);
+        
+        // 添加目标寄存器
+        movInst->addOperand(ARMOperand::createRegister(destReg));
+        
+        // 添加立即数
+        movInst->addOperand(ARMOperand::createImmediate(imm));
+        
+        armInsts.push_back(movInst);
+        return true;
+    } else {
+        // 对于大立即数，需要分段加载
+        // 首先将低16位加载到寄存器
+        auto movzInst = new ARMInstruction(ARMInstrType::MOVZ);
+        movzInst->addOperand(ARMOperand::createRegister(destReg));
+        movzInst->addOperand(ARMOperand::createImmediate(imm & 0xFFFF));
+        movzInst->addOperand(ARMOperand::createImmediate(0));  // LSL #0
+        armInsts.push_back(movzInst);
+        
+        Utils::Debug::info("创建MOVZ指令: 目标=" + std::to_string(destReg) + 
+                        ", 立即数=" + std::to_string(imm & 0xFFFF) + 
+                        ", 移位=0, 指令类型=" + std::to_string(static_cast<int>(ARMInstrType::MOVZ)));
+        
+        // 如果高16位不为0，使用MOVK指令加载
+        if ((imm >> 16) & 0xFFFF) {
+            auto movkInst = new ARMInstruction(ARMInstrType::MOVK);
+            movkInst->addOperand(ARMOperand::createRegister(destReg));
+            movkInst->addOperand(ARMOperand::createImmediate((imm >> 16) & 0xFFFF));
+            movkInst->addOperand(ARMOperand::createImmediate(16));  // LSL #16
+            armInsts.push_back(movkInst);
+            
+            Utils::Debug::info("创建MOVK指令: 目标=" + std::to_string(destReg) + 
+                            ", 立即数=" + std::to_string((imm >> 16) & 0xFFFF) + 
+                            ", 移位=16, 指令类型=" + std::to_string(static_cast<int>(ARMInstrType::MOVK)));
+        }
+        
+        // 如果是32位及以上，继续加载
+        if ((imm >> 32) & 0xFFFF) {
+            auto movkInst = new ARMInstruction(ARMInstrType::MOVK);
+            movkInst->addOperand(ARMOperand::createRegister(destReg));
+            movkInst->addOperand(ARMOperand::createImmediate((imm >> 32) & 0xFFFF));
+            movkInst->addOperand(ARMOperand::createImmediate(32));  // LSL #32
+            armInsts.push_back(movkInst);
+        }
+        
+        // 如果是48位及以上，继续加载
+        if ((imm >> 48) & 0xFFFF) {
+            auto movkInst = new ARMInstruction(ARMInstrType::MOVK);
+            movkInst->addOperand(ARMOperand::createRegister(destReg));
+            movkInst->addOperand(ARMOperand::createImmediate((imm >> 48) & 0xFFFF));
+            movkInst->addOperand(ARMOperand::createImmediate(48));  // LSL #48
+            armInsts.push_back(movkInst);
+        }
+        
+        return true;
+    }
 }
 
 bool ARMInstrSelect::isLegalImmediate(int64_t imm, int type) const {
@@ -1105,57 +1152,79 @@ bool ARMInstrSelect::selectFloatMove(MIR::MachineInstruction* inst, std::vector<
         auto fmovInst = new ARMInstruction(ARMInstrType::FMOV);
         fmovInst->addOperand(ARMOperand::createRegister(destReg));
         fmovInst->addOperand(ARMOperand::createRegister(srcReg));
-        
         armInsts.push_back(fmovInst);
+        
+        return true;
     } else if (srcOp.isImmediate()) {
-        // 源操作数是立即数（浮点立即数表示较复杂）
-        float fimm = srcOp.getImmediateFloat();
+        // 源操作数是立即数
+        int64_t imm = srcOp.getImmediate();
         
-        // 创建FMOV指令
-        auto fmovInst = new ARMInstruction(ARMInstrType::FMOV);
-        fmovInst->addOperand(ARMOperand::createRegister(destReg));
-        
-        // 浮点立即数需要特殊处理
-        if (fimm == 0.0f) {
-            // 可以直接使用 #0.0 作为FMOV的立即数
+        // 处理特殊值0.0
+        if (imm == 0) {
+            // 方法1：直接使用浮点零常量
+            auto fmovInst = new ARMInstruction(ARMInstrType::FMOV);
+            fmovInst->addOperand(ARMOperand::createRegister(destReg));
             fmovInst->addOperand(ARMOperand::createImmediate(0));
-        } else {
-            // 对于其他浮点立即数，需要先加载到整数寄存器，然后转换
-            // 这里简化处理，创建一个临时寄存器存储位模式
-            int tempReg = m_func->createVirtualRegister(MIR::VRegType::Integer);
-            
-            // 获取浮点数的位模式
-            union {
-                float f;
-                int32_t i;
-            } converter;
-            converter.f = fimm;
-            
-            // 加载浮点数的位模式到临时寄存器
-            std::vector<ARMInstruction*> tempArmInsts;
-            if (!loadImmediate(converter.i, tempReg, tempArmInsts)) {
-                return false;
-            }
-            
-            // 添加临时指令
-            armInsts.insert(armInsts.end(), tempArmInsts.begin(), tempArmInsts.end());
-            
-            // 使用FMOV将整数寄存器中的位模式加载到浮点寄存器
-            auto bitCastInst = new ARMInstruction(ARMInstrType::FMOV);
-            bitCastInst->addOperand(ARMOperand::createRegister(destReg));
-            bitCastInst->addOperand(ARMOperand::createRegister(tempReg));
-            
-            armInsts.push_back(bitCastInst);
+            armInsts.push_back(fmovInst);
             return true;
+        } 
+        
+        // 方法2：先将立即数加载到整数寄存器，再使用FMOV传输
+        // 获取一个临时寄存器（使用m_func直接创建虚拟寄存器）
+        int tempReg = m_func->createVirtualRegister(MIR::VRegType::Integer);
+        
+        // 将立即数位模式加载到临时寄存器
+        union {
+            float f;
+            int32_t i;
+        } converter;
+        
+        // 如果是浮点立即数，使用converter转换
+        if (srcOp.getRegType() == MIR::VRegType::Float) {
+            // 将浮点值转为其IEEE 754位表示
+            converter.f = *(float*)&imm;
+            
+            // 分解32位立即数为多个16位段
+            int32_t bits = converter.i;
+            
+            Utils::Debug::info("浮点值 " + std::to_string(converter.f) + " 的32位表示: 0x" + 
+                            std::to_string(bits) + "，低16位: 0x" + std::to_string(bits & 0xFFFF) + 
+                            "，高16位: 0x" + std::to_string((bits >> 16) & 0xFFFF));
+            
+            // 使用MOVZ加载低16位，将高16位清零
+            auto movzInst = new ARMInstruction(ARMInstrType::MOVZ);
+            movzInst->addOperand(ARMOperand::createRegister(tempReg));
+            movzInst->addOperand(ARMOperand::createImmediate(bits & 0xFFFF));
+            movzInst->addOperand(ARMOperand::createImmediate(0));  // LSL #0
+            armInsts.push_back(movzInst);
+            
+            Utils::Debug::info("创建MOVZ指令: " + movzInst->toString());
+            
+            // 使用MOVK加载高16位，保留低16位
+            auto movkInst = new ARMInstruction(ARMInstrType::MOVK);
+            movkInst->addOperand(ARMOperand::createRegister(tempReg));
+            movkInst->addOperand(ARMOperand::createImmediate((bits >> 16) & 0xFFFF));
+            movkInst->addOperand(ARMOperand::createImmediate(16));  // LSL #16
+            armInsts.push_back(movkInst);
+            
+            Utils::Debug::info("创建MOVK指令: " + movkInst->toString());
+        } else {
+            // 整数立即数，直接使用loadImmediate函数加载
+            loadImmediate(imm, tempReg, armInsts);
         }
         
+        // 使用FMOV将位模式从整数寄存器传输到浮点寄存器
+        auto fmovInst = new ARMInstruction(ARMInstrType::FMOV);
+        fmovInst->addOperand(ARMOperand::createRegister(destReg));
+        fmovInst->addOperand(ARMOperand::createRegister(tempReg));
         armInsts.push_back(fmovInst);
-    } else {
-        Utils::Debug::error("FMOV指令源操作数类型不支持");
-        return false;
+        
+        return true;
     }
     
-    return true;
+    // 无法处理其他类型的操作数
+    Utils::Debug::error("FMOV指令源操作数类型不支持");
+    return false;
 }
 
 bool ARMInstrSelect::selectIntToFloat(MIR::MachineInstruction* inst, std::vector<ARMInstruction*>& armInsts) {

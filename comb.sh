@@ -16,7 +16,7 @@ SOURCE_DIR="my_mid/my_ir"
 OUTPUT_DIR="my_mid/whole_ir"
 
 # 需要处理的子目录
-SUBDIRS=("functional" "h_functional" "performance" "h_performance")
+SUBDIRS=("functional" "h_functional" "performance")
 
 # 创建输出根目录
 mkdir -p "$OUTPUT_DIR"

@@ -39,7 +39,8 @@ int main(){
             k = 0;
             int temp = 0;
             while(k<1000){
-                temp = temp + a[i][k]*b[k][j];
+                if(a[i][k]*b[k][j] % 2 == 0)
+                    temp = temp + a[i][k]*b[k][j];
                 k = k+1;
             }
             c[i][j] = temp;
