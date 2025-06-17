@@ -36,10 +36,10 @@ private:
     void printUseRelations(Value* value);
 
     // 创建局部数组
-    Value *createLocalArray(Type *type, const std::vector<Value *> &elements);
+    //Value *createLocalArray(Type *type, const std::vector<Value *> &elements);
 
-    Value *ensureValue(std::any &result);
-    Value *getLoadedValue(std::any &result);
+    //Value *ensureValue(std::any &result);
+    //Value *getLoadedValue(std::any &result);
     void collectLocalVars(SysYParser::BlockContext *ctx, 
                                      std::vector<std::pair<std::string, Type*>>& localVars);
 

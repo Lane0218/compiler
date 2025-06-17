@@ -217,11 +217,63 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstruction::fromMIR(const MIR::
             break;
         }
         
+        case MIR::MachineOpcode::MOVE: {
+            // 创建MOV指令
+            auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+            
+            // 添加目标寄存器操作数
+            const auto& dest = mirInst->getOperand(0);
+            int destReg = dest.isVirtualRegister() ? dest.getVirtualReg() : dest.getPhysicalReg();
+            movInst->addOperand(ARMOperand::createRegister(destReg));
+            
+            // 添加源操作数（寄存器或立即数）
+            const auto& src = mirInst->getOperand(1);
+            if (src.isImmediate()) {
+                // 立即数操作数
+                movInst->addOperand(ARMOperand::createImmediate(src.getImmediate()));
+            } else if (src.isRegister()) {
+                // 寄存器操作数
+                int srcReg = src.isVirtualRegister() ? src.getVirtualReg() : src.getPhysicalReg();
+                movInst->addOperand(ARMOperand::createRegister(srcReg));
+            } else {
+                Utils::Debug::warn("不支持的MOVE源操作数类型");
+                return {}; // 返回空列表表示转换失败
+            }
+            
+            result.push_back(std::move(movInst));
+            break;
+        }
+        
+        case MIR::MachineOpcode::RETURN: {
+            // 如果有返回值操作数，处理它
+            if (mirInst->getNumOperands() > 0) {
+                // ARM通常使用寄存器x0/w0作为返回值
+                const auto& retValOp = mirInst->getOperand(0);
+                if (retValOp.isRegister()) {
+                    // 创建MOV指令将返回值移至x0
+                    auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                    // x0是返回值寄存器
+                    movInst->addOperand(ARMOperand::createRegister(static_cast<int>(::ARM::Register::X0)));
+                    
+                    // 源寄存器
+                    int srcReg = retValOp.isVirtualRegister() ? retValOp.getVirtualReg() : retValOp.getPhysicalReg();
+                    movInst->addOperand(ARMOperand::createRegister(srcReg));
+                    
+                    result.push_back(std::move(movInst));
+                }
+            }
+            
+            // 创建RET指令
+            auto retInst = std::make_unique<ARMInstruction>(ARMInstrType::RET);
+            result.push_back(std::move(retInst));
+            break;
+        }
+        
         // 其他指令类型的转换...
         // 这里只实现了几个基本的算术指令，完整实现需要处理所有MIR指令类型
         
         default:
-            Utils::Debug::warn("未实现的MIR指令转换: " + mirInst->toString());
+            Utils::Debug::warn("未实现的MIR指令转换: " + std::to_string(static_cast<int>(mirInst->getOpcode())));
             break;
     }
     
