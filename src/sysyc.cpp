@@ -529,9 +529,17 @@ void testMIRToAssembly() {
     // 创建基本块
     auto entryBlock = std::make_unique<MIR::MachineBasicBlock>("entry");
 
-    // 创建虚拟寄存器
+    // 创建整数虚拟寄存器
     int vreg1 = func->createVirtualRegister(MIR::VRegType::Integer);
     int vreg2 = func->createVirtualRegister(MIR::VRegType::Integer);
+    
+    // 创建浮点虚拟寄存器
+    int fvreg1 = func->createVirtualRegister(MIR::VRegType::Float);
+    int fvreg2 = func->createVirtualRegister(MIR::VRegType::Float);
+    int fvreg3 = func->createVirtualRegister(MIR::VRegType::Float);
+    int fvreg4 = func->createVirtualRegister(MIR::VRegType::Float);
+    int fvreg5 = func->createVirtualRegister(MIR::VRegType::Float);
+    int fvreg6 = func->createVirtualRegister(MIR::VRegType::Float);
 
     // 创建指令：vreg1 = 5
     auto moveInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::MOVE);
@@ -548,6 +556,57 @@ void testMIRToAssembly() {
     addInstr->setComment("add vreg1 + 7");
     Utils::Debug::info("创建ADD指令: " + addInstr->toString());
 
+    // 测试FMOV指令：fvreg1 = 3.14
+    auto fmovInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::FMOV);
+    fmovInstr->addOperand(MIR::MachineOperand::createVReg(fvreg1, MIR::VRegType::Float));
+    
+    // 创建浮点立即数 3.14
+    union {
+        float f;
+        int32_t i;
+    } converter;
+    converter.f = 3.14f;
+    
+    fmovInstr->addOperand(MIR::MachineOperand::createImmediate(converter.i));
+    fmovInstr->setComment("load float constant 3.14");
+    Utils::Debug::info("创建FMOV指令: " + fmovInstr->toString());
+
+    // 测试FCVT指令：fvreg2 = (float)vreg1
+    auto fcvtInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::FCVT);
+    fcvtInstr->addOperand(MIR::MachineOperand::createVReg(fvreg2, MIR::VRegType::Float));
+    fcvtInstr->addOperand(MIR::MachineOperand::createVReg(vreg1, MIR::VRegType::Integer));
+    fcvtInstr->setComment("convert int to float");
+    Utils::Debug::info("创建FCVT指令: " + fcvtInstr->toString());
+
+    // 测试FADD指令：fvreg3 = fvreg1 + fvreg2
+    auto faddInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::FADD);
+    faddInstr->addOperand(MIR::MachineOperand::createVReg(fvreg3, MIR::VRegType::Float));
+    faddInstr->addOperand(MIR::MachineOperand::createVReg(fvreg1, MIR::VRegType::Float));
+    faddInstr->addOperand(MIR::MachineOperand::createVReg(fvreg2, MIR::VRegType::Float));
+    faddInstr->setComment("float add");
+    Utils::Debug::info("创建FADD指令: " + faddInstr->toString());
+
+    // 测试FABS指令：fvreg4 = |fvreg3|
+    auto fabsInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::FABS);
+    fabsInstr->addOperand(MIR::MachineOperand::createVReg(fvreg4, MIR::VRegType::Float));
+    fabsInstr->addOperand(MIR::MachineOperand::createVReg(fvreg3, MIR::VRegType::Float));
+    fabsInstr->setComment("float abs");
+    Utils::Debug::info("创建FABS指令: " + fabsInstr->toString());
+
+    // 测试FNEG指令：fvreg5 = -fvreg4
+    auto fnegInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::FNEG);
+    fnegInstr->addOperand(MIR::MachineOperand::createVReg(fvreg5, MIR::VRegType::Float));
+    fnegInstr->addOperand(MIR::MachineOperand::createVReg(fvreg4, MIR::VRegType::Float));
+    fnegInstr->setComment("float negate");
+    Utils::Debug::info("创建FNEG指令: " + fnegInstr->toString());
+
+    // 测试FCVTZS指令：vreg2 = (int)fvreg5
+    auto fcvtzsInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::FCVTZS);
+    fcvtzsInstr->addOperand(MIR::MachineOperand::createVReg(vreg2, MIR::VRegType::Integer));
+    fcvtzsInstr->addOperand(MIR::MachineOperand::createVReg(fvreg5, MIR::VRegType::Float));
+    fcvtzsInstr->setComment("convert float to int");
+    Utils::Debug::info("创建FCVTZS指令: " + fcvtzsInstr->toString());
+
     // 创建返回指令：return vreg2
     auto retInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::RETURN);
     retInstr->addOperand(MIR::MachineOperand::createVReg(vreg2, MIR::VRegType::Integer));
@@ -556,6 +615,12 @@ void testMIRToAssembly() {
     // 将指令添加到基本块
     entryBlock->addInstruction(std::move(moveInstr));
     entryBlock->addInstruction(std::move(addInstr));
+    entryBlock->addInstruction(std::move(fmovInstr));
+    entryBlock->addInstruction(std::move(fcvtInstr));
+    entryBlock->addInstruction(std::move(faddInstr));
+    entryBlock->addInstruction(std::move(fabsInstr));
+    entryBlock->addInstruction(std::move(fnegInstr));
+    entryBlock->addInstruction(std::move(fcvtzsInstr));
     entryBlock->addInstruction(std::move(retInstr));
 
     // 将基本块添加到函数
@@ -622,11 +687,11 @@ int main(int argc, char **argv)
     // Utils::Debug::cleanup();
     // return EXIT_SUCCESS;
 
-    // Utils::Debug::info("Running MIR to Assembly test...[BEGIN]");
-    // testMIRToAssembly();
-    // Utils::Debug::cleanup();
-    // Utils::Debug::info("Running MIR to Assembly test...[END]");
-    // return EXIT_SUCCESS;
+    Utils::Debug::info("Running MIR to Assembly test...[BEGIN]");
+    testMIRToAssembly();
+    Utils::Debug::cleanup();
+    Utils::Debug::info("Running MIR to Assembly test...[END]");
+    return EXIT_SUCCESS;
 
     // 原始编译器代码从这里开始
     Utils::Debug::info("SysY Compiler started");

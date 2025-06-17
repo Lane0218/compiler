@@ -269,11 +269,221 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstruction::fromMIR(const MIR::
             break;
         }
         
+        // 浮点指令部分
+        case MIR::MachineOpcode::FADD: {
+            // 创建FADD指令
+            auto faddInst = std::make_unique<ARMInstruction>(ARMInstrType::FADD);
+            
+            // 添加目标寄存器操作数
+            const auto& dest = mirInst->getOperand(0);
+            int destReg = dest.isVirtualRegister() ? dest.getVirtualReg() : dest.getPhysicalReg();
+            faddInst->addOperand(ARMOperand::createRegister(destReg));
+            
+            // 添加源寄存器操作数
+            const auto& src1 = mirInst->getOperand(1);
+            int src1Reg = src1.isVirtualRegister() ? src1.getVirtualReg() : src1.getPhysicalReg();
+            faddInst->addOperand(ARMOperand::createRegister(src1Reg));
+            
+            // 添加第二个源操作数（必须是寄存器）
+            const auto& src2 = mirInst->getOperand(2);
+            int src2Reg = src2.isVirtualRegister() ? src2.getVirtualReg() : src2.getPhysicalReg();
+            faddInst->addOperand(ARMOperand::createRegister(src2Reg));
+            
+            result.push_back(std::move(faddInst));
+            break;
+        }
+        
+        case MIR::MachineOpcode::FSUB: {
+            // 创建FSUB指令
+            auto fsubInst = std::make_unique<ARMInstruction>(ARMInstrType::FSUB);
+            
+            // 添加目标寄存器操作数
+            const auto& dest = mirInst->getOperand(0);
+            int destReg = dest.isVirtualRegister() ? dest.getVirtualReg() : dest.getPhysicalReg();
+            fsubInst->addOperand(ARMOperand::createRegister(destReg));
+            
+            // 添加源寄存器操作数
+            const auto& src1 = mirInst->getOperand(1);
+            int src1Reg = src1.isVirtualRegister() ? src1.getVirtualReg() : src1.getPhysicalReg();
+            fsubInst->addOperand(ARMOperand::createRegister(src1Reg));
+            
+            // 添加第二个源操作数（必须是寄存器）
+            const auto& src2 = mirInst->getOperand(2);
+            int src2Reg = src2.isVirtualRegister() ? src2.getVirtualReg() : src2.getPhysicalReg();
+            fsubInst->addOperand(ARMOperand::createRegister(src2Reg));
+            
+            result.push_back(std::move(fsubInst));
+            break;
+        }
+        
+        case MIR::MachineOpcode::FMUL: {
+            // 创建FMUL指令
+            auto fmulInst = std::make_unique<ARMInstruction>(ARMInstrType::FMUL);
+            
+            // 添加目标寄存器操作数
+            const auto& dest = mirInst->getOperand(0);
+            int destReg = dest.isVirtualRegister() ? dest.getVirtualReg() : dest.getPhysicalReg();
+            fmulInst->addOperand(ARMOperand::createRegister(destReg));
+            
+            // 添加源寄存器操作数
+            const auto& src1 = mirInst->getOperand(1);
+            int src1Reg = src1.isVirtualRegister() ? src1.getVirtualReg() : src1.getPhysicalReg();
+            fmulInst->addOperand(ARMOperand::createRegister(src1Reg));
+            
+            // 添加第二个源操作数（必须是寄存器）
+            const auto& src2 = mirInst->getOperand(2);
+            int src2Reg = src2.isVirtualRegister() ? src2.getVirtualReg() : src2.getPhysicalReg();
+            fmulInst->addOperand(ARMOperand::createRegister(src2Reg));
+            
+            result.push_back(std::move(fmulInst));
+            break;
+        }
+        
+        case MIR::MachineOpcode::FDIV: {
+            // 创建FDIV指令
+            auto fdivInst = std::make_unique<ARMInstruction>(ARMInstrType::FDIV);
+            
+            // 添加目标寄存器操作数
+            const auto& dest = mirInst->getOperand(0);
+            int destReg = dest.isVirtualRegister() ? dest.getVirtualReg() : dest.getPhysicalReg();
+            fdivInst->addOperand(ARMOperand::createRegister(destReg));
+            
+            // 添加源寄存器操作数
+            const auto& src1 = mirInst->getOperand(1);
+            int src1Reg = src1.isVirtualRegister() ? src1.getVirtualReg() : src1.getPhysicalReg();
+            fdivInst->addOperand(ARMOperand::createRegister(src1Reg));
+            
+            // 添加第二个源操作数（必须是寄存器）
+            const auto& src2 = mirInst->getOperand(2);
+            int src2Reg = src2.isVirtualRegister() ? src2.getVirtualReg() : src2.getPhysicalReg();
+            fdivInst->addOperand(ARMOperand::createRegister(src2Reg));
+            
+            result.push_back(std::move(fdivInst));
+            break;
+        }
+        
+        case MIR::MachineOpcode::FCMP: {
+            // 创建FCMP指令
+            auto fcmpInst = std::make_unique<ARMInstruction>(ARMInstrType::FCMP);
+            
+            // 添加源寄存器操作数
+            const auto& src1 = mirInst->getOperand(0);
+            int src1Reg = src1.isVirtualRegister() ? src1.getVirtualReg() : src1.getPhysicalReg();
+            fcmpInst->addOperand(ARMOperand::createRegister(src1Reg));
+            
+            // 添加第二个源操作数（必须是寄存器）
+            const auto& src2 = mirInst->getOperand(1);
+            int src2Reg = src2.isVirtualRegister() ? src2.getVirtualReg() : src2.getPhysicalReg();
+            fcmpInst->addOperand(ARMOperand::createRegister(src2Reg));
+            
+            result.push_back(std::move(fcmpInst));
+            break;
+        }
+        
+        case MIR::MachineOpcode::FMOV: {
+            // 创建FMOV指令
+            auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
+            
+            // 添加目标寄存器操作数
+            const auto& dest = mirInst->getOperand(0);
+            int destReg = dest.isVirtualRegister() ? dest.getVirtualReg() : dest.getPhysicalReg();
+            fmovInst->addOperand(ARMOperand::createRegister(destReg));
+            
+            // 添加源操作数（寄存器或立即数）
+            const auto& src = mirInst->getOperand(1);
+            if (src.isImmediate()) {
+                // 浮点立即数操作数
+                fmovInst->addOperand(ARMOperand::createImmediate(src.getImmediate()));
+            } else if (src.isRegister()) {
+                // 寄存器操作数
+                int srcReg = src.isVirtualRegister() ? src.getVirtualReg() : src.getPhysicalReg();
+                fmovInst->addOperand(ARMOperand::createRegister(srcReg));
+            } else {
+                Utils::Debug::warn("不支持的FMOV源操作数类型");
+                return {}; // 返回空列表表示转换失败
+            }
+            
+            result.push_back(std::move(fmovInst));
+            break;
+        }
+        
+        case MIR::MachineOpcode::FCVT: {
+            // 创建FCVT指令 (整数转浮点)
+            auto fcvtInst = std::make_unique<ARMInstruction>(ARMInstrType::FCVT);
+            
+            // 添加目标寄存器操作数 (浮点寄存器)
+            const auto& dest = mirInst->getOperand(0);
+            int destReg = dest.isVirtualRegister() ? dest.getVirtualReg() : dest.getPhysicalReg();
+            fcvtInst->addOperand(ARMOperand::createRegister(destReg));
+            
+            // 添加源操作数 (整数寄存器)
+            const auto& src = mirInst->getOperand(1);
+            int srcReg = src.isVirtualRegister() ? src.getVirtualReg() : src.getPhysicalReg();
+            fcvtInst->addOperand(ARMOperand::createRegister(srcReg));
+            
+            result.push_back(std::move(fcvtInst));
+            break;
+        }
+        
+        case MIR::MachineOpcode::FCVTZS: {
+            // 创建FCVTZS指令 (浮点转整数，向零舍入)
+            auto fcvtzsInst = std::make_unique<ARMInstruction>(ARMInstrType::FCVTZS);
+            
+            // 添加目标寄存器操作数 (整数寄存器)
+            const auto& dest = mirInst->getOperand(0);
+            int destReg = dest.isVirtualRegister() ? dest.getVirtualReg() : dest.getPhysicalReg();
+            fcvtzsInst->addOperand(ARMOperand::createRegister(destReg));
+            
+            // 添加源操作数 (浮点寄存器)
+            const auto& src = mirInst->getOperand(1);
+            int srcReg = src.isVirtualRegister() ? src.getVirtualReg() : src.getPhysicalReg();
+            fcvtzsInst->addOperand(ARMOperand::createRegister(srcReg));
+            
+            result.push_back(std::move(fcvtzsInst));
+            break;
+        }
+        
+        case MIR::MachineOpcode::FABS: {
+            // 创建FABS指令
+            auto fabsInst = std::make_unique<ARMInstruction>(ARMInstrType::FABS);
+            
+            // 添加目标寄存器操作数
+            const auto& dest = mirInst->getOperand(0);
+            int destReg = dest.isVirtualRegister() ? dest.getVirtualReg() : dest.getPhysicalReg();
+            fabsInst->addOperand(ARMOperand::createRegister(destReg));
+            
+            // 添加源操作数
+            const auto& src = mirInst->getOperand(1);
+            int srcReg = src.isVirtualRegister() ? src.getVirtualReg() : src.getPhysicalReg();
+            fabsInst->addOperand(ARMOperand::createRegister(srcReg));
+            
+            result.push_back(std::move(fabsInst));
+            break;
+        }
+        
+        case MIR::MachineOpcode::FNEG: {
+            // 创建FNEG指令
+            auto fnegInst = std::make_unique<ARMInstruction>(ARMInstrType::FNEG);
+            
+            // 添加目标寄存器操作数
+            const auto& dest = mirInst->getOperand(0);
+            int destReg = dest.isVirtualRegister() ? dest.getVirtualReg() : dest.getPhysicalReg();
+            fnegInst->addOperand(ARMOperand::createRegister(destReg));
+            
+            // 添加源操作数
+            const auto& src = mirInst->getOperand(1);
+            int srcReg = src.isVirtualRegister() ? src.getVirtualReg() : src.getPhysicalReg();
+            fnegInst->addOperand(ARMOperand::createRegister(srcReg));
+            
+            result.push_back(std::move(fnegInst));
+            break;
+        }
+        
         // 其他指令类型的转换...
         // 这里只实现了几个基本的算术指令，完整实现需要处理所有MIR指令类型
         
         default:
-            Utils::Debug::warn("未实现的MIR指令转换: " + std::to_string(static_cast<int>(mirInst->getOpcode())));
+            Utils::Debug::warn("不支持的MIR指令类型: " + std::to_string(static_cast<int>(mirInst->getOpcode())));
             break;
     }
     
