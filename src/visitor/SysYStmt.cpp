@@ -432,6 +432,9 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
         elseNeedsMerge = elselastBB->getInstructions().empty() || 
                         !elselastBB->getInstructions().back()->isTerminator();
     }
+    else{
+        elseNeedsMerge=true;
+    }
 
     // 添加跳转指令
     if (thenNeedsMerge) {
@@ -440,7 +443,7 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
         
     }
     
-    if (elseNeedsMerge && elselastBB) {
+    if (elseNeedsMerge && elsePtr) {
         builder.setPosition(elselastBB, elselastBB->end());
         builder.createUncondBrInst(mergePtr, {});
         
