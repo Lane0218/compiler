@@ -244,10 +244,6 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
 {
     std::string varName = ctx->IDENT()->getText();
-    if(varName=="N")
-    {
-        cout<<1<<endl;
-    }
     Value      *var = mTables.lookup(varName);
     if (!var)
     {
@@ -278,7 +274,6 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
         }
 
         const auto& dims = arrType->getDimensions();
-
         std::vector<Value*> indices;
         int dimIdx = 0;
         
@@ -323,39 +318,46 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
             dimIdx++;
         }
         std::cerr << "Base element type: " << arrType->getBaseElementType() << std::endl;
-        auto ptrType =Type::getPointerType(arrType->getBaseElementType());
-        var = builder.createGetElementPtrInst(ptrType, var, indices);
+        //auto ptrType =Type::getPointerType(arrType->getBaseElementType());
+        //var = builder.createGetElementPtrInst(ptrType, var, indices);
         //auto arrPtrType = Type::getPointerType(arrType);
         //var = builder.createGetElementPtrInst(arrPtrType, var, indices);
+         // 计算结果类型
+        Type* resultType;
+        int numIndicesUsed = indices.size();
         
+        if (numIndicesUsed == 0) {
+            // 没有索引，表示数组名直接使用（如 func(arr)）
+            // 返回指向首元素的指针：[n x T]* -> T* (一维) 或 [m x [n x T]]* -> [n x T]* (多维)
+            if (dims.size() == 1) {
+                // 一维数组退化为元素指针
+                 indices.push_back(ConstantValue::get(0)); // 添加第二个 0
+                resultType = Type::getPointerType(arrType->getBaseElementType());
+            } else {
+                // 多维数组退化为指向子数组的指针
+                indices.push_back(ConstantValue::get(0)); // 添加第二个 0
+                std::vector<size_t> subDims(dims.begin() + 1, dims.end());
+                Type* subArrayType = Type::getArrayType(arrType->getBaseElementType(), subDims);
+                resultType = Type::getPointerType(subArrayType);
+            }
+        } else if (numIndicesUsed < dims.size()) {
+            // 部分索引，返回指向子数组的指针
+            std::vector<size_t> remainingDims(dims.begin() + numIndicesUsed, dims.end());
+            Type* subArrayType = Type::getArrayType(arrType->getBaseElementType(), remainingDims);
+            resultType = Type::getPointerType(subArrayType);
+        } else if (numIndicesUsed == dims.size()) {
+            // 完全索引，返回指向元素的指针
+            resultType = Type::getPointerType(arrType->getBaseElementType());
+        } else {
+            throw SemanticError("Too many indices for array " + varName);
+        }
+        
+        var = builder.createGetElementPtrInst(resultType, var, indices);
         return static_cast<Value*>(var);
+     
     }
     else{
-        // 普通变量
-        /*if (var->isConstant()) {
-             if (isLeftValue) {
-                throw SemanticError("Cannot assign to constant value " + varName);
-            } 
-             // 检查是否为全局常量（通过GlobalValue类型判断）
-            if (auto globalVar = dynamic_cast<GlobalValue*>(var)) {
-                if (globalVar->isConstant()) {
-                    // 全局常量：需要通过LoadInst获取值
-                    Value* initVar=globalVar->init();
-                    return static_cast<Value*>(initVar);
-                }
-            }
-            else if(ConstantValue *constantVal = dynamic_cast<ConstantValue *>(var)){
-                if (!constantVal) {
-                    throw SemanticError("Internal error: expected ConstantValue but got another constant kind");
-                }
-                return constantVal->getValue();
-            }
-            else{
-                // 其他常量类型（如函数指针等），直接返回
-                return var;
-            }
-            
-        }*/
+
        // 统一处理常量：全局和局部都返回ConstantValue对象
         if (var->isConstant()) {
             if (isLeftValue) {
