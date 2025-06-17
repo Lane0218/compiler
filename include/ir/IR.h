@@ -1417,13 +1417,13 @@ class GetElementPtrInst : public Instruction
     friend class IRBuilder;
 
 protected:
-    GetElementPtrInst(Type *resultType, Value *basePointer, const std::vector<Value *> &indices, const std::vector<size_t> &dims = {},
+    GetElementPtrInst(Type *resultType, Value * arrPointer, const std::vector<Value *> &indices, const std::vector<size_t> &dims = {},
         const std::vector<size_t> &curDims = {}, BasicBlock *parent = nullptr, const std::string &name = "")
         : Instruction(kGetElementPtr, resultType, parent, name)
         , dims_(dims)
         , curDims_(curDims)
     {
-        addOperand(basePointer);
+        addOperand(arrPointer);
         for (auto *index : indices)
         {
             addOperand(index);
@@ -1436,8 +1436,7 @@ public:
         return value->getKind() == kGetElementPtr;
     }
 
-    Value *getBasePointer() const
-    {
+    Value *getArrPointer() const{
         return getOperand(0);
     }
 
