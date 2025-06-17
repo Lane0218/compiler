@@ -6,7 +6,7 @@
             "type": "cppdbg",
             "request": "launch",
             "program": "${workspaceFolder}/build/bin/compiler",  // 可执行文件路径
-            "args": ["${workspaceFolder}/testdata/functional/22_if_test3.sy", "-s", "ir" ,"-d", "-v"],        // 运行参数
+            "args": ["${workspaceFolder}/testdata/functional/54_hidden_var.sy", "-s", "ir" ,"-d", "-v"],        // 运行参数
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",                      // 工作目录
             "environment": [],
