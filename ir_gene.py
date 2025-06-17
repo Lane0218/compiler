@@ -3,6 +3,7 @@ import os
 
 parser=argparse.ArgumentParser()
 parser.add_argument("--d",type=str,default ="")
+parser.add_argument("--emit-opt-ir", action="store_true", help="Generate optimized IR")
 args=parser.parse_args()
 dirname=args.d
 
@@ -11,7 +12,7 @@ irD_name="./my_mid/my_ir/"+dirname+"/"
 lgD_name="./log/cplog/"+dirname+"/"
 file_name="./my_mid/my_ir/sh/ir_"+dirname+".sh"
 sysy_name="./build/bin/compiler"
-control="--emit-ir -o"
+control="--emit-opt-ir -o" if args.emit_opt_ir else "--emit-ir -o"
 
 # 创建必要的目录
 os.makedirs(os.path.dirname(file_name), exist_ok=True)

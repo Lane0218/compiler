@@ -28,6 +28,7 @@ private:
     std::map<sysy::BasicBlock*, std::vector<sysy::BasicBlock*>> children; // 添加
 public:
     const std::vector<sysy::BasicBlock*>& getChildren(sysy::BasicBlock* block) const;
+    const std::set<sysy::BasicBlock*>& getDominators(sysy::BasicBlock* block) const;
     //const std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>>& getDominanceFrontier() const;
 
     void computeDominance();
