@@ -172,6 +172,125 @@ void ARMAsmPrinter::printInstruction(const Target::ARM::ARMInstruction* inst, co
             break;
         }
         
+        // 新增：浮点算术指令
+        case Target::ARM::ARMInstrType::FADD:
+        case Target::ARM::ARMInstrType::FSUB:
+        case Target::ARM::ARMInstrType::FMUL:
+        case Target::ARM::ARMInstrType::FDIV: {
+            // 打印浮点算术指令：fadd dst, src1, src2 (小写指令名)
+            std::string opName = ::ARM::InstructionSet::getOpcodeName(static_cast<::ARM::Opcode>(type));
+            // 转换为小写
+            std::transform(opName.begin(), opName.end(), opName.begin(), ::tolower);
+            os << opName << " ";
+            
+            // 打印三个操作数
+            if (inst->getNumOperands() >= 3) {
+                os << inst->getOperand(0).toString() << ", ";
+                os << inst->getOperand(1).toString() << ", ";
+                os << inst->getOperand(2).toString();
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("浮点算术指令操作数不足");
+            }
+            break;
+        }
+        
+        // 新增：浮点比较指令
+        case Target::ARM::ARMInstrType::FCMP: {
+            // 打印FCMP指令：fcmp src1, src2 (小写指令名)
+            os << "fcmp ";
+            
+            // 打印两个操作数
+            if (inst->getNumOperands() >= 2) {
+                os << inst->getOperand(0).toString() << ", ";
+                os << inst->getOperand(1).toString();
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("FCMP指令操作数不足");
+            }
+            break;
+        }
+        
+        // 新增：浮点移动指令
+        case Target::ARM::ARMInstrType::FMOV: {
+            // 打印FMOV指令：fmov dst, src (小写指令名)
+            os << "fmov ";
+            
+            // 打印两个操作数
+            if (inst->getNumOperands() >= 2) {
+                os << inst->getOperand(0).toString() << ", ";
+                os << inst->getOperand(1).toString();
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("FMOV指令操作数不足");
+            }
+            break;
+        }
+        
+        // 新增：浮点绝对值指令
+        case Target::ARM::ARMInstrType::FABS: {
+            // 打印FABS指令：fabs dst, src (小写指令名)
+            os << "fabs ";
+            
+            // 打印两个操作数
+            if (inst->getNumOperands() >= 2) {
+                os << inst->getOperand(0).toString() << ", ";
+                os << inst->getOperand(1).toString();
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("FABS指令操作数不足");
+            }
+            break;
+        }
+        
+        // 新增：浮点取负指令
+        case Target::ARM::ARMInstrType::FNEG: {
+            // 打印FNEG指令：fneg dst, src (小写指令名)
+            os << "fneg ";
+            
+            // 打印两个操作数
+            if (inst->getNumOperands() >= 2) {
+                os << inst->getOperand(0).toString() << ", ";
+                os << inst->getOperand(1).toString();
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("FNEG指令操作数不足");
+            }
+            break;
+        }
+        
+        // 新增：整数转浮点指令
+        case Target::ARM::ARMInstrType::FCVT: {
+            // 打印FCVT指令：fcvt dst, src (小写指令名)
+            os << "fcvt ";
+            
+            // 打印两个操作数
+            if (inst->getNumOperands() >= 2) {
+                os << inst->getOperand(0).toString() << ", ";
+                os << inst->getOperand(1).toString();
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("FCVT指令操作数不足");
+            }
+            break;
+        }
+        
+        // 新增：浮点转整数指令
+        case Target::ARM::ARMInstrType::FCVTZS: {
+            // 打印FCVTZS指令：fcvtzs dst, src (小写指令名)
+            os << "fcvtzs ";
+            
+            // 打印两个操作数
+            if (inst->getNumOperands() >= 2) {
+                os << inst->getOperand(0).toString() << ", ";
+                os << inst->getOperand(1).toString();
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("FCVTZS指令操作数不足");
+            }
+            break;
+        }
+        
         case Target::ARM::ARMInstrType::MOV: {
             // 打印MOV指令：mov dst, src (小写指令名)
             os << "mov ";
@@ -282,21 +401,73 @@ void ARMAsmPrinter::printInstruction(const Target::ARM::ARMInstruction* inst, co
             break;
         }
         
-        default:
-            // 对于其他未专门处理的指令类型，使用通用的toString方法
-            std::string instrStr = inst->toString();
-            std::transform(instrStr.begin(), instrStr.begin() + 3, instrStr.begin(), ::tolower);
-            os << instrStr;
+        // 处理NEON向量指令
+        case Target::ARM::ARMInstrType::LD1: {
+            // 打印LD1指令：ld1 {vt.4s}, [xn] (小写指令名)
+            os << "ld1 ";
+            
+            // 打印操作数
+            if (inst->getNumOperands() >= 2) {
+                os << "{" << inst->getOperand(0).toString() << ".4s}, ";
+                os << inst->getOperand(1).toString();
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("LD1指令操作数不足");
+            }
             break;
+        }
+        
+        case Target::ARM::ARMInstrType::ST1: {
+            // 打印ST1指令：st1 {vt.4s}, [xn] (小写指令名)
+            os << "st1 ";
+            
+            // 打印操作数
+            if (inst->getNumOperands() >= 2) {
+                os << "{" << inst->getOperand(0).toString() << ".4s}, ";
+                os << inst->getOperand(1).toString();
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("ST1指令操作数不足");
+            }
+            break;
+        }
+        
+        case Target::ARM::ARMInstrType::VFADD:
+        case Target::ARM::ARMInstrType::VFSUB:
+        case Target::ARM::ARMInstrType::VFMUL:
+        case Target::ARM::ARMInstrType::VFDIV: {
+            // 打印向量浮点算术指令：fadd vd.4s, vn.4s, vm.4s (小写指令名)
+            std::string opName = ::ARM::InstructionSet::getOpcodeName(static_cast<::ARM::Opcode>(type));
+            // 转换为小写，并去掉前缀"V"
+            std::string actualName = opName.substr(1);
+            std::transform(actualName.begin(), actualName.end(), actualName.begin(), ::tolower);
+            os << actualName << " ";
+            
+            // 打印三个操作数
+            if (inst->getNumOperands() >= 3) {
+                os << inst->getOperand(0).toString() << ".4s, ";
+                os << inst->getOperand(1).toString() << ".4s, ";
+                os << inst->getOperand(2).toString() << ".4s";
+            } else {
+                os << "INVALID_OPERANDS";
+                Utils::Debug::warn("向量浮点算术指令操作数不足");
+            }
+            break;
+        }
+        
+        default: {
+            Utils::Debug::warn("未处理的指令类型: " + std::to_string(static_cast<int>(type)));
+            os << "// 未实现的指令: " << static_cast<int>(type);
+            break;
+        }
     }
     
-    // 添加注释，确保指令和注释之间有足够的空格
+    // 如果有注释，添加注释
     if (!comment.empty()) {
-        alignToColumn(40);
-        printComment(comment);
-    } else {
-        os << "\n";
+        os << " // " << comment;
     }
+    
+    os << "\n";
 }
 
 // ARM特定指令打印
@@ -622,7 +793,10 @@ void ARMAsmPrinter::printControlFlowInst(ARM::Opcode opcode, const std::vector<M
 
 void ARMAsmPrinter::printFloatInst(ARM::Opcode opcode, const std::vector<MIR::MachineOperand> &ops)
 {
-    os << InstructionSet::getOpcodeName(opcode);
+    std::string opName = InstructionSet::getOpcodeName(opcode);
+    // 转换为小写
+    std::transform(opName.begin(), opName.end(), opName.begin(), ::tolower);
+    os << opName;
     
     switch (opcode)
     {
@@ -638,6 +812,10 @@ void ARMAsmPrinter::printFloatInst(ARM::Opcode opcode, const std::vector<MIR::Ma
         break;
         
     case Opcode::FMOV:
+    case Opcode::FABS:
+    case Opcode::FNEG:
+    case Opcode::FCVT:
+    case Opcode::FCVTZS:
         // 两操作数格式: FMOV dst, src
         if (ops.size() >= 2)
         {
@@ -674,7 +852,12 @@ std::string ARMAsmPrinter::formatOperand(const MIR::MachineOperand &op)
     case MIR::OperandType::VirtualRegister:
         {
             int regId = op.getVirtualReg();
-            result = "v" + std::to_string(regId);
+            bool isFloat = (op.getRegType() == MIR::VRegType::Float);
+            if (isFloat) {
+                result = "s" + std::to_string(regId);
+            } else {
+                result = "v" + std::to_string(regId);
+            }
         }
         break;
         
@@ -749,8 +932,13 @@ std::string ARMAsmPrinter::getRegisterName(int regNum, bool isFloat)
     
     if (isFloat)
     {
-        // 浮点寄存器
-        return "s" + RegisterInfo::getName(reg);
+        // 浮点寄存器，使用s前缀
+        if (reg >= Register::V0 && reg <= Register::V31) {
+            // 从V0-V31转换为s0-s31
+            int index = static_cast<int>(reg) - static_cast<int>(Register::V0);
+            return "s" + std::to_string(index);
+        }
+        return "s" + std::to_string(regNum);
     }
     else
     {

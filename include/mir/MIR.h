@@ -91,6 +91,11 @@ public:
     // 添加创建基本块操作数的静态方法
     static MachineOperand createBasicBlock(MachineBasicBlock *bb);
 
+    // 添加为了兼容性，createGlobalSymbol实际上调用createSymbol
+    static MachineOperand createGlobalSymbol(const std::string &name) {
+        return createSymbol(name);
+    }
+
     // 访问器
     OperandType getType() const
     {
@@ -114,6 +119,19 @@ public:
     }
     // 添加获取基本块的方法
     MachineBasicBlock *getBasicBlock() const;
+
+    // 添加获取浮点立即数的方法
+    float getImmediateFloat() const {
+        if (!isImmediate()) {
+            return 0.0f;
+        }
+        union {
+            float f;
+            int32_t i;
+        } converter;
+        converter.i = static_cast<int32_t>(getImmediate());
+        return converter.f;
+    }
 
     // 工具方法
     bool isRegister() const;
@@ -164,6 +182,7 @@ enum class MachineOpcode
     COPY,
     LOAD,
     STORE,
+    FMOV,   // 浮点移动指令
 
     // 控制流
     JUMP,
@@ -172,11 +191,15 @@ enum class MachineOpcode
     RETURN,
 
     // 类型转换
-    ITOF,
-    FTOI,
+    FCVT,   // 整数转浮点 (替代 ITOF)
+    FCVTZS, // 浮点转整数 (替代 FTOI)
     SEXT,
     ZEXT,
     TRUNC,
+
+    // 浮点特殊操作
+    FABS,   // 浮点绝对值
+    FNEG,   // 浮点取负
 
     // 特殊指令
     PHI,
