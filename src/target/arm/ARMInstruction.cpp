@@ -245,13 +245,9 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstruction::fromMIR(const MIR::
         }
         
         case MIR::MachineOpcode::RETURN: {
-            // 创建RET指令
-            auto retInst = std::make_unique<ARMInstruction>(ARMInstrType::RET);
-            
-            // 如果有返回值操作数，可以处理它
+            // 如果有返回值操作数，处理它
             if (mirInst->getNumOperands() > 0) {
                 // ARM通常使用寄存器x0/w0作为返回值
-                // 这里可以添加将返回值移动到适当寄存器的代码
                 const auto& retValOp = mirInst->getOperand(0);
                 if (retValOp.isRegister()) {
                     // 创建MOV指令将返回值移至x0
@@ -267,6 +263,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstruction::fromMIR(const MIR::
                 }
             }
             
+            // 创建RET指令
+            auto retInst = std::make_unique<ARMInstruction>(ARMInstrType::RET);
             result.push_back(std::move(retInst));
             break;
         }
