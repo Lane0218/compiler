@@ -572,7 +572,7 @@ void GetElementPtrInst::print(std::ostream& os) const {
 
   os << "getelementptr inbounds ";
   // 获取基指针指向的类型（PointerType的基类型）
-  Type *type = getBasePointer()->getType(); // 假设 value 是 Value* 类型
+  Type *type = getArrPointer()->getType(); // 假设 value 是 Value* 类型
   if (auto *ptrType = dynamic_cast<PointerType*>(type)) {
       Type *baseType = ptrType->getBaseType(); // 安全获取基类型
       // 处理 baseType...
@@ -580,8 +580,8 @@ void GetElementPtrInst::print(std::ostream& os) const {
   }
   
   // 基指针的类型（原指针类型）
-  os << *getBasePointer()->getType() << " ";
-  printOperand(os, getBasePointer());
+  os << *getArrPointer()->getType() << " ";
+  printOperand(os, getArrPointer());
 
   // 输出所有索引，每个索引前添加类型i32
   for (size_t i = 0; i < getNumIndices(); ++i) {
