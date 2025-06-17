@@ -48,61 +48,64 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
 */
 std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
 {
-    std::cerr << "===== ENTER visitCompUnit =====\n";
-
-    // 进入全局作用域
-    SymbolTable::GlobalScope scope(mTables);
-    std::cerr << "Global scope entered. SymbolTable address: " << &mTables << "\n";
-
-    // ===== 新增：注册运行时库函数 =====
-    addPredefinedFunctions();
-
-    try
-    {
-        // 处理全局声明
-        std::cerr << "Processing " << ctx->decl().size() << " global declarations...\n";
-        for (auto decl : ctx->decl())
-        {
-            std::cerr << "--- Processing declaration ---\n";
-            auto result = visitDecl(decl);
-
-            if (!result.has_value())
-            {
-                std::cerr << "WARNING: decl returned empty value\n";
-                continue;
-            }
-
-            try
-            {
-                auto values = std::any_cast<std::vector<Value *>>(result);
-                std::cerr << "Decl added " << values.size() << " globals:\n";
-                for (auto *val : values)
-                {
-                    std::cerr << "  " << val->getName() << " at " << val << " (type: "
-                              << ")\n";
+    std::cout << "\n=== Processing CompUnit ===" << std::endl;
+    
+    // 处理全局声明
+    for (auto decl : ctx->decl()) {
+        std::cout << "\nProcessing global declaration..." << std::endl;
+        visitDecl(decl);
+    }
+    
+    // 处理函数定义
+    for (auto funcDef : ctx->funcDef()) {
+        std::cout << "\nProcessing function definition..." << std::endl;
+        visitFuncDef(funcDef);
+    }
+    
+    // 输出所有值的引用关系
+    std::cout << "\n=== All Use Relations ===" << std::endl;
+    
+    // 使用集合记录已经打印过的值
+    std::set<Value*> printedValues;
+    
+    // 遍历所有函数
+    auto* functions = module->getFunctions();
+    for (auto iter = functions->begin(); iter != functions->end(); ++iter) {
+        const auto& name = iter->first;
+        const auto& func = iter->second;
+        std::cout << "\nFunction: " << name << std::endl;
+        
+        // 遍历所有基本块
+        for (auto& block : func->getBasicBlocks()) {
+            std::cout << "\nBasic Block: " << (block->hasName() ? block->getName() : "unnamed") << std::endl;
+            
+            // 遍历所有指令
+            for (auto& inst : block->getInstructions()) {
+                std::cout << "\nInstruction: ";
+                inst->print(std::cout);
+                std::cout << std::endl;
+                
+                // 输出指令本身的使用关系
+                if (printedValues.find(inst.get()) == printedValues.end()) {
+                    printUseRelations(inst.get());
+                    printedValues.insert(inst.get());
+                }
+                
+                // 输出指令操作数的使用关系
+                for (auto operand : inst->getOperands()) {
+                    if (operand && printedValues.find(operand) == printedValues.end()) {
+                        std::cout << "\nOperand: ";
+                        operand->print(std::cout);
+                        std::cout << std::endl;
+                        printUseRelations(operand);
+                        printedValues.insert(operand);
+                    }
                 }
             }
-            catch (const std::bad_any_cast &e)
-            {
-                std::cerr << "ERROR: Invalid decl return type: " << e.what() << "\n";
-            }
-        }
-
-        // 处理函数定义
-        std::cerr << "\nProcessing " << ctx->funcDef().size() << " functions...\n";
-        for (auto funcDef : ctx->funcDef())
-        {
-            std::cerr << "--- Processing function: " << funcDef->IDENT()->getText() << " ---\n";
-            visitFuncDef(funcDef); // 函数定义的返回值通常可忽略
         }
     }
-    catch (const std::exception &e)
-    {
-        std::cerr << "CRASH in visitCompUnit: " << e.what() << "\n";
-        throw; // 重新抛出以便外部捕获
-    }
-
-    std::cerr << "===== EXIT visitCompUnit =====\n";
+    
+    std::cout << "\n=== End of CompUnit Processing ===\n" << std::endl;
     return nullptr;
 }
 
@@ -119,7 +122,7 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
  * 5. 访问函数体block节点
  * @author zly
  */
-/*
+
 std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
 {
     assert(module && "Error: module is not initialized.");
@@ -201,104 +204,6 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
 
     return func;
 }
-*/
-std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx) {
-    assert(module && "Error: module is not initialized.");
-    const auto funcName = ctx->IDENT()->getText();
-    Function *func = module->getFunction(funcName);
-    std::vector<Type *> paramTypes;
-
-    // 1. 创建或获取函数
-    if (!func) {
-        if (ctx->funcFParams())
-            paramTypes = std::any_cast<std::vector<Type *>>(visitFuncFParams(ctx->funcFParams()));
-        const auto retType = std::any_cast<Type *>(visitFuncType(ctx->funcType()));
-        const auto functionType = Type::getFunctionType(retType, paramTypes);
-        func = module->createFunction(funcName, functionType);
-    }
-
-    if (!ctx->block())
-        return func;
-
-    // 2. 创建新的作用域
-    SymbolTable::LocalScope scope(mTables);
-    auto entryBlock = func->getEntryBlock();
-    builder.setPosition(entryBlock, entryBlock->begin());
-
-    // 3. 处理函数参数
-    if (ctx->funcFParams()) {
-        auto params = ctx->funcFParams()->funcFParam();
-        assert(params.size() == paramTypes.size());
-
-        for (size_t i = 0; i < paramTypes.size(); ++i) {
-            auto paramType = paramTypes[i];
-            auto paramName = params[i]->IDENT()->getText();
-            auto paramValue = entryBlock->createArgument(paramType, paramName);
-
-            bool isArray = !params[i]->LBRACK().empty();
-            if (isArray) {
-                // 数组参数处理
-                auto baseType = std::any_cast<Type *>(visitBType(params[i]->bType()));
-                std::vector<size_t> dims;
-                dims.push_back(0); // 第一维省略
-                
-                for (auto exp : params[i]->exp()) {
-                    Value *val = std::any_cast<Value *>(exp->accept(this));
-                    auto *constVal = dynamic_cast<ConstantValue *>(val);
-                    if (!constVal)
-                        throw SemanticError("Array parameter dimension must be a constant expression.");
-                    dims.push_back(constVal->getInt());
-                }
-                
-                if (!dims.empty()) {
-                    ArrayType* arrayType = ArrayType::get(baseType, dims);
-                    mTables.insertArray(paramName, paramValue, arrayType);
-                } else {
-                    mTables.insert(paramName, paramValue, paramType);
-                }
-            } else {
-                // 普通参数：创建 alloca 并存储参数值
-                Type *pointerType = Type::getPointerType(paramType);
-                auto paramAlloca = builder.createAllocaInst(pointerType, {}, paramName + ".addr");
-                builder.createStoreInst(paramValue, paramAlloca);
-                mTables.insert(paramName, paramAlloca, paramType);
-            }
-        }
-    }
-
-    // 4. 访问函数体
-    builder.setPosition(entryBlock, entryBlock->end());
-    visitBlock(ctx->block());
-
-    return func;
-}
-
-// 辅助函数：收集局部变量声明
-void SysYIRGenerator::collectLocalVars(SysYParser::BlockContext *ctx, 
-                                     std::vector<std::pair<std::string, Type*>>& localVars) {
-    if (!ctx) return;
-
-    // 遍历块中的所有项目
-    for (auto blockItem : ctx->blockItem()) {
-        if (auto decl = blockItem->decl()) {
-            if (auto varDecl = decl->varDecl()) {
-                auto type = std::any_cast<Type*>(visitBType(varDecl->bType()));
-                for (auto def : varDecl->varDef()) {
-                    localVars.emplace_back(def->IDENT()->getText(), type);
-                }
-            }
-        }
-        // 递归处理嵌套块
-        if (auto stmt = blockItem->stmt()) {
-            if (auto blockStmt = stmt->blockStmt()) {
-                if (auto block = blockStmt->block()) {
-                    collectLocalVars(block, localVars);
-                }
-            }
-        }
-    }
-}
-
 /**
  * @brief 访问函数返回值类型节点,生成对应的 LLVM IR 类型
  * @param ctx 函数返回值类型的语法树节点
@@ -573,6 +478,7 @@ std::any SysYIRGenerator::visitBlock(SysYParser::BlockContext *ctx) {
     
     BasicBlock *curBlock = builder.getBasicBlock();
     
+    // 处理基本块中的指令
     for (auto blockItem : ctx->blockItem()) {
         if (!curBlock) break;
         
@@ -617,6 +523,94 @@ std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx)
         return visitStmt(ctx->stmt());
     }
     return nullptr;
+}
+
+void SysYIRGenerator::printUseRelations(Value* value) {
+    if (!value) {
+        std::cout << "[ERROR] Null value pointer!" << std::endl;
+        return;
+    }
+
+    std::cout << "\n=== Use Relations for " << (value->hasName() ? value->getName() : "unnamed") << " ===" << std::endl;
+    
+    // 检查类型是否有效
+    auto kind = value->getKind();
+    
+    // 添加指令类型的可读性输出
+    std::string kindStr;
+    switch(kind) {
+        case Value::kAdd: kindStr = "Add"; break;
+        case Value::kSub: kindStr = "Sub"; break;
+        case Value::kMul: kindStr = "Mul"; break;
+        case Value::kDiv: kindStr = "Div"; break;
+        case Value::kRem: kindStr = "Rem"; break;
+        case Value::kAlloca: kindStr = "Alloca"; break;
+        case Value::kLoad: kindStr = "Load"; break;
+        case Value::kStore: kindStr = "Store"; break;
+        case Value::kConstant: kindStr = "Constant"; break;
+        case Value::kGlobal: kindStr = "Global"; break;
+        case Value::kGetElementPtr: kindStr = "GetElementPtr"; break;
+        case Value::kPhi: kindStr = "Phi"; break;
+        default: kindStr = "Unknown";
+    }
+    
+    std::cout << "Value type: " << kindStr << " (" << kind << ")" << std::endl;
+    
+    // 打印所有使用点
+    std::cout << "Uses:" << std::endl;
+    
+    // 获取 uses 列表的副本
+    const auto& uses = value->getUses();
+    if (uses.empty()) {
+        std::cout << "  No uses found" << std::endl;
+    } else {
+        for (const auto& use : uses) {
+            if (!use) {
+                std::cout << "  [WARNING] Null use found!" << std::endl;
+                continue;
+            }
+            
+            auto user = use->getUser();
+            if (!user) {
+                std::cout << "  [WARNING] Null user found!" << std::endl;
+                continue;
+            }
+            
+            // 同样为用户的类型添加可读性输出
+            auto userKind = user->getKind();
+            std::string userKindStr;
+            switch(userKind) {
+                case Value::kAdd: userKindStr = "Add"; break;
+                case Value::kSub: userKindStr = "Sub"; break;
+                case Value::kMul: userKindStr = "Mul"; break;
+                case Value::kDiv: userKindStr = "Div"; break;
+                case Value::kRem: userKindStr = "Rem"; break;
+                case Value::kAlloca: userKindStr = "Alloca"; break;
+                case Value::kLoad: userKindStr = "Load"; break;
+                case Value::kStore: userKindStr = "Store"; break;
+                case Value::kConstant: userKindStr = "Constant"; break;
+                case Value::kGlobal: userKindStr = "Global"; break;
+                case Value::kGetElementPtr: userKindStr = "GetElementPtr"; break;
+                case Value::kPhi: userKindStr = "Phi"; break;
+                default: userKindStr = "Unknown";
+            }
+            
+            std::cout << "  - User: " << (user->hasName() ? user->getName() : "unnamed") 
+                      << " (Type: " << userKindStr << ")" << std::endl;
+            std::cout << "    Index: " << use->getIndex() << std::endl;
+            
+            // 安全地打印指令信息
+            if (userKind >= Value::kFirstInst && userKind <= Value::kLastInst) {
+                if (auto inst = dynamic_cast<Instruction*>(user)) {
+                    std::cout << "    Instruction: ";
+                    inst->print(std::cout);
+                    std::cout << std::endl;
+                }
+            }
+        }
+    }
+    
+    std::cout << "=== End of Use Relations ===\n" << std::endl;
 }
 
 } // namespace sysy

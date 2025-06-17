@@ -240,8 +240,6 @@ ConstantValue *ConstantValue::get(bool value) {
 void ConstantValue::print(ostream &os) const {
   if (isI32())
     os << getInt();
-  else if(isI1())
-    os << getBool();
   else
     os << getFloat();
 }
@@ -313,37 +311,28 @@ void CallInst::print(std::ostream &os) const {
 
 void UnaryInst::print(std::ostream &os) const {
   printVarName(os, this) << " = ";
-
   switch (getKind()) {
   case kNeg:
-    os << "sub i32 0, ";
-    printOperand(os, getOperand());
-    break;
-  case kFNeg:
-    os << "fsub float 0.0, ";
-    printOperand(os, getOperand());
+    os << "neg";
     break;
   case kNot:
-    os << "xor " << *getOperand()->getType() << " ";
-    printOperand(os, getOperand());
-    os << ", -1";
-    return;  // 提前返回，避免下面多余输出
+    os << "not";
+    break;
+  case kFNeg:
+    os << "fneg";
+    break;
   case kFtoI:
-    os << "fptosi " << *getOperand()->getType() << " ";
-    printOperand(os, getOperand());
-    os << " to " << *getType();  // getType() 是当前指令的结果类型
-    return;
+    os << "ftoi";
+    break;
   case kIToF:
-    os << "sitofp " << *getOperand()->getType() << " ";
-    printOperand(os, getOperand());
-    os << " to " << *getType();
-    return;
+    os << "itof";
+    break;
   default:
-    os << "unknown unary op";
-    return;
+    assert(false);
   }
+  os<<" "<<*getOperand()->getType()<<" ";
+  printOperand(os, getOperand());
 }
-
 
 void BinaryInst::print(std::ostream &os) const {
   printVarName(os, this) << " = ";
@@ -567,7 +556,13 @@ void StoreInst::print(std::ostream &os) const {
   printOperand(os, val)<< ", "<<*ptr->getType()->as<PointerType>()<<" ";
   printOperand(os, ptr);
 }
-
+/*void StoreInst::print(std::ostream &os) const {
+  if (getNumIndices())
+    cerr << "not implemented yet\n";
+  os << "store ";
+  printOperand(os, getValue()) << ", ";
+  printOperand(os, getPointer()) << " : " << *getValue()->getType();
+}*/
 
 void GetElementPtrInst::print(std::ostream& os) const {
   if (hasName()) {
@@ -593,7 +588,6 @@ void GetElementPtrInst::print(std::ostream& os) const {
     printOperand(os, getIndex(i));
   }
 }
-
 void PhiInst::print(std::ostream &os) const {
     // 如果有名称则打印名称
     if (hasName()) {
@@ -615,7 +609,6 @@ void PhiInst::print(std::ostream &os) const {
         os << " ]";
     }
 }
-
 void Function::print(std::ostream &os) const {
   string name=this->getName();
   for(int i=0;i<13;++i)
@@ -755,14 +748,18 @@ void Module::print(std::ostream &os) const {
 
 void User::setOperand(int index, Value *value) {
   assert(index < getNumOperands());
-  operands[index].setValue(value);
+  auto it = operands.begin();
+  std::advance(it, index);
+  it->setValue(value);
 }
 
 void User::replaceOperand(int index, Value *value) {
   assert(index < getNumOperands());
-  auto &use = operands[index];
-  use.getValue()->removeUse(&use);
-  use.setValue(value);
+  auto it = operands.begin();
+  std::advance(it, index);
+  it->getValue()->removeUse(&(*it));
+  it->setValue(value);
+  value->addUse(&(*it));
 }
 
 CallInst::CallInst(Function *callee, const std::vector<Value *> &args,

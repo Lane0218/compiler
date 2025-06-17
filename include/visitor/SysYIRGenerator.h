@@ -32,6 +32,8 @@ private:
     std::unique_ptr<Module> module;
     IRBuilder               builder;
     SymbolTable             mTables;
+    bool isGlobaltContext = false;
+    void printUseRelations(Value* value);
 
     // 创建局部数组
     Value *createLocalArray(Type *type, const std::vector<Value *> &elements);
@@ -71,8 +73,6 @@ public:
     // std::vector<Type*> currentCallArgTypes;
 
     SysYIRGenerator() = default;
-
-    bool isGlobaltContext = false; // 新增成员变量
 
 public:
     Module *get() const
