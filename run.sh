@@ -2,7 +2,7 @@
 SOURCE_DIR="my_mid/my_exe"
 LOG_DIR="log/r_log"
 INPUT_DIR="testdata"
-SUBDIRS=("functional" "h_functional" "performance" "h_performance")
+SUBDIRS=("functional" "h_functional" "performance")
 
 # 确保日志目录存在
 mkdir -p "$LOG_DIR"

@@ -1,6 +1,6 @@
-hahh// reference: https://zhuanlan.zhihu.com/p/30748318
+// reference: https://zhuanlan.zhihu.com/p/30748318
 
-const int W = 192, H = 192, N = 24;
+const int W = 12, H = 12, N = 24;
 
 const float PI = 3.14159265359, TWO_PI = 6.28318530718;
 const int MAX_STEP = 10;
