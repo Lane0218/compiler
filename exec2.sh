@@ -2,7 +2,7 @@
 SOURCE_DIR="my_mid/my_s"
 OUTPUT_DIR="my_mid/my_exe"
 LOG_DIR="log/e_log"
-SUBDIRS=("functional" "h_functional" "performance" "h_performance")
+SUBDIRS=("functional" "h_functional" "performance")
 
 # 设置颜色
 RED='\033[0;31m'

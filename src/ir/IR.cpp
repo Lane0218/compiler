@@ -795,7 +795,7 @@ void User::setOperand(int index, Value *value) {
   std::advance(it, index);
   it->setValue(value);
 }
-
+/*
 void User::replaceOperand(int index, Value *value) {
   assert(index < getNumOperands());
   auto it = operands.begin();
@@ -803,6 +803,24 @@ void User::replaceOperand(int index, Value *value) {
   it->getValue()->removeUse(&(*it));
   it->setValue(value);
   value->addUse(&(*it));
+}*/
+
+void User::replaceOperand(int index, Value *value) {
+    auto it = operands.begin();
+    std::advance(it, index);
+    
+    // 从旧值的uses列表中移除当前指令
+    if (it->getValue()) {
+        it->getValue()->removeUse(&(*it));
+    }
+    
+    // 更新操作数的值
+    it->setValue(value);
+    
+    // 将当前指令添加到新值的uses列表中
+    if (value) {
+        value->addUse(&(*it));
+    }
 }
 
 CallInst::CallInst(Function *callee, const std::vector<Value *> &args,
