@@ -1,7 +1,7 @@
 #!/bin/bash
 SOURCE_DIR="log/r_log"
 OUTPUT_DIR="testdata"
-SUBDIRS=("functional" "h_functional" "performance" "h_performance")
+SUBDIRS=("functional" "h_functional" "performance")
 
 timestamp=$(date +"%Y%m%d_%H%M%S")
 log_filename="data_${timestamp}.log"
