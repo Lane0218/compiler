@@ -452,19 +452,19 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createReturn()
 
 std::unique_ptr<MachineInstruction> InstructionFactory::createIntToFloat(const MachineOperand &dst, const MachineOperand &src)
 {
-    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::ITOF);
+    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::FCVT);
     instr->addOperand(dst);
     instr->addOperand(src);
-    DEBUG_VERBOSE("InstructionFactory: created ITOF instruction");
+    DEBUG_VERBOSE("InstructionFactory: created FCVT instruction");
     return instr;
 }
 
 std::unique_ptr<MachineInstruction> InstructionFactory::createFloatToInt(const MachineOperand &dst, const MachineOperand &src)
 {
-    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::FTOI);
+    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::FCVTZS);
     instr->addOperand(dst);
     instr->addOperand(src);
-    DEBUG_VERBOSE("InstructionFactory: created FTOI instruction");
+    DEBUG_VERBOSE("InstructionFactory: created FCVTZS instruction");
     return instr;
 }
 
@@ -550,9 +550,9 @@ MachineOpcode InstructionMapper::mapIRInstructionToMIROpcode(sysy::Value::Kind i
 
     // 类型转换
     case sysy::Value::kFtoI:
-        return MachineOpcode::FTOI;
+        return MachineOpcode::FCVTZS;
     case sysy::Value::kIToF:
-        return MachineOpcode::ITOF;
+        return MachineOpcode::FCVT;
 
     // 内存操作
     case sysy::Value::kLoad:
@@ -1100,8 +1100,8 @@ bool MIRValidator::validateInstruction(const MachineInstruction *instruction, st
     case MachineOpcode::STORE:
     case MachineOpcode::CMP:
     case MachineOpcode::FCMP:
-    case MachineOpcode::ITOF:
-    case MachineOpcode::FTOI:
+    case MachineOpcode::FCVT:
+    case MachineOpcode::FCVTZS:
         if (numOperands != 2)
         {
             errors.push_back("Two-operand operation requires exactly 2 operands, got " + std::to_string(numOperands));

@@ -88,6 +88,29 @@ bool ARMInstrSelect::runOnBasicBlock(MIR::MachineBasicBlock* block) {
                     Utils::Debug::info("选择MOVE指令");
                     success = selectMove(inst, armInsts);
                     break;
+                case MIR::MachineOpcode::FADD:
+                case MIR::MachineOpcode::FSUB:
+                case MIR::MachineOpcode::FMUL:
+                case MIR::MachineOpcode::FDIV:
+                    Utils::Debug::info("选择浮点二元运算指令");
+                    success = selectFloatBinaryOp(inst, armInsts);
+                    break;
+                case MIR::MachineOpcode::FCMP:
+                    Utils::Debug::info("选择浮点比较指令");
+                    success = selectFloatCmp(inst, armInsts);
+                    break;
+                case MIR::MachineOpcode::FMOV:
+                    Utils::Debug::info("选择浮点移动指令");
+                    success = selectFloatMove(inst, armInsts);
+                    break;
+                case MIR::MachineOpcode::FCVT:
+                    Utils::Debug::info("选择整数转浮点指令");
+                    success = selectIntToFloat(inst, armInsts);
+                    break;
+                case MIR::MachineOpcode::FCVTZS:
+                    Utils::Debug::info("选择浮点转整数指令");
+                    success = selectFloatToInt(inst, armInsts);
+                    break;
                 case MIR::MachineOpcode::ADD:
                 case MIR::MachineOpcode::SUB:
                 case MIR::MachineOpcode::MUL:
@@ -187,6 +210,29 @@ ARMInstrSelect::selectInstruction(MIR::MachineBasicBlock* block,
         case MIR::MachineOpcode::MOVE:
             Utils::Debug::info("选择MOVE指令");
             success = selectMove(inst, armInsts);
+            break;
+        case MIR::MachineOpcode::FADD:
+        case MIR::MachineOpcode::FSUB:
+        case MIR::MachineOpcode::FMUL:
+        case MIR::MachineOpcode::FDIV:
+            Utils::Debug::info("选择浮点二元运算指令");
+            success = selectFloatBinaryOp(inst, armInsts);
+            break;
+        case MIR::MachineOpcode::FCMP:
+            Utils::Debug::info("选择浮点比较指令");
+            success = selectFloatCmp(inst, armInsts);
+            break;
+        case MIR::MachineOpcode::FMOV:
+            Utils::Debug::info("选择浮点移动指令");
+            success = selectFloatMove(inst, armInsts);
+            break;
+        case MIR::MachineOpcode::FCVT:
+            Utils::Debug::info("选择整数转浮点指令");
+            success = selectIntToFloat(inst, armInsts);
+            break;
+        case MIR::MachineOpcode::FCVTZS:
+            Utils::Debug::info("选择浮点转整数指令");
+            success = selectFloatToInt(inst, armInsts);
             break;
         case MIR::MachineOpcode::ADD:
         case MIR::MachineOpcode::SUB:
@@ -763,6 +809,48 @@ std::vector<MIR::MachineInstruction*> ARMInstrSelect::convertARMToMIR(const std:
             case ARMInstrType::BL:
                 mirOpcode = MIR::MachineOpcode::CALL;
                 break;
+            // 浮点指令
+            case ARMInstrType::FADD:
+                mirOpcode = MIR::MachineOpcode::FADD;
+                break;
+            case ARMInstrType::FSUB:
+                mirOpcode = MIR::MachineOpcode::FSUB;
+                break;
+            case ARMInstrType::FMUL:
+                mirOpcode = MIR::MachineOpcode::FMUL;
+                break;
+            case ARMInstrType::FDIV:
+                mirOpcode = MIR::MachineOpcode::FDIV;
+                break;
+            case ARMInstrType::FABS:
+                mirOpcode = MIR::MachineOpcode::FABS;
+                break;
+            case ARMInstrType::FNEG:
+                mirOpcode = MIR::MachineOpcode::FNEG;
+                break;
+            case ARMInstrType::FMOV:
+                mirOpcode = MIR::MachineOpcode::FMOV;
+                break;
+            case ARMInstrType::FCMP:
+                mirOpcode = MIR::MachineOpcode::FCMP;
+                break;
+            case ARMInstrType::FCVT:
+                mirOpcode = MIR::MachineOpcode::FCVT;
+                break;
+            case ARMInstrType::FCVTZS:
+                mirOpcode = MIR::MachineOpcode::FCVTZS;
+                break;
+            // NEON指令
+            case ARMInstrType::LD1:
+            case ARMInstrType::ST1:
+            case ARMInstrType::VFADD:
+            case ARMInstrType::VFSUB:
+            case ARMInstrType::VFMUL:
+            case ARMInstrType::VFDIV:
+                Utils::Debug::warn("NEON向量指令尚未完全支持");
+                // 为NEON指令创建一个特殊的操作码
+                mirOpcode = MIR::MachineOpcode::MOVE; // 临时使用MOVE
+                break;
             default:
                 Utils::Debug::warn("未知的ARM指令类型: " + std::to_string(static_cast<int>(armInst->getType())));
                 mirOpcode = MIR::MachineOpcode::MOVE; // 使用MOVE作为默认操作码
@@ -805,11 +893,20 @@ std::vector<MIR::MachineInstruction*> ARMInstrSelect::convertARMToMIR(const std:
                 case ARMOperandType::REGISTER: {
                     int regNum = static_cast<int>(armOp.getValue());
                     // 创建寄存器操作数
+                    
+                    // 根据指令类型判断寄存器类型
+                    MIR::VRegType regType = MIR::VRegType::Integer;
+                    
+                    // 浮点指令使用浮点寄存器
+                    if (::ARM::InstructionSet::isFloatingPoint(armInst->getType())) {
+                        regType = MIR::VRegType::Float;
+                    }
+                    
                     if (regNum < 100) { // 假设小于100的是物理寄存器
-                        mirInst->addOperand(MIR::MachineOperand::createPhysReg(regNum, MIR::VRegType::Integer));
+                        mirInst->addOperand(MIR::MachineOperand::createPhysReg(regNum, regType));
                     } else {
                         // 虚拟寄存器
-                        mirInst->addOperand(MIR::MachineOperand::createVReg(regNum, MIR::VRegType::Integer));
+                        mirInst->addOperand(MIR::MachineOperand::createVReg(regNum, regType));
                     }
                     break;
                 }
@@ -831,31 +928,21 @@ std::vector<MIR::MachineInstruction*> ARMInstrSelect::convertARMToMIR(const std:
                     mirInst->addOperand(MIR::MachineOperand::createImmediate(offset));
                     break;
                 }
-                case ARMOperandType::LABEL: {
-                    // 对于标签操作数，需要找到对应的MachineBasicBlock
-                    MIR::MachineBasicBlock* targetBB = m_func->getBasicBlock(armOp.getLabel());
-                    if (!targetBB) {
-                        Utils::Debug::error("无法找到标签对应的基本块: " + armOp.getLabel());
-                        // 创建一个假的操作数
-                        mirInst->addOperand(MIR::MachineOperand::createImmediate(0));
-                    } else {
-                        mirInst->addOperand(MIR::MachineOperand::createLabel(targetBB));
-                    }
+                case ARMOperandType::LABEL:
+                    // 创建标签操作数
+                    // 根据MIR的设计，可能需要先找到对应的基本块
+                    // 这里简化处理，直接创建一个符号操作数
+                    mirInst->addOperand(MIR::MachineOperand::createGlobalSymbol(armOp.getLabel()));
                     break;
-                }
                 default:
-                    Utils::Debug::warn("未处理的ARM操作数类型: " + std::to_string(static_cast<int>(armOp.getType())));
+                    Utils::Debug::warn("未支持的ARM操作数类型: " + std::to_string(static_cast<int>(armOp.getType())));
+                    // 使用一个通用的立即数0作为默认操作数
+                    mirInst->addOperand(MIR::MachineOperand::createImmediate(0));
                     break;
             }
         }
         
-        // 保存ARM指令与MIR指令的映射
-        m_armToMIRMap[armInst] = mirInst;
-        
         mirInsts.push_back(mirInst);
-        
-        // 释放ARM指令
-        delete armInst;
     }
     
     return mirInsts;
@@ -902,6 +989,233 @@ bool ARMInstrSelect::isLegalImmediate(int64_t imm, int type) const {
             // 默认情况，假设不支持立即数
             return false;
     }
+}
+
+bool ARMInstrSelect::selectFloatBinaryOp(MIR::MachineInstruction* inst, std::vector<ARMInstruction*>& armInsts) {
+    // 检查操作数数量
+    if (inst->getNumOperands() < 3) {
+        Utils::Debug::error("浮点二元运算指令操作数不足");
+        return false;
+    }
+    
+    // 获取操作数
+    const MIR::MachineOperand& destOp = inst->getOperand(0);
+    const MIR::MachineOperand& leftOp = inst->getOperand(1);
+    const MIR::MachineOperand& rightOp = inst->getOperand(2);
+    
+    // 检查目标操作数和左操作数是否为寄存器
+    if (!destOp.isRegister() || !leftOp.isRegister() || !rightOp.isRegister()) {
+        Utils::Debug::error("浮点二元运算指令的所有操作数必须是寄存器");
+        return false;
+    }
+    
+    // 获取目标寄存器和左操作数寄存器
+    int destReg = destOp.isVirtualRegister() ? destOp.getVirtualReg() : destOp.getPhysicalReg();
+    int leftReg = leftOp.isVirtualRegister() ? leftOp.getVirtualReg() : leftOp.getPhysicalReg();
+    int rightReg = rightOp.isVirtualRegister() ? rightOp.getVirtualReg() : rightOp.getPhysicalReg();
+    
+    // 确定对应的ARM指令类型
+    MIR::MachineOpcode opcode = inst->getOpcode();
+    ARMInstrType armOpcode;
+    
+    switch (opcode) {
+        case MIR::MachineOpcode::FADD:
+            armOpcode = ARMInstrType::FADD;
+            break;
+        case MIR::MachineOpcode::FSUB:
+            armOpcode = ARMInstrType::FSUB;
+            break;
+        case MIR::MachineOpcode::FMUL:
+            armOpcode = ARMInstrType::FMUL;
+            break;
+        case MIR::MachineOpcode::FDIV:
+            armOpcode = ARMInstrType::FDIV;
+            break;
+        default:
+            Utils::Debug::error("未支持的浮点二元运算类型: " + std::to_string(static_cast<int>(opcode)));
+            return false;
+    }
+    
+    // 创建浮点二元运算指令
+    auto binInst = new ARMInstruction(armOpcode);
+    binInst->addOperand(ARMOperand::createRegister(destReg));
+    binInst->addOperand(ARMOperand::createRegister(leftReg));
+    binInst->addOperand(ARMOperand::createRegister(rightReg));
+    
+    armInsts.push_back(binInst);
+    return true;
+}
+
+bool ARMInstrSelect::selectFloatCmp(MIR::MachineInstruction* inst, std::vector<ARMInstruction*>& armInsts) {
+    // 检查操作数数量
+    if (inst->getNumOperands() < 2) {
+        Utils::Debug::error("FCMP指令操作数不足");
+        return false;
+    }
+    
+    // 获取操作数
+    const MIR::MachineOperand& leftOp = inst->getOperand(0);
+    const MIR::MachineOperand& rightOp = inst->getOperand(1);
+    
+    // 检查操作数是否为寄存器
+    if (!leftOp.isRegister() || !rightOp.isRegister()) {
+        Utils::Debug::error("FCMP指令的操作数必须是寄存器");
+        return false;
+    }
+    
+    // 获取寄存器编号
+    int leftReg = leftOp.isVirtualRegister() ? leftOp.getVirtualReg() : leftOp.getPhysicalReg();
+    int rightReg = rightOp.isVirtualRegister() ? rightOp.getVirtualReg() : rightOp.getPhysicalReg();
+    
+    // 创建FCMP指令
+    auto fcmpInst = new ARMInstruction(ARMInstrType::FCMP);
+    fcmpInst->addOperand(ARMOperand::createRegister(leftReg));
+    fcmpInst->addOperand(ARMOperand::createRegister(rightReg));
+    
+    armInsts.push_back(fcmpInst);
+    return true;
+}
+
+bool ARMInstrSelect::selectFloatMove(MIR::MachineInstruction* inst, std::vector<ARMInstruction*>& armInsts) {
+    // 检查操作数数量
+    if (inst->getNumOperands() < 2) {
+        Utils::Debug::error("FMOV指令操作数不足");
+        return false;
+    }
+    
+    // 获取操作数
+    const MIR::MachineOperand& destOp = inst->getOperand(0);
+    const MIR::MachineOperand& srcOp = inst->getOperand(1);
+    
+    // 检查目标操作数是否为寄存器
+    if (!destOp.isRegister()) {
+        Utils::Debug::error("FMOV指令目标操作数不是寄存器");
+        return false;
+    }
+    
+    // 获取目标寄存器
+    int destReg = destOp.isVirtualRegister() ? destOp.getVirtualReg() : destOp.getPhysicalReg();
+    
+    // 根据源操作数类型创建不同的指令
+    if (srcOp.isRegister()) {
+        // 源操作数是寄存器
+        int srcReg = srcOp.isVirtualRegister() ? srcOp.getVirtualReg() : srcOp.getPhysicalReg();
+        
+        // 创建FMOV指令
+        auto fmovInst = new ARMInstruction(ARMInstrType::FMOV);
+        fmovInst->addOperand(ARMOperand::createRegister(destReg));
+        fmovInst->addOperand(ARMOperand::createRegister(srcReg));
+        
+        armInsts.push_back(fmovInst);
+    } else if (srcOp.isImmediate()) {
+        // 源操作数是立即数（浮点立即数表示较复杂）
+        float fimm = srcOp.getImmediateFloat();
+        
+        // 创建FMOV指令
+        auto fmovInst = new ARMInstruction(ARMInstrType::FMOV);
+        fmovInst->addOperand(ARMOperand::createRegister(destReg));
+        
+        // 浮点立即数需要特殊处理
+        if (fimm == 0.0f) {
+            // 可以直接使用 #0.0 作为FMOV的立即数
+            fmovInst->addOperand(ARMOperand::createImmediate(0));
+        } else {
+            // 对于其他浮点立即数，需要先加载到整数寄存器，然后转换
+            // 这里简化处理，创建一个临时寄存器存储位模式
+            int tempReg = m_func->createVirtualRegister(MIR::VRegType::Integer);
+            
+            // 获取浮点数的位模式
+            union {
+                float f;
+                int32_t i;
+            } converter;
+            converter.f = fimm;
+            
+            // 加载浮点数的位模式到临时寄存器
+            std::vector<ARMInstruction*> tempArmInsts;
+            if (!loadImmediate(converter.i, tempReg, tempArmInsts)) {
+                return false;
+            }
+            
+            // 添加临时指令
+            armInsts.insert(armInsts.end(), tempArmInsts.begin(), tempArmInsts.end());
+            
+            // 使用FMOV将整数寄存器中的位模式加载到浮点寄存器
+            auto bitCastInst = new ARMInstruction(ARMInstrType::FMOV);
+            bitCastInst->addOperand(ARMOperand::createRegister(destReg));
+            bitCastInst->addOperand(ARMOperand::createRegister(tempReg));
+            
+            armInsts.push_back(bitCastInst);
+            return true;
+        }
+        
+        armInsts.push_back(fmovInst);
+    } else {
+        Utils::Debug::error("FMOV指令源操作数类型不支持");
+        return false;
+    }
+    
+    return true;
+}
+
+bool ARMInstrSelect::selectIntToFloat(MIR::MachineInstruction* inst, std::vector<ARMInstruction*>& armInsts) {
+    // 检查操作数数量
+    if (inst->getNumOperands() < 2) {
+        Utils::Debug::error("FCVT指令操作数不足");
+        return false;
+    }
+    
+    // 获取操作数
+    const MIR::MachineOperand& destOp = inst->getOperand(0);
+    const MIR::MachineOperand& srcOp = inst->getOperand(1);
+    
+    // 检查目标操作数和源操作数是否为寄存器
+    if (!destOp.isRegister() || !srcOp.isRegister()) {
+        Utils::Debug::error("FCVT指令的操作数必须是寄存器");
+        return false;
+    }
+    
+    // 获取寄存器编号
+    int destReg = destOp.isVirtualRegister() ? destOp.getVirtualReg() : destOp.getPhysicalReg();
+    int srcReg = srcOp.isVirtualRegister() ? srcOp.getVirtualReg() : srcOp.getPhysicalReg();
+    
+    // 创建FCVT指令
+    auto fcvtInst = new ARMInstruction(ARMInstrType::FCVT);
+    fcvtInst->addOperand(ARMOperand::createRegister(destReg));
+    fcvtInst->addOperand(ARMOperand::createRegister(srcReg));
+    
+    armInsts.push_back(fcvtInst);
+    return true;
+}
+
+bool ARMInstrSelect::selectFloatToInt(MIR::MachineInstruction* inst, std::vector<ARMInstruction*>& armInsts) {
+    // 检查操作数数量
+    if (inst->getNumOperands() < 2) {
+        Utils::Debug::error("FCVTZS指令操作数不足");
+        return false;
+    }
+    
+    // 获取操作数
+    const MIR::MachineOperand& destOp = inst->getOperand(0);
+    const MIR::MachineOperand& srcOp = inst->getOperand(1);
+    
+    // 检查目标操作数和源操作数是否为寄存器
+    if (!destOp.isRegister() || !srcOp.isRegister()) {
+        Utils::Debug::error("FCVTZS指令的操作数必须是寄存器");
+        return false;
+    }
+    
+    // 获取寄存器编号
+    int destReg = destOp.isVirtualRegister() ? destOp.getVirtualReg() : destOp.getPhysicalReg();
+    int srcReg = srcOp.isVirtualRegister() ? srcOp.getVirtualReg() : srcOp.getPhysicalReg();
+    
+    // 创建FCVTZS指令
+    auto fcvtzsInst = new ARMInstruction(ARMInstrType::FCVTZS);
+    fcvtzsInst->addOperand(ARMOperand::createRegister(destReg));
+    fcvtzsInst->addOperand(ARMOperand::createRegister(srcReg));
+    
+    armInsts.push_back(fcvtzsInst);
+    return true;
 }
 
 } // namespace ARM

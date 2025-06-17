@@ -808,6 +808,8 @@ std::string opcodeToString(MachineOpcode opcode)
         return "load";
     case MachineOpcode::STORE:
         return "store";
+    case MachineOpcode::FMOV:
+        return "fmov";
     case MachineOpcode::JUMP:
         return "jump";
     case MachineOpcode::BRANCH:
@@ -816,16 +818,20 @@ std::string opcodeToString(MachineOpcode opcode)
         return "call";
     case MachineOpcode::RETURN:
         return "return";
-    case MachineOpcode::ITOF:
-        return "itof";
-    case MachineOpcode::FTOI:
-        return "ftoi";
+    case MachineOpcode::FCVT:
+        return "fcvt";
+    case MachineOpcode::FCVTZS:
+        return "fcvtzs";
     case MachineOpcode::SEXT:
         return "sext";
     case MachineOpcode::ZEXT:
         return "zext";
     case MachineOpcode::TRUNC:
         return "trunc";
+    case MachineOpcode::FABS:
+        return "fabs";
+    case MachineOpcode::FNEG:
+        return "fneg";
     case MachineOpcode::PHI:
         return "phi";
     case MachineOpcode::SELECT:
