@@ -298,9 +298,9 @@ public:
     {
         return value;
     }
-    void setValue(Value *value)
+    void setValue(Value *newValue)
     {
-        value = value;
+        this->value = newValue;
     }
 }; // class Use
 
@@ -687,7 +687,8 @@ class Function;
  * `BasicBlock` maintains a list of `Instruction`s, with the last one being
  * a terminator (branch or return). Besides, `BasicBlock` stores its arguments
  * and records its predecessor and successor `BasicBlock`s.
- */class BasicBlock : public Value {
+ */
+class BasicBlock : public Value {
     friend class Function;
 
 public:
@@ -775,6 +776,17 @@ public:
         return std::prev(end());
     }
 
+    // 新增：获取终止指令
+    Instruction* getTerminator() {
+        if (instructions.empty()) return nullptr;
+        return instructions.back().get();
+    }
+
+    // 新增：清除所有前驱
+    void clearPredecessors() {
+        predecessors.clear();
+    }
+
     Argument *createArgument(Type *type, const std::string &name = "") {
         auto arg = new Argument(type, this, arguments.size(), name);
         assert(arg);
@@ -784,6 +796,41 @@ public:
 
 public:
     void print(std::ostream &os) const override;
+
+    // 添加前驱和后继相关的方法
+    void addPredecessor(BasicBlock *pred) {
+        if (std::find(predecessors.begin(), predecessors.end(), pred) == predecessors.end()) {
+            predecessors.push_back(pred);
+        }
+    }
+
+    void addSuccessor(BasicBlock *succ) {
+        if (std::find(successors.begin(), successors.end(), succ) == successors.end()) {
+            successors.push_back(succ);
+        }
+    }
+
+    void removePredecessor(BasicBlock *pred) {
+        auto it = std::find(predecessors.begin(), predecessors.end(), pred);
+        if (it != predecessors.end()) {
+            predecessors.erase(it);
+        }
+    }
+
+    void removeSuccessor(BasicBlock *succ) {
+        auto it = std::find(successors.begin(), successors.end(), succ);
+        if (it != successors.end()) {
+            successors.erase(it);
+        }
+    }
+
+    const std::vector<BasicBlock *> &getPredecessors() const {
+        return predecessors;
+    }
+
+    const std::vector<BasicBlock *> &getSuccessors() const {
+        return successors;
+    }
 }; // class BasicBlock
 
 //! User is the abstract base type of `Value` types which use other `Value` as
