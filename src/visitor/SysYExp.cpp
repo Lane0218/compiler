@@ -144,6 +144,8 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
                           << " = " << result << "\n";
                 
                 ConstantValue* res = ConstantValue::get(result);
+                // 设置常量值的名称
+                res->setName("const_" + std::to_string(result));
                 return static_cast<Value*>(res);
             } 
             else if ((lconst->getType()->isI32() || lconst->getType()->isFloat()) &&
@@ -160,6 +162,8 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
                           << " = " << result << "\n";
                 
                 ConstantValue* res = ConstantValue::get(result);
+                // 设置常量值的名称
+                res->setName("const_" + std::to_string(result));
                 return static_cast<Value*>(res);
             }
         }
@@ -177,19 +181,31 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 
     if (leftAny.type() == typeid(Value*))
         left = std::any_cast<Value*>(leftAny);
-    else if (leftAny.type() == typeid(int))
-        left = ConstantValue::get(std::any_cast<int>(leftAny));
-    else if (leftAny.type() == typeid(float))
-        left = ConstantValue::get(std::any_cast<float>(leftAny));
+    else if (leftAny.type() == typeid(int)) {
+        int val = std::any_cast<int>(leftAny);
+        left = ConstantValue::get(val);
+        left->setName("const_" + std::to_string(val));
+    }
+    else if (leftAny.type() == typeid(float)) {
+        float val = std::any_cast<float>(leftAny);
+        left = ConstantValue::get(val);
+        left->setName("const_" + std::to_string(val));
+    }
     else
         throw SemanticError("Invalid left operand in AddExp");
 
     if (rightAny.type() == typeid(Value*))
         right = std::any_cast<Value*>(rightAny);
-    else if (rightAny.type() == typeid(int))
-        right = ConstantValue::get(std::any_cast<int>(rightAny));
-    else if (rightAny.type() == typeid(float))
-        right = ConstantValue::get(std::any_cast<float>(rightAny));
+    else if (rightAny.type() == typeid(int)) {
+        int val = std::any_cast<int>(rightAny);
+        right = ConstantValue::get(val);
+        right->setName("const_" + std::to_string(val));
+    }
+    else if (rightAny.type() == typeid(float)) {
+        float val = std::any_cast<float>(rightAny);
+        right = ConstantValue::get(val);
+        right->setName("const_" + std::to_string(val));
+    }
     else
         throw SemanticError("Invalid right operand in AddExp");
 
@@ -435,20 +451,6 @@ std::any SysYIRGenerator::visitPrimaryExp(SysYParser::PrimaryExpContext *ctx)
  */
 std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)
 {
-    /*
-    std::string numStr = ctx->getText();
-    if (numStr.find('.') != std::string::npos || numStr.find('e') != std::string::npos || numStr.find('E') != std::string::npos)
-    {
-        float val = std::stof(numStr);
-        return static_cast<Value *>(ConstantValue::get(val));
-    }
-    else
-    {
-        int val = std::stoi(numStr);
-        return static_cast<Value *>(ConstantValue::get(val));
-    }
-    */
-
     Value *res = nullptr;
     if (ctx->ILITERAL())
     {
@@ -468,12 +470,14 @@ std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)
         }
         int val = std::stol(text, 0, base);
         res = ConstantValue::get(val);
+        res->setName("const_" + std::to_string(val));
     }
     else if (ctx->FLITERAL())
     {
         const auto text = ctx->FLITERAL()->getText();
         float      val = std::stof(text);
         res = ConstantValue::get(val);
+        res->setName("const_" + std::to_string(val));
     }
     return static_cast<Value *>(res);
 }
@@ -621,6 +625,8 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
                     break;
                 }
                 ConstantValue * res= ConstantValue::get(result);
+                // 设置常量值的名称
+                res->setName("const_" + std::to_string(result));
                 return  static_cast<Value*>(res);
             } 
             else if ((lconst->getType()->isI32() || lconst->getType()->isFloat()) &&
@@ -643,6 +649,8 @@ std::any SysYIRGenerator::visitMulExp(SysYParser::MulExpContext *ctx)
                     break;
                 }
                 ConstantValue * res= ConstantValue::get(result);
+                // 设置常量值的名称
+                res->setName("const_" + std::to_string(result));
                 return  static_cast<Value*>(res);
             }
         }
