@@ -2,7 +2,7 @@
 SOURCE_DIR="my_mid/whole_ir"
 OUTPUT_DIR="my_mid/my_s"
 LOG_DIR="log/s_log"
-SUBDIRS=("functional" "h_functional" "performance" "h_performance")
+SUBDIRS=("functional" "h_functional" "performance")
 
 # 设置颜色
 RED='\033[0;31m'
