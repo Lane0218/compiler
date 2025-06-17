@@ -129,6 +129,51 @@ private:
     bool selectMove(MIR::MachineInstruction* inst, std::vector<ARMInstruction*>& armInsts);
 
     /**
+     * @brief 选择浮点二元运算指令
+     * 
+     * @param inst MIR浮点二元运算指令
+     * @param armInsts 输出参数，用于存储生成的ARM指令序列
+     * @return 是否成功选择指令
+     */
+    bool selectFloatBinaryOp(MIR::MachineInstruction* inst, std::vector<ARMInstruction*>& armInsts);
+
+    /**
+     * @brief 选择浮点比较指令
+     * 
+     * @param inst MIR浮点比较指令
+     * @param armInsts 输出参数，用于存储生成的ARM指令序列
+     * @return 是否成功选择指令
+     */
+    bool selectFloatCmp(MIR::MachineInstruction* inst, std::vector<ARMInstruction*>& armInsts);
+
+    /**
+     * @brief 选择浮点移动指令
+     * 
+     * @param inst MIR浮点移动指令
+     * @param armInsts 输出参数，用于存储生成的ARM指令序列
+     * @return 是否成功选择指令
+     */
+    bool selectFloatMove(MIR::MachineInstruction* inst, std::vector<ARMInstruction*>& armInsts);
+
+    /**
+     * @brief 选择整数转浮点指令
+     * 
+     * @param inst MIR整数转浮点指令
+     * @param armInsts 输出参数，用于存储生成的ARM指令序列
+     * @return 是否成功选择指令
+     */
+    bool selectIntToFloat(MIR::MachineInstruction* inst, std::vector<ARMInstruction*>& armInsts);
+
+    /**
+     * @brief 选择浮点转整数指令
+     * 
+     * @param inst MIR浮点转整数指令
+     * @param armInsts 输出参数，用于存储生成的ARM指令序列
+     * @return 是否成功选择指令
+     */
+    bool selectFloatToInt(MIR::MachineInstruction* inst, std::vector<ARMInstruction*>& armInsts);
+
+    /**
      * @brief 替换MIR指令为ARM指令
      * 
      * @param block 基本块
