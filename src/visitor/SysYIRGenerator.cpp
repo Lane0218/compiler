@@ -30,22 +30,6 @@ std::any SysYIRGenerator::visitModule(SysYParser::ModuleContext *ctx)
  * @return nullptr
  * @author zly
  */
-/*
-std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
-{
-  // 需要增加符号表
-  SymbolTable::GlobalScope scope(mTables);
-  // 递归访问全局变量和函数
-  for(auto decl : ctx->decl()){
-    visit(decl);
-  }
-  for(auto funcDef : ctx->funcDef()){
-    visit(funcDef);
-  }
-  return nullptr;
-}
-
-*/
 std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
 {
     std::cerr << "===== ENTER visitCompUnit =====\n";
@@ -119,101 +103,6 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
  * 5. 访问函数体block节点
  * @author zly
  */
-/*
-std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx)
-{
-    assert(module && "Error: module is not initialized.");
-    const auto funcName = ctx->IDENT()->getText();
-    Function *func = module->getFunction(funcName);
-    std::vector<Type *> paramTypes;
-
-    if (!func)
-    {
-        if (ctx->funcFParams())
-            paramTypes = std::any_cast<std::vector<Type *>>(visitFuncFParams(ctx->funcFParams()));
-        const auto retType = std::any_cast<Type *>(visitFuncType(ctx->funcType()));
-        const auto functionType = Type::getFunctionType(retType, paramTypes);
-        func = module->createFunction(funcName, functionType);
-    }
-
-    if (!ctx->block())
-        return func;
-
-    SymbolTable::LocalScope scope(mTables);
-    auto entryBlock = func->getEntryBlock();
-    builder.setPosition(entryBlock, entryBlock->begin());
-
-    // 创建nextBlock，用于所有跳转
-    auto nextBlock = func->addBasicBlock("next");
-    builder.pushTF(nextBlock, nextBlock);
-
-    if (ctx->funcFParams())
-    {
-        auto params = ctx->funcFParams()->funcFParam();
-        assert(params.size() == paramTypes.size());
-
-        for (size_t i = 0; i < paramTypes.size(); ++i)
-        {
-            auto paramType = paramTypes[i];  // 这是 LLVM IR 中的类型
-            auto paramName = params[i]->IDENT()->getText();
-            auto paramValue = entryBlock->createArgument(paramType, paramName);
-
-            bool isArray = !params[i]->LBRACK().empty();
-            if (isArray)
-            {
-                // 数组参数：需要重建数组类型信息
-                auto baseType = std::any_cast<Type *>(visitBType(params[i]->bType()));
-                std::vector<size_t> dims;
-                dims.push_back(0); // 第一维省略
-                
-                // 获取其他维度
-                for (auto exp : params[i]->exp())
-                {
-                    Value *val = std::any_cast<Value *>(exp->accept(this));
-                    auto *constVal = dynamic_cast<ConstantValue *>(val);
-                    if (!constVal)
-                        throw SemanticError("Array parameter dimension must be a constant expression.");
-                    dims.push_back(constVal->getInt());
-                }
-                
-                // 创建数组类型并插入符号表
-                if (!dims.empty())
-                {
-                    ArrayType* arrayType = ArrayType::get(baseType, dims);
-                    mTables.insertArray(paramName, paramValue, arrayType);
-                }
-                else
-                {
-                    // 如果没有维度信息，至少标记为指针类型
-                    mTables.insert(paramName, paramValue, paramType);
-                }
-            }
-            else
-            {
-                // 普通参数：创建 alloca 并存储参数值
-                Type *pointerType = Type::getPointerType(paramType);
-                auto paramAlloca = builder.createAllocaInst(pointerType, {}, paramName + ".addr");
-                builder.createStoreInst(paramValue, paramAlloca);
-                
-                // 使用新的插入方法，指定原始类型
-                mTables.insert(paramName, paramAlloca, paramType);
-            }
-        }
-    }
-
-    // 在entry块末尾添加无条件跳转到nextBlock
-    builder.createUncondBrInst(nextBlock, {});
-
-    // 恢复builder位置到nextBlock
-    builder.setPosition(nextBlock, nextBlock->begin());
-    builder.popTF();
-
-    // 直接访问函数体，让visitBlock创建新的基本块
-    visitBlock(ctx->block());
-
-    return func;
-}
-*/
 std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx) {
     assert(module && "Error: module is not initialized.");
     const auto funcName = ctx->IDENT()->getText();
@@ -282,6 +171,21 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx) {
     builder.setPosition(entryBlock, entryBlock->end());
     visitBlock(ctx->block());
 
+    BasicBlock * lastBB=builder.getBasicBlock();
+    if (lastBB->getInstructions().empty() || 
+    !lastBB->getInstructions().back()->isTerminator()) {
+    
+    if (func->getReturnType()->isVoid()) {
+        // void 函数自动添加 ret void
+        builder.createReturnInst(nullptr);
+    } else {
+        // 非void函数缺少return语句，这是错误
+        throw SemanticError("Non-void function '" + func->getName() + 
+                            "' must end with a return statement");
+    }
+    
+    }
+    
     return func;
 }
 
@@ -339,48 +243,6 @@ std::any SysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
     assert(false && "invalid return type");
     return Type::getVoidType(); // 返回一个有效的类型而不是 nullptr
 }
-
-/**
- * @brief 访问函数形式参数列表节点，生成对应的 LLVM IR 类型
- * @param ctx 函数参数列表的语法树节点
- * @return 返回对应的 LLVM IR 类型:
- *         - 参数类型列表
- * @author zly
- */
-//funcFParam: bType IDENT ('[' ']' ('[' exp ']')*)?;
-std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
-{
-    std::vector<Type *> paramTypes;
-    auto params = ctx->funcFParam();
-
-    std::cerr << "FuncFParams size: " << params.size() << std::endl;
-
-    for (auto param : params)
-    {
-        std::cerr << "Processing param: " << param->IDENT()->getText() << std::endl;
-        bool isArray = !param->LBRACK().empty();
-        auto baseType = std::any_cast<Type *>(visitBType(param->bType()));
-        auto paramName = param->IDENT()->getText();
-
-        if (!baseType)
-            throw SemanticError("Base type is null for param " + paramName);
-
-        if (isArray)
-        {
-            // 对于数组参数，在函数签名中使用指针类型
-            Type* pointerType = Type::getPointerType(baseType);
-            paramTypes.push_back(pointerType);
-        }
-        else
-        {
-            paramTypes.push_back(baseType);
-        }
-    }
-
-    return std::any(paramTypes);
-}
-
-
 
 /**
  * @brief 访问基本类型节点，生成对应的 LLVM IR 类型
@@ -443,6 +305,77 @@ std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
 }
 
 /**
+ * @brief 访问函数形式参数列表节点，生成对应的 LLVM IR 类型
+ * @param ctx 函数参数列表的语法树节点
+ * @return 返回对应的 LLVM IR 类型:
+ *         - 参数类型列表
+ * @author zly
+ */
+//funcFParam: bType IDENT ('[' ']' ('[' exp ']')*)?;
+std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
+{
+    std::vector<Type *> paramTypes;
+
+    for (auto param : ctx->funcFParam())
+    {
+        bool isArray = !param->LBRACK().empty();
+        auto baseType = std::any_cast<Type *>(visitBType(param->bType()));
+        std::string paramName = param->IDENT()->getText();
+
+        if (!baseType)
+            throw SemanticError("Base type is null for param " + paramName);
+
+        Type* finalType = baseType;
+
+        if(isArray){
+            // 通过LBRACK的数量确定数组维数  
+            int numDimensions = param->LBRACK().size();
+            auto expList = param->exp();
+            
+            std::vector<size_t> dims;
+            dims.push_back(0);  
+            // 处理每个维度的大小表达式
+            for (int i = 0; i < numDimensions; i++) {
+                if (i < expList.size() && expList[i]) {
+                    // 有表达式，计算维度大小
+                    Value* index = std::any_cast<Value*>(expList[i]->accept(this));
+                    if (auto constVal = dynamic_cast<ConstantValue*>(index)) {
+                        dims.push_back(constVal->getInt());
+                    } else {
+                        throw SemanticError("Array dimension must be a constant expression");
+                    }
+                } 
+            }
+            
+            // 函数参数中的数组退化规则
+            if (numDimensions == 1) {
+                // 一维数组：int a[] 或 int a[10] -> int*
+                finalType = Type::getPointerType(baseType);
+            } else {
+                // 多维数组：int a[][5] 或 int a[10][5] -> int (*)[5]
+                // 验证除第一维外的其他维度都必须指定大小
+                for (int i = 1; i < numDimensions; i++) {
+                    if (dims[i] == 0) {
+                        throw SemanticError("Array parameter dimension " + std::to_string(i+1) + 
+                                          " must be specified for parameter " + paramName);
+                    }
+                }
+                
+                // 构造指向子数组的指针类型
+                // 去掉第一维，剩下的维度构成指针指向的数组类型
+                std::vector<size_t> remainingDims(dims.begin() + 1, dims.end());
+                Type* elementArrayType = Type::getArrayType(baseType, remainingDims);
+                finalType = Type::getPointerType(elementArrayType);
+            }
+        }
+
+        paramTypes.push_back(finalType);
+    }
+
+    return std::any(paramTypes);
+}
+
+/**
  * @brief 访问函数调用节点，生成相应的中间表示（IR）。
  *
  * 该函数用于处理SysY语言中的函数调用语句，通过调用visitChildren函数来访问函数调用节点中的所有子节点，
@@ -481,17 +414,18 @@ std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
         std::advance(it, i); // 将迭代器向前推进 i 位
         auto expectedType = *it; // 访问 i 位元素
         // 数组类型转换：返回指向数组首元素的指针
-        if (!expectedType->isPointer() && arg->getType()->isPointer()) {
+        auto actualType=arg->getType();
+        if (!expectedType->isPointer() && actualType ->isPointer()) {
             arg = builder.createLoadInst(arg);
         }
+        if (expectedType->isPointer() && actualType ->isPointer()){
 
-        auto castedArg = tryAutoCast(arg, expectedType);
-        if (!castedArg)
-        {
-            cerr << "Error: Cannot cast argument " << i << " to expected type in function call." << endl;
-            exit(EXIT_FAILURE);
         }
-        paramValues[i] = castedArg;
+        else{
+            arg = tryAutoCast(arg, expectedType);
+        }
+
+        paramValues[i] = arg;
     }
 
     CallInst *callInst = builder.createCallInst(func, paramValues);
