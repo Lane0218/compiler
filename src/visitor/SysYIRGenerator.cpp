@@ -627,4 +627,94 @@ std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx)
     return nullptr;
 }
 
+
+
+void SysYIRGenerator::printUseRelations(Value* value) {
+    if (!value) {
+        std::cout << "[ERROR] Null value pointer!" << std::endl;
+        return;
+    }
+
+    std::cout << "\n=== Use Relations for " << (value->hasName() ? value->getName() : "unnamed") << " ===" << std::endl;
+    
+    // 检查类型是否有效
+    auto kind = value->getKind();
+    
+    // 添加指令类型的可读性输出
+    std::string kindStr;
+    switch(kind) {
+        case Value::kAdd: kindStr = "Add"; break;
+        case Value::kSub: kindStr = "Sub"; break;
+        case Value::kMul: kindStr = "Mul"; break;
+        case Value::kDiv: kindStr = "Div"; break;
+        case Value::kRem: kindStr = "Rem"; break;
+        case Value::kAlloca: kindStr = "Alloca"; break;
+        case Value::kLoad: kindStr = "Load"; break;
+        case Value::kStore: kindStr = "Store"; break;
+        case Value::kConstant: kindStr = "Constant"; break;
+        case Value::kGlobal: kindStr = "Global"; break;
+        case Value::kGetElementPtr: kindStr = "GetElementPtr"; break;
+        case Value::kPhi: kindStr = "Phi"; break;
+        default: kindStr = "Unknown";
+    }
+    
+    std::cout << "Value type: " << kindStr << " (" << kind << ")" << std::endl;
+    
+    // 打印所有使用点
+    std::cout << "Uses:" << std::endl;
+    
+    // 获取 uses 列表的副本
+    const auto& uses = value->getUses();
+    if (uses.empty()) {
+        std::cout << "  No uses found" << std::endl;
+    } else {
+        for (const auto& use : uses) {
+            if (!use) {
+                std::cout << "  [WARNING] Null use found!" << std::endl;
+                continue;
+            }
+            
+            auto user = use->getUser();
+            if (!user) {
+                std::cout << "  [WARNING] Null user found!" << std::endl;
+                continue;
+            }
+            
+            // 同样为用户的类型添加可读性输出
+            auto userKind = user->getKind();
+            std::string userKindStr;
+            switch(userKind) {
+                case Value::kAdd: userKindStr = "Add"; break;
+                case Value::kSub: userKindStr = "Sub"; break;
+                case Value::kMul: userKindStr = "Mul"; break;
+                case Value::kDiv: userKindStr = "Div"; break;
+                case Value::kRem: userKindStr = "Rem"; break;
+                case Value::kAlloca: userKindStr = "Alloca"; break;
+                case Value::kLoad: userKindStr = "Load"; break;
+                case Value::kStore: userKindStr = "Store"; break;
+                case Value::kConstant: userKindStr = "Constant"; break;
+                case Value::kGlobal: userKindStr = "Global"; break;
+                case Value::kGetElementPtr: userKindStr = "GetElementPtr"; break;
+                case Value::kPhi: userKindStr = "Phi"; break;
+                default: userKindStr = "Unknown";
+            }
+            
+            std::cout << "  - User: " << (user->hasName() ? user->getName() : "unnamed") 
+                      << " (Type: " << userKindStr << ")" << std::endl;
+            std::cout << "    Index: " << use->getIndex() << std::endl;
+            
+            // 安全地打印指令信息
+            if (userKind >= Value::kFirstInst && userKind <= Value::kLastInst) {
+                if (auto inst = dynamic_cast<Instruction*>(user)) {
+                    std::cout << "    Instruction: ";
+                    inst->print(std::cout);
+                    std::cout << std::endl;
+                }
+            }
+        }
+    }
+    
+    std::cout << "=== End of Use Relations ===\n" << std::endl;
+}
+
 } // namespace sysy
