@@ -10,10 +10,10 @@ if [ ! -f "$HEADER_FILE" ]; then
 fi
 
 # 源文件根目录
-SOURCE_DIR="my_mid/my_ir"
+SOURCE_DIR="temp_file/my_mid/my_ir"
 
 # 输出根目录
-OUTPUT_DIR="my_mid/whole_ir"
+OUTPUT_DIR="temp_file/my_mid/whole_ir"
 
 # 需要处理的子目录
 SUBDIRS=("functional" "h_functional" "performance")

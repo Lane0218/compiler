@@ -1,6 +1,6 @@
 #!/bin/bash
-SOURCE_DIR="my_mid/my_exe"
-LOG_DIR="log/r_log"
+SOURCE_DIR="temp_file/my_mid/my_exe"
+LOG_DIR="temp_file/log/r_log"
 INPUT_DIR="testdata"
 SUBDIRS=("functional" "h_functional" "performance")
 
