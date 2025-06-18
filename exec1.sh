@@ -67,6 +67,7 @@ for subdir in "${SUBDIRS[@]}"; do
             ((failed_conversions++))
         fi
         ((total_files++))
+        echo $total_files
     done
 done
 

@@ -32,6 +32,7 @@ for i in f_list:
         final_list.append(i[:-3])
 
 timeout_files = []  # 记录超时的文件
+error_files=[]
 
 for file in final_list:
     # 构建命令
@@ -49,6 +50,8 @@ for file in final_list:
         ir_file = irD_name+file+".ir"
         if os.path.exists(ir_file):
             print(f"✓ {ir_file}")
+        else:
+            error_files.append(ir_file)
     
     except subprocess.TimeoutExpired:
         # 如果超时，终止进程组
@@ -70,3 +73,10 @@ with open(file_name, "w") as F:
 print(f"\n{dirname} 测试集处理完成！")
 if timeout_files:
     print(f"超时文件列表：{', '.join(f'{f}.sy' for f in timeout_files)}")
+if len(error_files):
+    count=1
+    print("警告！IR生成错误：")
+    for ef in error_files:
+        print("\t[ERR%d]:%s"%(count,ef))
+        count+=1
+print("\n")
