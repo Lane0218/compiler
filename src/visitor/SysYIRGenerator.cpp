@@ -405,9 +405,7 @@ std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
         cerr << "Error: Parameter number mismatch in function call." << endl;
         exit(EXIT_FAILURE);
     }
-    if(funcName=="model"){
-        cout<<1<<endl;
-    }
+    
     for (size_t i = 0; i < paramValues.size(); i++)
     {
         auto arg = paramValues[i];
@@ -454,7 +452,8 @@ Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
         // 只处理标准的数组退化：[n x T]* -> T*
         if (fromElemType->isArray()) {
             auto fromArrayType = static_cast<ArrayType*>(fromElemType);
-            if(auto toArrayType = static_cast<ArrayType*>(toElemType)){
+            if(toElemType->isArray()){
+                auto toArrayType = static_cast<ArrayType*>(toElemType);
                 std::cerr << "  fromArray dims: ";
                 for (auto d : fromArrayType->getdims()) {
                     std::cerr << d << " ";
