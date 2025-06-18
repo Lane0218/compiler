@@ -89,8 +89,6 @@ public: // Decl
     std::any processVarInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<Value *> &dims);
     std::any processArrayInit(SysYParser::InitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<size_t> &staticDims);
     std::any processConstArrayInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<size_t> &staticDims);
-    std::any processNestedInit(SysYParser::InitValContext *ctx, Type *elemType, const std::vector<size_t> &dims, size_t currentDim,
-        std::vector<size_t> &indices, std::vector<Value *> &initValues, SysYIRGenerator *generator);
     std::any processVarDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst, std::vector<size_t> dimensions);
     std::any processConstInit(SysYParser::ConstInitValContext *ctx, Type *type, SysYIRGenerator *generator, const std::vector<size_t> &dims);
     std::any processConstDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst, std::vector<size_t> dimensions);
@@ -120,6 +118,12 @@ public:
     std::any visitCond(SysYParser::CondContext *ctx) override;
     std::any visitLOrExp(SysYParser::LOrExpContext *ctx) override;
     std::any visitLVal(SysYParser::LValContext *ctx) override;
+    std::any handleArrayAccess(Value* var, Type* arrayType, 
+                                           const std::vector<Value*>& indices,
+                                           const std::string& varName, bool isLeftValue);
+    std::any handlePointerAccess(Value* var, Type* elementType,
+                                             const std::vector<Value*>& indices,
+                                             const std::string& varName, bool isLeftValue);
     std::any visitPrimaryExp(SysYParser::PrimaryExpContext *ctx) override;
     std::any visitNumber(SysYParser::NumberContext *ctx) override;
     std::any visitUnaryExp(SysYParser::UnaryExpContext *ctx) override;
