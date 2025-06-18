@@ -8,5 +8,5 @@ rm -rf build/
 cmake -S . -B build
 cmake --build build -j8
 
-find ./my_mid -type f -exec rm -f {} +
-find ./log -type f -exec rm -f {} +
+find ./temp_file/my_mid -type f -exec rm -f {} +
+find ./temp_file/log -type f -exec rm -f {} +

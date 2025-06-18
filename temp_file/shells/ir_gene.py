@@ -11,9 +11,9 @@ args=parser.parse_args()
 dirname=args.d
 
 D_name="./testdata/"+dirname+"/"
-irD_name="./my_mid/my_ir/"+dirname+"/"
-lgD_name="./log/cplog/"+dirname+"/"
-file_name="./my_mid/my_ir/sh/ir_"+dirname+".sh"
+irD_name="./temp_file/my_mid/my_ir/"+dirname+"/"
+lgD_name="./temp_file/log/cplog/"+dirname+"/"
+file_name="./temp_file/my_mid/my_ir/sh/ir_"+dirname+".sh"
 sysy_name="./build/bin/compiler"
 control="--emit-opt-ir -o" if args.emit_opt_ir else "--emit-ir -o"
 
