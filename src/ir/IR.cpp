@@ -423,6 +423,8 @@ void ReturnInst::print(std::ostream &os) const {
   if (auto value = getReturnValue()) {
     os << ' '<<*value->getType()<<' ';
     printOperand(os, value) ;
+  }else {
+    os << " void";
   }
 }
 

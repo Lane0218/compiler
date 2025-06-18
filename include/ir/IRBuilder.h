@@ -324,11 +324,6 @@ public:
     assert(ptrType && "GEP pointer operand must be pointer type");
     std::vector<Value*> fullIndices;
     Type* elementType = ptrType->getBaseType();
-    if (elementType->isArray()) {
-        // 指向数组，例如 i32[10]*
-        fullIndices.push_back(ConstantValue::get(0));  // 访问数组第一个元素
-    }
-    //fullIndices.push_back(ConstantValue::get(0)); // First index must be 0
     fullIndices.insert(fullIndices.end(), indices.begin(), indices.end());
     auto* inst = new GetElementPtrInst(resultType, pointer, fullIndices, {}, {}, block, name);
     

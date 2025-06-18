@@ -21,6 +21,7 @@
 ./build/bin/compiler ./testdata/h_functional/20_sort.sy --emit-ir -o ./my_mid/my_ir/h_functional/20_sort.ir -d -l ./log/cplog/h_functional/20_sort.log
 ./build/bin/compiler ./testdata/h_functional/21_union_find.sy --emit-ir -o ./my_mid/my_ir/h_functional/21_union_find.ir -d -l ./log/cplog/h_functional/21_union_find.log
 ./build/bin/compiler ./testdata/h_functional/22_matrix_multiply.sy --emit-ir -o ./my_mid/my_ir/h_functional/22_matrix_multiply.ir -d -l ./log/cplog/h_functional/22_matrix_multiply.log
+./build/bin/compiler ./testdata/h_functional/23_json.sy --emit-ir -o ./my_mid/my_ir/h_functional/23_json.ir -d -l ./log/cplog/h_functional/23_json.log
 ./build/bin/compiler ./testdata/h_functional/24_array_only.sy --emit-ir -o ./my_mid/my_ir/h_functional/24_array_only.ir -d -l ./log/cplog/h_functional/24_array_only.log
 ./build/bin/compiler ./testdata/h_functional/25_scope3.sy --emit-ir -o ./my_mid/my_ir/h_functional/25_scope3.ir -d -l ./log/cplog/h_functional/25_scope3.log
 ./build/bin/compiler ./testdata/h_functional/26_scope4.sy --emit-ir -o ./my_mid/my_ir/h_functional/26_scope4.ir -d -l ./log/cplog/h_functional/26_scope4.log

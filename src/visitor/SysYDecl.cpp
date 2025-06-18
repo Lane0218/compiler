@@ -310,7 +310,7 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                         // 生成多维索引
                         std::vector<Value*> indices;
                         size_t remaining = index;
-                        
+                        indices.push_back(ConstantValue::get(0));
                         for (size_t dimSize : strides) {
                             indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
                             remaining %= dimSize;
@@ -580,7 +580,7 @@ std::any SysYIRGenerator::processConstDef(
                         // 生成多维索引
                         std::vector<Value*> indices;
                         size_t remaining = index;
-                       
+                        indices.push_back(ConstantValue::get(0));
                         for (size_t dimSize : strides) {
                             indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
                             remaining %= dimSize;
