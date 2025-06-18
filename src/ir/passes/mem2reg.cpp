@@ -212,15 +212,14 @@ sysy::BasicBlock* DominatorTree::intersectDominators(sysy::BasicBlock* b1, sysy:
 
 void DominatorTree::computeDominanceFrontier() {
     dominanceFrontier.clear();
+    
     for (auto& block_ptr : function->getBasicBlocks()) {
         sysy::BasicBlock* block = block_ptr.get();
-        if (block->getPredecessors().size() < 2) continue;
         for (auto pred : block->getPredecessors()) {
             sysy::BasicBlock* runner = pred;
-            while (runner != idom[block]) {
+            while (runner && runner != idom[block]) {
                 dominanceFrontier[runner].insert(block);
                 runner = idom[runner];
-                if (!runner) break;
             }
         }
     }
@@ -576,63 +575,63 @@ void Mem2RegPass::collectCandidates(sysy::Function* func,
 }
 
 void Mem2RegPass::insertPhiNodes(sysy::AllocaInst* alloca,
-                                 sysy::Function* func,
-                                 DominatorTree& domTree) 
+                             sysy::Function* func,
+                             DominatorTree& domTree) 
 {
-    // 1. 收集所有定义点（store和load的块）
-    std::set<sysy::BasicBlock*> defBlocks;
-    for (auto& bb : func->getBasicBlocks()) {
-        for (auto& inst : bb->getInstructions()) {
+    // 1. 计算活跃块
+    set<sysy::BasicBlock*> liveInSet = computeLiveInBlocks(alloca);
+    vector<sysy::BasicBlock*> liveInBlocks(liveInSet.begin(), liveInSet.end());
+    
+    // 4. 找出包含store指令的块
+    set<sysy::BasicBlock*> blocksWithStores;
+    for (auto block : liveInBlocks) {
+        for (auto& inst : block->getInstructions()) {
             if (auto store = dynamic_cast<sysy::StoreInst*>(inst.get())) {
                 if (store->getPointer() == alloca) {
-                    defBlocks.insert(bb.get());
-                }
-            } else if (auto load = dynamic_cast<sysy::LoadInst*>(inst.get())) {
-                if (load->getPointer() == alloca) {
-                    defBlocks.insert(bb.get());
+                    blocksWithStores.insert(block);
+                    break;
                 }
             }
         }
     }
-
-    // 2. 工作集算法迭代插入Phi节点
-    std::set<sysy::BasicBlock*> worklist = defBlocks;
-    std::set<sysy::BasicBlock*> everAdded = defBlocks;
-
-    while (!worklist.empty()) {
-        auto block = *worklist.begin();
-        worklist.erase(worklist.begin());
-
-        // 获取block的支配边界
+    
+    // 5. 计算支配边界
+    set<sysy::BasicBlock*> dfBlocks;
+    for (auto block : blocksWithStores) {
         auto it = domTree.getDominanceFrontier().find(block);
-        if (it == domTree.getDominanceFrontier().end()) continue;
-        for (auto frontierBlock : it->second) {
-            if (everAdded.insert(frontierBlock).second) {
-                worklist.insert(frontierBlock);
-
-                // 检查是否已存在该alloca的phi节点
-                bool phiExists = false;
-                for (auto& inst : frontierBlock->getInstructions()) {
-                    if (auto phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
-                        if (phi->getAlloca() == alloca) {
-                            phiExists = true;
-                            break;
-                        }
-                    } else {
-                        break; // phi节点应在块开头
-                    }
+        if (it != domTree.getDominanceFrontier().end()) {
+            dfBlocks.insert(it->second.begin(), it->second.end());
+        }
+    }
+    
+    // 6. 修复：在支配边界块中插入Phi节点，特别处理循环头
+    for (auto block : dfBlocks) {
+        // 检查是否已经存在该alloca的phi节点
+        bool phiExists = false;
+        for (auto& inst : block->getInstructions()) {
+            if (auto phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
+                if (phi->getAlloca() == alloca) {
+                    phiExists = true;
+                    break;
                 }
-                if (!phiExists) {
-                    auto phi = new sysy::PhiInst(
-                        alloca->getType()->as<sysy::PointerType>()->getBaseType(),
-                        frontierBlock
-                    );
-                    phi->setAlloca(alloca);
-                    frontierBlock->getInstructions().push_front(
-                        std::unique_ptr<sysy::Instruction>(phi)
-                    );
-                }
+            } else {
+                break; // phi节点应该在块的开头
             }
+        }
+        
+        if (!phiExists) {
+            // 创建Phi节点
+            auto phi = new sysy::PhiInst(alloca->getType()->as<sysy::PointerType>()->getBaseType(), block);
+            phi->setAlloca(alloca);
+            
+            // 标记循环相关的phi节点
+            if (isLoopHeader(block)) {
+                // 这里可以添加循环相关的标记
+                // phi->setLoopHeader(true);
+            }
+            
+            // 将Phi节点插入到基本块的开头
+            block->getInstructions().push_front(std::unique_ptr<sysy::Instruction>(phi));
         }
     }
 }
@@ -716,48 +715,54 @@ void Mem2RegPass::removeDeadInstructions(sysy::Function* func,
 
 bool Mem2RegPass::runOnFunction(sysy::Function *function) {
     bool changed = false;
-
+    
     // 1. 构建支配树
     DominatorTree domTree(function);
     domTree.build();
-
+    
     // 2. 收集可提升的alloca指令
     std::vector<sysy::AllocaInst*> candidates;
     collectCandidates(function, candidates);
 
-    // 3. 为每个alloca插入Phi节点
-    for (auto alloca : candidates) {
-        insertPhiNodes(alloca, function, domTree);
-    }
-
-    // 4. 重命名
+    // 3. 处理每个候选alloca
     std::map<sysy::AllocaInst*, VariableState> states;
-    std::map<sysy::BasicBlock*, std::map<sysy::AllocaInst*, size_t>> stackDepths;
-    std::map<sysy::AllocaInst*, std::stack<sysy::Value*>> currentValues;
+    std::vector<sysy::AllocaInst*> multiStoreAllocas; // 存储需要完整mem2reg的alloca
+    
     for (auto alloca : candidates) {
-        currentValues[alloca].push(getUndefValue(alloca->getType()));
+        bool isSingleStore = hasSingleStore(alloca);
+        
+        if (isSingleStore) {
+            if (optimizeSingleStoreAlloca(alloca, domTree)) {
+                changed = true;
+            } else {
+                multiStoreAllocas.push_back(alloca); // 单一store优化失败时，也要添加到多store处理列表
+                insertPhiNodes(alloca, function, domTree); // 插入Phi节点
+            }
+        } else {
+            multiStoreAllocas.push_back(alloca); // 记录需要完整处理的alloca
+            insertPhiNodes(alloca, function, domTree); // 插入Phi节点
+        }
     }
-    renameVariablesInBlock(
-        function->getEntryBlock(),
-        currentValues,
-        states,
-        domTree,
-        stackDepths
-    );
 
-    // 5. 删除无用指令
+    // 4. 修复：先完成重命名，再删除指令
+    if (!multiStoreAllocas.empty()) {
+        renameVariables(function, multiStoreAllocas, states, domTree);
+        changed = true;
+    }
+
+    // 5. 修复：在重命名完成后收集并删除死亡指令
     std::vector<sysy::Instruction*> toRemove;
     for (auto& [alloca, state] : states) {
-        toRemove.insert(toRemove.end(),
-                        state.deadInstructions.begin(),
-                        state.deadInstructions.end());
+        toRemove.insert(toRemove.end(), 
+                       state.deadInstructions.begin(),
+                       state.deadInstructions.end());
     }
     removeDeadInstructions(function, toRemove);
-
+    
     // 6. 删除未使用的alloca
     removeUnusedAlloca(function);
-
-    return !candidates.empty();
+    
+    return changed;
 }
 
 // 新增：循环检测相关方法实现
@@ -859,81 +864,4 @@ std::set<sysy::BasicBlock*> Mem2RegPass::getLoopBlocks(sysy::BasicBlock* header)
     return loopBlocks;
 }
 
-void Mem2RegPass::renameVariablesInBlock(
-    sysy::BasicBlock* block,
-    std::map<sysy::AllocaInst*, std::stack<sysy::Value*>>& currentValues,
-    std::map<sysy::AllocaInst*, VariableState>& states,
-    DominatorTree& domTree,
-    std::map<sysy::BasicBlock*, std::map<sysy::AllocaInst*, size_t>>& stackDepths)
-{
-    // 记录进入时的栈深度
-    for (auto& [alloca, stack] : currentValues) {
-        stackDepths[block][alloca] = stack.size();
-    }
-
-    // 处理PHI节点
-    for (auto& inst : block->getInstructions()) {
-        if (auto phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
-            auto alloca = phi->getAlloca();
-            if (alloca && currentValues.count(alloca)) {
-                currentValues[alloca].push(phi);
-            }
-        } else {
-            break;
-        }
-    }
-
-    // 处理普通指令
-    for (auto& inst : block->getInstructions()) {
-        if (auto load = dynamic_cast<sysy::LoadInst*>(inst.get())) {
-            auto alloca = dynamic_cast<sysy::AllocaInst*>(load->getPointer());
-            if (!alloca || !currentValues.count(alloca) || currentValues[alloca].empty()) continue;
-            sysy::Value* newValue = currentValues[alloca].top();
-            std::vector<Use*> usesToReplace;
-            for (auto use : load->getUses()) {
-                if (use && use->getUser()) usesToReplace.push_back(use);
-            }
-            for (auto use : usesToReplace) {
-                if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
-                    userInst->replaceOperand(use->getIndex(), newValue);
-                }
-            }
-            states[alloca].deadInstructions.insert(load);
-        } else if (auto store = dynamic_cast<sysy::StoreInst*>(inst.get())) {
-            auto alloca = dynamic_cast<sysy::AllocaInst*>(store->getPointer());
-            if (!alloca || !currentValues.count(alloca)) continue;
-            sysy::Value* storeValue = store->getValue();
-            currentValues[alloca].push(storeValue);
-            states[alloca].deadInstructions.insert(store);
-        }
-    }
-
-    // 设置后继块Phi输入
-    for (auto succ : block->getSuccessors()) {
-        for (auto& inst : succ->getInstructions()) {
-            if (auto phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
-                auto alloca = phi->getAlloca();
-                if (alloca && currentValues.count(alloca) && !currentValues[alloca].empty()) {
-                    phi->addIncoming(currentValues[alloca].top(), block);
-                }
-            } else {
-                break;
-            }
-        }
-    }
-
-    // 递归处理支配树子节点
-    for (auto child : domTree.getChildren(block)) {
-        renameVariablesInBlock(child, currentValues, states, domTree, stackDepths);
-    }
-
-    // 恢复栈状态
-    for (auto& [alloca, stack] : currentValues) {
-        size_t targetDepth = stackDepths[block][alloca];
-        while (stack.size() > targetDepth) {
-            stack.pop();
-        }
-    }
-}
-
-}  // namespace pass
+}  

@@ -681,7 +681,7 @@ void Function::print(std::ostream &os) const {
     for (auto &bb : getBasicBlocks()) {
         for (auto &inst : bb->getInstructions()) {
             if (!inst->getType()->isVoid()) {
-                inst->setName(std::to_string(++valueNumber));
+                inst->setName(std::to_string(valueNumber++));
             }
         }
     }
