@@ -1,5 +1,5 @@
 #!/bin/bash
-SOURCE_DIR="log/r_log"
+SOURCE_DIR="temp_file/log/r_log"
 OUTPUT_DIR="testdata"
 SUBDIRS=("functional" "h_functional" "performance")
 
@@ -9,7 +9,7 @@ log_filename="data_${timestamp}.log"
 # 确保所有必要的目录存在
 mkdir -p "$OUTPUT_DIR"
 mkdir -p "$SOURCE_DIR"
-mkdir -p "./testLOG"
+mkdir -p "./temp_file/testLOG"
 
 # 为每个子目录创建目录
 for subdir in "${SUBDIRS[@]}"; do

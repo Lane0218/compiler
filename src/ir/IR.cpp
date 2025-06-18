@@ -293,11 +293,9 @@ void BasicBlock::print(std::ostream &os) const {
   }
 }
 
-Instruction::Instruction(Kind kind, Type *type, BasicBlock *parent,
-                         const std::string &name)
+Instruction::Instruction(Kind kind, Type *type, BasicBlock *parent, const std::string &name)
     : User(kind, type, name), kind(kind), parent(parent) {
-  if (not type->isVoid() and not hasName())
-    setName(to_string(getFunction()->allocateVariableID()));
+  // 不在这里分配编号
 }
 
 void CallInst::print(std::ostream &os) const {
@@ -610,7 +608,6 @@ void GetElementPtrInst::print(std::ostream& os) const {
   }
 }
 void PhiInst::print(std::ostream &os) const {
-    // 如果有名称则打印名称
     if (hasName()) {
         os << '%' << getName() << " = ";
     }
@@ -625,7 +622,7 @@ void PhiInst::print(std::ostream &os) const {
         }
         os << "[ ";
         printOperand(os, getIncomingValue(i));  // 打印值
-        os << ", ";
+        os << ", %";  // 添加%前缀
         os << getIncomingBlock(i)->getName();  // 打印基本块名称
         os << " ]";
     }
@@ -689,6 +686,16 @@ void Function::print(std::ostream &os) const {
     }
     os << ") {\n";
 
+    // 1. 统一编号
+    int valueNumber = 0;
+    for (auto &bb : getBasicBlocks()) {
+        for (auto &inst : bb->getInstructions()) {
+            if (!inst->getType()->isVoid()) {
+                inst->setName(std::to_string(valueNumber++));
+            }
+        }
+    }
+    // 2. 正常输出
     for (auto &bb : getBasicBlocks()) {
         os << *bb << '\n';
     }
@@ -746,22 +753,26 @@ void GlobalValue::print(std::ostream &os) const {
 }
 */
 void GlobalValue::print(std::ostream& os) const {
-  os << "@" << getName() << " = ";
-  os << (isConstant() ? "constant " : "global ");
+    os << "@" << getName() << " = ";
+    os << (isConstant() ? "constant " : "global ");
 
-  // 直接打印基类型，无需处理维度循环
-  auto* ptrType = static_cast<PointerType*>(getType());
-  Type* baseType = ptrType->getBaseType();
-  os << *baseType;  // 例如 [4 x [2 x i32]]
+    // 类型部分
+    auto* ptrType = static_cast<PointerType*>(getType());
+    Type* baseType = ptrType->getBaseType();
+    os << *baseType;
 
-  // 4. 初始化值
-  if (hasInit) {
-    os << " ";
-    printOperand(os, init());  // 输出具体值，如 0、10 等
-  } else {
-    os << " zeroinitializer";  // 默认无显式初始化时填充 zeroinitializer
-  }
-  os << "\n";
+    // 初值部分
+    if (hasInit) {
+        os << " ";
+        if (auto arr = dynamic_cast<const ConstantArrayValue*>(init())) {
+            arr->print(os);
+        } else {
+            printOperand(os, init());
+        }
+    } else {
+        os << " zeroinitializer";
+    }
+    os << "\n";
 }
 
 void Module::print(std::ostream &os) const {
@@ -843,6 +854,38 @@ CallInst::CallInst(Function *callee, const std::vector<Value *> &args,
 
 Function *CallInst::getCallee() const {
   return dyncast<Function>(getOperand(0));
+}
+
+void ConstantArrayValue::printArray(std::ostream &os, size_t pos, size_t depth) const {
+    if (depth + 1 == dims.size()) {
+        // 最后一层，只输出 [i32 1, i32 2, ...]
+        os << "[";
+        for (size_t i = 0; i < dims[depth]; ++i) {
+            if (i != 0) os << ", ";
+            elements[pos + i]->getType()->print(os);
+            os << " ";
+            elements[pos + i]->print(os);
+        }
+        os << "]";
+    } else {
+        // 多维数组，子数组前加 [N x type]
+        os << "[";
+        size_t offset = 1;
+        for (size_t j = depth + 1; j < dims.size(); ++j) offset *= dims[j];
+        for (size_t i = 0; i < dims[depth]; ++i) {
+            if (i != 0) os << ", ";
+            // 输出子数组类型
+            os << "[" << dims[depth + 1] << " x ";
+            if (!elements.empty() && elements[pos + i * offset]) {
+                elements[pos + i * offset]->getType()->print(os);
+            } else {
+                os << "i32";
+            }
+            os << "] ";
+            printArray(os, pos + i * offset, depth + 1);
+        }
+        os << "]";
+    }
 }
 
 } // namespace sysy

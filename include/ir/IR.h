@@ -594,45 +594,11 @@ public:
     }
 
 public:
-    void print(std::ostream &os) const override
-    {
+    void print(std::ostream &os) const override {
         printArray(os, 0, 0);
     }
 
-private:
-    void printArray(std::ostream &os, size_t pos, size_t depth) const
-    {
-        if (depth == dims.size())
-        {
-            // Base case: print the actual element
-            if (elements[pos])
-            {
-                elements[pos]->getType()->print(os);
-                os<<' ';
-                elements[pos]->print(os);
-            }
-            else
-            {
-                os << "null";
-            }
-        }
-        else
-        {
-            // Print a new level of the array
-            os << "[";
-            size_t numElementsInDimension = dims[depth];
-            for (size_t i = 0; i < numElementsInDimension; ++i)
-            {
-                printArray(os, pos, depth + 1);
-                pos += getOffsetForDimension(depth); // Move to the next element for the current dimension
-                if (i + 1 != numElementsInDimension)
-                {
-                    os << ", ";
-                }
-            }
-            os << "]";
-        }
-    }
+    void printArray(std::ostream &os, size_t pos, size_t depth) const;
 
     // 计算当前维度的偏移量
     size_t getOffsetForDimension(size_t depth) const
