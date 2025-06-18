@@ -13,6 +13,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <iomanip>
 using namespace std;
 
 int tmp_num=0;
@@ -236,11 +237,19 @@ ConstantValue *ConstantValue::get(bool value) {
 
 void ConstantValue::print(ostream &os) const {
   if (isI32())
-    os << getInt();
+  //在 C++ 中，当输出一个整数时，如果这个整数在 ASCII 范围内（0-127），它会被解释为对应的 ASCII 字符。
+    os << std::dec << getInt();
   else if(isI1())
     os << getBool();
-  else
-    os << getFloat();
+  else if(isFloat()) {
+    // 将 float 转为 IEEE 754 的 uint32_t 表示
+    union {
+      float f;
+      uint32_t u;
+    } conv;
+    conv.f = getFloat();
+    os << "0x" << std::hex << std::setw(8) << std::setfill('0') << conv.u;
+  }
 }
 
 Argument::Argument(Type *type, BasicBlock *block, int index,
@@ -343,6 +352,7 @@ void UnaryInst::print(std::ostream &os) const {
     return;
   }
 }
+
 void BinaryInst::print(std::ostream &os) const {
   printVarName(os, this) << " = ";
   switch (getKind()) {

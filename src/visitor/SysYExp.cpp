@@ -1,4 +1,7 @@
 #include "visitor/SysYIRGenerator.h"
+#include <charconv>
+#include <iomanip>
+#include <cmath>
 using namespace std;
 
 namespace sysy
@@ -450,28 +453,85 @@ std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)
     {
         const auto text = ctx->ILITERAL()->getText();
         int        base = 10;
+        std::string valText = text;
         if (text.find("0x") == 0 || text.find("0X") == 0)
         {
             base = 16;
+            valText = text.substr(2);
         }
         else if (text.find("0b") == 0 || text.find("0B") == 0)
         {
             base = 2;
+            valText = text.substr(2);
         }
-        else if (text.find("0") == 0)
+        else if (text.find("0") == 0&&text.size()>1)
         {
             base = 8;
+            valText = text.substr(1);
         }
-        int val = std::stol(text, 0, base);
+        
+
+        int val = std::stol(valText, 0, base);
+        std::cerr << "ILITERAL: " << text << ", base: " << std::dec << base << ", val: " << val << "\n";
         res = ConstantValue::get(val);
         res->setName("const_" + std::to_string(val));
     }
     else if (ctx->FLITERAL())
     {
         const auto text = ctx->FLITERAL()->getText();
-        float      val = std::stof(text);
+        float val;
+
+        if (text.find("0x") == 0 || text.find("0X") == 0) {
+            // 处理十六进制浮点数，如 0x1.921fb6p+1
+            std::string hex_part = text.substr(2); // 去掉 0x 前缀
+            size_t p_pos = hex_part.find('p');
+            if (p_pos == std::string::npos) {
+                p_pos = hex_part.find('P');
+            }
+            
+            if (p_pos != std::string::npos) {
+                // 分离尾数和指数
+                std::string mantissa = hex_part.substr(0, p_pos);
+                std::string exponent = hex_part.substr(p_pos + 1);
+                
+                // 计算尾数
+                float m = 0.0f;
+                size_t dot_pos = mantissa.find('.');
+                if (dot_pos != std::string::npos) {
+                    // 整数部分
+                    std::string int_part = mantissa.substr(0, dot_pos);
+                    m = std::stof("0x" + int_part, nullptr);
+                    
+                    // 小数部分
+                    std::string frac_part = mantissa.substr(dot_pos + 1);
+                    float frac = 0.0f;
+                    for (size_t i = 0; i < frac_part.length(); ++i) {
+                        int digit = (frac_part[i] >= 'a') ? (frac_part[i] - 'a' + 10) :
+                                  (frac_part[i] >= 'A') ? (frac_part[i] - 'A' + 10) :
+                                  (frac_part[i] - '0');
+                        frac = frac * 16.0f + digit;
+                    }
+                    frac /= std::pow(16.0f, frac_part.length());
+                    m += frac;
+                } else {
+                    m = std::stof("0x" + mantissa, nullptr);
+                }
+                
+                // 计算指数
+                int exp = std::stoi(exponent);
+                val = m * std::pow(2.0f, exp);
+            } else {
+                // 没有指数部分，直接转换
+                val = std::stof(text, nullptr);
+            }
+        } else {
+            // 普通十进制浮点数
+            val = std::stof(text);
+        }
+
         res = ConstantValue::get(val);
-        res->setName("const_" + std::to_string(val));
+        // 使用原始文本作为名称，保持精度信息
+        res->setName("const_float_" + text);
     }
     return static_cast<Value *>(res);
 }
