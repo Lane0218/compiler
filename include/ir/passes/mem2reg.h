@@ -9,6 +9,7 @@
 #include <set>
 #include <stack>
 #include <queue>
+#include <unordered_map>
 
 #include "ir/IRPass.h"
 #include "ir/IRPassManager.h"
@@ -24,24 +25,38 @@ private:
     sysy::Function* function;
     std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>> doms;
     std::map<sysy::BasicBlock*, sysy::BasicBlock*> idom;
+    std::map<sysy::BasicBlock*, std::vector<sysy::BasicBlock*>> children;
     std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>> dominanceFrontier;
-    std::map<sysy::BasicBlock*, std::vector<sysy::BasicBlock*>> children; // 添加
-public:
-    const std::vector<sysy::BasicBlock*>& getChildren(sysy::BasicBlock* block) const;
-    const std::set<sysy::BasicBlock*>& getDominators(sysy::BasicBlock* block) const;
-    //const std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>>& getDominanceFrontier() const;
+    
+    // 位向量支持
+    std::vector<bool> dominanceBitVector;
+    std::unordered_map<sysy::BasicBlock*, size_t> blockIndexMap;
+    size_t numBlocks;
 
+    // 私有方法
     void computeDominance();
     void computeDominanceFrontier();
-    void getDominanceOrder(std::vector<sysy::BasicBlock*>& order);
+    void computeReversePostOrder(sysy::BasicBlock* entry, std::vector<sysy::BasicBlock*>& order);
+    sysy::BasicBlock* intersectDominators(sysy::BasicBlock* b1, sysy::BasicBlock* b2);
     
+    // 位向量操作方法
+    void initializeBitVectors();
+    void convertSetToBitVector(const std::set<sysy::BasicBlock*>& domSet, std::vector<bool>& bitVector);
+    void convertBitVectorToSet(const std::vector<bool>& bitVector, std::set<sysy::BasicBlock*>& domSet);
+    void intersectBitVectors(std::vector<bool>& result, const std::vector<bool>& v1, const std::vector<bool>& v2);
+
 public:
-    void setFunction(sysy::Function* func);  // 添加声明
-    DominatorTree(sysy::Function* func) : function(func) {}
+    explicit DominatorTree(sysy::Function* f) : function(f) {}
+    
+    // 获取当前分析的函数
+    sysy::Function* getFunction() const { return function; }
     
     void build();
     bool dominates(sysy::BasicBlock* a, sysy::BasicBlock* b);
-    const std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>>& getDominanceFrontier() const ;
+    void getDominanceOrder(std::vector<sysy::BasicBlock*>& order);
+    const std::vector<sysy::BasicBlock*>& getChildren(sysy::BasicBlock* block) const;
+    const std::set<sysy::BasicBlock*>& getDominators(sysy::BasicBlock* block) const;
+    const std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>>& getDominanceFrontier() const;
 };
 
 
@@ -52,6 +67,15 @@ private:
         std::stack<sysy::Value*> stack;
         std::set<sysy::Instruction*> deadInstructions;
     };
+    
+    // 新增：安全的指令删除方法
+    void removeInstruction(sysy::Instruction* inst);
+    
+    // 新增循环检测相关方法
+    bool isLoopHeader(sysy::BasicBlock* block);
+    bool isLoopLatch(sysy::BasicBlock* block);
+    bool isInLoop(sysy::BasicBlock* block, sysy::BasicBlock* header);
+    std::set<sysy::BasicBlock*> getLoopBlocks(sysy::BasicBlock* header);
     
     // 新增变量值追踪相关方法
     void trackVariableValues(sysy::Function* func,
@@ -77,7 +101,39 @@ private:
     bool optimizeSingleStoreAlloca(sysy::AllocaInst* alloca, DominatorTree& domTree);
     sysy::Value* getUndefValue(sysy::Type* type);
 
+    // 缓存支配树实例
+    std::unique_ptr<DominatorTree> domTree;
     
+    // 循环信息缓存
+    std::set<sysy::BasicBlock*> loopInfoCache;
+    
+    // 支配边界缓存
+    std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>> cachedDF;
+    
+    // 变量状态管理
+    std::map<sysy::AllocaInst*, VariableState> states;
+    
+    // 预计算的store指令映射
+    std::map<sysy::AllocaInst*, std::vector<sysy::StoreInst*>> stores;
+    
+    // 辅助函数声明
+    void computeLoopInfo(sysy::Function* func);
+    void removeDeadInstructions();
+    
+    // 新增：用于批量处理Phi节点的数据结构
+    std::map<sysy::BasicBlock*, std::vector<sysy::AllocaInst*>> phiInsertionMap;
+
+    // 辅助方法
+    void processPendingPhiNodes();
+
+    void renameVariablesInBlock(
+        sysy::BasicBlock* block,
+        std::map<sysy::AllocaInst*, std::stack<sysy::Value*>>& currentValues,
+        std::map<sysy::AllocaInst*, VariableState>& states,
+        DominatorTree& domTree,
+        std::map<sysy::BasicBlock*, std::map<sysy::AllocaInst*, size_t>>& stackDepths
+    );
+
 public:
     Mem2RegPass() : pass::FunctionPass("Mem2Reg") {}
     bool runOnFunction(sysy::Function *function) override;
