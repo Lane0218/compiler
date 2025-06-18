@@ -472,7 +472,6 @@ std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)
         
 
         int val = std::stol(valText, 0, base);
-        std::cerr << "ILITERAL: " << text << ", base: " << std::dec << base << ", val: " << val << "\n";
         res = ConstantValue::get(val);
         res->setName("const_" + std::to_string(val));
     }
@@ -525,7 +524,6 @@ std::any SysYIRGenerator::visitNumber(SysYParser::NumberContext *ctx)
                 val = std::stof(text, nullptr);
             }
         } else {
-            // 普通十进制浮点数
             val = std::stof(text);
         }
 

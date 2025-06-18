@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 #include <iomanip>
+#include <cstring>
 using namespace std;
 
 int tmp_num=0;
@@ -237,18 +238,21 @@ ConstantValue *ConstantValue::get(bool value) {
 
 void ConstantValue::print(ostream &os) const {
   if (isI32())
-  //在 C++ 中，当输出一个整数时，如果这个整数在 ASCII 范围内（0-127），它会被解释为对应的 ASCII 字符。
     os << std::dec << getInt();
   else if(isI1())
     os << getBool();
   else if(isFloat()) {
-    // 将 float 转为 IEEE 754 的 uint32_t 表示
-    union {
-      float f;
-      uint32_t u;
-    } conv;
-    conv.f = getFloat();
-    os << "0x" << std::hex << std::setw(8) << std::setfill('0') << conv.u;
+    float f = getFloat();
+    
+    // 使用%g格式，让编译器选择最合适的表示方法
+    char buffer[64];
+    //snprintf(buffer, sizeof(buffer), "%.6e", f);  // 强制科学计数法
+    snprintf(buffer, sizeof(buffer), "%.17g", f);
+    std::string str(buffer);
+    if (str.find('.') == std::string::npos && str.find('e') == std::string::npos) {
+         str += ".0";  // 如果没有小数点也没有科学计数法，添加.0
+    }
+    os << str;
   }
 }
 
@@ -403,22 +407,22 @@ void BinaryInst::print(std::ostream &os) const {
     os << "frem";
     break;
   case kFCmpEQ:
-    os << "fcmp eq";
+    os << "fcmp oeq";
     break;
   case kFCmpNE:
-    os << "fcmp ne";
+    os << "fcmp one";
     break;
   case kFCmpLT:
-    os << "fcmp slt";
+    os << "fcmp olt";
     break;
   case kFCmpGT:
-    os << "fcmp sgt";
+    os << "fcmp ogt";
     break;
   case kFCmpLE:
-    os << "fcmp sle";
+    os << "fcmp ole";
     break;
   case kFCmpGE:
-    os << "fcmp sge";
+    os << "fcmp oge";
     break;
   default:
     assert(false);
