@@ -1,7 +1,7 @@
 #!/bin/bash
-SOURCE_DIR="my_mid/whole_ir"
-OUTPUT_DIR="my_mid/my_s"
-LOG_DIR="log/s_log"
+SOURCE_DIR="temp_file/my_mid/whole_ir"
+OUTPUT_DIR="temp_file/my_mid/my_s"
+LOG_DIR="temp_file/log/s_log"
 SUBDIRS=("functional" "h_functional" "performance")
 
 # 设置颜色
