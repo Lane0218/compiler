@@ -266,8 +266,7 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
 
     // 处理数组访问:TODO
     if (mTables.isArray(varName)) {
-        //是数组类型
-        //如果是左值，给地址；如果是右值，load值出来
+
         ArrayType* arrType =mTables.getArrayType(varName) ;
         if (!arrType) {
             throw SemanticError("Expected array type");
@@ -286,7 +285,7 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
             if (dimIdx > dims.size()) {
                 throw SemanticError("Too many indices for array " + varName);
             }
-            
+
             int currentDimSize = dims[dimIdx];
             // 如果是常量，直接进行编译时边界检查
             if (auto constIndex = dynamic_cast<ConstantValue*>(index)) {
@@ -314,15 +313,13 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
                 // 非常量索引，只能在运行时检查
                 std::cerr << "Runtime index for " << varName << "[" << dimIdx << "], skipping compile-time check" << std::endl;
             }
+
             indices.push_back(index);
             dimIdx++;
         }
         std::cerr << "Base element type: " << arrType->getBaseElementType() << std::endl;
-        //auto ptrType =Type::getPointerType(arrType->getBaseElementType());
-        //var = builder.createGetElementPtrInst(ptrType, var, indices);
-        //auto arrPtrType = Type::getPointerType(arrType);
-        //var = builder.createGetElementPtrInst(arrPtrType, var, indices);
-         // 计算结果类型
+        
+        // 计算结果类型
         Type* resultType;
         int numIndicesUsed = indices.size();
         
@@ -331,11 +328,9 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
             // 返回指向首元素的指针：[n x T]* -> T* (一维) 或 [m x [n x T]]* -> [n x T]* (多维)
             if (dims.size() == 1) {
                 // 一维数组退化为元素指针
-                 indices.push_back(ConstantValue::get(0)); // 添加第二个 0
                 resultType = Type::getPointerType(arrType->getBaseElementType());
             } else {
                 // 多维数组退化为指向子数组的指针
-                indices.push_back(ConstantValue::get(0)); // 添加第二个 0
                 std::vector<size_t> subDims(dims.begin() + 1, dims.end());
                 Type* subArrayType = Type::getArrayType(arrType->getBaseElementType(), subDims);
                 resultType = Type::getPointerType(subArrayType);
@@ -351,7 +346,17 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
         } else {
             throw SemanticError("Too many indices for array " + varName);
         }
-        
+
+        if(!mTables.isFunctionParam(varName)){
+            if (indices.empty()) {
+                // 没有任何索引时，说明自动退化了，要插入两个 0
+                indices.push_back(ConstantValue::get(0));
+                indices.push_back(ConstantValue::get(0));
+            } else {
+                // 至少用了一个索引，只插入一个前导 0
+                indices.insert(indices.begin(), ConstantValue::get(0));
+            }
+        }
         var = builder.createGetElementPtrInst(resultType, var, indices);
         return static_cast<Value*>(var);
      
@@ -396,6 +401,8 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
         }
     }
 }
+
+
 
 /**
  * @brief 访问并处理PrimaryExp节点，生成相应的中间表示（IR）。

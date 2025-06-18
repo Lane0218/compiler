@@ -132,7 +132,7 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx) {
         assert(params.size() == paramTypes.size());
 
         for (size_t i = 0; i < paramTypes.size(); ++i) {
-            auto paramType = paramTypes[i];
+            auto paramType = paramTypes[i];//比如：对于参数 int a[][5]是 int(*)[5]
             auto paramName = params[i]->IDENT()->getText();
             auto paramValue = entryBlock->createArgument(paramType, paramName);
 
@@ -141,8 +141,8 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx) {
                 // 数组参数处理
                 auto baseType = std::any_cast<Type *>(visitBType(params[i]->bType()));
                 std::vector<size_t> dims;
-                dims.push_back(0); // 第一维省略
-                
+                //第一维空缺了
+                dims.push_back(0);
                 for (auto exp : params[i]->exp()) {
                     Value *val = std::any_cast<Value *>(exp->accept(this));
                     auto *constVal = dynamic_cast<ConstantValue *>(val);
@@ -150,19 +150,19 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx) {
                         throw SemanticError("Array parameter dimension must be a constant expression.");
                     dims.push_back(constVal->getInt());
                 }
+                //arrayType是真实的Type,对于参数int a[][5],Type被设置为int a[0][5]，方便形参的使用。
+                ArrayType* arrayType = ArrayType::get(baseType, dims);
+                Type* paramPtrType = Type::getPointerType(paramType);  // int(**)[5]
+                //auto paramAlloca = builder.createAllocaInst(paramPtrType, {}, paramName + ".addr");
+                //builder.createStoreInst(paramValue, paramAlloca);
+                mTables.insert(paramName, paramValue,  arrayType ,true);//int (*)[5]
                 
-                if (!dims.empty()) {
-                    ArrayType* arrayType = ArrayType::get(baseType, dims);
-                    mTables.insertArray(paramName, paramValue, arrayType);
-                } else {
-                    mTables.insert(paramName, paramValue, paramType);
-                }
             } else {
                 // 普通参数：创建 alloca 并存储参数值
                 Type *pointerType = Type::getPointerType(paramType);
                 auto paramAlloca = builder.createAllocaInst(pointerType, {}, paramName + ".addr");
                 builder.createStoreInst(paramValue, paramAlloca);
-                mTables.insert(paramName, paramAlloca, paramType);
+                mTables.insert(paramName, paramAlloca, paramType,true);
             }
         }
     }
@@ -276,7 +276,6 @@ std::any SysYIRGenerator::visitBType(SysYParser::BTypeContext *ctx)
  *         - 参数值列表
  * @author zly
  */
-
 std::any SysYIRGenerator::visitFuncRParams(SysYParser::FuncRParamsContext *ctx)
 {
     vector<Value *> paramValues;
@@ -360,7 +359,7 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
                                           " must be specified for parameter " + paramName);
                     }
                 }
-                
+            
                 // 构造指向子数组的指针类型
                 // 去掉第一维，剩下的维度构成指针指向的数组类型
                 std::vector<size_t> remainingDims(dims.begin() + 1, dims.end());
@@ -406,7 +405,9 @@ std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
         cerr << "Error: Parameter number mismatch in function call." << endl;
         exit(EXIT_FAILURE);
     }
-
+    if(funcName=="model"){
+        cout<<1<<endl;
+    }
     for (size_t i = 0; i < paramValues.size(); i++)
     {
         auto arg = paramValues[i];
@@ -418,13 +419,7 @@ std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
         if (!expectedType->isPointer() && actualType ->isPointer()) {
             arg = builder.createLoadInst(arg);
         }
-        if (expectedType->isPointer() && actualType ->isPointer()){
-
-        }
-        else{
-            arg = tryAutoCast(arg, expectedType);
-        }
-
+        arg = tryAutoCast(arg, expectedType);
         paramValues[i] = arg;
     }
 
@@ -442,16 +437,57 @@ std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
  */
 Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
 {
-    if (from->getType() == to)
+    // 先检查类型是否完全相同
+    if (from->getType()== to )
         return from;
+    
+    // 数组退化逻辑
+    if (from->getType()->isPointer() && to->isPointer()) {
+        auto fromElemType = static_cast<PointerType*>(from->getType())->getBaseType();
+        auto toElemType = static_cast<PointerType*>(to)->getBaseType();
+        
+        // 如果指针指向的类型也相同，直接返回
+        if (fromElemType == toElemType) {
+            return from;
+        }
+        
+        // 只处理标准的数组退化：[n x T]* -> T*
+        if (fromElemType->isArray()) {
+            auto fromArrayType = static_cast<ArrayType*>(fromElemType);
+            if(auto toArrayType = static_cast<ArrayType*>(toElemType)){
+                std::cerr << "  fromArray dims: ";
+                for (auto d : fromArrayType->getdims()) {
+                    std::cerr << d << " ";
+                }
+                std::cerr << "  toArray dims: ";
+                for (auto d1 : toArrayType->getdims()) {
+                    std::cerr << d1 << " ";
+                }
+                if(fromArrayType->equals(toArrayType)){
+                    return from;
+                }
+            }
+            
+            // 检查是否是直接的一层退化
+            if (fromArrayType->getElementType() == toElemType) {
+                std::vector<Value*> indices = {
+                    ConstantValue::get(0)   // 获取第一个元素的地址
+                };
+                return builder.createGetElementPtrInst(to, from, indices);
+            }
+        }
+    }
+
+    // 数值类型转换
     if (from->getType()->isFloat() && to->isI32())
         return builder.createFtoIInst(from);
     if (from->getType()->isI32() && to->isFloat())
         return builder.createItoFInst(from);
+    
     if (from->getType()->isI1()) {
-    if (to->isI32()) {
-        if (auto constVal = dynamic_cast<ConstantValue*>(from)) {
-            return ConstantValue::get(constVal->getBool() ? 1 : 0);
+        if (to->isI32()) {
+            if (auto constVal = dynamic_cast<ConstantValue*>(from)) {
+                return ConstantValue::get(constVal->getBool() ? 1 : 0);
             }
             // 非常量，使用 zext 指令转换 i1 -> i32
             return builder.createZextInst(from, Type::getI32Type());
@@ -466,7 +502,6 @@ Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
         }
     }
 
-    
     if (to->isI1()) {
         // 如果是常量值，直接创建 i1 类型的常量
         if (auto constVal = dynamic_cast<ConstantValue*>(from)) {
@@ -491,8 +526,10 @@ Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
             return static_cast<Value*>(cmpne);
         }
     }
-    throw SemanticError("Type mismatch: cannot convert");
+    
+    return nullptr; // 无法转换，返回nullptr而不是抛异常
 }
+
 
 /**
  * @brief 访问并处理SysY语言中的代码块（Block）。

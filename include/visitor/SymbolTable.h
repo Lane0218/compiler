@@ -19,8 +19,11 @@ class SymbolTable {
   struct SymbolEntry {
     sysy::Value* value;        // 实际的 Value（对于数组是 alloca 指令）
     sysy::Type* originalType;  // 原始类型（对于数组是 ArrayType）
-    SymbolEntry() : value(nullptr), originalType(nullptr) {}
-    SymbolEntry(sysy::Value* val, sysy::Type* type) : value(val), originalType(type) {}
+    bool isFunctionParam;      // 是否为函数参数
+    
+    SymbolEntry() : value(nullptr), originalType(nullptr), isFunctionParam(false) {}
+    SymbolEntry(sysy::Value* val, sysy::Type* type, bool isParam = false) 
+        : value(val), originalType(type), isFunctionParam(isParam) {}
   };
 
 public:
@@ -77,62 +80,38 @@ public:
     return !symbols.empty() && symbols.front().first == Block;
   }
 
-  /** 生成唯一的LLVM变量名 */
   std::string generateUniqueName(const std::string& originalName) {
+    std::string baseName = originalName.substr(0, 10);  // 截取前10个字符
     if (isGlobalScope()) {
       // 全局变量
-      return  originalName;
+      return baseName;
     } else {
-      return originalName + "." + std::to_string(varCounter++);
+      return baseName + "." + std::to_string(varCounter++);
     }
   }
 
   /** 为当前作用域插入符号 */
-  
-  // 修改后的插入方法，自动生成唯一名称并设置Value的名称
-  void insert(const std::string& name, sysy::Value* value) {
+  /** 统一的插入方法 */
+  void insert(const std::string& name, sysy::Value* value, 
+            sysy::Type* originalType = nullptr, bool isParam = false) {
     assert(not symbols.empty());
-    std::string uniqueName = generateUniqueName(name);
     
-    // 设置Value对象的名称（去掉前缀，因为printVarName会自动添加）
-    value->setName(uniqueName);
-    symbols.front().second[name] = SymbolEntry(value, value->getType());
-  }
-
-    // 新的插入方法，支持指定原始类型
-  void insert(const std::string& name, sysy::Value* value, sysy::Type* originalType) {
-    assert(not symbols.empty());
     std::string uniqueName = generateUniqueName(name);
-    
-    // 设置Value对象的名称（去掉前缀，因为printVarName会自动添加）
     value->setName(uniqueName);
-    symbols.front().second[name] = SymbolEntry(value, originalType);
+    
+    // 如果没有指定原始类型，使用Value自身的类型
+    sysy::Type* type = originalType ? originalType : value->getType();
+    symbols.front().second[name] = SymbolEntry(value, type, isParam);
   }
 
 
-  void insertWithUniqueName(const std::string& Uniquename, sysy::Value* value) {
+  void insertWithUniqueName(const std::string& Uniquename, sysy::Value* value,
+  sysy::Type* originalType = nullptr, bool isParam = false) {
     assert(not symbols.empty());
-    symbols.front().second[Uniquename] = SymbolEntry(value, value->getType());
+    sysy::Type* type = originalType ? originalType : value->getType();
+    symbols.front().second[Uniquename] = SymbolEntry(value, type, isParam);
   }
-  
 
-  void insertWithUniqueName(const std::string& Uniquename, sysy::Value* value, sysy::Type* originalType) {
-    assert(not symbols.empty());
-    symbols.front().second[Uniquename] = SymbolEntry(value, originalType);
-  }
-  
-  // 专门用于插入数组的方法（为了语义清晰）
-  void insertArray(const std::string& name, sysy::Value* allocaInst, sysy::Type* arrayType) {
-    insert(name, allocaInst, arrayType);
-  }
-  
-  // 专门用于插入函数的方法（为了语义清晰）  
-  void insertFunction(const std::string& name, sysy::Value* function, sysy::Type* functionType) {
-    assert(not symbols.empty());
-    // 函数名不需要唯一后缀，直接使用原名
-    std::string functionName = name;
-    symbols.front().second[name] = SymbolEntry(function, functionType);
-  }
 
   /** 查找符号 - 多个版本 */
   
@@ -176,11 +155,14 @@ public:
     return entry && entry->originalType && entry->originalType->isArray();
   }
   
-  // 检查是否为函数（通过类型判断）
-  bool isFunction(const std::string& name) const {
+
+  // 新增：检查是否为函数参数
+  bool isFunctionParam(const std::string& name) const {
     const auto* entry = lookupEntry(name);
-    return entry && entry->originalType && entry->originalType->isFunction();
+    return entry && entry->isFunctionParam;
   }
+
+
   
   // 获取数组类型（如果是数组的话）
   sysy::ArrayType* getArrayType(const std::string& name) const {
@@ -200,14 +182,6 @@ public:
     return nullptr;
   }
 
-  // 获取符号的 Value 和原始类型
-  std::pair<sysy::Value*, sysy::Type*> lookupWithType(const std::string& name) const {
-    const auto* entry = lookupEntry(name);
-    if (entry) {
-      return {entry->value, entry->originalType};
-    }
-    return {nullptr, nullptr};
-  }
 
 private:
   void enter(ScopeKind kind) {

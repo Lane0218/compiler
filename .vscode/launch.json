@@ -6,7 +6,7 @@
             "type": "cppdbg",
             "request": "launch",
             "program": "${workspaceFolder}/build/bin/compiler",  // 可执行文件路径
-            "args": ["${workspaceFolder}/testdata/functional/62_percolation.sy", "-s", "ir" ,"-d", "-v"],        // 运行参数
+            "args": ["${workspaceFolder}/testdata/functional/55_sort_test1.sy", "-s", "ir" ,"-d", "-v"],        // 运行参数
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",                      // 工作目录
             "environment": [],

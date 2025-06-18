@@ -195,7 +195,15 @@ public:
         , dims(dims)
     {
     }
-
+    std::vector<size_t> getdims()const{
+        return dims;
+    }
+    bool equals(Type *other) const {
+        auto *thisArr = static_cast<const ArrayType*>(this);
+        auto *thatArr = static_cast<const ArrayType*>(other);
+        return (thisArr->getBaseElementType()== thatArr->getBaseElementType())
+            && thisArr->getdims() == thatArr->getdims();
+    }
     Type *getElementType() const {
         if (dims.size() <= 1) {
             return elemType;  // 最后一维，返回基础类型
