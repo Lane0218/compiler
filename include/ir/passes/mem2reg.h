@@ -21,10 +21,11 @@ public:
 namespace pass {
 
 class DominatorTree {
+public:
+    std::map<sysy::BasicBlock*, sysy::BasicBlock*> idom;
 private:
     sysy::Function* function;
     std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>> doms;
-    std::map<sysy::BasicBlock*, sysy::BasicBlock*> idom;
     std::map<sysy::BasicBlock*, std::vector<sysy::BasicBlock*>> children;
     std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>> dominanceFrontier;
     
@@ -57,6 +58,7 @@ public:
     const std::vector<sysy::BasicBlock*>& getChildren(sysy::BasicBlock* block) const;
     const std::set<sysy::BasicBlock*>& getDominators(sysy::BasicBlock* block) const;
     const std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>>& getDominanceFrontier() const;
+    const std::map<sysy::BasicBlock*, sysy::BasicBlock*>& getIdom() const { return idom; }
 };
 
 
@@ -72,10 +74,10 @@ private:
     void removeInstruction(sysy::Instruction* inst);
     
     // 新增循环检测相关方法
-    bool isLoopHeader(sysy::BasicBlock* block);
-    bool isLoopLatch(sysy::BasicBlock* block);
-    bool isInLoop(sysy::BasicBlock* block, sysy::BasicBlock* header);
-    std::set<sysy::BasicBlock*> getLoopBlocks(sysy::BasicBlock* header);
+    bool isLoopHeader(sysy::BasicBlock* block, DominatorTree& domTree);
+    bool isLoopLatch(sysy::BasicBlock* block, DominatorTree& domTree);
+    bool isInLoop(sysy::BasicBlock* block, sysy::BasicBlock* header, DominatorTree& domTree);
+    std::set<sysy::BasicBlock*> getLoopBlocks(sysy::BasicBlock* header, DominatorTree& domTree);
     
     // 新增变量值追踪相关方法
     void trackVariableValues(sysy::Function* func,
@@ -133,6 +135,12 @@ private:
         DominatorTree& domTree,
         std::map<sysy::BasicBlock*, std::map<sysy::AllocaInst*, size_t>>& stackDepths
     );
+
+    std::map<sysy::BasicBlock*, std::set<sysy::AllocaInst*>> loopModifiedVars;
+
+    bool isLoopExitBlock(sysy::BasicBlock* block, DominatorTree& domTree);
+    std::vector<sysy::BasicBlock*> getLoopHeadersForExit(sysy::BasicBlock* exitBlock, DominatorTree& domTree);
+    sysy::Value* findLoopHeaderValue(sysy::BasicBlock* header, sysy::AllocaInst* alloca, DominatorTree& domTree);
 
 public:
     Mem2RegPass() : pass::FunctionPass("Mem2Reg") {}

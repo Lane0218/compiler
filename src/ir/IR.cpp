@@ -611,9 +611,16 @@ void PhiInst::print(std::ostream &os) const {
             os << ", ";
         }
         os << "[ ";
-        printOperand(os, getIncomingValue(i));  // 打印值
+        auto val = getIncomingValue(i);
+        auto blk = getIncomingBlock(i);
+        printOperand(os, val);  // 打印值
         os << ", %";  // 添加%前缀
-        os << getIncomingBlock(i)->getName();  // 打印基本块名称
+        if (blk) {
+            os << blk->getName();  // 打印基本块名称
+        } else {
+            os << "nullptr_block";
+            std::cerr << "[PhiInst::print] incoming block #" << i << " is nullptr!" << std::endl;
+        }
         os << " ]";
     }
 }
@@ -864,14 +871,38 @@ void ConstantArrayValue::printArray(std::ostream &os, size_t pos, size_t depth) 
         for (size_t j = depth + 1; j < dims.size(); ++j) offset *= dims[j];
         for (size_t i = 0; i < dims[depth]; ++i) {
             if (i != 0) os << ", ";
-            // 输出子数组类型
-            os << "[" << dims[depth + 1] << " x ";
-            if (!elements.empty() && elements[pos + i * offset]) {
-                elements[pos + i * offset]->getType()->print(os);
+            // 计算当前层级的子数组类型
+            // 对于 [2 x [3 x [4 x i32]]]，当 depth=0 时，应该输出 [3 x [4 x i32]]
+            // 当 depth=1 时，应该输出 [4 x i32]
+            if (depth + 2 < dims.size()) {
+                // 还有更多维度，需要递归构建类型
+                os << "[" << dims[depth + 1] << " x ";
+                // 递归输出剩余维度的类型
+                for (size_t j = depth + 2; j < dims.size(); ++j) {
+                    os << "[" << dims[j] << " x ";
+                }
+                // 输出最内层的基本类型
+                if (!elements.empty() && elements[pos + i * offset]) {
+                    elements[pos + i * offset]->getType()->print(os);
+                } else {
+                    os << "i32";
+                }
+                // 补上所有的 ']'
+                for (size_t j = depth + 2; j < dims.size(); ++j) {
+                    os << "]";
+                }
+                os << "]";
             } else {
-                os << "i32";
+                // 只有一层维度了，直接输出类型
+                os << "[" << dims[depth + 1] << " x ";
+                if (!elements.empty() && elements[pos + i * offset]) {
+                    elements[pos + i * offset]->getType()->print(os);
+                } else {
+                    os << "i32";
+                }
+                os << "]";
             }
-            os << "] ";
+            os << " ";
             printArray(os, pos + i * offset, depth + 1);
         }
         os << "]";
