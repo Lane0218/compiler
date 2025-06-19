@@ -332,36 +332,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createDiv(const MachineO
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createAnd(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
-{
-    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::AND);
-    instr->addOperand(dst);
-    instr->addOperand(src1);
-    instr->addOperand(src2);
-    DEBUG_VERBOSE("InstructionFactory: created AND instruction");
-    return instr;
-}
-
-std::unique_ptr<MachineInstruction> InstructionFactory::createOr(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
-{
-    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::OR);
-    instr->addOperand(dst);
-    instr->addOperand(src1);
-    instr->addOperand(src2);
-    DEBUG_VERBOSE("InstructionFactory: created OR instruction");
-    return instr;
-}
-
-std::unique_ptr<MachineInstruction> InstructionFactory::createXor(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
-{
-    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::XOR);
-    instr->addOperand(dst);
-    instr->addOperand(src1);
-    instr->addOperand(src2);
-    DEBUG_VERBOSE("InstructionFactory: created XOR instruction");
-    return instr;
-}
-
 std::unique_ptr<MachineInstruction> InstructionFactory::createMove(const MachineOperand &dst, const MachineOperand &src)
 {
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
@@ -546,7 +516,7 @@ MachineOpcode InstructionMapper::mapIRInstructionToMIROpcode(sysy::Value::Kind i
     case sysy::Value::kFNeg:
         return MachineOpcode::SUB; // 可以用SUB 0, x实现
     case sysy::Value::kNot:
-        return MachineOpcode::XOR; // 可以用XOR -1, x实现
+        return MachineOpcode::CMP; // 修改为使用CMP和条件分支实现
 
     // 类型转换
     case sysy::Value::kFtoI:
@@ -1082,9 +1052,7 @@ bool MIRValidator::validateInstruction(const MachineInstruction *instruction, st
     case MachineOpcode::SUB:
     case MachineOpcode::MUL:
     case MachineOpcode::DIV:
-    case MachineOpcode::AND:
-    case MachineOpcode::OR:
-    case MachineOpcode::XOR:
+    case MachineOpcode::MOD:
     case MachineOpcode::FADD:
     case MachineOpcode::FSUB:
     case MachineOpcode::FMUL:
