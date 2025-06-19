@@ -252,7 +252,9 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
     {
         throw std::runtime_error("Undefined variable: " + varName);
     }
-
+    if(varName=="f"){
+        cout<<1;
+    }
     // 判断是否是左值（出现在 AssignStmt 的 lVal 部分）
     bool isLeftValue = false;
     if (ctx->parent)
@@ -360,7 +362,7 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
                 indices.insert(indices.begin(), ConstantValue::get(0));
             }
         }
-        
+
         var = builder.createGetElementPtrInst(resultType, var, indices);
         return static_cast<Value*>(var);
      

@@ -170,9 +170,7 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx) {
     // 4. 访问函数体
     builder.setPosition(entryBlock, entryBlock->end());
     visitBlock(ctx->block());
-    if(funcName=="max_flow"){
-        cout<<1;
-    }
+
     BasicBlock * lastBB=builder.getBasicBlock();
     if (lastBB->getInstructions().empty() || !lastBB->getInstructions().back()->isTerminator()) {
         if (func->getReturnType()->isVoid()) {
