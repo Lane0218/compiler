@@ -5,8 +5,8 @@
             "name": "Debug compiler",
             "type": "cppdbg",
             "request": "launch",
-                "program": "${workspaceFolder}/build/bin/compiler",  // 可执行文件路径
-                "args": ["${workspaceFolder}/testdata/h_functional/03_branch.sy", "-s", "ir" ,"-d", "-v"],        // 运行参数
+            "program": "${workspaceFolder}/build/bin/compiler",  // 可执行文件路径
+            "args": ["${workspaceFolder}/classtest/mytest/mem2reg.sy", "-s", "opt-ir" ,"-d", "-v"],        // 运行参数
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",                      // 工作目录
             "environment": [],

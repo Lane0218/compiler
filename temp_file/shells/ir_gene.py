@@ -6,7 +6,7 @@ import signal
 parser=argparse.ArgumentParser()
 parser.add_argument("--d",type=str,default ="")
 parser.add_argument("--emit-opt-ir", action="store_true", help="Generate optimized IR")
-parser.add_argument("--timeout", type=int, default=180, help="Timeout in seconds for each file processing")
+parser.add_argument("--timeout", type=int, default=50, help="Timeout in seconds for each file processing")
 args=parser.parse_args()
 dirname=args.d
 
