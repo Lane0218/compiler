@@ -165,14 +165,6 @@ enum class MachineOpcode
     FMUL,
     FDIV,
 
-    // 逻辑运算
-    AND,
-    OR,
-    XOR,
-    NOT,
-    SHL,
-    SHR,
-
     // 比较运算
     CMP,
     FCMP,
@@ -193,9 +185,6 @@ enum class MachineOpcode
     // 类型转换
     FCVT,   // 整数转浮点 (替代 ITOF)
     FCVTZS, // 浮点转整数 (替代 FTOI)
-    SEXT,
-    ZEXT,
-    TRUNC,
 
     // 浮点特殊操作
     FABS,   // 浮点绝对值
