@@ -4,8 +4,10 @@
 #include "mir/MIR.h"
 #include "target/arm/ARMInstructionSet.h"
 #include "target/arm/ARMInstruction.h"
+#include "target/arm/ARM.h"
 #include <unordered_map>
 #include <vector>
+#include <memory>
 
 namespace Target {
 namespace ARM {
@@ -46,7 +48,48 @@ public:
      */
     bool runOnBasicBlock(MIR::MachineBasicBlock* block);
 
+    /**
+     * @brief 从MIR模块构建ARM模块
+     * 
+     * @param mirModule MIR模块
+     * @return 构建的ARM模块
+     */
+    std::unique_ptr<ARMModule> buildModule(const MIR::MachineModule* mirModule);
+    
+    /**
+     * @brief 从MIR函数构建ARM函数
+     * 
+     * @param mirFunc MIR函数
+     * @return 构建的ARM函数
+     */
+    std::unique_ptr<ARMFunction> buildFunction(const MIR::MachineFunction* mirFunc);
+    
+    /**
+     * @brief 从MIR基本块构建ARM基本块
+     * 
+     * @param mirBB MIR基本块
+     * @return 构建的ARM基本块
+     */
+    std::unique_ptr<ARMBasicBlock> buildBasicBlock(const MIR::MachineBasicBlock* mirBB);
+    
+    /**
+     * @brief 将MIR操作数转换为ARM操作数
+     * 
+     * @param mirOp MIR操作数
+     * @return ARM操作数
+     */
+    ARMOperand convertOperand(const MIR::MachineOperand& mirOp);
+
 private:
+    /// 指令类别枚举
+    enum class InstructionCategory {
+        Arithmetic,
+        Memory,
+        ControlFlow,
+        Float,
+        Other
+    };
+
     /// @brief Selects and replaces a single generic instruction with a sequence of
     /// target instructions.
     /// @param block The basic block containing the instruction.
@@ -82,6 +125,54 @@ private:
      * @return 是否成功选择指令
      */
     bool selectBinaryOp(MIR::MachineInstruction* inst, std::vector<ARMInstruction*>& armInsts);
+    
+    /**
+     * @brief 获取指令类别
+     * 
+     * @param opcode MIR操作码
+     * @return 指令类别
+     */
+    InstructionCategory getInstructionCategory(MIR::MachineOpcode opcode);
+    
+    /**
+     * @brief 从MIR指令生成ARM指令
+     * 
+     * @param mirInst MIR指令
+     * @return ARM指令序列
+     */
+    std::vector<std::unique_ptr<ARMInstruction>> selectArmInstruction(const MIR::MachineInstruction* mirInst);
+    
+    /**
+     * @brief 选择算术指令
+     * 
+     * @param mirInst MIR指令
+     * @return ARM指令序列
+     */
+    std::vector<std::unique_ptr<ARMInstruction>> selectArithmeticInst(const MIR::MachineInstruction* mirInst);
+    
+    /**
+     * @brief 选择内存指令
+     * 
+     * @param mirInst MIR指令
+     * @return ARM指令序列
+     */
+    std::vector<std::unique_ptr<ARMInstruction>> selectMemoryInst(const MIR::MachineInstruction* mirInst);
+    
+    /**
+     * @brief 选择控制流指令
+     * 
+     * @param mirInst MIR指令
+     * @return ARM指令序列
+     */
+    std::vector<std::unique_ptr<ARMInstruction>> selectControlFlowInst(const MIR::MachineInstruction* mirInst);
+    
+    /**
+     * @brief 选择浮点指令
+     * 
+     * @param mirInst MIR指令
+     * @return ARM指令序列
+     */
+    std::vector<std::unique_ptr<ARMInstruction>> selectFloatInst(const MIR::MachineInstruction* mirInst);
 
     /**
      * @brief 选择比较指令
@@ -213,10 +304,39 @@ private:
      */
     bool loadImmediate(int64_t imm, int destReg, std::vector<ARMInstruction*>& armInsts);
 
+    /**
+     * @brief 为虚拟寄存器分配物理寄存器
+     * 
+     * @param virtReg 虚拟寄存器号
+     * @param isFloat 是否为浮点寄存器
+     * @return 分配的物理寄存器号
+     */
+    int allocateRegister(int virtReg, bool isFloat = false);
+    
+    /**
+     * @brief 获取为虚拟寄存器分配的物理寄存器
+     * 
+     * @param virtReg 虚拟寄存器号
+     * @return 物理寄存器号，如果未分配则返回-1
+     */
+    int getPhysicalRegister(int virtReg) const;
+
     MIR::MachineFunction* m_func; ///< The current function being processed.
 
     // ARM指令到MIR指令的映射关系
     std::unordered_map<ARMInstruction*, MIR::MachineInstruction*> m_armToMIRMap;
+    
+    // 从MIR基本块到ARM基本块的映射
+    std::unordered_map<MIR::MachineBasicBlock*, ARMBasicBlock*> blockMap;
+    
+    // 虚拟寄存器到物理寄存器的映射
+    std::unordered_map<int, int> regMapping;
+    
+    // 下一个可用的临时寄存器号
+    int nextTempReg;
+    
+    // 当前处理的ARM函数
+    ARMFunction* currentFunction;
 };
 
 } // namespace ARM
