@@ -13,6 +13,10 @@ NC='\033[0m' # No Color
 mkdir -p "$OUTPUT_DIR"
 mkdir -p "$LOG_DIR"
 
+tmpfile1=$(mktemp) 
+tmpfile2=$(mktemp) 
+tmpfile3=$(mktemp) 
+
 for subdir in "${SUBDIRS[@]}"; do
     source_subdir="$SOURCE_DIR/$subdir"
     output_subdir="$OUTPUT_DIR/$subdir"
@@ -39,12 +43,27 @@ for subdir in "${SUBDIRS[@]}"; do
             # 测试通过，删除日志文件
             rm -f "$log_file"
             echo -e "${GREEN}  已转换: $source_file → $output_file${NC}"
+            echo 1 >> $tmpfile1
         else
             # 测试失败，保留日志文件并输出错误信息
             echo -e "${RED}  错误: 转换失败: $source_file${NC}"
             echo -e "${RED}  查看日志: $log_file${NC}"
+            echo 1 >> $tmpfile2
         fi
+        echo 1 >> $tmpfile3
     done
 done
 
+
+successful_conversions=$(wc -l < "$tmpfile1")
+failed_conversions=$(wc -l < "$tmpfile2")
+t_files=$(wc -l < "$tmpfile3")
+rm "$tmpfile1"
+rm "$tmpfile2"
+rm "$tmpfile3"
+
 echo "操作完成! 所有.s文件已转换为可执行文件并输出到 $OUTPUT_DIR 目录"
+echo -e "\n转换统计:"
+echo -e "${GREEN}成功转换: $successful_conversions${NC}"
+echo -e "${RED}转换失败: $failed_conversions${NC}"
+echo -e "${GREEN}总文件数: $t_files${NC}"
