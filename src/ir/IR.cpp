@@ -923,4 +923,33 @@ void ConstantArrayValue::printArray(std::ostream &os, size_t pos, size_t depth) 
     }
 }
 
+void PhiInst::removeIncoming(int idx) {
+    // 调试输出
+    std::cerr << "[PhiInst::removeIncoming] this=" << this << " idx=" << idx << " numIncomings=" << getNumIncomings() << std::endl;
+    for (int i = 0; i < getNumIncomings(); ++i) {
+        std::cerr << "  before: #" << i << " block=" << getIncomingBlock(i) << " value=" << getIncomingValue(i) << std::endl;
+    }
+    // 每个 incoming 占两个操作数：value, block
+    int base = idx * 2;
+    auto it_block = operands.begin();
+    std::advance(it_block, base + 1);
+    operands.erase(it_block);
+    auto it_value = operands.begin();
+    std::advance(it_value, base);
+    operands.erase(it_value);
+    std::cerr << "[PhiInst::removeIncoming] after remove: this=" << this << " numIncomings=" << getNumIncomings() << std::endl;
+    for (int i = 0; i < getNumIncomings(); ++i) {
+        std::cerr << "  after: #" << i << " block=" << getIncomingBlock(i) << " value=" << getIncomingValue(i) << std::endl;
+    }
+}
+
+void PhiInst::setIncomingValue(int idx, Value* v) {
+    std::cerr << "[PhiInst::setIncomingValue] this=" << this << " idx=" << idx << " value=" << v << std::endl;
+    int base = idx * 2;
+    setOperand(base, v); // 直接用 User/Instruction 的 setOperand
+    for (int i = 0; i < getNumIncomings(); ++i) {
+        std::cerr << "  now: #" << i << " block=" << getIncomingBlock(i) << " value=" << getIncomingValue(i) << std::endl;
+    }
+}
+
 } // namespace sysy

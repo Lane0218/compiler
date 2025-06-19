@@ -1517,6 +1517,8 @@ public:
 public:
     void addIncoming(Value *value, BasicBlock *block)
     {
+        assert(block != nullptr && "PhiInst::addIncoming: block不能为nullptr!");
+        std::cerr << "[PhiInst::addIncoming] value=" << value << " block=" << block << " (" << (block && block->hasName() ? block->getName() : "unnamed") << ")" << std::endl;
         addOperand(value);
         addOperand(block);
     }
@@ -1538,6 +1540,8 @@ public:
     void setAlloca(AllocaInst* a) { alloca = a; }
     AllocaInst* getAlloca() const { return alloca; }
     void print(std::ostream &os) const override;
+    void removeIncoming(int idx);
+    void setIncomingValue(int idx, Value* v);
 }; // class PhiInst
 
 //! Zero extend a value to a wider integer type

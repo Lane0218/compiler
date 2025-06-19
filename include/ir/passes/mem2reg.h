@@ -23,6 +23,7 @@ namespace pass {
 class DominatorTree {
 public:
     std::map<sysy::BasicBlock*, sysy::BasicBlock*> idom;
+    sysy::BasicBlock* intersectDominators(sysy::BasicBlock* b1, sysy::BasicBlock* b2);
 private:
     sysy::Function* function;
     std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>> doms;
@@ -38,7 +39,6 @@ private:
     void computeDominance();
     void computeDominanceFrontier();
     void computeReversePostOrder(sysy::BasicBlock* entry, std::vector<sysy::BasicBlock*>& order);
-    sysy::BasicBlock* intersectDominators(sysy::BasicBlock* b1, sysy::BasicBlock* b2);
     
     // 位向量操作方法
     void initializeBitVectors();
@@ -59,6 +59,7 @@ public:
     const std::set<sysy::BasicBlock*>& getDominators(sysy::BasicBlock* block) const;
     const std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>>& getDominanceFrontier() const;
     const std::map<sysy::BasicBlock*, sysy::BasicBlock*>& getIdom() const { return idom; }
+    void getDominanceOrderDFS(std::vector<sysy::BasicBlock*>& order);
 };
 
 
@@ -115,6 +116,7 @@ private:
     // 变量状态管理
     std::map<sysy::AllocaInst*, VariableState> states;
     
+    
     // 预计算的store指令映射
     std::map<sysy::AllocaInst*, std::vector<sysy::StoreInst*>> stores;
     
@@ -141,6 +143,13 @@ private:
     bool isLoopExitBlock(sysy::BasicBlock* block, DominatorTree& domTree);
     std::vector<sysy::BasicBlock*> getLoopHeadersForExit(sysy::BasicBlock* exitBlock, DominatorTree& domTree);
     sysy::Value* findLoopHeaderValue(sysy::BasicBlock* header, sysy::AllocaInst* alloca, DominatorTree& domTree);
+
+    void renameVariablesDFS(
+        sysy::BasicBlock* block,
+        std::map<sysy::AllocaInst*, std::stack<sysy::Value*>> valueStack,
+        std::vector<sysy::AllocaInst*>& candidates,
+        std::map<sysy::AllocaInst*, VariableState>& states,
+        DominatorTree& domTree);
 
 public:
     Mem2RegPass() : pass::FunctionPass("Mem2Reg") {}
