@@ -149,8 +149,8 @@ bool ARMInstrSelect::runOnBasicBlock(MIR::MachineBasicBlock* block) {
                 default:
                     // 对于未处理的指令类型，尝试使用通用转换
                     Utils::Debug::warn("未处理的指令类型: " + std::to_string(static_cast<int>(inst->getOpcode())));
-                    // 尝试使用ARMInstruction::fromMIR创建ARM指令
-                    auto armInstrs = ARMInstruction::fromMIR(inst);
+                    // 尝试使用createARMInstructionsFromMIR创建ARM指令
+                    auto armInstrs = createARMInstructionsFromMIR(inst);
                     if (!armInstrs.empty()) {
                         for (auto& armInst : armInstrs) {
                             armInsts.push_back(armInst.release());

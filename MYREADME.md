@@ -108,13 +108,13 @@ compiler main.sy -v -o main.s
 #7)bash ./cmp.sh 这一是统计输出结果。命令行有显示，但是会留存用时间戳命名的日志到testLOG文件夹里。每一个执行成功的都会有记录，/xxx/xxx.ir:执行结果相同or不同。testdata里面的.out和r_log里的.rlog比。
 
 #这种是对整个testdata文件夹进行编译
-bash ./fresh.sh
-bash ./IR.sh
-bash ./comb.sh
-bash ./exec1.sh
-bash ./exec2.sh
-bash ./run.sh
-bash ./cmp.sh
+bash ./temp_file/shells/fresh.sh
+bash ./temp_file/shells/IR.sh
+bash ./temp_file/shells/comb.sh
+bash ./temp_file/shells/exec1.sh
+bash ./temp_file/shells/exec2.sh
+bash ./temp_file/shells/run.sh
+bash ./temp_file/shells/cmp.sh
 
 #这种是对单独的sysy文件进行编译
 ./compile_ir.sh testdata/h_functional/02_ret_in_block.sy

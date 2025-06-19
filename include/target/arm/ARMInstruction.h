@@ -10,6 +10,9 @@
 namespace Target {
 namespace ARM {
 
+// 前向声明
+class ARMBasicBlock;
+
 // 使用ARM命名空间中的类型
 using ARMInstrType = ::ARM::Opcode;
 using ARMCondition = ::ARM::ConditionCode;
@@ -26,9 +29,6 @@ enum class ARMOperandType {
     SHIFT,          // 移位操作数
     NONE            // 无操作数
 };
-
-// 前向声明
-class ARMInstruction;
 
 /**
  * @brief ARM指令操作数类
@@ -64,10 +64,30 @@ public:
     }
     
     // 创建标签操作数
+    static ARMOperand createLabel(ARMBasicBlock* block) {
+        ARMOperand op;
+        op.type = ARMOperandType::LABEL;
+        if (block) {
+            op.label = ".L" + std::to_string(reinterpret_cast<uintptr_t>(block));
+        } else {
+            op.label = ".Ltmp";
+        }
+        return op;
+    }
+    
+    // 创建标签操作数（从字符串创建）
     static ARMOperand createLabel(const std::string& labelName) {
         ARMOperand op;
         op.type = ARMOperandType::LABEL;
         op.label = labelName;
+        return op;
+    }
+    
+    // 创建符号操作数
+    static ARMOperand createSymbol(const std::string& name) {
+        ARMOperand op;
+        op.type = ARMOperandType::LABEL; // 使用LABEL类型表示符号
+        op.label = name;
         return op;
     }
     
@@ -210,6 +230,14 @@ private:
     ARMCondition condition;             // 条件码
     std::vector<ARMOperand> operands;   // 操作数列表
 };
+
+/**
+ * @brief 从MIR指令创建ARM指令
+ * 
+ * @param mirInst MIR指令
+ * @return 创建的ARM指令列表
+ */
+std::vector<std::unique_ptr<class ARMInstruction>> createARMInstructionsFromMIR(const MIR::MachineInstruction* mirInst);
 
 } // namespace ARM
 } // namespace Target
