@@ -809,12 +809,12 @@ std::any SysYIRGenerator:: processConstArrayInit(SysYParser::ConstInitValContext
 
     // 全局变量填充剩余零值（保险）
     //if (mTables.isGlobalScope()) {
-
-        for (auto& val : init) {
-            if (!val) {
-                val = createZeroValue(elemType);
-            }
+    
+    for (auto& val : init) {
+        if (!val) {
+            val = createZeroValue(elemType);
         }
+    }
     //}
     return init;
 }
