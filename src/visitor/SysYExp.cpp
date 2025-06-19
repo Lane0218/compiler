@@ -309,8 +309,8 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
                                     "[" + std::to_string(dimIdx) + "]");
                 }
                 
-                std::cerr << "Compile-time bounds check passed: " << varName 
-                        << "[" << indexValue << "] (dim size: " << currentDimSize << ")" << std::endl;
+                //std::cerr << "Compile-time bounds check passed: " << varName 
+                //        << "[" << indexValue << "] (dim size: " << currentDimSize << ")" << std::endl;
             }
             else {
                 // 非常量索引，只能在运行时检查
@@ -320,7 +320,7 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
             indices.push_back(index);
             dimIdx++;
         }
-        std::cerr << "Base element type: " << arrType->getBaseElementType() << std::endl;
+        //std::cerr << "Base element type: " << arrType->getBaseElementType() << std::endl;
         
         // 计算结果类型
         Type* resultType;
@@ -360,6 +360,7 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
                 indices.insert(indices.begin(), ConstantValue::get(0));
             }
         }
+        
         var = builder.createGetElementPtrInst(resultType, var, indices);
         return static_cast<Value*>(var);
      
