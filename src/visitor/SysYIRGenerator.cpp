@@ -170,27 +170,27 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx) {
     // 4. 访问函数体
     builder.setPosition(entryBlock, entryBlock->end());
     visitBlock(ctx->block());
-
-    BasicBlock * lastBB=builder.getBasicBlock();
-    if (lastBB->getInstructions().empty() || 
-    !lastBB->getInstructions().back()->isTerminator()) {
-    
-    if (func->getReturnType()->isVoid()) {
-        // void 函数自动添加 ret void
-        builder.createReturnInst(nullptr);
-    } else {
-        if(funcName=="main"){
-            int zero=0;
-            float fzero=0;
-            if(func->getReturnType()->isI32())
-                builder.createReturnInst(ConstantValue::get(zero));
-            if(func->getReturnType()->isFloat())
-                builder.createReturnInst(ConstantValue::get(fzero));
-        }
-        // 非void函数,且非main函数缺少return语句，这是错误
-        throw SemanticError("Non-void function '" + func->getName() + 
-                            "' must end with a return statement");
+    if(funcName=="max_flow"){
+        cout<<1;
     }
+    BasicBlock * lastBB=builder.getBasicBlock();
+    if (lastBB->getInstructions().empty() || !lastBB->getInstructions().back()->isTerminator()) {
+        if (func->getReturnType()->isVoid()) {
+            // void 函数自动添加 ret void
+            builder.createReturnInst(nullptr);
+        } else {
+            if(funcName=="main"){
+                int zero=0;
+                float fzero=0;
+                if(func->getReturnType()->isI32())
+                    builder.createReturnInst(ConstantValue::get(zero));
+                if(func->getReturnType()->isFloat())
+                    builder.createReturnInst(ConstantValue::get(fzero));
+            }
+            // 非void函数,且非main函数缺少return语句，这是错误
+            throw SemanticError("Non-void function '" + func->getName() + 
+                                "' must end with a return statement");
+        }
     
     }
     
