@@ -1,3 +1,19 @@
+/**
+ * @file ARMAsmPrinter.cpp
+ * @brief ARM汇编代码打印器实现
+ * 
+ * 本文件实现了ARMAsmPrinter.h中定义的ARM汇编代码打印器。
+ * 作为代码生成的最后阶段，它将内存中的ARM指令和数据结构转换为可读的汇编代码文本。
+ * 
+ * 主要功能包括：
+ * - 输出ARM模块、函数、基本块、指令的汇编表示
+ * - 生成适当的函数序言和尾声
+ * - 格式化指令操作数为汇编语法
+ * - 处理全局数据、标签和注释
+ * - 确保生成的汇编代码符合ARM规范
+ * 
+ * 该实现可以输出到文件或流，并支持格式控制。
+ */
 #include "target/arm/ARMAsmPrinter.h"
 #include "target/arm/ARM.h"             // 包含ARM基础设施
 #include "target/arm/ARMInstruction.h"  // 包含ARMInstruction和ARMOperand定义
