@@ -1,3 +1,14 @@
+/**
+ * @file ARMInstruction.h
+ * @brief ARM指令和操作数表示
+ * 
+ * 本文件定义了ARM指令和操作数的表示，包括ARMInstruction和ARMOperand类。
+ * ARMInstruction表示一条完整的ARM汇编指令，包括操作码和操作数列表。
+ * ARMOperand表示指令中的一个操作数，可以是寄存器、立即数、内存地址、标签等。
+ * 
+ * 这些类支持从MIR中间表示到ARM具体指令的映射，并提供了字符串化功能，用于代码生成。
+ */
+
 #ifndef ARM_INSTRUCTION_H
 #define ARM_INSTRUCTION_H
 
@@ -217,27 +228,11 @@ public:
      */
     std::string toString() const;
     
-    /**
-     * @brief 从MIR指令创建ARM指令
-     * 
-     * @param mirInst MIR指令
-     * @return 创建的ARM指令列表
-     */
-    static std::vector<std::unique_ptr<ARMInstruction>> fromMIR(const MIR::MachineInstruction* mirInst);
-    
 private:
     ARMInstrType type;                  // 指令类型
     ARMCondition condition;             // 条件码
     std::vector<ARMOperand> operands;   // 操作数列表
 };
-
-/**
- * @brief 从MIR指令创建ARM指令
- * 
- * @param mirInst MIR指令
- * @return 创建的ARM指令列表
- */
-std::vector<std::unique_ptr<class ARMInstruction>> createARMInstructionsFromMIR(const MIR::MachineInstruction* mirInst);
 
 } // namespace ARM
 } // namespace Target

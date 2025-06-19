@@ -1,3 +1,21 @@
+/**
+ * @file ARMRegisterAllocator.cpp
+ * @brief ARM寄存器分配器实现
+ * 
+ * 本文件实现了ARMRegisterAllocator.h中定义的ARM架构寄存器分配器。
+ * 该模块负责将MIR中的虚拟寄存器分配到ARM物理寄存器，处理寄存器溢出，
+ * 并确保遵循ARM调用约定。
+ * 
+ * 主要功能包括：
+ * - 构建寄存器分配图
+ * - 通过图着色算法分配寄存器
+ * - 管理寄存器溢出到栈内存
+ * - 保存和恢复被调用者保存的寄存器
+ * - 遵循ARM ABI的调用约定
+ * 
+ * 注意：该文件尚未完全实现功能，为开发中的状态。
+ */
+
 // #include "target/arm/ARMRegisterAllocator.h"
 // #include "target/arm/ARMRegisterInfo.h"
 // #include "analysis/LivenessAnalysis.h"

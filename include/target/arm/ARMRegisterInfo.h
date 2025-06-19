@@ -1,3 +1,17 @@
+/**
+ * @file ARMRegisterInfo.h
+ * @brief ARM寄存器定义和信息
+ * 
+ * 本文件定义了ARM架构的寄存器集合及相关信息，为代码生成提供寄存器知识库。
+ * 主要内容包括：
+ * - Register枚举：定义所有ARM寄存器
+ * - RegisterType枚举：区分通用寄存器、浮点寄存器和特殊寄存器
+ * - CallingConvention枚举：定义调用约定相关属性
+ * - RegisterInfo类：提供寄存器相关的工具方法
+ * 
+ * 该文件支持寄存器分配和函数调用约定实现，确保生成的代码符合ARM ABI。
+ */
+
 #ifndef ARM_REGISTER_INFO_H
 #define ARM_REGISTER_INFO_H
 
