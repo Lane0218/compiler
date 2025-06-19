@@ -1,43 +1,17 @@
 # ARM Target module - ARM架构实现
 project(arm_target)
 
-set(ARM_TARGET_SOURCES
-    ARMTargetMachine.cpp
-    ARMInstructionSet.cpp
-    ARMRegisterInfo.cpp
-    ARMCodeGen.cpp
-    ARMInstrSelect.cpp
+set(ARM_SRCS
+    ARM.cpp
     ARMAsmPrinter.cpp
-    ARMCallingConv.cpp
-    ARMRegisterAllocator.cpp
+    ARMInstrSelect.cpp
     ARMInstruction.cpp
+    ARMRegisterInfo.cpp
+    ARMInstructionSet.cpp
 )
 
-set(ARM_TARGET_HEADERS
-    ${CMAKE_SOURCE_DIR}/include/target/arm/ARMTargetMachine.h
-    ${CMAKE_SOURCE_DIR}/include/target/arm/ARMInstructionSet.h
-    ${CMAKE_SOURCE_DIR}/include/target/arm/ARMRegisterInfo.h
-    ${CMAKE_SOURCE_DIR}/include/target/arm/ARMCodeGen.h
-    ${CMAKE_SOURCE_DIR}/include/target/arm/ARMInstrSelect.h
-    ${CMAKE_SOURCE_DIR}/include/target/arm/ARMAsmPrinter.h
-    ${CMAKE_SOURCE_DIR}/include/target/arm/ARMCallingConv.h
-    ${CMAKE_SOURCE_DIR}/include/target/arm/ARMRegisterAllocator.h
-    ${CMAKE_SOURCE_DIR}/include/target/arm/ARMInstruction.h
-)
-
-# 创建静态库
-add_library(arm_target STATIC ${ARM_TARGET_SOURCES} ${ARM_TARGET_HEADERS})
-
-# 设置包含目录
-target_include_directories(arm_target 
-    PUBLIC ${CMAKE_SOURCE_DIR}/include
-    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
-)
-
-# 链接依赖库
-target_link_libraries(arm_target 
-    PUBLIC mir utils
-)
+add_library(arm_target STATIC ${ARM_SRCS})
+target_link_libraries(arm_target mir utils)
 
 # 编译选项
 target_compile_options(arm_target PRIVATE
