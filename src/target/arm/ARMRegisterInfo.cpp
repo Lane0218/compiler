@@ -1,3 +1,20 @@
+/**
+ * @file ARMRegisterInfo.cpp
+ * @brief ARM寄存器信息实现
+ * 
+ * 本文件实现了ARMRegisterInfo.h中定义的ARM寄存器信息类和相关功能。
+ * 它提供ARM架构寄存器集合的完整信息，包括寄存器名称、类型、调用约定等。
+ * 
+ * 主要实现包括：
+ * - 寄存器名称与物理寄存器编号的映射
+ * - 寄存器类型（通用、浮点、特殊）的信息
+ * - 调用约定相关的寄存器分类
+ * - 参数传递和返回值相关的寄存器规则
+ * - 不同形式的寄存器名称表示
+ * 
+ * 该实现确保生成的代码符合ARM架构ABI规范。
+ */
+
 #include "target/arm/ARMRegisterInfo.h"
 
 namespace ARM
