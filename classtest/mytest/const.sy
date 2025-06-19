@@ -1,7 +1,12 @@
-int main()
-{
+int main() {
     int a = 1;
-    a = a+1;
-    a = a+2;
+    int b = 2;
+    int c = a + b;      // c = 3
+    int d = c * 4;      // d = 12
+    int e = d - 5;      // e = 7
+    int f = e / 2;      // f = 3
+    int g = f + 100;    // g = 103
+    putint(g);          // 期望输出 103
+    putch(10);
     return 0;
 }
