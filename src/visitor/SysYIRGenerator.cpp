@@ -172,25 +172,23 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx) {
     visitBlock(ctx->block());
 
     BasicBlock * lastBB=builder.getBasicBlock();
-    if (lastBB->getInstructions().empty() || 
-    !lastBB->getInstructions().back()->isTerminator()) {
-    
-    if (func->getReturnType()->isVoid()) {
-        // void 函数自动添加 ret void
-        builder.createReturnInst(nullptr);
-    } else {
-        if(funcName=="main"){
-            int zero=0;
-            float fzero=0;
-            if(func->getReturnType()->isI32())
-                builder.createReturnInst(ConstantValue::get(zero));
-            if(func->getReturnType()->isFloat())
-                builder.createReturnInst(ConstantValue::get(fzero));
+    if (lastBB->getInstructions().empty() || !lastBB->getInstructions().back()->isTerminator()) {
+        if (func->getReturnType()->isVoid()) {
+            // void 函数自动添加 ret void
+            builder.createReturnInst(nullptr);
+        } else {
+            if(funcName=="main"){
+                int zero=0;
+                float fzero=0;
+                if(func->getReturnType()->isI32())
+                    builder.createReturnInst(ConstantValue::get(zero));
+                if(func->getReturnType()->isFloat())
+                    builder.createReturnInst(ConstantValue::get(fzero));
+            }
+            // 非void函数,且非main函数缺少return语句，这是错误
+            throw SemanticError("Non-void function '" + func->getName() + 
+                                "' must end with a return statement");
         }
-        // 非void函数,且非main函数缺少return语句，这是错误
-        throw SemanticError("Non-void function '" + func->getName() + 
-                            "' must end with a return statement");
-    }
     
     }
     
@@ -403,7 +401,8 @@ std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
         cerr << "Error: Function " << funcName << " is called before defined." << endl;
         exit(EXIT_FAILURE);
     }
-    if(funcName=="getarray"){
+    cerr<<"function:"<<funcName<<endl;
+    if(funcName=="sum"){
         cout<<1;
     }
     auto                 paramTypes = func->getParamTypes();
@@ -464,22 +463,37 @@ Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
             auto fromArrayType = static_cast<ArrayType*>(fromElemType);
             if(toElemType->isArray()){
                 auto toArrayType = static_cast<ArrayType*>(toElemType);
-                /*
-                std::cerr << "  fromArray dims: ";
-                for (auto d : fromArrayType->getdims()) {
-                    std::cerr << d << " ";
+                if(fromArrayType->getdims().size()==17||fromArrayType->getdims().size()==18){
+                    std::cerr << "  fromArray dims: [";
+                    for (size_t i = 0; i < fromArrayType->getdims().size(); ++i) {
+                        std::cerr << fromArrayType->getdims()[i];
+                        if (i + 1 != fromArrayType->getdims().size()) std::cerr << ", ";
+                    }
+                    std::cerr << "]  toArray dims: [";
+                    for (size_t i = 0; i < toArrayType->getdims().size(); ++i) {
+                        std::cerr << toArrayType->getdims()[i];
+                        if (i + 1 != toArrayType->getdims().size()) std::cerr << ", ";
+                    }
+                    std::cerr << "]";
                 }
-                std::cerr << "  toArray dims: ";
-                for (auto d1 : toArrayType->getdims()) {
-                    std::cerr << d1 << " ";
-                }
-                */
+                
+                std::cerr <<endl;
+
                 if(fromArrayType->equals(toArrayType)){
                     return from;
+                }
+                //from 是arrayType {0,0,0}, to 是 arrayType {0,0}
+                if (static_cast<ArrayType*>(fromArrayType->getElementType())->equals(toArrayType)) {
+                    std::vector<Value*> indices = {
+                        ConstantValue::get(0),
+                        ConstantValue::get(0)   // 获取第一个元素的地址
+                    };
+                    return builder.createGetElementPtrInst(to, from, indices);
                 }
             }
             
             // 检查是否是直接的一层退化
+            //如果toElemType是 baseType(int,float等)
             if (fromArrayType->getElementType() == toElemType) {
                 std::vector<Value*> indices = {
                     ConstantValue::get(0),
