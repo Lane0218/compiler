@@ -47,9 +47,6 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
             exit(EXIT_FAILURE);
         }
         // 跳转到 exit 块
-        //auto exitBlock = func->addBasicBlock("exit");
-        //builder.createUncondBrInst(exitBlock, {});
-        //builder.setPosition(exitBlock, exitBlock->begin());
         builder.createReturnInst(nullptr);
         return nullptr;
     }
@@ -307,9 +304,15 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
     
     BasicBlock *falseTarget = elsePtr ? elsePtr : mergePtr;
     builder.pushTF(thenPtr, falseTarget);
+
     Value *condValue = std::any_cast<Value *>(visitCond(ctx->cond()));
+    
+    auto tfPair = builder.topTF();
     builder.popTF();
-    builder.createCondBrInst(condValue, thenPtr, falseTarget, {}, {});
+    auto trueTarget = tfPair.first;
+    auto falseTarget = tfPair.second;
+    builder.createCondBrInst(condValue, trueTarget, falseTarget, {}, {});
+    
     thenPtr->addPredecessor(condPtr);
     falseTarget->addPredecessor(condPtr);
     condPtr->addSuccessor(thenPtr);
@@ -409,16 +412,19 @@ std::any SysYIRGenerator::visitWhileStmt(SysYParser::WhileStmtContext *ctx)
     builder.createUncondBrInst(condPtr, {});
     func->addBasicBlock(std::move(condBlock));
 
-    //cond
-    
+
     // 处理条件判断块
     builder.setPosition(condPtr, condPtr->begin());
     builder.pushTF(bodyPtr, exitPtr); // 设置break/continue目标
 
     // 获取条件值（已经是i1类型）
     Value *condValue = std::any_cast<Value *>(visitCond(ctx->cond()));
+    
+    auto tfPair = builder.topTF();
     builder.popTF();
-
+    auto trueTarget = tfPair.first;
+    auto falseTarget = tfPair.second;
+   
     // 直接使用比较结果跳转
     bool isAlwaysTrue=0;
     bool isAlwaysFalse=0;
@@ -436,22 +442,22 @@ std::any SysYIRGenerator::visitWhileStmt(SysYParser::WhileStmtContext *ctx)
     }
 
     if (isAlwaysTrue) {
-        builder.createUncondBrInst(bodyPtr, {});
-        condPtr->addSuccessor(bodyPtr);
-        bodyPtr->addPredecessor(condPtr);
+        builder.createUncondBrInst(trueTarget, {});
+        condPtr->addSuccessor(trueTarget);
+        trueTarget->addPredecessor(condPtr);
     } 
     else if(isAlwaysFalse){
-        builder.createUncondBrInst(exitPtr, {});
-        condPtr->addSuccessor(exitPtr);
-        exitPtr->addPredecessor(condPtr);
+        builder.createUncondBrInst(falseTarget, {});
+        condPtr->addSuccessor(falseTarget);
+        falseTarget->addPredecessor(condPtr);
     }
     else {
         // 正常条件：创建条件分支
-        builder.createCondBrInst(condValue, bodyPtr, exitPtr, {}, {});
-        condPtr->addSuccessor(bodyPtr);
-        condPtr->addSuccessor(exitPtr);
-        bodyPtr->addPredecessor(condPtr);
-        exitPtr->addPredecessor(condPtr);
+        builder.createCondBrInst(condValue, trueTarget, falseTarget, {}, {});
+        condPtr->addSuccessor(trueTarget);
+        condPtr->addSuccessor(falseTarget);
+        trueTarget->addPredecessor(condPtr);
+        falseTarget->addPredecessor(condPtr);
     }
     
     // 处理循环体
