@@ -21,6 +21,7 @@ void Mem2RegPass::removeInstruction(Instruction* inst) {
         auto& instList = block->getInstructions();
         for (auto it = instList.begin(); it != instList.end(); ++it) {
             if (it->get() == inst) {
+                // 删除PhiInst调试输出
                 instList.erase(it);
                 return;
             }
@@ -145,16 +146,17 @@ void DominatorTree::computeDominance() {
             idom[block] = nullptr;
             continue;
         }
-        
-        // 找到支配者集合中除了自身之外的最小支配者
+        // 直接支配者 = 支配者集合（去掉自身）中编号最大的那个
         sysy::BasicBlock* idomCandidate = nullptr;
+        int maxIdx = -1;
         for (auto dom : doms[block]) {
             if (dom == block) continue;
-            if (!idomCandidate || doms[dom].size() < doms[idomCandidate].size()) {
+            int idx = blockIndexMap[dom];
+            if (idx > maxIdx) {
+                maxIdx = idx;
                 idomCandidate = dom;
             }
         }
-        
         idom[block] = idomCandidate;
     }
     
@@ -269,6 +271,29 @@ void DominatorTree::getDominanceOrder(vector<BasicBlock*>& order) {
     }
 }
 
+// ================= 新增：DFS 支配树遍历顺序 =================
+void DominatorTree::getDominanceOrderDFS(std::vector<sysy::BasicBlock*>& order) {
+    order.clear();
+    if (!function || !function->getEntryBlock()) return;
+    std::stack<sysy::BasicBlock*> stack;
+    std::set<sysy::BasicBlock*> visited;
+    stack.push(function->getEntryBlock());
+    visited.insert(function->getEntryBlock());
+    while (!stack.empty()) {
+        auto block = stack.top();
+        stack.pop();
+        order.push_back(block);
+        // 将子节点按逆序压栈，保证正序访问
+        const auto& childrenList = getChildren(block);
+        std::vector<sysy::BasicBlock*> reverseChildren(childrenList.rbegin(), childrenList.rend());
+        for (auto child : reverseChildren) {
+            if (visited.insert(child).second) {
+                stack.push(child);
+            }
+        }
+    }
+}
+
 void Mem2RegPass::renameVariables(sysy::Function* function,
                              vector<sysy::AllocaInst*>& candidates,
                              map<sysy::AllocaInst*, VariableState>& states,
@@ -278,15 +303,60 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
     map<sysy::AllocaInst*, stack<sysy::Value*>> currentValues;
     for (auto alloca : candidates) {
         // 初始化为undef (用0表示)
-        currentValues[alloca].push(getUndefValue(alloca->getType()));
+        auto undef = getUndefValue(alloca->getType());
+        currentValues[alloca].push(undef);
+        std::cout << "[mem2reg][值栈] alloca " << (alloca->hasName() ? alloca->getName() : "unnamed")
+                  << " 初始化push undef(" << (undef ? undef->getName() : "nullptr") << ")"
+                  << "，当前栈大小=" << currentValues[alloca].size()
+                  << "，栈顶=" << (currentValues[alloca].top() ? currentValues[alloca].top()->getName() : "nullptr")
+                  << std::endl;
     }
+
+    // ========== 新增：分支点栈保存与恢复 ==========
+    // 分支点栈，每个元素是 pair<分支点块, currentValues快照>
+    std::vector<std::pair<sysy::BasicBlock*, std::map<sysy::AllocaInst*, std::stack<sysy::Value*>>>> branchStack;
 
     // 2. 获取支配树顺序
     vector<sysy::BasicBlock*> blocks;
-    domTree.getDominanceOrder(blocks);
+    domTree.getDominanceOrderDFS(blocks);
 
     // 3. 遍历所有基本块
     for (auto block : blocks) {
+        // ====== 分支点快照恢复（支持嵌套） ======
+        // 先处理size>=2的情况（top-1）
+        if (branchStack.size() >= 2) {
+            auto& [prevBranchBlock, prevSavedState] = branchStack[branchStack.size() - 2];
+            // 如果当前块是top-1分支点的后继
+            //if (std::find(prevBranchBlock->getSuccessors().begin(), prevBranchBlock->getSuccessors().end(), block) != prevBranchBlock->getSuccessors().end()) 
+            // 判断是不是直接支配者
+                auto& idomMap = domTree.getIdom();
+                if (idomMap.count(block) && idomMap.at(block) == prevBranchBlock){
+                branchStack.pop_back();
+                currentValues = prevSavedState;
+                std::cout << "[mem2reg][快照恢复] 块 " << (block->hasName() ? block->getName() : "unnamed")
+                          << " 从分支点 " << (prevBranchBlock->hasName() ? prevBranchBlock->getName() : "unnamed") << " 恢复快照(弹出top)" << std::endl;
+            }
+        }
+        
+        // 再处理栈顶分支点
+        if (!branchStack.empty()) {
+            auto& [branchBlock, savedState] = branchStack.back();
+            // 判断是不是直接支配者
+            auto& idomMap = domTree.getIdom();
+            std::cout << "[mem2reg][调试] 当前块: " << (block->hasName() ? block->getName() : "unnamed");
+            if (idomMap.count(block) && idomMap.at(block)) {
+                std::cout << "，直接支配者: " << (idomMap.at(block)->hasName() ? idomMap.at(block)->getName() : "unnamed") << std::endl;
+            } else {
+                std::cout << "，直接支配者: 无" << std::endl;
+            }
+            if (idomMap.count(block) && idomMap.at(block) == branchBlock) {
+                currentValues = savedState;
+                std::cout << "[mem2reg][快照恢复] 块 " << (block->hasName() ? block->getName() : "unnamed")
+                          << " 从分支点 " << (branchBlock->hasName() ? branchBlock->getName() : "unnamed") << " 恢复快照" << std::endl;
+            }
+        }
+
+        std::cout << "[mem2reg][遍历] 当前基本块: " << (block->hasName() ? block->getName() : "unnamed") << std::endl;
         // 3.1 保存进入块时的栈大小
         map<sysy::AllocaInst*, size_t> incomingStackSizes;
         for (auto alloca : candidates) {
@@ -323,16 +393,32 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
             }
         }
 
-        // 3.2 处理Phi节点
+        // 1. 记录本块所有phi
+        std::vector<std::pair<AllocaInst*, PhiInst*>> phisInBlock;
         for (auto& inst : block->getInstructions()) {
             if (auto phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
                 auto alloca = phi->getAlloca();
                 if (alloca && currentValues.count(alloca)) {
-                    currentValues[alloca].push(phi);
+                    phisInBlock.emplace_back(alloca, phi);
                 }
             } else {
                 break;
             }
+        }
+
+        // 2. 处理load/store...
+
+        // 3. 设置phi的incoming...
+
+        // 4. 现在才把phi push进栈
+        for (auto& [alloca, phi] : phisInBlock) {
+            currentValues[alloca].push(phi);
+            std::cout << "[mem2reg][值栈] alloca " << (alloca->hasName() ? alloca->getName() : "unnamed")
+                      << " push phi(" << (phi->hasName() ? phi->getName() : "unnamed") << ") in block "
+                      << (block->hasName() ? block->getName() : "unnamed")
+                      << "，当前栈大小=" << currentValues[alloca].size()
+                      << "，栈顶=" << (currentValues[alloca].top() ? currentValues[alloca].top()->getName() : "nullptr")
+                      << std::endl;
         }
 
         // 3.3 处理普通指令
@@ -343,6 +429,13 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
                 
                 // 直接替换为当前值
                 Value* newValue = currentValues[alloca].top();
+                std::cout << "[mem2reg][load替换] block " << (block->hasName() ? block->getName() : "unnamed")
+                          << " load(" << (load->hasName() ? load->getName() : "unnamed") << ") 替换为top("
+                          << (newValue ? newValue->getName() : "nullptr") << ") of alloca "
+                          << (alloca->hasName() ? alloca->getName() : "unnamed")
+                          << "，当前栈大小=" << currentValues[alloca].size()
+                          << "，栈顶=" << (currentValues[alloca].top() ? currentValues[alloca].top()->getName() : "nullptr")
+                          << std::endl;
                 
                 // 收集所有使用点
                 std::vector<Use*> usesToReplace;
@@ -352,18 +445,34 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
                     }
                 }
                 
+                // 先找到 load 在 block 中的位置
+                auto& instList = block->getInstructions();
+                auto loadIt = std::find_if(instList.begin(), instList.end(),
+                    [&](const std::unique_ptr<Instruction>& ptr) { return ptr.get() == load; });
+
                 // 执行替换
                 for (auto use : usesToReplace) {
                     if (use && use->getUser()) {
-                        if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
-                            userInst->replaceOperand(use->getIndex(), newValue);
+                        if (auto phi = dynamic_cast<sysy::PhiInst*>(use->getUser())) {
+                            // phi结点的所有use都不替换
+                            continue;
                         }
+                        auto userInst = dynamic_cast<Instruction*>(use->getUser());
+                        if (!userInst) continue;
+                        auto userBlock = userInst->getParent();
+                        if (userBlock == block) {
+                            // 只替换 load 之后的指令
+                            auto userIt = std::find_if(instList.begin(), instList.end(),
+                                [&](const std::unique_ptr<Instruction>& ptr) { return ptr.get() == userInst; });
+                            if (userIt == instList.end()) continue;
+                            if (std::distance(loadIt, userIt) <= 0) continue; // 只替换在 load 之后的
+                        }
+                        userInst->replaceOperand(use->getIndex(), newValue);
                     }
                 }
                 
-                // 标记load指令为待删除
+                // 替换完 use 后，加入删除队列
                 states[alloca].deadInstructions.insert(load);
-                
             } else if (auto store = dynamic_cast<sysy::StoreInst*>(inst.get())) {
                 auto alloca = dynamic_cast<sysy::AllocaInst*>(store->getPointer());
                 if (!alloca || !currentValues.count(alloca)) continue;
@@ -371,18 +480,26 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
                 // 更新当前值
                 Value* storeValue = store->getValue();
                 currentValues[alloca].push(storeValue);
+                std::cout << "[mem2reg][值栈] alloca " << (alloca->hasName() ? alloca->getName() : "unnamed")
+                          << " push store(" << (storeValue ? storeValue->getName() : "nullptr") << ") in block "
+                          << (block->hasName() ? block->getName() : "unnamed")
+                          << "，当前栈大小=" << currentValues[alloca].size()
+                          << "，栈顶=" << (currentValues[alloca].top() ? currentValues[alloca].top()->getName() : "nullptr")
+                          << std::endl;
                 states[alloca].deadInstructions.insert(store);
             }
         }
 
-        // 3.4 设置后继块的Phi输入
+        // 3.4 设置 successor 块里的 Phi 输入（标准写法，fallback 到 undef）
         for (auto succ : block->getSuccessors()) {
             for (auto& inst : succ->getInstructions()) {
                 if (auto phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
                     auto alloca = phi->getAlloca();
-                    if (!alloca || !currentValues.count(alloca) || currentValues[alloca].empty()) continue;
-                    Value* incomingValue = currentValues[alloca].top();
-                    // 检查是否已添加
+                    if (!alloca || !currentValues.count(alloca)) continue;
+                    Value* incomingValue = currentValues[alloca].empty() 
+                        ? getUndefValue(alloca->getType()) 
+                        : currentValues[alloca].top();
+                    // 每个 phi 都应该来自所有 predecessor
                     bool alreadyAdded = false;
                     for (int i = 0; i < phi->getNumIncomings(); i++) {
                         if (phi->getIncomingBlock(i) == block) {
@@ -394,19 +511,34 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
                         phi->addIncoming(incomingValue, block);
                     }
                 } else {
+                    // phi 必须在基本块前部，遇到非-phi退出
                     break;
                 }
             }
         }
         
+        // ====== 分支点快照保存 ======
+        if (block->getSuccessors().size() > 1) {
+            // 保存当前currentValues快照
+            branchStack.emplace_back(block, currentValues);
+            std::cout << "[mem2reg][快照保存] 分支点 " << (block->hasName() ? block->getName() : "unnamed") << " 入栈" << std::endl;
+        }
+        
         // 3.5 恢复栈状态（新增循环出口块处理）
         if (isLoopExit) {
-            // 循环出口块：弹出循环内推入的值
             for (auto header : getLoopHeadersForExit(block, domTree)) {
                 if (loopModifiedVars.count(header)) {
                     for (auto alloca : loopModifiedVars[header]) {
                         if (!currentValues[alloca].empty()) {
+                            std::cout << "[mem2reg][值栈] alloca " << (alloca->hasName() ? alloca->getName() : "unnamed")
+                                      << " pop (循环出口) in block " << (block->hasName() ? block->getName() : "unnamed")
+                                      << "，当前栈大小=" << (currentValues[alloca].size() - 1)
+                                      << "，栈顶=";
                             currentValues[alloca].pop();
+                            if (!currentValues[alloca].empty())
+                                std::cout << (currentValues[alloca].top() ? currentValues[alloca].top()->getName() : "nullptr") << std::endl;
+                            else
+                                std::cout << "empty" << std::endl;
                         }
                     }
                 }
@@ -439,24 +571,20 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
             if (shouldRestoreStack) {
                 for (auto alloca : candidates) {
                     size_t targetSize = incomingStackSizes[alloca];
-                    while (currentValues[alloca].size() > targetSize) {
-                        if (!currentValues[alloca].empty()) {
-                            currentValues[alloca].pop();
-                        }
+                    while (currentValues[alloca].size() > targetSize && currentValues[alloca].size() > 1) {
+                        std::cout << "[mem2reg][值栈] alloca " << (alloca->hasName() ? alloca->getName() : "unnamed")
+                                  << " pop (恢复) in block " << (block->hasName() ? block->getName() : "unnamed")
+                                  << "，当前栈大小=" << (currentValues[alloca].size() - 1)
+                                  << "，栈顶=";
+                        currentValues[alloca].pop();
+                        if (!currentValues[alloca].empty())
+                            std::cout << (currentValues[alloca].top() ? currentValues[alloca].top()->getName() : "nullptr") << std::endl;
+                        else
+                            std::cout << "empty" << std::endl;
                     }
                 }
             }
         }
-
-        std::cerr << "[mem2reg][debug] 当前块: " << block << " (" << (block && block->hasName() ? block->getName() : "unnamed") << ") 后继: ";
-        for (auto s : block->getSuccessors()) {
-            std::cerr << s << " (" << (s && s->hasName() ? s->getName() : "unnamed") << ") ";
-        }
-        std::cerr << " 前驱: ";
-        for (auto p : block->getPredecessors()) {
-            std::cerr << p << " (" << (p && p->hasName() ? p->getName() : "unnamed") << ") ";
-        }
-        std::cerr << std::endl;
     }
 
     // 4. 删除所有标记的指令
@@ -466,7 +594,6 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
                        state.deadInstructions.begin(),
                        state.deadInstructions.end());
     }
-    
     for (auto inst : toRemove) {
         removeInstruction(inst);
     }
@@ -610,6 +737,10 @@ bool Mem2RegPass::optimizeSingleStoreAlloca(sysy::AllocaInst* alloca, DominatorT
             
             for (auto use : usesToReplace) {
                 if (use && use->getUser()) {
+                    if (auto phi = dynamic_cast<sysy::PhiInst*>(use->getUser())) {
+                        // phi 的 block 在奇数下标，不能替换
+                        if (use->getIndex() % 2 == 1) continue;
+                    }
                     if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
                         userInst->replaceOperand(use->getIndex(), storeValue);
                     }
@@ -766,13 +897,11 @@ void Mem2RegPass::insertPhiNodes(sysy::AllocaInst* alloca,
             // 创建Phi节点
             auto phi = new sysy::PhiInst(alloca->getType()->as<sysy::PointerType>()->getBaseType(), block);
             phi->setAlloca(alloca);
-
             // 标记循环相关的phi节点
             if (isLoopHeader(block, domTree)) {
                 // 这里可以添加循环相关的标记
                 // phi->setLoopHeader(true);
             }
-
             // 将Phi节点插入到基本块的开头
             block->getInstructions().push_front(std::unique_ptr<sysy::Instruction>(phi));
         }
@@ -1026,25 +1155,6 @@ bool Mem2RegPass::runOnFunction(sysy::Function *function) {
     
     // 6. 删除未使用的alloca
     removeUnusedAlloca(function);
-
-    // ====== 新增：mem2reg结束后，检查所有phi节点的incoming block是否有nullptr ======
-    for (auto& bb_ptr : function->getBasicBlocks()) {
-        auto bb = bb_ptr.get();
-        for (auto& inst : bb->getInstructions()) {
-            if (auto phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
-                std::cerr << "[mem2reg][phi-final] phi=" << phi << " in block=" << bb << " (" << (bb && bb->hasName() ? bb->getName() : "unnamed") << ") : ";
-                for (int i = 0; i < phi->getNumIncomings(); ++i) {
-                    auto blk = phi->getIncomingBlock(i);
-                    if (!blk)
-                        std::cerr << "#" << i << " block=nullptr [!!!] ";
-                    else
-                        std::cerr << "#" << i << " block=" << blk << " (" << (blk->hasName() ? blk->getName() : "unnamed") << ") ";
-                }
-                std::cerr << std::endl;
-            }
-        }
-    }
-    // ====== 新增调试输出结束 ======
 
     return changed;
 }
