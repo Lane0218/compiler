@@ -1,4 +1,7 @@
 #!/bin/bash
+# 清空 cmp_log 目录下所有内容（不删除自身目录）
+rm -rf /home/lianyi/compiler-2025-spring/haha/sysy/temp_file/log/cmp_log/*
+
 SOURCE_DIR="temp_file/log/r_log"
 OUTPUT_DIR="testdata"
 SUBDIRS=("functional" "h_functional" "performance")
@@ -50,6 +53,8 @@ for subdir in "${SUBDIRS[@]}"; do
             base_name="${filename%.rlog}"
             sy_path=$(find ./testdata ./classtest -name "$base_name.sy" | head -n 1)
             ir_path=$(find ./temp_file/my_mid ./classtest -name "$base_name.ir" | head -n 1)
+            # 获取.in文件路径
+            in_path=$(find ./testdata ./classtest -name "$base_name.in" | head -n 1)
             # 打印到日志文件
             echo -e "${RED}$filename：执行结果不同${NC}" | tee -a "./temp_file/testLOG/$log_filename"
             echo "[正确结果 .out] ($output_file):" | tee -a "./temp_file/testLOG/$log_filename"
@@ -58,6 +63,7 @@ for subdir in "${SUBDIRS[@]}"; do
             cat "$source_file" | tee -a "./temp_file/testLOG/$log_filename"
             echo "[对应.sy文件] $sy_path" | tee -a "./temp_file/testLOG/$log_filename"
             echo "[对应.ir文件] $ir_path" | tee -a "./temp_file/testLOG/$log_filename"
+            echo "[对应.in文件] $in_path" | tee -a "./temp_file/testLOG/$log_filename"
             # === 新增：将相关文件复制到 cmp_log 子文件夹 ===
             cmp_dir="./temp_file/log/cmp_log/$base_name"
             mkdir -p "$cmp_dir"
@@ -65,6 +71,7 @@ for subdir in "${SUBDIRS[@]}"; do
             [ -f "$ir_path" ] && cp "$ir_path" "$cmp_dir/"
             [ -f "$output_file" ] && cp "$output_file" "$cmp_dir/"
             [ -f "$source_file" ] && cp "$source_file" "$cmp_dir/"
+            [ -f "$in_path" ] && cp "$in_path" "$cmp_dir/"
         fi
     done
 done
