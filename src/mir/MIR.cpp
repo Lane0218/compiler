@@ -246,9 +246,6 @@ MachineInstruction::MachineInstruction(MachineOpcode op)
     case MachineOpcode::MUL:
     case MachineOpcode::FADD:
     case MachineOpcode::FMUL:
-    case MachineOpcode::AND:
-    case MachineOpcode::OR:
-    case MachineOpcode::XOR:
         isCommutative = true;
         break;
     default:
@@ -784,18 +781,6 @@ std::string opcodeToString(MachineOpcode opcode)
         return "fmul";
     case MachineOpcode::FDIV:
         return "fdiv";
-    case MachineOpcode::AND:
-        return "and";
-    case MachineOpcode::OR:
-        return "or";
-    case MachineOpcode::XOR:
-        return "xor";
-    case MachineOpcode::NOT:
-        return "not";
-    case MachineOpcode::SHL:
-        return "shl";
-    case MachineOpcode::SHR:
-        return "shr";
     case MachineOpcode::CMP:
         return "cmp";
     case MachineOpcode::FCMP:
@@ -822,12 +807,6 @@ std::string opcodeToString(MachineOpcode opcode)
         return "fcvt";
     case MachineOpcode::FCVTZS:
         return "fcvtzs";
-    case MachineOpcode::SEXT:
-        return "sext";
-    case MachineOpcode::ZEXT:
-        return "zext";
-    case MachineOpcode::TRUNC:
-        return "trunc";
     case MachineOpcode::FABS:
         return "fabs";
     case MachineOpcode::FNEG:
