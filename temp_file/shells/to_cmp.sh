@@ -137,7 +137,8 @@ if [ ! -f "$out_file" ]; then
     exit 1
 fi
 cmp_dir="./temp_file/log/cmp_log/$target_file"
-if diff -q <(tr -d '\n' < "$rlog_file") <(tr -d '\n' < "$out_file") >/dev/null; then
+python3 ./temp_file/shells/cmp.py --f1 "$rlog_file" --f2 "$out_file"
+if [ $? -eq 1 ]; then
     echo -e "${GREEN}$exe_file：执行结果相同${NC}"
     if [ -d "$cmp_dir" ]; then
         rm -rf "$cmp_dir"
