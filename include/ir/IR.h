@@ -1630,10 +1630,6 @@ public:
     {
         auto block = new BasicBlock(this, name);
         blocks.push_back(std::unique_ptr<BasicBlock>(block));
-        if (name == "exit")
-        {
-            // exitBlock =block;
-        }
         return blocks.back().get();
     }
      // 新增：添加已创建的基本块

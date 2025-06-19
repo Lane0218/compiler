@@ -1,5 +1,5 @@
-; ModuleID = './sylib/sylib.c'
-source_filename = "./sylib/sylib.c"
+; ModuleID = 'sylib/sylib.c'
+source_filename = "sylib/sylib.c"
 target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
 target triple = "x86_64-pc-linux-gnu"
 
@@ -32,6 +32,114 @@ target triple = "x86_64-pc-linux-gnu"
 @_sysy_end = dso_local global %struct.timeval zeroinitializer, align 8
 @llvm.global_ctors = appending global [1 x { i32, void ()*, i8* }] [{ i32, void ()*, i8* } { i32 65535, void ()* @before_main, i8* null }]
 @llvm.global_dtors = appending global [1 x { i32, void ()*, i8* }] [{ i32, void ()*, i8* } { i32 65535, void ()* @after_main, i8* null }]
+
+; Function Attrs: noinline nounwind optnone uwtable
+define dso_local void @starttime() #0 {
+  call void @_sysy_starttime(i32 noundef 28)
+  ret void
+}
+
+; Function Attrs: noinline nounwind optnone uwtable
+define dso_local void @_sysy_starttime(i32 noundef %0) #0 {
+  %2 = alloca i32, align 4
+  store i32 %0, i32* %2, align 4
+  %3 = load i32, i32* %2, align 4
+  %4 = load i32, i32* @_sysy_idx, align 4
+  %5 = sext i32 %4 to i64
+  %6 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_l1, i64 0, i64 %5
+  store i32 %3, i32* %6, align 4
+  %7 = call i32 @gettimeofday(%struct.timeval* noundef @_sysy_start, i8* noundef null) #4
+  ret void
+}
+
+; Function Attrs: noinline nounwind optnone uwtable
+define dso_local void @stoptime() #0 {
+  call void @_sysy_stoptime(i32 noundef 29)
+  ret void
+}
+
+; Function Attrs: noinline nounwind optnone uwtable
+define dso_local void @_sysy_stoptime(i32 noundef %0) #0 {
+  %2 = alloca i32, align 4
+  store i32 %0, i32* %2, align 4
+  %3 = call i32 @gettimeofday(%struct.timeval* noundef @_sysy_end, i8* noundef null) #4
+  %4 = load i32, i32* %2, align 4
+  %5 = load i32, i32* @_sysy_idx, align 4
+  %6 = sext i32 %5 to i64
+  %7 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_l2, i64 0, i64 %6
+  store i32 %4, i32* %7, align 4
+  %8 = load i64, i64* getelementptr inbounds (%struct.timeval, %struct.timeval* @_sysy_end, i32 0, i32 0), align 8
+  %9 = load i64, i64* getelementptr inbounds (%struct.timeval, %struct.timeval* @_sysy_start, i32 0, i32 0), align 8
+  %10 = sub nsw i64 %8, %9
+  %11 = mul nsw i64 1000000, %10
+  %12 = load i64, i64* getelementptr inbounds (%struct.timeval, %struct.timeval* @_sysy_end, i32 0, i32 1), align 8
+  %13 = add nsw i64 %11, %12
+  %14 = load i64, i64* getelementptr inbounds (%struct.timeval, %struct.timeval* @_sysy_start, i32 0, i32 1), align 8
+  %15 = sub nsw i64 %13, %14
+  %16 = load i32, i32* @_sysy_idx, align 4
+  %17 = sext i32 %16 to i64
+  %18 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_us, i64 0, i64 %17
+  %19 = load i32, i32* %18, align 4
+  %20 = sext i32 %19 to i64
+  %21 = add nsw i64 %20, %15
+  %22 = trunc i64 %21 to i32
+  store i32 %22, i32* %18, align 4
+  %23 = load i32, i32* @_sysy_idx, align 4
+  %24 = sext i32 %23 to i64
+  %25 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_us, i64 0, i64 %24
+  %26 = load i32, i32* %25, align 4
+  %27 = sdiv i32 %26, 1000000
+  %28 = load i32, i32* @_sysy_idx, align 4
+  %29 = sext i32 %28 to i64
+  %30 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_s, i64 0, i64 %29
+  %31 = load i32, i32* %30, align 4
+  %32 = add nsw i32 %31, %27
+  store i32 %32, i32* %30, align 4
+  %33 = load i32, i32* @_sysy_idx, align 4
+  %34 = sext i32 %33 to i64
+  %35 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_us, i64 0, i64 %34
+  %36 = load i32, i32* %35, align 4
+  %37 = srem i32 %36, 1000000
+  store i32 %37, i32* %35, align 4
+  %38 = load i32, i32* @_sysy_idx, align 4
+  %39 = sext i32 %38 to i64
+  %40 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_s, i64 0, i64 %39
+  %41 = load i32, i32* %40, align 4
+  %42 = sdiv i32 %41, 60
+  %43 = load i32, i32* @_sysy_idx, align 4
+  %44 = sext i32 %43 to i64
+  %45 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_m, i64 0, i64 %44
+  %46 = load i32, i32* %45, align 4
+  %47 = add nsw i32 %46, %42
+  store i32 %47, i32* %45, align 4
+  %48 = load i32, i32* @_sysy_idx, align 4
+  %49 = sext i32 %48 to i64
+  %50 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_s, i64 0, i64 %49
+  %51 = load i32, i32* %50, align 4
+  %52 = srem i32 %51, 60
+  store i32 %52, i32* %50, align 4
+  %53 = load i32, i32* @_sysy_idx, align 4
+  %54 = sext i32 %53 to i64
+  %55 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_m, i64 0, i64 %54
+  %56 = load i32, i32* %55, align 4
+  %57 = sdiv i32 %56, 60
+  %58 = load i32, i32* @_sysy_idx, align 4
+  %59 = sext i32 %58 to i64
+  %60 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_h, i64 0, i64 %59
+  %61 = load i32, i32* %60, align 4
+  %62 = add nsw i32 %61, %57
+  store i32 %62, i32* %60, align 4
+  %63 = load i32, i32* @_sysy_idx, align 4
+  %64 = sext i32 %63 to i64
+  %65 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_m, i64 0, i64 %64
+  %66 = load i32, i32* %65, align 4
+  %67 = srem i32 %66, 60
+  store i32 %67, i32* %65, align 4
+  %68 = load i32, i32* @_sysy_idx, align 4
+  %69 = add nsw i32 %68, 1
+  store i32 %69, i32* @_sysy_idx, align 4
+  ret void
+}
 
 ; Function Attrs: noinline nounwind optnone uwtable
 define dso_local i32 @getint() #0 {
@@ -400,104 +508,8 @@ define dso_local void @after_main() #0 {
 
 declare i32 @fprintf(%struct._IO_FILE* noundef, i8* noundef, ...) #1
 
-; Function Attrs: noinline nounwind optnone uwtable
-define dso_local void @_sysy_starttime(i32 noundef %0) #0 {
-  %2 = alloca i32, align 4
-  store i32 %0, i32* %2, align 4
-  %3 = load i32, i32* %2, align 4
-  %4 = load i32, i32* @_sysy_idx, align 4
-  %5 = sext i32 %4 to i64
-  %6 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_l1, i64 0, i64 %5
-  store i32 %3, i32* %6, align 4
-  %7 = call i32 @gettimeofday(%struct.timeval* noundef @_sysy_start, i8* noundef null) #4
-  ret void
-}
-
 ; Function Attrs: nounwind
 declare i32 @gettimeofday(%struct.timeval* noundef, i8* noundef) #3
-
-; Function Attrs: noinline nounwind optnone uwtable
-define dso_local void @_sysy_stoptime(i32 noundef %0) #0 {
-  %2 = alloca i32, align 4
-  store i32 %0, i32* %2, align 4
-  %3 = call i32 @gettimeofday(%struct.timeval* noundef @_sysy_end, i8* noundef null) #4
-  %4 = load i32, i32* %2, align 4
-  %5 = load i32, i32* @_sysy_idx, align 4
-  %6 = sext i32 %5 to i64
-  %7 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_l2, i64 0, i64 %6
-  store i32 %4, i32* %7, align 4
-  %8 = load i64, i64* getelementptr inbounds (%struct.timeval, %struct.timeval* @_sysy_end, i32 0, i32 0), align 8
-  %9 = load i64, i64* getelementptr inbounds (%struct.timeval, %struct.timeval* @_sysy_start, i32 0, i32 0), align 8
-  %10 = sub nsw i64 %8, %9
-  %11 = mul nsw i64 1000000, %10
-  %12 = load i64, i64* getelementptr inbounds (%struct.timeval, %struct.timeval* @_sysy_end, i32 0, i32 1), align 8
-  %13 = add nsw i64 %11, %12
-  %14 = load i64, i64* getelementptr inbounds (%struct.timeval, %struct.timeval* @_sysy_start, i32 0, i32 1), align 8
-  %15 = sub nsw i64 %13, %14
-  %16 = load i32, i32* @_sysy_idx, align 4
-  %17 = sext i32 %16 to i64
-  %18 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_us, i64 0, i64 %17
-  %19 = load i32, i32* %18, align 4
-  %20 = sext i32 %19 to i64
-  %21 = add nsw i64 %20, %15
-  %22 = trunc i64 %21 to i32
-  store i32 %22, i32* %18, align 4
-  %23 = load i32, i32* @_sysy_idx, align 4
-  %24 = sext i32 %23 to i64
-  %25 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_us, i64 0, i64 %24
-  %26 = load i32, i32* %25, align 4
-  %27 = sdiv i32 %26, 1000000
-  %28 = load i32, i32* @_sysy_idx, align 4
-  %29 = sext i32 %28 to i64
-  %30 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_s, i64 0, i64 %29
-  %31 = load i32, i32* %30, align 4
-  %32 = add nsw i32 %31, %27
-  store i32 %32, i32* %30, align 4
-  %33 = load i32, i32* @_sysy_idx, align 4
-  %34 = sext i32 %33 to i64
-  %35 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_us, i64 0, i64 %34
-  %36 = load i32, i32* %35, align 4
-  %37 = srem i32 %36, 1000000
-  store i32 %37, i32* %35, align 4
-  %38 = load i32, i32* @_sysy_idx, align 4
-  %39 = sext i32 %38 to i64
-  %40 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_s, i64 0, i64 %39
-  %41 = load i32, i32* %40, align 4
-  %42 = sdiv i32 %41, 60
-  %43 = load i32, i32* @_sysy_idx, align 4
-  %44 = sext i32 %43 to i64
-  %45 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_m, i64 0, i64 %44
-  %46 = load i32, i32* %45, align 4
-  %47 = add nsw i32 %46, %42
-  store i32 %47, i32* %45, align 4
-  %48 = load i32, i32* @_sysy_idx, align 4
-  %49 = sext i32 %48 to i64
-  %50 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_s, i64 0, i64 %49
-  %51 = load i32, i32* %50, align 4
-  %52 = srem i32 %51, 60
-  store i32 %52, i32* %50, align 4
-  %53 = load i32, i32* @_sysy_idx, align 4
-  %54 = sext i32 %53 to i64
-  %55 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_m, i64 0, i64 %54
-  %56 = load i32, i32* %55, align 4
-  %57 = sdiv i32 %56, 60
-  %58 = load i32, i32* @_sysy_idx, align 4
-  %59 = sext i32 %58 to i64
-  %60 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_h, i64 0, i64 %59
-  %61 = load i32, i32* %60, align 4
-  %62 = add nsw i32 %61, %57
-  store i32 %62, i32* %60, align 4
-  %63 = load i32, i32* @_sysy_idx, align 4
-  %64 = sext i32 %63 to i64
-  %65 = getelementptr inbounds [1024 x i32], [1024 x i32]* @_sysy_m, i64 0, i64 %64
-  %66 = load i32, i32* %65, align 4
-  %67 = srem i32 %66, 60
-  store i32 %67, i32* %65, align 4
-  %68 = load i32, i32* @_sysy_idx, align 4
-  %69 = add nsw i32 %68, 1
-  store i32 %69, i32* @_sysy_idx, align 4
-  ret void
-}
 
 attributes #0 = { noinline nounwind optnone uwtable "frame-pointer"="all" "min-legal-vector-width"="0" "no-trapping-math"="true" "stack-protector-buffer-size"="8" "target-cpu"="x86-64" "target-features"="+cx8,+fxsr,+mmx,+sse,+sse2,+x87" "tune-cpu"="generic" }
 attributes #1 = { "frame-pointer"="all" "no-trapping-math"="true" "stack-protector-buffer-size"="8" "target-cpu"="x86-64" "target-features"="+cx8,+fxsr,+mmx,+sse,+sse2,+x87" "tune-cpu"="generic" }

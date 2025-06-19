@@ -60,6 +60,10 @@ public:
     tfStack.push({trueTarget, falseTarget});
   }
 
+  std::pair<BasicBlock*, BasicBlock*> topTF(){
+    return tfStack.top();
+  }
+  
   void popTF() {
     tfStack.pop();
   }

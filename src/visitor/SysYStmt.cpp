@@ -47,9 +47,6 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
             exit(EXIT_FAILURE);
         }
         // 跳转到 exit 块
-        auto exitBlock = func->addBasicBlock("exit");
-        builder.createUncondBrInst(exitBlock, {});
-        builder.setPosition(exitBlock, exitBlock->begin());
         builder.createReturnInst(nullptr);
         return nullptr;
     }
@@ -230,14 +227,15 @@ std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
  */
 std::any SysYIRGenerator::visitBreakStmt(SysYParser::BreakStmtContext *ctx)
 {
-    // 获取当前函数和基本块
-    //auto *currentBB = builder.getBasicBlock();
-    //auto *func = currentBB->getParent();
-
-    // 获取当前循环的退出块
+    // 获取当前基本块,当前循环的退出块
+    BasicBlock *currentBB = builder.getBasicBlock();
     BasicBlock *exitBlock = builder.getCurrExit();
+
+    // 创建无条件跳转到退出块的指令
     builder.createUncondBrInst(exitBlock, {});
 
+    currentBB->addSuccessor(exitBlock);
+    exitBlock->addPredecessor(currentBB);
     // 创建一个新的基本块（因为 break 是终止指令）
     //auto *unreachableBlock = func->addBasicBlock("break.unreachable");
     //builder.setPosition(unreachableBlock, unreachableBlock->begin());
@@ -257,14 +255,15 @@ std::any SysYIRGenerator::visitBreakStmt(SysYParser::BreakStmtContext *ctx)
  */
 std::any SysYIRGenerator::visitContinueStmt(SysYParser::ContinueStmtContext *ctx)
 {
-    // 获取当前函数和基本块
-    //auto *currentBB = builder.getBasicBlock(); // 获取当前基本块
-    //auto *func = currentBB->getParent(); // 获取当前基本块所属的函数
+    // 获取当前基本块,当前循环的继续目标块
+    BasicBlock*currentBB = builder.getBasicBlock();
+    BasicBlock *continueBlock = builder.getCurrCond();
 
-    // 获取当前循环的继续目标块
-    BasicBlock *continueBlock = builder.getCurrCond(); // 获取循环的继续目标块
-    builder.createUncondBrInst(continueBlock, {}); // 创建无条件跳转到继续块的指令
-
+    // 创建无条件跳转到继续块的指令
+    builder.createUncondBrInst(continueBlock, {}); 
+    
+    currentBB->addSuccessor(continueBlock);
+    continueBlock->addPredecessor(currentBB);
     // 创建一个新的基本块（因为 continue 是终止指令）
     //auto *unreachableBlock = func->addBasicBlock("continue.unreachable"); // 添加一个不可达的基本块
     //builder.setPosition(unreachableBlock, unreachableBlock->begin()); // 设置构建器的位置到不可达基本块的开始
@@ -305,9 +304,15 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
     
     BasicBlock *falseTarget = elsePtr ? elsePtr : mergePtr;
     builder.pushTF(thenPtr, falseTarget);
+
     Value *condValue = std::any_cast<Value *>(visitCond(ctx->cond()));
+    
+    auto tfPair = builder.topTF();
     builder.popTF();
-    builder.createCondBrInst(condValue, thenPtr, falseTarget, {}, {});
+    auto trueTarget = tfPair.first;
+    auto falseTarget = tfPair.second;
+    builder.createCondBrInst(condValue, trueTarget, falseTarget, {}, {});
+    
     thenPtr->addPredecessor(condPtr);
     falseTarget->addPredecessor(condPtr);
     condPtr->addSuccessor(thenPtr);
@@ -407,45 +412,85 @@ std::any SysYIRGenerator::visitWhileStmt(SysYParser::WhileStmtContext *ctx)
     builder.createUncondBrInst(condPtr, {});
     func->addBasicBlock(std::move(condBlock));
 
-    //cond
-    {
-        // 处理条件判断块
-        builder.setPosition(condPtr, condPtr->begin());
-        builder.pushTF(bodyPtr, exitPtr); // 设置break/continue目标
 
-        // 获取条件值（已经是i1类型）
-        Value *condValue = std::any_cast<Value *>(visitCond(ctx->cond()));
-        builder.popTF();
+    // 处理条件判断块
+    builder.setPosition(condPtr, condPtr->begin());
+    builder.pushTF(bodyPtr, exitPtr); // 设置break/continue目标
 
-        // 直接使用比较结果跳转
-        builder.createCondBrInst(condValue, bodyPtr, exitPtr, {}, {});
-        condPtr->addSuccessor(bodyPtr);
-        condPtr->addSuccessor(exitPtr);
-        bodyPtr->addPredecessor(condPtr);
-        exitPtr->addPredecessor(condPtr);
+    // 获取条件值（已经是i1类型）
+    Value *condValue = std::any_cast<Value *>(visitCond(ctx->cond()));
+    
+    auto tfPair = builder.topTF();
+    builder.popTF();
+    auto trueTarget = tfPair.first;
+    auto falseTarget = tfPair.second;
+   
+    // 直接使用比较结果跳转
+    bool isAlwaysTrue=0;
+    bool isAlwaysFalse=0;
+    if(condValue->isConstant()){
+        auto *constCond = dynamic_cast<ConstantValue *>(condValue);
+        if (constCond->isI1() && constCond->getBool()) {
+            isAlwaysTrue = true;
+        } else if (constCond->isI32() && constCond->getInt() != 0) {
+            isAlwaysTrue = true;
+        } else if (constCond->isFloat() && constCond->getFloat() != 0.0f) {
+            isAlwaysTrue = true;
+        } else {
+            isAlwaysFalse = true;
+        }
     }
 
-    // 处理循环体
-    {
-        func->addBasicBlock(std::move(bodyBlock));
-        builder.setPosition(bodyPtr, bodyPtr->begin());
-        ctx->stmt()->accept(this);
-        auto bodylastBB = builder.getBasicBlock();
-        bool NeedsBr = bodylastBB->getInstructions().empty() || 
-                        !bodylastBB->getInstructions().back()->isTerminator();
-        if(NeedsBr){
-            builder.createUncondBrInst(condPtr, {});
-            bodylastBB->addSuccessor(condPtr);
-            condPtr->addPredecessor(bodylastBB);
-        }
-        
-        builder.popCondExit();
+    if (isAlwaysTrue) {
+        builder.createUncondBrInst(trueTarget, {});
+        condPtr->addSuccessor(trueTarget);
+        trueTarget->addPredecessor(condPtr);
+    } 
+    else if(isAlwaysFalse){
+        builder.createUncondBrInst(falseTarget, {});
+        condPtr->addSuccessor(falseTarget);
+        falseTarget->addPredecessor(condPtr);
+    }
+    else {
+        // 正常条件：创建条件分支
+        builder.createCondBrInst(condValue, trueTarget, falseTarget, {}, {});
+        condPtr->addSuccessor(trueTarget);
+        condPtr->addSuccessor(falseTarget);
+        trueTarget->addPredecessor(condPtr);
+        falseTarget->addPredecessor(condPtr);
     }
     
-    // 设置退出块位置
-    func->addBasicBlock(std::move(exitBlock));
-    builder.setPosition(exitPtr, exitPtr->begin());
+    // 处理循环体
+    func->addBasicBlock(std::move(bodyBlock));
+    builder.setPosition(bodyPtr, bodyPtr->begin());
+    bool hasBreakStatement = false;
 
+    ctx->stmt()->accept(this);
+
+    for (auto* pred : exitPtr->getPredecessors()) {
+        if (pred != condPtr) {
+            hasBreakStatement = true;
+            break;
+        }
+    }
+    auto bodylastBB = builder.getBasicBlock();
+    bool NeedsBr = bodylastBB->getInstructions().empty() || 
+                    !bodylastBB->getInstructions().back()->isTerminator();
+    if(NeedsBr){
+        builder.createUncondBrInst(condPtr, {});
+        bodylastBB->addSuccessor(condPtr);
+        condPtr->addPredecessor(bodylastBB);
+    }
+    
+    builder.popCondExit();
+    
+    
+    // 设置退出块位置
+    if(!(isAlwaysTrue&&!hasBreakStatement)){
+        func->addBasicBlock(std::move(exitBlock));
+        builder.setPosition(exitPtr, exitPtr->begin());
+    }
+    
     return nullptr;
 }
 

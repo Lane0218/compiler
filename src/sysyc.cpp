@@ -20,6 +20,11 @@
 #include <unistd.h>
 #include <sstream>
 
+// 前向声明不再需要
+// namespace ARM {
+// class ARMAsmPrinter;
+// }
+
 using namespace std;
 using namespace antlr4;
 using namespace sysy;
@@ -431,237 +436,165 @@ void testARMInstructionSet()
     Utils::Debug::info("\nARM InstructionSet 测试完成");
 }
 
-// 测试ARM指令和汇编打印器
-void testARMInstruction()
+// 添加一个新的测试函数，用于构建ARM数据结构并使用ARMAsmPrinter输出
+void testARMStructureAndPrinter()
 {
     Utils::Debug::setDebugLevel(Utils::DebugLevel::DEBUG);
-    Utils::Debug::info("开始测试ARM指令和汇编打印器...");
+    Utils::Debug::info("开始测试ARM数据结构和ARMAsmPrinter模块...");
 
-    // 创建一个字符串流用于输出
-    std::stringstream ss;
-    ARM::ARMAsmPrinter printer(ss);
+    // 创建ARM模块
+    auto armModule = std::make_unique<Target::ARM::ARMModule>("test_arm_module");
+    
+    // 创建全局变量
+    auto globalVar1 = std::make_unique<Target::ARM::ARMGlobalVariable>("global_var1", 4);
+    globalVar1->setAlignment(4);
+    
+    // 添加初始化数据
+    std::vector<uint8_t> initData = {0x01, 0x02, 0x03, 0x04};
+    globalVar1->setInitialData(initData);
+    
+    // 创建常量全局变量
+    auto globalVar2 = std::make_unique<Target::ARM::ARMGlobalVariable>("global_const", 8);
+    globalVar2->setConstant(true);
+    globalVar2->setAlignment(8);
+    
+    // 添加全局变量到模块
+    armModule->addGlobalVariable(std::move(globalVar1));
+    armModule->addGlobalVariable(std::move(globalVar2));
 
-    Utils::Debug::info("1. 创建基本ARM指令并打印");
-
-    // 创建ADD指令: add x0, x1, x2
-    auto addInst = std::make_unique<Target::ARM::ARMInstruction>(Target::ARM::ARMInstrType::ADD);
-    addInst->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(ARM::Register::X0)));
-    addInst->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(ARM::Register::X1)));
-    addInst->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(ARM::Register::X2)));
+    // 创建ARM函数
+    auto mainFunc = std::make_unique<Target::ARM::ARMFunction>("main");
     
-    // 打印ADD指令
-    printer.printInstruction(addInst.get(), "简单的ADD指令");
-    
-    // 创建SUB指令: sub x3, x4, #42
-    auto subInst = std::make_unique<Target::ARM::ARMInstruction>(Target::ARM::ARMInstrType::SUB);
-    subInst->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(ARM::Register::X3)));
-    subInst->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(ARM::Register::X4)));
-    subInst->addOperand(Target::ARM::ARMOperand::createImmediate(42));
-    
-    // 打印SUB指令
-    printer.printInstruction(subInst.get(), "带立即数的SUB指令");
-    
-    // 创建LDR指令: ldr x5, [x6, #16]
-    auto ldrInst = std::make_unique<Target::ARM::ARMInstruction>(Target::ARM::ARMInstrType::LDR);
-    ldrInst->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(ARM::Register::X5)));
-    ldrInst->addOperand(Target::ARM::ARMOperand::createMemory(static_cast<int>(ARM::Register::X6), 16));
-    
-    // 打印LDR指令
-    printer.printInstruction(ldrInst.get(), "内存加载指令");
-    
-    // 创建条件分支指令: b.eq label1
-    auto branchInst = std::make_unique<Target::ARM::ARMInstruction>(Target::ARM::ARMInstrType::BCOND);
-    branchInst->setCondition(ARM::ConditionCode::EQ);
-    branchInst->addOperand(Target::ARM::ARMOperand::createLabel(".label1"));
-    
-    // 打印条件分支指令
-    printer.printInstruction(branchInst.get(), "条件分支指令");
-    
-    Utils::Debug::info("2. 从MIR指令创建ARM指令");
-    
-    // 创建一个MIR ADD指令
-    auto mirAddInst = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::ADD);
-    mirAddInst->addOperand(MIR::MachineOperand::createVReg(1, MIR::VRegType::Integer)); // 目标寄存器
-    mirAddInst->addOperand(MIR::MachineOperand::createVReg(2, MIR::VRegType::Integer)); // 源寄存器1
-    mirAddInst->addOperand(MIR::MachineOperand::createImmediate(123)); // 源操作数2（立即数）
-    
-    // 将MIR指令转换为ARM指令
-    auto armInsts = Target::ARM::ARMInstruction::fromMIR(mirAddInst.get());
-    
-    Utils::Debug::info("MIR ADD指令转换为" + std::to_string(armInsts.size()) + "条ARM指令");
-    
-    // 打印转换后的ARM指令
-    for (const auto& armInst : armInsts) {
-        printer.printInstruction(armInst.get(), "从MIR转换: " + mirAddInst->toString());
-    }
-    
-    // 创建一个MIR SUB指令
-    auto mirSubInst = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::SUB);
-    mirSubInst->addOperand(MIR::MachineOperand::createVReg(3, MIR::VRegType::Integer)); // 目标寄存器
-    mirSubInst->addOperand(MIR::MachineOperand::createVReg(4, MIR::VRegType::Integer)); // 源寄存器1
-    mirSubInst->addOperand(MIR::MachineOperand::createVReg(5, MIR::VRegType::Integer)); // 源寄存器2
-    
-    // 将MIR指令转换为ARM指令
-    armInsts = Target::ARM::ARMInstruction::fromMIR(mirSubInst.get());
-    
-    Utils::Debug::info("MIR SUB指令转换为" + std::to_string(armInsts.size()) + "条ARM指令");
-    
-    // 打印转换后的ARM指令
-    for (const auto& armInst : armInsts) {
-        printer.printInstruction(armInst.get(), "从MIR转换: " + mirSubInst->toString());
-    }
-    
-    // 输出生成的汇编代码
-    Utils::Debug::info("\n生成的ARM汇编代码:\n" + ss.str());
-    
-    Utils::Debug::info("ARM指令和汇编打印器测试完成");
-}
-
-// 测试MIR->汇编码流程
-void testMIRToAssembly() {
-    Utils::Debug::setDebugLevel(Utils::DebugLevel::DEBUG);
-    Utils::Debug::info("开始测试MIR->汇编码流程");
-
-    // 创建模块
-    auto module = std::make_unique<MIR::MachineModule>("test_module");
-
-    // 创建函数
-    auto func = std::make_unique<MIR::MachineFunction>("main");
-    func->setReturnType(MIR::VRegType::Integer);
+    // 设置栈帧大小
+    mainFunc->setStackFrameSize(64);
 
     // 创建基本块
-    auto entryBlock = std::make_unique<MIR::MachineBasicBlock>("entry");
-
-    // 创建整数虚拟寄存器
-    int vreg1 = func->createVirtualRegister(MIR::VRegType::Integer);
-    int vreg2 = func->createVirtualRegister(MIR::VRegType::Integer);
+    auto entryBlock = std::make_unique<Target::ARM::ARMBasicBlock>(".LBB0_1");
+    auto loopBlock = std::make_unique<Target::ARM::ARMBasicBlock>(".LBB0_2");
+    auto exitBlock = std::make_unique<Target::ARM::ARMBasicBlock>(".LBB0_3");
     
-    // 创建浮点虚拟寄存器
-    int fvreg1 = func->createVirtualRegister(MIR::VRegType::Float);
-    int fvreg2 = func->createVirtualRegister(MIR::VRegType::Float);
-    int fvreg3 = func->createVirtualRegister(MIR::VRegType::Float);
-    int fvreg4 = func->createVirtualRegister(MIR::VRegType::Float);
-    int fvreg5 = func->createVirtualRegister(MIR::VRegType::Float);
-    int fvreg6 = func->createVirtualRegister(MIR::VRegType::Float);
+    // 为入口基本块添加指令
+    // 1. 设置栈指针
+    auto subSp = std::make_unique<Target::ARM::ARMInstruction>(::ARM::Opcode::SUB);
+    subSp->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(::ARM::Register::SP)));
+    subSp->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(::ARM::Register::SP)));
+    subSp->addOperand(Target::ARM::ARMOperand::createImmediate(64));
+    entryBlock->addInstruction(std::move(subSp));
 
-    // 创建指令：vreg1 = 5
-    auto moveInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::MOVE);
-    moveInstr->addOperand(MIR::MachineOperand::createVReg(vreg1, MIR::VRegType::Integer));
-    moveInstr->addOperand(MIR::MachineOperand::createImmediate(5));
-    moveInstr->setComment("load constant 5");
-    Utils::Debug::info("创建MOVE指令: " + moveInstr->toString());
+    // 2. 加载全局变量
+    auto ldr1 = std::make_unique<Target::ARM::ARMInstruction>(::ARM::Opcode::LDR);
+    ldr1->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(::ARM::Register::X0)));
+    ldr1->addOperand(Target::ARM::ARMOperand::createSymbol("global_var1"));
+    entryBlock->addInstruction(std::move(ldr1));
 
-    // 创建ADD指令：vreg2 = vreg1 + 7
-    auto addInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::ADD);
-    addInstr->addOperand(MIR::MachineOperand::createVReg(vreg2, MIR::VRegType::Integer));
-    addInstr->addOperand(MIR::MachineOperand::createVReg(vreg1, MIR::VRegType::Integer));
-    addInstr->addOperand(MIR::MachineOperand::createImmediate(7));
-    addInstr->setComment("add vreg1 + 7");
-    Utils::Debug::info("创建ADD指令: " + addInstr->toString());
+    // 3. 寄存器操作
+    auto mov1 = std::make_unique<Target::ARM::ARMInstruction>(::ARM::Opcode::MOV);
+    mov1->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(::ARM::Register::X1)));
+    mov1->addOperand(Target::ARM::ARMOperand::createImmediate(10));
+    entryBlock->addInstruction(std::move(mov1));
 
-    // 测试FMOV指令：fvreg1 = 3.14
-    auto fmovInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::FMOV);
-    fmovInstr->addOperand(MIR::MachineOperand::createVReg(fvreg1, MIR::VRegType::Float));
+    // 4. 比较并跳转到循环
+    auto cmp1 = std::make_unique<Target::ARM::ARMInstruction>(::ARM::Opcode::CMP);
+    cmp1->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(::ARM::Register::X0)));
+    cmp1->addOperand(Target::ARM::ARMOperand::createImmediate(0));
+    entryBlock->addInstruction(std::move(cmp1));
     
-    // 创建浮点立即数 3.14
-    union {
-        float f;
-        int32_t i;
-    } converter;
-    converter.f = 3.14f;
+    auto bgt = std::make_unique<Target::ARM::ARMInstruction>(::ARM::Opcode::BCOND);
+    bgt->setCondition(::ARM::ConditionCode::GT);
+    bgt->addOperand(Target::ARM::ARMOperand::createSymbol(".LBB0_2"));
+    entryBlock->addInstruction(std::move(bgt));
     
-    fmovInstr->addOperand(MIR::MachineOperand::createImmediate(converter.i));
-    fmovInstr->setComment("load float constant 3.14");
-    Utils::Debug::info("创建FMOV指令: " + fmovInstr->toString());
+    // 5. 直接跳转到退出块
+    auto b1 = std::make_unique<Target::ARM::ARMInstruction>(::ARM::Opcode::B);
+    b1->addOperand(Target::ARM::ARMOperand::createSymbol(".LBB0_3"));
+    entryBlock->addInstruction(std::move(b1));
 
-    // 测试FCVT指令：fvreg2 = (float)vreg1
-    auto fcvtInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::FCVT);
-    fcvtInstr->addOperand(MIR::MachineOperand::createVReg(fvreg2, MIR::VRegType::Float));
-    fcvtInstr->addOperand(MIR::MachineOperand::createVReg(vreg1, MIR::VRegType::Integer));
-    fcvtInstr->setComment("convert int to float");
-    Utils::Debug::info("创建FCVT指令: " + fcvtInstr->toString());
+    // 为循环基本块添加指令
+    // 1. 简单的算术操作
+    auto add1 = std::make_unique<Target::ARM::ARMInstruction>(::ARM::Opcode::ADD);
+    add1->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(::ARM::Register::X2)));
+    add1->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(::ARM::Register::X0)));
+    add1->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(::ARM::Register::X1)));
+    loopBlock->addInstruction(std::move(add1));
 
-    // 测试FADD指令：fvreg3 = fvreg1 + fvreg2
-    auto faddInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::FADD);
-    faddInstr->addOperand(MIR::MachineOperand::createVReg(fvreg3, MIR::VRegType::Float));
-    faddInstr->addOperand(MIR::MachineOperand::createVReg(fvreg1, MIR::VRegType::Float));
-    faddInstr->addOperand(MIR::MachineOperand::createVReg(fvreg2, MIR::VRegType::Float));
-    faddInstr->setComment("float add");
-    Utils::Debug::info("创建FADD指令: " + faddInstr->toString());
+    // 2. 存储操作
+    auto str1 = std::make_unique<Target::ARM::ARMInstruction>(::ARM::Opcode::STR);
+    str1->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(::ARM::Register::X2)));
+    str1->addOperand(Target::ARM::ARMOperand::createMemory(static_cast<int>(::ARM::Register::SP), 8));
+    loopBlock->addInstruction(std::move(str1));
 
-    // 测试FABS指令：fvreg4 = |fvreg3|
-    auto fabsInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::FABS);
-    fabsInstr->addOperand(MIR::MachineOperand::createVReg(fvreg4, MIR::VRegType::Float));
-    fabsInstr->addOperand(MIR::MachineOperand::createVReg(fvreg3, MIR::VRegType::Float));
-    fabsInstr->setComment("float abs");
-    Utils::Debug::info("创建FABS指令: " + fabsInstr->toString());
+    // 3. 递减计数器
+    auto sub1 = std::make_unique<Target::ARM::ARMInstruction>(::ARM::Opcode::SUB);
+    sub1->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(::ARM::Register::X1)));
+    sub1->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(::ARM::Register::X1)));
+    sub1->addOperand(Target::ARM::ARMOperand::createImmediate(1));
+    loopBlock->addInstruction(std::move(sub1));
 
-    // 测试FNEG指令：fvreg5 = -fvreg4
-    auto fnegInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::FNEG);
-    fnegInstr->addOperand(MIR::MachineOperand::createVReg(fvreg5, MIR::VRegType::Float));
-    fnegInstr->addOperand(MIR::MachineOperand::createVReg(fvreg4, MIR::VRegType::Float));
-    fnegInstr->setComment("float negate");
-    Utils::Debug::info("创建FNEG指令: " + fnegInstr->toString());
-
-    // 测试FCVTZS指令：vreg2 = (int)fvreg5
-    auto fcvtzsInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::FCVTZS);
-    fcvtzsInstr->addOperand(MIR::MachineOperand::createVReg(vreg2, MIR::VRegType::Integer));
-    fcvtzsInstr->addOperand(MIR::MachineOperand::createVReg(fvreg5, MIR::VRegType::Float));
-    fcvtzsInstr->setComment("convert float to int");
-    Utils::Debug::info("创建FCVTZS指令: " + fcvtzsInstr->toString());
-
-    // 创建返回指令：return vreg2
-    auto retInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::RETURN);
-    retInstr->addOperand(MIR::MachineOperand::createVReg(vreg2, MIR::VRegType::Integer));
-    Utils::Debug::info("创建RETURN指令: " + retInstr->toString());
-
-    // 将指令添加到基本块
-    entryBlock->addInstruction(std::move(moveInstr));
-    entryBlock->addInstruction(std::move(addInstr));
-    entryBlock->addInstruction(std::move(fmovInstr));
-    entryBlock->addInstruction(std::move(fcvtInstr));
-    entryBlock->addInstruction(std::move(faddInstr));
-    entryBlock->addInstruction(std::move(fabsInstr));
-    entryBlock->addInstruction(std::move(fnegInstr));
-    entryBlock->addInstruction(std::move(fcvtzsInstr));
-    entryBlock->addInstruction(std::move(retInstr));
-
-    // 将基本块添加到函数
-    func->addBasicBlock(std::move(entryBlock));
-
-    // 将函数添加到模块
-    module->addFunction(std::move(func));
+    // 4. 比较并有条件跳转
+    auto cmp2 = std::make_unique<Target::ARM::ARMInstruction>(::ARM::Opcode::CMP);
+    cmp2->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(::ARM::Register::X1)));
+    cmp2->addOperand(Target::ARM::ARMOperand::createImmediate(0));
+    loopBlock->addInstruction(std::move(cmp2));
     
-    Utils::Debug::info("MIR模块创建完成: \n" + module->toString());
+    auto bne = std::make_unique<Target::ARM::ARMInstruction>(::ARM::Opcode::BCOND);
+    bne->setCondition(::ARM::ConditionCode::NE);
+    bne->addOperand(Target::ARM::ARMOperand::createSymbol(".LBB0_2"));
+    loopBlock->addInstruction(std::move(bne));
 
-    // 创建ARM指令选择器
-    Target::ARM::ARMInstrSelect instrSelect;
-    Utils::Debug::info("开始执行ARM指令选择...");
+    // 为退出基本块添加指令
+    // 1. 加载结果
+    auto ldr2 = std::make_unique<Target::ARM::ARMInstruction>(::ARM::Opcode::LDR);
+    ldr2->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(::ARM::Register::X0)));
+    ldr2->addOperand(Target::ARM::ARMOperand::createMemory(static_cast<int>(::ARM::Register::SP), 8));
+    exitBlock->addInstruction(std::move(ldr2));
+    
+    // 2. 恢复栈指针
+    auto addSp = std::make_unique<Target::ARM::ARMInstruction>(::ARM::Opcode::ADD);
+    addSp->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(::ARM::Register::SP)));
+    addSp->addOperand(Target::ARM::ARMOperand::createRegister(static_cast<int>(::ARM::Register::SP)));
+    addSp->addOperand(Target::ARM::ARMOperand::createImmediate(64));
+    exitBlock->addInstruction(std::move(addSp));
+    
+    // 3. 返回指令
+    auto ret = std::make_unique<Target::ARM::ARMInstruction>(::ARM::Opcode::RET);
+    exitBlock->addInstruction(std::move(ret));
 
-    // 执行指令选择
-    bool changed = instrSelect.runOnModule(module.get());
-    Utils::Debug::info("指令选择完成，changed = " + std::to_string(changed));
-    Utils::Debug::info("指令选择后的MIR模块: \n" + module->toString());
+    // 添加基本块到函数
+    mainFunc->addBasicBlock(std::move(entryBlock));
+    mainFunc->addBasicBlock(std::move(loopBlock));
+    mainFunc->addBasicBlock(std::move(exitBlock));
 
-    // 创建ARM汇编打印器
+    // 创建外部函数引用
+    auto printfFunc = std::make_unique<Target::ARM::ARMFunction>("printf");
+    printfFunc->setExternal(true);
+
+    // 添加函数到模块
+    armModule->addFunction(std::move(mainFunc));
+    armModule->addFunction(std::move(printfFunc));
+
+    // 创建ARMAsmPrinter并输出到stringstream
     std::stringstream ss;
-    ARM::ARMAsmPrinter printer(ss);
-    Utils::Debug::info("开始生成ARM汇编代码...");
-
-    // 打印汇编代码
-    printer.printModule(module.get());
+    Target::ARM::ARMAsmPrinter printer(ss);
+    
+    // 打印ARM模块
+    Utils::Debug::info("生成ARM汇编代码...");
+    printer.printARMModule(armModule.get());
+    
+    // 获取汇编代码字符串
     std::string asmCode = ss.str();
-    Utils::Debug::info("生成的汇编代码：\n" + asmCode);
+    Utils::Debug::info("生成的ARM汇编代码：\n" + asmCode);
 
     // 输出到文件
-    std::ofstream fout("test_output.s");
+    std::ofstream fout("test_arm_output.s");
     if (fout) {
         fout << asmCode;
         fout.close();
-        Utils::Debug::info("汇编代码已写入 test_output.s");
+        Utils::Debug::info("ARM汇编代码已写入 test_arm_output.s");
     } else {
-        Utils::Debug::error("无法打开输出文件 test_output.s");
+        Utils::Debug::error("无法打开输出文件 test_arm_output.s");
     }
+    
+    Utils::Debug::info("ARM数据结构和ARMAsmPrinter测试完成！");
 }
 
 int main(int argc, char **argv)
@@ -695,6 +628,12 @@ int main(int argc, char **argv)
     //Utils::Debug::cleanup();
     //Utils::Debug::info("Running MIR to Assembly test...[END]");
     //return EXIT_SUCCESS;
+
+    // 运行ARM数据结构和ARMAsmPrinter测试
+    // Utils::Debug::info("Running ARM Structure and AsmPrinter test...");
+    // testARMStructureAndPrinter();
+    // Utils::Debug::cleanup();
+    // return EXIT_SUCCESS;
 
     // 原始编译器代码从这里开始
     Utils::Debug::info("SysY Compiler started");
@@ -833,7 +772,7 @@ int main(int argc, char **argv)
 
         // generate assembly
         Utils::Debug::info("Starting assembly generation...");
-
+        /*
         // 使用新的后端代码生成流程
         // 步骤1：使用MIRBuilder将IR转换为MIR
         MIR::MIRBuilder mirBuilder;
@@ -864,7 +803,7 @@ int main(int argc, char **argv)
         } else {
             Utils::Debug::error("Failed to write assembly code to test_output.s");
         }
-
+        
         Utils::Debug::info("Assembly generation completed");
 
         if (argStopAfter == "asm" || argStopAfter.empty())
@@ -873,6 +812,7 @@ int main(int argc, char **argv)
             Utils::Debug::cleanup();
             return EXIT_SUCCESS;
         }
+        */
     }
     catch (const exception &e)
     {
