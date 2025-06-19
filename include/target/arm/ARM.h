@@ -1,0 +1,200 @@
+// ARM instruction representation
+#ifndef ARM_ARM_H
+#define ARM_ARM_H
+
+#include "target/arm/ARMInstructionSet.h"
+#include "target/arm/ARMRegisterInfo.h"
+#include "target/arm/ARMInstruction.h"
+#include <iostream>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+// 前向声明ARMInstruction.h中的类
+namespace Target {
+namespace ARM {
+class ARMInstruction;
+class ARMOperand;
+}
+}
+
+// 定义我们自己的类，使用不同的名称
+namespace Target {
+namespace ARM {
+
+// Forward declarations
+class ARMModule;
+class ARMFunction;
+class ARMBasicBlock;
+
+// ARM Basic Block class
+class ARMBasicBlock {
+private:
+    std::string name;
+    std::vector<std::unique_ptr<ARMInstruction>> instructions;
+    ARMFunction* parent;
+    
+    // Control flow graph
+    std::vector<ARMBasicBlock*> predecessors;
+    std::vector<ARMBasicBlock*> successors;
+    
+public:
+    ARMBasicBlock(const std::string& name);
+    ~ARMBasicBlock() = default;
+    
+    // Instruction management
+    void addInstruction(std::unique_ptr<ARMInstruction> instr);
+    void insertInstruction(size_t pos, std::unique_ptr<ARMInstruction> instr);
+    void removeInstruction(size_t pos);
+    const std::vector<std::unique_ptr<ARMInstruction>>& getInstructions() const { return instructions; }
+    std::vector<std::unique_ptr<ARMInstruction>>& getInstructions() { return instructions; }
+    size_t getInstructionCount() const { return instructions.size(); }
+    
+    // Basic information
+    const std::string& getName() const { return name; }
+    void setParent(ARMFunction* func) { parent = func; }
+    ARMFunction* getParent() const { return parent; }
+    
+    // Control flow
+    void addPredecessor(ARMBasicBlock* pred);
+    void addSuccessor(ARMBasicBlock* succ);
+    void removePredecessor(ARMBasicBlock* pred);
+    void removeSuccessor(ARMBasicBlock* succ);
+    const std::vector<ARMBasicBlock*>& getPredecessors() const { return predecessors; }
+    const std::vector<ARMBasicBlock*>& getSuccessors() const { return successors; }
+    
+    bool empty() const { return instructions.empty(); }
+    std::string toString() const;
+    
+    // No copy constructor or assignment
+    ARMBasicBlock(const ARMBasicBlock&) = delete;
+    ARMBasicBlock& operator=(const ARMBasicBlock&) = delete;
+};
+
+// ARM Function class
+class ARMFunction {
+private:
+    std::string name;
+    std::vector<std::unique_ptr<ARMBasicBlock>> basicBlocks;
+    ARMModule* parent;
+    
+    // Function attributes
+    bool isExternal;
+    
+    // Stack frame information
+    int stackFrameSize;
+    std::unordered_map<int, int> spillSlots; // Virtual register to stack slot mapping
+    
+public:
+    ARMFunction(const std::string& name);
+    ~ARMFunction() = default;
+    
+    // Basic block management
+    void addBasicBlock(std::unique_ptr<ARMBasicBlock> block);
+    const std::vector<std::unique_ptr<ARMBasicBlock>>& getBasicBlocks() const { return basicBlocks; }
+    std::vector<std::unique_ptr<ARMBasicBlock>>& getBasicBlocks() { return basicBlocks; }
+    ARMBasicBlock* getBasicBlock(const std::string& name);
+    size_t getBasicBlockCount() const { return basicBlocks.size(); }
+    
+    // Basic information
+    const std::string& getName() const { return name; }
+    void setParent(ARMModule* module) { parent = module; }
+    ARMModule* getParent() const { return parent; }
+    
+    void setExternal(bool ext) { isExternal = ext; }
+    bool getExternal() const { return isExternal; }
+    
+    // Stack frame management
+    void setStackFrameSize(int size) { stackFrameSize = size; }
+    int getStackFrameSize() const { return stackFrameSize; }
+    void setSpillSlot(int vreg, int slot) { spillSlots[vreg] = slot; }
+    int getSpillSlot(int vreg) const;
+    
+    // Statistics
+    size_t getInstructionCount() const;
+    
+    std::string toString() const;
+    
+    // No copy constructor or assignment
+    ARMFunction(const ARMFunction&) = delete;
+    ARMFunction& operator=(const ARMFunction&) = delete;
+};
+
+// ARM Global Variable class
+class ARMGlobalVariable {
+private:
+    std::string name;
+    size_t size;
+    size_t alignment;
+    bool isConstant;
+    std::vector<uint8_t> initialData;
+    
+public:
+    ARMGlobalVariable(const std::string& name, size_t size);
+    ~ARMGlobalVariable() = default;
+    
+    // Basic information
+    const std::string& getName() const { return name; }
+    
+    void setConstant(bool constant) { isConstant = constant; }
+    bool getConstant() const { return isConstant; }
+    
+    void setSize(size_t s) { size = s; }
+    size_t getSize() const { return size; }
+    
+    void setAlignment(size_t align) { alignment = align; }
+    size_t getAlignment() const { return alignment; }
+    
+    void setInitialData(const std::vector<uint8_t>& data) { initialData = data; }
+    const std::vector<uint8_t>& getInitialData() const { return initialData; }
+    
+    std::string toString() const;
+    
+    // No copy constructor or assignment
+    ARMGlobalVariable(const ARMGlobalVariable&) = delete;
+    ARMGlobalVariable& operator=(const ARMGlobalVariable&) = delete;
+};
+
+// ARM Module class - represents the entire compilation unit
+class ARMModule {
+private:
+    std::string name;
+    std::vector<std::unique_ptr<ARMFunction>> functions;
+    std::vector<std::unique_ptr<ARMGlobalVariable>> globalVariables;
+    
+public:
+    ARMModule(const std::string& name);
+    ~ARMModule() = default;
+    
+    // Function management
+    void addFunction(std::unique_ptr<ARMFunction> function);
+    const std::vector<std::unique_ptr<ARMFunction>>& getFunctions() const { return functions; }
+    std::vector<std::unique_ptr<ARMFunction>>& getFunctions() { return functions; }
+    ARMFunction* getFunction(const std::string& name);
+    size_t getFunctionCount() const { return functions.size(); }
+    
+    // Global variable management
+    void addGlobalVariable(std::unique_ptr<ARMGlobalVariable> globalVar);
+    const std::vector<std::unique_ptr<ARMGlobalVariable>>& getGlobalVariables() const { return globalVariables; }
+    std::vector<std::unique_ptr<ARMGlobalVariable>>& getGlobalVariables() { return globalVariables; }
+    ARMGlobalVariable* getGlobalVariable(const std::string& name);
+    size_t getGlobalVariableCount() const { return globalVariables.size(); }
+    
+    // Basic information
+    const std::string& getName() const { return name; }
+    
+    // String representation
+    std::string toString() const;
+    
+    // No copy constructor or assignment
+    ARMModule(const ARMModule&) = delete;
+    ARMModule& operator=(const ARMModule&) = delete;
+};
+
+} // namespace ARM
+} // namespace Target
+
+#endif // ARM_ARM_H 
