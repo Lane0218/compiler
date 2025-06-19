@@ -43,7 +43,28 @@ for subdir in "${SUBDIRS[@]}"; do
             echo "$filename：执行结果相同" >> "./temp_file/testLOG/$log_filename"
             echo "1" >> "$tmpfile" 
         else
-            echo "$filename：执行结果不同" >> "./temp_file/testLOG/$log_filename"
+            # 彩色输出（红色）
+            RED='\033[0;31m'
+            NC='\033[0m'
+            # 获取.sy和.ir文件路径
+            base_name="${filename%.rlog}"
+            sy_path=$(find ./testdata ./classtest -name "$base_name.sy" | head -n 1)
+            ir_path=$(find ./temp_file/my_mid ./classtest -name "$base_name.ir" | head -n 1)
+            # 打印到日志文件
+            echo -e "${RED}$filename：执行结果不同${NC}" | tee -a "./temp_file/testLOG/$log_filename"
+            echo "[正确结果 .out] ($output_file):" | tee -a "./temp_file/testLOG/$log_filename"
+            cat "$output_file" | tee -a "./temp_file/testLOG/$log_filename"
+            echo "[你的结果 .rlog] ($source_file):" | tee -a "./temp_file/testLOG/$log_filename"
+            cat "$source_file" | tee -a "./temp_file/testLOG/$log_filename"
+            echo "[对应.sy文件] $sy_path" | tee -a "./temp_file/testLOG/$log_filename"
+            echo "[对应.ir文件] $ir_path" | tee -a "./temp_file/testLOG/$log_filename"
+            # === 新增：将相关文件复制到 cmp_log 子文件夹 ===
+            cmp_dir="./temp_file/log/cmp_log/$base_name"
+            mkdir -p "$cmp_dir"
+            [ -f "$sy_path" ] && cp "$sy_path" "$cmp_dir/"
+            [ -f "$ir_path" ] && cp "$ir_path" "$cmp_dir/"
+            [ -f "$output_file" ] && cp "$output_file" "$cmp_dir/"
+            [ -f "$source_file" ] && cp "$source_file" "$cmp_dir/"
         fi
     done
 done
