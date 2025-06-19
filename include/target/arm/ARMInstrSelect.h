@@ -1,3 +1,19 @@
+/**
+ * @file ARMInstrSelect.h
+ * @brief ARM指令选择模块
+ * 
+ * 本文件定义了ARM指令选择器ARMInstrSelect，负责将MIR指令转换为ARM指令序列。
+ * 这是后端代码生成的核心部分，实现了平台无关的MIR到ARM特定指令的映射。
+ * 
+ * 指令选择过程包括：
+ * 1. 从MIR模块构建ARM模块
+ * 2. 从MIR函数构建ARM函数
+ * 3. 将MIR基本块映射到ARM基本块
+ * 4. 将MIR指令转换为适当的ARM指令序列
+ * 
+ * 对于不同类型的指令（算术、内存、控制流、浮点），采用特定的转换策略。
+ */
+
 #ifndef ARM_INSTR_SELECT_H
 #define ARM_INSTR_SELECT_H
 
