@@ -289,6 +289,8 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
 
     // 创建merge块
     auto mergeBlock = std::make_unique<BasicBlock>("if.merge." + std::to_string(currentIfID));
+    
+    //得到指向各个基本块的指针
     BasicBlock *mergePtr = mergeBlock.get();
     BasicBlock *condPtr = condBlock.get();
     BasicBlock *thenPtr = thenBlock.get();
@@ -299,18 +301,22 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
     auto *prevBlock = builder.getBasicBlock();
     prevBlock->addSuccessor(condPtr);
     condPtr->addPredecessor(prevBlock);
+
     builder.createUncondBrInst(condPtr, {});
     builder.setPosition(condPtr, condPtr->begin());
     
+    BasicBlock *trueTarget = thenPtr;
     BasicBlock *falseTarget = elsePtr ? elsePtr : mergePtr;
     builder.pushTF(thenPtr, falseTarget);
 
     Value *condValue = std::any_cast<Value *>(visitCond(ctx->cond()));
     
-    auto tfPair = builder.topTF();
+    std::pair<sysy::BasicBlock *, sysy::BasicBlock *>  tfPair = builder.topTF();
     builder.popTF();
-    auto trueTarget = tfPair.first;
-    auto falseTarget = tfPair.second;
+    trueTarget = tfPair.first;
+    falseTarget = tfPair.second;
+    cerr<<"if"<<ifCounter<<"  ";
+    cerr<<"TRUETARGET:"<<trueTarget->getName()<<"FALSETARGET"<<falseTarget->getName()<<endl;
     builder.createCondBrInst(condValue, trueTarget, falseTarget, {}, {});
     
     thenPtr->addPredecessor(condPtr);
