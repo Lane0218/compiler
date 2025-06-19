@@ -24,7 +24,7 @@ for subdir in "${SUBDIRS[@]}"; do
     source_subdir="$SOURCE_DIR/$subdir"
     output_subdir="$OUTPUT_DIR/$subdir"
     
-    echo "[chdir]处理目录: $source_subdir → $output_subdir" >> "./testLOG/$log_filename"
+    echo "[chdir]处理目录: $source_subdir → $output_subdir" >> "./temp_file/testLOG/$log_filename"
     find "$source_subdir" -maxdepth 1 -type f -name "*.rlog" -print0 | while IFS= read -r -d $'\0' source_file; do
 
         filename=$(basename "$source_file")
@@ -34,16 +34,16 @@ for subdir in "${SUBDIRS[@]}"; do
         output_file="$output_subdir/$output_filename"
         
         if [ ! -f "$output_file" ]; then
-            echo -e "${YELLOW}跳过: $output_file 不存在${NC}" >> "./testLOG/$log_filename"
+            echo -e "${YELLOW}跳过: $output_file 不存在${NC}" >> "./temp_file/testLOG/$log_filename"
             continue
         fi
         
         # 只去除换行符后比较
         if diff -q <(tr -d '\n' < "$source_file") <(tr -d '\n' < "$output_file") >/dev/null; then
-            echo "$filename：执行结果相同" >> "./testLOG/$log_filename"
+            echo "$filename：执行结果相同" >> "./temp_file/testLOG/$log_filename"
             echo "1" >> "$tmpfile" 
         else
-            echo "$filename：执行结果不同" >> "./testLOG/$log_filename"
+            echo "$filename：执行结果不同" >> "./temp_file/testLOG/$log_filename"
         fi
     done
 done
@@ -51,5 +51,5 @@ done
 total=$(wc -l < "$tmpfile")
 rm "$tmpfile"  # 删除临时文件
 
-echo "执行正确比例：$total/$total_n" >> "./testLOG/$log_filename"
-cat "./testLOG/$log_filename"
+echo "执行正确比例：$total/$total_n" >> "./temp_file/testLOG/$log_filename"
+cat "./temp_file/testLOG/$log_filename"
