@@ -1,4 +1,6 @@
 #!/bin/bash
+# 本脚本会将栈大小设置为64MB（ulimit -s 65536），如需使用系统默认栈大小请注释掉下一行
+ulimit -s 65536
 SOURCE_DIR="temp_file/my_mid/my_exe"
 LOG_DIR="temp_file/log/r_log"
 INPUT_DIR="testdata"

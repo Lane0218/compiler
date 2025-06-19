@@ -1,3 +1,4 @@
+./build/bin/compiler ./testdata/functional/000mem2reg.sy --emit-ir -o ./temp_file/my_mid/my_ir/functional/000mem2reg.ir -d -l ./temp_file/log/cplog/functional/000mem2reg.log
 ./build/bin/compiler ./testdata/functional/00_main.sy --emit-ir -o ./temp_file/my_mid/my_ir/functional/00_main.ir -d -l ./temp_file/log/cplog/functional/00_main.log
 ./build/bin/compiler ./testdata/functional/01_var_defn2.sy --emit-ir -o ./temp_file/my_mid/my_ir/functional/01_var_defn2.ir -d -l ./temp_file/log/cplog/functional/01_var_defn2.log
 ./build/bin/compiler ./testdata/functional/02_var_defn3.sy --emit-ir -o ./temp_file/my_mid/my_ir/functional/02_var_defn3.ir -d -l ./temp_file/log/cplog/functional/02_var_defn3.log

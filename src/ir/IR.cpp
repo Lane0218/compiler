@@ -611,6 +611,26 @@ void GetElementPtrInst::print(std::ostream& os) const {
     printOperand(os, getIndex(i));
   }
 }
+
+void MemsetInst::print(std::ostream& os) const {
+    os << "memset ";
+    // 打印目标指针
+    os << *getDst()->getType() << " ";
+    printOperand(os, getDst());
+    os << ", ";
+    // 打印填充值
+    os << *getVal()->getType() << " ";
+    printOperand(os, getVal());
+    os << ", ";
+    // 打印长度
+    os << *getLen()->getType() << " ";
+    printOperand(os, getLen());
+    os << ", ";
+    // 打印 isVolatile
+    os << *getIsVolatile()->getType() << " ";
+    printOperand(os, getIsVolatile());
+}
+
 void PhiInst::print(std::ostream &os) const {
     if (hasName()) {
         os << '%' << getName() << " = ";
