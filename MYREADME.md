@@ -180,3 +180,16 @@ sudo apt install qemu-user
 2. 检查 ret 指令使用是否正确
 3. 确认函数序言和尾声结构完整
 4. 查看是否有重复的返回指令
+
+
+
+单个文件测试：
+1. 生成无优化ir的汇编文件 bash ./temp_file/shells/to_s.sh -d 文件夹名(无前缀，仅func/h_func/perf) -f 文件名(无前缀后缀，例:00_main)
+e.g. bash ./temp_file/shells/to_s.sh -d functional -f 00_main.sy
+
+2. 生成优化ir的汇编文件 bash ./temp_file/shells/opt_to_s.sh -d 文件夹名(无前缀，仅func/h_func/perf) -f 文件名(无前缀后缀，例:00_main)
+e.g. bash ./temp_file/shells/opt_to_s.sh -d functional -f 00_main.sy
+
+3. 执行汇编文件 bash ./temp_file/shells/to_cmp.sh -d 文件夹名(无前缀，仅func/h_func/perf) -f 文件名(无前缀后缀，例:00_main)
+e.g. bash ./temp_file/shells/to_cmp.sh -d performance -f h-9-02
+<第三步优化了功能，对于单个文件也有cmp.sh的添加错误功能；当错误被修改，cmp_log下的文件夹会自动删除>
