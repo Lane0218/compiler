@@ -54,7 +54,8 @@ void usage(int code = EXIT_FAILURE)
                       "  --emit-ir\t\temit IR representation\n"
                       "  --emit-opt-ir\t\temit optimized IR representation\n"
                       "  --disable-opt\t\tdisable IR optimization\n"
-                      "  --enable-opt\t\tenable IR optimization (default)\n";
+                      "  --enable-opt\t\tenable IR optimization (default)\n"
+                      "  --test-mir-to-arm\trun MIR to ARM conversion test\n";
     cerr << msg;
     exit(code);
 }
@@ -64,7 +65,7 @@ void parseArgs(int argc, char **argv)
     // 定义长选项
     static struct option long_options[] = { { "help", no_argument, 0, 'h' }, { "emit-mir", no_argument, 0, 1000 },
         { "emit-ir", no_argument, 0, 1001 }, { "emit-opt-ir", no_argument, 0, 1002 }, { "disable-opt", no_argument, 0, 1003 },
-        { "enable-opt", no_argument, 0, 1004 }, { 0, 0, 0, 0 } };
+        { "enable-opt", no_argument, 0, 1004 }, { "test-mir-to-arm", no_argument, 0, 1005 }, { 0, 0, 0, 0 } };
 
     const char *optstr = "hfs:o:dvl:";
     int         opt = 0;
@@ -111,6 +112,10 @@ void parseArgs(int argc, char **argv)
         case 1004: // --enable-opt
             argEnableOptimization = true;
             argDisableOptimization = false;
+            break;
+        case 1005: // --test-mir-to-arm
+            // 运行MIR到ARM转换测试的标志
+            argStopAfter = "test-mir-to-arm";
             break;
         case '?':
             // getopt_long 已经打印了错误信息
@@ -597,6 +602,99 @@ void testARMStructureAndPrinter()
     Utils::Debug::info("ARM数据结构和ARMAsmPrinter测试完成！");
 }
 
+// 测试MIR到ARM的转换流程
+void testMIRtoARM()
+{
+    Utils::Debug::info("开始测试MIR到ARM的转换流程...");
+
+    // 1. 创建MIR模块
+    auto mirModule = std::make_unique<MIR::MachineModule>("test_mir_to_arm");
+
+    // 2. 创建MIR函数
+    auto mirFunc = std::make_unique<MIR::MachineFunction>("test_function");
+    mirFunc->setReturnType(MIR::VRegType::Integer);
+
+    // 3. 创建MIR基本块
+    auto entryBlock = std::make_unique<MIR::MachineBasicBlock>("entry");
+
+    // 4. 创建虚拟寄存器
+    int vreg1 = mirFunc->createVirtualRegister(MIR::VRegType::Integer);
+    int vreg2 = mirFunc->createVirtualRegister(MIR::VRegType::Integer);
+    int vreg3 = mirFunc->createVirtualRegister(MIR::VRegType::Integer);
+
+    // 5. 创建MIR指令
+    // 指令1：vreg1 = 42 (立即数加载)
+    auto moveInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::MOVE);
+    moveInstr->addOperand(MIR::MachineOperand::createVReg(vreg1, MIR::VRegType::Integer));
+    moveInstr->addOperand(MIR::MachineOperand::createImmediate(42));
+    moveInstr->setComment("加载常量42到虚拟寄存器1");
+    entryBlock->addInstruction(std::move(moveInstr));
+
+    // 指令2：vreg2 = 58 (立即数加载)
+    auto moveInstr2 = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::MOVE);
+    moveInstr2->addOperand(MIR::MachineOperand::createVReg(vreg2, MIR::VRegType::Integer));
+    moveInstr2->addOperand(MIR::MachineOperand::createImmediate(58));
+    moveInstr2->setComment("加载常量58到虚拟寄存器2");
+    entryBlock->addInstruction(std::move(moveInstr2));
+
+    // 指令3：vreg3 = vreg1 + vreg2 (加法运算)
+    auto addInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::ADD);
+    addInstr->addOperand(MIR::MachineOperand::createVReg(vreg3, MIR::VRegType::Integer));
+    addInstr->addOperand(MIR::MachineOperand::createVReg(vreg1, MIR::VRegType::Integer));
+    addInstr->addOperand(MIR::MachineOperand::createVReg(vreg2, MIR::VRegType::Integer));
+    addInstr->setComment("将寄存器1和寄存器2相加，结果存入寄存器3");
+    entryBlock->addInstruction(std::move(addInstr));
+
+    // 指令4：return vreg3 (返回结果)
+    auto retInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::RETURN);
+    retInstr->addOperand(MIR::MachineOperand::createVReg(vreg3, MIR::VRegType::Integer));
+    retInstr->setComment("返回计算结果");
+    entryBlock->addInstruction(std::move(retInstr));
+
+    // 将基本块添加到函数
+    mirFunc->addBasicBlock(std::move(entryBlock));
+
+    // 将函数添加到模块
+    mirModule->addFunction(std::move(mirFunc));
+
+    // 输出生成的MIR
+    Utils::Debug::info("生成的MIR结构:");
+    Utils::Debug::info(mirModule->toString());
+
+    // 6. 使用ARM指令选择器将MIR转换为ARM指令
+    Target::ARM::ARMInstrSelect instrSelect;
+    auto armModule = instrSelect.select(mirModule.get());
+    
+    if (!armModule) {
+        Utils::Debug::error("ARM模块生成失败!");
+        return;
+    }
+
+    // 7. 输出ARM汇编代码
+    Utils::Debug::info("生成的ARM汇编代码:");
+    
+    // 使用字符串流来捕获输出
+    std::stringstream ss;
+    Target::ARM::ARMAsmPrinter printer(ss);
+    printer.printARMModule(armModule.get());
+    
+    // 输出ARM汇编代码
+    std::string armCode = ss.str();
+    Utils::Debug::info(armCode);
+    
+    // 同时将结果写入文件
+    std::ofstream outputFile("test_mir_to_arm_output.s");
+    if (outputFile.is_open()) {
+        outputFile << armCode;
+        outputFile.close();
+        Utils::Debug::info("ARM汇编代码已写入文件: test_mir_to_arm_output.s");
+    } else {
+        Utils::Debug::error("无法打开输出文件!");
+    }
+    
+    Utils::Debug::info("MIR到ARM的转换测试完成。");
+}
+
 int main(int argc, char **argv)
 {
     parseArgs(argc, argv);
@@ -632,6 +730,11 @@ int main(int argc, char **argv)
     // 运行ARM数据结构和ARMAsmPrinter测试
     // Utils::Debug::info("Running ARM Structure and AsmPrinter test...");
     // testARMStructureAndPrinter();
+    // Utils::Debug::cleanup();
+    // return EXIT_SUCCESS;
+
+    // Utils::Debug::info("运行MIR到ARM转换测试...");
+    // testMIRtoARM();
     // Utils::Debug::cleanup();
     // return EXIT_SUCCESS;
 

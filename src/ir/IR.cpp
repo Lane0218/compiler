@@ -611,6 +611,21 @@ void GetElementPtrInst::print(std::ostream& os) const {
     printOperand(os, getIndex(i));
   }
 }
+
+//call void @llvm.memset.p0i8.i64(i8* <dst>, i8 <val>, i64 <len>, i1 <isvolatile>)
+void MemsetInst::print(std::ostream& os) const {
+  os << "call void @llvm.memset.p0i8.i64(";
+  os << "i8* ";
+  printOperand(os, getDst());
+  os << ", i8 ";
+  printOperand(os, getVal());
+  os << ", i64 ";
+  printOperand(os, getLen());
+  os << ", i1 ";
+  printOperand(os, getIsVolatile());
+  os << ")";
+}
+
 void PhiInst::print(std::ostream &os) const {
     if (hasName()) {
         os << '%' << getName() << " = ";

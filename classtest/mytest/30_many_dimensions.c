@@ -1,4 +1,5 @@
-//clang -S -emit-llvm 30_many_dimensions.c -o 30_many_dimensions.ll
+//clang -target aarch64-linux-gnu -S -emit-llvm 30_many_dimensions.c -o 30_many_dimensions.ll
+//llc -march=arm64 30_many_dimensions.ll -o 30.s
 int sum(int a0[], int a1[][2], int a2[][2][2], int a3[][2][2][2], int a4[][2][2][2][2],
       int a5[][2][2][2][2][2], int a6[][2][2][2][2][2][2], int a7[][2][2][2][2][2][2][2],
       int a8[][2][2][2][2][2][2][2][2], int a9[][2][2][2][2][2][2][2][2][2], int a10[][2][2][2][2][2][2][2][2][2][2],
