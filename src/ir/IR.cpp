@@ -612,23 +612,18 @@ void GetElementPtrInst::print(std::ostream& os) const {
   }
 }
 
+//call void @llvm.memset.p0i8.i64(i8* <dst>, i8 <val>, i64 <len>, i1 <isvolatile>)
 void MemsetInst::print(std::ostream& os) const {
-    os << "memset ";
-    // 打印目标指针
-    os << *getDst()->getType() << " ";
-    printOperand(os, getDst());
-    os << ", ";
-    // 打印填充值
-    os << *getVal()->getType() << " ";
-    printOperand(os, getVal());
-    os << ", ";
-    // 打印长度
-    os << *getLen()->getType() << " ";
-    printOperand(os, getLen());
-    os << ", ";
-    // 打印 isVolatile
-    os << *getIsVolatile()->getType() << " ";
-    printOperand(os, getIsVolatile());
+  os << "call void @llvm.memset.p0i8.i64(";
+  os << "i8* ";
+  printOperand(os, getDst());
+  os << ", i8 ";
+  printOperand(os, getVal());
+  os << ", i64 ";
+  printOperand(os, getLen());
+  os << ", i1 ";
+  printOperand(os, getIsVolatile());
+  os << ")";
 }
 
 void PhiInst::print(std::ostream &os) const {
