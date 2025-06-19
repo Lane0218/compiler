@@ -1,3 +1,18 @@
+/**
+ * @file ARMInstruction.cpp
+ * @brief ARM指令和操作数表示的实现
+ * 
+ * 本文件实现了ARMInstruction.h中定义的ARM指令和操作数类。
+ * 主要提供ARM指令的构建、格式化和操作功能，是代码生成的核心组件之一。
+ * 
+ * 主要实现包括：
+ * - ARM指令构造和管理
+ * - 操作数格式化为字符串
+ * - 从MIR指令映射到ARM指令的转换逻辑
+ * - 指令打印和表示方法
+ * 
+ * 这些实现使得编译器能够生成有效的ARM指令序列并输出可读的汇编代码。
+ */
 #include "target/arm/ARMInstruction.h"
 #include "target/arm/ARM.h"
 #include "target/arm/ARMInstructionSet.h"

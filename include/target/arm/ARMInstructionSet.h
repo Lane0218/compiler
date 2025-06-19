@@ -1,3 +1,19 @@
+/**
+ * @file ARMInstructionSet.h
+ * @brief ARM指令集定义
+ * 
+ * 本文件定义了ARM指令集的核心组件，包括操作码、条件码、寻址模式等。
+ * 它为ARM后端提供了指令表示的基础，定义了支持的ARM指令及其特性。
+ * 
+ * 主要内容包括：
+ * - Opcode枚举：表示ARM支持的指令操作码
+ * - ConditionCode枚举：表示条件分支的条件码
+ * - AddressingMode枚举：定义内存操作的寻址模式
+ * - InstructionSet类：提供指令相关的工具方法
+ * 
+ * 该文件为指令选择和代码生成提供了必要的ARM架构信息。
+ */
+
 #ifndef ARM_INSTRUCTION_SET_H
 #define ARM_INSTRUCTION_SET_H
 

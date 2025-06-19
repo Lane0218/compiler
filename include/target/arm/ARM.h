@@ -1,3 +1,18 @@
+/**
+ * @file ARM.h
+ * @brief ARM后端核心数据结构定义
+ * 
+ * 本文件定义了ARM后端的核心数据结构，包括ARM模块、函数、基本块和全局变量等。
+ * 这些数据结构构成了ARM代码生成的基础，为指令选择、寄存器分配和代码生成提供了
+ * 必要的数据表示。主要包含以下关键类：
+ * - ARMModule：表示完整的ARM编译单元
+ * - ARMFunction：表示ARM函数
+ * - ARMBasicBlock：表示ARM基本块
+ * - ARMGlobalVariable：表示ARM全局变量
+ * 
+ * 这些类与MIR中的对应类相似，但包含了ARM特定的信息和功能。
+ */
+
 // ARM instruction representation
 #ifndef ARM_ARM_H
 #define ARM_ARM_H

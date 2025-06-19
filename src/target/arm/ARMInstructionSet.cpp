@@ -1,3 +1,21 @@
+/**
+ * @file ARMInstructionSet.cpp
+ * @brief ARM指令集定义的实现
+ * 
+ * 本文件实现了ARMInstructionSet.h中定义的ARM指令集相关功能。
+ * 它提供了ARM指令属性、操作码名称和条件码名称等信息的实现，
+ * 为指令选择和代码生成提供必要的ARM架构知识。
+ * 
+ * 主要实现包括：
+ * - 指令名称与操作码的映射表
+ * - 条件码字符串表示
+ * - 指令属性查询方法（如浮点/向量指令判定）
+ * - 指令支持的寻址模式
+ * - 条件分支处理逻辑
+ * 
+ * 该文件的实现确保生成的代码符合ARM指令集规范。
+ */
+
 #include "target/arm/ARMInstructionSet.h"
 #include <cassert>
 
