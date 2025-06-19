@@ -385,6 +385,7 @@ public:
         kGetElementPtr = 0x1UL << 42,
         kPhi = 0x1UL << 43,
         kZext = 0x1UL << 44,
+        kMemset = 0x1UL << 45,
     };
 
 protected:
@@ -1085,64 +1086,51 @@ public:
 }; // class Instruction
 
 class Function;
-//! Function call.
+//! Function call instruction
 class CallInst : public Instruction
 {
     friend class IRBuilder;
-
 protected:
     CallInst(Function *callee, const std::vector<Value *> &args = {}, BasicBlock *parent = nullptr, const std::string &name = "");
-
 public:
     static bool classof(const Value *value)
     {
         return value->getKind() == kCall;
     }
-
-public:
     Function *getCallee() const;
-    auto      getArguments() const
+    auto getArguments() const
     {
         return make_range(std::next(operand_begin()), operand_end());
     }
-
-public:
     void print(std::ostream &os) const override;
 }; // class CallInst
 
-//! Unary instruction, includes '!', '-' and type conversion.
+//! Unary instruction, includes '!', '-' and type conversion
 class UnaryInst : public Instruction
 {
     friend class IRBuilder;
-
 protected:
     UnaryInst(Kind kind, Type *type, Value *operand, BasicBlock *parent = nullptr, const std::string &name = "")
         : Instruction(kind, type, parent, name)
     {
         addOperand(operand);
     }
-
 public:
     static bool classof(const Value *value)
     {
         return Instruction::classof(value) and static_cast<const Instruction *>(value)->isUnary();
     }
-
-public:
     Value *getOperand() const
     {
         return User::getOperand(0);
     }
-
-public:
     void print(std::ostream &os) const override;
 }; // class UnaryInst
 
-//! Binary instruction, e.g., arithmatic, relation, logic, etc.
+//! Binary instruction, e.g., arithmetic, relation, logic, etc.
 class BinaryInst : public Instruction
 {
     friend class IRBuilder;
-
 protected:
     BinaryInst(Kind kind, Type *type, Value *lhs, Value *rhs, BasicBlock *parent, const std::string &name = "")
         : Instruction(kind, type, parent, name)
@@ -1150,14 +1138,11 @@ protected:
         addOperand(lhs);
         addOperand(rhs);
     }
-
 public:
     static bool classof(const Value *value)
     {
         return Instruction::classof(value) and static_cast<const Instruction *>(value)->isBinary();
     }
-
-public:
     Value *getLhs() const
     {
         return getOperand(0);
@@ -1166,16 +1151,13 @@ public:
     {
         return getOperand(1);
     }
-
-public:
     void print(std::ostream &os) const override;
 }; // class BinaryInst
 
-//! The return statement
+//! Return instruction
 class ReturnInst : public Instruction
 {
     friend class IRBuilder;
-
 protected:
     ReturnInst(Value *value = nullptr, BasicBlock *parent = nullptr)
         : Instruction(kReturn, Type::getVoidType(), parent, "")
@@ -1183,14 +1165,11 @@ protected:
         if (value)
             addOperand(value);
     }
-
 public:
     static bool classof(const Value *value)
     {
         return value->getKind() == kReturn;
     }
-
-public:
     bool hasReturnValue() const
     {
         return not operands.empty();
@@ -1199,16 +1178,13 @@ public:
     {
         return hasReturnValue() ? getOperand(0) : nullptr;
     }
-
-public:
     void print(std::ostream &os) const override;
 }; // class ReturnInst
 
-//! Unconditional branch
+//! Unconditional branch instruction
 class UncondBrInst : public Instruction
 {
     friend class IRBuilder;
-
 protected:
     UncondBrInst(BasicBlock *block, std::vector<Value *> args, BasicBlock *parent = nullptr)
         : Instruction(Value::kBr, Type::getVoidType(), parent, "")
@@ -1217,14 +1193,11 @@ protected:
         addOperand(block);
         addOperands(args);
     }
-
 public:
     static bool classof(const Value *value)
     {
         return value->getKind() == Value::kBr;
     }
-
-public:
     BasicBlock *getBlock() const
     {
         return dyncast<BasicBlock>(getOperand(0));
@@ -1233,16 +1206,13 @@ public:
     {
         return make_range(std::next(operand_begin()), operand_end());
     }
-
-public:
     void print(std::ostream &os) const override;
 }; // class UncondBrInst
 
-//! Conditional branch
+//! Conditional branch instruction
 class CondBrInst : public Instruction
 {
     friend class IRBuilder;
-
 protected:
     CondBrInst(Value *condition, BasicBlock *thenBlock, BasicBlock *elseBlock, const std::vector<Value *> &thenArgs,
         const std::vector<Value *> &elseArgs, BasicBlock *parent = nullptr)
@@ -1255,14 +1225,11 @@ protected:
         addOperands(thenArgs);
         addOperands(elseArgs);
     }
-
 public:
     static bool classof(const Value *value)
     {
         return value->getKind() == Value::kCondBr;
     }
-
-public:
     Value *getCondition() const
     {
         return getOperand(0);
@@ -1287,30 +1254,24 @@ public:
         auto end = operand_end();
         return make_range(begin, end);
     }
-
-public:
     void print(std::ostream &os) const override;
 }; // class CondBrInst
 
-//! Allocate memory for stack variables, used for non-global variable declartion
+//! Stack memory allocation instruction (for non-global variable declaration)
 class AllocaInst : public Instruction
 {
     friend class IRBuilder;
-
 protected:
     AllocaInst(Type *type, const std::vector<Value *> &dims = {}, BasicBlock *parent = nullptr, const std::string &name = "")
         : Instruction(kAlloca, type, parent, name)
     {
         addOperands(dims);
     }
-
 public:
     static bool classof(const Value *value)
     {
         return value->getKind() == kAlloca;
     }
-
-public:
     int getNumDims() const
     {
         return getNumOperands();
@@ -1327,38 +1288,29 @@ public:
     {
         return getOperand(index);
     }
-
-public:
     void print(std::ostream &os) const override;
 }; // class AllocaInst
 
-//! Load a value from memory address specified by a pointer value
+//! Load instruction: load a value from memory address specified by a pointer value
 class LoadInst : public Instruction
 {
     friend class IRBuilder;
-
 protected:
     LoadInst(Value *pointer, const std::vector<Value *> &indices = {}, BasicBlock *parent = nullptr, const std::string &name = "")
         : Instruction(kLoad, pointer->getType()->as<PointerType>()->getBaseType(), parent, name)
     {
-        // 添加指针操作数
         if (pointer) {
             addOperand(pointer);
         }
-        
-        // 批量添加索引操作数
         if (!indices.empty()) {
             addOperands(indices);
         }
     }
-
 public:
     static bool classof(const Value *value)
     {
         return value->getKind() == kLoad;
     }
-
-public:
     int getNumIndices() const
     {
         return getNumOperands() - 1;
@@ -1375,39 +1327,28 @@ public:
     {
         return getOperand(index + 1);
     }
-
-public:
     void print(std::ostream &os) const override;
 }; // class LoadInst
 
-//! Store a value to memory address specified by a pointer value
+//! Store instruction: store a value to memory address specified by a pointer value
 class StoreInst : public Instruction
 {
     friend class IRBuilder;
-
 protected:
     StoreInst(Value *value, Value *pointer, const std::vector<Value *> &indices = {}, BasicBlock *parent = nullptr, const std::string &name = "")
         : Instruction(kStore, Type::getVoidType(), parent, name)
     {
-        // 添加第一个操作数（value）
         addOperand(value);
-        
-        // 添加第二个操作数（pointer）
         addOperand(pointer);
-        
-        // 批量添加索引操作数
         if (!indices.empty()) {
             addOperands(indices);
         }
     }
-
 public:
     static bool classof(const Value *value)
     {
         return value->getKind() == kStore;
     }
-
-public:
     int getNumIndices() const
     {
         return getNumOperands() - 2;
@@ -1428,15 +1369,13 @@ public:
     {
         return getOperand(index + 2);
     }
-
-public:
     void print(std::ostream &os) const override;
 }; // class StoreInst
 
+//! GetElementPtr instruction: pointer arithmetic for arrays/structs
 class GetElementPtrInst : public Instruction
 {
     friend class IRBuilder;
-
 protected:
     GetElementPtrInst(Type *resultType, Value * arrPointer, const std::vector<Value *> &indices, const std::vector<size_t> &dims = {},
         const std::vector<size_t> &curDims = {}, BasicBlock *parent = nullptr, const std::string &name = "")
@@ -1450,27 +1389,22 @@ protected:
             addOperand(index);
         }
     }
-
 public:
     static bool classof(const Value *value)
     {
         return value->getKind() == kGetElementPtr;
     }
-
     Value *getArrPointer() const{
         return getOperand(0);
     }
-
     size_t getNumIndices() const
     {
         return getNumOperands() - 1;
     }
-
     Value *getIndex(size_t i) const
     {
         return getOperand(i + 1);
     }
-
     std::vector<Value *> getIndices() const
     {
         std::vector<Value *> result;
@@ -1480,7 +1414,6 @@ public:
         }
         return result;
     }
-
     const std::vector<size_t> &getDims() const
     {
         return dims_;
@@ -1489,48 +1422,73 @@ public:
     {
         return curDims_;
     }
-
     void print(std::ostream &os) const override;
-
 private:
     std::vector<size_t> dims_;
     std::vector<size_t> curDims_;
-};
+}; // class GetElementPtrInst
 
+//! Memset instruction: memset(i8* <dest>, i8 <val>, i64 <len>, i1 <isvolatile>)
+class MemsetInst : public Instruction {
+    friend class IRBuilder;
+protected:
+    MemsetInst(Value* dst, Value* val, Value* len, Value* isVolatile, BasicBlock* parent = nullptr)
+        : Instruction(kMemset, Type::getVoidType(), parent, "") {
+        addOperand(dst);
+        addOperand(val);
+        addOperand(len);
+        addOperand(isVolatile);
+    }
+public:
+    static bool classof(const Value* value) {
+        return value->getKind() == kMemset;
+    }
+    Value* getDst() const 
+    {
+         return getOperand(0); 
+    }
+    Value* getVal() const 
+    { 
+        return getOperand(1); 
+    }
+    Value* getLen() const 
+    {
+         return getOperand(2); 
+    }
+    Value* getIsVolatile() const 
+    {
+         return getOperand(3);
+    }
+    void print(std::ostream& os) const override;
+}; // class MemsetInst
+
+//! Phi instruction: SSA value selection based on control flow
 class PhiInst : public Instruction
 {
     friend class IRBuilder;
     AllocaInst* alloca; // 关联的alloca指令
-
 public:
     PhiInst(Type *type, BasicBlock *parent, const std::string &name = "")
         : Instruction(kPhi, type, parent, name)
     {
     }
-
-public:
     static bool classof(const Value *value)
     {
         return value->getKind() == kPhi;
     }
-
-public:
     void addIncoming(Value *value, BasicBlock *block)
     {
         addOperand(value);
         addOperand(block);
     }
-
     int getNumIncomings() const
     {
         return getNumOperands() / 2;
     }
-
     Value *getIncomingValue(int i) const
     {
         return getOperand(2 * i);
     }
-
     BasicBlock *getIncomingBlock(int i) const
     {
         return dyncast<BasicBlock>(getOperand(2 * i + 1));
@@ -1540,40 +1498,32 @@ public:
     void print(std::ostream &os) const override;
 }; // class PhiInst
 
-//! Zero extend a value to a wider integer type
+//! Zero extension instruction: zero extend a value to a wider integer type
 class ZextInst : public Instruction {
     friend class IRBuilder;
-
 protected:
     ZextInst(Value *value, Type *targetType, BasicBlock *parent = nullptr, const std::string &name = "")
         : Instruction(kZext, targetType, parent, name)
     {
         addOperand(value);
     }
-
 public:
     static bool classof(const Value *value)
     {
         return value->getKind() == kZext;
     }
-
-public:
     Value *getValue() const
     {
         return getOperand(0);
     }
-    
     Type *getSourceType() const
     {
         return getValue()->getType();
     }
-    
     Type *getTargetType() const
     {
         return getType();
     }
-
-public:
     void print(std::ostream &os) const override;
 }; // class ZextInst
 
