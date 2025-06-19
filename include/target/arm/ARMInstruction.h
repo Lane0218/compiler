@@ -228,27 +228,11 @@ public:
      */
     std::string toString() const;
     
-    /**
-     * @brief 从MIR指令创建ARM指令
-     * 
-     * @param mirInst MIR指令
-     * @return 创建的ARM指令列表
-     */
-    static std::vector<std::unique_ptr<ARMInstruction>> fromMIR(const MIR::MachineInstruction* mirInst);
-    
 private:
     ARMInstrType type;                  // 指令类型
     ARMCondition condition;             // 条件码
     std::vector<ARMOperand> operands;   // 操作数列表
 };
-
-/**
- * @brief 从MIR指令创建ARM指令
- * 
- * @param mirInst MIR指令
- * @return 创建的ARM指令列表
- */
-std::vector<std::unique_ptr<class ARMInstruction>> createARMInstructionsFromMIR(const MIR::MachineInstruction* mirInst);
 
 } // namespace ARM
 } // namespace Target
