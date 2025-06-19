@@ -1,3 +1,19 @@
+/**
+ * @file ARMRegisterAllocator.h
+ * @brief ARM寄存器分配器
+ * 
+ * 本文件定义了ARM架构的寄存器分配器，负责将MIR中的虚拟寄存器分配到ARM物理寄存器。
+ * 该模块处理寄存器溢出，保存和恢复调用约定所需的寄存器，并优化寄存器使用。
+ * 
+ * 主要功能包括：
+ * - 虚拟寄存器到物理寄存器的映射
+ * - 处理寄存器溢出到栈空间
+ * - 保存和恢复被调用者保存的寄存器
+ * - 遵循ARM调用约定
+ * 
+ * 注意：该文件目前处于注释状态，表示功能尚未完全实现。
+ */
+
 // #ifndef ARM_REGISTER_ALLOCATOR_H
 // #define ARM_REGISTER_ALLOCATOR_H
 

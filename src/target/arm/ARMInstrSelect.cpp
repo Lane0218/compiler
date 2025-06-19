@@ -1,3 +1,19 @@
+/**
+ * @file ARMInstrSelect.cpp
+ * @brief ARM指令选择模块实现
+ * 
+ * 本文件实现了ARMInstrSelect.h中定义的ARM指令选择器。
+ * 它是后端代码生成的核心部分，负责将平台无关的MIR指令转换为ARM特定的指令序列。
+ * 
+ * 主要功能包括：
+ * - 从MIR模块到ARM模块的转换
+ * - 从MIR函数到ARM函数的映射
+ * - 将MIR基本块转换为ARM基本块
+ * - 根据指令类别（算术、内存、控制流、浮点）进行指令选择
+ * - 处理特殊情况如大立即数装载
+ * 
+ * 该实现使编译器能够生成针对ARM架构优化的指令序列。
+ */
 #include "target/arm/ARMInstrSelect.h"
 #include "target/arm/ARMInstructionSet.h"
 #include "target/arm/ARMRegisterInfo.h"

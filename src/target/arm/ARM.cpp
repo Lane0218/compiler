@@ -1,3 +1,18 @@
+/**
+ * @file ARM.cpp
+ * @brief ARM后端核心数据结构实现
+ * 
+ * 本文件实现了ARM.h中定义的核心数据结构，包括ARMModule、ARMFunction、
+ * ARMBasicBlock和ARMGlobalVariable类的方法。这些实现支持ARM后端代码生成
+ * 的数据管理和结构操作，为指令选择和代码生成提供基础设施。
+ * 
+ * 主要实现包括：
+ * - 构造函数和析构函数
+ * - 管理函数、基本块和指令的方法
+ * - 控制流图管理（前驱和后继）
+ * - 字符串化方法用于调试输出
+ */
+
 #include "target/arm/ARM.h"
 #include "target/arm/ARMInstructionSet.h"
 #include <algorithm>
