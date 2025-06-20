@@ -782,17 +782,17 @@ int main(int argc, char **argv)
         auto moduleIR = generator.get();
         Utils::Debug::info("IR generation completed");
 
-        // if (argStopAfter == "ir")
-        // {
-        //     argEnableOptimization = false;  // 明确禁用优化
-        //     argDisableOptimization = true;
-        //     Utils::Debug::info("Stopping after IR generation");
+         if (argStopAfter == "ir")
+         {
+             argEnableOptimization = false;  // 明确禁用优化
+             argDisableOptimization = true;
+             Utils::Debug::info("Stopping after IR generation");
             ostringstream oss;
             moduleIR->print(oss);
             writeOutput(oss.str());
-        //     Utils::Debug::cleanup();
-        //     return EXIT_SUCCESS;
-        // }
+             Utils::Debug::cleanup();
+             return EXIT_SUCCESS;
+         }
 
         // IR optimization (新增)
         if (argEnableOptimization)

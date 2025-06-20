@@ -639,24 +639,32 @@ void Function::print(std::ostream &os) const {
     // 根据是否为外部函数决定使用declare还是define
     if (isExternal()) {
         os << "declare " << *returnType << " ";
-    } else {
-        os << "define " << *returnType << " ";
-    }
-    
-    // 输出函数名和参数列表
-    printFunctionName(os, this) << "(";
-
-    auto args = getEntryBlock()->getArguments();
-    auto b = args.begin(), e = args.end();
-    if (b != e) {
-        os << *b->get()->getType() << " ";
-        printVarName(os, b->get());
-        for (auto it = std::next(b); it != e; ++it) {
-            os << ", " << *it->get()->getType() << " ";
-            printVarName(os, it->get());
+        printFunctionName(os, this) << "(";
+        auto args = getParamTypes();
+        auto b = args.begin(), e = args.end();
+        if (b != e) {
+            os << **b;
+            for (auto it = std::next(b); it != e; ++it) {
+                os << ", " << **it;
+            }
         }
-    }
-    os << ")";
+        os << ")";
+    } else 
+    {
+        os << "define " << *returnType << " ";
+        printFunctionName(os, this) << "(";
+        auto args = getEntryBlock()->getArguments();
+        auto b = args.begin(), e = args.end();
+        if (b != e) {
+            os << *b->get()->getType() << " ";
+            printVarName(os, b->get());
+            for (auto it = std::next(b); it != e; ++it) {
+                os << ", " << *it->get()->getType() << " ";
+                printVarName(os, it->get());
+            }
+        }
+        os << ")";
+  }
     
     // 如果是外部函数，不输出函数体
     if (isExternal()) {
