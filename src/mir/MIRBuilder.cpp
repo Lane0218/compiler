@@ -130,6 +130,12 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
     // 创建机器函数
     auto machineFunc = std::make_unique<MIR::MachineFunction>(irFunc->getName());
     currentMF = machineFunc.get();
+    
+    // 传递外部函数属性
+    if (irFunc->isExternal()) {
+        machineFunc->setExternal(true);
+        Utils::Debug::debug("Marked function " + irFunc->getName() + " as external");
+    }
 
     // 预先创建所有基本块
     Utils::Debug::debug("IR->MIR: Pre-creating all basic blocks");

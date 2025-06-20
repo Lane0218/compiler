@@ -619,22 +619,31 @@ void ZextInst::print(std::ostream &os) const {
 void Function::print(std::ostream &os) const {
     std::string name = this->getName();
 
-    // 硬编码的运行时库函数列表
-    const std::string funcnames[] = {
-        "getint", "getch", "getfloat", "getarray", "getfarray",
-        "putint", "putch", "putfloat", "putarray", "putfarray", "putf",
-        "starttime", "stoptime"
-    };
+    // // 硬编码的运行时库函数列表
+    // const std::string funcnames[] = {
+    //     "getint", "getch", "getfloat", "getarray", "getfarray",
+    //     "putint", "putch", "putfloat", "putarray", "putfarray", "putf",
+    //     "starttime", "stoptime"
+    // };
 
-    for (const auto &fname : funcnames) {
-        if (fname == name) {      
-            return;
-        }
-    }
+    // 如果是运行时库函数，不输出任何内容
+    // for (const auto &fname : funcnames) {
+    //     if (fname == name) {      
+    //         return;
+    //     }
+    // }
 
-    // 用户定义函数的正常打印逻辑
+    // 获取返回类型
     auto returnType = getReturnType();
-    os << "define " << *returnType << " ";
+    
+    // 根据是否为外部函数决定使用declare还是define
+    if (isExternal()) {
+        os << "declare " << *returnType << " ";
+    } else {
+        os << "define " << *returnType << " ";
+    }
+    
+    // 输出函数名和参数列表
     printFunctionName(os, this) << "(";
 
     auto args = getEntryBlock()->getArguments();
@@ -647,7 +656,16 @@ void Function::print(std::ostream &os) const {
             printVarName(os, it->get());
         }
     }
-    os << ") {\n";
+    os << ")";
+    
+    // 如果是外部函数，不输出函数体
+    if (isExternal()) {
+        os << "\n";
+        return;
+    }
+    
+    // 输出函数体
+    os << " {\n";
 
     // 1. 统一编号
     int valueNumber = 0;
