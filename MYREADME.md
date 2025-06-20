@@ -194,10 +194,10 @@ sudo apt install qemu-user
 
 单个文件测试：
 1. 生成无优化ir的汇编文件 bash ./temp_file/shells/to_s.sh -d 文件夹名(无前缀，仅func/h_func/perf) -f 文件名(无前缀后缀，例:00_main)
-e.g. bash ./temp_file/shells/to_s.sh -d functional -f 00_main.sy
+e.g. bash ./temp_file/shells/to_s.sh -d functional -f 00_main
 
 2. 生成优化ir的汇编文件 bash ./temp_file/shells/opt_to_s.sh -d 文件夹名(无前缀，仅func/h_func/perf) -f 文件名(无前缀后缀，例:00_main)
-e.g. bash ./temp_file/shells/opt_to_s.sh -d functional -f 00_main.sy
+e.g. bash ./temp_file/shells/opt_to_s.sh -d functional -f 00_main
 
 3. 执行汇编文件 bash ./temp_file/shells/to_cmp.sh -d 文件夹名(无前缀，仅func/h_func/perf) -f 文件名(无前缀后缀，例:00_main)
 e.g. bash ./temp_file/shells/to_cmp.sh -d performance -f h-9-02
