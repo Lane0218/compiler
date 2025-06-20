@@ -2,7 +2,7 @@
 #include <iostream>
 #include <algorithm>
 
-namespace sysy {
+namespace IRpass {
 
 IRLivenessAnalysis::IRLivenessAnalysis(Function* function) 
     : function(function) {

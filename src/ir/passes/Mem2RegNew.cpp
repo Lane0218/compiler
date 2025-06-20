@@ -3,7 +3,7 @@
 #include <stack>
 #include <cassert>
 using namespace sysy;
-using namespace IR;
+using namespace IRpass;
 
 void Mem2RegNewPass::removeInstruction(Instruction* inst) {
     if (!inst) return;

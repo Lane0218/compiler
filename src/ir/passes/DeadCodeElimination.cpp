@@ -16,7 +16,7 @@
    - 是一条条件分支，并且有其他活跃代码控制依赖于它
 3. 遍历所有代码，删除所有未标记为"活跃"的代码
 */
-namespace IR {
+namespace IRpass {
 
 bool DeadCodeElimination::runOnFunction(sysy::Function* function) {
     if (!function) return false;

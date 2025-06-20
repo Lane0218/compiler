@@ -8,7 +8,7 @@
 
 using namespace sysy;
 
-namespace IR {
+namespace IRpass {
 
 bool ConstantPropagation::isConstantValue(Value* value) {
     if (!value) {

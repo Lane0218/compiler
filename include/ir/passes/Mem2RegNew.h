@@ -17,11 +17,11 @@ class Value;
 class Type;
 }
 
-namespace IR {
+namespace IRpass {
 
-class Mem2RegNewPass : public IR::FunctionPass {
+class Mem2RegNewPass : public IRpass::FunctionPass {
 public:
-    Mem2RegNewPass() : IR::FunctionPass("Mem2RegNew") {}
+    Mem2RegNewPass() : IRpass::FunctionPass("Mem2RegNew") {}
     bool runOnFunction(sysy::Function* function) override;
 
 private:

@@ -11,7 +11,7 @@ class Function;
 class BasicBlock;
 }
 
-namespace IR {
+namespace IRpass {
 
 class DominatorTree {
 public:

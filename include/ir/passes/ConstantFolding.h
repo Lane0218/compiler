@@ -11,7 +11,7 @@
 #include <map>
 #include <vector>
 
-namespace IR {
+namespace IRpass {
 
 class ConstantPropagation : public FunctionPass {
 private:
@@ -52,7 +52,7 @@ private:
     bool propagateConstants(sysy::Instruction* inst);
 
 public:
-    ConstantPropagation() : IR::FunctionPass("ConstantPropagation"), currentAlloca(nullptr), block(nullptr) {}
+    ConstantPropagation() : IRpass::FunctionPass("ConstantPropagation"), currentAlloca(nullptr), block(nullptr) {}
 
     // 在函数上运行常量传播优化
     bool runOnFunction(sysy::Function* function) override;
