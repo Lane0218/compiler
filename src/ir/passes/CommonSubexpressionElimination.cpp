@@ -1,7 +1,7 @@
 #include "ir/passes/CommonSubexpressionElimination.h"
 #include "utils/Debug.h"
 
-namespace IR
+namespace IRpass
 {
 
 // TODO: 实现公共子表达式消除Pass

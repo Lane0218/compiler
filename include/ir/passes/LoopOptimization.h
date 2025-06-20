@@ -1,4 +1,4 @@
 // 循环优化
-namespace IR {
+namespace IRpass {
 
-} // namespace IR
+} // namespace IRpass

@@ -1,6 +1,6 @@
 #include "ir/IRUtils.h"
 
-namespace sysy {
+namespace IRpass {
 //删除指令
 void removeInstruction(sysy::Instruction* inst) {
     if (!inst) return;

@@ -1,7 +1,7 @@
 #include "ir/passes/SimplifyInstructions.h"
 #include "utils/Debug.h"
 
-namespace IR
+namespace IRpass
 {
 
 // TODO: 实现指令简化Pass

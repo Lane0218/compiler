@@ -1,7 +1,7 @@
 #include "ir/IRPass.h"
 #include "utils/Debug.h"
 
-namespace IR
+namespace IRpass
 {
 
 // IRPass基类的实现已经在头文件中完成（内联函数）

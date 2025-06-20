@@ -13,7 +13,7 @@ class Function;
 class BasicBlock;
 }
 
-namespace IR
+namespace IRpass
 {
 
 // Pass类型

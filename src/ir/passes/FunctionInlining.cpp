@@ -1,7 +1,7 @@
 #include "ir/passes/FunctionInlining.h"
 #include "utils/Debug.h"
 
-namespace IR
+namespace IRpass
 {
 
 // TODO: 实现函数内联Pass

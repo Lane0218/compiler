@@ -1,7 +1,7 @@
 #include "ir/passes/LoopOptimization.h"
 #include "utils/Debug.h"
 
-namespace IR
+namespace IRpass
 {
 
 // TODO: 实现循环优化Pass

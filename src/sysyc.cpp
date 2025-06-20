@@ -798,7 +798,7 @@ int main(int argc, char **argv)
         if (argEnableOptimization)
         {
             Utils::Debug::info("Starting IR optimization...");
-            IR::IROptimizer optimizer;
+            IRpass::IROptimizer optimizer;
             bool            optimized = optimizer.optimize(moduleIR);
             if (optimized)
             {

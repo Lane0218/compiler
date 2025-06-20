@@ -1,4 +1,4 @@
 // 函数内联
-namespace IR {
+namespace IRpass {
 
-} // namespace IR
+} // namespace IRpass

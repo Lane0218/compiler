@@ -64,7 +64,7 @@ public:
 
 
 
-class Mem2RegPass : public IR::FunctionPass {
+class Mem2RegPass : public IRpass::FunctionPass {
 private:
     struct VariableState {
         std::stack<sysy::Value*> stack;
@@ -152,7 +152,7 @@ private:
         DominatorTree& domTree);
 
 public:
-    Mem2RegPass() : IR::FunctionPass("Mem2Reg") {}
+    Mem2RegPass() : IRpass::FunctionPass("Mem2Reg") {}
     bool runOnFunction(sysy::Function *function) override;
     const char* getPassName() const { return "Mem2Reg"; }
 };
