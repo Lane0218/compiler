@@ -11,7 +11,7 @@ namespace sysy
 class Module;
 }
 
-namespace pass
+namespace IR
 {
 
 class IROptimizer

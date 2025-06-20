@@ -1,4 +1,4 @@
-#include "analysis/IRLivenessAnalysis.h"
+#include "ir/analysis/IRLivenessAnalysis.h"
 #include <iostream>
 #include <algorithm>
 
@@ -49,21 +49,16 @@ void IRLivenessAnalysis::analyzeBlock(BasicBlock* block) {
         instructions.push_back(inst.get());
     }
     
-    std::unordered_set<Value*> live = blockLiveOut[block];
+    // 使用单个活跃变量集合，避免重复创建
+    std::unordered_set<Value*> live;
     
     for (auto it = instructions.rbegin(); it != instructions.rend(); ++it) {
         Instruction* inst = *it;
-        
-        // 初始化指令的活跃信息
-        liveIn[inst] = std::unordered_set<Value*>();
-        liveOut[inst] = std::unordered_set<Value*>();
         
         // 指令出口的活跃变量 = 下一条指令入口的活跃变量
         liveOut[inst] = live;
         
         // 指令入口的活跃变量 = 指令出口的活跃变量 - 指令定义的变量 + 指令使用的变量
-        live = liveOut[inst];
-        
         // 减去指令定义的变量
         auto defs = getDefs(inst);
         for (auto* def : defs) {
@@ -82,6 +77,7 @@ void IRLivenessAnalysis::analyzeBlock(BasicBlock* block) {
     // 更新基本块的活跃信息
     if (!instructions.empty()) {
         blockLiveIn[block] = liveIn[instructions.front()];
+        blockLiveOut[block] = liveOut[instructions.back()];
     }
 }
 
