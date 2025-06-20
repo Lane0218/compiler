@@ -782,17 +782,17 @@ int main(int argc, char **argv)
         auto moduleIR = generator.get();
         Utils::Debug::info("IR generation completed");
 
-        if (argStopAfter == "ir")
-        {
-            argEnableOptimization = false;  // 明确禁用优化
-            argDisableOptimization = true;
-            Utils::Debug::info("Stopping after IR generation");
+        // if (argStopAfter == "ir")
+        // {
+        //     argEnableOptimization = false;  // 明确禁用优化
+        //     argDisableOptimization = true;
+        //     Utils::Debug::info("Stopping after IR generation");
             ostringstream oss;
             moduleIR->print(oss);
             writeOutput(oss.str());
-            Utils::Debug::cleanup();
-            return EXIT_SUCCESS;
-        }
+        //     Utils::Debug::cleanup();
+        //     return EXIT_SUCCESS;
+        // }
 
         // IR optimization (新增)
         if (argEnableOptimization)
@@ -875,9 +875,10 @@ int main(int argc, char **argv)
 
         // generate assembly
         Utils::Debug::info("Starting assembly generation...");
-        /*
-        // 使用新的后端代码生成流程
+        
+        // 使用重构后的后端代码生成流程
         // 步骤1：使用MIRBuilder将IR转换为MIR
+        Utils::Debug::info("Converting IR to MIR...");
         MIR::MIRBuilder mirBuilder;
         auto machineModule = mirBuilder.lowerModule(moduleIR);
         
@@ -885,37 +886,37 @@ int main(int argc, char **argv)
             Utils::Debug::error("Failed to convert IR to Machine IR");
             throw std::runtime_error("MIR generation failed");
         }
+
+        Utils::Debug::info("MIR generation completed successfully");
+
+            // 输出MIR表示
+            writeOutput(machineModule->toString());
         
         // 步骤2：使用ARMInstrSelect选择ARM指令
+        Utils::Debug::info("Performing ARM instruction selection...");
         Target::ARM::ARMInstrSelect instrSelect;
-        bool changed = instrSelect.runOnModule(machineModule.get());
-        Utils::Debug::info("Instruction selection " + std::string(changed ? "applied transformations" : "made no changes"));
+        auto armModule = instrSelect.select(machineModule.get());
         
-        // 步骤3：使用ARMAsmPrinter生成ARM汇编代码
-        std::stringstream asmStream;
-        ARM::ARMAsmPrinter asmPrinter(asmStream);
-        asmPrinter.printModule(machineModule.get());
-        std::string asmCode = asmStream.str();
-        
-        // 将汇编代码写入输出文件
-        std::ofstream asmOut("test_output.s");
-        if (asmOut.is_open()) {
-            asmOut << asmCode;
-            asmOut.close();
-            Utils::Debug::info("Assembly code written to test_output.s");
-        } else {
-            Utils::Debug::error("Failed to write assembly code to test_output.s");
+        if (!armModule) {
+            Utils::Debug::error("Failed to perform ARM instruction selection");
+            throw std::runtime_error("ARM instruction selection failed");
         }
         
-        Utils::Debug::info("Assembly generation completed");
-
+        // 步骤3：使用ARMAsmPrinter生成ARM汇编代码
+        Utils::Debug::info("Generating ARM assembly code...");
+        std::stringstream asmStream;
+        Target::ARM::ARMAsmPrinter asmPrinter(asmStream);
+        asmPrinter.printARMModule(armModule.get());
+        std::string asmCode = asmStream.str();
+        
+        Utils::Debug::info("Assembly generation completed successfully");
+        
         if (argStopAfter == "asm" || argStopAfter.empty())
         {
             writeOutput(asmCode);
             Utils::Debug::cleanup();
             return EXIT_SUCCESS;
         }
-        */
     }
     catch (const exception &e)
     {
