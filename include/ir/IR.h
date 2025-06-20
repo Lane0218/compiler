@@ -1548,11 +1548,12 @@ class Function : public Value
     friend class Module;
 
 protected:
-    Function(Module *parent, Type *type, const std::string &name)
+    Function(Module *parent, Type *type, const std::string &name, bool isExternal = false)
         : Value(kFunction, type, name)
         , parent(parent)
         , variableID(0)
         , blocks()
+        , isExternal(isExternal)
     {
         blocks.emplace_back(new BasicBlock(this, "entry"));
     }
@@ -1570,6 +1571,7 @@ protected:
     Module    *parent;
     int        variableID;
     int        blockID;
+    bool       isExternal;
     block_list blocks;
 
 public:
@@ -1656,7 +1658,8 @@ public:
     {
         return blockID++;
     }
-
+    bool ifExternal() const { return isExternal; }
+    void setExternal(bool value) { isExternal = value; }
 public:
     void print(std::ostream &os) const override;
 }; 
@@ -1754,11 +1757,11 @@ public:
     Module() = default;
 
 public:
-    Function *createFunction(const std::string &name, Type *type)
+    Function *createFunction(const std::string &name, Type *type, bool isExternal = false)
     {
         if (functions.count(name))
             return nullptr;
-        auto func = new Function(this, type, name);
+        auto func = new Function(this, type, name, isExternal);
         assert(func);
         children.emplace_back(func);
         functions.emplace(name, func);
