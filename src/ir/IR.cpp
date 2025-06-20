@@ -493,48 +493,7 @@ void CondBrInst::print(std::ostream &os) const {
     }
   }
 }
-/*
-void AllocaInst::print(std::ostream &os) const {
-  const PointerType *ptrType = dynamic_cast<const PointerType *>(getType());
-  if (!ptrType) {
-    cerr << "[ERROR] getType() is not PointerType!\n";
-    assert(false);
-  }
-  Type *baseType = ptrType->getBaseType();
-  if (!baseType) {
-    cerr << "[ERROR] PointerType::getBaseType() returned nullptr!\n";
-    assert(false);
-  }
-  printVarName(os, this) << " = ";
-  os << "alloca ";
-  /*
-  if (getNumDims() > 0) {
-    // 如果是数组，打印形如 [dim x [dim x ... baseType]]
-    for (int i = 0; i < getNumDims(); ++i) {
-      Value *dim = getdim(i);
-      ConstantValue *constDim = dynamic_cast<ConstantValue*>(dim);
-      if (!constDim) {
-        cerr << "[ERROR] Dimension is not ConstantValue!\n";
-        assert(false);
-      }
-      os << "[" << constDim->getInt() << " x ";
-    }
-    // 打印最内层的基本类型
-    os << *baseType;
-    // 补上每一个 '[' 对应的 ']'
-    for (int i = 0; i < getNumDims(); ++i) {
-      os << "]";
-    }
-  } else {
-    // 普通变量，直接打印类型
-    os << *baseType;
-  }
-  os << *baseType;
-  //if (getNumDims() > 0)
-    
-  os << " : " << *getType();
-}
-*/
+
 void AllocaInst::print(std::ostream &os) const {
   const PointerType *ptrType = dynamic_cast<const PointerType *>(getType());
   assert(ptrType && "AllocaInst must have pointer type!");
@@ -579,13 +538,7 @@ void StoreInst::print(std::ostream &os) const {
   printOperand(os, val)<< ", "<<*ptr->getType()->as<PointerType>()<<" ";
   printOperand(os, ptr);
 }
-/*void StoreInst::print(std::ostream &os) const {
-  if (getNumIndices())
-    cerr << "not implemented yet\n";
-  os << "store ";
-  printOperand(os, getValue()) << ", ";
-  printOperand(os, getPointer()) << " : " << *getValue()->getType();
-}*/
+
 
 void GetElementPtrInst::print(std::ostream& os) const {
   if (hasName()) {
@@ -612,7 +565,7 @@ void GetElementPtrInst::print(std::ostream& os) const {
   }
 }
 
-//call void @llvm.memset.p0i8.i64(i8* <dst>, i8 <val>, i64 <len>, i1 <isvolatile>)
+
 void MemsetInst::print(std::ostream& os) const {
   os << "call void @llvm.memset.p0i8.i64(";
   os << "i8* ";
@@ -674,23 +627,7 @@ void Function::print(std::ostream &os) const {
     };
 
     for (const auto &fname : funcnames) {
-        if (fname == name) {
-            /*
-            os << "declare " << *getReturnType() << " @" << name << "(";
-
-            // 从 FunctionType 获取参数类型
-            if (auto *funcType = dynamic_cast<FunctionType *>(getType())) {
-                const auto &paramTypes = funcType->getParamTypes();
-                bool first = true;
-                for (const auto &type : paramTypes) {
-                    if (!first) os << ", ";
-                    os << *type;
-                    first = false;
-                }
-            }
-
-            os << ")\n";
-            */           
+        if (fname == name) {      
             return;
         }
     }
@@ -728,56 +665,6 @@ void Function::print(std::ostream &os) const {
     os << "}";
 }
 
-
-/*
-void GlobalValue::print(std::ostream &os) const {
-  // 1. 名称：以 @ 开头
-  os << "@" << getName() << " = ";
-
-  // 2. 常量或全局变量
-  if(isConstant())
-    os << "constant ";
-  else
-    os << "global ";
-  
-
-  // 3. 类型：全局变量类型是指针类型，需提取基类型
-  auto *ptrType = static_cast<PointerType *>(getType());
-  Type *baseType = ptrType->getBaseType();
-  os << *baseType;  // 例如 i32、float 或数组类型
-
-  // 处理数组类型
-// 处理数组类型
-  if (getNumDims() > 0) {
-      // 修改点：在getDim()调用处添加循环索引i作为参数
-      for (int i = 0; i < getNumDims(); ++i) {
-          Value* dim = getDim(i);  // 添加参数i
-          ConstantValue* constDim = dynamic_cast<ConstantValue*>(dim);
-          if (!constDim) {
-              cerr << "[ERROR] Dimension is not ConstantValue!\n";
-              assert(false);
-          }
-           << constDim->getInt() << " x ";
-      }
-      // 打印最内层的基本类型
-      os << *baseType;
-      // 补上每一个 '[' 对应的 ']'
-      for (int i = 0; i < getNumDims(); ++i) {
-          os << "]";
-      }
-  }
-
-  // 4. 初始化值
-  if (hasInit) {
-    os << " ";
-    printOperand(os, init());  // 输出具体值，如 0、10 等
-  } else {
-    os << " zeroinitializer";  // 默认无显式初始化时填充 zeroinitializer
-  }
-
-  os << "\n";
-}
-*/
 void GlobalValue::print(std::ostream& os) const {
     os << "@" << getName() << " = ";
     os << (isConstant() ? "constant " : "global ");
@@ -806,36 +693,6 @@ void Module::print(std::ostream &os) const {
     os << *value << '\n';
 }
 
-// ArrayValue *ArrayValue::get(Type *type, const vector<Value *> &values) {
-//   static map<pair<Type *, size_t>, unique_ptr<ArrayValue>> arrayConstants;
-//   hash<string> hasher;
-//   auto key = make_pair(
-//       type, hasher(string(reinterpret_cast<const char *>(values.data()),
-//                           values.size() * sizeof(Value *))));
-
-//   auto iter = arrayConstants.find(key);
-//   if (iter != arrayConstants.end())
-//     return iter->second.get();
-//   auto constant = new ArrayValue(type, values);
-//   assert(constant);
-//   auto result = arrayConstants.emplace(key, constant);
-//   return result.first->second.get();
-// }
-
-// ArrayValue *ArrayValue::get(const std::vector<int> &values) {
-//   vector<Value *> vals(values.size(), nullptr);
-//   std::transform(values.begin(), values.end(), vals.begin(),
-//                  [](int v) { return ConstantValue::get(v); });
-//   return get(Type::getI32Type(), vals);
-// }
-
-// ArrayValue *ArrayValue::get(const std::vector<float> &values) {
-//   vector<Value *> vals(values.size(), nullptr);
-//   std::transform(values.begin(), values.end(), vals.begin(),
-//                  [](float v) { return ConstantValue::get(v); });
-//   return get(Type::getFloatType(), vals);
-// }
-
 void User::setOperand(int index, Value *value) {
     auto it = operands.begin();
     std::advance(it, index);
@@ -853,15 +710,6 @@ void User::setOperand(int index, Value *value) {
         value->addUse(&(*it));
     }
 }
-/*
-void User::replaceOperand(int index, Value *value) {
-  assert(index < getNumOperands());
-  auto it = operands.begin();
-  std::advance(it, index);
-  it->getValue()->removeUse(&(*it));
-  it->setValue(value);
-  value->addUse(&(*it));
-}*/
 
 void User::replaceOperand(int index, Value *value) {
     auto it = operands.begin();
