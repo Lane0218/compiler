@@ -1548,12 +1548,12 @@ class Function : public Value
     friend class Module;
 
 protected:
-    Function(Module *parent, Type *type, const std::string &name, bool isExternal = false)
+    Function(Module *parent, Type *type, const std::string &name, bool external = false)
         : Value(kFunction, type, name)
         , parent(parent)
         , variableID(0)
         , blocks()
-        , external(false)  // 默认不是外部函数
+        , external(external)  // 默认不是外部函数
     {
         blocks.emplace_back(new BasicBlock(this, "entry"));
     }
@@ -1571,17 +1571,11 @@ protected:
     Module    *parent;
     int        variableID;
     int        blockID;
-    bool       isExternal;
     block_list blocks;
     bool       external;  // 新增：标记是否为外部函数
 
 public:
-    // 新增：设置函数是否为外部函数
-    void setExternal(bool isExternal) {
-        external = isExternal;
-    }
-    
-    // 新增：检查函数是否为外部函数
+
     bool isExternal() const {
         return external;
     }
@@ -1668,8 +1662,6 @@ public:
     {
         return blockID++;
     }
-    bool ifExternal() const { return isExternal; }
-    void setExternal(bool value) { isExternal = value; }
 public:
     void print(std::ostream &os) const override;
 }; 
