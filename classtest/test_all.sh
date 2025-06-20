@@ -37,7 +37,7 @@ for arg in "$@"; do
 done
 
 echo -e "\n========== 阶段1：全量编译和清理 =========="
-#bash "$FRESH"
+bash "$FRESH"
 
 echo -e "\n========== 阶段2：批量生成 IR =========="
 python3 "$IRGEN" --d="" --timeout 60

@@ -2,29 +2,120 @@
 #include "utils/Debug.h"
 #include <iostream>
 #include <algorithm>
+#include <queue>
+#include <unordered_set>
 
-namespace pass {
+/*
+激进的死代码删除 (Aggressive Dead Code Elimination - ADCE)
+参考LLVM的ADCE实现思想：
+
+1. 假设所有代码都是"死"代码，除非有证明表明该代码对程序最终结果有贡献
+2. 有用的代码包括：
+   - 执行IO、写存储、从函数返回，或者调用具有副作用的函数
+   - 对其他活跃代码中使用的变量赋值
+   - 是一条条件分支，并且有其他活跃代码控制依赖于它
+3. 遍历所有代码，删除所有未标记为"活跃"的代码
+*/
+namespace IR {
 
 bool DeadCodeElimination::runOnFunction(sysy::Function* function) {
     if (!function) return false;
     
-    std::cout << "运行死代码删除优化: " << function->getName() << std::endl;
+    std::cout << "运行激进死代码删除优化: " << function->getName() << std::endl;
     
     // 重置统计信息
     instructionsRemoved = 0;
     variablesRemoved = 0;
     
-    // 执行IR活跃性分析
-    livenessAnalysis = std::make_unique<sysy::IRLivenessAnalysis>(function);
-    livenessAnalysis->analyze();
+    // 执行ADCE
+    performADCE(function);
     
-    // 删除死代码
-    removeDeadCode(function);
-    
-    std::cout << "死代码删除完成: 删除了 " << instructionsRemoved 
+    std::cout << "激进死代码删除完成: 删除了 " << instructionsRemoved 
               << " 条指令, " << variablesRemoved << " 个变量" << std::endl;
     
     return instructionsRemoved > 0 || variablesRemoved > 0;
+}
+
+void DeadCodeElimination::performADCE(sysy::Function* function) {
+    // 第一步：标记所有有副作用的指令为活跃
+    std::unordered_set<sysy::Instruction*> liveInstructions;
+    std::queue<sysy::Instruction*> worklist;
+    
+    // 标记有副作用的指令
+    for (auto& bb : function->getBasicBlocks()) {
+        for (auto& inst : bb->getInstructions()) {
+            if (hasSideEffects(inst.get())) {
+                liveInstructions.insert(inst.get());
+                worklist.push(inst.get());
+                std::cout << "标记活跃(副作用): " << inst->getKind() << std::endl;
+            }
+        }
+    }
+    
+    // 第二步：传播活跃性
+    while (!worklist.empty()) {
+        auto* inst = worklist.front();
+        worklist.pop();
+        
+        // 将当前指令的所有操作数标记为活跃
+        for (auto* operand : inst->getOperands()) {
+            if (auto* operandInst = dynamic_cast<sysy::Instruction*>(operand)) {
+                if (liveInstructions.insert(operandInst).second) {
+                    worklist.push(operandInst);
+                    std::cout << "传播活跃性到: " << operandInst->getKind() << std::endl;
+                }
+            }
+        }
+        
+        // 对于分支指令，标记其控制依赖的指令为活跃
+        if (inst->isBranch()) {
+            // 标记分支指令的所有后继块中的指令为活跃
+            for (auto* succ : inst->getParent()->getSuccessors()) {
+                for (auto& succInst : succ->getInstructions()) {
+                    if (liveInstructions.insert(succInst.get()).second) {
+                        worklist.push(succInst.get());
+                        std::cout << "分支传播活跃性到: " << succInst->getKind() << std::endl;
+                    }
+                }
+            }
+        }
+    }
+    
+    // 第三步：删除所有非活跃的指令
+    for (auto& bb : function->getBasicBlocks()) {
+        std::vector<sysy::BasicBlock::iterator> toRemove;
+        
+        for (auto it = bb->begin(); it != bb->end(); ++it) {
+            auto* inst = it->get();
+            
+            // 跳过活跃的指令
+            if (liveInstructions.find(inst) != liveInstructions.end()) {
+                continue;
+            }
+            
+            // 跳过alloca指令（变量声明）
+            if (inst->getKind() == sysy::Value::kAlloca) {
+                continue;
+            }
+            
+            // 标记为删除
+            toRemove.push_back(it);
+        }
+        
+        // 删除标记的指令
+        for (auto it : toRemove) {
+            std::cout << "删除死指令: ";
+            if (it->get()->hasName()) {
+                std::cout << it->get()->getName();
+            } else {
+                std::cout << "unnamed";
+            }
+            std::cout << " (类型: " << it->get()->getKind() << ")" << std::endl;
+            
+            bb->getInstructions().erase(it);
+            instructionsRemoved++;
+        }
+    }
 }
 
 bool DeadCodeElimination::hasSideEffects(sysy::Instruction* inst) {
@@ -52,63 +143,22 @@ bool DeadCodeElimination::hasSideEffects(sysy::Instruction* inst) {
 bool DeadCodeElimination::isValueUsed(sysy::Instruction* inst) {
     if (!inst) return false;
     
-    // 使用活跃性分析结果
-    if (livenessAnalysis) {
-        auto liveOut = livenessAnalysis->getLiveOut(inst);
-        return liveOut.find(inst) != liveOut.end();
-    }
-    
-    // 否则使用简单的使用关系检查
-    for (auto* use : inst->getUses()) {
-        auto* user = use->getUser();
-        if (auto* userInst = dynamic_cast<sysy::Instruction*>(user)) {
-            // 如果用户指令有副作用，那么这个值是被使用的
-            if (hasSideEffects(userInst)) {
-                return true;
-            }
-        }
-    }
-    
-    return false;
+    // 检查指令是否有用户
+    return !inst->getUses().empty();
 }
 
 void DeadCodeElimination::removeDeadCode(sysy::Function* function) {
-    // 遍历所有基本块
-    for (auto& bb : function->getBasicBlocks()) {
-        std::vector<sysy::BasicBlock::iterator> toRemove;
-        
-        // 收集要删除的指令
-        for (auto it = bb->begin(); it != bb->end(); ++it) {
-            auto* inst = it->get();
-            // 跳过有副作用的指令
-            if (hasSideEffects(inst)) {
-                continue;
-            }
-            
-            // 如果指令的结果没有被使用，标记为删除
-            if (!isValueUsed(inst)) {
-                toRemove.push_back(it);
-            }
-        }
-        
-        // 删除标记的指令
-        for (auto it : toRemove) {
-            std::cout << "删除死指令: ";
-            if (it->get()->hasName()) {
-                std::cout << it->get()->getName();
-            } else {
-                std::cout << "unnamed";
-            }
-            std::cout << std::endl;
-            
-            bb->getInstructions().erase(it);
-            instructionsRemoved++;
-        }
-    }
+    // 这个方法现在不使用，保留接口兼容性
+    performADCE(function);
+}
+
+void DeadCodeElimination::removeDeadCodeSimple(sysy::Function* function) {
+    // 这个方法现在不使用，保留接口兼容性
+    performADCE(function);
 }
 
 void DeadCodeElimination::printStatistics() const {
-    std::cout << "死代码删除统计:" << std::endl;
+    std::cout << "激进死代码删除统计:" << std::endl;
     std::cout << "  删除的指令数: " << instructionsRemoved << std::endl;
     std::cout << "  删除的变量数: " << variablesRemoved << std::endl;
 }
