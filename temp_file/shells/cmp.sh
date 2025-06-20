@@ -13,6 +13,9 @@ log_filename="data_${timestamp}.log"
 mkdir -p "$OUTPUT_DIR"
 mkdir -p "$SOURCE_DIR"
 mkdir -p "./temp_file/testLOG"
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+NC='\033[0m' # No Color
 
 # 为每个子目录创建目录
 for subdir in "${SUBDIRS[@]}"; do
@@ -41,7 +44,7 @@ for subdir in "${SUBDIRS[@]}"; do
             echo -e "${YELLOW}跳过: $output_file 不存在${NC}" >> "./temp_file/testLOG/$log_filename"
             continue
         fi
-        python3 ./temp_file/shells/cmp.py --f1 "$source_file" --f2 "$output_file"
+        python3 temp_file/shells/cmp.py --f1 "$source_file" --f2 "$output_file"
         # 只去除换行符后比较
         if [ $? -eq 1 ]; then
             echo "$filename：执行结果相同" >> "./temp_file/testLOG/$log_filename"
@@ -84,9 +87,6 @@ for subdir in "${SUBDIRS[@]}"; do
     done
 done
 
-total=$(wc -l < "$tmpfile")
-rm "$tmpfile"  # 删除临时文件
-
 successful_conversions=$(wc -l < "$tmpfile1")
 failed_conversions=$(wc -l < "$tmpfile2")
 t_files=$(wc -l < "$tmpfile3")
@@ -95,7 +95,7 @@ rm "$tmpfile2"
 rm "$tmpfile3"
 
 echo "操作完成! 所有文件比较完毕"
-echo -e "\n转换统计:"
+echo -e "\n运行结果统计:"
 echo -e "${GREEN}成功转换: $successful_conversions${NC}"
 echo -e "${RED}转换失败: $failed_conversions${NC}"
 echo -e "${GREEN}总文件数: $t_files${NC}"
