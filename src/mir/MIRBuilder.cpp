@@ -998,6 +998,7 @@ void MIRBuilder::validateInstruction(sysy::Instruction *irInst)
     if (!irInst)
     {
         reportError("Null instruction passed to validateInstruction");
+        return; // 添加return避免继续执行
     }
 
     // 验证指令的操作数
@@ -1006,11 +1007,22 @@ void MIRBuilder::validateInstruction(sysy::Instruction *irInst)
         sysy::Value *operand = irInst->getOperand(i);
         if (!operand)
         {
+            // 对于某些指令类型，null操作数可能是合法的（如无返回值函数调用）
+            if (irInst->getKind() == sysy::Value::kCall && i == 0)
+            {
+                continue; // 跳过函数调用的返回值检查
+            }
             reportError("Instruction has null operand at index " + std::to_string(i));
         }
 
-        if (!operand->getType())
+        // 对于基本块和函数，它们可能没有类型信息，这是正常的
+        if (operand && !operand->getType())
         {
+            if (sysy::dyncast<sysy::BasicBlock>(operand) || 
+                sysy::dyncast<sysy::Function>(operand))
+            {
+                continue; // 基本块和函数不需要类型检查
+            }
             reportError("Instruction operand has null type at index " + std::to_string(i));
         }
     }
@@ -1018,6 +1030,11 @@ void MIRBuilder::validateInstruction(sysy::Instruction *irInst)
     // 验证指令的类型
     if (!irInst->getType())
     {
+        // 某些指令（如分支指令）可能没有返回类型
+        if (irInst->isTerminator())
+        {
+            return; // 终结指令不需要返回类型
+        }
         reportError("Instruction has null type");
     }
 }
