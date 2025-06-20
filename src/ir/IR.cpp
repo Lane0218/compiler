@@ -623,7 +623,7 @@ void Function::print(std::ostream &os) const {
     const std::string funcnames[] = {
         "getint", "getch", "getfloat", "getarray", "getfarray",
         "putint", "putch", "putfloat", "putarray", "putfarray", "putf",
-        "starttime", "stoptime"
+        "_sysy_starttime", "_sysy_stoptime"
     };
 
     for (const auto &fname : funcnames) {

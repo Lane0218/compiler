@@ -1,7 +1,7 @@
 // IRPassManager.cpp
 #include "ir/IRPassManager.h"
 #include <string.h>
-namespace pass {
+namespace IR {
 
 IRPassManager::IRPassManager() 
     : totalTransformations(0), passesRun(0) {}
