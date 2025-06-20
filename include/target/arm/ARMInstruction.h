@@ -47,14 +47,25 @@ enum class ARMOperandType {
 class ARMOperand {
 public:
     // 构造函数
-    ARMOperand() : type(ARMOperandType::NONE), value(0), offset(0), shift(0), shiftType(0) {}
+    ARMOperand() : type(ARMOperandType::NONE), value(0), offset(0), shift(0), shiftType(0), isSP(false) {}
     
     // 创建寄存器操作数
-    static ARMOperand createRegister(int regNum) {
+    static ARMOperand createRegister(int regNum, bool isStackPointer = false) {
         ARMOperand op;
         op.type = ARMOperandType::REGISTER;
         op.value = regNum;
+        op.isSP = isStackPointer;
         return op;
+    }
+    
+    // 创建sp寄存器操作数（栈指针）
+    static ARMOperand createStackPointer() {
+        return createRegister(31, true); // 31号寄存器，标记为sp
+    }
+    
+    // 创建xzr寄存器操作数（零寄存器）
+    static ARMOperand createZeroRegister() {
+        return createRegister(31, false); // 31号寄存器，标记为xzr
     }
     
     // 创建立即数操作数
@@ -138,6 +149,9 @@ public:
     // 获取移位类型
     int getShiftType() const { return shiftType; }
     
+    // 判断是否为栈指针寄存器
+    bool isStackPointer() const { return isSP; }
+    
     // 判断是否为寄存器操作数
     bool isRegister() const { return type == ARMOperandType::REGISTER; }
     
@@ -163,6 +177,7 @@ private:
     std::string label;      // 标签名
     int shift;              // 移位量
     int shiftType;          // 移位类型
+    bool isSP;              // 是否为栈指针寄存器（sp vs xzr）
 };
 
 /**
