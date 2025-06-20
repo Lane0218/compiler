@@ -9,6 +9,7 @@ set(IR_PASSES_SOURCES
     FunctionInlining.cpp
     MemoryOptimization.cpp
     SimplifyInstructions.cpp
+    Mem2RegNew.cpp
     mem2reg.cpp
 )
 

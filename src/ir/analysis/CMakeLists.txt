@@ -3,6 +3,7 @@ project(ir_analysis)
 
 set(IR_ANALYSIS_SOURCES
     IRLivenessAnalysis.cpp
+    DominatorTree.cpp
 )
 
 set(IR_ANALYSIS_HEADERS
