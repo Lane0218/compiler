@@ -819,6 +819,42 @@ int main(int argc, char **argv)
         if (argStopAfter == "opt-ir")
         {
             Utils::Debug::info("Stopping after IR optimization");
+
+            // 这里插入调试代码
+            std::cerr << "==== IR结构完整性检查开始 ====" << std::endl;
+            for (auto &funcPair : *moduleIR->getFunctions()) {
+                if (!funcPair.second) {
+                    std::cerr << "[错误] Function指针为空: " << funcPair.first << std::endl;
+                    continue;
+                }
+                auto *func = funcPair.second;
+                std::cerr << "Function: " << func->getName() << std::endl;
+                for (auto &bbPtr : func->getBasicBlocks()) {
+                    auto *bb = bbPtr.get();
+                    if (!bb) {
+                        std::cerr << "  [错误] BasicBlock指针为空 in function: " << func->getName() << std::endl;
+                        continue;
+                    }
+                    std::cerr << "  BasicBlock: " << bb->getName() << std::endl;
+                    int idx = 0;
+                    for (auto &instPtr : bb->getInstructions()) {
+                        auto *inst = instPtr.get();
+                        std::cerr << "    Instruction指针: " << inst;
+                        if (!inst) {
+                            std::cerr << " [错误] Instruction指针为空 in block: " << bb->getName() << " idx: " << idx << std::endl;
+                        } else {
+                            std::cerr << " 类型: " << typeid(*inst).name();
+                            std::ostringstream instOss;
+                            inst->print(instOss);
+                            std::cerr << " 内容: " << instOss.str();
+                            std::cerr << std::endl;
+                        }
+                        idx++;
+                    }
+                }
+            }
+            std::cerr << "==== IR结构完整性检查结束 ====" << std::endl;
+
             ostringstream oss;
             moduleIR->print(oss);
             writeOutput(oss.str());
@@ -841,8 +877,9 @@ int main(int argc, char **argv)
                 DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "函数: " + func->getName() + " 包含基本块");
 
                 // 替换第431行附近的代码
-                for (const auto &bb : basicBlocks)
+                for (auto &bbPtr : basicBlocks)
                 {
+                    auto *bb = bbPtr.get();
                     const auto &instructions = bb->getInstructions();
                     DEBUG_INFO_CAT(
                         Utils::DebugCategory::IR_TO_MIR, "  基本块: " + bb->getName() + " 有 " + std::to_string(instructions.size()) + " 条指令");

@@ -694,10 +694,21 @@ void Module::print(std::ostream &os) const {
 }
 
 void User::setOperand(int index, Value *value) {
-  assert(index < getNumOperands());
-  auto it = operands.begin();
-  std::advance(it, index);
-  it->setValue(value);
+    auto it = operands.begin();
+    std::advance(it, index);
+
+    // 先解绑旧值
+    if (it->getValue()) {
+        it->getValue()->removeUse(&(*it));
+    }
+
+    // 设置新值
+    it->setValue(value);
+
+    // 绑定新值
+    if (value) {
+        value->addUse(&(*it));
+    }
 }
 
 void User::replaceOperand(int index, Value *value) {
@@ -716,6 +727,15 @@ void User::replaceOperand(int index, Value *value) {
     if (value) {
         value->addUse(&(*it));
     }
+}
+
+void User::removeOperand(int index) {
+    auto it = operands.begin();
+    std::advance(it, index);
+    if (it->getValue()) {
+        it->getValue()->removeUse(&(*it));
+    }
+    operands.erase(it);
 }
 
 CallInst::CallInst(Function *callee, const std::vector<Value *> &args,
@@ -787,23 +807,9 @@ void ConstantArrayValue::printArray(std::ostream &os, size_t pos, size_t depth) 
 }
 
 void PhiInst::removeIncoming(int idx) {
-    // 调试输出
-    std::cerr << "[PhiInst::removeIncoming] this=" << this << " idx=" << idx << " numIncomings=" << getNumIncomings() << std::endl;
-    for (int i = 0; i < getNumIncomings(); ++i) {
-        std::cerr << "  before: #" << i << " block=" << getIncomingBlock(i) << " value=" << getIncomingValue(i) << std::endl;
-    }
-    // 每个 incoming 占两个操作数：value, block
     int base = idx * 2;
-    auto it_block = operands.begin();
-    std::advance(it_block, base + 1);
-    operands.erase(it_block);
-    auto it_value = operands.begin();
-    std::advance(it_value, base);
-    operands.erase(it_value);
-    std::cerr << "[PhiInst::removeIncoming] after remove: this=" << this << " numIncomings=" << getNumIncomings() << std::endl;
-    for (int i = 0; i < getNumIncomings(); ++i) {
-        std::cerr << "  after: #" << i << " block=" << getIncomingBlock(i) << " value=" << getIncomingValue(i) << std::endl;
-    }
+    removeOperand(base + 1); // block
+    removeOperand(base);     // value
 }
 
 void PhiInst::setIncomingValue(int idx, Value* v) {
@@ -813,6 +819,17 @@ void PhiInst::setIncomingValue(int idx, Value* v) {
     for (int i = 0; i < getNumIncomings(); ++i) {
         std::cerr << "  now: #" << i << " block=" << getIncomingBlock(i) << " value=" << getIncomingValue(i) << std::endl;
     }
+}
+
+void Value::dropAllUses() {
+    // 复制一份，防止遍历时修改
+    std::vector<Use*> usesCopy(uses.begin(), uses.end());
+    for (auto use : usesCopy) {
+        if (use && use->getUser()) {
+            use->getUser()->removeOperand(use->getIndex());
+        }
+    }
+    uses.clear();
 }
 
 } // namespace sysy
