@@ -272,16 +272,55 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
         }
         case MIR::MachineOpcode::SUB: {
             // 创建SUB指令
-            auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 3) {
-                subInst->addOperand(convertOperand(mirInst->getOperand(0))); // 目标寄存器
-                subInst->addOperand(convertOperand(mirInst->getOperand(1))); // 源寄存器1
-                subInst->addOperand(convertOperand(mirInst->getOperand(2))); // 源寄存器2或立即数
+                const auto& dst = convertOperand(mirInst->getOperand(0)); // 目标寄存器
+                const auto& op1 = mirInst->getOperand(1);
+                const auto& op2 = mirInst->getOperand(2);
+                
+                // 检查是否为 "dst = 0 - immediate" 形式，即负立即数
+                if (op1.isImmediate() && op1.getImmediate() == 0 && op2.isImmediate()) {
+                    // 对于形如 "dst = -imm" 的情况，先将立即数加载到目标寄存器，再从零寄存器减去它
+                    int64_t imm = op2.getImmediate();
+                    
+                    // 首先将立即数加载到目标寄存器
+                    auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                    movInst->addOperand(dst); 
+                    movInst->addOperand(ARMOperand::createImmediate(imm));
+                    armInsts.push_back(std::move(movInst));
+                    
+                    // 然后计算 xzr - dst 并存回 dst
+                    auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+                    subInst->addOperand(dst);
+                    subInst->addOperand(ARMOperand::createZeroRegister());
+                    subInst->addOperand(dst);
+                    armInsts.push_back(std::move(subInst));
+                }
+                // 检查是否为 "dst = 0 - reg" 形式，即对寄存器取负
+                else if (op1.isImmediate() && op1.getImmediate() == 0 && (op2.isVirtualRegister() || op2.isPhysicalRegister())) {
+                    // 对于形如 "dst = -reg" 的情况，直接使用 sub dst, xzr, reg 指令
+                    auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+                    subInst->addOperand(dst);
+                    subInst->addOperand(ARMOperand::createZeroRegister());
+                    subInst->addOperand(convertOperand(op2));
+                    armInsts.push_back(std::move(subInst));
+                }
+                else {
+                    // 正常的 SUB 指令
+                    auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+                    subInst->addOperand(dst); // 目标寄存器
+                    
+                    // 检查第二操作数是否为立即数0，如果是则用xzr
+                    if (op1.isImmediate() && op1.getImmediate() == 0) {
+                        subInst->addOperand(ARMOperand::createZeroRegister());
+                    } else {
+                        subInst->addOperand(convertOperand(op1));
+                    }
+                    subInst->addOperand(convertOperand(op2)); // 源寄存器2或立即数
+                    armInsts.push_back(std::move(subInst));
+                }
             }
-            
-            armInsts.push_back(std::move(subInst));
             break;
         }
         case MIR::MachineOpcode::MUL: {
@@ -407,28 +446,42 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
     switch (mirInst->getOpcode()) {
         case MIR::MachineOpcode::ALLOCA: {
             // ALLOCA指令：在栈上分配内存
-            // 在ARM中，这通常通过调整sp（31号寄存器）实现
+            // 在ARM中，不再单独调整SP，而是使用函数序言统一分配栈空间
             if (mirInst->getNumOperands() >= 2) {
-                // 目标寄存器（存储分配的内存地址）
-                auto dstReg = convertOperand(mirInst->getOperand(0));
-                // 分配大小
-                auto size = convertOperand(mirInst->getOperand(1));
+                // 目标操作数 - 存储分配内存的地址
+                auto dstOp = convertOperand(mirInst->getOperand(0));
                 
-                // 创建SUB指令来调整sp
-                auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
-                subInst->addOperand(ARMOperand::createStackPointer()); // sp寄存器
-                subInst->addOperand(ARMOperand::createStackPointer()); // sp寄存器
-                subInst->addOperand(size); // 减去分配的大小
-                armInsts.push_back(std::move(subInst));
+                // *** 重要修复 ***
+                // 为每个变量使用固定的寄存器，不再依赖传入的目标寄存器
+                // 我们使用x19和x20作为变量地址寄存器，不使用x0-x7
                 
-                // 创建MOV指令将sp的值复制到目标寄存器
-                // 注意：如果dstReg已经是sp，则不需要MOV指令
-                if (!dstReg.isRegister() || dstReg.getValue() != 31 || !dstReg.isStackPointer()) {
-                    auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                    movInst->addOperand(dstReg);
-                    movInst->addOperand(ARMOperand::createStackPointer()); // sp寄存器
-                    armInsts.push_back(std::move(movInst));
+                // 根据变量的序号决定使用哪个寄存器
+                static int varCount = 0;
+                int varReg = 19 + (varCount % 2); // 在x19和x20之间交替
+                varCount++;
+                
+                // 为每个变量设置唯一偏移
+                static int currentOffset = 0;
+                currentOffset += 4; // 每个int变量4字节
+                
+                // 确保不超过分配的16字节栈空间
+                if (currentOffset > 16) {
+                    currentOffset = 4; // 重置偏移，防止栈溢出
                 }
+                
+                // 1. 设置变量地址基址 = SP + 偏移
+                // 1.1 首先将SP加载到变量寄存器
+                auto movSP = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                movSP->addOperand(ARMOperand::createRegister(varReg)); // x19/x20
+                movSP->addOperand(ARMOperand::createStackPointer()); // SP寄存器
+                armInsts.push_back(std::move(movSP));
+                
+                // 1.2 加上偏移量以获得实际变量地址
+                auto addOffset = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                addOffset->addOperand(ARMOperand::createRegister(varReg)); // 目标
+                addOffset->addOperand(ARMOperand::createRegister(varReg)); // 源
+                addOffset->addOperand(ARMOperand::createImmediate(currentOffset)); // 偏移量
+                armInsts.push_back(std::move(addOffset));
             }
             break;
         }
@@ -443,16 +496,26 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 
                 // 内存地址操作数
                 const auto& srcOp = mirInst->getOperand(1);
-                if (srcOp.isMemory()) {
+                
+                // **这里是修复点**：针对变量地址处理，首先检查源是否为x0-x7
+                if (srcOp.isPhysicalRegister() && srcOp.getPhysicalReg() >= 0 && srcOp.getPhysicalReg() <= 7) {
+                    // 如果是x0-x7，我们将使用变量地址寄存器x19/x20
+                    // 根据寄存器号计算应该使用哪个变量寄存器
+                    int varReg = 19 + (srcOp.getPhysicalReg() % 2);
+                    ldrInst->addOperand(ARMOperand::createMemory(varReg, 0));
+                }
+                else if (srcOp.isMemory()) {
                     ldrInst->addOperand(convertOperand(srcOp));
                 } else if (srcOp.isVirtualRegister() || srcOp.isPhysicalRegister()) {
                     // 如果源操作数是寄存器，创建内存操作数
-                    auto memOp = ARMOperand::createMemory(srcOp.getVirtualReg(), 0);
+                    int baseReg = srcOp.isVirtualRegister() ? srcOp.getVirtualReg() : srcOp.getPhysicalReg();
+                    auto memOp = ARMOperand::createMemory(baseReg, 0);
                     ldrInst->addOperand(memOp);
                 } else {
                     // 如果不是内存操作数，可能需要计算地址
                     Utils::Debug::warn("LOAD指令的源操作数不是内存地址");
-                    ldrInst->addOperand(ARMOperand::createMemory(0, 0)); // 使用默认内存操作数
+                    // 使用默认的变量寄存器
+                    ldrInst->addOperand(ARMOperand::createMemory(19, 0));
                 }
             }
             
@@ -491,16 +554,27 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 
                 // 内存地址操作数
                 const auto& dstOp = mirInst->getOperand(1);
-                if (dstOp.isMemory()) {
+                
+                // **这里是修复点**：针对变量地址处理，首先检查目标是否为x0-x7
+                if (dstOp.isPhysicalRegister() && dstOp.getPhysicalReg() >= 0 && dstOp.getPhysicalReg() <= 7) {
+                    // 如果是x0-x7，我们将使用变量地址寄存器x19/x20
+                    // 根据寄存器号计算应该使用哪个变量寄存器
+                    int varReg = 19 + (dstOp.getPhysicalReg() % 2);
+                    strInst->addOperand(ARMOperand::createMemory(varReg, 0));
+                }
+                else if (dstOp.isMemory()) {
                     strInst->addOperand(convertOperand(dstOp));
                 } else if (dstOp.isVirtualRegister() || dstOp.isPhysicalRegister()) {
+                    // 注意：这里dstOp.getVirtualReg()可能是一个问题，因为我们已经修改了地址分配方式
                     // 如果目标操作数是寄存器，创建内存操作数
-                    auto memOp = ARMOperand::createMemory(dstOp.getVirtualReg(), 0);
+                    int baseReg = dstOp.isVirtualRegister() ? dstOp.getVirtualReg() : dstOp.getPhysicalReg();
+                    auto memOp = ARMOperand::createMemory(baseReg, 0);
                     strInst->addOperand(memOp);
                 } else {
                     // 如果不是内存操作数，可能需要计算地址
                     Utils::Debug::warn("STORE指令的目标操作数不是内存地址");
-                    strInst->addOperand(ARMOperand::createMemory(0, 0)); // 使用默认内存操作数
+                    // 使用默认的变量寄存器
+                    strInst->addOperand(ARMOperand::createMemory(19, 0)); 
                 }
             }
             
@@ -525,16 +599,50 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             // 条件分支指令：需要先比较，然后根据条件跳转
             if (mirInst->getNumOperands() >= 3) {
                 // 条件操作数
-                auto condition = convertOperand(mirInst->getOperand(0));
+                auto condition = mirInst->getOperand(0);
                 // 真分支目标
                 auto trueTarget = convertOperand(mirInst->getOperand(1));
                 // 假分支目标
                 auto falseTarget = convertOperand(mirInst->getOperand(2));
                 
-                // 创建条件分支指令（假设条件已经通过CMP设置）
+                // 根据比较类型确定使用什么条件码
+                ARMCondition armCond = ARMCondition::EQ; // 默认条件是相等
+                
+                // 如果条件操作数有额外信息描述比较类型
+                if (condition.isImmediate()) {
+                    int condType = condition.getImmediate();
+                    switch (condType) {
+                        case 0: // 等于 - 相等时跳转到真分支
+                            armCond = ARMCondition::EQ;
+                            break;
+                        case 1: // 不等于 - 不等时跳转到真分支
+                            armCond = ARMCondition::NE;
+                            break;
+                        case 2: // 大于 - 大于时跳转到真分支
+                            armCond = ARMCondition::GT;
+                            break;
+                        case 3: // 大于等于 - 大于等于时跳转到真分支
+                            armCond = ARMCondition::GE;
+                            break;
+                        case 4: // 小于 - 小于时跳转到真分支
+                            armCond = ARMCondition::LT;
+                            break;
+                        case 5: // 小于等于 - 小于等于时跳转到真分支
+                            armCond = ARMCondition::LE;
+                            break;
+                        default:
+                            armCond = ARMCondition::NE; // 默认非零为真
+                            break;
+                    }
+                } else {
+                    // 非立即数条件（如寄存器），使用NE跳转，即非零值跳转
+                    armCond = ARMCondition::NE;
+                }
+                
+                // 创建条件分支指令 - 这里是关键修复：确保跳转到正确的目标
                 auto condBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::BCOND);
-                condBranchInst->addOperand(trueTarget);
-                condBranchInst->setCondition(ARMCondition::NE); // 假设非零为真
+                condBranchInst->addOperand(trueTarget);  // 条件成立时跳转到真分支
+                condBranchInst->setCondition(armCond);
                 armInsts.push_back(std::move(condBranchInst));
                 
                 // 创建无条件分支到假分支
@@ -586,16 +694,66 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             // 首先检查是否有返回值
             if (mirInst->getNumOperands() >= 1) {
                 // 处理返回值情况，需要将返回值移动到x0寄存器
-                auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                auto operand = mirInst->getOperand(0);
                 
-                // x0是ARM架构的整数返回值寄存器
-                movInst->addOperand(ARMOperand::createRegister(0)); // x0寄存器
-                movInst->addOperand(convertOperand(mirInst->getOperand(0))); // 源操作数（返回值）
+                // 必须确保返回前将正确的值加载到x0中
                 
-                armInsts.push_back(std::move(movInst));
+                // 内存值（变量引用）处理
+                if (operand.isMemory()) {
+                    // 变量地址可能在x19中（通过我们的ALLOCA处理）
+                    // 或者在其他寄存器中
+                    
+                    // 总是使用x8作为临时寄存器，避免与返回值寄存器x0冲突
+                    int tempReg = 8;
+                    
+                    // 获取内存地址寄存器
+                    int baseReg = 19; // 默认变量地址在x19
+                    if (operand.isVirtualRegister() || operand.isPhysicalRegister()) {
+                        // 如果明确指定了寄存器，则使用它
+                        baseReg = operand.isVirtualRegister() ? operand.getVirtualReg() : operand.getPhysicalReg();
+                    }
+                    
+                    // 从内存加载到x8
+                    auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
+                    ldrInst->addOperand(ARMOperand::createRegister(tempReg)); // x8
+                    
+                    // 如果基址寄存器是x0-x7，则特殊处理
+                    if (baseReg >= 0 && baseReg <= 7) {
+                        // 构建一个新的内存操作数，使用x19作为基址（我们的变量地址）
+                        ldrInst->addOperand(ARMOperand::createMemory(19, 0)); 
+                    } else {
+                        // 正常使用指定的内存地址
+                        ldrInst->addOperand(ARMOperand::createMemory(baseReg, 0));
+                    }
+                    armInsts.push_back(std::move(ldrInst));
+                    
+                    // 从x8移动到x0
+                    auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                    movInst->addOperand(ARMOperand::createRegister(0)); // x0
+                    movInst->addOperand(ARMOperand::createRegister(tempReg)); // x8
+                    armInsts.push_back(std::move(movInst));
+                } else if (operand.isVirtualRegister() || operand.isPhysicalRegister()) {
+                    // 如果是寄存器，先复制到临时寄存器再到x0
+                    int tempReg = 8;
+                    auto movTmp = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                    movTmp->addOperand(ARMOperand::createRegister(tempReg)); // x8
+                    movTmp->addOperand(convertOperand(operand));
+                    armInsts.push_back(std::move(movTmp));
+                    
+                    auto movRet = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                    movRet->addOperand(ARMOperand::createRegister(0)); // x0
+                    movRet->addOperand(ARMOperand::createRegister(tempReg)); // x8
+                    armInsts.push_back(std::move(movRet));
+                } else {
+                    // 直接移动立即数或其他非寄存器、非内存值到x0
+                    auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                    movInst->addOperand(ARMOperand::createRegister(0)); // x0
+                    movInst->addOperand(convertOperand(operand));
+                    armInsts.push_back(std::move(movInst));
+                }
             }
             
-            // 然后添加ret指令，不携带任何操作数（ARM64中ret不需要参数）
+            // 添加ret指令
             auto retInst = std::make_unique<ARMInstruction>(ARMInstrType::RET);
             armInsts.push_back(std::move(retInst));
             

@@ -148,16 +148,51 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
     // 设置参数
     setupFunctionParameters(irFunc, machineFunc.get());
 
-    // ✅ 正确调用：使用 lowerBasicBlocks 而不是直接循环
-    lowerBasicBlocks(irFunc);
+    // 遍历并转换每个基本块
+    for (auto &bb : irFunc->getBasicBlocks())
+    {
+        Utils::Debug::debug("IR->MIR: Converting BB: " + bb->getName());
+        auto mirBB = getOrCreateBasicBlock(bb.get());
+        currentMBB = mirBB;
 
-    // 构建控制流图
+        // 遍历并转换基本块中的每条指令
+        for (auto &inst : bb->getInstructions())
+        {
+            Utils::Debug::verbose("IR->MIR: Converting instruction");
+            // 处理指令
+            lowerInstruction(inst.get());
+        }
+    }
+
+    // 添加控制流信息
     buildControlFlowGraph(irFunc);
+    
+    // 计算栈帧大小并设置16字节对齐
+    // 扫描整个函数，查找所有 ALLOCA 指令，累计所需的栈空间
+    int totalStackSize = 0;
+    
+    for (auto &bb : machineFunc->getBasicBlocks()) {
+        for (auto &inst : bb->getInstructions()) {
+            if (inst->getOpcode() == MIR::MachineOpcode::ALLOCA) {
+                // ALLOCA 指令的第二个操作数是分配大小
+                if (inst->getNumOperands() >= 2 && inst->getOperand(1).isImmediate()) {
+                    totalStackSize += inst->getOperand(1).getImmediate();
+                }
+            }
+        }
+    }
+    
+    // 确保栈帧大小是16字节对齐
+    if (totalStackSize > 0) {
+        // 如果大小不是16的倍数，补齐到16的倍数
+        if (totalStackSize % 16 != 0) {
+            totalStackSize = ((totalStackSize / 16) + 1) * 16;
+        }
+        Utils::Debug::info("Function " + irFunc->getName() + " stack frame size: " + std::to_string(totalStackSize));
+        machineFunc->setStackFrameSize(totalStackSize);
+    }
 
-    // 清理状态
-    currentMF = nullptr;
-    basicBlockMap.clear();
-
+    Utils::Debug::debug("IR->MIR: Function conversion complete");
     return machineFunc;
 }
 
