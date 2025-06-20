@@ -110,6 +110,7 @@ compiler main.sy -v -o main.s
 #这种是对整个testdata文件夹进行编译
 bash ./temp_file/shells/fresh.sh
 bash ./temp_file/shells/IR.sh
+#bash ./temp_file/shells/ir-opt.sh
 bash ./temp_file/shells/comb.sh
 bash ./temp_file/shells/exec1.sh
 bash ./temp_file/shells/exec2.sh

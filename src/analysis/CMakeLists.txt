@@ -4,6 +4,7 @@ project(analysis)
 set(ANALYSIS_SOURCES
     AnalysisPass.cpp
     LivenessAnalysis.cpp
+    IRLivenessAnalysis.cpp
     DataFlowAnalysis.cpp
     InterferenceGraph.cpp
     ControlFlowGraph.cpp
@@ -12,6 +13,7 @@ set(ANALYSIS_SOURCES
 set(ANALYSIS_HEADERS
     ${CMAKE_SOURCE_DIR}/include/analysis/AnalysisPass.h
     ${CMAKE_SOURCE_DIR}/include/analysis/LivenessAnalysis.h
+    ${CMAKE_SOURCE_DIR}/include/analysis/IRLivenessAnalysis.h
     ${CMAKE_SOURCE_DIR}/include/analysis/DataFlowAnalysis.h
     ${CMAKE_SOURCE_DIR}/include/analysis/InterferenceGraph.h
     ${CMAKE_SOURCE_DIR}/include/analysis/ControlFlowGraph.h
