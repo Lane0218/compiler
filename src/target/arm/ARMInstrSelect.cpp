@@ -90,7 +90,9 @@ std::unique_ptr<ARMFunction> ARMInstrSelect::selectFunction(
     for (const auto& mirBB : mirFunc->getBasicBlocks()) {
         auto armBB = std::make_unique<ARMBasicBlock>(mirBB->getName());
         armBB->setParent(armFunc.get());
-        basicBlockMap[mirBB.get()] = armBB.get();
+        // 先保存指针，再添加到函数中
+        auto* armBBPtr = armBB.get();
+        basicBlockMap[mirBB.get()] = armBBPtr;
         armFunc->addBasicBlock(std::move(armBB));
     }
     
@@ -162,19 +164,20 @@ ARMOperand ARMInstrSelect::convertOperand(const MIR::MachineOperand& mirOp) {
         case MIR::OperandType::MemoryAddress:
             return ARMOperand::createMemory(0, mirOp.getMemoryOffset()); // 基址寄存器设为0，后续可能需要修改
         case MIR::OperandType::BasicBlockLabel:
-        case MIR::OperandType::BasicBlock:
-            if (mirOp.getTargetBlock()) {
-                auto it = basicBlockMap.find(mirOp.getTargetBlock());
-                if (it != basicBlockMap.end()) {
-                    return ARMOperand::createLabel(it->second);
+        case MIR::OperandType::BasicBlock: {
+            if (mirOp.getBasicBlock()) {
+                auto it = basicBlockMap.find(mirOp.getBasicBlock());
+                if (it != basicBlockMap.end() && it->second) {
+                    // 使用ARM基本块的名字作为标签
+                    return ARMOperand::createLabel(it->second->getName());
                 }
             }
-            return ARMOperand::createLabel(std::string(".L_unknown"));
+            return ARMOperand::createLabel(".L_unknown");
+        }
         case MIR::OperandType::GlobalSymbol:
             return ARMOperand::createSymbol(mirOp.getSymbolName());
         default:
-            Utils::Debug::warn("未处理的MIR操作数类型: " + 
-                             MIR::operandTypeToString(mirOp.getType()));
+            Utils::Debug::warn("未处理的MIR操作数类型: " + MIR::operandTypeToString(mirOp.getType()));
             return ARMOperand(); // 返回空操作数
     }
 }
@@ -192,6 +195,7 @@ ARMInstrSelect::InstructionCategory ARMInstrSelect::getInstructionCategory(MIR::
 
         case MIR::MachineOpcode::LOAD:
         case MIR::MachineOpcode::STORE:
+        case MIR::MachineOpcode::ALLOCA:
             return InstructionCategory::Memory;
 
         case MIR::MachineOpcode::JUMP:
@@ -377,7 +381,16 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             }
             break;
         }
-        // 处理其他算术指令...
+        case MIR::MachineOpcode::CMP: {
+            // 生成ARM的CMP指令
+            auto cmpInst = std::make_unique<ARMInstruction>(ARMInstrType::CMP);
+            if (mirInst->getNumOperands() >= 2) {
+                cmpInst->addOperand(convertOperand(mirInst->getOperand(0)));
+                cmpInst->addOperand(convertOperand(mirInst->getOperand(1)));
+            }
+            armInsts.push_back(std::move(cmpInst));
+            break;
+        }
         default:
             Utils::Debug::warn("未处理的算术指令: " + MIR::opcodeToString(mirInst->getOpcode()));
             // 添加NOP指令作为占位符
@@ -392,6 +405,33 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
     std::vector<std::unique_ptr<ARMInstruction>> armInsts;
     
     switch (mirInst->getOpcode()) {
+        case MIR::MachineOpcode::ALLOCA: {
+            // ALLOCA指令：在栈上分配内存
+            // 在ARM中，这通常通过调整sp（31号寄存器）实现
+            if (mirInst->getNumOperands() >= 2) {
+                // 目标寄存器（存储分配的内存地址）
+                auto dstReg = convertOperand(mirInst->getOperand(0));
+                // 分配大小
+                auto size = convertOperand(mirInst->getOperand(1));
+                
+                // 创建SUB指令来调整sp
+                auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+                subInst->addOperand(ARMOperand::createStackPointer()); // sp寄存器
+                subInst->addOperand(ARMOperand::createStackPointer()); // sp寄存器
+                subInst->addOperand(size); // 减去分配的大小
+                armInsts.push_back(std::move(subInst));
+                
+                // 创建MOV指令将sp的值复制到目标寄存器
+                // 注意：如果dstReg已经是sp，则不需要MOV指令
+                if (!dstReg.isRegister() || dstReg.getValue() != 31 || !dstReg.isStackPointer()) {
+                    auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                    movInst->addOperand(dstReg);
+                    movInst->addOperand(ARMOperand::createStackPointer()); // sp寄存器
+                    armInsts.push_back(std::move(movInst));
+                }
+            }
+            break;
+        }
         case MIR::MachineOpcode::LOAD: {
             // 创建LDR指令
             auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
@@ -402,8 +442,13 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 ldrInst->addOperand(convertOperand(mirInst->getOperand(0)));
                 
                 // 内存地址操作数
-                if (mirInst->getOperand(1).isMemory()) {
-                    ldrInst->addOperand(convertOperand(mirInst->getOperand(1)));
+                const auto& srcOp = mirInst->getOperand(1);
+                if (srcOp.isMemory()) {
+                    ldrInst->addOperand(convertOperand(srcOp));
+                } else if (srcOp.isVirtualRegister() || srcOp.isPhysicalRegister()) {
+                    // 如果源操作数是寄存器，创建内存操作数
+                    auto memOp = ARMOperand::createMemory(srcOp.getVirtualReg(), 0);
+                    ldrInst->addOperand(memOp);
                 } else {
                     // 如果不是内存操作数，可能需要计算地址
                     Utils::Debug::warn("LOAD指令的源操作数不是内存地址");
@@ -420,12 +465,38 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 2) {
-                // 源寄存器
-                strInst->addOperand(convertOperand(mirInst->getOperand(0)));
+                // 检查源操作数
+                const auto& srcOp = mirInst->getOperand(0);
+                
+                if (srcOp.isImmediate()) {
+                    // 源操作数是立即数，需要先加载到寄存器
+                    int64_t imm = srcOp.getImmediate();
+                    
+                    // 分配一个临时寄存器来存储立即数
+                    // 由于还没有实现寄存器分配，我们使用一个固定的临时寄存器
+                    int tempReg = 16; // 使用x16作为临时寄存器
+                    
+                    // 生成MOV指令将立即数加载到临时寄存器
+                    auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                    movInst->addOperand(ARMOperand::createRegister(tempReg));
+                    movInst->addOperand(ARMOperand::createImmediate(imm));
+                    armInsts.push_back(std::move(movInst));
+                    
+                    // 生成STR指令，使用临时寄存器作为源
+                    strInst->addOperand(ARMOperand::createRegister(tempReg));
+                } else {
+                    // 源操作数是寄存器，直接使用
+                    strInst->addOperand(convertOperand(srcOp));
+                }
                 
                 // 内存地址操作数
-                if (mirInst->getOperand(1).isMemory()) {
-                    strInst->addOperand(convertOperand(mirInst->getOperand(1)));
+                const auto& dstOp = mirInst->getOperand(1);
+                if (dstOp.isMemory()) {
+                    strInst->addOperand(convertOperand(dstOp));
+                } else if (dstOp.isVirtualRegister() || dstOp.isPhysicalRegister()) {
+                    // 如果目标操作数是寄存器，创建内存操作数
+                    auto memOp = ARMOperand::createMemory(dstOp.getVirtualReg(), 0);
+                    strInst->addOperand(memOp);
                 } else {
                     // 如果不是内存操作数，可能需要计算地址
                     Utils::Debug::warn("STORE指令的目标操作数不是内存地址");
@@ -450,6 +521,29 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
     std::vector<std::unique_ptr<ARMInstruction>> armInsts;
     
     switch (mirInst->getOpcode()) {
+        case MIR::MachineOpcode::BRANCH_COND: {
+            // 条件分支指令：需要先比较，然后根据条件跳转
+            if (mirInst->getNumOperands() >= 3) {
+                // 条件操作数
+                auto condition = convertOperand(mirInst->getOperand(0));
+                // 真分支目标
+                auto trueTarget = convertOperand(mirInst->getOperand(1));
+                // 假分支目标
+                auto falseTarget = convertOperand(mirInst->getOperand(2));
+                
+                // 创建条件分支指令（假设条件已经通过CMP设置）
+                auto condBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::BCOND);
+                condBranchInst->addOperand(trueTarget);
+                condBranchInst->setCondition(ARMCondition::NE); // 假设非零为真
+                armInsts.push_back(std::move(condBranchInst));
+                
+                // 创建无条件分支到假分支
+                auto uncondBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::B);
+                uncondBranchInst->addOperand(falseTarget);
+                armInsts.push_back(std::move(uncondBranchInst));
+            }
+            break;
+        }
         case MIR::MachineOpcode::BRANCH: {
             // 无条件分支
             auto bInst = std::make_unique<ARMInstruction>(ARMInstrType::B);

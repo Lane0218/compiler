@@ -1,5 +1,5 @@
 #!/bin/bash
-SOURCE_DIR="temp_file/my_mid/whole_ir"
+SOURCE_DIR="temp_file/my_mid/my_ir"
 OUTPUT_DIR="temp_file/my_mid/my_s"
 LOG_DIR="temp_file/log/s_log"
 SUBDIRS=("functional" "h_functional" "performance")

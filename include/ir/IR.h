@@ -1553,7 +1553,7 @@ protected:
         , parent(parent)
         , variableID(0)
         , blocks()
-        , isExternal(isExternal)
+        , external(false)  // 默认不是外部函数
     {
         blocks.emplace_back(new BasicBlock(this, "entry"));
     }
@@ -1573,8 +1573,18 @@ protected:
     int        blockID;
     bool       isExternal;
     block_list blocks;
+    bool       external;  // 新增：标记是否为外部函数
 
 public:
+    // 新增：设置函数是否为外部函数
+    void setExternal(bool isExternal) {
+        external = isExternal;
+    }
+    
+    // 新增：检查函数是否为外部函数
+    bool isExternal() const {
+        return external;
+    }
 
     Type *getReturnType() const
     {

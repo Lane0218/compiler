@@ -783,7 +783,7 @@ int main(int argc, char **argv)
         Utils::Debug::info("IR generation completed");
 
          if (argStopAfter == "ir")
-        {
+         {
              argEnableOptimization = false;  // 明确禁用优化
              argDisableOptimization = true;
              Utils::Debug::info("Stopping after IR generation");
@@ -889,8 +889,8 @@ int main(int argc, char **argv)
 
         Utils::Debug::info("MIR generation completed successfully");
 
-            // 输出MIR表示
-            writeOutput(machineModule->toString());
+        // 输出MIR表示
+        writeOutput(machineModule->toString());
         
         // 步骤2：使用ARMInstrSelect选择ARM指令
         Utils::Debug::info("Performing ARM instruction selection...");
