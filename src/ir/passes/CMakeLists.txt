@@ -9,6 +9,7 @@ set(IR_PASSES_SOURCES
     FunctionInlining.cpp
     MemoryOptimization.cpp
     SimplifyInstructions.cpp
+    Mem2RegNew.cpp
     mem2reg.cpp
 )
 
@@ -34,7 +35,7 @@ target_include_directories(ir_passes
 
 # 链接依赖库
 target_link_libraries(ir_passes 
-    PUBLIC utils analysis
+    PUBLIC utils ir_analysis
     # 注意：不能链接ir库，因为ir库会链接ir_passes，会造成循环依赖
     # 所以ir_passes只能使用ir的头文件，不能链接ir库
 )

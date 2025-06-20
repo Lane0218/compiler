@@ -5,31 +5,33 @@
 
 #include "ir/IRPass.h"
 #include "ir/IR.h"
-#include "analysis/IRLivenessAnalysis.h"
 #include <set>
 #include <vector>
 
-namespace pass {
+namespace IR {
 
-class DeadCodeElimination : public FunctionPass {
+class DeadCodeElimination : public IR::FunctionPass {
 private:
     int instructionsRemoved;
     int variablesRemoved;
     
-    // 使用IR活跃性分析的结果
-    std::unique_ptr<sysy::IRLivenessAnalysis> livenessAnalysis;
-    
     // 检查指令是否有副作用（不能删除）
     bool hasSideEffects(sysy::Instruction* inst);
     
-    // 检查指令的结果是否被使用（基于活跃性分析）
+    // 检查指令的结果是否被使用
     bool isValueUsed(sysy::Instruction* inst);
     
     // 删除死代码
     void removeDeadCode(sysy::Function* function);
+    
+    // 简单版本的死代码删除（用于大函数）
+    void removeDeadCodeSimple(sysy::Function* function);
+    
+    // 执行激进死代码删除 (ADCE)
+    void performADCE(sysy::Function* function);
 
 public:
-    DeadCodeElimination() : FunctionPass("DeadCodeElimination"), 
+    DeadCodeElimination() : IR::FunctionPass("DeadCodeElimination"), 
                            instructionsRemoved(0), variablesRemoved(0) {}
     
     bool runOnFunction(sysy::Function* function) override;
@@ -38,6 +40,6 @@ public:
     void resetStatistics() override;
 };
 
-} // namespace pass
+} // namespace IR
 
 #endif // IR_DEADCODEELIMINATION_H

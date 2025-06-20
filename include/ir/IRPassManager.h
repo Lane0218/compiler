@@ -15,7 +15,7 @@ class Function;
 class BasicBlock;
 }
 
-namespace pass
+namespace IR
 {
 
 class IRPassManager
