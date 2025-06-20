@@ -127,8 +127,7 @@ for rlog in "$RLOGDIR"/*.rlog; do
             fi
         fi
     else
-        echo -e "==== 测试 $name ===="
-${RED}没有标准输出文件${NC}"
+        echo -e "==== 测试 $name ====${RED}没有标准输出文件${NC}"
     fi
 done
 
