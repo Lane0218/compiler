@@ -1,10 +1,11 @@
 #include "ir/IROptimizer.h"
 #include "ir/passes/ConstantFolding.h"
 #include "ir/passes/DeadCodeElimination.h"
+#include "ir/passes/Mem2RegNew.h"
 #include "utils/Debug.h"
 
 
-namespace pass
+namespace IR
 {
 
 IROptimizer::IROptimizer()
@@ -34,11 +35,11 @@ bool IROptimizer::optimize(sysy::Module *module) {
 }
 
 void IROptimizer::setupDefaultPasses() {
-    //passManager->addPass(std::make_unique<Mem2RegPass>()); // 仅加载mem2reg
-    passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
+    passManager->addPass(std::make_unique<Mem2RegNewPass>()); // 先运行mem2reg
+    passManager->addPass(std::make_unique<DeadCodeElimination>()); // 再运行死代码删除
     //passManager->addPass(std::make_unique<ConstantPropagation>()); //常量传播和优化
 }
-void pass::IROptimizer::printOptimizationSummary() const {
+void IR::IROptimizer::printOptimizationSummary() const {
     // 示例：打印优化统计信息
     DEBUG_DEBUG("Optimization Summary:");
     std::cout << "Total passes run: " << passManager->getPassesRun() << "\n";

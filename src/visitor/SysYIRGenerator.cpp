@@ -394,36 +394,47 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
  */
 std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
 {
-    const auto funcName = ctx->IDENT()->getText();
-    auto       func = module->getFunction(funcName);
+    auto funcName = ctx->IDENT()->getText();
+    auto location = getLocationInfo(ctx);
+    std::vector<Value *> paramValues;
+
+    // 特别关注starttime和stoptime函数调用,并重命名
+    if (funcName == "starttime" || funcName == "stoptime") {
+        std::cout << "转换 " << funcName << "() 调用，位置：第" << location.line 
+                  << "行，第" << location.charPosition << "列" << std::endl;
+        funcName = "_sysy_" + funcName;
+        // 将行号作为参数
+        paramValues.push_back(ConstantValue::get(static_cast<int>(location.line)));
+    } else {
+        auto funcRParams = ctx->funcRParams();
+        if (funcRParams) {
+            paramValues = std::any_cast<std::vector<Value *>>(visitFuncRParams(funcRParams));
+        }
+    }
+    
+    auto func = module->getFunction(funcName);
     if (!func)
     {
         cerr << "Error: Function " << funcName << " is called before defined." << endl;
         exit(EXIT_FAILURE);
     }
-    cerr<<"function:"<<funcName<<endl;
-    if(funcName=="sum"){
-        cout<<1;
-    }
-    auto                 paramTypes = func->getParamTypes();
-    auto                 funcRParams = ctx->funcRParams();
-    std::vector<Value *> paramValues = std::any_cast<std::vector<Value *>>(visitFuncRParams(funcRParams));
+
+    auto paramTypes = func->getParamTypes();
 
     if (paramValues.size() != paramTypes.size())
     {
-        cerr << "Error: Parameter number mismatch in function call." << endl;
+        cerr << "Error: Parameter number mismatch in function call to '" << funcName << "'. Expected " << paramTypes.size() << ", got " << paramValues.size() << endl;
         exit(EXIT_FAILURE);
     }
     
     for (size_t i = 0; i < paramValues.size(); i++)
     {
         auto arg = paramValues[i];
-        auto it = paramTypes.begin(); // 获取开始迭代器
-        std::advance(it, i); // 将迭代器向前推进 i 位
-        auto expectedType = *it; // 访问 i 位元素
-        // 数组类型转换：返回指向数组首元素的指针
+        auto it = paramTypes.begin();
+        std::advance(it, i);
+        auto expectedType = *it;
         auto actualType=arg->getType();
-        if (!expectedType->isPointer() && actualType ->isPointer()) {
+        if (!expectedType->isPointer() && actualType->isPointer()) {
             arg = builder.createLoadInst(arg);
         }
         arg = tryAutoCast(arg, expectedType);
@@ -712,6 +723,29 @@ void SysYIRGenerator::printUseRelations(Value* value) {
     }
     
     std::cout << "=== End of Use Relations ===\n" << std::endl;
+}
+
+// 工具函数：获取语法节点的位置信息
+SysYIRGenerator::LocationInfo SysYIRGenerator::getLocationInfo(antlr4::ParserRuleContext* ctx) {
+    LocationInfo info = {0, 0, 0, 0, ""};
+    
+    if (!ctx) return info;
+    
+    auto* startToken = ctx->getStart();
+    auto* stopToken = ctx->getStop();
+    
+    if (startToken) {
+        info.line = startToken->getLine();
+        info.charPosition = startToken->getCharPositionInLine();
+        info.startIndex = startToken->getStartIndex();
+        info.text = startToken->getText();
+    }
+    
+    if (stopToken) {
+        info.stopIndex = stopToken->getStopIndex();
+    }
+    
+    return info;
 }
 
 } // namespace sysy

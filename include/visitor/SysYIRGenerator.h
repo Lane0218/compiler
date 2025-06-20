@@ -65,8 +65,8 @@ private:
             "putf", Type::getFunctionType(Type::getVoidType(), { Type::getPointerType(Type::getI32Type()) })); // 临时用 int* 代替 char*
 
         // 计时函数
-        module->createFunction("starttime", Type::getFunctionType(Type::getVoidType(), {}));
-        module->createFunction("stoptime", Type::getFunctionType(Type::getVoidType(), {}));
+        module->createFunction("_sysy_starttime", Type::getFunctionType(Type::getVoidType(), {Type::getI32Type()}));
+        module->createFunction("_sysy_stoptime", Type::getFunctionType(Type::getVoidType(), {Type::getI32Type()}));
     }
 
 public:
@@ -140,6 +140,17 @@ public:
     std::any visitContinueStmt(SysYParser::ContinueStmtContext *ctx) override;
     std::any visitWhileStmt(SysYParser::WhileStmtContext *ctx) override;
     std::any visitIfStmt(SysYParser::IfStmtContext *ctx) override;
+    
+    // 工具函数：获取语法节点的位置信息
+    struct LocationInfo {
+        size_t line;
+        size_t charPosition;
+        size_t startIndex;
+        size_t stopIndex;
+        std::string text;
+    };
+    
+    LocationInfo getLocationInfo(antlr4::ParserRuleContext* ctx);
 };
 
 } // namespace sysy
