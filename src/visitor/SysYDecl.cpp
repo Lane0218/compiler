@@ -279,11 +279,26 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
             dims.push_back(dimValue);
         }
 
-        // 分配一次内存，够整个数组用
-        AllocaInst *alloca = builder.createAllocaInst(pointerType, dims, name);
-        if (!alloca) {
-            std::cerr << "ERROR: Failed to allocate memory for " << name << std::endl;
-            throw std::runtime_error("Memory allocation failed");
+        AllocaInst *alloca = nullptr;
+        if (dimensions.empty()) {
+            // 标量变量，优化 alloca 插入位置
+            auto *curBlock = builder.getBasicBlock();
+            auto curPos = builder.getPosition();
+            Function *func = curBlock->getParent();
+            BasicBlock *entryBlock = func->getEntryBlock();
+            if (curBlock == entryBlock) {
+                // entry block，直接插入
+                alloca = builder.createAllocaInst(pointerType, dims, name);
+            } else {
+                // 非 entry block，插入到 entry block terminator 前
+                auto termPos = entryBlock->terminator();
+                builder.setPosition(entryBlock, termPos);
+                alloca = builder.createAllocaInst(pointerType, dims, name);
+                builder.setPosition(curBlock, curPos);
+            }
+        } else {
+            // 数组变量，原地插入
+            alloca = builder.createAllocaInst(pointerType, dims, name);
         }
 
         // 处理数组初始化

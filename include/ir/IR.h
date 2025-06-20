@@ -419,6 +419,12 @@ public:
 public:
     Type *getType() const
     {
+        if (type == nullptr) {
+            std::cerr << "[IR] getType() failed: this=" << this;
+            if (this && this->hasName()) std::cerr << " name=" << this->getName();
+            std::cerr << " kind=" << (this ? this->getKind() : -1) << std::endl;
+        }
+        assert(type != nullptr && "Value::getType() type为nullptr");
         return type;
     }
     const std::string &getName() const
@@ -478,6 +484,9 @@ public:
 
 public:
     virtual void print(std::ostream &os) const {};
+
+    // 新增：断开所有 use
+    void dropAllUses();
 }; // class Value
 
 class ConstantValue : public Value
@@ -686,7 +695,7 @@ protected:
 public:
     // 新增：独立构造函数（不依赖函数）
     explicit BasicBlock(const std::string &name = "") 
-        : Value(kBasicBlock, nullptr, name), parent(nullptr) {}
+        : Value(kBasicBlock, Type::getLabelType(), name), parent(nullptr) {}
 
     static bool classof(const Value *value) {
         return value->getKind() == kBasicBlock;
@@ -886,6 +895,7 @@ public:
     
     void setOperand(int index, Value *value);
     void replaceOperand(int index, Value *value);
+    void removeOperand(int index);
 }; // class User
 
 /*!
