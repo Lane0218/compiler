@@ -101,7 +101,7 @@ if [ -f "$elog_file" ]; then
     echo -e "已移除文件：$elog_file"
 fi
 echo -e "生成exe：gcc -no-pie $s_file -o $exe_file"
-gcc -no-pie $s_file -o $exe_file >/dev/null 2>&1
+gcc  $s_file -o $exe_file -L./sylib -lsysy >/dev/null 2>&1
 if [ -f "$exe_file" ]; then
     echo -e "${GREEN}成功生成文件：$exe_file${NC}"
 else

@@ -32,7 +32,7 @@ compiler [options] inputfile
 |------|--------|------|------|
 | `-h` | `--help` | 无 | 显示帮助信息并退出 |
 | `-f` | 无 | 无 | 格式化输入文件（美化输出） |
-| `-o` | 无 | `<file>` | 指定输出文件（默认：标准输出） |
+| `-o` | 无 | `<file>` | 指定输出文件（默认：标准输出）。**无论输出 IR、优化 IR、MIR 还是汇编，均通过 -o 指定输出文件。** |
 
 ### 编译阶段控制
 
@@ -69,10 +69,12 @@ compiler main.sy -s ast
 # 查看 IR 中间表示
 compiler main.sy --emit-ir
 compiler main.sy -s ir
+compiler main.sy --emit-ir -o main.ir   # 输出 IR 到文件
 
 # 查看 MIR 机器中间表示
 compiler main.sy --emit-mir
 compiler main.sy -s mir
+compiler main.sy --emit-mir -o main.mir # 输出 MIR 到文件
 ```
 
 ### 调试模式
@@ -94,6 +96,12 @@ compiler main.sy --emit-mir -v -l mir_debug.log
 ```bash
 # 生成 IR 并保存到文件，同时记录调试信息
 compiler main.sy --emit-ir -o main.ir -d -l compile.log
+
+# 生成 MIR 并保存到文件
+compiler main.sy --emit-mir -o main.mir
+
+# 生成优化后 IR 并保存到文件
+compiler main.sy --emit-opt-ir -o main.optir
 
 # 详细调试模式下生成汇编代码
 compiler main.sy -v -o main.s
