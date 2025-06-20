@@ -39,7 +39,7 @@ for subdir in "${SUBDIRS[@]}"; do
         log_file="$log_subdir/$log_filename"
         
         # 运行 gcc 命令并检查结果
-        if gcc -no-pie "$source_file" -o "$output_file" 1>/dev/null 2>"$log_file"; then
+        if gcc "$source_file" -o "$output_file" -L./sylib/ -lsysy 1>/dev/null 2>"$log_file"; then
             # 测试通过，删除日志文件
             rm -f "$log_file"
             echo -e "${GREEN}  已转换: $source_file → $output_file${NC}"
