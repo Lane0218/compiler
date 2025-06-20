@@ -35,7 +35,7 @@ bool IRPassManager::runOnModule(sysy::Module* module) {
             {
                 std::string name = iter->first;
                 sysy::Function *func = iter->second;
-                if (func->ifExternal()) continue;
+                if (func->isExternal()) continue;
                 std::cout << "Function name: "<< name << std::endl;
                 fp->setFunction(func);
                 fp->runOnFunction(func); // 传入AnalysisManager

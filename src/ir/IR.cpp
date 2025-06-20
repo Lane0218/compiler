@@ -617,22 +617,6 @@ void ZextInst::print(std::ostream &os) const {
 }
 
 void Function::print(std::ostream &os) const {
-    std::string name = this->getName();
-
-    // // 硬编码的运行时库函数列表
-    // const std::string funcnames[] = {
-    //     "getint", "getch", "getfloat", "getarray", "getfarray",
-    //     "putint", "putch", "putfloat", "putarray", "putfarray", "putf",
-    //     "starttime", "stoptime"
-    // };
-
-    // 如果是运行时库函数，不输出任何内容
-    // for (const auto &fname : funcnames) {
-    //     if (fname == name) {      
-    //         return;
-    //     }
-    // }
-
     // 获取返回类型
     auto returnType = getReturnType();
     

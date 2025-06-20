@@ -47,23 +47,7 @@ private:
     // 注册SysY运行时库函数到符号表和IR模块中。
     void addPredefinedFunctions()
     {
-        // 创建函数类型
-        auto getintType = Type::getFunctionType(Type::getI32Type(), {});
-        auto getchType = Type::getFunctionType(Type::getI32Type(), {});
-        auto getfloatType = Type::getFunctionType(Type::getFloatType(), {});
-        auto getarrayType = Type::getFunctionType(Type::getI32Type(), { Type::getPointerType(Type::getI32Type()) });
-        auto getfarrayType = Type::getFunctionType(Type::getI32Type(), { Type::getPointerType(Type::getFloatType()) });
-        
-        auto putintType = Type::getFunctionType(Type::getVoidType(), { Type::getI32Type() });
-        auto putchType = Type::getFunctionType(Type::getVoidType(), { Type::getI32Type() });
-        auto putfloatType = Type::getFunctionType(Type::getVoidType(), { Type::getFloatType() });
-        auto putarrayType = Type::getFunctionType(Type::getVoidType(), { Type::getI32Type(), Type::getPointerType(Type::getI32Type()) });
-        auto putfarrayType = Type::getFunctionType(Type::getVoidType(), { Type::getI32Type(), Type::getPointerType(Type::getFloatType()) });
-        auto putfType = Type::getFunctionType(Type::getVoidType(), { Type::getPointerType(Type::getI32Type()) });
-        
-        auto starttimeType = Type::getFunctionType(Type::getVoidType(), {});
-        auto stoptimeType = Type::getFunctionType(Type::getVoidType(), {});
-        
+
         // 声明外部函数（使用declare而不是define）
         // I/O 函数
         module->createFunction("getint", Type::getFunctionType(Type::getI32Type(), {}), true);
