@@ -47,26 +47,58 @@ private:
     // 注册SysY运行时库函数到符号表和IR模块中。
     void addPredefinedFunctions()
     {
+        // 创建函数类型
+        auto getintType = Type::getFunctionType(Type::getI32Type(), {});
+        auto getchType = Type::getFunctionType(Type::getI32Type(), {});
+        auto getfloatType = Type::getFunctionType(Type::getFloatType(), {});
+        auto getarrayType = Type::getFunctionType(Type::getI32Type(), { Type::getPointerType(Type::getI32Type()) });
+        auto getfarrayType = Type::getFunctionType(Type::getI32Type(), { Type::getPointerType(Type::getFloatType()) });
+        
+        auto putintType = Type::getFunctionType(Type::getVoidType(), { Type::getI32Type() });
+        auto putchType = Type::getFunctionType(Type::getVoidType(), { Type::getI32Type() });
+        auto putfloatType = Type::getFunctionType(Type::getVoidType(), { Type::getFloatType() });
+        auto putarrayType = Type::getFunctionType(Type::getVoidType(), { Type::getI32Type(), Type::getPointerType(Type::getI32Type()) });
+        auto putfarrayType = Type::getFunctionType(Type::getVoidType(), { Type::getI32Type(), Type::getPointerType(Type::getFloatType()) });
+        auto putfType = Type::getFunctionType(Type::getVoidType(), { Type::getPointerType(Type::getI32Type()) });
+        
+        auto starttimeType = Type::getFunctionType(Type::getVoidType(), {});
+        auto stoptimeType = Type::getFunctionType(Type::getVoidType(), {});
+        
+        // 声明外部函数（使用declare而不是define）
         // I/O 函数
-        module->createFunction("getint", Type::getFunctionType(Type::getI32Type(), {}));
-        module->createFunction("getch", Type::getFunctionType(Type::getI32Type(), {}));
-        module->createFunction("getfloat", Type::getFunctionType(Type::getFloatType(), {}));
-        module->createFunction("getarray", Type::getFunctionType(Type::getI32Type(), { Type::getPointerType(Type::getI32Type()) }));
-        module->createFunction("getfarray", Type::getFunctionType(Type::getI32Type(), { Type::getPointerType(Type::getFloatType()) }));
-
-        module->createFunction("putint", Type::getFunctionType(Type::getVoidType(), { Type::getI32Type() }));
-        module->createFunction("putch", Type::getFunctionType(Type::getVoidType(), { Type::getI32Type() }));
-        module->createFunction("putfloat", Type::getFunctionType(Type::getVoidType(), { Type::getFloatType() }));
-        module->createFunction(
-            "putarray", Type::getFunctionType(Type::getVoidType(), { Type::getI32Type(), Type::getPointerType(Type::getI32Type()) }));
-        module->createFunction(
-            "putfarray", Type::getFunctionType(Type::getVoidType(), { Type::getI32Type(), Type::getPointerType(Type::getFloatType()) }));
-        module->createFunction(
-            "putf", Type::getFunctionType(Type::getVoidType(), { Type::getPointerType(Type::getI32Type()) })); // 临时用 int* 代替 char*
-
+        auto getintFunc = module->createFunction("getint", getintType);
+        auto getchFunc = module->createFunction("getch", getchType);
+        auto getfloatFunc = module->createFunction("getfloat", getfloatType);
+        auto getarrayFunc = module->createFunction("getarray", getarrayType);
+        auto getfarrayFunc = module->createFunction("getfarray", getfarrayType);
+        
+        auto putintFunc = module->createFunction("putint", putintType);
+        auto putchFunc = module->createFunction("putch", putchType);
+        auto putfloatFunc = module->createFunction("putfloat", putfloatType);
+        auto putarrayFunc = module->createFunction("putarray", putarrayType);
+        auto putfarrayFunc = module->createFunction("putfarray", putfarrayType);
+        auto putfFunc = module->createFunction("putf", putfType);
+        
         // 计时函数
-        module->createFunction("starttime", Type::getFunctionType(Type::getVoidType(), {}));
-        module->createFunction("stoptime", Type::getFunctionType(Type::getVoidType(), {}));
+        auto starttimeFunc = module->createFunction("starttime", starttimeType);
+        auto stoptimeFunc = module->createFunction("stoptime", stoptimeType);
+        
+        // 将所有函数标记为外部函数
+        if (getintFunc) getintFunc->setExternal(true);
+        if (getchFunc) getchFunc->setExternal(true);
+        if (getfloatFunc) getfloatFunc->setExternal(true);
+        if (getarrayFunc) getarrayFunc->setExternal(true);
+        if (getfarrayFunc) getfarrayFunc->setExternal(true);
+        
+        if (putintFunc) putintFunc->setExternal(true);
+        if (putchFunc) putchFunc->setExternal(true);
+        if (putfloatFunc) putfloatFunc->setExternal(true);
+        if (putarrayFunc) putarrayFunc->setExternal(true);
+        if (putfarrayFunc) putfarrayFunc->setExternal(true);
+        if (putfFunc) putfFunc->setExternal(true);
+        
+        if (starttimeFunc) starttimeFunc->setExternal(true);
+        if (stoptimeFunc) stoptimeFunc->setExternal(true);
     }
 
 public:
