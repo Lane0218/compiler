@@ -152,10 +152,6 @@ void DeadCodeElimination::removeDeadCode(sysy::Function* function) {
     performADCE(function);
 }
 
-void DeadCodeElimination::removeDeadCodeSimple(sysy::Function* function) {
-    // 这个方法现在不使用，保留接口兼容性
-    performADCE(function);
-}
 
 void DeadCodeElimination::printStatistics() const {
     std::cout << "激进死代码删除统计:" << std::endl;
