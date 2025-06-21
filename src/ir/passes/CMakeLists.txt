@@ -10,6 +10,8 @@ set(IR_PASSES_SOURCES
     MemoryOptimization.cpp
     SimplifyInstructions.cpp
     Mem2Reg.cpp
+    IRUtils.cpp
+    SCCP.cpp
 )
 
 set(IR_PASSES_HEADERS
@@ -21,6 +23,8 @@ set(IR_PASSES_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/passes/MemoryOptimization.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/SimplifyInstructions.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/Mem2Reg.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/IRUtils.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/SCCP.h
 )
 
 # 创建静态库
