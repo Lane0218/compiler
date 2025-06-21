@@ -38,9 +38,21 @@ compiler [options] inputfile
 
 | 选项 | 长选项 | 参数 | 描述 |
 |------|--------|------|------|
-| `-s` | 无 | `{ast,ir,mir,asm}` | 在指定阶段后停止编译 |
+| `-s` | 无 | `{ast,ir,opt-ir,mir,asm}` | 在指定阶段后停止编译 |
 | 无 | `--emit-ir` | 无 | 输出 IR 中间表示 |
+| 无 | `--emit-opt-ir` | 无 | 输出优化后的 IR 中间表示（自动启用 IR 优化） |
 | 无 | `--emit-mir` | 无 | 输出 MIR 机器中间表示 |
+| 无 | `--emit-opt-mir` | 无 | 输出优化后的 MIR 机器中间表示（自动启用 MIR 优化） |
+
+### 优化选项
+
+| 选项 | 长选项 | 参数 | 描述 |
+|------|--------|------|------|
+| 无 | `--enable-ir-opt` | 无 | 启用 IR 级别优化 |
+| 无 | `--enable-mir-opt` | 无 | 启用 MIR 级别优化 |
+| 无 | `--enable-all-opt` | 无 | 启用所有级别的优化 |
+
+> **注意：** 默认情况下，所有优化都是禁用的，需要使用上述选项明确启用优化。之前版本中默认启用优化的行为已被改变。
 
 ### 调试选项
 
@@ -54,11 +66,17 @@ compiler [options] inputfile
 
 ### 基本编译
 ```bash
-# 编译为汇编代码
+# 编译为汇编代码（无优化）
 compiler main.sy
 
-# 编译并输出到文件
-compiler main.sy -o main.s
+# 启用所有优化并编译
+compiler main.sy --enable-all-opt -o main.s
+
+# 仅启用 IR 优化
+compiler main.sy --enable-ir-opt -o main.s
+
+# 仅启用 MIR 优化
+compiler main.sy --enable-mir-opt -o main.s
 ```
 
 ### 查看中间表示
@@ -66,15 +84,23 @@ compiler main.sy -o main.s
 # 查看抽象语法树
 compiler main.sy -s ast
 
-# 查看 IR 中间表示
+# 查看 IR 中间表示（无优化）
 compiler main.sy --emit-ir
 compiler main.sy -s ir
 compiler main.sy --emit-ir -o main.ir   # 输出 IR 到文件
 
-# 查看 MIR 机器中间表示
+# 查看优化后的 IR 中间表示
+compiler main.sy --emit-opt-ir
+compiler main.sy -s opt-ir
+compiler main.sy --emit-opt-ir -o main.optir
+
+# 查看 MIR 机器中间表示（无优化）
 compiler main.sy --emit-mir
 compiler main.sy -s mir
 compiler main.sy --emit-mir -o main.mir # 输出 MIR 到文件
+
+# 查看优化后的 MIR 机器中间表示
+compiler main.sy --emit-opt-mir -o main.optmir
 ```
 
 ### 调试模式
@@ -97,14 +123,14 @@ compiler main.sy --emit-mir -v -l mir_debug.log
 # 生成 IR 并保存到文件，同时记录调试信息
 compiler main.sy --emit-ir -o main.ir -d -l compile.log
 
-# 生成 MIR 并保存到文件
-compiler main.sy --emit-mir -o main.mir
+# 生成优化后的 MIR 并保存到文件
+compiler main.sy --emit-opt-mir -o main.optmir
 
 # 生成优化后 IR 并保存到文件
 compiler main.sy --emit-opt-ir -o main.optir
 
-# 详细调试模式下生成汇编代码
-compiler main.sy -v -o main.s
+# 启用 IR 和 MIR 优化并生成汇编代码
+compiler main.sy --enable-all-opt -v -o main.s
 ```
 
 #1)bash ./fresh.sh 这一步是重新编译
