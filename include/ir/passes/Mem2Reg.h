@@ -18,7 +18,7 @@ public:
   void run(Function& func) override;  // 核心优化逻辑
 };*/
 
-namespace pass {
+namespace IR {
 
 class DominatorTree {
 public:
