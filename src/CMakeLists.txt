@@ -10,9 +10,7 @@ add_subdirectory(antlr4)
 add_subdirectory(utils)
 add_subdirectory(ir)
 add_subdirectory(mir)
-add_subdirectory(analysis)
 add_subdirectory(target)
-add_subdirectory(backend)
 add_subdirectory(visitor)
 
 # 添加主程序
@@ -24,9 +22,7 @@ include_directories(${CMAKE_SOURCE_DIR}/include)
 target_link_libraries(compiler PUBLIC 
     antlr4_sysy
     antlr4-runtime
-    backend          # 后端主控制
     target           # 目标架构支持
-    analysis         # 分析Pass
     mir              # MIR层
     utils            # 工具库
     ir               # IR层
@@ -34,9 +30,7 @@ target_link_libraries(compiler PUBLIC
 )
 add_dependencies(compiler 
     antlr4_sysy    
-    backend          # 后端主控制
     target           # 目标架构支持
-    analysis         # 分析Pass
     mir              # MIR层
     utils            # 工具库
     ir               # IR层
