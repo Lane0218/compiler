@@ -76,3 +76,4 @@ doxygen
 **/compile_commands.json
 **/CPack*.cmake
 
+!sylib/libsysy.a
