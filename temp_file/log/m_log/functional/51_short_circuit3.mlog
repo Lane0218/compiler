@@ -1,0 +1,158 @@
+
+=== Debug Session Started at 20:29:41.711 ===
+[20:29:41.711] [INFO] SysY Compiler started
+[20:29:41.711] [INFO] Input file: ./testdata/functional/51_short_circuit3.sy
+[20:29:41.711] [INFO] Stop after: mir
+[20:29:41.711] [INFO] 优化级别: 1
+[20:29:41.711] [INFO] Starting lexical and syntax analysis...
+[20:29:41.712] [INFO] AST generation completed
+[20:29:41.712] [INFO] Starting IR generation...
+[20:29:41.713] [INFO] IR generation completed
+[20:29:41.713] [INFO] Starting IR optimization...
+[20:29:41.719] [INFO] IR optimization completed - no transformations needed
+[20:29:41.719] [INFO] [IR->MIR] 验证生成的 IR 内容:
+[20:29:41.719] [INFO] [IR->MIR] 函数: _sysy_starttime 包含基本块
+[20:29:41.719] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[20:29:41.719] [INFO] [IR->MIR] 函数: _sysy_stoptime 包含基本块
+[20:29:41.719] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[20:29:41.719] [INFO] [IR->MIR] 函数: getarray 包含基本块
+[20:29:41.719] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[20:29:41.719] [INFO] [IR->MIR] 函数: getch 包含基本块
+[20:29:41.719] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[20:29:41.719] [INFO] [IR->MIR] 函数: getfarray 包含基本块
+[20:29:41.719] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[20:29:41.719] [INFO] [IR->MIR] 函数: getfloat 包含基本块
+[20:29:41.719] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[20:29:41.719] [INFO] [IR->MIR] 函数: getint 包含基本块
+[20:29:41.719] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[20:29:41.719] [INFO] [IR->MIR] 函数: main 包含基本块
+[20:29:41.719] [INFO] [IR->MIR]   基本块: entry 有 2 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.cond.0 有 4 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: land.rhs.0 有 3 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.then.0 有 0 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.merge.0 有 9 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.cond.1 有 4 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: land.rhs.1 有 3 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.then.1 有 0 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.merge.1 有 8 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.cond.2 有 3 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: land.rhs.2 有 3 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.then.2 有 0 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.merge.2 有 4 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.cond.3 有 3 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: lor.rhs.0 有 3 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.then.3 有 0 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.merge.3 有 4 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.cond.4 有 3 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.then.4 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.merge.4 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.cond.5 有 2 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.then.5 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.merge.5 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.cond.6 有 5 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.then.6 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.merge.6 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.cond.7 有 5 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.then.7 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.merge.7 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.cond.8 有 5 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.then.8 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.merge.8 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.cond.9 有 4 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.then.9 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.merge.9 有 2 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: while.cond.0 有 4 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: land.rhs.3 有 2 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: while.body.0 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: while.exit.0 有 0 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.cond.10 有 3 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: lor.rhs.1 有 2 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.then.10 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.merge.10 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.cond.11 有 3 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: lor.rhs.2 有 2 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.then.11 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.merge.11 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.cond.12 有 3 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: land.rhs.4 有 2 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.then.12 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.merge.12 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.cond.13 有 3 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: land.rhs.5 有 2 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: lor.rhs.3 有 2 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.then.13 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.merge.13 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.cond.14 有 3 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: lor.rhs.4 有 2 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: land.rhs.6 有 2 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.then.14 有 1 条指令
+[20:29:41.719] [INFO] [IR->MIR]   基本块: if.merge.14 有 3 条指令
+[20:29:41.719] [INFO] [IR->MIR] 函数: putarray 包含基本块
+[20:29:41.719] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[20:29:41.719] [INFO] [IR->MIR] 函数: putch 包含基本块
+[20:29:41.719] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[20:29:41.719] [INFO] [IR->MIR] 函数: putf 包含基本块
+[20:29:41.719] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[20:29:41.719] [INFO] [IR->MIR] 函数: putfarray 包含基本块
+[20:29:41.720] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[20:29:41.720] [INFO] [IR->MIR] 函数: putfloat 包含基本块
+[20:29:41.720] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[20:29:41.720] [INFO] [IR->MIR] 函数: putint 包含基本块
+[20:29:41.720] [INFO] [IR->MIR]   基本块: entry 有 0 条指令
+[20:29:41.720] [INFO] [IR->MIR] 函数: set_a 包含基本块
+[20:29:41.720] [INFO] [IR->MIR]   基本块: entry 有 3 条指令
+[20:29:41.720] [INFO] [IR->MIR] 函数: set_b 包含基本块
+[20:29:41.720] [INFO] [IR->MIR]   基本块: entry 有 3 条指令
+[20:29:41.720] [INFO] [IR->MIR] 函数: set_d 包含基本块
+[20:29:41.720] [INFO] [IR->MIR]   基本块: entry 有 3 条指令
+[20:29:41.720] [INFO] [IR->MIR] Starting IR to MIR conversion for module
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器模块: main_module
+[20:29:41.720] [INFO] Converting function: _sysy_starttime
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器函数: _sysy_starttime
+[20:29:41.720] [INFO] Converting function: _sysy_stoptime
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器函数: _sysy_stoptime
+[20:29:41.720] [INFO] Converting function: getarray
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器函数: getarray
+[20:29:41.720] [INFO] Converting function: getch
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器函数: getch
+[20:29:41.720] [INFO] Converting function: getfarray
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器函数: getfarray
+[20:29:41.720] [INFO] Converting function: getfloat
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器函数: getfloat
+[20:29:41.720] [INFO] Converting function: getint
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器函数: getint
+[20:29:41.720] [INFO] Converting function: main
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器函数: main
+[20:29:41.720] [WARN] [IR->MIR] Unsupported instruction type: 0
+[20:29:41.720] [WARN] [IR->MIR] Unsupported instruction type: 0
+[20:29:41.720] [WARN] [IR->MIR] Unsupported instruction type: 0
+[20:29:41.720] [INFO] Converting function: putarray
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器函数: putarray
+[20:29:41.720] [INFO] Converting function: putch
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器函数: putch
+[20:29:41.720] [INFO] Converting function: putf
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器函数: putf
+[20:29:41.720] [INFO] Converting function: putfarray
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器函数: putfarray
+[20:29:41.720] [INFO] Converting function: putfloat
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器函数: putfloat
+[20:29:41.720] [INFO] Converting function: putint
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器函数: putint
+[20:29:41.720] [INFO] Converting function: set_a
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器函数: set_a
+[20:29:41.720] [INFO] Converting function: set_b
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器函数: set_b
+[20:29:41.720] [INFO] Converting function: set_d
+[20:29:41.720] [INFO] [MIR_BUILD] 创建机器函数: set_d
+[20:29:41.720] [INFO] [IR->MIR] IR to MIR conversion completed successfully
+[20:29:41.720] [INFO] [IR->MIR] === MIRBuilder Statistics ===
+[20:29:41.720] [INFO] [IR->MIR] Functions generated: 17
+[20:29:41.720] [INFO] [IR->MIR] Basic blocks generated: 0
+[20:29:41.720] [INFO] [IR->MIR] Instructions generated: 0
+[20:29:41.720] [INFO] [IR->MIR] Virtual registers created: 55
+[20:29:41.720] [INFO] [IR->MIR] Total virtual registers in module: 97
+[20:29:41.720] [INFO] MIR optimization skipped (disabled)
+[20:29:41.720] [INFO] MIR generation completed successfully
+[20:29:41.720] [INFO] Output written to: ./temp_file/my_mid/my_mir/functional/51_short_circuit3.mir
+=== Debug Session Ended at 20:29:41.721 ===
+
