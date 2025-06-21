@@ -617,37 +617,47 @@ void ZextInst::print(std::ostream &os) const {
 }
 
 void Function::print(std::ostream &os) const {
-    std::string name = this->getName();
-
-    // 硬编码的运行时库函数列表
-    const std::string funcnames[] = {
-        "getint", "getch", "getfloat", "getarray", "getfarray",
-        "putint", "putch", "putfloat", "putarray", "putfarray", "putf",
-        "_sysy_starttime", "_sysy_stoptime"
-    };
-
-    for (const auto &fname : funcnames) {
-        if (fname == name) {      
-            return;
-        }
-    }
-
-    // 用户定义函数的正常打印逻辑
+    // 获取返回类型
     auto returnType = getReturnType();
-    os << "define " << *returnType << " ";
-    printFunctionName(os, this) << "(";
-
-    auto args = getEntryBlock()->getArguments();
-    auto b = args.begin(), e = args.end();
-    if (b != e) {
-        os << *b->get()->getType() << " ";
-        printVarName(os, b->get());
-        for (auto it = std::next(b); it != e; ++it) {
-            os << ", " << *it->get()->getType() << " ";
-            printVarName(os, it->get());
+    
+    // 根据是否为外部函数决定使用declare还是define
+    if (isExternal()) {
+        os << "declare " << *returnType << " ";
+        printFunctionName(os, this) << "(";
+        auto args = getParamTypes();
+        auto b = args.begin(), e = args.end();
+        if (b != e) {
+            os << **b;
+            for (auto it = std::next(b); it != e; ++it) {
+                os << ", " << **it;
+            }
         }
+        os << ")";
+    } else 
+    {
+        os << "define " << *returnType << " ";
+        printFunctionName(os, this) << "(";
+        auto args = getEntryBlock()->getArguments();
+        auto b = args.begin(), e = args.end();
+        if (b != e) {
+            os << *b->get()->getType() << " ";
+            printVarName(os, b->get());
+            for (auto it = std::next(b); it != e; ++it) {
+                os << ", " << *it->get()->getType() << " ";
+                printVarName(os, it->get());
+            }
+        }
+        os << ")";
+  }
+    
+    // 如果是外部函数，不输出函数体
+    if (isExternal()) {
+        os << "\n";
+        return;
     }
-    os << ") {\n";
+    
+    // 输出函数体
+    os << " {\n";
 
     // 1. 统一编号
     int valueNumber = 0;

@@ -1,7 +1,7 @@
 // IRPassManager.cpp
 #include "ir/IRPassManager.h"
 #include <string.h>
-namespace IR {
+namespace IRpass {
 
 IRPassManager::IRPassManager() 
     : totalTransformations(0), passesRun(0) {}
@@ -31,13 +31,12 @@ bool IRPassManager::runOnModule(sysy::Module* module) {
     for (auto& pass : passes) {
         if (auto* fp = dynamic_cast<FunctionPass*>(pass.get())) {
             auto functions = module->getFunctions();
-
             for (auto iter = functions->begin(); iter != functions->end(); ++iter)
             {
                 std::string name = iter->first;
-                std::cout << "Function name: "<< name << std::endl;
-                
                 sysy::Function *func = iter->second;
+                if (func->isExternal()) continue;
+                std::cout << "Function name: "<< name << std::endl;
                 fp->setFunction(func);
                 fp->runOnFunction(func); // 传入AnalysisManager
             }

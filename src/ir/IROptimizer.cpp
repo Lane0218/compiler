@@ -5,7 +5,7 @@
 #include "utils/Debug.h"
 
 
-namespace IR
+namespace IRpass
 {
 
 IROptimizer::IROptimizer()
@@ -39,7 +39,7 @@ void IROptimizer::setupDefaultPasses() {
     //passManager->addPass(std::make_unique<DeadCodeElimination>()); // 再运行死代码删除
     //passManager->addPass(std::make_unique<ConstantPropagation>()); //常量传播和优化
 }
-void IR::IROptimizer::printOptimizationSummary() const {
+void IROptimizer::printOptimizationSummary() const {
     // 示例：打印优化统计信息
     DEBUG_DEBUG("Optimization Summary:");
     std::cout << "Total passes run: " << passManager->getPassesRun() << "\n";

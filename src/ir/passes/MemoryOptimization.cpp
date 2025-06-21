@@ -1,7 +1,7 @@
 #include "ir/passes/MemoryOptimization.h"
 #include "utils/Debug.h"
 
-namespace IR
+namespace IRpass
 {
 
 // TODO: 实现内存优化Pass

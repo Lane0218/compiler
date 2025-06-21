@@ -20,11 +20,6 @@
 #include <unistd.h>
 #include <sstream>
 
-// 前向声明不再需要
-// namespace ARM {
-// class ARMAsmPrinter;
-// }
-
 using namespace std;
 using namespace antlr4;
 using namespace sysy;
@@ -54,8 +49,7 @@ void usage(int code = EXIT_FAILURE)
                       "  --emit-ir\t\temit IR representation\n"
                       "  --emit-opt-ir\t\temit optimized IR representation\n"
                       "  --disable-opt\t\tdisable IR optimization\n"
-                      "  --enable-opt\t\tenable IR optimization (default)\n"
-                      "  --test-mir-to-arm\trun MIR to ARM conversion test\n";
+                      "  --enable-opt\t\tenable IR optimization (default)\n";
     cerr << msg;
     exit(code);
 }
@@ -65,7 +59,7 @@ void parseArgs(int argc, char **argv)
     // 定义长选项
     static struct option long_options[] = { { "help", no_argument, 0, 'h' }, { "emit-mir", no_argument, 0, 1000 },
         { "emit-ir", no_argument, 0, 1001 }, { "emit-opt-ir", no_argument, 0, 1002 }, { "disable-opt", no_argument, 0, 1003 },
-        { "enable-opt", no_argument, 0, 1004 }, { "test-mir-to-arm", no_argument, 0, 1005 }, { 0, 0, 0, 0 } };
+        { "enable-opt", no_argument, 0, 1004 }, { 0, 0, 0, 0 } };
 
     const char *optstr = "hfs:o:dvl:";
     int         opt = 0;
@@ -112,10 +106,6 @@ void parseArgs(int argc, char **argv)
         case 1004: // --enable-opt
             argEnableOptimization = true;
             argDisableOptimization = false;
-            break;
-        case 1005: // --test-mir-to-arm
-            // 运行MIR到ARM转换测试的标志
-            argStopAfter = "test-mir-to-arm";
             break;
         case '?':
             // getopt_long 已经打印了错误信息
@@ -783,7 +773,7 @@ int main(int argc, char **argv)
         Utils::Debug::info("IR generation completed");
 
          if (argStopAfter == "ir")
-        {
+         {
              argEnableOptimization = false;  // 明确禁用优化
              argDisableOptimization = true;
              Utils::Debug::info("Stopping after IR generation");
@@ -798,7 +788,7 @@ int main(int argc, char **argv)
         if (argEnableOptimization)
         {
             Utils::Debug::info("Starting IR optimization...");
-            IR::IROptimizer optimizer;
+            IRpass::IROptimizer optimizer;
             bool            optimized = optimizer.optimize(moduleIR);
             if (optimized)
             {
@@ -889,8 +879,8 @@ int main(int argc, char **argv)
 
         Utils::Debug::info("MIR generation completed successfully");
 
-            // 输出MIR表示
-            writeOutput(machineModule->toString());
+        // 输出MIR表示
+        writeOutput(machineModule->toString());
         
         // 步骤2：使用ARMInstrSelect选择ARM指令
         Utils::Debug::info("Performing ARM instruction selection...");

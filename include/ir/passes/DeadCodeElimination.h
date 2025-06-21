@@ -8,9 +8,9 @@
 #include <set>
 #include <vector>
 
-namespace IR {
+namespace IRpass {
 
-class DeadCodeElimination : public IR::FunctionPass {
+class DeadCodeElimination : public IRpass::FunctionPass {
 private:
     int instructionsRemoved;
     int variablesRemoved;
@@ -31,7 +31,7 @@ private:
     void performADCE(sysy::Function* function);
 
 public:
-    DeadCodeElimination() : IR::FunctionPass("DeadCodeElimination"), 
+    DeadCodeElimination() : IRpass::FunctionPass("DeadCodeElimination"), 
                            instructionsRemoved(0), variablesRemoved(0) {}
     
     bool runOnFunction(sysy::Function* function) override;
