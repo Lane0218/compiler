@@ -1,7 +1,6 @@
 #include "SysYLexer.h"
 #include "SysYParser.h"
 #include "antlr4-runtime.h"
-#include "backend/Backend.h"
 #include "mir/MIR.h"
 #include "mir/MIRBuilder.h"
 #include "mir/MIRUtils.h"
