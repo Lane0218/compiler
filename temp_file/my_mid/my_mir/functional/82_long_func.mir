@@ -1,0 +1,5441 @@
+; Module: main_module
+; Functions: 15
+; Global variables: 1
+; Total instructions: 1893
+; Total basic blocks: 916
+; Total virtual registers: 1710
+
+; Global Variables
+@SHIFT_TABL = constant ptr[4]
+
+define i32 @_sysy_starttime(i32) external
+
+define i32 @_sysy_stoptime(i32) external
+
+define i32 @getarray(ptr) external
+
+define i32 @getch() external
+
+define i32 @getfarray(ptr) external
+
+define i32 @getfloat() external
+
+define i32 @getint() external
+
+define i32 @long_func() {
+  ; Virtual registers: 1697
+  ; v1696 : i32
+  ; v1695 : i32
+  ; v1694 : i32
+  ; v1693 : i32
+  ; v1692 : i32
+  ; v1691 : ptr
+  ; v1690 : i32
+  ; v1689 : i32
+  ; v1688 : ptr
+  ; v1687 : i32
+  ; v1686 : i32
+  ; v1685 : ptr
+  ; v1684 : i32
+  ; v1683 : i32
+  ; v1682 : i32
+  ; v1681 : i32
+  ; v1680 : i32
+  ; v1679 : ptr
+  ; v1678 : i32
+  ; v1677 : i32
+  ; v1676 : i32
+  ; v1675 : i32
+  ; v1674 : i32
+  ; v1673 : i32
+  ; v1672 : i32
+  ; v1671 : i32
+  ; v1670 : i32
+  ; v1669 : i32
+  ; v1668 : ptr
+  ; v1667 : i32
+  ; v1666 : i32
+  ; v1665 : ptr
+  ; v1664 : i32
+  ; v1663 : i32
+  ; v1662 : i32
+  ; v1661 : i32
+  ; v1660 : i32
+  ; v1659 : ptr
+  ; v1658 : i32
+  ; v1657 : i32
+  ; v1656 : i32
+  ; v1655 : i32
+  ; v1654 : i32
+  ; v1653 : i32
+  ; v1652 : i32
+  ; v1651 : i32
+  ; v1650 : i32
+  ; v1649 : i32
+  ; v1648 : i32
+  ; v1647 : i32
+  ; v1646 : i32
+  ; v1645 : i32
+  ; v1644 : i32
+  ; v1643 : ptr
+  ; v1642 : i32
+  ; v1641 : i32
+  ; v1640 : i32
+  ; v1639 : i32
+  ; v1638 : i32
+  ; v1637 : i32
+  ; v1636 : i32
+  ; v1635 : i32
+  ; v1634 : i32
+  ; v1633 : i32
+  ; v1632 : i32
+  ; v1631 : i32
+  ; v1630 : i32
+  ; v1629 : ptr
+  ; v1628 : i32
+  ; v1627 : i32
+  ; v1626 : i32
+  ; v1625 : i32
+  ; v1624 : i32
+  ; v1623 : i32
+  ; v1622 : i32
+  ; v1621 : i32
+  ; v1620 : i32
+  ; v1619 : ptr
+  ; v1618 : i32
+  ; v1617 : i32
+  ; v1616 : i32
+  ; v1615 : i32
+  ; v1614 : i32
+  ; v1613 : i32
+  ; v1612 : i32
+  ; v1611 : i32
+  ; v1610 : i32
+  ; v1609 : i32
+  ; v1608 : i32
+  ; v1607 : i32
+  ; v1606 : i32
+  ; v1605 : i32
+  ; v1604 : i32
+  ; v1603 : i32
+  ; v1602 : i32
+  ; v1601 : ptr
+  ; v1600 : i32
+  ; v1599 : i32
+  ; v1598 : i32
+  ; v1597 : i32
+  ; v1596 : i32
+  ; v1595 : i32
+  ; v1594 : i32
+  ; v1593 : ptr
+  ; v1592 : i32
+  ; v1591 : i32
+  ; v1590 : i32
+  ; v1589 : i32
+  ; v1588 : i32
+  ; v1587 : i32
+  ; v1586 : i32
+  ; v1585 : i32
+  ; v1584 : i32
+  ; v1583 : i32
+  ; v1582 : i32
+  ; v1581 : i32
+  ; v1580 : i32
+  ; v1579 : i32
+  ; v1578 : i32
+  ; v1577 : i32
+  ; v1576 : i32
+  ; v1575 : i32
+  ; v1574 : i32
+  ; v1573 : i32
+  ; v1572 : i32
+  ; v1571 : ptr
+  ; v1570 : i32
+  ; v1569 : i32
+  ; v1568 : i32
+  ; v1567 : i32
+  ; v1566 : i32
+  ; v1565 : i32
+  ; v1564 : i32
+  ; v1563 : i32
+  ; v1562 : i32
+  ; v1561 : i32
+  ; v1560 : i32
+  ; v1559 : i32
+  ; v1558 : i32
+  ; v1557 : ptr
+  ; v1556 : i32
+  ; v1555 : i32
+  ; v1554 : i32
+  ; v1553 : i32
+  ; v1552 : i32
+  ; v1551 : i32
+  ; v1550 : i32
+  ; v1549 : i32
+  ; v1548 : i32
+  ; v1547 : ptr
+  ; v1546 : i32
+  ; v1545 : i32
+  ; v1544 : i32
+  ; v1543 : i32
+  ; v1542 : i32
+  ; v1541 : i32
+  ; v1540 : i32
+  ; v1539 : i32
+  ; v1538 : i32
+  ; v1537 : i32
+  ; v1536 : i32
+  ; v1535 : i32
+  ; v1534 : i32
+  ; v1533 : i32
+  ; v1532 : i32
+  ; v1531 : i32
+  ; v1530 : i32
+  ; v1529 : ptr
+  ; v1528 : i32
+  ; v1527 : i32
+  ; v1526 : i32
+  ; v1525 : i32
+  ; v1524 : i32
+  ; v1523 : i32
+  ; v1522 : i32
+  ; v1521 : ptr
+  ; v1520 : i32
+  ; v1519 : i32
+  ; v1518 : i32
+  ; v1517 : i32
+  ; v1516 : i32
+  ; v1515 : i32
+  ; v1514 : i32
+  ; v1513 : i32
+  ; v1512 : i32
+  ; v1511 : i32
+  ; v1510 : i32
+  ; v1509 : i32
+  ; v1508 : i32
+  ; v1507 : i32
+  ; v1506 : i32
+  ; v1505 : i32
+  ; v1504 : i32
+  ; v1503 : i32
+  ; v1502 : i32
+  ; v1501 : i32
+  ; v1500 : i32
+  ; v1499 : i32
+  ; v1498 : i32
+  ; v1497 : ptr
+  ; v1496 : i32
+  ; v1495 : i32
+  ; v1494 : i32
+  ; v1493 : i32
+  ; v1492 : i32
+  ; v1491 : i32
+  ; v1490 : i32
+  ; v1489 : i32
+  ; v1488 : i32
+  ; v1487 : i32
+  ; v1486 : i32
+  ; v1485 : i32
+  ; v1484 : i32
+  ; v1483 : i32
+  ; v1482 : i32
+  ; v1481 : i32
+  ; v1480 : ptr
+  ; v1479 : i32
+  ; v1478 : i32
+  ; v1477 : ptr
+  ; v1476 : i32
+  ; v1475 : i32
+  ; v1474 : i32
+  ; v1473 : i32
+  ; v1472 : i32
+  ; v1471 : ptr
+  ; v1470 : i32
+  ; v1469 : i32
+  ; v1468 : i32
+  ; v1467 : i32
+  ; v1466 : i32
+  ; v1465 : i32
+  ; v1464 : i32
+  ; v1463 : i32
+  ; v1462 : i32
+  ; v1461 : i32
+  ; v1460 : i32
+  ; v1459 : i32
+  ; v1458 : i32
+  ; v1457 : i32
+  ; v1456 : i32
+  ; v1455 : ptr
+  ; v1454 : i32
+  ; v1453 : i32
+  ; v1452 : i32
+  ; v1451 : i32
+  ; v1450 : i32
+  ; v1449 : i32
+  ; v1448 : i32
+  ; v1447 : i32
+  ; v1446 : i32
+  ; v1445 : i32
+  ; v1444 : i32
+  ; v1443 : i32
+  ; v1442 : i32
+  ; v1441 : ptr
+  ; v1440 : i32
+  ; v1439 : i32
+  ; v1438 : i32
+  ; v1437 : i32
+  ; v1436 : i32
+  ; v1435 : i32
+  ; v1434 : i32
+  ; v1433 : i32
+  ; v1432 : i32
+  ; v1431 : ptr
+  ; v1430 : i32
+  ; v1429 : i32
+  ; v1428 : i32
+  ; v1427 : i32
+  ; v1426 : i32
+  ; v1425 : i32
+  ; v1424 : i32
+  ; v1423 : i32
+  ; v1422 : i32
+  ; v1421 : i32
+  ; v1420 : i32
+  ; v1419 : i32
+  ; v1418 : i32
+  ; v1417 : i32
+  ; v1416 : i32
+  ; v1415 : i32
+  ; v1414 : i32
+  ; v1413 : ptr
+  ; v1412 : i32
+  ; v1411 : i32
+  ; v1410 : i32
+  ; v1409 : i32
+  ; v1408 : i32
+  ; v1407 : i32
+  ; v1406 : i32
+  ; v1405 : ptr
+  ; v1404 : i32
+  ; v1403 : i32
+  ; v1402 : i32
+  ; v1401 : i32
+  ; v1400 : i32
+  ; v1399 : i32
+  ; v1398 : i32
+  ; v1397 : i32
+  ; v1396 : i32
+  ; v1395 : i32
+  ; v1394 : i32
+  ; v1393 : i32
+  ; v1392 : i32
+  ; v1391 : i32
+  ; v1390 : i32
+  ; v1389 : i32
+  ; v1388 : i32
+  ; v1387 : i32
+  ; v1386 : i32
+  ; v1385 : i32
+  ; v1384 : i32
+  ; v1383 : ptr
+  ; v1382 : i32
+  ; v1381 : i32
+  ; v1380 : i32
+  ; v1379 : i32
+  ; v1378 : i32
+  ; v1377 : i32
+  ; v1376 : i32
+  ; v1375 : i32
+  ; v1374 : i32
+  ; v1373 : i32
+  ; v1372 : i32
+  ; v1371 : i32
+  ; v1370 : i32
+  ; v1369 : ptr
+  ; v1368 : i32
+  ; v1367 : i32
+  ; v1366 : i32
+  ; v1365 : i32
+  ; v1364 : i32
+  ; v1363 : i32
+  ; v1362 : i32
+  ; v1361 : i32
+  ; v1360 : i32
+  ; v1359 : ptr
+  ; v1358 : i32
+  ; v1357 : i32
+  ; v1356 : i32
+  ; v1355 : i32
+  ; v1354 : i32
+  ; v1353 : i32
+  ; v1352 : i32
+  ; v1351 : i32
+  ; v1350 : i32
+  ; v1349 : i32
+  ; v1348 : i32
+  ; v1347 : i32
+  ; v1346 : i32
+  ; v1345 : i32
+  ; v1344 : i32
+  ; v1343 : i32
+  ; v1342 : i32
+  ; v1341 : ptr
+  ; v1340 : i32
+  ; v1339 : i32
+  ; v1338 : i32
+  ; v1337 : i32
+  ; v1336 : i32
+  ; v1335 : i32
+  ; v1334 : i32
+  ; v1333 : ptr
+  ; v1332 : i32
+  ; v1331 : i32
+  ; v1330 : i32
+  ; v1329 : i32
+  ; v1328 : i32
+  ; v1327 : i32
+  ; v1326 : i32
+  ; v1325 : i32
+  ; v1324 : i32
+  ; v1323 : i32
+  ; v1322 : i32
+  ; v1321 : i32
+  ; v1320 : i32
+  ; v1319 : i32
+  ; v1318 : i32
+  ; v1317 : i32
+  ; v1316 : i32
+  ; v1315 : i32
+  ; v1314 : i32
+  ; v1313 : i32
+  ; v1312 : i32
+  ; v1311 : i32
+  ; v1310 : i32
+  ; v1309 : ptr
+  ; v1308 : i32
+  ; v1307 : i32
+  ; v1306 : i32
+  ; v1305 : i32
+  ; v1304 : i32
+  ; v1303 : i32
+  ; v1302 : i32
+  ; v1301 : i32
+  ; v1300 : i32
+  ; v1299 : i32
+  ; v1298 : i32
+  ; v1297 : i32
+  ; v1296 : i32
+  ; v1295 : i32
+  ; v1294 : i32
+  ; v1293 : i32
+  ; v1292 : i32
+  ; v1291 : i32
+  ; v1290 : i32
+  ; v1289 : i32
+  ; v1288 : i32
+  ; v1287 : i32
+  ; v1286 : i32
+  ; v1285 : ptr
+  ; v1284 : i32
+  ; v1283 : i32
+  ; v1282 : i32
+  ; v1281 : i32
+  ; v1280 : i32
+  ; v1279 : i32
+  ; v1278 : i32
+  ; v1277 : i32
+  ; v1276 : i32
+  ; v1275 : i32
+  ; v1274 : i32
+  ; v1273 : i32
+  ; v1272 : i32
+  ; v1271 : i32
+  ; v1270 : i32
+  ; v1269 : i32
+  ; v1268 : i32
+  ; v1267 : i32
+  ; v1266 : i32
+  ; v1265 : i32
+  ; v1264 : i32
+  ; v1263 : ptr
+  ; v1262 : i32
+  ; v1261 : i32
+  ; v1260 : ptr
+  ; v1259 : i32
+  ; v1258 : i32
+  ; v1257 : i32
+  ; v1256 : i32
+  ; v1255 : i32
+  ; v1254 : ptr
+  ; v1253 : i32
+  ; v1252 : i32
+  ; v1251 : i32
+  ; v1250 : i32
+  ; v1249 : i32
+  ; v1248 : i32
+  ; v1247 : i32
+  ; v1246 : i32
+  ; v1245 : i32
+  ; v1244 : i32
+  ; v1243 : ptr
+  ; v1242 : i32
+  ; v1241 : i32
+  ; v1240 : ptr
+  ; v1239 : i32
+  ; v1238 : i32
+  ; v1237 : i32
+  ; v1236 : i32
+  ; v1235 : i32
+  ; v1234 : ptr
+  ; v1233 : i32
+  ; v1232 : i32
+  ; v1231 : i32
+  ; v1230 : i32
+  ; v1229 : i32
+  ; v1228 : i32
+  ; v1227 : i32
+  ; v1226 : i32
+  ; v1225 : i32
+  ; v1224 : i32
+  ; v1223 : i32
+  ; v1222 : i32
+  ; v1221 : i32
+  ; v1220 : i32
+  ; v1219 : i32
+  ; v1218 : ptr
+  ; v1217 : i32
+  ; v1216 : i32
+  ; v1215 : i32
+  ; v1214 : i32
+  ; v1213 : i32
+  ; v1212 : i32
+  ; v1211 : i32
+  ; v1210 : i32
+  ; v1209 : i32
+  ; v1208 : i32
+  ; v1207 : i32
+  ; v1206 : i32
+  ; v1205 : i32
+  ; v1204 : ptr
+  ; v1203 : i32
+  ; v1202 : i32
+  ; v1201 : i32
+  ; v1200 : i32
+  ; v1199 : i32
+  ; v1198 : i32
+  ; v1197 : i32
+  ; v1196 : i32
+  ; v1195 : i32
+  ; v1194 : ptr
+  ; v1193 : i32
+  ; v1192 : i32
+  ; v1191 : i32
+  ; v1190 : i32
+  ; v1189 : i32
+  ; v1188 : i32
+  ; v1187 : i32
+  ; v1186 : i32
+  ; v1185 : i32
+  ; v1184 : i32
+  ; v1183 : i32
+  ; v1182 : i32
+  ; v1181 : i32
+  ; v1180 : i32
+  ; v1179 : i32
+  ; v1178 : i32
+  ; v1177 : i32
+  ; v1176 : ptr
+  ; v1175 : i32
+  ; v1174 : i32
+  ; v1173 : i32
+  ; v1172 : i32
+  ; v1171 : i32
+  ; v1170 : i32
+  ; v1169 : i32
+  ; v1168 : ptr
+  ; v1167 : i32
+  ; v1166 : i32
+  ; v1165 : i32
+  ; v1164 : i32
+  ; v1163 : i32
+  ; v1162 : i32
+  ; v1161 : i32
+  ; v1160 : i32
+  ; v1159 : i32
+  ; v1158 : i32
+  ; v1157 : i32
+  ; v1156 : i32
+  ; v1155 : i32
+  ; v1154 : i32
+  ; v1153 : i32
+  ; v1152 : i32
+  ; v1151 : i32
+  ; v1150 : i32
+  ; v1149 : i32
+  ; v1148 : i32
+  ; v1147 : i32
+  ; v1146 : ptr
+  ; v1145 : i32
+  ; v1144 : i32
+  ; v1143 : i32
+  ; v1142 : i32
+  ; v1141 : i32
+  ; v1140 : i32
+  ; v1139 : i32
+  ; v1138 : i32
+  ; v1137 : i32
+  ; v1136 : i32
+  ; v1135 : i32
+  ; v1134 : i32
+  ; v1133 : i32
+  ; v1132 : ptr
+  ; v1131 : i32
+  ; v1130 : i32
+  ; v1129 : i32
+  ; v1128 : i32
+  ; v1127 : i32
+  ; v1126 : i32
+  ; v1125 : i32
+  ; v1124 : i32
+  ; v1123 : i32
+  ; v1122 : ptr
+  ; v1121 : i32
+  ; v1120 : i32
+  ; v1119 : i32
+  ; v1118 : i32
+  ; v1117 : i32
+  ; v1116 : i32
+  ; v1115 : i32
+  ; v1114 : i32
+  ; v1113 : i32
+  ; v1112 : i32
+  ; v1111 : i32
+  ; v1110 : i32
+  ; v1109 : i32
+  ; v540 : i32
+  ; v539 : i32
+  ; v538 : i32
+  ; v537 : i32
+  ; v536 : i32
+  ; v535 : i32
+  ; v534 : ptr
+  ; v533 : i32
+  ; v532 : i32
+  ; v531 : i32
+  ; v530 : i32
+  ; v529 : i32
+  ; v528 : i32
+  ; v527 : i32
+  ; v526 : i32
+  ; v525 : i32
+  ; v524 : i32
+  ; v523 : i32
+  ; v522 : i32
+  ; v521 : i32
+  ; v520 : ptr
+  ; v519 : i32
+  ; v518 : i32
+  ; v517 : i32
+  ; v516 : i32
+  ; v515 : i32
+  ; v514 : i32
+  ; v513 : i32
+  ; v512 : i32
+  ; v511 : i32
+  ; v510 : ptr
+  ; v509 : i32
+  ; v508 : i32
+  ; v507 : i32
+  ; v506 : i32
+  ; v505 : i32
+  ; v504 : i32
+  ; v503 : i32
+  ; v502 : i32
+  ; v501 : i32
+  ; v500 : i32
+  ; v499 : i32
+  ; v498 : i32
+  ; v497 : i32
+  ; v496 : i32
+  ; v495 : i32
+  ; v494 : i32
+  ; v493 : i32
+  ; v492 : ptr
+  ; v491 : i32
+  ; v490 : i32
+  ; v489 : i32
+  ; v488 : i32
+  ; v487 : i32
+  ; v486 : i32
+  ; v485 : i32
+  ; v484 : ptr
+  ; v483 : i32
+  ; v482 : i32
+  ; v481 : i32
+  ; v480 : i32
+  ; v479 : i32
+  ; v478 : i32
+  ; v477 : i32
+  ; v476 : i32
+  ; v475 : i32
+  ; v474 : i32
+  ; v473 : i32
+  ; v472 : i32
+  ; v471 : i32
+  ; v470 : i32
+  ; v469 : i32
+  ; v468 : i32
+  ; v467 : i32
+  ; v466 : i32
+  ; v465 : i32
+  ; v464 : i32
+  ; v463 : i32
+  ; v462 : i32
+  ; v461 : i32
+  ; v460 : ptr
+  ; v459 : i32
+  ; v458 : i32
+  ; v457 : i32
+  ; v456 : i32
+  ; v455 : i32
+  ; v454 : i32
+  ; v453 : i32
+  ; v452 : i32
+  ; v451 : i32
+  ; v450 : i32
+  ; v449 : i32
+  ; v448 : i32
+  ; v447 : i32
+  ; v446 : i32
+  ; v445 : i32
+  ; v444 : i32
+  ; v443 : i32
+  ; v442 : i32
+  ; v441 : i32
+  ; v440 : i32
+  ; v439 : i32
+  ; v438 : i32
+  ; v437 : i32
+  ; v436 : ptr
+  ; v435 : i32
+  ; v434 : i32
+  ; v433 : i32
+  ; v432 : i32
+  ; v431 : i32
+  ; v430 : i32
+  ; v429 : i32
+  ; v428 : i32
+  ; v427 : i32
+  ; v426 : i32
+  ; v425 : i32
+  ; v424 : i32
+  ; v423 : i32
+  ; v422 : i32
+  ; v421 : i32
+  ; v420 : i32
+  ; v419 : i32
+  ; v418 : ptr
+  ; v417 : i32
+  ; v416 : i32
+  ; v415 : ptr
+  ; v414 : i32
+  ; v413 : i32
+  ; v412 : i32
+  ; v411 : i32
+  ; v410 : i32
+  ; v409 : ptr
+  ; v408 : i32
+  ; v407 : i32
+  ; v406 : i32
+  ; v405 : i32
+  ; v404 : i32
+  ; v403 : i32
+  ; v402 : i32
+  ; v401 : i32
+  ; v400 : i32
+  ; v399 : i32
+  ; v398 : ptr
+  ; v397 : i32
+  ; v396 : i32
+  ; v395 : ptr
+  ; v394 : i32
+  ; v393 : i32
+  ; v392 : i32
+  ; v391 : i32
+  ; v390 : i32
+  ; v389 : ptr
+  ; v388 : i32
+  ; v387 : i32
+  ; v386 : i32
+  ; v385 : i32
+  ; v384 : i32
+  ; v383 : i32
+  ; v382 : i32
+  ; v381 : i32
+  ; v380 : i32
+  ; v379 : i32
+  ; v378 : i32
+  ; v377 : i32
+  ; v376 : i32
+  ; v375 : i32
+  ; v374 : i32
+  ; v373 : ptr
+  ; v372 : i32
+  ; v371 : i32
+  ; v370 : i32
+  ; v369 : i32
+  ; v368 : i32
+  ; v367 : i32
+  ; v366 : i32
+  ; v365 : i32
+  ; v364 : i32
+  ; v363 : i32
+  ; v362 : i32
+  ; v361 : i32
+  ; v360 : i32
+  ; v359 : ptr
+  ; v358 : i32
+  ; v357 : i32
+  ; v356 : i32
+  ; v355 : i32
+  ; v354 : i32
+  ; v353 : i32
+  ; v352 : i32
+  ; v351 : i32
+  ; v350 : i32
+  ; v349 : ptr
+  ; v348 : i32
+  ; v347 : i32
+  ; v346 : i32
+  ; v345 : i32
+  ; v344 : i32
+  ; v343 : i32
+  ; v342 : i32
+  ; v341 : i32
+  ; v340 : i32
+  ; v339 : i32
+  ; v338 : i32
+  ; v337 : i32
+  ; v336 : i32
+  ; v335 : i32
+  ; v334 : i32
+  ; v333 : i32
+  ; v332 : i32
+  ; v331 : ptr
+  ; v330 : i32
+  ; v329 : i32
+  ; v328 : i32
+  ; v327 : i32
+  ; v326 : i32
+  ; v325 : i32
+  ; v324 : i32
+  ; v323 : ptr
+  ; v322 : i32
+  ; v321 : i32
+  ; v320 : i32
+  ; v319 : i32
+  ; v318 : i32
+  ; v317 : i32
+  ; v316 : i32
+  ; v315 : i32
+  ; v314 : i32
+  ; v313 : i32
+  ; v312 : i32
+  ; v311 : i32
+  ; v310 : i32
+  ; v309 : i32
+  ; v308 : i32
+  ; v307 : i32
+  ; v306 : i32
+  ; v305 : i32
+  ; v304 : i32
+  ; v303 : i32
+  ; v302 : i32
+  ; v301 : ptr
+  ; v300 : i32
+  ; v299 : i32
+  ; v298 : i32
+  ; v297 : i32
+  ; v296 : i32
+  ; v295 : i32
+  ; v294 : i32
+  ; v293 : i32
+  ; v292 : i32
+  ; v291 : i32
+  ; v290 : i32
+  ; v289 : i32
+  ; v288 : i32
+  ; v287 : ptr
+  ; v286 : i32
+  ; v285 : i32
+  ; v284 : i32
+  ; v283 : i32
+  ; v282 : i32
+  ; v281 : i32
+  ; v280 : i32
+  ; v279 : i32
+  ; v278 : i32
+  ; v277 : ptr
+  ; v276 : i32
+  ; v275 : i32
+  ; v274 : i32
+  ; v273 : i32
+  ; v272 : i32
+  ; v271 : i32
+  ; v270 : i32
+  ; v269 : i32
+  ; v268 : i32
+  ; v267 : i32
+  ; v266 : i32
+  ; v265 : i32
+  ; v264 : i32
+  ; v263 : i32
+  ; v262 : i32
+  ; v261 : i32
+  ; v260 : i32
+  ; v259 : ptr
+  ; v258 : i32
+  ; v257 : i32
+  ; v126 : i32
+  ; v125 : i32
+  ; v124 : i32
+  ; v123 : i32
+  ; v122 : i32
+  ; v121 : i32
+  ; v120 : i32
+  ; v119 : i32
+  ; v118 : i32
+  ; v117 : i32
+  ; v116 : i32
+  ; v115 : i32
+  ; v114 : i32
+  ; v113 : ptr
+  ; v112 : i32
+  ; v111 : i32
+  ; v110 : i32
+  ; v109 : i32
+  ; v108 : i32
+  ; v107 : i32
+  ; v106 : i32
+  ; v105 : i32
+  ; v104 : i32
+  ; v103 : i32
+  ; v102 : i32
+  ; v101 : i32
+  ; v100 : i32
+  ; v99 : ptr
+  ; v98 : i32
+  ; v97 : i32
+  ; v96 : i32
+  ; v95 : i32
+  ; v94 : i32
+  ; v93 : i32
+  ; v92 : i32
+  ; v91 : i32
+  ; v90 : i32
+  ; v89 : ptr
+  ; v88 : i32
+  ; v87 : i32
+  ; v86 : i32
+  ; v85 : i32
+  ; v84 : i32
+  ; v83 : i32
+  ; v82 : i32
+  ; v81 : i32
+  ; v80 : i32
+  ; v79 : i32
+  ; v78 : i32
+  ; v77 : i32
+  ; v76 : i32
+  ; v75 : i32
+  ; v74 : i32
+  ; v73 : i32
+  ; v72 : i32
+  ; v71 : ptr
+  ; v70 : i32
+  ; v69 : i32
+  ; v68 : i32
+  ; v67 : i32
+  ; v66 : i32
+  ; v65 : i32
+  ; v64 : i32
+  ; v63 : ptr
+  ; v62 : i32
+  ; v61 : i32
+  ; v60 : i32
+  ; v59 : i32
+  ; v28 : i32
+  ; v27 : i32
+  ; v26 : i32
+  ; v25 : i32
+  ; v24 : i32
+  ; v23 : i32
+  ; v22 : i32
+  ; v21 : i32
+  ; v20 : i32
+  ; v19 : i32
+  ; v18 : i32
+  ; v17 : i32
+  ; v16 : i32
+  ; v15 : ptr
+  ; v14 : ptr
+  ; v13 : i32
+  ; v0 : i32
+  ; v1 : i32
+  ; v2 : i32
+  ; v3 : i32
+  ; v4 : i32
+  ; v5 : i32
+  ; v6 : i32
+  ; v7 : i32
+  ; v8 : i32
+  ; v9 : i32
+  ; v10 : i32
+  ; v11 : i32
+  ; v12 : i32
+  ; v29 : i32
+  ; v30 : i32
+  ; v31 : i32
+  ; v32 : i32
+  ; v33 : i32
+  ; v34 : i32
+  ; v35 : i32
+  ; v36 : i32
+  ; v37 : i32
+  ; v38 : i32
+  ; v39 : ptr
+  ; v40 : i32
+  ; v41 : i32
+  ; v42 : i32
+  ; v43 : i32
+  ; v44 : i32
+  ; v45 : i32
+  ; v46 : i32
+  ; v47 : i32
+  ; v48 : i32
+  ; v49 : i32
+  ; v50 : i32
+  ; v51 : i32
+  ; v52 : i32
+  ; v53 : i32
+  ; v54 : i32
+  ; v55 : i32
+  ; v56 : i32
+  ; v57 : i32
+  ; v58 : i32
+  ; v127 : i32
+  ; v128 : i32
+  ; v129 : i32
+  ; v130 : i32
+  ; v131 : i32
+  ; v132 : i32
+  ; v133 : i32
+  ; v134 : i32
+  ; v135 : ptr
+  ; v136 : i32
+  ; v137 : i32
+  ; v138 : i32
+  ; v139 : i32
+  ; v140 : i32
+  ; v141 : i32
+  ; v142 : i32
+  ; v143 : ptr
+  ; v144 : i32
+  ; v145 : i32
+  ; v146 : i32
+  ; v147 : i32
+  ; v148 : i32
+  ; v149 : i32
+  ; v150 : i32
+  ; v151 : i32
+  ; v152 : i32
+  ; v153 : i32
+  ; v154 : i32
+  ; v155 : i32
+  ; v156 : i32
+  ; v157 : i32
+  ; v158 : i32
+  ; v159 : i32
+  ; v160 : i32
+  ; v161 : ptr
+  ; v162 : i32
+  ; v163 : i32
+  ; v164 : i32
+  ; v165 : i32
+  ; v166 : i32
+  ; v167 : i32
+  ; v168 : i32
+  ; v169 : i32
+  ; v170 : i32
+  ; v171 : ptr
+  ; v172 : i32
+  ; v173 : i32
+  ; v174 : i32
+  ; v175 : i32
+  ; v176 : i32
+  ; v177 : i32
+  ; v178 : i32
+  ; v179 : i32
+  ; v180 : i32
+  ; v181 : i32
+  ; v182 : i32
+  ; v183 : i32
+  ; v184 : i32
+  ; v185 : ptr
+  ; v186 : i32
+  ; v187 : i32
+  ; v188 : i32
+  ; v189 : i32
+  ; v190 : i32
+  ; v191 : i32
+  ; v192 : i32
+  ; v193 : i32
+  ; v194 : i32
+  ; v195 : i32
+  ; v196 : i32
+  ; v197 : i32
+  ; v198 : i32
+  ; v199 : i32
+  ; v200 : i32
+  ; v201 : ptr
+  ; v202 : i32
+  ; v203 : i32
+  ; v204 : i32
+  ; v205 : i32
+  ; v206 : i32
+  ; v207 : ptr
+  ; v208 : i32
+  ; v209 : i32
+  ; v210 : ptr
+  ; v211 : i32
+  ; v212 : i32
+  ; v213 : i32
+  ; v214 : i32
+  ; v215 : i32
+  ; v216 : i32
+  ; v217 : i32
+  ; v218 : i32
+  ; v219 : i32
+  ; v220 : i32
+  ; v221 : i32
+  ; v222 : i32
+  ; v223 : i32
+  ; v224 : i32
+  ; v225 : i32
+  ; v226 : i32
+  ; v227 : ptr
+  ; v228 : i32
+  ; v229 : i32
+  ; v230 : i32
+  ; v231 : i32
+  ; v232 : i32
+  ; v233 : i32
+  ; v234 : i32
+  ; v235 : i32
+  ; v236 : i32
+  ; v237 : i32
+  ; v238 : i32
+  ; v239 : i32
+  ; v240 : i32
+  ; v241 : i32
+  ; v242 : i32
+  ; v243 : i32
+  ; v244 : i32
+  ; v245 : i32
+  ; v246 : i32
+  ; v247 : i32
+  ; v248 : i32
+  ; v249 : i32
+  ; v250 : i32
+  ; v251 : ptr
+  ; v252 : i32
+  ; v253 : i32
+  ; v254 : i32
+  ; v255 : i32
+  ; v256 : i32
+  ; v541 : i32
+  ; v542 : i32
+  ; v543 : i32
+  ; v544 : i32
+  ; v545 : i32
+  ; v546 : i32
+  ; v547 : i32
+  ; v548 : i32
+  ; v549 : i32
+  ; v550 : i32
+  ; v551 : i32
+  ; v552 : i32
+  ; v553 : i32
+  ; v554 : i32
+  ; v555 : i32
+  ; v556 : ptr
+  ; v557 : i32
+  ; v558 : i32
+  ; v559 : i32
+  ; v560 : i32
+  ; v561 : i32
+  ; v562 : i32
+  ; v563 : i32
+  ; v564 : ptr
+  ; v565 : i32
+  ; v566 : i32
+  ; v567 : i32
+  ; v568 : i32
+  ; v569 : i32
+  ; v570 : i32
+  ; v571 : i32
+  ; v572 : i32
+  ; v573 : i32
+  ; v574 : i32
+  ; v575 : i32
+  ; v576 : i32
+  ; v577 : i32
+  ; v578 : i32
+  ; v579 : i32
+  ; v580 : i32
+  ; v581 : i32
+  ; v582 : ptr
+  ; v583 : i32
+  ; v584 : i32
+  ; v585 : i32
+  ; v586 : i32
+  ; v587 : i32
+  ; v588 : i32
+  ; v589 : i32
+  ; v590 : i32
+  ; v591 : i32
+  ; v592 : ptr
+  ; v593 : i32
+  ; v594 : i32
+  ; v595 : i32
+  ; v596 : i32
+  ; v597 : i32
+  ; v598 : i32
+  ; v599 : i32
+  ; v600 : i32
+  ; v601 : i32
+  ; v602 : i32
+  ; v603 : i32
+  ; v604 : i32
+  ; v605 : i32
+  ; v606 : ptr
+  ; v607 : i32
+  ; v608 : i32
+  ; v609 : i32
+  ; v610 : i32
+  ; v611 : i32
+  ; v612 : i32
+  ; v613 : i32
+  ; v614 : i32
+  ; v615 : i32
+  ; v616 : i32
+  ; v617 : i32
+  ; v618 : i32
+  ; v619 : i32
+  ; v620 : i32
+  ; v621 : i32
+  ; v622 : ptr
+  ; v623 : i32
+  ; v624 : i32
+  ; v625 : i32
+  ; v626 : i32
+  ; v627 : i32
+  ; v628 : ptr
+  ; v629 : i32
+  ; v630 : i32
+  ; v631 : ptr
+  ; v632 : i32
+  ; v633 : i32
+  ; v634 : i32
+  ; v635 : i32
+  ; v636 : i32
+  ; v637 : i32
+  ; v638 : i32
+  ; v639 : i32
+  ; v640 : i32
+  ; v641 : i32
+  ; v642 : i32
+  ; v643 : i32
+  ; v644 : i32
+  ; v645 : i32
+  ; v646 : i32
+  ; v647 : i32
+  ; v648 : ptr
+  ; v649 : i32
+  ; v650 : i32
+  ; v651 : i32
+  ; v652 : i32
+  ; v653 : i32
+  ; v654 : i32
+  ; v655 : i32
+  ; v656 : i32
+  ; v657 : i32
+  ; v658 : i32
+  ; v659 : i32
+  ; v660 : i32
+  ; v661 : i32
+  ; v662 : i32
+  ; v663 : i32
+  ; v664 : i32
+  ; v665 : i32
+  ; v666 : i32
+  ; v667 : i32
+  ; v668 : i32
+  ; v669 : i32
+  ; v670 : i32
+  ; v671 : i32
+  ; v672 : ptr
+  ; v673 : i32
+  ; v674 : i32
+  ; v675 : i32
+  ; v676 : i32
+  ; v677 : i32
+  ; v678 : i32
+  ; v679 : i32
+  ; v680 : ptr
+  ; v681 : i32
+  ; v682 : i32
+  ; v683 : i32
+  ; v684 : i32
+  ; v685 : i32
+  ; v686 : i32
+  ; v687 : i32
+  ; v688 : i32
+  ; v689 : i32
+  ; v690 : i32
+  ; v691 : i32
+  ; v692 : i32
+  ; v693 : i32
+  ; v694 : i32
+  ; v695 : i32
+  ; v696 : i32
+  ; v697 : i32
+  ; v698 : ptr
+  ; v699 : i32
+  ; v700 : i32
+  ; v701 : i32
+  ; v702 : i32
+  ; v703 : i32
+  ; v704 : i32
+  ; v705 : i32
+  ; v706 : i32
+  ; v707 : i32
+  ; v708 : ptr
+  ; v709 : i32
+  ; v710 : i32
+  ; v711 : i32
+  ; v712 : i32
+  ; v713 : i32
+  ; v714 : i32
+  ; v715 : i32
+  ; v716 : i32
+  ; v717 : i32
+  ; v718 : i32
+  ; v719 : i32
+  ; v720 : i32
+  ; v721 : i32
+  ; v722 : ptr
+  ; v723 : i32
+  ; v724 : i32
+  ; v725 : i32
+  ; v726 : i32
+  ; v727 : i32
+  ; v728 : i32
+  ; v729 : i32
+  ; v730 : i32
+  ; v731 : i32
+  ; v732 : i32
+  ; v733 : i32
+  ; v734 : i32
+  ; v735 : i32
+  ; v736 : i32
+  ; v737 : i32
+  ; v738 : i32
+  ; v739 : i32
+  ; v740 : i32
+  ; v741 : i32
+  ; v742 : i32
+  ; v743 : i32
+  ; v744 : ptr
+  ; v745 : i32
+  ; v746 : i32
+  ; v747 : i32
+  ; v748 : i32
+  ; v749 : i32
+  ; v750 : i32
+  ; v751 : i32
+  ; v752 : ptr
+  ; v753 : i32
+  ; v754 : i32
+  ; v755 : i32
+  ; v756 : i32
+  ; v757 : i32
+  ; v758 : i32
+  ; v759 : i32
+  ; v760 : i32
+  ; v761 : i32
+  ; v762 : i32
+  ; v763 : i32
+  ; v764 : i32
+  ; v765 : i32
+  ; v766 : i32
+  ; v767 : i32
+  ; v768 : i32
+  ; v769 : i32
+  ; v770 : ptr
+  ; v771 : i32
+  ; v772 : i32
+  ; v773 : i32
+  ; v774 : i32
+  ; v775 : i32
+  ; v776 : i32
+  ; v777 : i32
+  ; v778 : i32
+  ; v779 : i32
+  ; v780 : ptr
+  ; v781 : i32
+  ; v782 : i32
+  ; v783 : i32
+  ; v784 : i32
+  ; v785 : i32
+  ; v786 : i32
+  ; v787 : i32
+  ; v788 : i32
+  ; v789 : i32
+  ; v790 : i32
+  ; v791 : i32
+  ; v792 : i32
+  ; v793 : i32
+  ; v794 : ptr
+  ; v795 : i32
+  ; v796 : i32
+  ; v797 : i32
+  ; v798 : i32
+  ; v799 : i32
+  ; v800 : i32
+  ; v801 : i32
+  ; v802 : i32
+  ; v803 : i32
+  ; v804 : i32
+  ; v805 : i32
+  ; v806 : i32
+  ; v807 : i32
+  ; v808 : i32
+  ; v809 : i32
+  ; v810 : ptr
+  ; v811 : i32
+  ; v812 : i32
+  ; v813 : i32
+  ; v814 : i32
+  ; v815 : i32
+  ; v816 : ptr
+  ; v817 : i32
+  ; v818 : i32
+  ; v819 : ptr
+  ; v820 : i32
+  ; v821 : i32
+  ; v822 : i32
+  ; v823 : i32
+  ; v824 : i32
+  ; v825 : i32
+  ; v826 : i32
+  ; v827 : i32
+  ; v828 : i32
+  ; v829 : i32
+  ; v830 : ptr
+  ; v831 : i32
+  ; v832 : i32
+  ; v833 : i32
+  ; v834 : i32
+  ; v835 : i32
+  ; v836 : ptr
+  ; v837 : i32
+  ; v838 : i32
+  ; v839 : ptr
+  ; v840 : i32
+  ; v841 : i32
+  ; v842 : i32
+  ; v843 : i32
+  ; v844 : i32
+  ; v845 : i32
+  ; v846 : i32
+  ; v847 : i32
+  ; v848 : i32
+  ; v849 : i32
+  ; v850 : i32
+  ; v851 : i32
+  ; v852 : i32
+  ; v853 : i32
+  ; v854 : i32
+  ; v855 : i32
+  ; v856 : i32
+  ; v857 : i32
+  ; v858 : i32
+  ; v859 : i32
+  ; v860 : ptr
+  ; v861 : i32
+  ; v862 : i32
+  ; v863 : i32
+  ; v864 : i32
+  ; v865 : i32
+  ; v866 : i32
+  ; v867 : i32
+  ; v868 : i32
+  ; v869 : i32
+  ; v870 : i32
+  ; v871 : i32
+  ; v872 : i32
+  ; v873 : i32
+  ; v874 : i32
+  ; v875 : i32
+  ; v876 : i32
+  ; v877 : i32
+  ; v878 : i32
+  ; v879 : i32
+  ; v880 : i32
+  ; v881 : i32
+  ; v882 : i32
+  ; v883 : i32
+  ; v884 : ptr
+  ; v885 : i32
+  ; v886 : i32
+  ; v887 : i32
+  ; v888 : i32
+  ; v889 : i32
+  ; v890 : i32
+  ; v891 : i32
+  ; v892 : i32
+  ; v893 : i32
+  ; v894 : i32
+  ; v895 : i32
+  ; v896 : i32
+  ; v897 : i32
+  ; v898 : i32
+  ; v899 : i32
+  ; v900 : i32
+  ; v901 : i32
+  ; v902 : i32
+  ; v903 : i32
+  ; v904 : i32
+  ; v905 : i32
+  ; v906 : i32
+  ; v907 : i32
+  ; v908 : ptr
+  ; v909 : i32
+  ; v910 : i32
+  ; v911 : i32
+  ; v912 : i32
+  ; v913 : i32
+  ; v914 : i32
+  ; v915 : i32
+  ; v916 : ptr
+  ; v917 : i32
+  ; v918 : i32
+  ; v919 : i32
+  ; v920 : i32
+  ; v921 : i32
+  ; v922 : i32
+  ; v923 : i32
+  ; v924 : i32
+  ; v925 : i32
+  ; v926 : i32
+  ; v927 : i32
+  ; v928 : i32
+  ; v929 : i32
+  ; v930 : i32
+  ; v931 : i32
+  ; v932 : i32
+  ; v933 : i32
+  ; v934 : ptr
+  ; v935 : i32
+  ; v936 : i32
+  ; v937 : i32
+  ; v938 : i32
+  ; v939 : i32
+  ; v940 : i32
+  ; v941 : i32
+  ; v942 : i32
+  ; v943 : i32
+  ; v944 : ptr
+  ; v945 : i32
+  ; v946 : i32
+  ; v947 : i32
+  ; v948 : i32
+  ; v949 : i32
+  ; v950 : i32
+  ; v951 : i32
+  ; v952 : i32
+  ; v953 : i32
+  ; v954 : i32
+  ; v955 : i32
+  ; v956 : i32
+  ; v957 : i32
+  ; v958 : ptr
+  ; v959 : i32
+  ; v960 : i32
+  ; v961 : i32
+  ; v962 : i32
+  ; v963 : i32
+  ; v964 : i32
+  ; v965 : i32
+  ; v966 : i32
+  ; v967 : i32
+  ; v968 : i32
+  ; v969 : i32
+  ; v970 : i32
+  ; v971 : i32
+  ; v972 : i32
+  ; v973 : i32
+  ; v974 : i32
+  ; v975 : i32
+  ; v976 : i32
+  ; v977 : i32
+  ; v978 : i32
+  ; v979 : i32
+  ; v980 : ptr
+  ; v981 : i32
+  ; v982 : i32
+  ; v983 : i32
+  ; v984 : i32
+  ; v985 : i32
+  ; v986 : i32
+  ; v987 : i32
+  ; v988 : ptr
+  ; v989 : i32
+  ; v990 : i32
+  ; v991 : i32
+  ; v992 : i32
+  ; v993 : i32
+  ; v994 : i32
+  ; v995 : i32
+  ; v996 : i32
+  ; v997 : i32
+  ; v998 : i32
+  ; v999 : i32
+  ; v1000 : i32
+  ; v1001 : i32
+  ; v1002 : i32
+  ; v1003 : i32
+  ; v1004 : i32
+  ; v1005 : i32
+  ; v1006 : ptr
+  ; v1007 : i32
+  ; v1008 : i32
+  ; v1009 : i32
+  ; v1010 : i32
+  ; v1011 : i32
+  ; v1012 : i32
+  ; v1013 : i32
+  ; v1014 : i32
+  ; v1015 : i32
+  ; v1016 : ptr
+  ; v1017 : i32
+  ; v1018 : i32
+  ; v1019 : i32
+  ; v1020 : i32
+  ; v1021 : i32
+  ; v1022 : i32
+  ; v1023 : i32
+  ; v1024 : i32
+  ; v1025 : i32
+  ; v1026 : i32
+  ; v1027 : i32
+  ; v1028 : i32
+  ; v1029 : i32
+  ; v1030 : ptr
+  ; v1031 : i32
+  ; v1032 : i32
+  ; v1033 : i32
+  ; v1034 : i32
+  ; v1035 : i32
+  ; v1036 : i32
+  ; v1037 : i32
+  ; v1038 : i32
+  ; v1039 : i32
+  ; v1040 : i32
+  ; v1041 : i32
+  ; v1042 : i32
+  ; v1043 : i32
+  ; v1044 : i32
+  ; v1045 : i32
+  ; v1046 : ptr
+  ; v1047 : i32
+  ; v1048 : i32
+  ; v1049 : i32
+  ; v1050 : i32
+  ; v1051 : i32
+  ; v1052 : ptr
+  ; v1053 : i32
+  ; v1054 : i32
+  ; v1055 : ptr
+  ; v1056 : i32
+  ; v1057 : i32
+  ; v1058 : i32
+  ; v1059 : i32
+  ; v1060 : i32
+  ; v1061 : i32
+  ; v1062 : i32
+  ; v1063 : i32
+  ; v1064 : i32
+  ; v1065 : i32
+  ; v1066 : i32
+  ; v1067 : i32
+  ; v1068 : i32
+  ; v1069 : i32
+  ; v1070 : i32
+  ; v1071 : i32
+  ; v1072 : ptr
+  ; v1073 : i32
+  ; v1074 : i32
+  ; v1075 : i32
+  ; v1076 : i32
+  ; v1077 : i32
+  ; v1078 : i32
+  ; v1079 : i32
+  ; v1080 : i32
+  ; v1081 : i32
+  ; v1082 : i32
+  ; v1083 : i32
+  ; v1084 : i32
+  ; v1085 : i32
+  ; v1086 : i32
+  ; v1087 : i32
+  ; v1088 : i32
+  ; v1089 : i32
+  ; v1090 : i32
+  ; v1091 : i32
+  ; v1092 : i32
+  ; v1093 : i32
+  ; v1094 : i32
+  ; v1095 : i32
+  ; v1096 : ptr
+  ; v1097 : i32
+  ; v1098 : i32
+  ; v1099 : i32
+  ; v1100 : i32
+  ; v1101 : i32
+  ; v1102 : i32
+  ; v1103 : i32
+  ; v1104 : ptr
+  ; v1105 : i32
+  ; v1106 : i32
+  ; v1107 : i32
+  ; v1108 : i32
+
+entry:
+  branch bb.while.cond.0 ; unconditional branch
+
+while.cond.0:
+  cmp %0, #0, %1
+  condbr %2, bb.while.body.0, bb.while.exit.0 ; conditional branch
+
+while.body.0:
+  branch bb.while.cond.1 ; unconditional branch
+
+while.cond.1:
+  cmp %3, #16, %4
+  condbr %5, bb.while.body.1, bb.while.exit.1 ; conditional branch
+
+while.body.1:
+  branch bb.if.cond.0 ; unconditional branch
+
+if.cond.0:
+  cmp %7, #0, %8
+  condbr %9, bb.land.rhs.0, bb.if.merge.0 ; conditional branch
+
+land.rhs.0:
+  cmp %11, #0, %12
+  condbr %13, bb.if.then.0, bb.if.merge.0 ; conditional branch
+
+if.then.0:
+  move %15, %14 ; Complex GEP (simplified)
+  load %16, %15 ; Load from memory
+  mul %17, #1, %16
+  add %19, %18, %17
+  branch bb.if.merge.0 ; unconditional branch
+
+if.merge.0:
+  div %20, %6, #2
+  div %21, %10, #2
+  add %22, %3, #1
+  branch bb.while.cond.1 ; unconditional branch
+
+while.exit.1:
+  branch bb.if.cond.1 ; unconditional branch
+
+if.cond.1:
+  cmp %18, #0, %23
+  condbr %24, bb.if.then.1, bb.if.merge.1 ; conditional branch
+
+if.then.1:
+  branch bb.while.cond.2 ; unconditional branch
+
+while.cond.2:
+  cmp %25, #0, %26
+  condbr %27, bb.while.body.2, bb.while.exit.2 ; conditional branch
+
+while.body.2:
+  branch bb.while.cond.3 ; unconditional branch
+
+while.cond.3:
+  cmp %28, #16, %29
+  condbr %30, bb.while.body.3, bb.while.exit.3 ; conditional branch
+
+while.body.3:
+  branch bb.if.cond.2 ; unconditional branch
+
+if.cond.2:
+  cmp %32, #0, %33
+  condbr %34, bb.land.rhs.1, bb.if.merge.2 ; conditional branch
+
+land.rhs.1:
+  cmp %36, #0, %37
+  condbr %38, bb.if.then.2, bb.if.merge.2 ; conditional branch
+
+if.then.2:
+  move %39, %14 ; Complex GEP (simplified)
+  load %40, %39 ; Load from memory
+  mul %41, #1, %40
+  add %43, %42, %41
+  branch bb.if.merge.2 ; unconditional branch
+
+if.merge.2:
+  div %44, %31, #2
+  div %45, %35, #2
+  add %46, %28, #1
+  branch bb.while.cond.3 ; unconditional branch
+
+while.exit.3:
+  branch bb.if.cond.3 ; unconditional branch
+
+if.cond.3:
+  cmp %42, #0, %47
+  condbr %48, bb.if.then.3, bb.if.merge.3 ; conditional branch
+
+if.then.3:
+  branch bb.while.cond.4 ; unconditional branch
+
+while.cond.4:
+  cmp %49, #0, %50
+  condbr %51, bb.while.body.4, bb.while.exit.4 ; conditional branch
+
+while.body.4:
+  branch bb.while.cond.5 ; unconditional branch
+
+while.cond.5:
+  cmp %52, #16, %53
+  condbr %54, bb.while.body.5, bb.while.exit.5 ; conditional branch
+
+while.body.5:
+  branch bb.if.cond.4 ; unconditional branch
+
+if.cond.4:
+  cmp %56, #0, %57
+  condbr %58, bb.if.then.4, bb.if.else.4 ; conditional branch
+
+if.then.4:
+  branch bb.if.cond.5 ; unconditional branch
+
+if.cond.5:
+  cmp %60, #0, %61
+  condbr %62, bb.if.then.5, bb.if.merge.5 ; conditional branch
+
+if.then.5:
+  move %63, %14 ; Complex GEP (simplified)
+  load %64, %63 ; Load from memory
+  mul %65, #1, %64
+  add %67, %66, %65
+  branch bb.if.merge.5 ; unconditional branch
+
+if.merge.5:
+  branch bb.if.merge.4 ; unconditional branch
+
+if.else.4:
+  branch bb.if.cond.6 ; unconditional branch
+
+if.cond.6:
+  cmp %68, #0, %69
+  condbr %70, bb.if.then.6, bb.if.merge.6 ; conditional branch
+
+if.then.6:
+  move %71, %14 ; Complex GEP (simplified)
+  load %72, %71 ; Load from memory
+  mul %73, #1, %72
+  add %74, %66, %73
+  branch bb.if.merge.6 ; unconditional branch
+
+if.merge.6:
+  branch bb.if.merge.4 ; unconditional branch
+
+if.merge.4:
+  div %75, %55, #2
+  div %76, %59, #2
+  add %77, %52, #1
+  branch bb.while.cond.5 ; unconditional branch
+
+while.exit.5:
+  branch bb.while.cond.6 ; unconditional branch
+
+while.cond.6:
+  cmp %78, #16, %79
+  condbr %80, bb.while.body.6, bb.while.exit.6 ; conditional branch
+
+while.body.6:
+  branch bb.if.cond.7 ; unconditional branch
+
+if.cond.7:
+  cmp %82, #0, %83
+  condbr %84, bb.land.rhs.2, bb.if.merge.7 ; conditional branch
+
+land.rhs.2:
+  cmp %86, #0, %87
+  condbr %88, bb.if.then.7, bb.if.merge.7 ; conditional branch
+
+if.then.7:
+  move %89, %14 ; Complex GEP (simplified)
+  load %90, %89 ; Load from memory
+  mul %91, #1, %90
+  add %93, %92, %91
+  branch bb.if.merge.7 ; unconditional branch
+
+if.merge.7:
+  div %94, %81, #2
+  div %95, %85, #2
+  add %96, %78, #1
+  branch bb.while.cond.6 ; unconditional branch
+
+while.exit.6:
+  branch bb.if.cond.8 ; unconditional branch
+
+if.cond.8:
+  cmp #1, #15, %97
+  condbr %98, bb.if.then.8, bb.if.else.8 ; conditional branch
+
+if.then.8:
+  branch bb.if.merge.8 ; unconditional branch
+
+if.else.8:
+  move %99, %14 ; Complex GEP (simplified)
+  load %100, %99 ; Load from memory
+  mul %101, %92, %100
+  branch bb.while.cond.7 ; unconditional branch
+
+while.cond.7:
+  cmp %102, #16, %103
+  condbr %104, bb.while.body.7, bb.while.exit.7 ; conditional branch
+
+while.body.7:
+  branch bb.if.cond.9 ; unconditional branch
+
+if.cond.9:
+  cmp %106, #0, %107
+  condbr %108, bb.land.rhs.3, bb.if.merge.9 ; conditional branch
+
+land.rhs.3:
+  cmp %110, #0, %111
+  condbr %112, bb.if.then.9, bb.if.merge.9 ; conditional branch
+
+if.then.9:
+  move %113, %14 ; Complex GEP (simplified)
+  load %114, %113 ; Load from memory
+  mul %115, #1, %114
+  add %117, %116, %115
+  branch bb.if.merge.9 ; unconditional branch
+
+if.merge.9:
+  div %118, %105, #2
+  div %119, %109, #2
+  add %120, %102, #1
+  branch bb.while.cond.7 ; unconditional branch
+
+while.exit.7:
+  branch bb.if.merge.8 ; unconditional branch
+
+if.merge.8:
+  branch bb.while.cond.4 ; unconditional branch
+
+while.exit.4:
+  branch bb.if.merge.3 ; unconditional branch
+
+if.merge.3:
+  branch bb.while.cond.8 ; unconditional branch
+
+while.cond.8:
+  cmp %121, #0, %122
+  condbr %123, bb.while.body.8, bb.while.exit.8 ; conditional branch
+
+while.body.8:
+  branch bb.while.cond.9 ; unconditional branch
+
+while.cond.9:
+  cmp %124, #16, %125
+  condbr %126, bb.while.body.9, bb.while.exit.9 ; conditional branch
+
+while.body.9:
+  branch bb.if.cond.10 ; unconditional branch
+
+if.cond.10:
+  cmp %128, #0, %129
+  condbr %130, bb.if.then.10, bb.if.else.10 ; conditional branch
+
+if.then.10:
+  branch bb.if.cond.11 ; unconditional branch
+
+if.cond.11:
+  cmp %132, #0, %133
+  condbr %134, bb.if.then.11, bb.if.merge.11 ; conditional branch
+
+if.then.11:
+  move %135, %14 ; Complex GEP (simplified)
+  load %136, %135 ; Load from memory
+  mul %137, #1, %136
+  add %139, %138, %137
+  branch bb.if.merge.11 ; unconditional branch
+
+if.merge.11:
+  branch bb.if.merge.10 ; unconditional branch
+
+if.else.10:
+  branch bb.if.cond.12 ; unconditional branch
+
+if.cond.12:
+  cmp %140, #0, %141
+  condbr %142, bb.if.then.12, bb.if.merge.12 ; conditional branch
+
+if.then.12:
+  move %143, %14 ; Complex GEP (simplified)
+  load %144, %143 ; Load from memory
+  mul %145, #1, %144
+  add %146, %138, %145
+  branch bb.if.merge.12 ; unconditional branch
+
+if.merge.12:
+  branch bb.if.merge.10 ; unconditional branch
+
+if.merge.10:
+  div %147, %127, #2
+  div %148, %131, #2
+  add %149, %124, #1
+  branch bb.while.cond.9 ; unconditional branch
+
+while.exit.9:
+  branch bb.while.cond.10 ; unconditional branch
+
+while.cond.10:
+  cmp %150, #16, %151
+  condbr %152, bb.while.body.10, bb.while.exit.10 ; conditional branch
+
+while.body.10:
+  branch bb.if.cond.13 ; unconditional branch
+
+if.cond.13:
+  cmp %154, #0, %155
+  condbr %156, bb.land.rhs.4, bb.if.merge.13 ; conditional branch
+
+land.rhs.4:
+  cmp %158, #0, %159
+  condbr %160, bb.if.then.13, bb.if.merge.13 ; conditional branch
+
+if.then.13:
+  move %161, %14 ; Complex GEP (simplified)
+  load %162, %161 ; Load from memory
+  mul %163, #1, %162
+  add %165, %164, %163
+  branch bb.if.merge.13 ; unconditional branch
+
+if.merge.13:
+  div %166, %153, #2
+  div %167, %157, #2
+  add %168, %150, #1
+  branch bb.while.cond.10 ; unconditional branch
+
+while.exit.10:
+  branch bb.if.cond.14 ; unconditional branch
+
+if.cond.14:
+  cmp #1, #15, %169
+  condbr %170, bb.if.then.14, bb.if.else.14 ; conditional branch
+
+if.then.14:
+  branch bb.if.merge.14 ; unconditional branch
+
+if.else.14:
+  move %171, %14 ; Complex GEP (simplified)
+  load %172, %171 ; Load from memory
+  mul %173, %164, %172
+  branch bb.while.cond.11 ; unconditional branch
+
+while.cond.11:
+  cmp %174, #16, %175
+  condbr %176, bb.while.body.11, bb.while.exit.11 ; conditional branch
+
+while.body.11:
+  branch bb.if.cond.15 ; unconditional branch
+
+if.cond.15:
+  cmp %178, #0, %179
+  condbr %180, bb.land.rhs.5, bb.if.merge.15 ; conditional branch
+
+land.rhs.5:
+  cmp %182, #0, %183
+  condbr %184, bb.if.then.15, bb.if.merge.15 ; conditional branch
+
+if.then.15:
+  move %185, %14 ; Complex GEP (simplified)
+  load %186, %185 ; Load from memory
+  mul %187, #1, %186
+  add %189, %188, %187
+  branch bb.if.merge.15 ; unconditional branch
+
+if.merge.15:
+  div %190, %177, #2
+  div %191, %181, #2
+  add %192, %174, #1
+  branch bb.while.cond.11 ; unconditional branch
+
+while.exit.11:
+  branch bb.if.merge.14 ; unconditional branch
+
+if.merge.14:
+  branch bb.while.cond.8 ; unconditional branch
+
+while.exit.8:
+  branch bb.if.cond.16 ; unconditional branch
+
+if.cond.16:
+  cmp #1, #15, %193
+  condbr %194, bb.if.then.16, bb.if.else.16 ; conditional branch
+
+if.then.16:
+  branch bb.if.cond.17 ; unconditional branch
+
+if.cond.17:
+  cmp %25, #0, %195
+  condbr %196, bb.if.then.17, bb.if.else.17 ; conditional branch
+
+if.then.17:
+  branch bb.if.merge.17 ; unconditional branch
+
+if.else.17:
+  branch bb.if.merge.17 ; unconditional branch
+
+if.merge.17:
+  branch bb.if.merge.16 ; unconditional branch
+
+if.else.16:
+  branch bb.if.cond.18 ; unconditional branch
+
+if.cond.18:
+  cmp #1, #0, %197
+  condbr %198, bb.if.then.18, bb.if.else.18 ; conditional branch
+
+if.then.18:
+  branch bb.if.cond.19 ; unconditional branch
+
+if.cond.19:
+  cmp %25, #32767, %199
+  condbr %200, bb.if.then.19, bb.if.else.19 ; conditional branch
+
+if.then.19:
+  move %201, %14 ; Complex GEP (simplified)
+  load %202, %201 ; Load from memory
+  div %203, %25, %202
+  add %204, %203, #65536
+  sub %205, #15, #1
+  add %206, %205, #1
+  move %207, %14 ; Complex GEP (simplified)
+  load %208, %207 ; Load from memory
+  sub %209, %204, %208
+  branch bb.if.merge.19 ; unconditional branch
+
+if.else.19:
+  move %210, %14 ; Complex GEP (simplified)
+  load %211, %210 ; Load from memory
+  div %212, %25, %211
+  branch bb.if.merge.19 ; unconditional branch
+
+if.merge.19:
+  branch bb.if.merge.18 ; unconditional branch
+
+if.else.18:
+  branch bb.if.merge.18 ; unconditional branch
+
+if.merge.18:
+  branch bb.if.merge.16 ; unconditional branch
+
+if.merge.16:
+  branch bb.while.cond.2 ; unconditional branch
+
+while.exit.2:
+  branch bb.if.merge.1 ; unconditional branch
+
+if.merge.1:
+  branch bb.while.cond.12 ; unconditional branch
+
+while.cond.12:
+  cmp %213, #0, %214
+  condbr %215, bb.while.body.12, bb.while.exit.12 ; conditional branch
+
+while.body.12:
+  branch bb.while.cond.13 ; unconditional branch
+
+while.cond.13:
+  cmp %216, #16, %217
+  condbr %218, bb.while.body.13, bb.while.exit.13 ; conditional branch
+
+while.body.13:
+  branch bb.if.cond.20 ; unconditional branch
+
+if.cond.20:
+  cmp %220, #0, %221
+  condbr %222, bb.land.rhs.6, bb.if.merge.20 ; conditional branch
+
+land.rhs.6:
+  cmp %224, #0, %225
+  condbr %226, bb.if.then.20, bb.if.merge.20 ; conditional branch
+
+if.then.20:
+  move %227, %14 ; Complex GEP (simplified)
+  load %228, %227 ; Load from memory
+  mul %229, #1, %228
+  add %231, %230, %229
+  branch bb.if.merge.20 ; unconditional branch
+
+if.merge.20:
+  div %232, %219, #2
+  div %233, %223, #2
+  add %234, %216, #1
+  branch bb.while.cond.13 ; unconditional branch
+
+while.exit.13:
+  branch bb.if.cond.21 ; unconditional branch
+
+if.cond.21:
+  cmp %230, #0, %235
+  condbr %236, bb.if.then.21, bb.if.merge.21 ; conditional branch
+
+if.then.21:
+  branch bb.while.cond.14 ; unconditional branch
+
+while.cond.14:
+  cmp %237, #0, %238
+  condbr %239, bb.while.body.14, bb.while.exit.14 ; conditional branch
+
+while.body.14:
+  branch bb.while.cond.15 ; unconditional branch
+
+while.cond.15:
+  cmp %240, #16, %241
+  condbr %242, bb.while.body.15, bb.while.exit.15 ; conditional branch
+
+while.body.15:
+  branch bb.if.cond.22 ; unconditional branch
+
+if.cond.22:
+  cmp %244, #0, %245
+  condbr %246, bb.if.then.22, bb.if.else.22 ; conditional branch
+
+if.then.22:
+  branch bb.if.cond.23 ; unconditional branch
+
+if.cond.23:
+  cmp %248, #0, %249
+  condbr %250, bb.if.then.23, bb.if.merge.23 ; conditional branch
+
+if.then.23:
+  move %251, %14 ; Complex GEP (simplified)
+  load %252, %251 ; Load from memory
+  mul %253, #1, %252
+  add %255, %254, %253
+  branch bb.if.merge.23 ; unconditional branch
+
+if.merge.23:
+  branch bb.if.merge.22 ; unconditional branch
+
+if.else.22:
+  branch bb.if.cond.24 ; unconditional branch
+
+if.cond.24:
+  cmp %256, #0, %257
+  condbr %258, bb.if.then.24, bb.if.merge.24 ; conditional branch
+
+if.then.24:
+  move %259, %14 ; Complex GEP (simplified)
+  load %260, %259 ; Load from memory
+  mul %261, #1, %260
+  add %262, %254, %261
+  branch bb.if.merge.24 ; unconditional branch
+
+if.merge.24:
+  branch bb.if.merge.22 ; unconditional branch
+
+if.merge.22:
+  div %263, %243, #2
+  div %264, %247, #2
+  add %265, %240, #1
+  branch bb.while.cond.15 ; unconditional branch
+
+while.exit.15:
+  branch bb.while.cond.16 ; unconditional branch
+
+while.cond.16:
+  cmp %266, #16, %267
+  condbr %268, bb.while.body.16, bb.while.exit.16 ; conditional branch
+
+while.body.16:
+  branch bb.if.cond.25 ; unconditional branch
+
+if.cond.25:
+  cmp %270, #0, %271
+  condbr %272, bb.land.rhs.7, bb.if.merge.25 ; conditional branch
+
+land.rhs.7:
+  cmp %274, #0, %275
+  condbr %276, bb.if.then.25, bb.if.merge.25 ; conditional branch
+
+if.then.25:
+  move %277, %14 ; Complex GEP (simplified)
+  load %278, %277 ; Load from memory
+  mul %279, #1, %278
+  add %281, %280, %279
+  branch bb.if.merge.25 ; unconditional branch
+
+if.merge.25:
+  div %282, %269, #2
+  div %283, %273, #2
+  add %284, %266, #1
+  branch bb.while.cond.16 ; unconditional branch
+
+while.exit.16:
+  branch bb.if.cond.26 ; unconditional branch
+
+if.cond.26:
+  cmp #1, #15, %285
+  condbr %286, bb.if.then.26, bb.if.else.26 ; conditional branch
+
+if.then.26:
+  branch bb.if.merge.26 ; unconditional branch
+
+if.else.26:
+  move %287, %14 ; Complex GEP (simplified)
+  load %288, %287 ; Load from memory
+  mul %289, %280, %288
+  branch bb.while.cond.17 ; unconditional branch
+
+while.cond.17:
+  cmp %290, #16, %291
+  condbr %292, bb.while.body.17, bb.while.exit.17 ; conditional branch
+
+while.body.17:
+  branch bb.if.cond.27 ; unconditional branch
+
+if.cond.27:
+  cmp %294, #0, %295
+  condbr %296, bb.land.rhs.8, bb.if.merge.27 ; conditional branch
+
+land.rhs.8:
+  cmp %298, #0, %299
+  condbr %300, bb.if.then.27, bb.if.merge.27 ; conditional branch
+
+if.then.27:
+  move %301, %14 ; Complex GEP (simplified)
+  load %302, %301 ; Load from memory
+  mul %303, #1, %302
+  add %305, %304, %303
+  branch bb.if.merge.27 ; unconditional branch
+
+if.merge.27:
+  div %306, %293, #2
+  div %307, %297, #2
+  add %308, %290, #1
+  branch bb.while.cond.17 ; unconditional branch
+
+while.exit.17:
+  branch bb.if.merge.26 ; unconditional branch
+
+if.merge.26:
+  branch bb.while.cond.14 ; unconditional branch
+
+while.exit.14:
+  branch bb.if.merge.21 ; unconditional branch
+
+if.merge.21:
+  branch bb.while.cond.18 ; unconditional branch
+
+while.cond.18:
+  cmp %309, #0, %310
+  condbr %311, bb.while.body.18, bb.while.exit.18 ; conditional branch
+
+while.body.18:
+  branch bb.while.cond.19 ; unconditional branch
+
+while.cond.19:
+  cmp %312, #16, %313
+  condbr %314, bb.while.body.19, bb.while.exit.19 ; conditional branch
+
+while.body.19:
+  branch bb.if.cond.28 ; unconditional branch
+
+if.cond.28:
+  cmp %316, #0, %317
+  condbr %318, bb.if.then.28, bb.if.else.28 ; conditional branch
+
+if.then.28:
+  branch bb.if.cond.29 ; unconditional branch
+
+if.cond.29:
+  cmp %320, #0, %321
+  condbr %322, bb.if.then.29, bb.if.merge.29 ; conditional branch
+
+if.then.29:
+  move %323, %14 ; Complex GEP (simplified)
+  load %324, %323 ; Load from memory
+  mul %325, #1, %324
+  add %327, %326, %325
+  branch bb.if.merge.29 ; unconditional branch
+
+if.merge.29:
+  branch bb.if.merge.28 ; unconditional branch
+
+if.else.28:
+  branch bb.if.cond.30 ; unconditional branch
+
+if.cond.30:
+  cmp %328, #0, %329
+  condbr %330, bb.if.then.30, bb.if.merge.30 ; conditional branch
+
+if.then.30:
+  move %331, %14 ; Complex GEP (simplified)
+  load %332, %331 ; Load from memory
+  mul %333, #1, %332
+  add %334, %326, %333
+  branch bb.if.merge.30 ; unconditional branch
+
+if.merge.30:
+  branch bb.if.merge.28 ; unconditional branch
+
+if.merge.28:
+  div %335, %315, #2
+  div %336, %319, #2
+  add %337, %312, #1
+  branch bb.while.cond.19 ; unconditional branch
+
+while.exit.19:
+  branch bb.while.cond.20 ; unconditional branch
+
+while.cond.20:
+  cmp %338, #16, %339
+  condbr %340, bb.while.body.20, bb.while.exit.20 ; conditional branch
+
+while.body.20:
+  branch bb.if.cond.31 ; unconditional branch
+
+if.cond.31:
+  cmp %342, #0, %343
+  condbr %344, bb.land.rhs.9, bb.if.merge.31 ; conditional branch
+
+land.rhs.9:
+  cmp %346, #0, %347
+  condbr %348, bb.if.then.31, bb.if.merge.31 ; conditional branch
+
+if.then.31:
+  move %349, %14 ; Complex GEP (simplified)
+  load %350, %349 ; Load from memory
+  mul %351, #1, %350
+  add %353, %352, %351
+  branch bb.if.merge.31 ; unconditional branch
+
+if.merge.31:
+  div %354, %341, #2
+  div %355, %345, #2
+  add %356, %338, #1
+  branch bb.while.cond.20 ; unconditional branch
+
+while.exit.20:
+  branch bb.if.cond.32 ; unconditional branch
+
+if.cond.32:
+  cmp #1, #15, %357
+  condbr %358, bb.if.then.32, bb.if.else.32 ; conditional branch
+
+if.then.32:
+  branch bb.if.merge.32 ; unconditional branch
+
+if.else.32:
+  move %359, %14 ; Complex GEP (simplified)
+  load %360, %359 ; Load from memory
+  mul %361, %352, %360
+  branch bb.while.cond.21 ; unconditional branch
+
+while.cond.21:
+  cmp %362, #16, %363
+  condbr %364, bb.while.body.21, bb.while.exit.21 ; conditional branch
+
+while.body.21:
+  branch bb.if.cond.33 ; unconditional branch
+
+if.cond.33:
+  cmp %366, #0, %367
+  condbr %368, bb.land.rhs.10, bb.if.merge.33 ; conditional branch
+
+land.rhs.10:
+  cmp %370, #0, %371
+  condbr %372, bb.if.then.33, bb.if.merge.33 ; conditional branch
+
+if.then.33:
+  move %373, %14 ; Complex GEP (simplified)
+  load %374, %373 ; Load from memory
+  mul %375, #1, %374
+  add %377, %376, %375
+  branch bb.if.merge.33 ; unconditional branch
+
+if.merge.33:
+  div %378, %365, #2
+  div %379, %369, #2
+  add %380, %362, #1
+  branch bb.while.cond.21 ; unconditional branch
+
+while.exit.21:
+  branch bb.if.merge.32 ; unconditional branch
+
+if.merge.32:
+  branch bb.while.cond.18 ; unconditional branch
+
+while.exit.18:
+  branch bb.if.cond.34 ; unconditional branch
+
+if.cond.34:
+  cmp #1, #15, %381
+  condbr %382, bb.if.then.34, bb.if.else.34 ; conditional branch
+
+if.then.34:
+  branch bb.if.cond.35 ; unconditional branch
+
+if.cond.35:
+  cmp %213, #0, %383
+  condbr %384, bb.if.then.35, bb.if.else.35 ; conditional branch
+
+if.then.35:
+  branch bb.if.merge.35 ; unconditional branch
+
+if.else.35:
+  branch bb.if.merge.35 ; unconditional branch
+
+if.merge.35:
+  branch bb.if.merge.34 ; unconditional branch
+
+if.else.34:
+  branch bb.if.cond.36 ; unconditional branch
+
+if.cond.36:
+  cmp #1, #0, %385
+  condbr %386, bb.if.then.36, bb.if.else.36 ; conditional branch
+
+if.then.36:
+  branch bb.if.cond.37 ; unconditional branch
+
+if.cond.37:
+  cmp %213, #32767, %387
+  condbr %388, bb.if.then.37, bb.if.else.37 ; conditional branch
+
+if.then.37:
+  move %389, %14 ; Complex GEP (simplified)
+  load %390, %389 ; Load from memory
+  div %391, %213, %390
+  add %392, %391, #65536
+  sub %393, #15, #1
+  add %394, %393, #1
+  move %395, %14 ; Complex GEP (simplified)
+  load %396, %395 ; Load from memory
+  sub %397, %392, %396
+  branch bb.if.merge.37 ; unconditional branch
+
+if.else.37:
+  move %398, %14 ; Complex GEP (simplified)
+  load %399, %398 ; Load from memory
+  div %400, %213, %399
+  branch bb.if.merge.37 ; unconditional branch
+
+if.merge.37:
+  branch bb.if.merge.36 ; unconditional branch
+
+if.else.36:
+  branch bb.if.merge.36 ; unconditional branch
+
+if.merge.36:
+  branch bb.if.merge.34 ; unconditional branch
+
+if.merge.34:
+  branch bb.while.cond.12 ; unconditional branch
+
+while.exit.12:
+  branch bb.if.cond.38 ; unconditional branch
+
+if.cond.38:
+  cmp #1, #15, %401
+  condbr %402, bb.if.then.38, bb.if.else.38 ; conditional branch
+
+if.then.38:
+  branch bb.if.cond.39 ; unconditional branch
+
+if.cond.39:
+  cmp %0, #0, %403
+  condbr %404, bb.if.then.39, bb.if.else.39 ; conditional branch
+
+if.then.39:
+  branch bb.if.merge.39 ; unconditional branch
+
+if.else.39:
+  branch bb.if.merge.39 ; unconditional branch
+
+if.merge.39:
+  branch bb.if.merge.38 ; unconditional branch
+
+if.else.38:
+  branch bb.if.cond.40 ; unconditional branch
+
+if.cond.40:
+  cmp #1, #0, %405
+  condbr %406, bb.if.then.40, bb.if.else.40 ; conditional branch
+
+if.then.40:
+  branch bb.if.cond.41 ; unconditional branch
+
+if.cond.41:
+  cmp %0, #32767, %407
+  condbr %408, bb.if.then.41, bb.if.else.41 ; conditional branch
+
+if.then.41:
+  move %409, %14 ; Complex GEP (simplified)
+  load %410, %409 ; Load from memory
+  div %411, %0, %410
+  add %412, %411, #65536
+  sub %413, #15, #1
+  add %414, %413, #1
+  move %415, %14 ; Complex GEP (simplified)
+  load %416, %415 ; Load from memory
+  sub %417, %412, %416
+  branch bb.if.merge.41 ; unconditional branch
+
+if.else.41:
+  move %418, %14 ; Complex GEP (simplified)
+  load %419, %418 ; Load from memory
+  div %420, %0, %419
+  branch bb.if.merge.41 ; unconditional branch
+
+if.merge.41:
+  branch bb.if.merge.40 ; unconditional branch
+
+if.else.40:
+  branch bb.if.merge.40 ; unconditional branch
+
+if.merge.40:
+  branch bb.if.merge.38 ; unconditional branch
+
+if.merge.38:
+  branch bb.while.cond.0 ; unconditional branch
+
+while.exit.0:
+  call @global, %421
+  call @global, #10
+  branch bb.while.cond.22 ; unconditional branch
+
+while.cond.22:
+  cmp %422, #0, %423
+  condbr %424, bb.while.body.22, bb.while.exit.22 ; conditional branch
+
+while.body.22:
+  branch bb.while.cond.23 ; unconditional branch
+
+while.cond.23:
+  cmp %425, #16, %426
+  condbr %427, bb.while.body.23, bb.while.exit.23 ; conditional branch
+
+while.body.23:
+  branch bb.if.cond.42 ; unconditional branch
+
+if.cond.42:
+  cmp %429, #0, %430
+  condbr %431, bb.land.rhs.11, bb.if.merge.42 ; conditional branch
+
+land.rhs.11:
+  cmp %433, #0, %434
+  condbr %435, bb.if.then.42, bb.if.merge.42 ; conditional branch
+
+if.then.42:
+  move %436, %14 ; Complex GEP (simplified)
+  load %437, %436 ; Load from memory
+  mul %438, #1, %437
+  add %440, %439, %438
+  branch bb.if.merge.42 ; unconditional branch
+
+if.merge.42:
+  div %441, %428, #2
+  div %442, %432, #2
+  add %443, %425, #1
+  branch bb.while.cond.23 ; unconditional branch
+
+while.exit.23:
+  branch bb.if.cond.43 ; unconditional branch
+
+if.cond.43:
+  cmp %439, #0, %444
+  condbr %445, bb.if.then.43, bb.if.merge.43 ; conditional branch
+
+if.then.43:
+  branch bb.while.cond.24 ; unconditional branch
+
+while.cond.24:
+  cmp %446, #0, %447
+  condbr %448, bb.while.body.24, bb.while.exit.24 ; conditional branch
+
+while.body.24:
+  branch bb.while.cond.25 ; unconditional branch
+
+while.cond.25:
+  cmp %449, #16, %450
+  condbr %451, bb.while.body.25, bb.while.exit.25 ; conditional branch
+
+while.body.25:
+  branch bb.if.cond.44 ; unconditional branch
+
+if.cond.44:
+  cmp %453, #0, %454
+  condbr %455, bb.land.rhs.12, bb.if.merge.44 ; conditional branch
+
+land.rhs.12:
+  cmp %457, #0, %458
+  condbr %459, bb.if.then.44, bb.if.merge.44 ; conditional branch
+
+if.then.44:
+  move %460, %14 ; Complex GEP (simplified)
+  load %461, %460 ; Load from memory
+  mul %462, #1, %461
+  add %464, %463, %462
+  branch bb.if.merge.44 ; unconditional branch
+
+if.merge.44:
+  div %465, %452, #2
+  div %466, %456, #2
+  add %467, %449, #1
+  branch bb.while.cond.25 ; unconditional branch
+
+while.exit.25:
+  branch bb.if.cond.45 ; unconditional branch
+
+if.cond.45:
+  cmp %463, #0, %468
+  condbr %469, bb.if.then.45, bb.if.merge.45 ; conditional branch
+
+if.then.45:
+  branch bb.while.cond.26 ; unconditional branch
+
+while.cond.26:
+  cmp %470, #0, %471
+  condbr %472, bb.while.body.26, bb.while.exit.26 ; conditional branch
+
+while.body.26:
+  branch bb.while.cond.27 ; unconditional branch
+
+while.cond.27:
+  cmp %473, #16, %474
+  condbr %475, bb.while.body.27, bb.while.exit.27 ; conditional branch
+
+while.body.27:
+  branch bb.if.cond.46 ; unconditional branch
+
+if.cond.46:
+  cmp %477, #0, %478
+  condbr %479, bb.if.then.46, bb.if.else.46 ; conditional branch
+
+if.then.46:
+  branch bb.if.cond.47 ; unconditional branch
+
+if.cond.47:
+  cmp %481, #0, %482
+  condbr %483, bb.if.then.47, bb.if.merge.47 ; conditional branch
+
+if.then.47:
+  move %484, %14 ; Complex GEP (simplified)
+  load %485, %484 ; Load from memory
+  mul %486, #1, %485
+  add %488, %487, %486
+  branch bb.if.merge.47 ; unconditional branch
+
+if.merge.47:
+  branch bb.if.merge.46 ; unconditional branch
+
+if.else.46:
+  branch bb.if.cond.48 ; unconditional branch
+
+if.cond.48:
+  cmp %489, #0, %490
+  condbr %491, bb.if.then.48, bb.if.merge.48 ; conditional branch
+
+if.then.48:
+  move %492, %14 ; Complex GEP (simplified)
+  load %493, %492 ; Load from memory
+  mul %494, #1, %493
+  add %495, %487, %494
+  branch bb.if.merge.48 ; unconditional branch
+
+if.merge.48:
+  branch bb.if.merge.46 ; unconditional branch
+
+if.merge.46:
+  div %496, %476, #2
+  div %497, %480, #2
+  add %498, %473, #1
+  branch bb.while.cond.27 ; unconditional branch
+
+while.exit.27:
+  branch bb.while.cond.28 ; unconditional branch
+
+while.cond.28:
+  cmp %499, #16, %500
+  condbr %501, bb.while.body.28, bb.while.exit.28 ; conditional branch
+
+while.body.28:
+  branch bb.if.cond.49 ; unconditional branch
+
+if.cond.49:
+  cmp %503, #0, %504
+  condbr %505, bb.land.rhs.13, bb.if.merge.49 ; conditional branch
+
+land.rhs.13:
+  cmp %507, #0, %508
+  condbr %509, bb.if.then.49, bb.if.merge.49 ; conditional branch
+
+if.then.49:
+  move %510, %14 ; Complex GEP (simplified)
+  load %511, %510 ; Load from memory
+  mul %512, #1, %511
+  add %514, %513, %512
+  branch bb.if.merge.49 ; unconditional branch
+
+if.merge.49:
+  div %515, %502, #2
+  div %516, %506, #2
+  add %517, %499, #1
+  branch bb.while.cond.28 ; unconditional branch
+
+while.exit.28:
+  branch bb.if.cond.50 ; unconditional branch
+
+if.cond.50:
+  cmp #1, #15, %518
+  condbr %519, bb.if.then.50, bb.if.else.50 ; conditional branch
+
+if.then.50:
+  branch bb.if.merge.50 ; unconditional branch
+
+if.else.50:
+  move %520, %14 ; Complex GEP (simplified)
+  load %521, %520 ; Load from memory
+  mul %522, %513, %521
+  branch bb.while.cond.29 ; unconditional branch
+
+while.cond.29:
+  cmp %523, #16, %524
+  condbr %525, bb.while.body.29, bb.while.exit.29 ; conditional branch
+
+while.body.29:
+  branch bb.if.cond.51 ; unconditional branch
+
+if.cond.51:
+  cmp %527, #0, %528
+  condbr %529, bb.land.rhs.14, bb.if.merge.51 ; conditional branch
+
+land.rhs.14:
+  cmp %531, #0, %532
+  condbr %533, bb.if.then.51, bb.if.merge.51 ; conditional branch
+
+if.then.51:
+  move %534, %14 ; Complex GEP (simplified)
+  load %535, %534 ; Load from memory
+  mul %536, #1, %535
+  add %538, %537, %536
+  branch bb.if.merge.51 ; unconditional branch
+
+if.merge.51:
+  div %539, %526, #2
+  div %540, %530, #2
+  add %541, %523, #1
+  branch bb.while.cond.29 ; unconditional branch
+
+while.exit.29:
+  branch bb.if.merge.50 ; unconditional branch
+
+if.merge.50:
+  branch bb.while.cond.26 ; unconditional branch
+
+while.exit.26:
+  branch bb.if.merge.45 ; unconditional branch
+
+if.merge.45:
+  branch bb.while.cond.30 ; unconditional branch
+
+while.cond.30:
+  cmp %542, #0, %543
+  condbr %544, bb.while.body.30, bb.while.exit.30 ; conditional branch
+
+while.body.30:
+  branch bb.while.cond.31 ; unconditional branch
+
+while.cond.31:
+  cmp %545, #16, %546
+  condbr %547, bb.while.body.31, bb.while.exit.31 ; conditional branch
+
+while.body.31:
+  branch bb.if.cond.52 ; unconditional branch
+
+if.cond.52:
+  cmp %549, #0, %550
+  condbr %551, bb.if.then.52, bb.if.else.52 ; conditional branch
+
+if.then.52:
+  branch bb.if.cond.53 ; unconditional branch
+
+if.cond.53:
+  cmp %553, #0, %554
+  condbr %555, bb.if.then.53, bb.if.merge.53 ; conditional branch
+
+if.then.53:
+  move %556, %14 ; Complex GEP (simplified)
+  load %557, %556 ; Load from memory
+  mul %558, #1, %557
+  add %560, %559, %558
+  branch bb.if.merge.53 ; unconditional branch
+
+if.merge.53:
+  branch bb.if.merge.52 ; unconditional branch
+
+if.else.52:
+  branch bb.if.cond.54 ; unconditional branch
+
+if.cond.54:
+  cmp %561, #0, %562
+  condbr %563, bb.if.then.54, bb.if.merge.54 ; conditional branch
+
+if.then.54:
+  move %564, %14 ; Complex GEP (simplified)
+  load %565, %564 ; Load from memory
+  mul %566, #1, %565
+  add %567, %559, %566
+  branch bb.if.merge.54 ; unconditional branch
+
+if.merge.54:
+  branch bb.if.merge.52 ; unconditional branch
+
+if.merge.52:
+  div %568, %548, #2
+  div %569, %552, #2
+  add %570, %545, #1
+  branch bb.while.cond.31 ; unconditional branch
+
+while.exit.31:
+  branch bb.while.cond.32 ; unconditional branch
+
+while.cond.32:
+  cmp %571, #16, %572
+  condbr %573, bb.while.body.32, bb.while.exit.32 ; conditional branch
+
+while.body.32:
+  branch bb.if.cond.55 ; unconditional branch
+
+if.cond.55:
+  cmp %575, #0, %576
+  condbr %577, bb.land.rhs.15, bb.if.merge.55 ; conditional branch
+
+land.rhs.15:
+  cmp %579, #0, %580
+  condbr %581, bb.if.then.55, bb.if.merge.55 ; conditional branch
+
+if.then.55:
+  move %582, %14 ; Complex GEP (simplified)
+  load %583, %582 ; Load from memory
+  mul %584, #1, %583
+  add %586, %585, %584
+  branch bb.if.merge.55 ; unconditional branch
+
+if.merge.55:
+  div %587, %574, #2
+  div %588, %578, #2
+  add %589, %571, #1
+  branch bb.while.cond.32 ; unconditional branch
+
+while.exit.32:
+  branch bb.if.cond.56 ; unconditional branch
+
+if.cond.56:
+  cmp #1, #15, %590
+  condbr %591, bb.if.then.56, bb.if.else.56 ; conditional branch
+
+if.then.56:
+  branch bb.if.merge.56 ; unconditional branch
+
+if.else.56:
+  move %592, %14 ; Complex GEP (simplified)
+  load %593, %592 ; Load from memory
+  mul %594, %585, %593
+  branch bb.while.cond.33 ; unconditional branch
+
+while.cond.33:
+  cmp %595, #16, %596
+  condbr %597, bb.while.body.33, bb.while.exit.33 ; conditional branch
+
+while.body.33:
+  branch bb.if.cond.57 ; unconditional branch
+
+if.cond.57:
+  cmp %599, #0, %600
+  condbr %601, bb.land.rhs.16, bb.if.merge.57 ; conditional branch
+
+land.rhs.16:
+  cmp %603, #0, %604
+  condbr %605, bb.if.then.57, bb.if.merge.57 ; conditional branch
+
+if.then.57:
+  move %606, %14 ; Complex GEP (simplified)
+  load %607, %606 ; Load from memory
+  mul %608, #1, %607
+  add %610, %609, %608
+  branch bb.if.merge.57 ; unconditional branch
+
+if.merge.57:
+  div %611, %598, #2
+  div %612, %602, #2
+  add %613, %595, #1
+  branch bb.while.cond.33 ; unconditional branch
+
+while.exit.33:
+  branch bb.if.merge.56 ; unconditional branch
+
+if.merge.56:
+  branch bb.while.cond.30 ; unconditional branch
+
+while.exit.30:
+  branch bb.if.cond.58 ; unconditional branch
+
+if.cond.58:
+  cmp #1, #15, %614
+  condbr %615, bb.if.then.58, bb.if.else.58 ; conditional branch
+
+if.then.58:
+  branch bb.if.cond.59 ; unconditional branch
+
+if.cond.59:
+  cmp %446, #0, %616
+  condbr %617, bb.if.then.59, bb.if.else.59 ; conditional branch
+
+if.then.59:
+  branch bb.if.merge.59 ; unconditional branch
+
+if.else.59:
+  branch bb.if.merge.59 ; unconditional branch
+
+if.merge.59:
+  branch bb.if.merge.58 ; unconditional branch
+
+if.else.58:
+  branch bb.if.cond.60 ; unconditional branch
+
+if.cond.60:
+  cmp #1, #0, %618
+  condbr %619, bb.if.then.60, bb.if.else.60 ; conditional branch
+
+if.then.60:
+  branch bb.if.cond.61 ; unconditional branch
+
+if.cond.61:
+  cmp %446, #32767, %620
+  condbr %621, bb.if.then.61, bb.if.else.61 ; conditional branch
+
+if.then.61:
+  move %622, %14 ; Complex GEP (simplified)
+  load %623, %622 ; Load from memory
+  div %624, %446, %623
+  add %625, %624, #65536
+  sub %626, #15, #1
+  add %627, %626, #1
+  move %628, %14 ; Complex GEP (simplified)
+  load %629, %628 ; Load from memory
+  sub %630, %625, %629
+  branch bb.if.merge.61 ; unconditional branch
+
+if.else.61:
+  move %631, %14 ; Complex GEP (simplified)
+  load %632, %631 ; Load from memory
+  div %633, %446, %632
+  branch bb.if.merge.61 ; unconditional branch
+
+if.merge.61:
+  branch bb.if.merge.60 ; unconditional branch
+
+if.else.60:
+  branch bb.if.merge.60 ; unconditional branch
+
+if.merge.60:
+  branch bb.if.merge.58 ; unconditional branch
+
+if.merge.58:
+  branch bb.while.cond.24 ; unconditional branch
+
+while.exit.24:
+  branch bb.if.merge.43 ; unconditional branch
+
+if.merge.43:
+  branch bb.while.cond.34 ; unconditional branch
+
+while.cond.34:
+  cmp %634, #0, %635
+  condbr %636, bb.while.body.34, bb.while.exit.34 ; conditional branch
+
+while.body.34:
+  branch bb.while.cond.35 ; unconditional branch
+
+while.cond.35:
+  cmp %637, #16, %638
+  condbr %639, bb.while.body.35, bb.while.exit.35 ; conditional branch
+
+while.body.35:
+  branch bb.if.cond.62 ; unconditional branch
+
+if.cond.62:
+  cmp %641, #0, %642
+  condbr %643, bb.land.rhs.17, bb.if.merge.62 ; conditional branch
+
+land.rhs.17:
+  cmp %645, #0, %646
+  condbr %647, bb.if.then.62, bb.if.merge.62 ; conditional branch
+
+if.then.62:
+  move %648, %14 ; Complex GEP (simplified)
+  load %649, %648 ; Load from memory
+  mul %650, #1, %649
+  add %652, %651, %650
+  branch bb.if.merge.62 ; unconditional branch
+
+if.merge.62:
+  div %653, %640, #2
+  div %654, %644, #2
+  add %655, %637, #1
+  branch bb.while.cond.35 ; unconditional branch
+
+while.exit.35:
+  branch bb.if.cond.63 ; unconditional branch
+
+if.cond.63:
+  cmp %651, #0, %656
+  condbr %657, bb.if.then.63, bb.if.merge.63 ; conditional branch
+
+if.then.63:
+  branch bb.while.cond.36 ; unconditional branch
+
+while.cond.36:
+  cmp %658, #0, %659
+  condbr %660, bb.while.body.36, bb.while.exit.36 ; conditional branch
+
+while.body.36:
+  branch bb.while.cond.37 ; unconditional branch
+
+while.cond.37:
+  cmp %661, #16, %662
+  condbr %663, bb.while.body.37, bb.while.exit.37 ; conditional branch
+
+while.body.37:
+  branch bb.if.cond.64 ; unconditional branch
+
+if.cond.64:
+  cmp %665, #0, %666
+  condbr %667, bb.if.then.64, bb.if.else.64 ; conditional branch
+
+if.then.64:
+  branch bb.if.cond.65 ; unconditional branch
+
+if.cond.65:
+  cmp %669, #0, %670
+  condbr %671, bb.if.then.65, bb.if.merge.65 ; conditional branch
+
+if.then.65:
+  move %672, %14 ; Complex GEP (simplified)
+  load %673, %672 ; Load from memory
+  mul %674, #1, %673
+  add %676, %675, %674
+  branch bb.if.merge.65 ; unconditional branch
+
+if.merge.65:
+  branch bb.if.merge.64 ; unconditional branch
+
+if.else.64:
+  branch bb.if.cond.66 ; unconditional branch
+
+if.cond.66:
+  cmp %677, #0, %678
+  condbr %679, bb.if.then.66, bb.if.merge.66 ; conditional branch
+
+if.then.66:
+  move %680, %14 ; Complex GEP (simplified)
+  load %681, %680 ; Load from memory
+  mul %682, #1, %681
+  add %683, %675, %682
+  branch bb.if.merge.66 ; unconditional branch
+
+if.merge.66:
+  branch bb.if.merge.64 ; unconditional branch
+
+if.merge.64:
+  div %684, %664, #2
+  div %685, %668, #2
+  add %686, %661, #1
+  branch bb.while.cond.37 ; unconditional branch
+
+while.exit.37:
+  branch bb.while.cond.38 ; unconditional branch
+
+while.cond.38:
+  cmp %687, #16, %688
+  condbr %689, bb.while.body.38, bb.while.exit.38 ; conditional branch
+
+while.body.38:
+  branch bb.if.cond.67 ; unconditional branch
+
+if.cond.67:
+  cmp %691, #0, %692
+  condbr %693, bb.land.rhs.18, bb.if.merge.67 ; conditional branch
+
+land.rhs.18:
+  cmp %695, #0, %696
+  condbr %697, bb.if.then.67, bb.if.merge.67 ; conditional branch
+
+if.then.67:
+  move %698, %14 ; Complex GEP (simplified)
+  load %699, %698 ; Load from memory
+  mul %700, #1, %699
+  add %702, %701, %700
+  branch bb.if.merge.67 ; unconditional branch
+
+if.merge.67:
+  div %703, %690, #2
+  div %704, %694, #2
+  add %705, %687, #1
+  branch bb.while.cond.38 ; unconditional branch
+
+while.exit.38:
+  branch bb.if.cond.68 ; unconditional branch
+
+if.cond.68:
+  cmp #1, #15, %706
+  condbr %707, bb.if.then.68, bb.if.else.68 ; conditional branch
+
+if.then.68:
+  branch bb.if.merge.68 ; unconditional branch
+
+if.else.68:
+  move %708, %14 ; Complex GEP (simplified)
+  load %709, %708 ; Load from memory
+  mul %710, %701, %709
+  branch bb.while.cond.39 ; unconditional branch
+
+while.cond.39:
+  cmp %711, #16, %712
+  condbr %713, bb.while.body.39, bb.while.exit.39 ; conditional branch
+
+while.body.39:
+  branch bb.if.cond.69 ; unconditional branch
+
+if.cond.69:
+  cmp %715, #0, %716
+  condbr %717, bb.land.rhs.19, bb.if.merge.69 ; conditional branch
+
+land.rhs.19:
+  cmp %719, #0, %720
+  condbr %721, bb.if.then.69, bb.if.merge.69 ; conditional branch
+
+if.then.69:
+  move %722, %14 ; Complex GEP (simplified)
+  load %723, %722 ; Load from memory
+  mul %724, #1, %723
+  add %726, %725, %724
+  branch bb.if.merge.69 ; unconditional branch
+
+if.merge.69:
+  div %727, %714, #2
+  div %728, %718, #2
+  add %729, %711, #1
+  branch bb.while.cond.39 ; unconditional branch
+
+while.exit.39:
+  branch bb.if.merge.68 ; unconditional branch
+
+if.merge.68:
+  branch bb.while.cond.36 ; unconditional branch
+
+while.exit.36:
+  branch bb.if.merge.63 ; unconditional branch
+
+if.merge.63:
+  branch bb.while.cond.40 ; unconditional branch
+
+while.cond.40:
+  cmp %730, #0, %731
+  condbr %732, bb.while.body.40, bb.while.exit.40 ; conditional branch
+
+while.body.40:
+  branch bb.while.cond.41 ; unconditional branch
+
+while.cond.41:
+  cmp %733, #16, %734
+  condbr %735, bb.while.body.41, bb.while.exit.41 ; conditional branch
+
+while.body.41:
+  branch bb.if.cond.70 ; unconditional branch
+
+if.cond.70:
+  cmp %737, #0, %738
+  condbr %739, bb.if.then.70, bb.if.else.70 ; conditional branch
+
+if.then.70:
+  branch bb.if.cond.71 ; unconditional branch
+
+if.cond.71:
+  cmp %741, #0, %742
+  condbr %743, bb.if.then.71, bb.if.merge.71 ; conditional branch
+
+if.then.71:
+  move %744, %14 ; Complex GEP (simplified)
+  load %745, %744 ; Load from memory
+  mul %746, #1, %745
+  add %748, %747, %746
+  branch bb.if.merge.71 ; unconditional branch
+
+if.merge.71:
+  branch bb.if.merge.70 ; unconditional branch
+
+if.else.70:
+  branch bb.if.cond.72 ; unconditional branch
+
+if.cond.72:
+  cmp %749, #0, %750
+  condbr %751, bb.if.then.72, bb.if.merge.72 ; conditional branch
+
+if.then.72:
+  move %752, %14 ; Complex GEP (simplified)
+  load %753, %752 ; Load from memory
+  mul %754, #1, %753
+  add %755, %747, %754
+  branch bb.if.merge.72 ; unconditional branch
+
+if.merge.72:
+  branch bb.if.merge.70 ; unconditional branch
+
+if.merge.70:
+  div %756, %736, #2
+  div %757, %740, #2
+  add %758, %733, #1
+  branch bb.while.cond.41 ; unconditional branch
+
+while.exit.41:
+  branch bb.while.cond.42 ; unconditional branch
+
+while.cond.42:
+  cmp %759, #16, %760
+  condbr %761, bb.while.body.42, bb.while.exit.42 ; conditional branch
+
+while.body.42:
+  branch bb.if.cond.73 ; unconditional branch
+
+if.cond.73:
+  cmp %763, #0, %764
+  condbr %765, bb.land.rhs.20, bb.if.merge.73 ; conditional branch
+
+land.rhs.20:
+  cmp %767, #0, %768
+  condbr %769, bb.if.then.73, bb.if.merge.73 ; conditional branch
+
+if.then.73:
+  move %770, %14 ; Complex GEP (simplified)
+  load %771, %770 ; Load from memory
+  mul %772, #1, %771
+  add %774, %773, %772
+  branch bb.if.merge.73 ; unconditional branch
+
+if.merge.73:
+  div %775, %762, #2
+  div %776, %766, #2
+  add %777, %759, #1
+  branch bb.while.cond.42 ; unconditional branch
+
+while.exit.42:
+  branch bb.if.cond.74 ; unconditional branch
+
+if.cond.74:
+  cmp #1, #15, %778
+  condbr %779, bb.if.then.74, bb.if.else.74 ; conditional branch
+
+if.then.74:
+  branch bb.if.merge.74 ; unconditional branch
+
+if.else.74:
+  move %780, %14 ; Complex GEP (simplified)
+  load %781, %780 ; Load from memory
+  mul %782, %773, %781
+  branch bb.while.cond.43 ; unconditional branch
+
+while.cond.43:
+  cmp %783, #16, %784
+  condbr %785, bb.while.body.43, bb.while.exit.43 ; conditional branch
+
+while.body.43:
+  branch bb.if.cond.75 ; unconditional branch
+
+if.cond.75:
+  cmp %787, #0, %788
+  condbr %789, bb.land.rhs.21, bb.if.merge.75 ; conditional branch
+
+land.rhs.21:
+  cmp %791, #0, %792
+  condbr %793, bb.if.then.75, bb.if.merge.75 ; conditional branch
+
+if.then.75:
+  move %794, %14 ; Complex GEP (simplified)
+  load %795, %794 ; Load from memory
+  mul %796, #1, %795
+  add %798, %797, %796
+  branch bb.if.merge.75 ; unconditional branch
+
+if.merge.75:
+  div %799, %786, #2
+  div %800, %790, #2
+  add %801, %783, #1
+  branch bb.while.cond.43 ; unconditional branch
+
+while.exit.43:
+  branch bb.if.merge.74 ; unconditional branch
+
+if.merge.74:
+  branch bb.while.cond.40 ; unconditional branch
+
+while.exit.40:
+  branch bb.if.cond.76 ; unconditional branch
+
+if.cond.76:
+  cmp #1, #15, %802
+  condbr %803, bb.if.then.76, bb.if.else.76 ; conditional branch
+
+if.then.76:
+  branch bb.if.cond.77 ; unconditional branch
+
+if.cond.77:
+  cmp %634, #0, %804
+  condbr %805, bb.if.then.77, bb.if.else.77 ; conditional branch
+
+if.then.77:
+  branch bb.if.merge.77 ; unconditional branch
+
+if.else.77:
+  branch bb.if.merge.77 ; unconditional branch
+
+if.merge.77:
+  branch bb.if.merge.76 ; unconditional branch
+
+if.else.76:
+  branch bb.if.cond.78 ; unconditional branch
+
+if.cond.78:
+  cmp #1, #0, %806
+  condbr %807, bb.if.then.78, bb.if.else.78 ; conditional branch
+
+if.then.78:
+  branch bb.if.cond.79 ; unconditional branch
+
+if.cond.79:
+  cmp %634, #32767, %808
+  condbr %809, bb.if.then.79, bb.if.else.79 ; conditional branch
+
+if.then.79:
+  move %810, %14 ; Complex GEP (simplified)
+  load %811, %810 ; Load from memory
+  div %812, %634, %811
+  add %813, %812, #65536
+  sub %814, #15, #1
+  add %815, %814, #1
+  move %816, %14 ; Complex GEP (simplified)
+  load %817, %816 ; Load from memory
+  sub %818, %813, %817
+  branch bb.if.merge.79 ; unconditional branch
+
+if.else.79:
+  move %819, %14 ; Complex GEP (simplified)
+  load %820, %819 ; Load from memory
+  div %821, %634, %820
+  branch bb.if.merge.79 ; unconditional branch
+
+if.merge.79:
+  branch bb.if.merge.78 ; unconditional branch
+
+if.else.78:
+  branch bb.if.merge.78 ; unconditional branch
+
+if.merge.78:
+  branch bb.if.merge.76 ; unconditional branch
+
+if.merge.76:
+  branch bb.while.cond.34 ; unconditional branch
+
+while.exit.34:
+  branch bb.if.cond.80 ; unconditional branch
+
+if.cond.80:
+  cmp #1, #15, %822
+  condbr %823, bb.if.then.80, bb.if.else.80 ; conditional branch
+
+if.then.80:
+  branch bb.if.cond.81 ; unconditional branch
+
+if.cond.81:
+  cmp %422, #0, %824
+  condbr %825, bb.if.then.81, bb.if.else.81 ; conditional branch
+
+if.then.81:
+  branch bb.if.merge.81 ; unconditional branch
+
+if.else.81:
+  branch bb.if.merge.81 ; unconditional branch
+
+if.merge.81:
+  branch bb.if.merge.80 ; unconditional branch
+
+if.else.80:
+  branch bb.if.cond.82 ; unconditional branch
+
+if.cond.82:
+  cmp #1, #0, %826
+  condbr %827, bb.if.then.82, bb.if.else.82 ; conditional branch
+
+if.then.82:
+  branch bb.if.cond.83 ; unconditional branch
+
+if.cond.83:
+  cmp %422, #32767, %828
+  condbr %829, bb.if.then.83, bb.if.else.83 ; conditional branch
+
+if.then.83:
+  move %830, %14 ; Complex GEP (simplified)
+  load %831, %830 ; Load from memory
+  div %832, %422, %831
+  add %833, %832, #65536
+  sub %834, #15, #1
+  add %835, %834, #1
+  move %836, %14 ; Complex GEP (simplified)
+  load %837, %836 ; Load from memory
+  sub %838, %833, %837
+  branch bb.if.merge.83 ; unconditional branch
+
+if.else.83:
+  move %839, %14 ; Complex GEP (simplified)
+  load %840, %839 ; Load from memory
+  div %841, %422, %840
+  branch bb.if.merge.83 ; unconditional branch
+
+if.merge.83:
+  branch bb.if.merge.82 ; unconditional branch
+
+if.else.82:
+  branch bb.if.merge.82 ; unconditional branch
+
+if.merge.82:
+  branch bb.if.merge.80 ; unconditional branch
+
+if.merge.80:
+  branch bb.while.cond.22 ; unconditional branch
+
+while.exit.22:
+  call @global, %842
+  call @global, #10
+  branch bb.while.cond.44 ; unconditional branch
+
+while.cond.44:
+  cmp %843, #16, %844
+  condbr %845, bb.while.body.44, bb.while.exit.44 ; conditional branch
+
+while.body.44:
+  branch bb.while.cond.45 ; unconditional branch
+
+while.cond.45:
+  cmp %846, #0, %847
+  condbr %848, bb.while.body.45, bb.while.exit.45 ; conditional branch
+
+while.body.45:
+  branch bb.while.cond.46 ; unconditional branch
+
+while.cond.46:
+  cmp %849, #16, %850
+  condbr %851, bb.while.body.46, bb.while.exit.46 ; conditional branch
+
+while.body.46:
+  branch bb.if.cond.84 ; unconditional branch
+
+if.cond.84:
+  cmp %853, #0, %854
+  condbr %855, bb.land.rhs.22, bb.if.merge.84 ; conditional branch
+
+land.rhs.22:
+  cmp %857, #0, %858
+  condbr %859, bb.if.then.84, bb.if.merge.84 ; conditional branch
+
+if.then.84:
+  move %860, %14 ; Complex GEP (simplified)
+  load %861, %860 ; Load from memory
+  mul %862, #1, %861
+  add %864, %863, %862
+  branch bb.if.merge.84 ; unconditional branch
+
+if.merge.84:
+  div %865, %852, #2
+  div %866, %856, #2
+  add %867, %849, #1
+  branch bb.while.cond.46 ; unconditional branch
+
+while.exit.46:
+  branch bb.if.cond.85 ; unconditional branch
+
+if.cond.85:
+  cmp %863, #0, %868
+  condbr %869, bb.if.then.85, bb.if.merge.85 ; conditional branch
+
+if.then.85:
+  branch bb.while.cond.47 ; unconditional branch
+
+while.cond.47:
+  cmp %870, #0, %871
+  condbr %872, bb.while.body.47, bb.while.exit.47 ; conditional branch
+
+while.body.47:
+  branch bb.while.cond.48 ; unconditional branch
+
+while.cond.48:
+  cmp %873, #16, %874
+  condbr %875, bb.while.body.48, bb.while.exit.48 ; conditional branch
+
+while.body.48:
+  branch bb.if.cond.86 ; unconditional branch
+
+if.cond.86:
+  cmp %877, #0, %878
+  condbr %879, bb.land.rhs.23, bb.if.merge.86 ; conditional branch
+
+land.rhs.23:
+  cmp %881, #0, %882
+  condbr %883, bb.if.then.86, bb.if.merge.86 ; conditional branch
+
+if.then.86:
+  move %884, %14 ; Complex GEP (simplified)
+  load %885, %884 ; Load from memory
+  mul %886, #1, %885
+  add %888, %887, %886
+  branch bb.if.merge.86 ; unconditional branch
+
+if.merge.86:
+  div %889, %876, #2
+  div %890, %880, #2
+  add %891, %873, #1
+  branch bb.while.cond.48 ; unconditional branch
+
+while.exit.48:
+  branch bb.if.cond.87 ; unconditional branch
+
+if.cond.87:
+  cmp %887, #0, %892
+  condbr %893, bb.if.then.87, bb.if.merge.87 ; conditional branch
+
+if.then.87:
+  branch bb.while.cond.49 ; unconditional branch
+
+while.cond.49:
+  cmp %894, #0, %895
+  condbr %896, bb.while.body.49, bb.while.exit.49 ; conditional branch
+
+while.body.49:
+  branch bb.while.cond.50 ; unconditional branch
+
+while.cond.50:
+  cmp %897, #16, %898
+  condbr %899, bb.while.body.50, bb.while.exit.50 ; conditional branch
+
+while.body.50:
+  branch bb.if.cond.88 ; unconditional branch
+
+if.cond.88:
+  cmp %901, #0, %902
+  condbr %903, bb.if.then.88, bb.if.else.88 ; conditional branch
+
+if.then.88:
+  branch bb.if.cond.89 ; unconditional branch
+
+if.cond.89:
+  cmp %905, #0, %906
+  condbr %907, bb.if.then.89, bb.if.merge.89 ; conditional branch
+
+if.then.89:
+  move %908, %14 ; Complex GEP (simplified)
+  load %909, %908 ; Load from memory
+  mul %910, #1, %909
+  add %912, %911, %910
+  branch bb.if.merge.89 ; unconditional branch
+
+if.merge.89:
+  branch bb.if.merge.88 ; unconditional branch
+
+if.else.88:
+  branch bb.if.cond.90 ; unconditional branch
+
+if.cond.90:
+  cmp %913, #0, %914
+  condbr %915, bb.if.then.90, bb.if.merge.90 ; conditional branch
+
+if.then.90:
+  move %916, %14 ; Complex GEP (simplified)
+  load %917, %916 ; Load from memory
+  mul %918, #1, %917
+  add %919, %911, %918
+  branch bb.if.merge.90 ; unconditional branch
+
+if.merge.90:
+  branch bb.if.merge.88 ; unconditional branch
+
+if.merge.88:
+  div %920, %900, #2
+  div %921, %904, #2
+  add %922, %897, #1
+  branch bb.while.cond.50 ; unconditional branch
+
+while.exit.50:
+  branch bb.while.cond.51 ; unconditional branch
+
+while.cond.51:
+  cmp %923, #16, %924
+  condbr %925, bb.while.body.51, bb.while.exit.51 ; conditional branch
+
+while.body.51:
+  branch bb.if.cond.91 ; unconditional branch
+
+if.cond.91:
+  cmp %927, #0, %928
+  condbr %929, bb.land.rhs.24, bb.if.merge.91 ; conditional branch
+
+land.rhs.24:
+  cmp %931, #0, %932
+  condbr %933, bb.if.then.91, bb.if.merge.91 ; conditional branch
+
+if.then.91:
+  move %934, %14 ; Complex GEP (simplified)
+  load %935, %934 ; Load from memory
+  mul %936, #1, %935
+  add %938, %937, %936
+  branch bb.if.merge.91 ; unconditional branch
+
+if.merge.91:
+  div %939, %926, #2
+  div %940, %930, #2
+  add %941, %923, #1
+  branch bb.while.cond.51 ; unconditional branch
+
+while.exit.51:
+  branch bb.if.cond.92 ; unconditional branch
+
+if.cond.92:
+  cmp #1, #15, %942
+  condbr %943, bb.if.then.92, bb.if.else.92 ; conditional branch
+
+if.then.92:
+  branch bb.if.merge.92 ; unconditional branch
+
+if.else.92:
+  move %944, %14 ; Complex GEP (simplified)
+  load %945, %944 ; Load from memory
+  mul %946, %937, %945
+  branch bb.while.cond.52 ; unconditional branch
+
+while.cond.52:
+  cmp %947, #16, %948
+  condbr %949, bb.while.body.52, bb.while.exit.52 ; conditional branch
+
+while.body.52:
+  branch bb.if.cond.93 ; unconditional branch
+
+if.cond.93:
+  cmp %951, #0, %952
+  condbr %953, bb.land.rhs.25, bb.if.merge.93 ; conditional branch
+
+land.rhs.25:
+  cmp %955, #0, %956
+  condbr %957, bb.if.then.93, bb.if.merge.93 ; conditional branch
+
+if.then.93:
+  move %958, %14 ; Complex GEP (simplified)
+  load %959, %958 ; Load from memory
+  mul %960, #1, %959
+  add %962, %961, %960
+  branch bb.if.merge.93 ; unconditional branch
+
+if.merge.93:
+  div %963, %950, #2
+  div %964, %954, #2
+  add %965, %947, #1
+  branch bb.while.cond.52 ; unconditional branch
+
+while.exit.52:
+  branch bb.if.merge.92 ; unconditional branch
+
+if.merge.92:
+  branch bb.while.cond.49 ; unconditional branch
+
+while.exit.49:
+  branch bb.if.merge.87 ; unconditional branch
+
+if.merge.87:
+  branch bb.while.cond.53 ; unconditional branch
+
+while.cond.53:
+  cmp %966, #0, %967
+  condbr %968, bb.while.body.53, bb.while.exit.53 ; conditional branch
+
+while.body.53:
+  branch bb.while.cond.54 ; unconditional branch
+
+while.cond.54:
+  cmp %969, #16, %970
+  condbr %971, bb.while.body.54, bb.while.exit.54 ; conditional branch
+
+while.body.54:
+  branch bb.if.cond.94 ; unconditional branch
+
+if.cond.94:
+  cmp %973, #0, %974
+  condbr %975, bb.if.then.94, bb.if.else.94 ; conditional branch
+
+if.then.94:
+  branch bb.if.cond.95 ; unconditional branch
+
+if.cond.95:
+  cmp %977, #0, %978
+  condbr %979, bb.if.then.95, bb.if.merge.95 ; conditional branch
+
+if.then.95:
+  move %980, %14 ; Complex GEP (simplified)
+  load %981, %980 ; Load from memory
+  mul %982, #1, %981
+  add %984, %983, %982
+  branch bb.if.merge.95 ; unconditional branch
+
+if.merge.95:
+  branch bb.if.merge.94 ; unconditional branch
+
+if.else.94:
+  branch bb.if.cond.96 ; unconditional branch
+
+if.cond.96:
+  cmp %985, #0, %986
+  condbr %987, bb.if.then.96, bb.if.merge.96 ; conditional branch
+
+if.then.96:
+  move %988, %14 ; Complex GEP (simplified)
+  load %989, %988 ; Load from memory
+  mul %990, #1, %989
+  add %991, %983, %990
+  branch bb.if.merge.96 ; unconditional branch
+
+if.merge.96:
+  branch bb.if.merge.94 ; unconditional branch
+
+if.merge.94:
+  div %992, %972, #2
+  div %993, %976, #2
+  add %994, %969, #1
+  branch bb.while.cond.54 ; unconditional branch
+
+while.exit.54:
+  branch bb.while.cond.55 ; unconditional branch
+
+while.cond.55:
+  cmp %995, #16, %996
+  condbr %997, bb.while.body.55, bb.while.exit.55 ; conditional branch
+
+while.body.55:
+  branch bb.if.cond.97 ; unconditional branch
+
+if.cond.97:
+  cmp %999, #0, %1000
+  condbr %1001, bb.land.rhs.26, bb.if.merge.97 ; conditional branch
+
+land.rhs.26:
+  cmp %1003, #0, %1004
+  condbr %1005, bb.if.then.97, bb.if.merge.97 ; conditional branch
+
+if.then.97:
+  move %1006, %14 ; Complex GEP (simplified)
+  load %1007, %1006 ; Load from memory
+  mul %1008, #1, %1007
+  add %1010, %1009, %1008
+  branch bb.if.merge.97 ; unconditional branch
+
+if.merge.97:
+  div %1011, %998, #2
+  div %1012, %1002, #2
+  add %1013, %995, #1
+  branch bb.while.cond.55 ; unconditional branch
+
+while.exit.55:
+  branch bb.if.cond.98 ; unconditional branch
+
+if.cond.98:
+  cmp #1, #15, %1014
+  condbr %1015, bb.if.then.98, bb.if.else.98 ; conditional branch
+
+if.then.98:
+  branch bb.if.merge.98 ; unconditional branch
+
+if.else.98:
+  move %1016, %14 ; Complex GEP (simplified)
+  load %1017, %1016 ; Load from memory
+  mul %1018, %1009, %1017
+  branch bb.while.cond.56 ; unconditional branch
+
+while.cond.56:
+  cmp %1019, #16, %1020
+  condbr %1021, bb.while.body.56, bb.while.exit.56 ; conditional branch
+
+while.body.56:
+  branch bb.if.cond.99 ; unconditional branch
+
+if.cond.99:
+  cmp %1023, #0, %1024
+  condbr %1025, bb.land.rhs.27, bb.if.merge.99 ; conditional branch
+
+land.rhs.27:
+  cmp %1027, #0, %1028
+  condbr %1029, bb.if.then.99, bb.if.merge.99 ; conditional branch
+
+if.then.99:
+  move %1030, %14 ; Complex GEP (simplified)
+  load %1031, %1030 ; Load from memory
+  mul %1032, #1, %1031
+  add %1034, %1033, %1032
+  branch bb.if.merge.99 ; unconditional branch
+
+if.merge.99:
+  div %1035, %1022, #2
+  div %1036, %1026, #2
+  add %1037, %1019, #1
+  branch bb.while.cond.56 ; unconditional branch
+
+while.exit.56:
+  branch bb.if.merge.98 ; unconditional branch
+
+if.merge.98:
+  branch bb.while.cond.53 ; unconditional branch
+
+while.exit.53:
+  branch bb.if.cond.100 ; unconditional branch
+
+if.cond.100:
+  cmp #1, #15, %1038
+  condbr %1039, bb.if.then.100, bb.if.else.100 ; conditional branch
+
+if.then.100:
+  branch bb.if.cond.101 ; unconditional branch
+
+if.cond.101:
+  cmp %870, #0, %1040
+  condbr %1041, bb.if.then.101, bb.if.else.101 ; conditional branch
+
+if.then.101:
+  branch bb.if.merge.101 ; unconditional branch
+
+if.else.101:
+  branch bb.if.merge.101 ; unconditional branch
+
+if.merge.101:
+  branch bb.if.merge.100 ; unconditional branch
+
+if.else.100:
+  branch bb.if.cond.102 ; unconditional branch
+
+if.cond.102:
+  cmp #1, #0, %1042
+  condbr %1043, bb.if.then.102, bb.if.else.102 ; conditional branch
+
+if.then.102:
+  branch bb.if.cond.103 ; unconditional branch
+
+if.cond.103:
+  cmp %870, #32767, %1044
+  condbr %1045, bb.if.then.103, bb.if.else.103 ; conditional branch
+
+if.then.103:
+  move %1046, %14 ; Complex GEP (simplified)
+  load %1047, %1046 ; Load from memory
+  div %1048, %870, %1047
+  add %1049, %1048, #65536
+  sub %1050, #15, #1
+  add %1051, %1050, #1
+  move %1052, %14 ; Complex GEP (simplified)
+  load %1053, %1052 ; Load from memory
+  sub %1054, %1049, %1053
+  branch bb.if.merge.103 ; unconditional branch
+
+if.else.103:
+  move %1055, %14 ; Complex GEP (simplified)
+  load %1056, %1055 ; Load from memory
+  div %1057, %870, %1056
+  branch bb.if.merge.103 ; unconditional branch
+
+if.merge.103:
+  branch bb.if.merge.102 ; unconditional branch
+
+if.else.102:
+  branch bb.if.merge.102 ; unconditional branch
+
+if.merge.102:
+  branch bb.if.merge.100 ; unconditional branch
+
+if.merge.100:
+  branch bb.while.cond.47 ; unconditional branch
+
+while.exit.47:
+  branch bb.if.merge.85 ; unconditional branch
+
+if.merge.85:
+  branch bb.while.cond.57 ; unconditional branch
+
+while.cond.57:
+  cmp %1058, #0, %1059
+  condbr %1060, bb.while.body.57, bb.while.exit.57 ; conditional branch
+
+while.body.57:
+  branch bb.while.cond.58 ; unconditional branch
+
+while.cond.58:
+  cmp %1061, #16, %1062
+  condbr %1063, bb.while.body.58, bb.while.exit.58 ; conditional branch
+
+while.body.58:
+  branch bb.if.cond.104 ; unconditional branch
+
+if.cond.104:
+  cmp %1065, #0, %1066
+  condbr %1067, bb.land.rhs.28, bb.if.merge.104 ; conditional branch
+
+land.rhs.28:
+  cmp %1069, #0, %1070
+  condbr %1071, bb.if.then.104, bb.if.merge.104 ; conditional branch
+
+if.then.104:
+  move %1072, %14 ; Complex GEP (simplified)
+  load %1073, %1072 ; Load from memory
+  mul %1074, #1, %1073
+  add %1076, %1075, %1074
+  branch bb.if.merge.104 ; unconditional branch
+
+if.merge.104:
+  div %1077, %1064, #2
+  div %1078, %1068, #2
+  add %1079, %1061, #1
+  branch bb.while.cond.58 ; unconditional branch
+
+while.exit.58:
+  branch bb.if.cond.105 ; unconditional branch
+
+if.cond.105:
+  cmp %1075, #0, %1080
+  condbr %1081, bb.if.then.105, bb.if.merge.105 ; conditional branch
+
+if.then.105:
+  branch bb.while.cond.59 ; unconditional branch
+
+while.cond.59:
+  cmp %1082, #0, %1083
+  condbr %1084, bb.while.body.59, bb.while.exit.59 ; conditional branch
+
+while.body.59:
+  branch bb.while.cond.60 ; unconditional branch
+
+while.cond.60:
+  cmp %1085, #16, %1086
+  condbr %1087, bb.while.body.60, bb.while.exit.60 ; conditional branch
+
+while.body.60:
+  branch bb.if.cond.106 ; unconditional branch
+
+if.cond.106:
+  cmp %1089, #0, %1090
+  condbr %1091, bb.if.then.106, bb.if.else.106 ; conditional branch
+
+if.then.106:
+  branch bb.if.cond.107 ; unconditional branch
+
+if.cond.107:
+  cmp %1093, #0, %1094
+  condbr %1095, bb.if.then.107, bb.if.merge.107 ; conditional branch
+
+if.then.107:
+  move %1096, %14 ; Complex GEP (simplified)
+  load %1097, %1096 ; Load from memory
+  mul %1098, #1, %1097
+  add %1100, %1099, %1098
+  branch bb.if.merge.107 ; unconditional branch
+
+if.merge.107:
+  branch bb.if.merge.106 ; unconditional branch
+
+if.else.106:
+  branch bb.if.cond.108 ; unconditional branch
+
+if.cond.108:
+  cmp %1101, #0, %1102
+  condbr %1103, bb.if.then.108, bb.if.merge.108 ; conditional branch
+
+if.then.108:
+  move %1104, %14 ; Complex GEP (simplified)
+  load %1105, %1104 ; Load from memory
+  mul %1106, #1, %1105
+  add %1107, %1099, %1106
+  branch bb.if.merge.108 ; unconditional branch
+
+if.merge.108:
+  branch bb.if.merge.106 ; unconditional branch
+
+if.merge.106:
+  div %1108, %1088, #2
+  div %1109, %1092, #2
+  add %1110, %1085, #1
+  branch bb.while.cond.60 ; unconditional branch
+
+while.exit.60:
+  branch bb.while.cond.61 ; unconditional branch
+
+while.cond.61:
+  cmp %1111, #16, %1112
+  condbr %1113, bb.while.body.61, bb.while.exit.61 ; conditional branch
+
+while.body.61:
+  branch bb.if.cond.109 ; unconditional branch
+
+if.cond.109:
+  cmp %1115, #0, %1116
+  condbr %1117, bb.land.rhs.29, bb.if.merge.109 ; conditional branch
+
+land.rhs.29:
+  cmp %1119, #0, %1120
+  condbr %1121, bb.if.then.109, bb.if.merge.109 ; conditional branch
+
+if.then.109:
+  move %1122, %14 ; Complex GEP (simplified)
+  load %1123, %1122 ; Load from memory
+  mul %1124, #1, %1123
+  add %1126, %1125, %1124
+  branch bb.if.merge.109 ; unconditional branch
+
+if.merge.109:
+  div %1127, %1114, #2
+  div %1128, %1118, #2
+  add %1129, %1111, #1
+  branch bb.while.cond.61 ; unconditional branch
+
+while.exit.61:
+  branch bb.if.cond.110 ; unconditional branch
+
+if.cond.110:
+  cmp #1, #15, %1130
+  condbr %1131, bb.if.then.110, bb.if.else.110 ; conditional branch
+
+if.then.110:
+  branch bb.if.merge.110 ; unconditional branch
+
+if.else.110:
+  move %1132, %14 ; Complex GEP (simplified)
+  load %1133, %1132 ; Load from memory
+  mul %1134, %1125, %1133
+  branch bb.while.cond.62 ; unconditional branch
+
+while.cond.62:
+  cmp %1135, #16, %1136
+  condbr %1137, bb.while.body.62, bb.while.exit.62 ; conditional branch
+
+while.body.62:
+  branch bb.if.cond.111 ; unconditional branch
+
+if.cond.111:
+  cmp %1139, #0, %1140
+  condbr %1141, bb.land.rhs.30, bb.if.merge.111 ; conditional branch
+
+land.rhs.30:
+  cmp %1143, #0, %1144
+  condbr %1145, bb.if.then.111, bb.if.merge.111 ; conditional branch
+
+if.then.111:
+  move %1146, %14 ; Complex GEP (simplified)
+  load %1147, %1146 ; Load from memory
+  mul %1148, #1, %1147
+  add %1150, %1149, %1148
+  branch bb.if.merge.111 ; unconditional branch
+
+if.merge.111:
+  div %1151, %1138, #2
+  div %1152, %1142, #2
+  add %1153, %1135, #1
+  branch bb.while.cond.62 ; unconditional branch
+
+while.exit.62:
+  branch bb.if.merge.110 ; unconditional branch
+
+if.merge.110:
+  branch bb.while.cond.59 ; unconditional branch
+
+while.exit.59:
+  branch bb.if.merge.105 ; unconditional branch
+
+if.merge.105:
+  branch bb.while.cond.63 ; unconditional branch
+
+while.cond.63:
+  cmp %1154, #0, %1155
+  condbr %1156, bb.while.body.63, bb.while.exit.63 ; conditional branch
+
+while.body.63:
+  branch bb.while.cond.64 ; unconditional branch
+
+while.cond.64:
+  cmp %1157, #16, %1158
+  condbr %1159, bb.while.body.64, bb.while.exit.64 ; conditional branch
+
+while.body.64:
+  branch bb.if.cond.112 ; unconditional branch
+
+if.cond.112:
+  cmp %1161, #0, %1162
+  condbr %1163, bb.if.then.112, bb.if.else.112 ; conditional branch
+
+if.then.112:
+  branch bb.if.cond.113 ; unconditional branch
+
+if.cond.113:
+  cmp %1165, #0, %1166
+  condbr %1167, bb.if.then.113, bb.if.merge.113 ; conditional branch
+
+if.then.113:
+  move %1168, %14 ; Complex GEP (simplified)
+  load %1169, %1168 ; Load from memory
+  mul %1170, #1, %1169
+  add %1172, %1171, %1170
+  branch bb.if.merge.113 ; unconditional branch
+
+if.merge.113:
+  branch bb.if.merge.112 ; unconditional branch
+
+if.else.112:
+  branch bb.if.cond.114 ; unconditional branch
+
+if.cond.114:
+  cmp %1173, #0, %1174
+  condbr %1175, bb.if.then.114, bb.if.merge.114 ; conditional branch
+
+if.then.114:
+  move %1176, %14 ; Complex GEP (simplified)
+  load %1177, %1176 ; Load from memory
+  mul %1178, #1, %1177
+  add %1179, %1171, %1178
+  branch bb.if.merge.114 ; unconditional branch
+
+if.merge.114:
+  branch bb.if.merge.112 ; unconditional branch
+
+if.merge.112:
+  div %1180, %1160, #2
+  div %1181, %1164, #2
+  add %1182, %1157, #1
+  branch bb.while.cond.64 ; unconditional branch
+
+while.exit.64:
+  branch bb.while.cond.65 ; unconditional branch
+
+while.cond.65:
+  cmp %1183, #16, %1184
+  condbr %1185, bb.while.body.65, bb.while.exit.65 ; conditional branch
+
+while.body.65:
+  branch bb.if.cond.115 ; unconditional branch
+
+if.cond.115:
+  cmp %1187, #0, %1188
+  condbr %1189, bb.land.rhs.31, bb.if.merge.115 ; conditional branch
+
+land.rhs.31:
+  cmp %1191, #0, %1192
+  condbr %1193, bb.if.then.115, bb.if.merge.115 ; conditional branch
+
+if.then.115:
+  move %1194, %14 ; Complex GEP (simplified)
+  load %1195, %1194 ; Load from memory
+  mul %1196, #1, %1195
+  add %1198, %1197, %1196
+  branch bb.if.merge.115 ; unconditional branch
+
+if.merge.115:
+  div %1199, %1186, #2
+  div %1200, %1190, #2
+  add %1201, %1183, #1
+  branch bb.while.cond.65 ; unconditional branch
+
+while.exit.65:
+  branch bb.if.cond.116 ; unconditional branch
+
+if.cond.116:
+  cmp #1, #15, %1202
+  condbr %1203, bb.if.then.116, bb.if.else.116 ; conditional branch
+
+if.then.116:
+  branch bb.if.merge.116 ; unconditional branch
+
+if.else.116:
+  move %1204, %14 ; Complex GEP (simplified)
+  load %1205, %1204 ; Load from memory
+  mul %1206, %1197, %1205
+  branch bb.while.cond.66 ; unconditional branch
+
+while.cond.66:
+  cmp %1207, #16, %1208
+  condbr %1209, bb.while.body.66, bb.while.exit.66 ; conditional branch
+
+while.body.66:
+  branch bb.if.cond.117 ; unconditional branch
+
+if.cond.117:
+  cmp %1211, #0, %1212
+  condbr %1213, bb.land.rhs.32, bb.if.merge.117 ; conditional branch
+
+land.rhs.32:
+  cmp %1215, #0, %1216
+  condbr %1217, bb.if.then.117, bb.if.merge.117 ; conditional branch
+
+if.then.117:
+  move %1218, %14 ; Complex GEP (simplified)
+  load %1219, %1218 ; Load from memory
+  mul %1220, #1, %1219
+  add %1222, %1221, %1220
+  branch bb.if.merge.117 ; unconditional branch
+
+if.merge.117:
+  div %1223, %1210, #2
+  div %1224, %1214, #2
+  add %1225, %1207, #1
+  branch bb.while.cond.66 ; unconditional branch
+
+while.exit.66:
+  branch bb.if.merge.116 ; unconditional branch
+
+if.merge.116:
+  branch bb.while.cond.63 ; unconditional branch
+
+while.exit.63:
+  branch bb.if.cond.118 ; unconditional branch
+
+if.cond.118:
+  cmp #1, #15, %1226
+  condbr %1227, bb.if.then.118, bb.if.else.118 ; conditional branch
+
+if.then.118:
+  branch bb.if.cond.119 ; unconditional branch
+
+if.cond.119:
+  cmp %1058, #0, %1228
+  condbr %1229, bb.if.then.119, bb.if.else.119 ; conditional branch
+
+if.then.119:
+  branch bb.if.merge.119 ; unconditional branch
+
+if.else.119:
+  branch bb.if.merge.119 ; unconditional branch
+
+if.merge.119:
+  branch bb.if.merge.118 ; unconditional branch
+
+if.else.118:
+  branch bb.if.cond.120 ; unconditional branch
+
+if.cond.120:
+  cmp #1, #0, %1230
+  condbr %1231, bb.if.then.120, bb.if.else.120 ; conditional branch
+
+if.then.120:
+  branch bb.if.cond.121 ; unconditional branch
+
+if.cond.121:
+  cmp %1058, #32767, %1232
+  condbr %1233, bb.if.then.121, bb.if.else.121 ; conditional branch
+
+if.then.121:
+  move %1234, %14 ; Complex GEP (simplified)
+  load %1235, %1234 ; Load from memory
+  div %1236, %1058, %1235
+  add %1237, %1236, #65536
+  sub %1238, #15, #1
+  add %1239, %1238, #1
+  move %1240, %14 ; Complex GEP (simplified)
+  load %1241, %1240 ; Load from memory
+  sub %1242, %1237, %1241
+  branch bb.if.merge.121 ; unconditional branch
+
+if.else.121:
+  move %1243, %14 ; Complex GEP (simplified)
+  load %1244, %1243 ; Load from memory
+  div %1245, %1058, %1244
+  branch bb.if.merge.121 ; unconditional branch
+
+if.merge.121:
+  branch bb.if.merge.120 ; unconditional branch
+
+if.else.120:
+  branch bb.if.merge.120 ; unconditional branch
+
+if.merge.120:
+  branch bb.if.merge.118 ; unconditional branch
+
+if.merge.118:
+  branch bb.while.cond.57 ; unconditional branch
+
+while.exit.57:
+  branch bb.if.cond.122 ; unconditional branch
+
+if.cond.122:
+  cmp #1, #15, %1246
+  condbr %1247, bb.if.then.122, bb.if.else.122 ; conditional branch
+
+if.then.122:
+  branch bb.if.cond.123 ; unconditional branch
+
+if.cond.123:
+  cmp %846, #0, %1248
+  condbr %1249, bb.if.then.123, bb.if.else.123 ; conditional branch
+
+if.then.123:
+  branch bb.if.merge.123 ; unconditional branch
+
+if.else.123:
+  branch bb.if.merge.123 ; unconditional branch
+
+if.merge.123:
+  branch bb.if.merge.122 ; unconditional branch
+
+if.else.122:
+  branch bb.if.cond.124 ; unconditional branch
+
+if.cond.124:
+  cmp #1, #0, %1250
+  condbr %1251, bb.if.then.124, bb.if.else.124 ; conditional branch
+
+if.then.124:
+  branch bb.if.cond.125 ; unconditional branch
+
+if.cond.125:
+  cmp %846, #32767, %1252
+  condbr %1253, bb.if.then.125, bb.if.else.125 ; conditional branch
+
+if.then.125:
+  move %1254, %14 ; Complex GEP (simplified)
+  load %1255, %1254 ; Load from memory
+  div %1256, %846, %1255
+  add %1257, %1256, #65536
+  sub %1258, #15, #1
+  add %1259, %1258, #1
+  move %1260, %14 ; Complex GEP (simplified)
+  load %1261, %1260 ; Load from memory
+  sub %1262, %1257, %1261
+  branch bb.if.merge.125 ; unconditional branch
+
+if.else.125:
+  move %1263, %14 ; Complex GEP (simplified)
+  load %1264, %1263 ; Load from memory
+  div %1265, %846, %1264
+  branch bb.if.merge.125 ; unconditional branch
+
+if.merge.125:
+  branch bb.if.merge.124 ; unconditional branch
+
+if.else.124:
+  branch bb.if.merge.124 ; unconditional branch
+
+if.merge.124:
+  branch bb.if.merge.122 ; unconditional branch
+
+if.merge.122:
+  branch bb.while.cond.45 ; unconditional branch
+
+while.exit.45:
+  call @global, %1266
+  call @global, #10
+  add %1267, %843, #1
+  branch bb.while.cond.44 ; unconditional branch
+
+while.exit.44:
+  branch bb.while.cond.67 ; unconditional branch
+
+while.cond.67:
+  cmp %1268, #16, %1269
+  condbr %1270, bb.while.body.67, bb.while.exit.67 ; conditional branch
+
+while.body.67:
+  branch bb.while.cond.68 ; unconditional branch
+
+while.cond.68:
+  cmp %1271, #0, %1272
+  condbr %1273, bb.while.body.68, bb.while.exit.68 ; conditional branch
+
+while.body.68:
+  branch bb.while.cond.69 ; unconditional branch
+
+while.cond.69:
+  cmp %1274, #16, %1275
+  condbr %1276, bb.while.body.69, bb.while.exit.69 ; conditional branch
+
+while.body.69:
+  branch bb.if.cond.126 ; unconditional branch
+
+if.cond.126:
+  cmp %1278, #0, %1279
+  condbr %1280, bb.land.rhs.33, bb.if.merge.126 ; conditional branch
+
+land.rhs.33:
+  cmp %1282, #0, %1283
+  condbr %1284, bb.if.then.126, bb.if.merge.126 ; conditional branch
+
+if.then.126:
+  move %1285, %14 ; Complex GEP (simplified)
+  load %1286, %1285 ; Load from memory
+  mul %1287, #1, %1286
+  add %1289, %1288, %1287
+  branch bb.if.merge.126 ; unconditional branch
+
+if.merge.126:
+  div %1290, %1277, #2
+  div %1291, %1281, #2
+  add %1292, %1274, #1
+  branch bb.while.cond.69 ; unconditional branch
+
+while.exit.69:
+  branch bb.if.cond.127 ; unconditional branch
+
+if.cond.127:
+  cmp %1288, #0, %1293
+  condbr %1294, bb.if.then.127, bb.if.merge.127 ; conditional branch
+
+if.then.127:
+  branch bb.while.cond.70 ; unconditional branch
+
+while.cond.70:
+  cmp %1295, #0, %1296
+  condbr %1297, bb.while.body.70, bb.while.exit.70 ; conditional branch
+
+while.body.70:
+  branch bb.while.cond.71 ; unconditional branch
+
+while.cond.71:
+  cmp %1298, #16, %1299
+  condbr %1300, bb.while.body.71, bb.while.exit.71 ; conditional branch
+
+while.body.71:
+  branch bb.if.cond.128 ; unconditional branch
+
+if.cond.128:
+  cmp %1302, #0, %1303
+  condbr %1304, bb.land.rhs.34, bb.if.merge.128 ; conditional branch
+
+land.rhs.34:
+  cmp %1306, #0, %1307
+  condbr %1308, bb.if.then.128, bb.if.merge.128 ; conditional branch
+
+if.then.128:
+  move %1309, %14 ; Complex GEP (simplified)
+  load %1310, %1309 ; Load from memory
+  mul %1311, #1, %1310
+  add %1313, %1312, %1311
+  branch bb.if.merge.128 ; unconditional branch
+
+if.merge.128:
+  div %1314, %1301, #2
+  div %1315, %1305, #2
+  add %1316, %1298, #1
+  branch bb.while.cond.71 ; unconditional branch
+
+while.exit.71:
+  branch bb.if.cond.129 ; unconditional branch
+
+if.cond.129:
+  cmp %1312, #0, %1317
+  condbr %1318, bb.if.then.129, bb.if.merge.129 ; conditional branch
+
+if.then.129:
+  branch bb.while.cond.72 ; unconditional branch
+
+while.cond.72:
+  cmp %1319, #0, %1320
+  condbr %1321, bb.while.body.72, bb.while.exit.72 ; conditional branch
+
+while.body.72:
+  branch bb.while.cond.73 ; unconditional branch
+
+while.cond.73:
+  cmp %1322, #16, %1323
+  condbr %1324, bb.while.body.73, bb.while.exit.73 ; conditional branch
+
+while.body.73:
+  branch bb.if.cond.130 ; unconditional branch
+
+if.cond.130:
+  cmp %1326, #0, %1327
+  condbr %1328, bb.if.then.130, bb.if.else.130 ; conditional branch
+
+if.then.130:
+  branch bb.if.cond.131 ; unconditional branch
+
+if.cond.131:
+  cmp %1330, #0, %1331
+  condbr %1332, bb.if.then.131, bb.if.merge.131 ; conditional branch
+
+if.then.131:
+  move %1333, %14 ; Complex GEP (simplified)
+  load %1334, %1333 ; Load from memory
+  mul %1335, #1, %1334
+  add %1337, %1336, %1335
+  branch bb.if.merge.131 ; unconditional branch
+
+if.merge.131:
+  branch bb.if.merge.130 ; unconditional branch
+
+if.else.130:
+  branch bb.if.cond.132 ; unconditional branch
+
+if.cond.132:
+  cmp %1338, #0, %1339
+  condbr %1340, bb.if.then.132, bb.if.merge.132 ; conditional branch
+
+if.then.132:
+  move %1341, %14 ; Complex GEP (simplified)
+  load %1342, %1341 ; Load from memory
+  mul %1343, #1, %1342
+  add %1344, %1336, %1343
+  branch bb.if.merge.132 ; unconditional branch
+
+if.merge.132:
+  branch bb.if.merge.130 ; unconditional branch
+
+if.merge.130:
+  div %1345, %1325, #2
+  div %1346, %1329, #2
+  add %1347, %1322, #1
+  branch bb.while.cond.73 ; unconditional branch
+
+while.exit.73:
+  branch bb.while.cond.74 ; unconditional branch
+
+while.cond.74:
+  cmp %1348, #16, %1349
+  condbr %1350, bb.while.body.74, bb.while.exit.74 ; conditional branch
+
+while.body.74:
+  branch bb.if.cond.133 ; unconditional branch
+
+if.cond.133:
+  cmp %1352, #0, %1353
+  condbr %1354, bb.land.rhs.35, bb.if.merge.133 ; conditional branch
+
+land.rhs.35:
+  cmp %1356, #0, %1357
+  condbr %1358, bb.if.then.133, bb.if.merge.133 ; conditional branch
+
+if.then.133:
+  move %1359, %14 ; Complex GEP (simplified)
+  load %1360, %1359 ; Load from memory
+  mul %1361, #1, %1360
+  add %1363, %1362, %1361
+  branch bb.if.merge.133 ; unconditional branch
+
+if.merge.133:
+  div %1364, %1351, #2
+  div %1365, %1355, #2
+  add %1366, %1348, #1
+  branch bb.while.cond.74 ; unconditional branch
+
+while.exit.74:
+  branch bb.if.cond.134 ; unconditional branch
+
+if.cond.134:
+  cmp #1, #15, %1367
+  condbr %1368, bb.if.then.134, bb.if.else.134 ; conditional branch
+
+if.then.134:
+  branch bb.if.merge.134 ; unconditional branch
+
+if.else.134:
+  move %1369, %14 ; Complex GEP (simplified)
+  load %1370, %1369 ; Load from memory
+  mul %1371, %1362, %1370
+  branch bb.while.cond.75 ; unconditional branch
+
+while.cond.75:
+  cmp %1372, #16, %1373
+  condbr %1374, bb.while.body.75, bb.while.exit.75 ; conditional branch
+
+while.body.75:
+  branch bb.if.cond.135 ; unconditional branch
+
+if.cond.135:
+  cmp %1376, #0, %1377
+  condbr %1378, bb.land.rhs.36, bb.if.merge.135 ; conditional branch
+
+land.rhs.36:
+  cmp %1380, #0, %1381
+  condbr %1382, bb.if.then.135, bb.if.merge.135 ; conditional branch
+
+if.then.135:
+  move %1383, %14 ; Complex GEP (simplified)
+  load %1384, %1383 ; Load from memory
+  mul %1385, #1, %1384
+  add %1387, %1386, %1385
+  branch bb.if.merge.135 ; unconditional branch
+
+if.merge.135:
+  div %1388, %1375, #2
+  div %1389, %1379, #2
+  add %1390, %1372, #1
+  branch bb.while.cond.75 ; unconditional branch
+
+while.exit.75:
+  branch bb.if.merge.134 ; unconditional branch
+
+if.merge.134:
+  branch bb.while.cond.72 ; unconditional branch
+
+while.exit.72:
+  branch bb.if.merge.129 ; unconditional branch
+
+if.merge.129:
+  branch bb.while.cond.76 ; unconditional branch
+
+while.cond.76:
+  cmp %1391, #0, %1392
+  condbr %1393, bb.while.body.76, bb.while.exit.76 ; conditional branch
+
+while.body.76:
+  branch bb.while.cond.77 ; unconditional branch
+
+while.cond.77:
+  cmp %1394, #16, %1395
+  condbr %1396, bb.while.body.77, bb.while.exit.77 ; conditional branch
+
+while.body.77:
+  branch bb.if.cond.136 ; unconditional branch
+
+if.cond.136:
+  cmp %1398, #0, %1399
+  condbr %1400, bb.if.then.136, bb.if.else.136 ; conditional branch
+
+if.then.136:
+  branch bb.if.cond.137 ; unconditional branch
+
+if.cond.137:
+  cmp %1402, #0, %1403
+  condbr %1404, bb.if.then.137, bb.if.merge.137 ; conditional branch
+
+if.then.137:
+  move %1405, %14 ; Complex GEP (simplified)
+  load %1406, %1405 ; Load from memory
+  mul %1407, #1, %1406
+  add %1409, %1408, %1407
+  branch bb.if.merge.137 ; unconditional branch
+
+if.merge.137:
+  branch bb.if.merge.136 ; unconditional branch
+
+if.else.136:
+  branch bb.if.cond.138 ; unconditional branch
+
+if.cond.138:
+  cmp %1410, #0, %1411
+  condbr %1412, bb.if.then.138, bb.if.merge.138 ; conditional branch
+
+if.then.138:
+  move %1413, %14 ; Complex GEP (simplified)
+  load %1414, %1413 ; Load from memory
+  mul %1415, #1, %1414
+  add %1416, %1408, %1415
+  branch bb.if.merge.138 ; unconditional branch
+
+if.merge.138:
+  branch bb.if.merge.136 ; unconditional branch
+
+if.merge.136:
+  div %1417, %1397, #2
+  div %1418, %1401, #2
+  add %1419, %1394, #1
+  branch bb.while.cond.77 ; unconditional branch
+
+while.exit.77:
+  branch bb.while.cond.78 ; unconditional branch
+
+while.cond.78:
+  cmp %1420, #16, %1421
+  condbr %1422, bb.while.body.78, bb.while.exit.78 ; conditional branch
+
+while.body.78:
+  branch bb.if.cond.139 ; unconditional branch
+
+if.cond.139:
+  cmp %1424, #0, %1425
+  condbr %1426, bb.land.rhs.37, bb.if.merge.139 ; conditional branch
+
+land.rhs.37:
+  cmp %1428, #0, %1429
+  condbr %1430, bb.if.then.139, bb.if.merge.139 ; conditional branch
+
+if.then.139:
+  move %1431, %14 ; Complex GEP (simplified)
+  load %1432, %1431 ; Load from memory
+  mul %1433, #1, %1432
+  add %1435, %1434, %1433
+  branch bb.if.merge.139 ; unconditional branch
+
+if.merge.139:
+  div %1436, %1423, #2
+  div %1437, %1427, #2
+  add %1438, %1420, #1
+  branch bb.while.cond.78 ; unconditional branch
+
+while.exit.78:
+  branch bb.if.cond.140 ; unconditional branch
+
+if.cond.140:
+  cmp #1, #15, %1439
+  condbr %1440, bb.if.then.140, bb.if.else.140 ; conditional branch
+
+if.then.140:
+  branch bb.if.merge.140 ; unconditional branch
+
+if.else.140:
+  move %1441, %14 ; Complex GEP (simplified)
+  load %1442, %1441 ; Load from memory
+  mul %1443, %1434, %1442
+  branch bb.while.cond.79 ; unconditional branch
+
+while.cond.79:
+  cmp %1444, #16, %1445
+  condbr %1446, bb.while.body.79, bb.while.exit.79 ; conditional branch
+
+while.body.79:
+  branch bb.if.cond.141 ; unconditional branch
+
+if.cond.141:
+  cmp %1448, #0, %1449
+  condbr %1450, bb.land.rhs.38, bb.if.merge.141 ; conditional branch
+
+land.rhs.38:
+  cmp %1452, #0, %1453
+  condbr %1454, bb.if.then.141, bb.if.merge.141 ; conditional branch
+
+if.then.141:
+  move %1455, %14 ; Complex GEP (simplified)
+  load %1456, %1455 ; Load from memory
+  mul %1457, #1, %1456
+  add %1459, %1458, %1457
+  branch bb.if.merge.141 ; unconditional branch
+
+if.merge.141:
+  div %1460, %1447, #2
+  div %1461, %1451, #2
+  add %1462, %1444, #1
+  branch bb.while.cond.79 ; unconditional branch
+
+while.exit.79:
+  branch bb.if.merge.140 ; unconditional branch
+
+if.merge.140:
+  branch bb.while.cond.76 ; unconditional branch
+
+while.exit.76:
+  branch bb.if.cond.142 ; unconditional branch
+
+if.cond.142:
+  cmp #1, #15, %1463
+  condbr %1464, bb.if.then.142, bb.if.else.142 ; conditional branch
+
+if.then.142:
+  branch bb.if.cond.143 ; unconditional branch
+
+if.cond.143:
+  cmp %1295, #0, %1465
+  condbr %1466, bb.if.then.143, bb.if.else.143 ; conditional branch
+
+if.then.143:
+  branch bb.if.merge.143 ; unconditional branch
+
+if.else.143:
+  branch bb.if.merge.143 ; unconditional branch
+
+if.merge.143:
+  branch bb.if.merge.142 ; unconditional branch
+
+if.else.142:
+  branch bb.if.cond.144 ; unconditional branch
+
+if.cond.144:
+  cmp #1, #0, %1467
+  condbr %1468, bb.if.then.144, bb.if.else.144 ; conditional branch
+
+if.then.144:
+  branch bb.if.cond.145 ; unconditional branch
+
+if.cond.145:
+  cmp %1295, #32767, %1469
+  condbr %1470, bb.if.then.145, bb.if.else.145 ; conditional branch
+
+if.then.145:
+  move %1471, %14 ; Complex GEP (simplified)
+  load %1472, %1471 ; Load from memory
+  div %1473, %1295, %1472
+  add %1474, %1473, #65536
+  sub %1475, #15, #1
+  add %1476, %1475, #1
+  move %1477, %14 ; Complex GEP (simplified)
+  load %1478, %1477 ; Load from memory
+  sub %1479, %1474, %1478
+  branch bb.if.merge.145 ; unconditional branch
+
+if.else.145:
+  move %1480, %14 ; Complex GEP (simplified)
+  load %1481, %1480 ; Load from memory
+  div %1482, %1295, %1481
+  branch bb.if.merge.145 ; unconditional branch
+
+if.merge.145:
+  branch bb.if.merge.144 ; unconditional branch
+
+if.else.144:
+  branch bb.if.merge.144 ; unconditional branch
+
+if.merge.144:
+  branch bb.if.merge.142 ; unconditional branch
+
+if.merge.142:
+  branch bb.while.cond.70 ; unconditional branch
+
+while.exit.70:
+  branch bb.if.merge.127 ; unconditional branch
+
+if.merge.127:
+  branch bb.while.cond.80 ; unconditional branch
+
+while.cond.80:
+  cmp %1483, #0, %1484
+  condbr %1485, bb.while.body.80, bb.while.exit.80 ; conditional branch
+
+while.body.80:
+  branch bb.while.cond.81 ; unconditional branch
+
+while.cond.81:
+  cmp %1486, #16, %1487
+  condbr %1488, bb.while.body.81, bb.while.exit.81 ; conditional branch
+
+while.body.81:
+  branch bb.if.cond.146 ; unconditional branch
+
+if.cond.146:
+  cmp %1490, #0, %1491
+  condbr %1492, bb.land.rhs.39, bb.if.merge.146 ; conditional branch
+
+land.rhs.39:
+  cmp %1494, #0, %1495
+  condbr %1496, bb.if.then.146, bb.if.merge.146 ; conditional branch
+
+if.then.146:
+  move %1497, %14 ; Complex GEP (simplified)
+  load %1498, %1497 ; Load from memory
+  mul %1499, #1, %1498
+  add %1501, %1500, %1499
+  branch bb.if.merge.146 ; unconditional branch
+
+if.merge.146:
+  div %1502, %1489, #2
+  div %1503, %1493, #2
+  add %1504, %1486, #1
+  branch bb.while.cond.81 ; unconditional branch
+
+while.exit.81:
+  branch bb.if.cond.147 ; unconditional branch
+
+if.cond.147:
+  cmp %1500, #0, %1505
+  condbr %1506, bb.if.then.147, bb.if.merge.147 ; conditional branch
+
+if.then.147:
+  branch bb.while.cond.82 ; unconditional branch
+
+while.cond.82:
+  cmp %1507, #0, %1508
+  condbr %1509, bb.while.body.82, bb.while.exit.82 ; conditional branch
+
+while.body.82:
+  branch bb.while.cond.83 ; unconditional branch
+
+while.cond.83:
+  cmp %1510, #16, %1511
+  condbr %1512, bb.while.body.83, bb.while.exit.83 ; conditional branch
+
+while.body.83:
+  branch bb.if.cond.148 ; unconditional branch
+
+if.cond.148:
+  cmp %1514, #0, %1515
+  condbr %1516, bb.if.then.148, bb.if.else.148 ; conditional branch
+
+if.then.148:
+  branch bb.if.cond.149 ; unconditional branch
+
+if.cond.149:
+  cmp %1518, #0, %1519
+  condbr %1520, bb.if.then.149, bb.if.merge.149 ; conditional branch
+
+if.then.149:
+  move %1521, %14 ; Complex GEP (simplified)
+  load %1522, %1521 ; Load from memory
+  mul %1523, #1, %1522
+  add %1525, %1524, %1523
+  branch bb.if.merge.149 ; unconditional branch
+
+if.merge.149:
+  branch bb.if.merge.148 ; unconditional branch
+
+if.else.148:
+  branch bb.if.cond.150 ; unconditional branch
+
+if.cond.150:
+  cmp %1526, #0, %1527
+  condbr %1528, bb.if.then.150, bb.if.merge.150 ; conditional branch
+
+if.then.150:
+  move %1529, %14 ; Complex GEP (simplified)
+  load %1530, %1529 ; Load from memory
+  mul %1531, #1, %1530
+  add %1532, %1524, %1531
+  branch bb.if.merge.150 ; unconditional branch
+
+if.merge.150:
+  branch bb.if.merge.148 ; unconditional branch
+
+if.merge.148:
+  div %1533, %1513, #2
+  div %1534, %1517, #2
+  add %1535, %1510, #1
+  branch bb.while.cond.83 ; unconditional branch
+
+while.exit.83:
+  branch bb.while.cond.84 ; unconditional branch
+
+while.cond.84:
+  cmp %1536, #16, %1537
+  condbr %1538, bb.while.body.84, bb.while.exit.84 ; conditional branch
+
+while.body.84:
+  branch bb.if.cond.151 ; unconditional branch
+
+if.cond.151:
+  cmp %1540, #0, %1541
+  condbr %1542, bb.land.rhs.40, bb.if.merge.151 ; conditional branch
+
+land.rhs.40:
+  cmp %1544, #0, %1545
+  condbr %1546, bb.if.then.151, bb.if.merge.151 ; conditional branch
+
+if.then.151:
+  move %1547, %14 ; Complex GEP (simplified)
+  load %1548, %1547 ; Load from memory
+  mul %1549, #1, %1548
+  add %1551, %1550, %1549
+  branch bb.if.merge.151 ; unconditional branch
+
+if.merge.151:
+  div %1552, %1539, #2
+  div %1553, %1543, #2
+  add %1554, %1536, #1
+  branch bb.while.cond.84 ; unconditional branch
+
+while.exit.84:
+  branch bb.if.cond.152 ; unconditional branch
+
+if.cond.152:
+  cmp #1, #15, %1555
+  condbr %1556, bb.if.then.152, bb.if.else.152 ; conditional branch
+
+if.then.152:
+  branch bb.if.merge.152 ; unconditional branch
+
+if.else.152:
+  move %1557, %14 ; Complex GEP (simplified)
+  load %1558, %1557 ; Load from memory
+  mul %1559, %1550, %1558
+  branch bb.while.cond.85 ; unconditional branch
+
+while.cond.85:
+  cmp %1560, #16, %1561
+  condbr %1562, bb.while.body.85, bb.while.exit.85 ; conditional branch
+
+while.body.85:
+  branch bb.if.cond.153 ; unconditional branch
+
+if.cond.153:
+  cmp %1564, #0, %1565
+  condbr %1566, bb.land.rhs.41, bb.if.merge.153 ; conditional branch
+
+land.rhs.41:
+  cmp %1568, #0, %1569
+  condbr %1570, bb.if.then.153, bb.if.merge.153 ; conditional branch
+
+if.then.153:
+  move %1571, %14 ; Complex GEP (simplified)
+  load %1572, %1571 ; Load from memory
+  mul %1573, #1, %1572
+  add %1575, %1574, %1573
+  branch bb.if.merge.153 ; unconditional branch
+
+if.merge.153:
+  div %1576, %1563, #2
+  div %1577, %1567, #2
+  add %1578, %1560, #1
+  branch bb.while.cond.85 ; unconditional branch
+
+while.exit.85:
+  branch bb.if.merge.152 ; unconditional branch
+
+if.merge.152:
+  branch bb.while.cond.82 ; unconditional branch
+
+while.exit.82:
+  branch bb.if.merge.147 ; unconditional branch
+
+if.merge.147:
+  branch bb.while.cond.86 ; unconditional branch
+
+while.cond.86:
+  cmp %1579, #0, %1580
+  condbr %1581, bb.while.body.86, bb.while.exit.86 ; conditional branch
+
+while.body.86:
+  branch bb.while.cond.87 ; unconditional branch
+
+while.cond.87:
+  cmp %1582, #16, %1583
+  condbr %1584, bb.while.body.87, bb.while.exit.87 ; conditional branch
+
+while.body.87:
+  branch bb.if.cond.154 ; unconditional branch
+
+if.cond.154:
+  cmp %1586, #0, %1587
+  condbr %1588, bb.if.then.154, bb.if.else.154 ; conditional branch
+
+if.then.154:
+  branch bb.if.cond.155 ; unconditional branch
+
+if.cond.155:
+  cmp %1590, #0, %1591
+  condbr %1592, bb.if.then.155, bb.if.merge.155 ; conditional branch
+
+if.then.155:
+  move %1593, %14 ; Complex GEP (simplified)
+  load %1594, %1593 ; Load from memory
+  mul %1595, #1, %1594
+  add %1597, %1596, %1595
+  branch bb.if.merge.155 ; unconditional branch
+
+if.merge.155:
+  branch bb.if.merge.154 ; unconditional branch
+
+if.else.154:
+  branch bb.if.cond.156 ; unconditional branch
+
+if.cond.156:
+  cmp %1598, #0, %1599
+  condbr %1600, bb.if.then.156, bb.if.merge.156 ; conditional branch
+
+if.then.156:
+  move %1601, %14 ; Complex GEP (simplified)
+  load %1602, %1601 ; Load from memory
+  mul %1603, #1, %1602
+  add %1604, %1596, %1603
+  branch bb.if.merge.156 ; unconditional branch
+
+if.merge.156:
+  branch bb.if.merge.154 ; unconditional branch
+
+if.merge.154:
+  div %1605, %1585, #2
+  div %1606, %1589, #2
+  add %1607, %1582, #1
+  branch bb.while.cond.87 ; unconditional branch
+
+while.exit.87:
+  branch bb.while.cond.88 ; unconditional branch
+
+while.cond.88:
+  cmp %1608, #16, %1609
+  condbr %1610, bb.while.body.88, bb.while.exit.88 ; conditional branch
+
+while.body.88:
+  branch bb.if.cond.157 ; unconditional branch
+
+if.cond.157:
+  cmp %1612, #0, %1613
+  condbr %1614, bb.land.rhs.42, bb.if.merge.157 ; conditional branch
+
+land.rhs.42:
+  cmp %1616, #0, %1617
+  condbr %1618, bb.if.then.157, bb.if.merge.157 ; conditional branch
+
+if.then.157:
+  move %1619, %14 ; Complex GEP (simplified)
+  load %1620, %1619 ; Load from memory
+  mul %1621, #1, %1620
+  add %1623, %1622, %1621
+  branch bb.if.merge.157 ; unconditional branch
+
+if.merge.157:
+  div %1624, %1611, #2
+  div %1625, %1615, #2
+  add %1626, %1608, #1
+  branch bb.while.cond.88 ; unconditional branch
+
+while.exit.88:
+  branch bb.if.cond.158 ; unconditional branch
+
+if.cond.158:
+  cmp #1, #15, %1627
+  condbr %1628, bb.if.then.158, bb.if.else.158 ; conditional branch
+
+if.then.158:
+  branch bb.if.merge.158 ; unconditional branch
+
+if.else.158:
+  move %1629, %14 ; Complex GEP (simplified)
+  load %1630, %1629 ; Load from memory
+  mul %1631, %1622, %1630
+  branch bb.while.cond.89 ; unconditional branch
+
+while.cond.89:
+  cmp %1632, #16, %1633
+  condbr %1634, bb.while.body.89, bb.while.exit.89 ; conditional branch
+
+while.body.89:
+  branch bb.if.cond.159 ; unconditional branch
+
+if.cond.159:
+  cmp %1636, #0, %1637
+  condbr %1638, bb.land.rhs.43, bb.if.merge.159 ; conditional branch
+
+land.rhs.43:
+  cmp %1640, #0, %1641
+  condbr %1642, bb.if.then.159, bb.if.merge.159 ; conditional branch
+
+if.then.159:
+  move %1643, %14 ; Complex GEP (simplified)
+  load %1644, %1643 ; Load from memory
+  mul %1645, #1, %1644
+  add %1647, %1646, %1645
+  branch bb.if.merge.159 ; unconditional branch
+
+if.merge.159:
+  div %1648, %1635, #2
+  div %1649, %1639, #2
+  add %1650, %1632, #1
+  branch bb.while.cond.89 ; unconditional branch
+
+while.exit.89:
+  branch bb.if.merge.158 ; unconditional branch
+
+if.merge.158:
+  branch bb.while.cond.86 ; unconditional branch
+
+while.exit.86:
+  branch bb.if.cond.160 ; unconditional branch
+
+if.cond.160:
+  cmp #1, #15, %1651
+  condbr %1652, bb.if.then.160, bb.if.else.160 ; conditional branch
+
+if.then.160:
+  branch bb.if.cond.161 ; unconditional branch
+
+if.cond.161:
+  cmp %1483, #0, %1653
+  condbr %1654, bb.if.then.161, bb.if.else.161 ; conditional branch
+
+if.then.161:
+  branch bb.if.merge.161 ; unconditional branch
+
+if.else.161:
+  branch bb.if.merge.161 ; unconditional branch
+
+if.merge.161:
+  branch bb.if.merge.160 ; unconditional branch
+
+if.else.160:
+  branch bb.if.cond.162 ; unconditional branch
+
+if.cond.162:
+  cmp #1, #0, %1655
+  condbr %1656, bb.if.then.162, bb.if.else.162 ; conditional branch
+
+if.then.162:
+  branch bb.if.cond.163 ; unconditional branch
+
+if.cond.163:
+  cmp %1483, #32767, %1657
+  condbr %1658, bb.if.then.163, bb.if.else.163 ; conditional branch
+
+if.then.163:
+  move %1659, %14 ; Complex GEP (simplified)
+  load %1660, %1659 ; Load from memory
+  div %1661, %1483, %1660
+  add %1662, %1661, #65536
+  sub %1663, #15, #1
+  add %1664, %1663, #1
+  move %1665, %14 ; Complex GEP (simplified)
+  load %1666, %1665 ; Load from memory
+  sub %1667, %1662, %1666
+  branch bb.if.merge.163 ; unconditional branch
+
+if.else.163:
+  move %1668, %14 ; Complex GEP (simplified)
+  load %1669, %1668 ; Load from memory
+  div %1670, %1483, %1669
+  branch bb.if.merge.163 ; unconditional branch
+
+if.merge.163:
+  branch bb.if.merge.162 ; unconditional branch
+
+if.else.162:
+  branch bb.if.merge.162 ; unconditional branch
+
+if.merge.162:
+  branch bb.if.merge.160 ; unconditional branch
+
+if.merge.160:
+  branch bb.while.cond.80 ; unconditional branch
+
+while.exit.80:
+  branch bb.if.cond.164 ; unconditional branch
+
+if.cond.164:
+  cmp #1, #15, %1671
+  condbr %1672, bb.if.then.164, bb.if.else.164 ; conditional branch
+
+if.then.164:
+  branch bb.if.cond.165 ; unconditional branch
+
+if.cond.165:
+  cmp %1271, #0, %1673
+  condbr %1674, bb.if.then.165, bb.if.else.165 ; conditional branch
+
+if.then.165:
+  branch bb.if.merge.165 ; unconditional branch
+
+if.else.165:
+  branch bb.if.merge.165 ; unconditional branch
+
+if.merge.165:
+  branch bb.if.merge.164 ; unconditional branch
+
+if.else.164:
+  branch bb.if.cond.166 ; unconditional branch
+
+if.cond.166:
+  cmp #1, #0, %1675
+  condbr %1676, bb.if.then.166, bb.if.else.166 ; conditional branch
+
+if.then.166:
+  branch bb.if.cond.167 ; unconditional branch
+
+if.cond.167:
+  cmp %1271, #32767, %1677
+  condbr %1678, bb.if.then.167, bb.if.else.167 ; conditional branch
+
+if.then.167:
+  move %1679, %14 ; Complex GEP (simplified)
+  load %1680, %1679 ; Load from memory
+  div %1681, %1271, %1680
+  add %1682, %1681, #65536
+  sub %1683, #15, #1
+  add %1684, %1683, #1
+  move %1685, %14 ; Complex GEP (simplified)
+  load %1686, %1685 ; Load from memory
+  sub %1687, %1682, %1686
+  branch bb.if.merge.167 ; unconditional branch
+
+if.else.167:
+  move %1688, %14 ; Complex GEP (simplified)
+  load %1689, %1688 ; Load from memory
+  div %1690, %1271, %1689
+  branch bb.if.merge.167 ; unconditional branch
+
+if.merge.167:
+  branch bb.if.merge.166 ; unconditional branch
+
+if.else.166:
+  branch bb.if.merge.166 ; unconditional branch
+
+if.merge.166:
+  branch bb.if.merge.164 ; unconditional branch
+
+if.merge.164:
+  branch bb.while.cond.68 ; unconditional branch
+
+while.exit.68:
+  branch bb.if.cond.168 ; unconditional branch
+
+if.cond.168:
+  move %1691, %14 ; Complex GEP (simplified)
+  load %1692, %1691 ; Load from memory
+  cmp %1692, %1693, %1694
+  condbr %1695, bb.if.then.168, bb.if.merge.168 ; conditional branch
+
+if.then.168:
+  return #1 ; Function return
+
+if.merge.168:
+  add %1696, %1268, #1
+  branch bb.while.cond.67 ; unconditional branch
+
+while.exit.67:
+  return #0 ; Function return
+}
+
+define i32 @main() {
+  ; Virtual registers: 1
+  ; v0 : i32
+
+entry:
+  call @global, %0
+  return %0 ; Function return
+}
+
+define i32 @putarray(i32, ptr) external
+
+define i32 @putch(i32) external
+
+define i32 @putf(ptr) external
+
+define i32 @putfarray(i32, ptr) external
+
+define i32 @putfloat(f32) external
+
+define i32 @putint(i32) external
+

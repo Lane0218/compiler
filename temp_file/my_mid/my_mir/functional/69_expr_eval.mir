@@ -1,0 +1,2174 @@
+; Module: main_module
+; Functions: 26
+; Global variables: 6
+; Total instructions: 1243
+; Total basic blocks: 90
+; Total virtual registers: 696
+
+; Global Variables
+@TOKEN_NUM = constant ptr[4]
+@TOKEN_OTHE = constant ptr[4]
+@cur_token = global ptr[4]
+@last_char = global ptr[4]
+@num = global ptr[4]
+@other = global ptr[4]
+
+define i32 @_sysy_starttime(i32) external
+
+define i32 @_sysy_stoptime(i32) external
+
+define i32 @eval() {
+  ; Virtual registers: 573
+  ; v572 : i32
+  ; v571 : ptr
+  ; v570 : i32
+  ; v569 : ptr
+  ; v568 : i32
+  ; v567 : ptr
+  ; v566 : i32
+  ; v565 : ptr
+  ; v564 : i32
+  ; v563 : ptr
+  ; v562 : i32
+  ; v561 : i32
+  ; v560 : i32
+  ; v559 : ptr
+  ; v558 : i32
+  ; v557 : i32
+  ; v556 : i32
+  ; v555 : ptr
+  ; v554 : i32
+  ; v553 : i32
+  ; v552 : i32
+  ; v551 : i32
+  ; v550 : ptr
+  ; v549 : i32
+  ; v548 : ptr
+  ; v547 : i32
+  ; v546 : ptr
+  ; v545 : i32
+  ; v544 : ptr
+  ; v543 : i32
+  ; v542 : ptr
+  ; v541 : i32
+  ; v256 : ptr
+  ; v255 : ptr
+  ; v254 : ptr
+  ; v253 : ptr
+  ; v252 : ptr
+  ; v251 : ptr
+  ; v250 : ptr
+  ; v249 : ptr
+  ; v248 : ptr
+  ; v247 : ptr
+  ; v246 : ptr
+  ; v245 : ptr
+  ; v244 : ptr
+  ; v243 : ptr
+  ; v242 : ptr
+  ; v241 : ptr
+  ; v240 : ptr
+  ; v239 : ptr
+  ; v238 : ptr
+  ; v237 : ptr
+  ; v236 : ptr
+  ; v235 : ptr
+  ; v234 : ptr
+  ; v233 : ptr
+  ; v232 : ptr
+  ; v231 : ptr
+  ; v230 : ptr
+  ; v229 : ptr
+  ; v228 : ptr
+  ; v227 : ptr
+  ; v226 : ptr
+  ; v225 : ptr
+  ; v224 : ptr
+  ; v223 : ptr
+  ; v222 : ptr
+  ; v221 : ptr
+  ; v220 : ptr
+  ; v219 : ptr
+  ; v218 : ptr
+  ; v217 : ptr
+  ; v216 : ptr
+  ; v215 : ptr
+  ; v214 : ptr
+  ; v213 : ptr
+  ; v212 : ptr
+  ; v211 : ptr
+  ; v210 : ptr
+  ; v209 : ptr
+  ; v208 : ptr
+  ; v207 : ptr
+  ; v206 : ptr
+  ; v205 : ptr
+  ; v204 : ptr
+  ; v203 : ptr
+  ; v202 : ptr
+  ; v201 : ptr
+  ; v200 : ptr
+  ; v199 : ptr
+  ; v198 : ptr
+  ; v197 : ptr
+  ; v196 : ptr
+  ; v195 : ptr
+  ; v194 : ptr
+  ; v193 : ptr
+  ; v192 : ptr
+  ; v191 : ptr
+  ; v190 : ptr
+  ; v189 : ptr
+  ; v188 : ptr
+  ; v187 : ptr
+  ; v186 : ptr
+  ; v185 : ptr
+  ; v184 : ptr
+  ; v183 : ptr
+  ; v182 : ptr
+  ; v181 : ptr
+  ; v180 : ptr
+  ; v179 : ptr
+  ; v178 : ptr
+  ; v177 : ptr
+  ; v176 : ptr
+  ; v175 : ptr
+  ; v174 : ptr
+  ; v173 : ptr
+  ; v172 : ptr
+  ; v171 : ptr
+  ; v170 : ptr
+  ; v169 : ptr
+  ; v168 : ptr
+  ; v167 : ptr
+  ; v166 : ptr
+  ; v165 : ptr
+  ; v164 : ptr
+  ; v163 : ptr
+  ; v162 : ptr
+  ; v161 : ptr
+  ; v160 : ptr
+  ; v159 : ptr
+  ; v158 : ptr
+  ; v157 : ptr
+  ; v156 : ptr
+  ; v155 : ptr
+  ; v154 : ptr
+  ; v153 : ptr
+  ; v152 : ptr
+  ; v151 : ptr
+  ; v150 : ptr
+  ; v149 : ptr
+  ; v148 : ptr
+  ; v147 : ptr
+  ; v146 : ptr
+  ; v145 : ptr
+  ; v144 : ptr
+  ; v143 : ptr
+  ; v142 : ptr
+  ; v141 : ptr
+  ; v140 : ptr
+  ; v139 : ptr
+  ; v138 : ptr
+  ; v137 : ptr
+  ; v136 : ptr
+  ; v135 : ptr
+  ; v134 : ptr
+  ; v133 : ptr
+  ; v132 : ptr
+  ; v131 : ptr
+  ; v130 : ptr
+  ; v129 : ptr
+  ; v128 : ptr
+  ; v127 : ptr
+  ; v58 : ptr
+  ; v57 : ptr
+  ; v56 : ptr
+  ; v55 : ptr
+  ; v54 : ptr
+  ; v53 : ptr
+  ; v52 : ptr
+  ; v51 : ptr
+  ; v50 : ptr
+  ; v49 : ptr
+  ; v48 : ptr
+  ; v47 : ptr
+  ; v46 : ptr
+  ; v45 : ptr
+  ; v44 : ptr
+  ; v43 : ptr
+  ; v42 : ptr
+  ; v41 : ptr
+  ; v40 : ptr
+  ; v39 : ptr
+  ; v38 : ptr
+  ; v37 : ptr
+  ; v36 : ptr
+  ; v35 : ptr
+  ; v34 : ptr
+  ; v33 : ptr
+  ; v32 : ptr
+  ; v31 : ptr
+  ; v30 : ptr
+  ; v29 : ptr
+  ; v12 : ptr
+  ; v11 : ptr
+  ; v10 : ptr
+  ; v9 : ptr
+  ; v8 : ptr
+  ; v7 : ptr
+  ; v6 : ptr
+  ; v5 : ptr
+  ; v4 : ptr
+  ; v3 : ptr
+  ; v2 : ptr
+  ; v1 : ptr
+  ; v0 : ptr
+  ; v13 : ptr
+  ; v14 : ptr
+  ; v15 : ptr
+  ; v16 : ptr
+  ; v17 : ptr
+  ; v18 : ptr
+  ; v19 : ptr
+  ; v20 : ptr
+  ; v21 : ptr
+  ; v22 : ptr
+  ; v23 : ptr
+  ; v24 : ptr
+  ; v25 : ptr
+  ; v26 : ptr
+  ; v27 : ptr
+  ; v28 : ptr
+  ; v59 : ptr
+  ; v60 : ptr
+  ; v61 : ptr
+  ; v62 : ptr
+  ; v63 : ptr
+  ; v64 : ptr
+  ; v65 : ptr
+  ; v66 : ptr
+  ; v67 : ptr
+  ; v68 : ptr
+  ; v69 : ptr
+  ; v70 : ptr
+  ; v71 : ptr
+  ; v72 : ptr
+  ; v73 : ptr
+  ; v74 : ptr
+  ; v75 : ptr
+  ; v76 : ptr
+  ; v77 : ptr
+  ; v78 : ptr
+  ; v79 : ptr
+  ; v80 : ptr
+  ; v81 : ptr
+  ; v82 : ptr
+  ; v83 : ptr
+  ; v84 : ptr
+  ; v85 : ptr
+  ; v86 : ptr
+  ; v87 : ptr
+  ; v88 : ptr
+  ; v89 : ptr
+  ; v90 : ptr
+  ; v91 : ptr
+  ; v92 : ptr
+  ; v93 : ptr
+  ; v94 : ptr
+  ; v95 : ptr
+  ; v96 : ptr
+  ; v97 : ptr
+  ; v98 : ptr
+  ; v99 : ptr
+  ; v100 : ptr
+  ; v101 : ptr
+  ; v102 : ptr
+  ; v103 : ptr
+  ; v104 : ptr
+  ; v105 : ptr
+  ; v106 : ptr
+  ; v107 : ptr
+  ; v108 : ptr
+  ; v109 : ptr
+  ; v110 : ptr
+  ; v111 : ptr
+  ; v112 : ptr
+  ; v113 : ptr
+  ; v114 : ptr
+  ; v115 : ptr
+  ; v116 : ptr
+  ; v117 : ptr
+  ; v118 : ptr
+  ; v119 : ptr
+  ; v120 : ptr
+  ; v121 : ptr
+  ; v122 : ptr
+  ; v123 : ptr
+  ; v124 : ptr
+  ; v125 : ptr
+  ; v126 : ptr
+  ; v257 : ptr
+  ; v258 : ptr
+  ; v259 : ptr
+  ; v260 : ptr
+  ; v261 : ptr
+  ; v262 : ptr
+  ; v263 : ptr
+  ; v264 : ptr
+  ; v265 : ptr
+  ; v266 : ptr
+  ; v267 : ptr
+  ; v268 : ptr
+  ; v269 : ptr
+  ; v270 : ptr
+  ; v271 : ptr
+  ; v272 : ptr
+  ; v273 : ptr
+  ; v274 : ptr
+  ; v275 : ptr
+  ; v276 : ptr
+  ; v277 : ptr
+  ; v278 : ptr
+  ; v279 : ptr
+  ; v280 : ptr
+  ; v281 : ptr
+  ; v282 : ptr
+  ; v283 : ptr
+  ; v284 : ptr
+  ; v285 : ptr
+  ; v286 : ptr
+  ; v287 : ptr
+  ; v288 : ptr
+  ; v289 : ptr
+  ; v290 : ptr
+  ; v291 : ptr
+  ; v292 : ptr
+  ; v293 : ptr
+  ; v294 : ptr
+  ; v295 : ptr
+  ; v296 : ptr
+  ; v297 : ptr
+  ; v298 : ptr
+  ; v299 : ptr
+  ; v300 : ptr
+  ; v301 : ptr
+  ; v302 : ptr
+  ; v303 : ptr
+  ; v304 : ptr
+  ; v305 : ptr
+  ; v306 : ptr
+  ; v307 : ptr
+  ; v308 : ptr
+  ; v309 : ptr
+  ; v310 : ptr
+  ; v311 : ptr
+  ; v312 : ptr
+  ; v313 : ptr
+  ; v314 : ptr
+  ; v315 : ptr
+  ; v316 : ptr
+  ; v317 : ptr
+  ; v318 : ptr
+  ; v319 : ptr
+  ; v320 : ptr
+  ; v321 : ptr
+  ; v322 : ptr
+  ; v323 : ptr
+  ; v324 : ptr
+  ; v325 : ptr
+  ; v326 : ptr
+  ; v327 : ptr
+  ; v328 : ptr
+  ; v329 : ptr
+  ; v330 : ptr
+  ; v331 : ptr
+  ; v332 : ptr
+  ; v333 : ptr
+  ; v334 : ptr
+  ; v335 : ptr
+  ; v336 : ptr
+  ; v337 : ptr
+  ; v338 : ptr
+  ; v339 : ptr
+  ; v340 : ptr
+  ; v341 : ptr
+  ; v342 : ptr
+  ; v343 : ptr
+  ; v344 : ptr
+  ; v345 : ptr
+  ; v346 : ptr
+  ; v347 : ptr
+  ; v348 : ptr
+  ; v349 : ptr
+  ; v350 : ptr
+  ; v351 : ptr
+  ; v352 : ptr
+  ; v353 : ptr
+  ; v354 : ptr
+  ; v355 : ptr
+  ; v356 : ptr
+  ; v357 : ptr
+  ; v358 : ptr
+  ; v359 : ptr
+  ; v360 : ptr
+  ; v361 : ptr
+  ; v362 : ptr
+  ; v363 : ptr
+  ; v364 : ptr
+  ; v365 : ptr
+  ; v366 : ptr
+  ; v367 : ptr
+  ; v368 : ptr
+  ; v369 : ptr
+  ; v370 : ptr
+  ; v371 : ptr
+  ; v372 : ptr
+  ; v373 : ptr
+  ; v374 : ptr
+  ; v375 : ptr
+  ; v376 : ptr
+  ; v377 : ptr
+  ; v378 : ptr
+  ; v379 : ptr
+  ; v380 : ptr
+  ; v381 : ptr
+  ; v382 : ptr
+  ; v383 : ptr
+  ; v384 : ptr
+  ; v385 : ptr
+  ; v386 : ptr
+  ; v387 : ptr
+  ; v388 : ptr
+  ; v389 : ptr
+  ; v390 : ptr
+  ; v391 : ptr
+  ; v392 : ptr
+  ; v393 : ptr
+  ; v394 : ptr
+  ; v395 : ptr
+  ; v396 : ptr
+  ; v397 : ptr
+  ; v398 : ptr
+  ; v399 : ptr
+  ; v400 : ptr
+  ; v401 : ptr
+  ; v402 : ptr
+  ; v403 : ptr
+  ; v404 : ptr
+  ; v405 : ptr
+  ; v406 : ptr
+  ; v407 : ptr
+  ; v408 : ptr
+  ; v409 : ptr
+  ; v410 : ptr
+  ; v411 : ptr
+  ; v412 : ptr
+  ; v413 : ptr
+  ; v414 : ptr
+  ; v415 : ptr
+  ; v416 : ptr
+  ; v417 : ptr
+  ; v418 : ptr
+  ; v419 : ptr
+  ; v420 : ptr
+  ; v421 : ptr
+  ; v422 : ptr
+  ; v423 : ptr
+  ; v424 : ptr
+  ; v425 : ptr
+  ; v426 : ptr
+  ; v427 : ptr
+  ; v428 : ptr
+  ; v429 : ptr
+  ; v430 : ptr
+  ; v431 : ptr
+  ; v432 : ptr
+  ; v433 : ptr
+  ; v434 : ptr
+  ; v435 : ptr
+  ; v436 : ptr
+  ; v437 : ptr
+  ; v438 : ptr
+  ; v439 : ptr
+  ; v440 : ptr
+  ; v441 : ptr
+  ; v442 : ptr
+  ; v443 : ptr
+  ; v444 : ptr
+  ; v445 : ptr
+  ; v446 : ptr
+  ; v447 : ptr
+  ; v448 : ptr
+  ; v449 : ptr
+  ; v450 : ptr
+  ; v451 : ptr
+  ; v452 : ptr
+  ; v453 : ptr
+  ; v454 : ptr
+  ; v455 : ptr
+  ; v456 : ptr
+  ; v457 : ptr
+  ; v458 : ptr
+  ; v459 : ptr
+  ; v460 : ptr
+  ; v461 : ptr
+  ; v462 : ptr
+  ; v463 : ptr
+  ; v464 : ptr
+  ; v465 : ptr
+  ; v466 : ptr
+  ; v467 : ptr
+  ; v468 : ptr
+  ; v469 : ptr
+  ; v470 : ptr
+  ; v471 : ptr
+  ; v472 : ptr
+  ; v473 : ptr
+  ; v474 : ptr
+  ; v475 : ptr
+  ; v476 : ptr
+  ; v477 : ptr
+  ; v478 : ptr
+  ; v479 : ptr
+  ; v480 : ptr
+  ; v481 : ptr
+  ; v482 : ptr
+  ; v483 : ptr
+  ; v484 : ptr
+  ; v485 : ptr
+  ; v486 : ptr
+  ; v487 : ptr
+  ; v488 : ptr
+  ; v489 : ptr
+  ; v490 : ptr
+  ; v491 : ptr
+  ; v492 : ptr
+  ; v493 : ptr
+  ; v494 : ptr
+  ; v495 : ptr
+  ; v496 : ptr
+  ; v497 : ptr
+  ; v498 : ptr
+  ; v499 : ptr
+  ; v500 : ptr
+  ; v501 : ptr
+  ; v502 : ptr
+  ; v503 : ptr
+  ; v504 : ptr
+  ; v505 : ptr
+  ; v506 : ptr
+  ; v507 : ptr
+  ; v508 : ptr
+  ; v509 : ptr
+  ; v510 : ptr
+  ; v511 : ptr
+  ; v512 : ptr
+  ; v513 : ptr
+  ; v514 : ptr
+  ; v515 : i32
+  ; v516 : i32
+  ; v517 : i32
+  ; v518 : i32
+  ; v519 : ptr
+  ; v520 : ptr
+  ; v521 : i32
+  ; v522 : i32
+  ; v523 : i32
+  ; v524 : i32
+  ; v525 : i32
+  ; v526 : ptr
+  ; v527 : i32
+  ; v528 : i32
+  ; v529 : i32
+  ; v530 : i32
+  ; v531 : i32
+  ; v532 : ptr
+  ; v533 : i32
+  ; v534 : i32
+  ; v535 : i32
+  ; v536 : ptr
+  ; v537 : i32
+  ; v538 : i32
+  ; v539 : i32
+  ; v540 : i32
+
+entry:
+  alloca %0, #4 ; Stack allocation
+  move %1, %0 ; Complex GEP (simplified)
+  store #0, %1 ; Store to memory
+  move %2, %0 ; Complex GEP (simplified)
+  store #0, %2 ; Store to memory
+  move %3, %0 ; Complex GEP (simplified)
+  store #0, %3 ; Store to memory
+  move %4, %0 ; Complex GEP (simplified)
+  store #0, %4 ; Store to memory
+  move %5, %0 ; Complex GEP (simplified)
+  store #0, %5 ; Store to memory
+  move %6, %0 ; Complex GEP (simplified)
+  store #0, %6 ; Store to memory
+  move %7, %0 ; Complex GEP (simplified)
+  store #0, %7 ; Store to memory
+  move %8, %0 ; Complex GEP (simplified)
+  store #0, %8 ; Store to memory
+  move %9, %0 ; Complex GEP (simplified)
+  store #0, %9 ; Store to memory
+  move %10, %0 ; Complex GEP (simplified)
+  store #0, %10 ; Store to memory
+  move %11, %0 ; Complex GEP (simplified)
+  store #0, %11 ; Store to memory
+  move %12, %0 ; Complex GEP (simplified)
+  store #0, %12 ; Store to memory
+  move %13, %0 ; Complex GEP (simplified)
+  store #0, %13 ; Store to memory
+  move %14, %0 ; Complex GEP (simplified)
+  store #0, %14 ; Store to memory
+  move %15, %0 ; Complex GEP (simplified)
+  store #0, %15 ; Store to memory
+  move %16, %0 ; Complex GEP (simplified)
+  store #0, %16 ; Store to memory
+  move %17, %0 ; Complex GEP (simplified)
+  store #0, %17 ; Store to memory
+  move %18, %0 ; Complex GEP (simplified)
+  store #0, %18 ; Store to memory
+  move %19, %0 ; Complex GEP (simplified)
+  store #0, %19 ; Store to memory
+  move %20, %0 ; Complex GEP (simplified)
+  store #0, %20 ; Store to memory
+  move %21, %0 ; Complex GEP (simplified)
+  store #0, %21 ; Store to memory
+  move %22, %0 ; Complex GEP (simplified)
+  store #0, %22 ; Store to memory
+  move %23, %0 ; Complex GEP (simplified)
+  store #0, %23 ; Store to memory
+  move %24, %0 ; Complex GEP (simplified)
+  store #0, %24 ; Store to memory
+  move %25, %0 ; Complex GEP (simplified)
+  store #0, %25 ; Store to memory
+  move %26, %0 ; Complex GEP (simplified)
+  store #0, %26 ; Store to memory
+  move %27, %0 ; Complex GEP (simplified)
+  store #0, %27 ; Store to memory
+  move %28, %0 ; Complex GEP (simplified)
+  store #0, %28 ; Store to memory
+  move %29, %0 ; Complex GEP (simplified)
+  store #0, %29 ; Store to memory
+  move %30, %0 ; Complex GEP (simplified)
+  store #0, %30 ; Store to memory
+  move %31, %0 ; Complex GEP (simplified)
+  store #0, %31 ; Store to memory
+  move %32, %0 ; Complex GEP (simplified)
+  store #0, %32 ; Store to memory
+  move %33, %0 ; Complex GEP (simplified)
+  store #0, %33 ; Store to memory
+  move %34, %0 ; Complex GEP (simplified)
+  store #0, %34 ; Store to memory
+  move %35, %0 ; Complex GEP (simplified)
+  store #0, %35 ; Store to memory
+  move %36, %0 ; Complex GEP (simplified)
+  store #0, %36 ; Store to memory
+  move %37, %0 ; Complex GEP (simplified)
+  store #0, %37 ; Store to memory
+  move %38, %0 ; Complex GEP (simplified)
+  store #0, %38 ; Store to memory
+  move %39, %0 ; Complex GEP (simplified)
+  store #0, %39 ; Store to memory
+  move %40, %0 ; Complex GEP (simplified)
+  store #0, %40 ; Store to memory
+  move %41, %0 ; Complex GEP (simplified)
+  store #0, %41 ; Store to memory
+  move %42, %0 ; Complex GEP (simplified)
+  store #0, %42 ; Store to memory
+  move %43, %0 ; Complex GEP (simplified)
+  store #0, %43 ; Store to memory
+  move %44, %0 ; Complex GEP (simplified)
+  store #0, %44 ; Store to memory
+  move %45, %0 ; Complex GEP (simplified)
+  store #0, %45 ; Store to memory
+  move %46, %0 ; Complex GEP (simplified)
+  store #0, %46 ; Store to memory
+  move %47, %0 ; Complex GEP (simplified)
+  store #0, %47 ; Store to memory
+  move %48, %0 ; Complex GEP (simplified)
+  store #0, %48 ; Store to memory
+  move %49, %0 ; Complex GEP (simplified)
+  store #0, %49 ; Store to memory
+  move %50, %0 ; Complex GEP (simplified)
+  store #0, %50 ; Store to memory
+  move %51, %0 ; Complex GEP (simplified)
+  store #0, %51 ; Store to memory
+  move %52, %0 ; Complex GEP (simplified)
+  store #0, %52 ; Store to memory
+  move %53, %0 ; Complex GEP (simplified)
+  store #0, %53 ; Store to memory
+  move %54, %0 ; Complex GEP (simplified)
+  store #0, %54 ; Store to memory
+  move %55, %0 ; Complex GEP (simplified)
+  store #0, %55 ; Store to memory
+  move %56, %0 ; Complex GEP (simplified)
+  store #0, %56 ; Store to memory
+  move %57, %0 ; Complex GEP (simplified)
+  store #0, %57 ; Store to memory
+  move %58, %0 ; Complex GEP (simplified)
+  store #0, %58 ; Store to memory
+  move %59, %0 ; Complex GEP (simplified)
+  store #0, %59 ; Store to memory
+  move %60, %0 ; Complex GEP (simplified)
+  store #0, %60 ; Store to memory
+  move %61, %0 ; Complex GEP (simplified)
+  store #0, %61 ; Store to memory
+  move %62, %0 ; Complex GEP (simplified)
+  store #0, %62 ; Store to memory
+  move %63, %0 ; Complex GEP (simplified)
+  store #0, %63 ; Store to memory
+  move %64, %0 ; Complex GEP (simplified)
+  store #0, %64 ; Store to memory
+  move %65, %0 ; Complex GEP (simplified)
+  store #0, %65 ; Store to memory
+  move %66, %0 ; Complex GEP (simplified)
+  store #0, %66 ; Store to memory
+  move %67, %0 ; Complex GEP (simplified)
+  store #0, %67 ; Store to memory
+  move %68, %0 ; Complex GEP (simplified)
+  store #0, %68 ; Store to memory
+  move %69, %0 ; Complex GEP (simplified)
+  store #0, %69 ; Store to memory
+  move %70, %0 ; Complex GEP (simplified)
+  store #0, %70 ; Store to memory
+  move %71, %0 ; Complex GEP (simplified)
+  store #0, %71 ; Store to memory
+  move %72, %0 ; Complex GEP (simplified)
+  store #0, %72 ; Store to memory
+  move %73, %0 ; Complex GEP (simplified)
+  store #0, %73 ; Store to memory
+  move %74, %0 ; Complex GEP (simplified)
+  store #0, %74 ; Store to memory
+  move %75, %0 ; Complex GEP (simplified)
+  store #0, %75 ; Store to memory
+  move %76, %0 ; Complex GEP (simplified)
+  store #0, %76 ; Store to memory
+  move %77, %0 ; Complex GEP (simplified)
+  store #0, %77 ; Store to memory
+  move %78, %0 ; Complex GEP (simplified)
+  store #0, %78 ; Store to memory
+  move %79, %0 ; Complex GEP (simplified)
+  store #0, %79 ; Store to memory
+  move %80, %0 ; Complex GEP (simplified)
+  store #0, %80 ; Store to memory
+  move %81, %0 ; Complex GEP (simplified)
+  store #0, %81 ; Store to memory
+  move %82, %0 ; Complex GEP (simplified)
+  store #0, %82 ; Store to memory
+  move %83, %0 ; Complex GEP (simplified)
+  store #0, %83 ; Store to memory
+  move %84, %0 ; Complex GEP (simplified)
+  store #0, %84 ; Store to memory
+  move %85, %0 ; Complex GEP (simplified)
+  store #0, %85 ; Store to memory
+  move %86, %0 ; Complex GEP (simplified)
+  store #0, %86 ; Store to memory
+  move %87, %0 ; Complex GEP (simplified)
+  store #0, %87 ; Store to memory
+  move %88, %0 ; Complex GEP (simplified)
+  store #0, %88 ; Store to memory
+  move %89, %0 ; Complex GEP (simplified)
+  store #0, %89 ; Store to memory
+  move %90, %0 ; Complex GEP (simplified)
+  store #0, %90 ; Store to memory
+  move %91, %0 ; Complex GEP (simplified)
+  store #0, %91 ; Store to memory
+  move %92, %0 ; Complex GEP (simplified)
+  store #0, %92 ; Store to memory
+  move %93, %0 ; Complex GEP (simplified)
+  store #0, %93 ; Store to memory
+  move %94, %0 ; Complex GEP (simplified)
+  store #0, %94 ; Store to memory
+  move %95, %0 ; Complex GEP (simplified)
+  store #0, %95 ; Store to memory
+  move %96, %0 ; Complex GEP (simplified)
+  store #0, %96 ; Store to memory
+  move %97, %0 ; Complex GEP (simplified)
+  store #0, %97 ; Store to memory
+  move %98, %0 ; Complex GEP (simplified)
+  store #0, %98 ; Store to memory
+  move %99, %0 ; Complex GEP (simplified)
+  store #0, %99 ; Store to memory
+  move %100, %0 ; Complex GEP (simplified)
+  store #0, %100 ; Store to memory
+  move %101, %0 ; Complex GEP (simplified)
+  store #0, %101 ; Store to memory
+  move %102, %0 ; Complex GEP (simplified)
+  store #0, %102 ; Store to memory
+  move %103, %0 ; Complex GEP (simplified)
+  store #0, %103 ; Store to memory
+  move %104, %0 ; Complex GEP (simplified)
+  store #0, %104 ; Store to memory
+  move %105, %0 ; Complex GEP (simplified)
+  store #0, %105 ; Store to memory
+  move %106, %0 ; Complex GEP (simplified)
+  store #0, %106 ; Store to memory
+  move %107, %0 ; Complex GEP (simplified)
+  store #0, %107 ; Store to memory
+  move %108, %0 ; Complex GEP (simplified)
+  store #0, %108 ; Store to memory
+  move %109, %0 ; Complex GEP (simplified)
+  store #0, %109 ; Store to memory
+  move %110, %0 ; Complex GEP (simplified)
+  store #0, %110 ; Store to memory
+  move %111, %0 ; Complex GEP (simplified)
+  store #0, %111 ; Store to memory
+  move %112, %0 ; Complex GEP (simplified)
+  store #0, %112 ; Store to memory
+  move %113, %0 ; Complex GEP (simplified)
+  store #0, %113 ; Store to memory
+  move %114, %0 ; Complex GEP (simplified)
+  store #0, %114 ; Store to memory
+  move %115, %0 ; Complex GEP (simplified)
+  store #0, %115 ; Store to memory
+  move %116, %0 ; Complex GEP (simplified)
+  store #0, %116 ; Store to memory
+  move %117, %0 ; Complex GEP (simplified)
+  store #0, %117 ; Store to memory
+  move %118, %0 ; Complex GEP (simplified)
+  store #0, %118 ; Store to memory
+  move %119, %0 ; Complex GEP (simplified)
+  store #0, %119 ; Store to memory
+  move %120, %0 ; Complex GEP (simplified)
+  store #0, %120 ; Store to memory
+  move %121, %0 ; Complex GEP (simplified)
+  store #0, %121 ; Store to memory
+  move %122, %0 ; Complex GEP (simplified)
+  store #0, %122 ; Store to memory
+  move %123, %0 ; Complex GEP (simplified)
+  store #0, %123 ; Store to memory
+  move %124, %0 ; Complex GEP (simplified)
+  store #0, %124 ; Store to memory
+  move %125, %0 ; Complex GEP (simplified)
+  store #0, %125 ; Store to memory
+  move %126, %0 ; Complex GEP (simplified)
+  store #0, %126 ; Store to memory
+  move %127, %0 ; Complex GEP (simplified)
+  store #0, %127 ; Store to memory
+  move %128, %0 ; Complex GEP (simplified)
+  store #0, %128 ; Store to memory
+  move %129, %0 ; Complex GEP (simplified)
+  store #0, %129 ; Store to memory
+  move %130, %0 ; Complex GEP (simplified)
+  store #0, %130 ; Store to memory
+  move %131, %0 ; Complex GEP (simplified)
+  store #0, %131 ; Store to memory
+  move %132, %0 ; Complex GEP (simplified)
+  store #0, %132 ; Store to memory
+  move %133, %0 ; Complex GEP (simplified)
+  store #0, %133 ; Store to memory
+  move %134, %0 ; Complex GEP (simplified)
+  store #0, %134 ; Store to memory
+  move %135, %0 ; Complex GEP (simplified)
+  store #0, %135 ; Store to memory
+  move %136, %0 ; Complex GEP (simplified)
+  store #0, %136 ; Store to memory
+  move %137, %0 ; Complex GEP (simplified)
+  store #0, %137 ; Store to memory
+  move %138, %0 ; Complex GEP (simplified)
+  store #0, %138 ; Store to memory
+  move %139, %0 ; Complex GEP (simplified)
+  store #0, %139 ; Store to memory
+  move %140, %0 ; Complex GEP (simplified)
+  store #0, %140 ; Store to memory
+  move %141, %0 ; Complex GEP (simplified)
+  store #0, %141 ; Store to memory
+  move %142, %0 ; Complex GEP (simplified)
+  store #0, %142 ; Store to memory
+  move %143, %0 ; Complex GEP (simplified)
+  store #0, %143 ; Store to memory
+  move %144, %0 ; Complex GEP (simplified)
+  store #0, %144 ; Store to memory
+  move %145, %0 ; Complex GEP (simplified)
+  store #0, %145 ; Store to memory
+  move %146, %0 ; Complex GEP (simplified)
+  store #0, %146 ; Store to memory
+  move %147, %0 ; Complex GEP (simplified)
+  store #0, %147 ; Store to memory
+  move %148, %0 ; Complex GEP (simplified)
+  store #0, %148 ; Store to memory
+  move %149, %0 ; Complex GEP (simplified)
+  store #0, %149 ; Store to memory
+  move %150, %0 ; Complex GEP (simplified)
+  store #0, %150 ; Store to memory
+  move %151, %0 ; Complex GEP (simplified)
+  store #0, %151 ; Store to memory
+  move %152, %0 ; Complex GEP (simplified)
+  store #0, %152 ; Store to memory
+  move %153, %0 ; Complex GEP (simplified)
+  store #0, %153 ; Store to memory
+  move %154, %0 ; Complex GEP (simplified)
+  store #0, %154 ; Store to memory
+  move %155, %0 ; Complex GEP (simplified)
+  store #0, %155 ; Store to memory
+  move %156, %0 ; Complex GEP (simplified)
+  store #0, %156 ; Store to memory
+  move %157, %0 ; Complex GEP (simplified)
+  store #0, %157 ; Store to memory
+  move %158, %0 ; Complex GEP (simplified)
+  store #0, %158 ; Store to memory
+  move %159, %0 ; Complex GEP (simplified)
+  store #0, %159 ; Store to memory
+  move %160, %0 ; Complex GEP (simplified)
+  store #0, %160 ; Store to memory
+  move %161, %0 ; Complex GEP (simplified)
+  store #0, %161 ; Store to memory
+  move %162, %0 ; Complex GEP (simplified)
+  store #0, %162 ; Store to memory
+  move %163, %0 ; Complex GEP (simplified)
+  store #0, %163 ; Store to memory
+  move %164, %0 ; Complex GEP (simplified)
+  store #0, %164 ; Store to memory
+  move %165, %0 ; Complex GEP (simplified)
+  store #0, %165 ; Store to memory
+  move %166, %0 ; Complex GEP (simplified)
+  store #0, %166 ; Store to memory
+  move %167, %0 ; Complex GEP (simplified)
+  store #0, %167 ; Store to memory
+  move %168, %0 ; Complex GEP (simplified)
+  store #0, %168 ; Store to memory
+  move %169, %0 ; Complex GEP (simplified)
+  store #0, %169 ; Store to memory
+  move %170, %0 ; Complex GEP (simplified)
+  store #0, %170 ; Store to memory
+  move %171, %0 ; Complex GEP (simplified)
+  store #0, %171 ; Store to memory
+  move %172, %0 ; Complex GEP (simplified)
+  store #0, %172 ; Store to memory
+  move %173, %0 ; Complex GEP (simplified)
+  store #0, %173 ; Store to memory
+  move %174, %0 ; Complex GEP (simplified)
+  store #0, %174 ; Store to memory
+  move %175, %0 ; Complex GEP (simplified)
+  store #0, %175 ; Store to memory
+  move %176, %0 ; Complex GEP (simplified)
+  store #0, %176 ; Store to memory
+  move %177, %0 ; Complex GEP (simplified)
+  store #0, %177 ; Store to memory
+  move %178, %0 ; Complex GEP (simplified)
+  store #0, %178 ; Store to memory
+  move %179, %0 ; Complex GEP (simplified)
+  store #0, %179 ; Store to memory
+  move %180, %0 ; Complex GEP (simplified)
+  store #0, %180 ; Store to memory
+  move %181, %0 ; Complex GEP (simplified)
+  store #0, %181 ; Store to memory
+  move %182, %0 ; Complex GEP (simplified)
+  store #0, %182 ; Store to memory
+  move %183, %0 ; Complex GEP (simplified)
+  store #0, %183 ; Store to memory
+  move %184, %0 ; Complex GEP (simplified)
+  store #0, %184 ; Store to memory
+  move %185, %0 ; Complex GEP (simplified)
+  store #0, %185 ; Store to memory
+  move %186, %0 ; Complex GEP (simplified)
+  store #0, %186 ; Store to memory
+  move %187, %0 ; Complex GEP (simplified)
+  store #0, %187 ; Store to memory
+  move %188, %0 ; Complex GEP (simplified)
+  store #0, %188 ; Store to memory
+  move %189, %0 ; Complex GEP (simplified)
+  store #0, %189 ; Store to memory
+  move %190, %0 ; Complex GEP (simplified)
+  store #0, %190 ; Store to memory
+  move %191, %0 ; Complex GEP (simplified)
+  store #0, %191 ; Store to memory
+  move %192, %0 ; Complex GEP (simplified)
+  store #0, %192 ; Store to memory
+  move %193, %0 ; Complex GEP (simplified)
+  store #0, %193 ; Store to memory
+  move %194, %0 ; Complex GEP (simplified)
+  store #0, %194 ; Store to memory
+  move %195, %0 ; Complex GEP (simplified)
+  store #0, %195 ; Store to memory
+  move %196, %0 ; Complex GEP (simplified)
+  store #0, %196 ; Store to memory
+  move %197, %0 ; Complex GEP (simplified)
+  store #0, %197 ; Store to memory
+  move %198, %0 ; Complex GEP (simplified)
+  store #0, %198 ; Store to memory
+  move %199, %0 ; Complex GEP (simplified)
+  store #0, %199 ; Store to memory
+  move %200, %0 ; Complex GEP (simplified)
+  store #0, %200 ; Store to memory
+  move %201, %0 ; Complex GEP (simplified)
+  store #0, %201 ; Store to memory
+  move %202, %0 ; Complex GEP (simplified)
+  store #0, %202 ; Store to memory
+  move %203, %0 ; Complex GEP (simplified)
+  store #0, %203 ; Store to memory
+  move %204, %0 ; Complex GEP (simplified)
+  store #0, %204 ; Store to memory
+  move %205, %0 ; Complex GEP (simplified)
+  store #0, %205 ; Store to memory
+  move %206, %0 ; Complex GEP (simplified)
+  store #0, %206 ; Store to memory
+  move %207, %0 ; Complex GEP (simplified)
+  store #0, %207 ; Store to memory
+  move %208, %0 ; Complex GEP (simplified)
+  store #0, %208 ; Store to memory
+  move %209, %0 ; Complex GEP (simplified)
+  store #0, %209 ; Store to memory
+  move %210, %0 ; Complex GEP (simplified)
+  store #0, %210 ; Store to memory
+  move %211, %0 ; Complex GEP (simplified)
+  store #0, %211 ; Store to memory
+  move %212, %0 ; Complex GEP (simplified)
+  store #0, %212 ; Store to memory
+  move %213, %0 ; Complex GEP (simplified)
+  store #0, %213 ; Store to memory
+  move %214, %0 ; Complex GEP (simplified)
+  store #0, %214 ; Store to memory
+  move %215, %0 ; Complex GEP (simplified)
+  store #0, %215 ; Store to memory
+  move %216, %0 ; Complex GEP (simplified)
+  store #0, %216 ; Store to memory
+  move %217, %0 ; Complex GEP (simplified)
+  store #0, %217 ; Store to memory
+  move %218, %0 ; Complex GEP (simplified)
+  store #0, %218 ; Store to memory
+  move %219, %0 ; Complex GEP (simplified)
+  store #0, %219 ; Store to memory
+  move %220, %0 ; Complex GEP (simplified)
+  store #0, %220 ; Store to memory
+  move %221, %0 ; Complex GEP (simplified)
+  store #0, %221 ; Store to memory
+  move %222, %0 ; Complex GEP (simplified)
+  store #0, %222 ; Store to memory
+  move %223, %0 ; Complex GEP (simplified)
+  store #0, %223 ; Store to memory
+  move %224, %0 ; Complex GEP (simplified)
+  store #0, %224 ; Store to memory
+  move %225, %0 ; Complex GEP (simplified)
+  store #0, %225 ; Store to memory
+  move %226, %0 ; Complex GEP (simplified)
+  store #0, %226 ; Store to memory
+  move %227, %0 ; Complex GEP (simplified)
+  store #0, %227 ; Store to memory
+  move %228, %0 ; Complex GEP (simplified)
+  store #0, %228 ; Store to memory
+  move %229, %0 ; Complex GEP (simplified)
+  store #0, %229 ; Store to memory
+  move %230, %0 ; Complex GEP (simplified)
+  store #0, %230 ; Store to memory
+  move %231, %0 ; Complex GEP (simplified)
+  store #0, %231 ; Store to memory
+  move %232, %0 ; Complex GEP (simplified)
+  store #0, %232 ; Store to memory
+  move %233, %0 ; Complex GEP (simplified)
+  store #0, %233 ; Store to memory
+  move %234, %0 ; Complex GEP (simplified)
+  store #0, %234 ; Store to memory
+  move %235, %0 ; Complex GEP (simplified)
+  store #0, %235 ; Store to memory
+  move %236, %0 ; Complex GEP (simplified)
+  store #0, %236 ; Store to memory
+  move %237, %0 ; Complex GEP (simplified)
+  store #0, %237 ; Store to memory
+  move %238, %0 ; Complex GEP (simplified)
+  store #0, %238 ; Store to memory
+  move %239, %0 ; Complex GEP (simplified)
+  store #0, %239 ; Store to memory
+  move %240, %0 ; Complex GEP (simplified)
+  store #0, %240 ; Store to memory
+  move %241, %0 ; Complex GEP (simplified)
+  store #0, %241 ; Store to memory
+  move %242, %0 ; Complex GEP (simplified)
+  store #0, %242 ; Store to memory
+  move %243, %0 ; Complex GEP (simplified)
+  store #0, %243 ; Store to memory
+  move %244, %0 ; Complex GEP (simplified)
+  store #0, %244 ; Store to memory
+  move %245, %0 ; Complex GEP (simplified)
+  store #0, %245 ; Store to memory
+  move %246, %0 ; Complex GEP (simplified)
+  store #0, %246 ; Store to memory
+  move %247, %0 ; Complex GEP (simplified)
+  store #0, %247 ; Store to memory
+  move %248, %0 ; Complex GEP (simplified)
+  store #0, %248 ; Store to memory
+  move %249, %0 ; Complex GEP (simplified)
+  store #0, %249 ; Store to memory
+  move %250, %0 ; Complex GEP (simplified)
+  store #0, %250 ; Store to memory
+  move %251, %0 ; Complex GEP (simplified)
+  store #0, %251 ; Store to memory
+  move %252, %0 ; Complex GEP (simplified)
+  store #0, %252 ; Store to memory
+  move %253, %0 ; Complex GEP (simplified)
+  store #0, %253 ; Store to memory
+  move %254, %0 ; Complex GEP (simplified)
+  store #0, %254 ; Store to memory
+  move %255, %0 ; Complex GEP (simplified)
+  store #0, %255 ; Store to memory
+  move %256, %0 ; Complex GEP (simplified)
+  store #0, %256 ; Store to memory
+  alloca %257, #4 ; Stack allocation
+  move %258, %257 ; Complex GEP (simplified)
+  store #0, %258 ; Store to memory
+  move %259, %257 ; Complex GEP (simplified)
+  store #0, %259 ; Store to memory
+  move %260, %257 ; Complex GEP (simplified)
+  store #0, %260 ; Store to memory
+  move %261, %257 ; Complex GEP (simplified)
+  store #0, %261 ; Store to memory
+  move %262, %257 ; Complex GEP (simplified)
+  store #0, %262 ; Store to memory
+  move %263, %257 ; Complex GEP (simplified)
+  store #0, %263 ; Store to memory
+  move %264, %257 ; Complex GEP (simplified)
+  store #0, %264 ; Store to memory
+  move %265, %257 ; Complex GEP (simplified)
+  store #0, %265 ; Store to memory
+  move %266, %257 ; Complex GEP (simplified)
+  store #0, %266 ; Store to memory
+  move %267, %257 ; Complex GEP (simplified)
+  store #0, %267 ; Store to memory
+  move %268, %257 ; Complex GEP (simplified)
+  store #0, %268 ; Store to memory
+  move %269, %257 ; Complex GEP (simplified)
+  store #0, %269 ; Store to memory
+  move %270, %257 ; Complex GEP (simplified)
+  store #0, %270 ; Store to memory
+  move %271, %257 ; Complex GEP (simplified)
+  store #0, %271 ; Store to memory
+  move %272, %257 ; Complex GEP (simplified)
+  store #0, %272 ; Store to memory
+  move %273, %257 ; Complex GEP (simplified)
+  store #0, %273 ; Store to memory
+  move %274, %257 ; Complex GEP (simplified)
+  store #0, %274 ; Store to memory
+  move %275, %257 ; Complex GEP (simplified)
+  store #0, %275 ; Store to memory
+  move %276, %257 ; Complex GEP (simplified)
+  store #0, %276 ; Store to memory
+  move %277, %257 ; Complex GEP (simplified)
+  store #0, %277 ; Store to memory
+  move %278, %257 ; Complex GEP (simplified)
+  store #0, %278 ; Store to memory
+  move %279, %257 ; Complex GEP (simplified)
+  store #0, %279 ; Store to memory
+  move %280, %257 ; Complex GEP (simplified)
+  store #0, %280 ; Store to memory
+  move %281, %257 ; Complex GEP (simplified)
+  store #0, %281 ; Store to memory
+  move %282, %257 ; Complex GEP (simplified)
+  store #0, %282 ; Store to memory
+  move %283, %257 ; Complex GEP (simplified)
+  store #0, %283 ; Store to memory
+  move %284, %257 ; Complex GEP (simplified)
+  store #0, %284 ; Store to memory
+  move %285, %257 ; Complex GEP (simplified)
+  store #0, %285 ; Store to memory
+  move %286, %257 ; Complex GEP (simplified)
+  store #0, %286 ; Store to memory
+  move %287, %257 ; Complex GEP (simplified)
+  store #0, %287 ; Store to memory
+  move %288, %257 ; Complex GEP (simplified)
+  store #0, %288 ; Store to memory
+  move %289, %257 ; Complex GEP (simplified)
+  store #0, %289 ; Store to memory
+  move %290, %257 ; Complex GEP (simplified)
+  store #0, %290 ; Store to memory
+  move %291, %257 ; Complex GEP (simplified)
+  store #0, %291 ; Store to memory
+  move %292, %257 ; Complex GEP (simplified)
+  store #0, %292 ; Store to memory
+  move %293, %257 ; Complex GEP (simplified)
+  store #0, %293 ; Store to memory
+  move %294, %257 ; Complex GEP (simplified)
+  store #0, %294 ; Store to memory
+  move %295, %257 ; Complex GEP (simplified)
+  store #0, %295 ; Store to memory
+  move %296, %257 ; Complex GEP (simplified)
+  store #0, %296 ; Store to memory
+  move %297, %257 ; Complex GEP (simplified)
+  store #0, %297 ; Store to memory
+  move %298, %257 ; Complex GEP (simplified)
+  store #0, %298 ; Store to memory
+  move %299, %257 ; Complex GEP (simplified)
+  store #0, %299 ; Store to memory
+  move %300, %257 ; Complex GEP (simplified)
+  store #0, %300 ; Store to memory
+  move %301, %257 ; Complex GEP (simplified)
+  store #0, %301 ; Store to memory
+  move %302, %257 ; Complex GEP (simplified)
+  store #0, %302 ; Store to memory
+  move %303, %257 ; Complex GEP (simplified)
+  store #0, %303 ; Store to memory
+  move %304, %257 ; Complex GEP (simplified)
+  store #0, %304 ; Store to memory
+  move %305, %257 ; Complex GEP (simplified)
+  store #0, %305 ; Store to memory
+  move %306, %257 ; Complex GEP (simplified)
+  store #0, %306 ; Store to memory
+  move %307, %257 ; Complex GEP (simplified)
+  store #0, %307 ; Store to memory
+  move %308, %257 ; Complex GEP (simplified)
+  store #0, %308 ; Store to memory
+  move %309, %257 ; Complex GEP (simplified)
+  store #0, %309 ; Store to memory
+  move %310, %257 ; Complex GEP (simplified)
+  store #0, %310 ; Store to memory
+  move %311, %257 ; Complex GEP (simplified)
+  store #0, %311 ; Store to memory
+  move %312, %257 ; Complex GEP (simplified)
+  store #0, %312 ; Store to memory
+  move %313, %257 ; Complex GEP (simplified)
+  store #0, %313 ; Store to memory
+  move %314, %257 ; Complex GEP (simplified)
+  store #0, %314 ; Store to memory
+  move %315, %257 ; Complex GEP (simplified)
+  store #0, %315 ; Store to memory
+  move %316, %257 ; Complex GEP (simplified)
+  store #0, %316 ; Store to memory
+  move %317, %257 ; Complex GEP (simplified)
+  store #0, %317 ; Store to memory
+  move %318, %257 ; Complex GEP (simplified)
+  store #0, %318 ; Store to memory
+  move %319, %257 ; Complex GEP (simplified)
+  store #0, %319 ; Store to memory
+  move %320, %257 ; Complex GEP (simplified)
+  store #0, %320 ; Store to memory
+  move %321, %257 ; Complex GEP (simplified)
+  store #0, %321 ; Store to memory
+  move %322, %257 ; Complex GEP (simplified)
+  store #0, %322 ; Store to memory
+  move %323, %257 ; Complex GEP (simplified)
+  store #0, %323 ; Store to memory
+  move %324, %257 ; Complex GEP (simplified)
+  store #0, %324 ; Store to memory
+  move %325, %257 ; Complex GEP (simplified)
+  store #0, %325 ; Store to memory
+  move %326, %257 ; Complex GEP (simplified)
+  store #0, %326 ; Store to memory
+  move %327, %257 ; Complex GEP (simplified)
+  store #0, %327 ; Store to memory
+  move %328, %257 ; Complex GEP (simplified)
+  store #0, %328 ; Store to memory
+  move %329, %257 ; Complex GEP (simplified)
+  store #0, %329 ; Store to memory
+  move %330, %257 ; Complex GEP (simplified)
+  store #0, %330 ; Store to memory
+  move %331, %257 ; Complex GEP (simplified)
+  store #0, %331 ; Store to memory
+  move %332, %257 ; Complex GEP (simplified)
+  store #0, %332 ; Store to memory
+  move %333, %257 ; Complex GEP (simplified)
+  store #0, %333 ; Store to memory
+  move %334, %257 ; Complex GEP (simplified)
+  store #0, %334 ; Store to memory
+  move %335, %257 ; Complex GEP (simplified)
+  store #0, %335 ; Store to memory
+  move %336, %257 ; Complex GEP (simplified)
+  store #0, %336 ; Store to memory
+  move %337, %257 ; Complex GEP (simplified)
+  store #0, %337 ; Store to memory
+  move %338, %257 ; Complex GEP (simplified)
+  store #0, %338 ; Store to memory
+  move %339, %257 ; Complex GEP (simplified)
+  store #0, %339 ; Store to memory
+  move %340, %257 ; Complex GEP (simplified)
+  store #0, %340 ; Store to memory
+  move %341, %257 ; Complex GEP (simplified)
+  store #0, %341 ; Store to memory
+  move %342, %257 ; Complex GEP (simplified)
+  store #0, %342 ; Store to memory
+  move %343, %257 ; Complex GEP (simplified)
+  store #0, %343 ; Store to memory
+  move %344, %257 ; Complex GEP (simplified)
+  store #0, %344 ; Store to memory
+  move %345, %257 ; Complex GEP (simplified)
+  store #0, %345 ; Store to memory
+  move %346, %257 ; Complex GEP (simplified)
+  store #0, %346 ; Store to memory
+  move %347, %257 ; Complex GEP (simplified)
+  store #0, %347 ; Store to memory
+  move %348, %257 ; Complex GEP (simplified)
+  store #0, %348 ; Store to memory
+  move %349, %257 ; Complex GEP (simplified)
+  store #0, %349 ; Store to memory
+  move %350, %257 ; Complex GEP (simplified)
+  store #0, %350 ; Store to memory
+  move %351, %257 ; Complex GEP (simplified)
+  store #0, %351 ; Store to memory
+  move %352, %257 ; Complex GEP (simplified)
+  store #0, %352 ; Store to memory
+  move %353, %257 ; Complex GEP (simplified)
+  store #0, %353 ; Store to memory
+  move %354, %257 ; Complex GEP (simplified)
+  store #0, %354 ; Store to memory
+  move %355, %257 ; Complex GEP (simplified)
+  store #0, %355 ; Store to memory
+  move %356, %257 ; Complex GEP (simplified)
+  store #0, %356 ; Store to memory
+  move %357, %257 ; Complex GEP (simplified)
+  store #0, %357 ; Store to memory
+  move %358, %257 ; Complex GEP (simplified)
+  store #0, %358 ; Store to memory
+  move %359, %257 ; Complex GEP (simplified)
+  store #0, %359 ; Store to memory
+  move %360, %257 ; Complex GEP (simplified)
+  store #0, %360 ; Store to memory
+  move %361, %257 ; Complex GEP (simplified)
+  store #0, %361 ; Store to memory
+  move %362, %257 ; Complex GEP (simplified)
+  store #0, %362 ; Store to memory
+  move %363, %257 ; Complex GEP (simplified)
+  store #0, %363 ; Store to memory
+  move %364, %257 ; Complex GEP (simplified)
+  store #0, %364 ; Store to memory
+  move %365, %257 ; Complex GEP (simplified)
+  store #0, %365 ; Store to memory
+  move %366, %257 ; Complex GEP (simplified)
+  store #0, %366 ; Store to memory
+  move %367, %257 ; Complex GEP (simplified)
+  store #0, %367 ; Store to memory
+  move %368, %257 ; Complex GEP (simplified)
+  store #0, %368 ; Store to memory
+  move %369, %257 ; Complex GEP (simplified)
+  store #0, %369 ; Store to memory
+  move %370, %257 ; Complex GEP (simplified)
+  store #0, %370 ; Store to memory
+  move %371, %257 ; Complex GEP (simplified)
+  store #0, %371 ; Store to memory
+  move %372, %257 ; Complex GEP (simplified)
+  store #0, %372 ; Store to memory
+  move %373, %257 ; Complex GEP (simplified)
+  store #0, %373 ; Store to memory
+  move %374, %257 ; Complex GEP (simplified)
+  store #0, %374 ; Store to memory
+  move %375, %257 ; Complex GEP (simplified)
+  store #0, %375 ; Store to memory
+  move %376, %257 ; Complex GEP (simplified)
+  store #0, %376 ; Store to memory
+  move %377, %257 ; Complex GEP (simplified)
+  store #0, %377 ; Store to memory
+  move %378, %257 ; Complex GEP (simplified)
+  store #0, %378 ; Store to memory
+  move %379, %257 ; Complex GEP (simplified)
+  store #0, %379 ; Store to memory
+  move %380, %257 ; Complex GEP (simplified)
+  store #0, %380 ; Store to memory
+  move %381, %257 ; Complex GEP (simplified)
+  store #0, %381 ; Store to memory
+  move %382, %257 ; Complex GEP (simplified)
+  store #0, %382 ; Store to memory
+  move %383, %257 ; Complex GEP (simplified)
+  store #0, %383 ; Store to memory
+  move %384, %257 ; Complex GEP (simplified)
+  store #0, %384 ; Store to memory
+  move %385, %257 ; Complex GEP (simplified)
+  store #0, %385 ; Store to memory
+  move %386, %257 ; Complex GEP (simplified)
+  store #0, %386 ; Store to memory
+  move %387, %257 ; Complex GEP (simplified)
+  store #0, %387 ; Store to memory
+  move %388, %257 ; Complex GEP (simplified)
+  store #0, %388 ; Store to memory
+  move %389, %257 ; Complex GEP (simplified)
+  store #0, %389 ; Store to memory
+  move %390, %257 ; Complex GEP (simplified)
+  store #0, %390 ; Store to memory
+  move %391, %257 ; Complex GEP (simplified)
+  store #0, %391 ; Store to memory
+  move %392, %257 ; Complex GEP (simplified)
+  store #0, %392 ; Store to memory
+  move %393, %257 ; Complex GEP (simplified)
+  store #0, %393 ; Store to memory
+  move %394, %257 ; Complex GEP (simplified)
+  store #0, %394 ; Store to memory
+  move %395, %257 ; Complex GEP (simplified)
+  store #0, %395 ; Store to memory
+  move %396, %257 ; Complex GEP (simplified)
+  store #0, %396 ; Store to memory
+  move %397, %257 ; Complex GEP (simplified)
+  store #0, %397 ; Store to memory
+  move %398, %257 ; Complex GEP (simplified)
+  store #0, %398 ; Store to memory
+  move %399, %257 ; Complex GEP (simplified)
+  store #0, %399 ; Store to memory
+  move %400, %257 ; Complex GEP (simplified)
+  store #0, %400 ; Store to memory
+  move %401, %257 ; Complex GEP (simplified)
+  store #0, %401 ; Store to memory
+  move %402, %257 ; Complex GEP (simplified)
+  store #0, %402 ; Store to memory
+  move %403, %257 ; Complex GEP (simplified)
+  store #0, %403 ; Store to memory
+  move %404, %257 ; Complex GEP (simplified)
+  store #0, %404 ; Store to memory
+  move %405, %257 ; Complex GEP (simplified)
+  store #0, %405 ; Store to memory
+  move %406, %257 ; Complex GEP (simplified)
+  store #0, %406 ; Store to memory
+  move %407, %257 ; Complex GEP (simplified)
+  store #0, %407 ; Store to memory
+  move %408, %257 ; Complex GEP (simplified)
+  store #0, %408 ; Store to memory
+  move %409, %257 ; Complex GEP (simplified)
+  store #0, %409 ; Store to memory
+  move %410, %257 ; Complex GEP (simplified)
+  store #0, %410 ; Store to memory
+  move %411, %257 ; Complex GEP (simplified)
+  store #0, %411 ; Store to memory
+  move %412, %257 ; Complex GEP (simplified)
+  store #0, %412 ; Store to memory
+  move %413, %257 ; Complex GEP (simplified)
+  store #0, %413 ; Store to memory
+  move %414, %257 ; Complex GEP (simplified)
+  store #0, %414 ; Store to memory
+  move %415, %257 ; Complex GEP (simplified)
+  store #0, %415 ; Store to memory
+  move %416, %257 ; Complex GEP (simplified)
+  store #0, %416 ; Store to memory
+  move %417, %257 ; Complex GEP (simplified)
+  store #0, %417 ; Store to memory
+  move %418, %257 ; Complex GEP (simplified)
+  store #0, %418 ; Store to memory
+  move %419, %257 ; Complex GEP (simplified)
+  store #0, %419 ; Store to memory
+  move %420, %257 ; Complex GEP (simplified)
+  store #0, %420 ; Store to memory
+  move %421, %257 ; Complex GEP (simplified)
+  store #0, %421 ; Store to memory
+  move %422, %257 ; Complex GEP (simplified)
+  store #0, %422 ; Store to memory
+  move %423, %257 ; Complex GEP (simplified)
+  store #0, %423 ; Store to memory
+  move %424, %257 ; Complex GEP (simplified)
+  store #0, %424 ; Store to memory
+  move %425, %257 ; Complex GEP (simplified)
+  store #0, %425 ; Store to memory
+  move %426, %257 ; Complex GEP (simplified)
+  store #0, %426 ; Store to memory
+  move %427, %257 ; Complex GEP (simplified)
+  store #0, %427 ; Store to memory
+  move %428, %257 ; Complex GEP (simplified)
+  store #0, %428 ; Store to memory
+  move %429, %257 ; Complex GEP (simplified)
+  store #0, %429 ; Store to memory
+  move %430, %257 ; Complex GEP (simplified)
+  store #0, %430 ; Store to memory
+  move %431, %257 ; Complex GEP (simplified)
+  store #0, %431 ; Store to memory
+  move %432, %257 ; Complex GEP (simplified)
+  store #0, %432 ; Store to memory
+  move %433, %257 ; Complex GEP (simplified)
+  store #0, %433 ; Store to memory
+  move %434, %257 ; Complex GEP (simplified)
+  store #0, %434 ; Store to memory
+  move %435, %257 ; Complex GEP (simplified)
+  store #0, %435 ; Store to memory
+  move %436, %257 ; Complex GEP (simplified)
+  store #0, %436 ; Store to memory
+  move %437, %257 ; Complex GEP (simplified)
+  store #0, %437 ; Store to memory
+  move %438, %257 ; Complex GEP (simplified)
+  store #0, %438 ; Store to memory
+  move %439, %257 ; Complex GEP (simplified)
+  store #0, %439 ; Store to memory
+  move %440, %257 ; Complex GEP (simplified)
+  store #0, %440 ; Store to memory
+  move %441, %257 ; Complex GEP (simplified)
+  store #0, %441 ; Store to memory
+  move %442, %257 ; Complex GEP (simplified)
+  store #0, %442 ; Store to memory
+  move %443, %257 ; Complex GEP (simplified)
+  store #0, %443 ; Store to memory
+  move %444, %257 ; Complex GEP (simplified)
+  store #0, %444 ; Store to memory
+  move %445, %257 ; Complex GEP (simplified)
+  store #0, %445 ; Store to memory
+  move %446, %257 ; Complex GEP (simplified)
+  store #0, %446 ; Store to memory
+  move %447, %257 ; Complex GEP (simplified)
+  store #0, %447 ; Store to memory
+  move %448, %257 ; Complex GEP (simplified)
+  store #0, %448 ; Store to memory
+  move %449, %257 ; Complex GEP (simplified)
+  store #0, %449 ; Store to memory
+  move %450, %257 ; Complex GEP (simplified)
+  store #0, %450 ; Store to memory
+  move %451, %257 ; Complex GEP (simplified)
+  store #0, %451 ; Store to memory
+  move %452, %257 ; Complex GEP (simplified)
+  store #0, %452 ; Store to memory
+  move %453, %257 ; Complex GEP (simplified)
+  store #0, %453 ; Store to memory
+  move %454, %257 ; Complex GEP (simplified)
+  store #0, %454 ; Store to memory
+  move %455, %257 ; Complex GEP (simplified)
+  store #0, %455 ; Store to memory
+  move %456, %257 ; Complex GEP (simplified)
+  store #0, %456 ; Store to memory
+  move %457, %257 ; Complex GEP (simplified)
+  store #0, %457 ; Store to memory
+  move %458, %257 ; Complex GEP (simplified)
+  store #0, %458 ; Store to memory
+  move %459, %257 ; Complex GEP (simplified)
+  store #0, %459 ; Store to memory
+  move %460, %257 ; Complex GEP (simplified)
+  store #0, %460 ; Store to memory
+  move %461, %257 ; Complex GEP (simplified)
+  store #0, %461 ; Store to memory
+  move %462, %257 ; Complex GEP (simplified)
+  store #0, %462 ; Store to memory
+  move %463, %257 ; Complex GEP (simplified)
+  store #0, %463 ; Store to memory
+  move %464, %257 ; Complex GEP (simplified)
+  store #0, %464 ; Store to memory
+  move %465, %257 ; Complex GEP (simplified)
+  store #0, %465 ; Store to memory
+  move %466, %257 ; Complex GEP (simplified)
+  store #0, %466 ; Store to memory
+  move %467, %257 ; Complex GEP (simplified)
+  store #0, %467 ; Store to memory
+  move %468, %257 ; Complex GEP (simplified)
+  store #0, %468 ; Store to memory
+  move %469, %257 ; Complex GEP (simplified)
+  store #0, %469 ; Store to memory
+  move %470, %257 ; Complex GEP (simplified)
+  store #0, %470 ; Store to memory
+  move %471, %257 ; Complex GEP (simplified)
+  store #0, %471 ; Store to memory
+  move %472, %257 ; Complex GEP (simplified)
+  store #0, %472 ; Store to memory
+  move %473, %257 ; Complex GEP (simplified)
+  store #0, %473 ; Store to memory
+  move %474, %257 ; Complex GEP (simplified)
+  store #0, %474 ; Store to memory
+  move %475, %257 ; Complex GEP (simplified)
+  store #0, %475 ; Store to memory
+  move %476, %257 ; Complex GEP (simplified)
+  store #0, %476 ; Store to memory
+  move %477, %257 ; Complex GEP (simplified)
+  store #0, %477 ; Store to memory
+  move %478, %257 ; Complex GEP (simplified)
+  store #0, %478 ; Store to memory
+  move %479, %257 ; Complex GEP (simplified)
+  store #0, %479 ; Store to memory
+  move %480, %257 ; Complex GEP (simplified)
+  store #0, %480 ; Store to memory
+  move %481, %257 ; Complex GEP (simplified)
+  store #0, %481 ; Store to memory
+  move %482, %257 ; Complex GEP (simplified)
+  store #0, %482 ; Store to memory
+  move %483, %257 ; Complex GEP (simplified)
+  store #0, %483 ; Store to memory
+  move %484, %257 ; Complex GEP (simplified)
+  store #0, %484 ; Store to memory
+  move %485, %257 ; Complex GEP (simplified)
+  store #0, %485 ; Store to memory
+  move %486, %257 ; Complex GEP (simplified)
+  store #0, %486 ; Store to memory
+  move %487, %257 ; Complex GEP (simplified)
+  store #0, %487 ; Store to memory
+  move %488, %257 ; Complex GEP (simplified)
+  store #0, %488 ; Store to memory
+  move %489, %257 ; Complex GEP (simplified)
+  store #0, %489 ; Store to memory
+  move %490, %257 ; Complex GEP (simplified)
+  store #0, %490 ; Store to memory
+  move %491, %257 ; Complex GEP (simplified)
+  store #0, %491 ; Store to memory
+  move %492, %257 ; Complex GEP (simplified)
+  store #0, %492 ; Store to memory
+  move %493, %257 ; Complex GEP (simplified)
+  store #0, %493 ; Store to memory
+  move %494, %257 ; Complex GEP (simplified)
+  store #0, %494 ; Store to memory
+  move %495, %257 ; Complex GEP (simplified)
+  store #0, %495 ; Store to memory
+  move %496, %257 ; Complex GEP (simplified)
+  store #0, %496 ; Store to memory
+  move %497, %257 ; Complex GEP (simplified)
+  store #0, %497 ; Store to memory
+  move %498, %257 ; Complex GEP (simplified)
+  store #0, %498 ; Store to memory
+  move %499, %257 ; Complex GEP (simplified)
+  store #0, %499 ; Store to memory
+  move %500, %257 ; Complex GEP (simplified)
+  store #0, %500 ; Store to memory
+  move %501, %257 ; Complex GEP (simplified)
+  store #0, %501 ; Store to memory
+  move %502, %257 ; Complex GEP (simplified)
+  store #0, %502 ; Store to memory
+  move %503, %257 ; Complex GEP (simplified)
+  store #0, %503 ; Store to memory
+  move %504, %257 ; Complex GEP (simplified)
+  store #0, %504 ; Store to memory
+  move %505, %257 ; Complex GEP (simplified)
+  store #0, %505 ; Store to memory
+  move %506, %257 ; Complex GEP (simplified)
+  store #0, %506 ; Store to memory
+  move %507, %257 ; Complex GEP (simplified)
+  store #0, %507 ; Store to memory
+  move %508, %257 ; Complex GEP (simplified)
+  store #0, %508 ; Store to memory
+  move %509, %257 ; Complex GEP (simplified)
+  store #0, %509 ; Store to memory
+  move %510, %257 ; Complex GEP (simplified)
+  store #0, %510 ; Store to memory
+  move %511, %257 ; Complex GEP (simplified)
+  store #0, %511 ; Store to memory
+  move %512, %257 ; Complex GEP (simplified)
+  store #0, %512 ; Store to memory
+  move %513, %257 ; Complex GEP (simplified)
+  store #0, %513 ; Store to memory
+  branch bb.if.cond.10 ; unconditional branch
+
+if.cond.10:
+  load %515, %514 ; Load from memory
+  cmp %515, #0, %516
+  condbr %517, bb.if.then.10, bb.if.merge.10 ; conditional branch
+
+if.then.10:
+  call @global, %518
+  return %518 ; Function return
+
+if.merge.10:
+  move %519, %0 ; Complex GEP (simplified)
+  load %521, %520 ; Load from memory
+  call @global, %519, %521
+  call @global, %522
+  branch bb.while.cond.2 ; unconditional branch
+
+while.cond.2:
+  load %523, %514 ; Load from memory
+  cmp %523, #1, %524
+  condbr %525, bb.while.body.2, bb.while.exit.2 ; conditional branch
+
+while.body.2:
+  load %527, %526 ; Load from memory
+  branch bb.if.cond.11 ; unconditional branch
+
+if.cond.11:
+  call @global, %527, %528
+  cmp %528, #0, %529
+  condbr %530, bb.if.merge.11, bb.if.then.11 ; conditional branch
+
+if.then.11:
+  branch bb.while.exit.2 ; unconditional branch
+
+if.merge.11:
+  call @global, %531
+  branch bb.while.cond.3 ; unconditional branch
+
+while.cond.3:
+  move %532, %257 ; Complex GEP (simplified)
+  call @global, %532, %533
+  cmp %533, #0, %534
+  condbr %535, bb.land.rhs.1, bb.while.exit.3 ; conditional branch
+
+land.rhs.1:
+  move %536, %257 ; Complex GEP (simplified)
+  call @global, %536, %537
+  call @global, %537, %538
+  call @global, %527, %539
+  cmp %538, %539, %540
+  condbr %541, bb.while.body.3, bb.while.exit.3 ; conditional branch
+
+while.body.3:
+  move %542, %257 ; Complex GEP (simplified)
+  call @global, %542, %543
+  move %544, %0 ; Complex GEP (simplified)
+  call @global, %544, %545
+  move %546, %0 ; Complex GEP (simplified)
+  call @global, %546, %547
+  move %548, %0 ; Complex GEP (simplified)
+  call @global, %543, %547, %545, %549
+  call @global, %548, %549
+  branch bb.while.cond.3 ; unconditional branch
+
+while.exit.3:
+  move %550, %257 ; Complex GEP (simplified)
+  call @global, %550, %527
+  branch bb.if.cond.12 ; unconditional branch
+
+if.cond.12:
+  load %551, %514 ; Load from memory
+  cmp %551, #0, %552
+  condbr %553, bb.if.then.12, bb.if.merge.12 ; conditional branch
+
+if.then.12:
+  call @global, %554
+  return %554 ; Function return
+
+if.merge.12:
+  move %555, %0 ; Complex GEP (simplified)
+  load %556, %520 ; Load from memory
+  call @global, %555, %556
+  call @global, %557
+  branch bb.while.cond.2 ; unconditional branch
+
+while.exit.2:
+  call @global, %558
+  branch bb.while.cond.4 ; unconditional branch
+
+while.cond.4:
+  move %559, %257 ; Complex GEP (simplified)
+  call @global, %559, %560
+  cmp %560, #0, %561
+  condbr %562, bb.while.body.4, bb.while.exit.4 ; conditional branch
+
+while.body.4:
+  move %563, %257 ; Complex GEP (simplified)
+  call @global, %563, %564
+  move %565, %0 ; Complex GEP (simplified)
+  call @global, %565, %566
+  move %567, %0 ; Complex GEP (simplified)
+  call @global, %567, %568
+  move %569, %0 ; Complex GEP (simplified)
+  call @global, %564, %568, %566, %570
+  call @global, %569, %570
+  branch bb.while.cond.4 ; unconditional branch
+
+while.exit.4:
+  move %571, %0 ; Complex GEP (simplified)
+  call @global, %571, %572
+  return %572 ; Function return
+}
+
+define i32 @eval_op(i32, i32, i32) {
+  ; Virtual registers: 21
+  ; v20 : i32
+  ; v19 : i32
+  ; v18 : i32
+  ; v17 : i32
+  ; v16 : i32
+  ; v15 : i32
+  ; v14 : i32
+  ; v13 : i32
+  ; v0 : i32
+  ; v1 : i32
+  ; v2 : i32
+  ; v3 : i32
+  ; v4 : i32
+  ; v5 : i32
+  ; v6 : i32
+  ; v7 : i32
+  ; v8 : i32
+  ; v9 : i32
+  ; v10 : i32
+  ; v11 : i32
+  ; v12 : i32
+
+entry:
+  branch bb.if.cond.5 ; unconditional branch
+
+if.cond.5:
+  cmp %3, #43, %4
+  condbr %5, bb.if.then.5, bb.if.merge.5 ; conditional branch
+
+if.then.5:
+  add %8, %6, %7
+  return %8 ; Function return
+
+if.merge.5:
+  branch bb.if.cond.6 ; unconditional branch
+
+if.cond.6:
+  cmp %3, #45, %9
+  condbr %10, bb.if.then.6, bb.if.merge.6 ; conditional branch
+
+if.then.6:
+  sub %11, %6, %7
+  return %11 ; Function return
+
+if.merge.6:
+  branch bb.if.cond.7 ; unconditional branch
+
+if.cond.7:
+  cmp %3, #42, %12
+  condbr %13, bb.if.then.7, bb.if.merge.7 ; conditional branch
+
+if.then.7:
+  mul %14, %6, %7
+  return %14 ; Function return
+
+if.merge.7:
+  branch bb.if.cond.8 ; unconditional branch
+
+if.cond.8:
+  cmp %3, #47, %15
+  condbr %16, bb.if.then.8, bb.if.merge.8 ; conditional branch
+
+if.then.8:
+  div %17, %6, %7
+  return %17 ; Function return
+
+if.merge.8:
+  branch bb.if.cond.9 ; unconditional branch
+
+if.cond.9:
+  cmp %3, #37, %18
+  condbr %19, bb.if.then.9, bb.if.merge.9 ; conditional branch
+
+if.then.9:
+  return %20 ; Function return
+
+if.merge.9:
+  return #0 ; Function return
+}
+
+define i32 @get_op_prec(i32) {
+  ; Virtual registers: 12
+  ; v11 : i32
+  ; v10 : i32
+  ; v9 : i32
+  ; v8 : i32
+  ; v7 : i32
+  ; v6 : i32
+  ; v5 : i32
+  ; v4 : i32
+  ; v3 : i32
+  ; v2 : i32
+  ; v1 : i32
+  ; v0 : i32
+
+entry:
+  branch bb.if.cond.3 ; unconditional branch
+
+if.cond.3:
+  cmp %1, #43, %2
+  condbr %3, bb.if.then.3, bb.lor.rhs.1 ; conditional branch
+
+lor.rhs.1:
+  cmp %1, #45, %4
+  condbr %5, bb.if.then.3, bb.if.merge.3 ; conditional branch
+
+if.then.3:
+  return #10 ; Function return
+
+if.merge.3:
+  branch bb.if.cond.4 ; unconditional branch
+
+if.cond.4:
+  cmp %1, #42, %6
+  condbr %7, bb.if.then.4, bb.lor.rhs.3 ; conditional branch
+
+lor.rhs.3:
+  cmp %1, #47, %8
+  condbr %9, bb.if.then.4, bb.lor.rhs.2 ; conditional branch
+
+lor.rhs.2:
+  cmp %1, #37, %10
+  condbr %11, bb.if.then.4, bb.if.merge.4 ; conditional branch
+
+if.then.4:
+  return #20 ; Function return
+
+if.merge.4:
+  return #0 ; Function return
+}
+
+define i32 @getarray(ptr) external
+
+define i32 @getch() external
+
+define i32 @getfarray(ptr) external
+
+define i32 @getfloat() external
+
+define i32 @getint() external
+
+define i32 @is_num(i32) {
+  ; Virtual registers: 6
+  ; v5 : i32
+  ; v4 : i32
+  ; v3 : i32
+  ; v2 : i32
+  ; v1 : i32
+  ; v0 : i32
+
+entry:
+  branch bb.if.cond.1 ; unconditional branch
+
+if.cond.1:
+  cmp %1, #48, %2
+  condbr %3, bb.land.rhs.0, bb.if.else.1 ; conditional branch
+
+land.rhs.0:
+  cmp %1, #57, %4
+  condbr %5, bb.if.then.1, bb.if.else.1 ; conditional branch
+
+if.then.1:
+  return #1 ; Function return
+
+if.else.1:
+  return #0 ; Function return
+}
+
+define i32 @is_space(i32) {
+  ; Virtual registers: 6
+  ; v5 : i32
+  ; v4 : i32
+  ; v3 : i32
+  ; v2 : i32
+  ; v1 : i32
+  ; v0 : i32
+
+entry:
+  branch bb.if.cond.0 ; unconditional branch
+
+if.cond.0:
+  cmp %1, #32, %2
+  condbr %3, bb.if.then.0, bb.lor.rhs.0 ; conditional branch
+
+lor.rhs.0:
+  cmp %1, #10, %4
+  condbr %5, bb.if.then.0, bb.if.else.0 ; conditional branch
+
+if.then.0:
+  return #1 ; Function return
+
+if.else.0:
+  return #0 ; Function return
+}
+
+define i32 @main() {
+  ; Virtual registers: 8
+  ; v7 : i32
+  ; v6 : i32
+  ; v5 : i32
+  ; v4 : i32
+  ; v3 : i32
+  ; v2 : i32
+  ; v1 : i32
+  ; v0 : i32
+
+entry:
+  call @global, %0
+  call @global, %1
+  call @global, %2
+  branch bb.while.cond.5 ; unconditional branch
+
+while.cond.5:
+  cmp %3, #0, %4
+  condbr %5, bb.while.body.5, bb.while.exit.5 ; conditional branch
+
+while.body.5:
+  call @global, %6
+  call @global, %6
+  call @global, #10
+  sub %7, %3, #1
+  branch bb.while.cond.5 ; unconditional branch
+
+while.exit.5:
+  return #0 ; Function return
+}
+
+define i32 @next_char() {
+  ; Virtual registers: 3
+  ; v2 : i32
+  ; v1 : ptr
+  ; v0 : i32
+
+entry:
+  call @global, %0
+  store %0, %1 ; Store to memory
+  load %2, %1 ; Load from memory
+  return %2 ; Function return
+}
+
+define i32 @next_token() {
+  ; Virtual registers: 23
+  ; v22 : i32
+  ; v21 : i32
+  ; v20 : i32
+  ; v19 : i32
+  ; v18 : i32
+  ; v17 : i32
+  ; v16 : i32
+  ; v15 : i32
+  ; v14 : i32
+  ; v13 : i32
+  ; v0 : i32
+  ; v1 : i32
+  ; v2 : i32
+  ; v3 : i32
+  ; v4 : i32
+  ; v5 : i32
+  ; v6 : i32
+  ; v7 : i32
+  ; v8 : i32
+  ; v9 : i32
+  ; v10 : i32
+  ; v11 : i32
+  ; v12 : i32
+
+entry:
+  branch bb.while.cond.0 ; unconditional branch
+
+while.cond.0:
+  load %0, %1 ; Load from memory
+  call @global, %0, %1
+  cmp %1, #0, %2
+  condbr %3, bb.while.body.0, bb.while.exit.0 ; conditional branch
+
+while.body.0:
+  call @global, %4
+  branch bb.while.cond.0 ; unconditional branch
+
+while.exit.0:
+  branch bb.if.cond.2 ; unconditional branch
+
+if.cond.2:
+  load %5, %1 ; Load from memory
+  call @global, %5, %6
+  cmp %6, #0, %7
+  condbr %8, bb.if.then.2, bb.if.else.2 ; conditional branch
+
+if.then.2:
+  load %9, %1 ; Load from memory
+  sub %10, %9, #48
+  store %10, %520 ; Store to memory
+  branch bb.while.cond.1 ; unconditional branch
+
+while.cond.1:
+  call @global, %11
+  call @global, %11, %12
+  cmp %12, #0, %13
+  condbr %14, bb.while.body.1, bb.while.exit.1 ; conditional branch
+
+while.body.1:
+  load %15, %520 ; Load from memory
+  mul %16, %15, #10
+  load %17, %1 ; Load from memory
+  add %18, %16, %17
+  sub %19, %18, #48
+  store %19, %520 ; Store to memory
+  branch bb.while.cond.1 ; unconditional branch
+
+while.exit.1:
+  store #0, %514 ; Store to memory
+  branch bb.if.merge.2 ; unconditional branch
+
+if.else.2:
+  load %20, %1 ; Load from memory
+  store %20, %526 ; Store to memory
+  call @global, %21
+  store #1, %514 ; Store to memory
+  branch bb.if.merge.2 ; unconditional branch
+
+if.merge.2:
+  load %22, %514 ; Load from memory
+  return %22 ; Function return
+}
+
+define i32 @panic() {
+  ; Virtual registers: 1
+  ; v0 : i32
+
+entry:
+  call @global, #112
+  call @global, #97
+  call @global, #110
+  call @global, #105
+  call @global, #99
+  call @global, #33
+  call @global, #10
+  sub %0, #0, #1 ; Negate operation
+  return %0 ; Function return
+}
+
+define i32 @putarray(i32, ptr) external
+
+define i32 @putch(i32) external
+
+define i32 @putf(ptr) external
+
+define i32 @putfarray(i32, ptr) external
+
+define i32 @putfloat(f32) external
+
+define i32 @putint(i32) external
+
+define i32 @stack_peek(ptr) {
+  ; Virtual registers: 6
+  ; v5 : i32
+  ; v4 : ptr
+  ; v3 : i32
+  ; v2 : ptr
+  ; v1 : ptr
+  ; v0 : ptr
+
+entry:
+  move %2, %1 ; GEP with zero offset
+  load %3, %2 ; Load from memory
+  add %4, %1, %3 ; GEP address calculation
+  load %5, %4 ; Load from memory
+  return %5 ; Function return
+}
+
+define i32 @stack_pop(ptr) {
+  ; Virtual registers: 10
+  ; v9 : i32
+  ; v8 : i32
+  ; v7 : ptr
+  ; v6 : ptr
+  ; v5 : i32
+  ; v4 : ptr
+  ; v3 : i32
+  ; v2 : ptr
+  ; v1 : ptr
+  ; v0 : ptr
+
+entry:
+  move %2, %1 ; GEP with zero offset
+  load %3, %2 ; Load from memory
+  add %4, %1, %3 ; GEP address calculation
+  load %5, %4 ; Load from memory
+  move %6, %1 ; GEP with zero offset
+  move %7, %1 ; GEP with zero offset
+  load %8, %7 ; Load from memory
+  sub %9, %8, #1
+  store %9, %6 ; Store to memory
+  return %5 ; Function return
+}
+
+define i32 @stack_push(ptr, i32) {
+  ; Virtual registers: 11
+  ; v10 : i32
+  ; v9 : ptr
+  ; v8 : i32
+  ; v7 : ptr
+  ; v6 : i32
+  ; v5 : i32
+  ; v4 : ptr
+  ; v3 : ptr
+  ; v2 : ptr
+  ; v1 : i32
+  ; v0 : ptr
+
+entry:
+  move %3, %2 ; GEP with zero offset
+  move %4, %2 ; GEP with zero offset
+  load %5, %4 ; Load from memory
+  add %6, %5, #1
+  store %6, %3 ; Store to memory
+  move %7, %2 ; GEP with zero offset
+  load %8, %7 ; Load from memory
+  add %9, %2, %8 ; GEP address calculation
+  store %10, %9 ; Store to memory
+  return ; Function return
+}
+
+define i32 @stack_size(ptr) {
+  ; Virtual registers: 4
+  ; v3 : i32
+  ; v2 : ptr
+  ; v1 : ptr
+  ; v0 : ptr
+
+entry:
+  move %2, %1 ; GEP with zero offset
+  load %3, %2 ; Load from memory
+  return %3 ; Function return
+}
+

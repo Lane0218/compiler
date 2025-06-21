@@ -1,0 +1,501 @@
+; Module: main_module
+; Functions: 14
+; Global variables: 1
+; Total instructions: 254
+; Total basic blocks: 39
+; Total virtual registers: 167
+
+; Global Variables
+@len = constant ptr[4]
+
+define i32 @_sysy_starttime(i32) external
+
+define i32 @_sysy_stoptime(i32) external
+
+define i32 @getarray(ptr) external
+
+define i32 @getch() external
+
+define i32 @getfarray(ptr) external
+
+define i32 @getfloat() external
+
+define i32 @getint() external
+
+define i32 @main() {
+  ; Virtual registers: 155
+  ; v154 : i32
+  ; v153 : i32
+  ; v152 : ptr
+  ; v151 : i32
+  ; v150 : i32
+  ; v149 : i32
+  ; v148 : i32
+  ; v147 : i32
+  ; v146 : i32
+  ; v145 : ptr
+  ; v144 : i32
+  ; v143 : i32
+  ; v142 : i32
+  ; v141 : ptr
+  ; v140 : i32
+  ; v139 : i32
+  ; v138 : i32
+  ; v137 : i32
+  ; v136 : i32
+  ; v135 : ptr
+  ; v134 : i32
+  ; v133 : i32
+  ; v132 : i32
+  ; v131 : ptr
+  ; v130 : i32
+  ; v129 : ptr
+  ; v128 : i32
+  ; v127 : i32
+  ; v58 : ptr
+  ; v57 : ptr
+  ; v56 : ptr
+  ; v55 : ptr
+  ; v54 : ptr
+  ; v53 : ptr
+  ; v52 : ptr
+  ; v51 : ptr
+  ; v50 : ptr
+  ; v49 : ptr
+  ; v48 : ptr
+  ; v47 : ptr
+  ; v46 : ptr
+  ; v45 : ptr
+  ; v44 : ptr
+  ; v43 : ptr
+  ; v42 : ptr
+  ; v41 : ptr
+  ; v40 : ptr
+  ; v39 : ptr
+  ; v38 : ptr
+  ; v37 : ptr
+  ; v36 : ptr
+  ; v35 : ptr
+  ; v34 : ptr
+  ; v33 : ptr
+  ; v32 : ptr
+  ; v31 : ptr
+  ; v30 : ptr
+  ; v29 : ptr
+  ; v12 : ptr
+  ; v11 : ptr
+  ; v10 : ptr
+  ; v9 : ptr
+  ; v8 : ptr
+  ; v7 : ptr
+  ; v6 : ptr
+  ; v5 : ptr
+  ; v4 : ptr
+  ; v3 : ptr
+  ; v2 : ptr
+  ; v1 : ptr
+  ; v0 : ptr
+  ; v13 : ptr
+  ; v14 : ptr
+  ; v15 : ptr
+  ; v16 : ptr
+  ; v17 : ptr
+  ; v18 : ptr
+  ; v19 : ptr
+  ; v20 : ptr
+  ; v21 : ptr
+  ; v22 : ptr
+  ; v23 : ptr
+  ; v24 : ptr
+  ; v25 : ptr
+  ; v26 : ptr
+  ; v27 : ptr
+  ; v28 : ptr
+  ; v59 : ptr
+  ; v60 : ptr
+  ; v61 : ptr
+  ; v62 : ptr
+  ; v63 : ptr
+  ; v64 : ptr
+  ; v65 : ptr
+  ; v66 : ptr
+  ; v67 : ptr
+  ; v68 : ptr
+  ; v69 : ptr
+  ; v70 : ptr
+  ; v71 : ptr
+  ; v72 : ptr
+  ; v73 : ptr
+  ; v74 : ptr
+  ; v75 : ptr
+  ; v76 : ptr
+  ; v77 : ptr
+  ; v78 : ptr
+  ; v79 : ptr
+  ; v80 : ptr
+  ; v81 : ptr
+  ; v82 : ptr
+  ; v83 : ptr
+  ; v84 : ptr
+  ; v85 : i32
+  ; v86 : i32
+  ; v87 : i32
+  ; v88 : ptr
+  ; v89 : ptr
+  ; v90 : i32
+  ; v91 : i32
+  ; v92 : i32
+  ; v93 : i32
+  ; v94 : i32
+  ; v95 : ptr
+  ; v96 : ptr
+  ; v97 : i32
+  ; v98 : i32
+  ; v99 : i32
+  ; v100 : i32
+  ; v101 : i32
+  ; v102 : i32
+  ; v103 : i32
+  ; v104 : ptr
+  ; v105 : i32
+  ; v106 : i32
+  ; v107 : i32
+  ; v108 : i32
+  ; v109 : i32
+  ; v110 : i32
+  ; v111 : ptr
+  ; v112 : i32
+  ; v113 : i32
+  ; v114 : i32
+  ; v115 : i32
+  ; v116 : i32
+  ; v117 : i32
+  ; v118 : ptr
+  ; v119 : ptr
+  ; v120 : i32
+  ; v121 : i32
+  ; v122 : i32
+  ; v123 : i32
+  ; v124 : i32
+  ; v125 : i32
+  ; v126 : ptr
+
+entry:
+  alloca %0, #4 ; Stack allocation
+  move %1, %0 ; Complex GEP (simplified)
+  store #1, %1 ; Store to memory
+  move %2, %0 ; Complex GEP (simplified)
+  store #2, %2 ; Store to memory
+  move %3, %0 ; Complex GEP (simplified)
+  store #3, %3 ; Store to memory
+  move %4, %0 ; Complex GEP (simplified)
+  store #4, %4 ; Store to memory
+  move %5, %0 ; Complex GEP (simplified)
+  store #5, %5 ; Store to memory
+  move %6, %0 ; Complex GEP (simplified)
+  store #6, %6 ; Store to memory
+  move %7, %0 ; Complex GEP (simplified)
+  store #7, %7 ; Store to memory
+  move %8, %0 ; Complex GEP (simplified)
+  store #8, %8 ; Store to memory
+  move %9, %0 ; Complex GEP (simplified)
+  store #9, %9 ; Store to memory
+  move %10, %0 ; Complex GEP (simplified)
+  store #0, %10 ; Store to memory
+  move %11, %0 ; Complex GEP (simplified)
+  store #1, %11 ; Store to memory
+  move %12, %0 ; Complex GEP (simplified)
+  store #2, %12 ; Store to memory
+  move %13, %0 ; Complex GEP (simplified)
+  store #3, %13 ; Store to memory
+  move %14, %0 ; Complex GEP (simplified)
+  store #4, %14 ; Store to memory
+  move %15, %0 ; Complex GEP (simplified)
+  store #5, %15 ; Store to memory
+  move %16, %0 ; Complex GEP (simplified)
+  store #6, %16 ; Store to memory
+  move %17, %0 ; Complex GEP (simplified)
+  store #7, %17 ; Store to memory
+  move %18, %0 ; Complex GEP (simplified)
+  store #8, %18 ; Store to memory
+  move %19, %0 ; Complex GEP (simplified)
+  store #9, %19 ; Store to memory
+  move %20, %0 ; Complex GEP (simplified)
+  store #0, %20 ; Store to memory
+  alloca %21, #4 ; Stack allocation
+  move %22, %21 ; Complex GEP (simplified)
+  store #2, %22 ; Store to memory
+  move %23, %21 ; Complex GEP (simplified)
+  store #3, %23 ; Store to memory
+  move %24, %21 ; Complex GEP (simplified)
+  store #4, %24 ; Store to memory
+  move %25, %21 ; Complex GEP (simplified)
+  store #2, %25 ; Store to memory
+  move %26, %21 ; Complex GEP (simplified)
+  store #5, %26 ; Store to memory
+  move %27, %21 ; Complex GEP (simplified)
+  store #7, %27 ; Store to memory
+  move %28, %21 ; Complex GEP (simplified)
+  store #9, %28 ; Store to memory
+  move %29, %21 ; Complex GEP (simplified)
+  store #9, %29 ; Store to memory
+  move %30, %21 ; Complex GEP (simplified)
+  store #0, %30 ; Store to memory
+  move %31, %21 ; Complex GEP (simplified)
+  store #1, %31 ; Store to memory
+  move %32, %21 ; Complex GEP (simplified)
+  store #9, %32 ; Store to memory
+  move %33, %21 ; Complex GEP (simplified)
+  store #8, %33 ; Store to memory
+  move %34, %21 ; Complex GEP (simplified)
+  store #7, %34 ; Store to memory
+  move %35, %21 ; Complex GEP (simplified)
+  store #6, %35 ; Store to memory
+  move %36, %21 ; Complex GEP (simplified)
+  store #4, %36 ; Store to memory
+  move %37, %21 ; Complex GEP (simplified)
+  store #3, %37 ; Store to memory
+  move %38, %21 ; Complex GEP (simplified)
+  store #2, %38 ; Store to memory
+  move %39, %21 ; Complex GEP (simplified)
+  store #1, %39 ; Store to memory
+  move %40, %21 ; Complex GEP (simplified)
+  store #2, %40 ; Store to memory
+  move %41, %21 ; Complex GEP (simplified)
+  store #2, %41 ; Store to memory
+  alloca %42, #4 ; Stack allocation
+  alloca %43, #4 ; Stack allocation
+  alloca %44, #4 ; Stack allocation
+  move %45, %44 ; Complex GEP (simplified)
+  store #0, %45 ; Store to memory
+  move %46, %44 ; Complex GEP (simplified)
+  store #0, %46 ; Store to memory
+  move %47, %44 ; Complex GEP (simplified)
+  store #0, %47 ; Store to memory
+  move %48, %44 ; Complex GEP (simplified)
+  store #0, %48 ; Store to memory
+  move %49, %44 ; Complex GEP (simplified)
+  store #0, %49 ; Store to memory
+  move %50, %44 ; Complex GEP (simplified)
+  store #0, %50 ; Store to memory
+  move %51, %44 ; Complex GEP (simplified)
+  store #0, %51 ; Store to memory
+  move %52, %44 ; Complex GEP (simplified)
+  store #0, %52 ; Store to memory
+  move %53, %44 ; Complex GEP (simplified)
+  store #0, %53 ; Store to memory
+  move %54, %44 ; Complex GEP (simplified)
+  store #0, %54 ; Store to memory
+  move %55, %44 ; Complex GEP (simplified)
+  store #0, %55 ; Store to memory
+  move %56, %44 ; Complex GEP (simplified)
+  store #0, %56 ; Store to memory
+  move %57, %44 ; Complex GEP (simplified)
+  store #0, %57 ; Store to memory
+  move %58, %44 ; Complex GEP (simplified)
+  store #0, %58 ; Store to memory
+  move %59, %44 ; Complex GEP (simplified)
+  store #0, %59 ; Store to memory
+  move %60, %44 ; Complex GEP (simplified)
+  store #0, %60 ; Store to memory
+  move %61, %44 ; Complex GEP (simplified)
+  store #0, %61 ; Store to memory
+  move %62, %44 ; Complex GEP (simplified)
+  store #0, %62 ; Store to memory
+  move %63, %44 ; Complex GEP (simplified)
+  store #0, %63 ; Store to memory
+  move %64, %44 ; Complex GEP (simplified)
+  store #0, %64 ; Store to memory
+  move %65, %44 ; Complex GEP (simplified)
+  store #0, %65 ; Store to memory
+  move %66, %44 ; Complex GEP (simplified)
+  store #0, %66 ; Store to memory
+  move %67, %44 ; Complex GEP (simplified)
+  store #0, %67 ; Store to memory
+  move %68, %44 ; Complex GEP (simplified)
+  store #0, %68 ; Store to memory
+  move %69, %44 ; Complex GEP (simplified)
+  store #0, %69 ; Store to memory
+  move %70, %44 ; Complex GEP (simplified)
+  store #0, %70 ; Store to memory
+  move %71, %44 ; Complex GEP (simplified)
+  store #0, %71 ; Store to memory
+  move %72, %44 ; Complex GEP (simplified)
+  store #0, %72 ; Store to memory
+  move %73, %44 ; Complex GEP (simplified)
+  store #0, %73 ; Store to memory
+  move %74, %44 ; Complex GEP (simplified)
+  store #0, %74 ; Store to memory
+  move %75, %44 ; Complex GEP (simplified)
+  store #0, %75 ; Store to memory
+  move %76, %44 ; Complex GEP (simplified)
+  store #0, %76 ; Store to memory
+  move %77, %44 ; Complex GEP (simplified)
+  store #0, %77 ; Store to memory
+  move %78, %44 ; Complex GEP (simplified)
+  store #0, %78 ; Store to memory
+  move %79, %44 ; Complex GEP (simplified)
+  store #0, %79 ; Store to memory
+  move %80, %44 ; Complex GEP (simplified)
+  store #0, %80 ; Store to memory
+  move %81, %44 ; Complex GEP (simplified)
+  store #0, %81 ; Store to memory
+  move %82, %44 ; Complex GEP (simplified)
+  store #0, %82 ; Store to memory
+  move %83, %44 ; Complex GEP (simplified)
+  store #0, %83 ; Store to memory
+  move %84, %44 ; Complex GEP (simplified)
+  store #0, %84 ; Store to memory
+  branch bb.while.cond.0 ; unconditional branch
+
+while.cond.0:
+  cmp %85, #20, %86
+  condbr %87, bb.while.body.0, bb.while.exit.0 ; conditional branch
+
+while.body.0:
+  move %88, %42 ; Complex GEP (simplified)
+  move %89, %0 ; Complex GEP (simplified)
+  load %90, %89 ; Load from memory
+  store %90, %88 ; Store to memory
+  add %91, %85, #1
+  branch bb.while.cond.0 ; unconditional branch
+
+while.exit.0:
+  branch bb.while.cond.1 ; unconditional branch
+
+while.cond.1:
+  cmp %92, #20, %93
+  condbr %94, bb.while.body.1, bb.while.exit.1 ; conditional branch
+
+while.body.1:
+  move %95, %43 ; Complex GEP (simplified)
+  move %96, %21 ; Complex GEP (simplified)
+  load %97, %96 ; Load from memory
+  store %97, %95 ; Store to memory
+  add %98, %92, #1
+  branch bb.while.cond.1 ; unconditional branch
+
+while.exit.1:
+  add %99, #20, #20
+  sub %100, %99, #1
+  branch bb.while.cond.2 ; unconditional branch
+
+while.cond.2:
+  cmp %101, %100, %102
+  condbr %103, bb.while.body.2, bb.while.exit.2 ; conditional branch
+
+while.body.2:
+  move %104, %44 ; Complex GEP (simplified)
+  store #0, %104 ; Store to memory
+  add %105, %101, #1
+  branch bb.while.cond.2 ; unconditional branch
+
+while.exit.2:
+  sub %106, #20, #1
+  branch bb.while.cond.3 ; unconditional branch
+
+while.cond.3:
+  sub %107, #0, #1 ; Negate operation
+  cmp %108, %107, %109
+  condbr %110, bb.while.body.3, bb.while.exit.3 ; conditional branch
+
+while.body.3:
+  move %111, %43 ; Complex GEP (simplified)
+  load %112, %111 ; Load from memory
+  sub %113, #20, #1
+  branch bb.while.cond.4 ; unconditional branch
+
+while.cond.4:
+  sub %114, #0, #1 ; Negate operation
+  cmp %115, %114, %116
+  condbr %117, bb.while.body.4, bb.while.exit.4 ; conditional branch
+
+while.body.4:
+  move %118, %44 ; Complex GEP (simplified)
+  move %119, %42 ; Complex GEP (simplified)
+  load %120, %119 ; Load from memory
+  mul %121, %112, %120
+  load %122, %118 ; Load from memory
+  add %123, %122, %121
+  branch bb.if.cond.0 ; unconditional branch
+
+if.cond.0:
+  cmp %123, #10, %124
+  condbr %125, bb.if.then.0, bb.if.else.0 ; conditional branch
+
+if.then.0:
+  move %126, %44 ; Complex GEP (simplified)
+  store %123, %126 ; Store to memory
+  sub %128, %127, #1
+  move %129, %44 ; Complex GEP (simplified)
+  sub %130, %127, #1
+  move %131, %44 ; Complex GEP (simplified)
+  div %132, %123, #10
+  load %133, %131 ; Load from memory
+  add %134, %133, %132
+  store %134, %129 ; Store to memory
+  branch bb.if.merge.0 ; unconditional branch
+
+if.else.0:
+  move %135, %44 ; Complex GEP (simplified)
+  store %123, %135 ; Store to memory
+  branch bb.if.merge.0 ; unconditional branch
+
+if.merge.0:
+  sub %136, %115, #1
+  sub %137, %127, #1
+  branch bb.while.cond.4 ; unconditional branch
+
+while.exit.4:
+  add %138, %127, #20
+  sub %139, %138, #1
+  sub %140, %108, #1
+  branch bb.while.cond.3 ; unconditional branch
+
+while.exit.3:
+  branch bb.if.cond.1 ; unconditional branch
+
+if.cond.1:
+  move %141, %44 ; Complex GEP (simplified)
+  load %142, %141 ; Load from memory
+  cmp %142, #0, %143
+  condbr %144, bb.if.then.1, bb.if.merge.1 ; conditional branch
+
+if.then.1:
+  move %145, %44 ; Complex GEP (simplified)
+  load %146, %145 ; Load from memory
+  call @global, %146
+  branch bb.if.merge.1 ; unconditional branch
+
+if.merge.1:
+  branch bb.while.cond.5 ; unconditional branch
+
+while.cond.5:
+  add %147, #20, #20
+  sub %148, %147, #1
+  cmp %149, %148, %150
+  condbr %151, bb.while.body.5, bb.while.exit.5 ; conditional branch
+
+while.body.5:
+  move %152, %44 ; Complex GEP (simplified)
+  load %153, %152 ; Load from memory
+  call @global, %153
+  add %154, %149, #1
+  branch bb.while.cond.5 ; unconditional branch
+
+while.exit.5:
+  return #0 ; Function return
+}
+
+define i32 @putarray(i32, ptr) external
+
+define i32 @putch(i32) external
+
+define i32 @putf(ptr) external
+
+define i32 @putfarray(i32, ptr) external
+
+define i32 @putfloat(f32) external
+
+define i32 @putint(i32) external
+
