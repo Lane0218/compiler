@@ -1,0 +1,69 @@
+int main()
+{
+    // 1. 未使用的局部变量（应该被删除）
+    int unused_var1 = 10;
+    int unused_var2 = 20;
+    int unused_var3 = 30;
+    
+    // 2. 计算后未使用的表达式（应该被删除）
+    int temp1 = 5 + 3;
+    int temp2 = temp1 * 2;
+    int temp3 = temp2 - 1;
+    
+    // 3. 条件分支中的死代码
+    int x = 1;
+    if (x > 0) {
+        int dead_var1 = 100;  // 在真分支中但未使用
+        int dead_var2 = 200;  // 在真分支中但未使用
+    } else {
+        int dead_var3 = 300;  // 在假分支中但未使用
+        int dead_var4 = 400;  // 在假分支中但未使用
+    }
+    
+    // 4. 循环中的死代码
+    int i = 0;
+    while (i < 5) {
+        int loop_dead_var = i * 10;  // 循环中未使用
+        int loop_dead_calc = loop_dead_var + 5;  // 基于死变量的计算
+        i = i + 1;
+    }
+    
+    // 5. 函数调用但结果未使用
+    int getint_result = getint();  // 应该被删除
+    
+    // 6. 不可达的代码（在return之后）
+    int unreachable_var = 999;
+    int unreachable_calc = unreachable_var + 1;
+    
+    // 7. 活跃的代码（不应该被删除）
+    int active_var = 42;
+    putint(active_var);  // 使用了active_var
+    
+    // 8. 复杂的死代码链
+    int chain1 = 1;
+    int chain2 = chain1 + 1;
+    int chain3 = chain2 + 1;
+    int chain4 = chain3 + 1;
+    int chain5 = chain4 + 1;  // 整个链都未使用
+    
+    // 9. 条件中的死代码
+    int condition_var = 5;
+    if (condition_var > 0) {
+        int if_dead = 123;
+    }
+    
+    // 10. 嵌套的死代码
+    {
+        int nested_dead1 = 111;
+        int nested_dead2 = 222;
+        {
+            int deeply_nested_dead = 333;
+        }
+    }
+    
+    return 0;
+    
+    // 11. return后的不可达代码
+    int after_return = 666;
+    putint(after_return);
+} 

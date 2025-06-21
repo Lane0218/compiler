@@ -1,0 +1,55 @@
+int main() {
+    int a = 10;
+    int b = 20;
+    int c = 30;
+    
+    // 测试整数代数恒等式
+    int result1 = a * 1;    // 应该优化为 a
+    int result2 = 1 * b;    // 应该优化为 b
+    int result3 = a + 0;    // 应该优化为 a
+    int result4 = 0 + c;    // 应该优化为 c
+    int result5 = a - 0;    // 应该优化为 a
+    int result6 = a / 1;    // 应该优化为 a
+    int result7 = a * 0;    // 应该优化为 0
+    int result8 = 0 * b;    // 应该优化为 0
+    
+    // 测试浮点数代数恒等式
+    float fa = 1.5;
+    float fb = 2.5;
+    float fc = 3.5;
+    
+    float fresult1 = fa * 1.0;  // 应该优化为 fa
+    float fresult2 = 1.0 * fb;  // 应该优化为 fb
+    float fresult3 = fa + 0.0;  // 应该优化为 fa
+    float fresult4 = 0.0 + fc;  // 应该优化为 fc
+    float fresult5 = fa - 0.0;  // 应该优化为 fa
+    float fresult6 = fa / 1.0;  // 应该优化为 fa
+    float fresult7 = fa * 0.0;  // 应该优化为 0.0
+    float fresult8 = 0.0 * fb;  // 应该优化为 0.0
+    
+    // 测试复杂表达式
+    int complex1 = (a + 0) * 1;  // 应该优化为 a
+    int complex2 = (b * 1) + 0;  // 应该优化为 b
+    float fcomplex1 = (fa + 0.0) * 1.0;  // 应该优化为 fa
+    float fcomplex2 = (fb * 1.0) + 0.0;  // 应该优化为 fb
+    
+    int normal1 = a + b;     
+    int normal2 = a * b;     
+    float fnormal1 = fa + fb; 
+    float fnormal2 = fa * fb; 
+    
+    // 输出结果验证
+    putint(result1); putch(10);  // 应该输出 10
+    putint(result2); putch(10);  // 应该输出 20
+    putint(result3); putch(10);  // 应该输出 10
+    putint(result4); putch(10);  // 应该输出 30
+    putint(result5); putch(10);  // 应该输出 10
+    putint(result6); putch(10);  // 应该输出 10
+    putint(result7); putch(10);  // 应该输出 0
+    putint(result8); putch(10);  // 应该输出 0
+    
+    putint(normal1); putch(10);  // 应该输出 30
+    putint(normal2); putch(10);  // 应该输出 200
+    
+    return 0;
+} 
