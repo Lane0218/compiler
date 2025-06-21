@@ -1,7 +1,7 @@
 #include "ir/IROptimizer.h"
 #include "ir/passes/ConstantFolding.h"
 #include "ir/passes/DeadCodeElimination.h"
-#include "ir/passes/Mem2RegNew.h"
+#include "ir/passes/Mem2Reg.h"
 #include "utils/Debug.h"
 
 
@@ -9,7 +9,8 @@ namespace IR
 {
 
 IROptimizer::IROptimizer()
-    : statisticsEnabled(false)
+    : passManager(std::make_unique<IRPassManager>())
+    , statisticsEnabled(false)
 {
     DEBUG_DEBUG("IROptimizer created");
 }
@@ -20,23 +21,22 @@ bool IROptimizer::optimize(sysy::Module *module) {
     // 1. 初始化Pass管理器
     if (!passManager) {
         passManager = std::make_unique<IRPassManager>();
-        setupDefaultPasses(); // 加载默认优化Pass
     }
+    
+    // 2. 设置默认Pass
+    setupDefaultPasses();
 
-    // 2. 执行优化流程
+    // 3. 执行优化流程
     bool changed = passManager->runOnModule(module);
-
 
     printOptimizationSummary();
 
-
     return changed;
-    
 }
 
 void IROptimizer::setupDefaultPasses() {
-    passManager->addPass(std::make_unique<Mem2RegNewPass>()); // 先运行mem2reg
-    passManager->addPass(std::make_unique<DeadCodeElimination>()); // 再运行死代码删除
+    passManager->addPass(std::make_unique<IR::Mem2RegPass>()); // 先运行mem2reg
+    //passManager->addPass(std::make_unique<DeadCodeElimination>()); // 再运行死代码删除
     //passManager->addPass(std::make_unique<ConstantPropagation>()); //常量传播和优化
 }
 void IR::IROptimizer::printOptimizationSummary() const {

@@ -4,7 +4,7 @@
 
 #include "IRPassManager.h"
 #include <memory>
-#include "passes/mem2reg.h"
+#include "passes/Mem2Reg.h"
 // 使用正确的命名空间
 namespace sysy
 {
