@@ -1,3 +1,3 @@
 // 指令简化
-namespace IR {
-} // namespace IR
+namespace IRpass {
+} // namespace IRpass

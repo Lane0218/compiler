@@ -6,7 +6,9 @@
 #include <unordered_map>
 #include <vector>
 
-namespace sysy {
+using namespace sysy;
+
+namespace IRpass {
 
 // IR活跃性分析
 class IRLivenessAnalysis {

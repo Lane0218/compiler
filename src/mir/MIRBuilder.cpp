@@ -130,6 +130,12 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
     // 创建机器函数
     auto machineFunc = std::make_unique<MIR::MachineFunction>(irFunc->getName());
     currentMF = machineFunc.get();
+    
+    // 传递外部函数属性
+    if (irFunc->isExternal()) {
+        machineFunc->setExternal(true);
+        Utils::Debug::debug("Marked function " + irFunc->getName() + " as external");
+    }
 
     // 预先创建所有基本块
     Utils::Debug::debug("IR->MIR: Pre-creating all basic blocks");
@@ -142,16 +148,51 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
     // 设置参数
     setupFunctionParameters(irFunc, machineFunc.get());
 
-    // ✅ 正确调用：使用 lowerBasicBlocks 而不是直接循环
-    lowerBasicBlocks(irFunc);
+    // 遍历并转换每个基本块
+    for (auto &bb : irFunc->getBasicBlocks())
+    {
+        Utils::Debug::debug("IR->MIR: Converting BB: " + bb->getName());
+        auto mirBB = getOrCreateBasicBlock(bb.get());
+        currentMBB = mirBB;
 
-    // 构建控制流图
+        // 遍历并转换基本块中的每条指令
+        for (auto &inst : bb->getInstructions())
+        {
+            Utils::Debug::verbose("IR->MIR: Converting instruction");
+            // 处理指令
+            lowerInstruction(inst.get());
+        }
+    }
+
+    // 添加控制流信息
     buildControlFlowGraph(irFunc);
+    
+    // 计算栈帧大小并设置16字节对齐
+    // 扫描整个函数，查找所有 ALLOCA 指令，累计所需的栈空间
+    int totalStackSize = 0;
+    
+    for (auto &bb : machineFunc->getBasicBlocks()) {
+        for (auto &inst : bb->getInstructions()) {
+            if (inst->getOpcode() == MIR::MachineOpcode::ALLOCA) {
+                // ALLOCA 指令的第二个操作数是分配大小
+                if (inst->getNumOperands() >= 2 && inst->getOperand(1).isImmediate()) {
+                    totalStackSize += inst->getOperand(1).getImmediate();
+                }
+            }
+        }
+    }
+    
+    // 确保栈帧大小是16字节对齐
+    if (totalStackSize > 0) {
+        // 如果大小不是16的倍数，补齐到16的倍数
+        if (totalStackSize % 16 != 0) {
+            totalStackSize = ((totalStackSize / 16) + 1) * 16;
+        }
+        Utils::Debug::info("Function " + irFunc->getName() + " stack frame size: " + std::to_string(totalStackSize));
+        machineFunc->setStackFrameSize(totalStackSize);
+    }
 
-    // 清理状态
-    currentMF = nullptr;
-    basicBlockMap.clear();
-
+    Utils::Debug::debug("IR->MIR: Function conversion complete");
     return machineFunc;
 }
 
@@ -992,6 +1033,7 @@ void MIRBuilder::validateInstruction(sysy::Instruction *irInst)
     if (!irInst)
     {
         reportError("Null instruction passed to validateInstruction");
+        return; // 添加return避免继续执行
     }
 
     // 验证指令的操作数
@@ -1000,11 +1042,22 @@ void MIRBuilder::validateInstruction(sysy::Instruction *irInst)
         sysy::Value *operand = irInst->getOperand(i);
         if (!operand)
         {
+            // 对于某些指令类型，null操作数可能是合法的（如无返回值函数调用）
+            if (irInst->getKind() == sysy::Value::kCall && i == 0)
+            {
+                continue; // 跳过函数调用的返回值检查
+            }
             reportError("Instruction has null operand at index " + std::to_string(i));
         }
 
-        if (!operand->getType())
+        // 对于基本块和函数，它们可能没有类型信息，这是正常的
+        if (operand && !operand->getType())
         {
+            if (sysy::dyncast<sysy::BasicBlock>(operand) || 
+                sysy::dyncast<sysy::Function>(operand))
+            {
+                continue; // 基本块和函数不需要类型检查
+            }
             reportError("Instruction operand has null type at index " + std::to_string(i));
         }
     }
@@ -1012,6 +1065,11 @@ void MIRBuilder::validateInstruction(sysy::Instruction *irInst)
     // 验证指令的类型
     if (!irInst->getType())
     {
+        // 某些指令（如分支指令）可能没有返回类型
+        if (irInst->isTerminator())
+        {
+            return; // 终结指令不需要返回类型
+        }
         reportError("Instruction has null type");
     }
 }

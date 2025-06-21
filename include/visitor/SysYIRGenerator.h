@@ -47,26 +47,28 @@ private:
     // 注册SysY运行时库函数到符号表和IR模块中。
     void addPredefinedFunctions()
     {
-        // I/O 函数
-        module->createFunction("getint", Type::getFunctionType(Type::getI32Type(), {}));
-        module->createFunction("getch", Type::getFunctionType(Type::getI32Type(), {}));
-        module->createFunction("getfloat", Type::getFunctionType(Type::getFloatType(), {}));
-        module->createFunction("getarray", Type::getFunctionType(Type::getI32Type(), { Type::getPointerType(Type::getI32Type()) }));
-        module->createFunction("getfarray", Type::getFunctionType(Type::getI32Type(), { Type::getPointerType(Type::getFloatType()) }));
 
-        module->createFunction("putint", Type::getFunctionType(Type::getVoidType(), { Type::getI32Type() }));
-        module->createFunction("putch", Type::getFunctionType(Type::getVoidType(), { Type::getI32Type() }));
-        module->createFunction("putfloat", Type::getFunctionType(Type::getVoidType(), { Type::getFloatType() }));
+        // 声明外部函数（使用declare而不是define）
+        // I/O 函数
+        module->createFunction("getint", Type::getFunctionType(Type::getI32Type(), {}), true);
+        module->createFunction("getch", Type::getFunctionType(Type::getI32Type(), {}), true);
+        module->createFunction("getfloat", Type::getFunctionType(Type::getFloatType(), {}), true);
+        module->createFunction("getarray", Type::getFunctionType(Type::getI32Type(), { Type::getPointerType(Type::getI32Type()) }), true);
+        module->createFunction("getfarray", Type::getFunctionType(Type::getI32Type(), { Type::getPointerType(Type::getFloatType()) }), true);
+
+        module->createFunction("putint", Type::getFunctionType(Type::getVoidType(), { Type::getI32Type() }), true);
+        module->createFunction("putch", Type::getFunctionType(Type::getVoidType(), { Type::getI32Type() }), true);
+        module->createFunction("putfloat", Type::getFunctionType(Type::getVoidType(), { Type::getFloatType() }), true);
         module->createFunction(
-            "putarray", Type::getFunctionType(Type::getVoidType(), { Type::getI32Type(), Type::getPointerType(Type::getI32Type()) }));
+            "putarray", Type::getFunctionType(Type::getVoidType(), { Type::getI32Type(), Type::getPointerType(Type::getI32Type()) }), true);
         module->createFunction(
-            "putfarray", Type::getFunctionType(Type::getVoidType(), { Type::getI32Type(), Type::getPointerType(Type::getFloatType()) }));
+            "putfarray", Type::getFunctionType(Type::getVoidType(), { Type::getI32Type(), Type::getPointerType(Type::getFloatType()) }), true);
         module->createFunction(
-            "putf", Type::getFunctionType(Type::getVoidType(), { Type::getPointerType(Type::getI32Type()) })); // 临时用 int* 代替 char*
+            "putf", Type::getFunctionType(Type::getVoidType(), { Type::getPointerType(Type::getI32Type()) }), true); // 临时用 int* 代替 char*
 
         // 计时函数
-        module->createFunction("_sysy_starttime", Type::getFunctionType(Type::getVoidType(), {Type::getI32Type()}));
-        module->createFunction("_sysy_stoptime", Type::getFunctionType(Type::getVoidType(), {Type::getI32Type()}));
+        module->createFunction("_sysy_starttime", Type::getFunctionType(Type::getVoidType(), {Type::getI32Type()}), true);
+        module->createFunction("_sysy_stoptime", Type::getFunctionType(Type::getVoidType(), {Type::getI32Type()}), true);
     }
 
 public:

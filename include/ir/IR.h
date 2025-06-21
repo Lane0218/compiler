@@ -1548,11 +1548,12 @@ class Function : public Value
     friend class Module;
 
 protected:
-    Function(Module *parent, Type *type, const std::string &name)
+    Function(Module *parent, Type *type, const std::string &name, bool external = false)
         : Value(kFunction, type, name)
         , parent(parent)
         , variableID(0)
         , blocks()
+        , external(external)  // 默认不是外部函数
     {
         blocks.emplace_back(new BasicBlock(this, "entry"));
     }
@@ -1571,8 +1572,13 @@ protected:
     int        variableID;
     int        blockID;
     block_list blocks;
+    bool       external;  // 新增：标记是否为外部函数
 
 public:
+
+    bool isExternal() const {
+        return external;
+    }
 
     Type *getReturnType() const
     {
@@ -1656,7 +1662,6 @@ public:
     {
         return blockID++;
     }
-
 public:
     void print(std::ostream &os) const override;
 }; 
@@ -1754,11 +1759,11 @@ public:
     Module() = default;
 
 public:
-    Function *createFunction(const std::string &name, Type *type)
+    Function *createFunction(const std::string &name, Type *type, bool isExternal = false)
     {
         if (functions.count(name))
             return nullptr;
-        auto func = new Function(this, type, name);
+        auto func = new Function(this, type, name, isExternal);
         assert(func);
         children.emplace_back(func);
         functions.emplace(name, func);

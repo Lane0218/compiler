@@ -1,0 +1,43 @@
+/opt
+├── ConstantFolding.cpp 
+├── ConstantPropagation.cpp
+├── InstCombine.cpp
+├── SCCP.cpp
+├── DeadCodeElimination.cpp
+
+
+
+1. ConstantFolding.cpp
+职责：遍历 IR，遇到常量表达式就计算结果并替换原语句。
+
+关键点：适用于 add i32 3, 4 这类。
+
+输入：Function、BasicBlock、Instruction。
+
+
+2. ConstantPropagation.cpp
+职责：把确定为常量的变量值向后传播。
+
+思路：基于数据流分析，构建 def-use chain。
+
+示例：x = 42; y = x; → y = 42;
+
+3. InstCombine.cpp
+职责：通用表达式合并优化，包括：
+
+折叠：x * 1 → x, x + 0 → x
+
+函数调用简化、移除无用操作等
+
+4. SCCP.cpp
+职责：稀疏条件常量传播（LLVM 常用）
+
+思路：结合条件控制流（如分支）与常量传播，精准优化 CFG。
+
+示例：if (x == 1) ... else ... 且 x 常量 → 删除不可能路径
+
+
+5. DeadCodeElimination.cpp
+职责：清除无用计算、不可达代码、未使用值。
+
+依赖：结合常量传播 / SCCP 的结果做精简。

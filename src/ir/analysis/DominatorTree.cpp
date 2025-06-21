@@ -5,7 +5,7 @@
 using namespace std;
 using namespace sysy;
 
-namespace IR {
+namespace IRpass {
 
 // ================= DominatorTree Constructor =================
 DominatorTree::DominatorTree(sysy::Function* func) : function(func), numBlocks(0) {}

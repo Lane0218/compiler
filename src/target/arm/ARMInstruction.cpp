@@ -40,12 +40,13 @@ std::string ARMOperand::toString() const {
             else if (value >= static_cast<int>(::ARM::Register::V0) && value <= static_cast<int>(::ARM::Register::V31)) {
                 oss << "s" << (value - static_cast<int>(::ARM::Register::V0));
             }
-            // 特殊寄存器
-            else if (value == static_cast<int>(::ARM::Register::SP)) {
-                oss << "sp";
-            }
-            else if (value == static_cast<int>(::ARM::Register::XZR)) {
-                oss << "xzr";
+            // 特殊寄存器：31号寄存器，根据isSP标志区分sp和xzr
+            else if (value == 31) {
+                if (isSP) {
+                    oss << "sp";  // 栈指针
+                } else {
+                    oss << "xzr"; // 零寄存器
+                }
             }
             else if (value >= 0 && value < 1000) { // 虚拟寄存器
                 // 对于虚拟寄存器，简单地打印为数字形式
@@ -65,8 +66,12 @@ std::string ARMOperand::toString() const {
             // 打印基址寄存器
             if (value >= static_cast<int>(::ARM::Register::X0) && value <= static_cast<int>(::ARM::Register::X30)) {
                 oss << "x" << (value - static_cast<int>(::ARM::Register::X0));
-            } else if (value == static_cast<int>(::ARM::Register::SP)) {
-                oss << "sp";
+            } else if (value == 31) {
+                if (isSP) {
+                    oss << "sp";  // 栈指针
+                } else {
+                    oss << "xzr"; // 零寄存器
+                }
             } else if (value >= 0 && value < 1000) { // 虚拟寄存器
                 oss << "x" << value;
             } else {
