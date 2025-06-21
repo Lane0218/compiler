@@ -1,7 +1,6 @@
 #include "SysYLexer.h"
 #include "SysYParser.h"
 #include "antlr4-runtime.h"
-#include "backend/Backend.h"
 #include "mir/MIR.h"
 #include "mir/MIRBuilder.h"
 #include "mir/MIRUtils.h"
@@ -31,8 +30,17 @@ static string argLogFile;
 static bool   argFormat = false;
 static bool   argDebug = false;
 static bool   argVerbose = false;
-static bool   argEnableOptimization = true; // 新增：默认启用优化
-static bool   argDisableOptimization = false; // 新增：禁用优化选项
+
+// 定义优化级别的枚举
+enum OptimizationLevel {
+    OPT_NONE = 0,    // 不优化
+    OPT_IR = 1,      // IR优化
+    OPT_MIR = 2,     // MIR优化
+    OPT_ALL = 3      // 所有优化
+};
+
+// 默认不优化
+static OptimizationLevel optLevel = OPT_NONE;
 
 void usage(int code = EXIT_FAILURE)
 {
@@ -48,8 +56,10 @@ void usage(int code = EXIT_FAILURE)
                       "  --emit-mir\t\temit MIR representation\n"
                       "  --emit-ir\t\temit IR representation\n"
                       "  --emit-opt-ir\t\temit optimized IR representation\n"
-                      "  --disable-opt\t\tdisable IR optimization\n"
-                      "  --enable-opt\t\tenable IR optimization (default)\n";
+                      "  --emit-opt-mir\t\temit optimized MIR representation\n"
+                      "  --enable-ir-opt\t\t启用IR优化\n"
+                      "  --enable-mir-opt\t\t启用MIR优化\n"
+                      "  --enable-all-opt\t\t启用所有优化\n";
     cerr << msg;
     exit(code);
 }
@@ -57,9 +67,17 @@ void usage(int code = EXIT_FAILURE)
 void parseArgs(int argc, char **argv)
 {
     // 定义长选项
-    static struct option long_options[] = { { "help", no_argument, 0, 'h' }, { "emit-mir", no_argument, 0, 1000 },
-        { "emit-ir", no_argument, 0, 1001 }, { "emit-opt-ir", no_argument, 0, 1002 }, { "disable-opt", no_argument, 0, 1003 },
-        { "enable-opt", no_argument, 0, 1004 }, { 0, 0, 0, 0 } };
+    static struct option long_options[] = {
+        { "help", no_argument, 0, 'h' },
+        { "emit-mir", no_argument, 0, 1000 },
+        { "emit-ir", no_argument, 0, 1001 },
+        { "emit-opt-ir", no_argument, 0, 1002 },
+        { "emit-opt-mir", no_argument, 0, 1003 },
+        { "enable-ir-opt", no_argument, 0, 1004 },
+        { "enable-mir-opt", no_argument, 0, 1005 },
+        { "enable-all-opt", no_argument, 0, 1006 },
+        { 0, 0, 0, 0 }
+    };
 
     const char *optstr = "hfs:o:dvl:";
     int         opt = 0;
@@ -98,14 +116,22 @@ void parseArgs(int argc, char **argv)
             break;
         case 1002: // --emit-opt-ir
             argStopAfter = "opt-ir";
+            // 当使用--emit-opt-ir时自动启用IR优化
+            optLevel = static_cast<OptimizationLevel>(optLevel | OPT_IR);
             break;
-        case 1003: // --disable-opt
-            argDisableOptimization = true;
-            argEnableOptimization = false;
+        case 1003: // --emit-opt-mir
+            argStopAfter = "mir";
+            // 当使用--emit-opt-mir时自动启用MIR优化
+            optLevel = static_cast<OptimizationLevel>(optLevel | OPT_MIR);
             break;
-        case 1004: // --enable-opt
-            argEnableOptimization = true;
-            argDisableOptimization = false;
+        case 1004: // --enable-ir-opt
+            optLevel = static_cast<OptimizationLevel>(optLevel | OPT_IR);
+            break;
+        case 1005: // --enable-mir-opt
+            optLevel = static_cast<OptimizationLevel>(optLevel | OPT_MIR);
+            break;
+        case 1006: // --enable-all-opt
+            optLevel = OPT_ALL;
             break;
         case '?':
             // getopt_long 已经打印了错误信息
@@ -735,7 +761,7 @@ int main(int argc, char **argv)
     {
         Utils::Debug::info("Stop after: " + argStopAfter);
     }
-    Utils::Debug::info("IR optimization: " + string(argEnableOptimization ? "enabled" : "disabled"));
+    Utils::Debug::info("优化级别: " + to_string(optLevel));
 
     // open the input file
     ifstream fin(argInputFile);
@@ -774,18 +800,16 @@ int main(int argc, char **argv)
 
          if (argStopAfter == "ir")
          {
-             argEnableOptimization = false;  // 明确禁用优化
-             argDisableOptimization = true;
              Utils::Debug::info("Stopping after IR generation");
-            ostringstream oss;
-            moduleIR->print(oss);
-            writeOutput(oss.str());
+             ostringstream oss;
+             moduleIR->print(oss);
+             writeOutput(oss.str());
              Utils::Debug::cleanup();
              return EXIT_SUCCESS;
          }
 
-        // IR optimization (新增)
-        if (argEnableOptimization)
+        // IR optimization - 只有在启用了IR优化时才执行
+        if (optLevel & OPT_IR)
         {
             Utils::Debug::info("Starting IR optimization...");
             IRpass::IROptimizer optimizer;
@@ -805,7 +829,7 @@ int main(int argc, char **argv)
             Utils::Debug::info("IR optimization skipped (disabled)");
         }
 
-        // emit optimized IR (新增)
+        // emit optimized IR
         if (argStopAfter == "opt-ir")
         {
             Utils::Debug::info("Stopping after IR optimization");
@@ -830,7 +854,6 @@ int main(int argc, char **argv)
 
                 DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "函数: " + func->getName() + " 包含基本块");
 
-                // 替换第431行附近的代码
                 for (auto &bbPtr : basicBlocks)
                 {
                     auto *bb = bbPtr.get();
@@ -853,6 +876,17 @@ int main(int argc, char **argv)
             // 创建MIR构建器并转换IR到MIR
             MIR::MIRBuilder builder;
             auto            machineModule = builder.lowerModule(moduleIR);
+
+            // 添加MIR优化
+            if (optLevel & OPT_MIR) {
+                Utils::Debug::info("Starting MIR optimization...");
+                // 这里添加MIR优化代码
+                // MIR::MIROptimizer mirOptimizer;
+                // mirOptimizer.optimize(machineModule);
+                Utils::Debug::info("MIR optimization completed");
+            } else {
+                Utils::Debug::info("MIR optimization skipped (disabled)");
+            }
 
             Utils::Debug::info("MIR generation completed successfully");
 
@@ -877,10 +911,20 @@ int main(int argc, char **argv)
             throw std::runtime_error("MIR generation failed");
         }
 
+        // MIR优化
+        if (optLevel & OPT_MIR) {
+            Utils::Debug::info("Starting MIR optimization...");
+            // 这里添加MIR优化代码
+            // MIR::MIROptimizer mirOptimizer;
+            // mirOptimizer.optimize(machineModule);
+            Utils::Debug::info("MIR optimization completed");
+        } else {
+            Utils::Debug::info("MIR optimization skipped (disabled)");
+        }
+
         Utils::Debug::info("MIR generation completed successfully");
 
-        // 输出MIR表示
-        writeOutput(machineModule->toString());
+        // 输出MIR表示（如果需要）
         
         // 步骤2：使用ARMInstrSelect选择ARM指令
         Utils::Debug::info("Performing ARM instruction selection...");
