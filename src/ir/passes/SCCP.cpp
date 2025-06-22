@@ -1,5 +1,4 @@
 #include "ir/passes/SCCP.h"
-#include "ir/passes/ConstantFolding.h"
 #include "ir/IR.h"
 #include "utils/Debug.h"
 #include "ir/analysis/IRLivenessAnalysis.h"
@@ -146,167 +145,258 @@ SCCPValueInfo SCCPAnalysis::meetValues(const SCCPValueInfo& a, const SCCPValueIn
     return result;
 }
 
+SCCPValueInfo SCCPAnalysis::instCombine(BinaryInst* inst) {
+    // 移植自 ConstantFolding::InstCombine
+    // 注意：这里的返回值是 SCCPValueInfo，但我们暂时只利用它返回一个 Value*
+    // 一个更高级的实现可能会返回一个带有 TOP/BOTTOM 状态的 Info
+    if (!inst) return {};
+    
+    Value* lhs = inst->getLhs();
+    Value* rhs = inst->getRhs();
+    Value* result = nullptr;
+    
+    if (inst->getType()->isI32() || inst->getType()->isI1()) {
+        if (inst->getKind() == Value::kMul) {
+            if (auto constRhs = dyncast<ConstantValue>(rhs)) {
+                if (constRhs->getInt() == 1) result = lhs;
+                else if (constRhs->getInt() == 0) result = ConstantValue::get(0);
+            } else if (auto constLhs = dyncast<ConstantValue>(lhs)) {
+                if (constLhs->getInt() == 1) result = rhs;
+                else if (constLhs->getInt() == 0) result = ConstantValue::get(0);
+            }
+        } else if (inst->getKind() == Value::kAdd) {
+            if (auto constRhs = dyncast<ConstantValue>(rhs)) {
+                if (constRhs->getInt() == 0) result = lhs;
+            } else if (auto constLhs = dyncast<ConstantValue>(lhs)) {
+                if (constLhs->getInt() == 0) result = rhs;
+            }
+        } else if (inst->getKind() == Value::kSub) {
+            if (auto constRhs = dyncast<ConstantValue>(rhs)) {
+                if (constRhs->getInt() == 0) result = lhs;
+            }
+        } else if (inst->getKind() == Value::kDiv) {
+            if (auto constRhs = dyncast<ConstantValue>(rhs)) {
+                if (constRhs->getInt() == 1) result = lhs;
+            }
+        }
+    } else if (inst->getType()->isFloat()) {
+        if (inst->getKind() == Value::kFAdd) {
+             if (auto constRhs = dyncast<ConstantValue>(rhs)) {
+                if (constRhs->getFloat() == 0.0f) result = lhs;
+            } else if (auto constLhs = dyncast<ConstantValue>(lhs)) {
+                if (constLhs->getFloat() == 0.0f) result = rhs;
+            }
+        } else if (inst->getKind() == Value::kFSub) {
+            if (auto constRhs = dyncast<ConstantValue>(rhs)) {
+                if (constRhs->getFloat() == 0.0f) result = lhs;
+            }
+        } else if (inst->getKind() == Value::kFMul) {
+            if (auto constRhs = dyncast<ConstantValue>(rhs)) {
+                if (constRhs->getFloat() == 1.0f) result = lhs;
+                else if (constRhs->getFloat() == 0.0f) result = ConstantValue::get(0.0f);
+            } else if (auto constLhs = dyncast<ConstantValue>(lhs)) {
+                if (constLhs->getFloat() == 1.0f) result = rhs;
+                else if (constLhs->getFloat() == 0.0f) result = ConstantValue::get(0.0f);
+            }
+        } else if (inst->getKind() == Value::kFDiv) {
+            if (auto constRhs = dyncast<ConstantValue>(rhs)) {
+                if (constRhs->getFloat() == 1.0f) result = lhs;
+            }
+        }
+    }
+
+    if (result) {
+        // 如果简化成功，返回一个常量Info
+        return SCCPValueInfo(result);
+    }
+    return {}; // 返回 TOP
+}
+
+SCCPValueInfo SCCPAnalysis::foldBinaryInst(BinaryInst* inst) {
+    SCCPValueInfo newInfo;
+    SCCPValueInfo lhsInfo = getValueInfo(inst->getLhs());
+    SCCPValueInfo rhsInfo = getValueInfo(inst->getRhs());
+
+    if (lhsInfo.isConstant() && rhsInfo.isConstant()) {
+        auto lhs = static_cast<ConstantValue*>(lhsInfo.constantValue);
+        auto rhs = static_cast<ConstantValue*>(rhsInfo.constantValue);
+        
+        if (inst->getType()->isI32()) {
+            int result_val = 0;
+            switch (inst->getKind()) {
+                case Value::kAdd: result_val = lhs->getInt() + rhs->getInt(); break;
+                case Value::kSub: result_val = lhs->getInt() - rhs->getInt(); break;
+                case Value::kMul: result_val = lhs->getInt() * rhs->getInt(); break;
+                case Value::kDiv: 
+                    if (rhs->getInt() == 0) { newInfo.markBottom(); return newInfo; }
+                    result_val = lhs->getInt() / rhs->getInt(); break;
+                case Value::kRem: 
+                    if (rhs->getInt() == 0) { newInfo.markBottom(); return newInfo; }
+                    result_val = lhs->getInt() % rhs->getInt(); break;
+                default: newInfo.markBottom(); return newInfo;
+            }
+            newInfo.setConstant(ConstantValue::get(result_val));
+        } else if (inst->getType()->isFloat()) {
+            float result_val = 0.0f;
+            switch (inst->getKind()) {
+                case Value::kFAdd: result_val = lhs->getFloat() + rhs->getFloat(); break;
+                case Value::kFSub: result_val = lhs->getFloat() - rhs->getFloat(); break;
+                case Value::kFMul: result_val = lhs->getFloat() * rhs->getFloat(); break;
+                case Value::kFDiv: 
+                    if (rhs->getFloat() == 0.0f) { newInfo.markBottom(); return newInfo; }
+                    result_val = lhs->getFloat() / rhs->getFloat(); break;
+                default: newInfo.markBottom(); return newInfo;
+            }
+            newInfo.setConstant(ConstantValue::get(result_val));
+        }
+    } else if (lhsInfo.isBottom() || rhsInfo.isBottom()) {
+        newInfo.markBottom();
+    }
+    return newInfo;
+}
+
+SCCPValueInfo SCCPAnalysis::foldUnaryInst(UnaryInst* inst) {
+    SCCPValueInfo newInfo;
+    SCCPValueInfo operandInfo = getValueInfo(inst->getOperand());
+
+    if (operandInfo.isConstant()) {
+        auto operand = static_cast<ConstantValue*>(operandInfo.constantValue);
+        if (inst->getType()->isI32() || inst->getType()->isI1()) {
+            int result_val = 0;
+            switch (inst->getKind()) {
+                case Value::kNeg: result_val = -operand->getInt(); break;
+                case Value::kNot: result_val = !operand->getInt(); break;
+                default: newInfo.markBottom(); return newInfo;
+            }
+            newInfo.setConstant(ConstantValue::get(result_val));
+        } else if (inst->getType()->isFloat()) {
+            float result_val = 0.0f;
+            switch (inst->getKind()) {
+                case Value::kFNeg: result_val = -operand->getFloat(); break;
+                default: newInfo.markBottom(); return newInfo;
+            }
+            newInfo.setConstant(ConstantValue::get(result_val));
+        }
+    } else if (operandInfo.isBottom()) {
+        newInfo.markBottom();
+    }
+    return newInfo;
+}
+
+SCCPValueInfo SCCPAnalysis::foldCmpInst(Instruction* inst) {
+    SCCPValueInfo newInfo;
+    SCCPValueInfo lhsInfo = getValueInfo(inst->getOperand(0));
+    SCCPValueInfo rhsInfo = getValueInfo(inst->getOperand(1));
+
+    if (lhsInfo.isConstant() && rhsInfo.isConstant()) {
+        auto lhs = static_cast<ConstantValue*>(lhsInfo.constantValue);
+        auto rhs = static_cast<ConstantValue*>(rhsInfo.constantValue);
+        bool result = false;
+        if (lhs->getType()->isI32() && rhs->getType()->isI32()) {
+            switch (inst->getKind()) {
+                case Value::kICmpEQ: result = (lhs->getInt() == rhs->getInt()); break;
+                case Value::kICmpNE: result = (lhs->getInt() != rhs->getInt()); break;
+                case Value::kICmpLT: result = (lhs->getInt() < rhs->getInt()); break;
+                case Value::kICmpLE: result = (lhs->getInt() <= rhs->getInt()); break;
+                case Value::kICmpGT: result = (lhs->getInt() > rhs->getInt()); break;
+                case Value::kICmpGE: result = (lhs->getInt() >= rhs->getInt()); break;
+                default: newInfo.markBottom(); return newInfo;
+            }
+            newInfo.setConstant(ConstantValue::get(result));
+        } else if (lhs->getType()->isFloat() && rhs->getType()->isFloat()) {
+            switch (inst->getKind()) {
+                case Value::kFCmpEQ: result = (lhs->getFloat() == rhs->getFloat()); break;
+                case Value::kFCmpNE: result = (lhs->getFloat() != rhs->getFloat()); break;
+                case Value::kFCmpLT: result = (lhs->getFloat() < rhs->getFloat()); break;
+                case Value::kFCmpLE: result = (lhs->getFloat() <= rhs->getFloat()); break;
+                case Value::kFCmpGT: result = (lhs->getFloat() > rhs->getFloat()); break;
+                case Value::kFCmpGE: result = (lhs->getFloat() >= rhs->getFloat()); break;
+                default: newInfo.markBottom(); return newInfo;
+            }
+            newInfo.setConstant(ConstantValue::get(result));
+        }
+    } else if (lhsInfo.isBottom() || rhsInfo.isBottom()) {
+        newInfo.markBottom();
+    }
+    return newInfo;
+}
+
+SCCPValueInfo SCCPAnalysis::foldCastInst(Instruction* inst) {
+    SCCPValueInfo newInfo;
+    SCCPValueInfo operandInfo = getValueInfo(inst->getOperand(0));
+    if (operandInfo.isConstant()) {
+        auto operand = static_cast<ConstantValue*>(operandInfo.constantValue);
+        if (inst->getKind() == Value::kFtoI && operand->getType()->isFloat()) {
+            newInfo.setConstant(ConstantValue::get(static_cast<int>(operand->getFloat())));
+        } else if (inst->getKind() == Value::kIToF && operand->getType()->isI32()) {
+            newInfo.setConstant(ConstantValue::get(static_cast<float>(operand->getInt())));
+        }
+    } else if (operandInfo.isBottom()) {
+        newInfo.markBottom();
+    }
+    return newInfo;
+}
+
 void SCCPAnalysis::processInstruction(Instruction* inst) {
     if (!inst) return;
     
     if (auto phi = dynamic_cast<PhiInst*>(inst)) {
         processPhiInstruction(phi);
-    } else if (inst->isTerminator()) {
+        return; // Phi 指令特殊处理后直接返回
+    } 
+    
+    if (inst->isTerminator()) {
         processBranchInstruction(inst);
-    } else {
-        // 处理普通指令
-        SCCPValueInfo newInfo;
-        
-        if (auto binary = dynamic_cast<BinaryInst*>(inst)) {
-            // 尝试常量折叠
-            SCCPValueInfo lhsInfo = getValueInfo(binary->getLhs());
-            SCCPValueInfo rhsInfo = getValueInfo(binary->getRhs());
-            
-            if (lhsInfo.isConstant() && rhsInfo.isConstant()) {
-                // 创建临时的常量值进行折叠
-                if (binary->getType()->isI32()) {
-                    auto lhs = static_cast<ConstantValue*>(lhsInfo.constantValue);
-                    auto rhs = static_cast<ConstantValue*>(rhsInfo.constantValue);
-                    int result = 0;
-                    
-                    switch (binary->getKind()) {
-                        case Value::kAdd: result = lhs->getInt() + rhs->getInt(); break;
-                        case Value::kSub: result = lhs->getInt() - rhs->getInt(); break;
-                        case Value::kMul: result = lhs->getInt() * rhs->getInt(); break;
-                        case Value::kDiv: 
-                            if (rhs->getInt() == 0) { newInfo.markBottom(); break; }
-                            result = lhs->getInt() / rhs->getInt(); break;
-                        case Value::kRem: 
-                            if (rhs->getInt() == 0) { newInfo.markBottom(); break; }
-                            result = lhs->getInt() % rhs->getInt(); break;
-                        default: newInfo.markBottom(); break;
-                    }
-                    newInfo.setConstant(ConstantValue::get(result));
-                } else if (binary->getType()->isFloat()) {
-                    auto lhs = static_cast<ConstantValue*>(lhsInfo.constantValue);
-                    auto rhs = static_cast<ConstantValue*>(rhsInfo.constantValue);
-                    float result = 0.0f;
-                    
-                    switch (binary->getKind()) {
-                        case Value::kFAdd: result = lhs->getFloat() + rhs->getFloat(); break;
-                        case Value::kFSub: result = lhs->getFloat() - rhs->getFloat(); break;
-                        case Value::kFMul: result = lhs->getFloat() * rhs->getFloat(); break;
-                        case Value::kFDiv: 
-                            if (rhs->getFloat() == 0.0f) { newInfo.markBottom(); break; }
-                            result = lhs->getFloat() / rhs->getFloat(); break;
-                        default: newInfo.markBottom(); break;
-                    }
-                    newInfo.setConstant(ConstantValue::get(result));
-                }
-            } else if (lhsInfo.isBottom() || rhsInfo.isBottom()) {
-                newInfo.markBottom();
-            }
-        } else if (auto unary = dynamic_cast<UnaryInst*>(inst)) {
-            SCCPValueInfo operandInfo = getValueInfo(unary->getOperand());
-            if (operandInfo.isConstant()) {
-                auto operand = static_cast<ConstantValue*>(operandInfo.constantValue);
-                if (unary->getType()->isI32()) {
-                    int result = 0;
-                    switch (unary->getKind()) {
-                        case Value::kNeg: result = -operand->getInt(); break;
-                        case Value::kNot: result = !operand->getInt(); break;
-                        default: newInfo.markBottom(); break;
-                    }
-                    newInfo.setConstant(ConstantValue::get(result));
-                } else if (unary->getType()->isFloat()) {
-                    float result = 0.0f;
-                    switch (unary->getKind()) {
-                        case Value::kFNeg: result = -operand->getFloat(); break;
-                        default: newInfo.markBottom(); break;
-                    }
-                    newInfo.setConstant(ConstantValue::get(result));
-                }
-            } else if (operandInfo.isBottom()) {
-                newInfo.markBottom();
-            }
-        } else if (inst->getKind() >= Value::kICmpEQ && inst->getKind() <= Value::kFCmpGE) {
-            // 比较指令
-            SCCPValueInfo lhsInfo = getValueInfo(inst->getOperand(0));
-            SCCPValueInfo rhsInfo = getValueInfo(inst->getOperand(1));
-            
-            if (lhsInfo.isConstant() && rhsInfo.isConstant()) {
-                auto lhs = static_cast<ConstantValue*>(lhsInfo.constantValue);
-                auto rhs = static_cast<ConstantValue*>(rhsInfo.constantValue);
-                bool result = false;
-                
-                if (lhs->getType()->isI32() && rhs->getType()->isI32()) {
-                    switch (inst->getKind()) {
-                        case Value::kICmpEQ: result = (lhs->getInt() == rhs->getInt()); break;
-                        case Value::kICmpNE: result = (lhs->getInt() != rhs->getInt()); break;
-                        case Value::kICmpLT: result = (lhs->getInt() < rhs->getInt()); break;
-                        case Value::kICmpLE: result = (lhs->getInt() <= rhs->getInt()); break;
-                        case Value::kICmpGT: result = (lhs->getInt() > rhs->getInt()); break;
-                        case Value::kICmpGE: result = (lhs->getInt() >= rhs->getInt()); break;
-                        default: newInfo.markBottom(); break;
-                    }
-                    newInfo.setConstant(ConstantValue::get(result));
-                } else if (lhs->getType()->isFloat() && rhs->getType()->isFloat()) {
-                    switch (inst->getKind()) {
-                        case Value::kFCmpEQ: result = (lhs->getFloat() == rhs->getFloat()); break;
-                        case Value::kFCmpNE: result = (lhs->getFloat() != rhs->getFloat()); break;
-                        case Value::kFCmpLT: result = (lhs->getFloat() < rhs->getFloat()); break;
-                        case Value::kFCmpLE: result = (lhs->getFloat() <= rhs->getFloat()); break;
-                        case Value::kFCmpGT: result = (lhs->getFloat() > rhs->getFloat()); break;
-                        case Value::kFCmpGE: result = (lhs->getFloat() >= rhs->getFloat()); break;
-                        default: newInfo.markBottom(); break;
-                    }
-                    newInfo.setConstant(ConstantValue::get(result));
-                }
-            } else if (lhsInfo.isBottom() || rhsInfo.isBottom()) {
-                newInfo.markBottom();
-            }
-        } else if (inst->getKind() == Value::kFtoI || inst->getKind() == Value::kIToF) {
-            // 类型转换指令
-            SCCPValueInfo operandInfo = getValueInfo(inst->getOperand(0));
-            if (operandInfo.isConstant()) {
-                auto operand = static_cast<ConstantValue*>(operandInfo.constantValue);
-                if (inst->getKind() == Value::kFtoI && operand->getType()->isFloat()) {
-                    newInfo.setConstant(ConstantValue::get(static_cast<int>(operand->getFloat())));
-                } else if (inst->getKind() == Value::kIToF && operand->getType()->isI32()) {
-                    newInfo.setConstant(ConstantValue::get(static_cast<float>(operand->getInt())));
-                }
-            } else if (operandInfo.isBottom()) {
-                newInfo.markBottom();
-            }
-        } else if (auto load = dynamic_cast<LoadInst*>(inst)) {
-            // Load 指令 - 简单处理，标记为 BOTTOM
-            newInfo.markBottom();
+        return; // 终结指令处理后直接返回
+    }
+    
+    // 使用新的派发逻辑处理普通指令
+    SCCPValueInfo newInfo;
+
+    if (auto binary = dynamic_cast<BinaryInst*>(inst)) {
+        if (inst->getKind() >= Value::kICmpEQ && inst->getKind() <= Value::kFCmpGE) {
+            newInfo = foldCmpInst(binary);
         } else {
-            // 其他指令默认标记为 BOTTOM
-            newInfo.markBottom();
+            newInfo = instCombine(binary);
+            if (newInfo.isTop()) { // instCombine 未简化
+                newInfo = foldBinaryInst(binary);
+            }
         }
-        
-        // 更新值状态
-        auto it = valueState.find(inst);
-        if (it == valueState.end()) {
-            if (!newInfo.isTop()) {
-                valueState[inst] = newInfo;
-                
-                // 将使用该值的指令加入工作列表
-                for (auto& use : inst->getUses()) {
-                    if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
-                        addInstructionToWorkList(userInst);
-                    }
+    } else if (auto unary = dynamic_cast<UnaryInst*>(inst)) {
+        if (inst->getKind() == Value::kFtoI || inst->getKind() == Value::kIToF) {
+            newInfo = foldCastInst(inst);
+        } else {
+            newInfo = foldUnaryInst(unary);
+        }
+    } else if (auto load = dynamic_cast<LoadInst*>(inst)) {
+        // Load 指令目前保守处理，未来可以结合别名分析
+        newInfo.markBottom();
+    } else {
+        // 其他指令（如 Call, Store, GEP等）保守处理
+        newInfo.markBottom();
+    }
+    
+    // 更新值状态
+    auto it = valueState.find(inst);
+    if (it == valueState.end()) {
+        if (!newInfo.isTop()) {
+            valueState[inst] = newInfo;
+            for (auto& use : inst->getUses()) {
+                if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
+                    addInstructionToWorkList(userInst);
                 }
             }
-        } else {
-            SCCPValueInfo oldInfo = it->second;
-            SCCPValueInfo meetResult = meetValues(oldInfo, newInfo);
-            
-            if (meetResult.state != oldInfo.state || 
-                meetResult.constantValue != oldInfo.constantValue) {
-                valueState[inst] = meetResult;
-                
-                // 将使用该值的指令加入工作列表
-                for (auto& use : inst->getUses()) {
-                    if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
-                        addInstructionToWorkList(userInst);
-                    }
+        }
+    } else {
+        SCCPValueInfo oldInfo = it->second;
+        SCCPValueInfo meetResult = meetValues(oldInfo, newInfo);
+        
+        if (meetResult.state != oldInfo.state || 
+            meetResult.constantValue != oldInfo.constantValue) {
+            valueState[inst] = meetResult;
+            for (auto& use : inst->getUses()) {
+                if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
+                    addInstructionToWorkList(userInst);
                 }
             }
         }
@@ -411,39 +501,35 @@ void SCCPAnalysis::addEdgeToWorkList(BasicBlock* from, BasicBlock* to) {
 }
 
 bool SCCPAnalysis::isConstant(Value* value) const {
-    auto it = valueState.find(value);
-    if (it != valueState.end()) {
-        return it->second.isConstant();
-    }
-    
-    // 检查内置常量
-    if (value->getKind() == Value::kConstant) {
+    // 优先使用 Value 类自带的判断，处理天生就是常量的值
+    if (value->isConstant()) {
         return true;
     }
     
-    if (value->getKind() == Value::kGlobal) {
-        auto global = static_cast<GlobalValue*>(value);
-        return global->isConstant();
+    // 如果不是，再查询 SCCP 的分析结果
+    auto it = valueState.find(value);
+    if (it != valueState.end()) {
+        return it->second.isConstant();
     }
     
     return false;
 }
 
 Value* SCCPAnalysis::getConstantValue(Value* value) const {
-    auto it = valueState.find(value);
-    if (it != valueState.end() && it->second.isConstant()) {
-        return it->second.constantValue;
-    }
-    
-    if (value->getKind() == Value::kConstant) {
+    // 优先使用 Value 类自带的判断
+    if (value->isConstant()) {
+        // 对于 GlobalValue，需要获取其初始值，而不是地址
+        if (auto gv = dyncast<GlobalValue>(value)) {
+            return gv->init();
+        }
+        // 对于普通 ConstantValue，直接返回值
         return value;
     }
     
-    if (value->getKind() == Value::kGlobal) {
-        auto global = static_cast<GlobalValue*>(value);
-        if (global->isConstant()) {
-            return value;
-        }
+    // 如果不是，再查询 SCCP 的分析结果
+    auto it = valueState.find(value);
+    if (it != valueState.end() && it->second.isConstant()) {
+        return it->second.constantValue;
     }
     
     return nullptr;
