@@ -8,6 +8,7 @@ set(IR_ANALYSIS_SOURCES
 )
 
 set(IR_ANALYSIS_HEADERS
+    ${CMAKE_SOURCE_DIR}/include/ir/analysis/DominatorTree.h
     ${CMAKE_SOURCE_DIR}/include/ir/analysis/IRLivenessAnalysis.h
     ${CMAKE_SOURCE_DIR}/include/ir/analysis/LoopAnalysis.h
 )

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ir/IR.h"
-#include "ir/IRPass.h"
+#include "ir/IRPassManager.h"
 #include "ir/analysis/DominatorTree.h"
 #include <vector>
 #include <map>
