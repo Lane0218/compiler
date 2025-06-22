@@ -1,4 +1,4 @@
-#include "ir/passes/LoopOptimization.h"
+#include "ir/passes/LICM.h"
 #include "ir/analysis/LoopAnalysis.h"
 #include "ir/IR.h"
 #include "ir/IRBuilder.h"

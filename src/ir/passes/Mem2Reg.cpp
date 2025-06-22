@@ -8,7 +8,8 @@
 #include <unordered_set>
 using namespace std;
 using namespace sysy;
-namespace IR {
+
+namespace IRpass {
 
 // ================= 新增：安全的指令删除辅助方法 =================
 void Mem2RegPass::removeInstruction(Instruction* inst) {
@@ -17,7 +18,7 @@ void Mem2RegPass::removeInstruction(Instruction* inst) {
     if (auto block = inst->getParent()) {
         // 1. 断开所有操作数链接，确保use列表正确更新
         inst->dropAllUses();
-        for (size_t i = 0; i < inst->getNumOperands(); ++i) {
+        for (int i = 0; i < inst->getNumOperands(); ++i) {
             inst->setOperand(i, nullptr);
         }
         
@@ -338,6 +339,9 @@ bool Mem2RegPass::optimizeSingleStoreAlloca(sysy::AllocaInst* alloca, IRpass::Do
     if (!alloca) {
         return false;
     }
+
+    // 添加局部states变量
+    std::map<sysy::AllocaInst*, VariableState> states;
 
     sysy::StoreInst* store = nullptr;
     std::vector<sysy::LoadInst*> loads;
@@ -757,4 +761,4 @@ void Mem2RegPass::removeDeadInstructions(sysy::Function* func,
     }
 }
 
-}  // namespace pass
+} // namespace IRpass
