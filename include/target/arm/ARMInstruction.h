@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <map>
 
 namespace Target {
 namespace ARM {
@@ -167,6 +168,9 @@ public:
     // 判断是否为条件码操作数
     bool isCondition() const { return type == ARMOperandType::CONDITION; }
     
+    // 判断寄存器是否为虚拟寄存器（编号大于100的寄存器）
+    bool isVirtualRegister() const { return isRegister() && value >= 100; }
+    
     // 获取操作数的字符串表示
     std::string toString() const;
     
@@ -237,6 +241,15 @@ public:
      * @param op 新的操作数
      */
     void setOperand(size_t index, const ARMOperand& op) { operands[index] = op; }
+    
+    /**
+     * @brief 替换指令中的虚拟寄存器
+     * 
+     * 根据提供的映射表，将指令中的虚拟寄存器替换为物理寄存器
+     * 
+     * @param regMapping 虚拟寄存器到物理寄存器的映射
+     */
+    virtual void replaceVirtualRegisters(const std::map<int, ::ARM::Register>& regMapping);
     
     /**
      * @brief 获取指令的字符串表示

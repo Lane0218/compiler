@@ -409,6 +409,12 @@ std::string ARMAsmPrinter::formatARMMemoryOperand(const ARMOperand &memOp)
 // 寄存器名称
 std::string ARMAsmPrinter::getRegisterName(int regNum, bool isFloat)
 {
+    // 虚拟寄存器不应该出现在这里，因为已经进行了寄存器分配
+    // 如果仍有>=100的寄存器编号，打印警告信息并按物理寄存器处理
+    if (regNum >= 100) {
+        Utils::Debug::warn("发现未分配的虚拟寄存器: v" + std::to_string(regNum - 100));
+    }
+    
     ::ARM::Register reg = static_cast<::ARM::Register>(regNum);
     
     if (isFloat)
