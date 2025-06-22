@@ -1,5 +1,5 @@
-#ifndef IR_PASSES_CONSTANT_FOLDING_H
-#define IR_PASSES_CONSTANT_FOLDING_H
+#ifndef IR_PASSES_SCCP_H
+#define IR_PASSES_SCCP_H
 
 #include "ir/IR.h"
 #include "ir/IRPass.h"
@@ -86,6 +86,13 @@ private:
     void addInstructionToWorkList(sysy::Instruction* inst);
     void addEdgeToWorkList(sysy::BasicBlock* from, sysy::BasicBlock* to);
     
+    // 新增：用于指令折叠和简化的辅助函数
+    SCCPValueInfo instCombine(sysy::BinaryInst* inst);
+    SCCPValueInfo foldBinaryInst(sysy::BinaryInst* inst);
+    SCCPValueInfo foldUnaryInst(sysy::UnaryInst* inst);
+    SCCPValueInfo foldCmpInst(sysy::Instruction* inst);
+    SCCPValueInfo foldCastInst(sysy::Instruction* inst);
+
 public:
     SCCPAnalysis(sysy::Function* func) : function(func) {}
     
@@ -109,4 +116,4 @@ public:
 
 } // namespace IRpass
 
-#endif // IR_PASSES_CONSTANT_FOLDING_H
+#endif // IR_PASSES_SCCP_H
