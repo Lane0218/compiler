@@ -96,6 +96,10 @@ void parseArgs(int argc, char **argv)
             break;
         case 's':
             argStopAfter = optarg;
+            // 当使用-s opt-ir时自动启用IR优化
+            if (argStopAfter == "opt-ir") {
+                optLevel = static_cast<OptimizationLevel>(optLevel | OPT_IR);
+            }
             break;
         case 'o':
             argOutputFile = optarg;

@@ -9,6 +9,7 @@
 #include <vector>
 #include <map>
 #include <unordered_set>
+#include <memory>
 /*
 集成常量传播和折叠
 新增了 getConstantValue() 方法，统一处理常量值的获取
@@ -28,7 +29,7 @@ private:
     std::vector<std::pair<sysy::Instruction*, sysy::Value*>> toReplace;
     
     // SCCP 分析器（用于稀疏条件常量传播）
-    SCCPAnalysis* sccpAnalysis;
+    std::unique_ptr<SCCPAnalysis> sccpAnalysis;
     
     // 判断一个值是否是常量（包括常量值和已知的常量变量）
     bool isConstantValue(sysy::Value* value);
@@ -72,7 +73,7 @@ public:
     bool runOnFunction(sysy::Function* function) override;
     
     // 获取 SCCP 分析结果（用于其他优化）
-    const SCCPAnalysis* getSCCPAnalysis() const { return sccpAnalysis; }
+    const SCCPAnalysis* getSCCPAnalysis() const { return sccpAnalysis.get(); }
 };
 
 } // namespace IRpass
