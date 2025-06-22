@@ -8,6 +8,7 @@
 #include <memory>
 #include <unordered_map>
 #include <unordered_set>
+#include <queue>
 
 namespace sysy {
     class Function;
@@ -19,12 +20,80 @@ namespace sysy {
     class LoadInst;
     class Value;
     class BasicBlock;
+    class GlobalValue;
+    class ConstantValue;
+    class UncondBrInst;
+    class CondBrInst;
 }
 
 namespace IRpass {
 
-// 前向声明
-class SCCPAnalysis;
+// 自定义hash函数用于std::pair
+struct PairHash {
+    template <class T1, class T2>
+    std::size_t operator() (const std::pair<T1, T2>& p) const {
+        auto h1 = std::hash<T1>{}(p.first);
+        auto h2 = std::hash<T2>{}(p.second);
+        return h1 ^ (h2 << 1);
+    }
+};
+
+// SCCP 数据流分析中的值状态
+enum class SCCPValueState {
+    TOP,        // 未初始化/未知
+    CONSTANT,   // 常量值
+    BOTTOM      // 不确定/多个可能值
+};
+
+// SCCP 数据流分析中的值信息
+struct SCCPValueInfo {
+    SCCPValueState state;
+    sysy::Value* constantValue;
+    
+    SCCPValueInfo() : state(SCCPValueState::TOP), constantValue(nullptr) {}
+    SCCPValueInfo(sysy::Value* value) : state(SCCPValueState::CONSTANT), constantValue(value) {}
+    
+    bool isTop() const { return state == SCCPValueState::TOP; }
+    bool isConstant() const { return state == SCCPValueState::CONSTANT; }
+    bool isBottom() const { return state == SCCPValueState::BOTTOM; }
+    
+    void markBottom() { state = SCCPValueState::BOTTOM; constantValue = nullptr; }
+    void setConstant(sysy::Value* value) { state = SCCPValueState::CONSTANT; constantValue = value; }
+};
+
+// SCCP 分析类完整定义
+class SCCPAnalysis {
+private:
+    sysy::Function* function;
+    
+    // 数据流分析状态
+    std::unordered_map<sysy::Value*, SCCPValueInfo> valueState;
+    std::unordered_set<sysy::BasicBlock*> executableBlocks;
+    std::unordered_set<std::pair<sysy::BasicBlock*, sysy::BasicBlock*>, PairHash> executableEdges;
+    
+    // 工作列表
+    std::queue<sysy::Instruction*> instWorkList;
+    std::queue<std::pair<sysy::BasicBlock*, sysy::BasicBlock*>> edgeWorkList;
+    
+    // 辅助函数
+    bool isExecutable(sysy::BasicBlock* bb) const;
+    bool isExecutable(sysy::BasicBlock* from, sysy::BasicBlock* to) const;
+    SCCPValueInfo getValueInfo(sysy::Value* value);
+    SCCPValueInfo meetValues(const SCCPValueInfo& a, const SCCPValueInfo& b);
+    void processInstruction(sysy::Instruction* inst);
+    void processPhiInstruction(sysy::PhiInst* phi);
+    void processBranchInstruction(sysy::Instruction* branch);
+    void addInstructionToWorkList(sysy::Instruction* inst);
+    void addEdgeToWorkList(sysy::BasicBlock* from, sysy::BasicBlock* to);
+    
+public:
+    SCCPAnalysis(sysy::Function* func) : function(func) {}
+    
+    void analyze();
+    bool isConstant(sysy::Value* value) const;
+    sysy::Value* getConstantValue(sysy::Value* value) const;
+    const std::unordered_set<sysy::BasicBlock*>& getExecutableBlocks() const { return executableBlocks; }
+};
 
 // SCCP Pass 类声明
 class SCCP : public FunctionPass {
@@ -33,7 +102,7 @@ private:
     std::vector<std::pair<sysy::Instruction*, sysy::Value*>> toReplace;
     
 public:
-    SCCP();
+    SCCP() : FunctionPass("SCCP") {}
     bool runOnFunction(sysy::Function* function) override;
     void replaceInstructionWithConstant(sysy::Instruction* inst, sysy::Value* constant);
 };

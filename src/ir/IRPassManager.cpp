@@ -27,7 +27,8 @@ void IRPassManager::addPass(std::unique_ptr<IRPass> pass) {
 
 
 bool IRPassManager::runOnModule(sysy::Module* module) {
-    //AnalysisManager AM;
+    bool changed = false;
+    
     for (auto& pass : passes) {
         if (auto* fp = dynamic_cast<FunctionPass*>(pass.get())) {
             auto functions = module->getFunctions();
@@ -38,10 +39,16 @@ bool IRPassManager::runOnModule(sysy::Module* module) {
                 if (func->isExternal()) continue;
                 std::cout << "Function name: "<< name << std::endl;
                 fp->setFunction(func);
-                fp->runOnFunction(func); // 传入AnalysisManager
+                if (fp->runOnFunction(func)) { // 检查返回值
+                    changed = true;
+                    totalTransformations++;
+                }
+                passesRun++;
             }
         }
     }
+    
+    return changed;
 }
 
 } // namespace pass

@@ -144,6 +144,9 @@ private:
     std::vector<sysy::BasicBlock*> getLoopHeadersForExit(sysy::BasicBlock* exitBlock, DominatorTree& domTree);
     sysy::Value* findLoopHeaderValue(sysy::BasicBlock* header, sysy::AllocaInst* alloca, DominatorTree& domTree);
 
+    // 新增：删除多余的全局变量load指令
+    void removeRedundantGlobalLoads(sysy::Function* function);
+
     void renameVariablesDFS(
         sysy::BasicBlock* block,
         std::map<sysy::AllocaInst*, std::stack<sysy::Value*>> valueStack,
