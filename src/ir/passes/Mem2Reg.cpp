@@ -876,6 +876,93 @@ void Mem2RegPass::removeDeadInstructions(sysy::Function* func,
 bool Mem2RegPass::runOnFunction(sysy::Function *function) {
     bool changed = false;
     
+    // ====== 新增：预处理 - 删除没有load只有store的局部变量 ======
+    std::vector<std::pair<sysy::AllocaInst*, std::vector<sysy::StoreInst*>>> toRemoveAllocas;
+    
+    // 1. 查找所有alloca指令（只在入口块中）
+    auto entry = function->getEntryBlock();
+    for (auto& inst : entry->getInstructions()) {
+        if (auto alloca = dynamic_cast<sysy::AllocaInst*>(inst.get())) {
+            // 只处理局部变量（非全局变量）
+            if (alloca->getParent() && alloca->getParent()->getParent() == function) {
+                std::vector<sysy::StoreInst*> stores;
+                std::vector<sysy::LoadInst*> loads;
+                
+                // 2. 收集该alloca的所有store和load指令
+                for (auto& bb2 : function->getBasicBlocks()) {
+                    for (auto& inst2 : bb2->getInstructions()) {
+                        if (auto store = dynamic_cast<sysy::StoreInst*>(inst2.get())) {
+                            if (store->getPointer() == alloca) {
+                                stores.push_back(store);
+                            }
+                        } else if (auto load = dynamic_cast<sysy::LoadInst*>(inst2.get())) {
+                            if (load->getPointer() == alloca) {
+                                loads.push_back(load);
+                            }
+                        }
+                    }
+                }
+                
+                // 3. 检查是否只有store没有load
+                if (!stores.empty() && loads.empty()) {
+                    toRemoveAllocas.emplace_back(alloca, stores);
+                }
+            }
+        }
+    }
+    
+    // 4. 删除这些alloca和对应的store指令
+    for (auto& [alloca, stores] : toRemoveAllocas) {
+        // 删除store指令
+        for (auto store : stores) {
+            if (store) {
+                // 断开use/user关系
+                store->dropAllUses();
+                for (size_t i = 0; i < store->getNumOperands(); ++i) {
+                    store->setOperand(i, nullptr);
+                }
+                
+                // 从基本块中删除
+                if (auto parent = store->getParent()) {
+                    auto& instList = parent->getInstructions();
+                    for (auto it = instList.begin(); it != instList.end(); ) {
+                        if (it->get() == store) {
+                            it = instList.erase(it);
+                            break;
+                        } else {
+                            ++it;
+                        }
+                    }
+                }
+            }
+        }
+        
+        // 删除alloca指令
+        if (alloca) {
+            // 断开use/user关系
+            alloca->dropAllUses();
+            for (size_t i = 0; i < alloca->getNumOperands(); ++i) {
+                alloca->setOperand(i, nullptr);
+            }
+            
+            // 从基本块中删除
+            if (auto parent = alloca->getParent()) {
+                auto& instList = parent->getInstructions();
+                for (auto it = instList.begin(); it != instList.end(); ) {
+                    if (it->get() == alloca) {
+                        it = instList.erase(it);
+                        break;
+                    } else {
+                        ++it;
+                    }
+                }
+            }
+        }
+        
+        changed = true;
+    }
+    // ====== 预处理结束 ======
+    
     // ====== 删除前驱后继调试输出，改为支配树信息输出 ======
     // 构建支配树
     DominatorTree domTree(function);

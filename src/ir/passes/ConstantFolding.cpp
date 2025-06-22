@@ -8,6 +8,8 @@
 #include <cassert>
 #include <queue>
 
+
+
 using namespace sysy;
 
 namespace IRpass {
@@ -160,8 +162,8 @@ sysy::Value* ConstantFolding::foldBinaryInst(sysy::BinaryInst* inst) {
     
     if (!lhs || !rhs) return nullptr;
     
-    // 整数运算
-    if (inst->getType()->isI32() || inst->getType()->isI1()) {
+    // 整数运算 - 只处理I32类型，I1类型不参与算术运算
+    if (inst->getType()->isI32()) {
         if (lhs->getKind() != Value::kConstant || rhs->getKind() != Value::kConstant) 
             return nullptr;
             
