@@ -5,7 +5,6 @@ set(IR_PASSES_SOURCES
     ConstantFolding.cpp
     DeadCodeElimination.cpp
     CommonSubexpressionElimination.cpp
-    LoopOptimization.cpp
     FunctionInlining.cpp
     MemoryOptimization.cpp
     SimplifyInstructions.cpp
@@ -18,13 +17,12 @@ set(IR_PASSES_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/passes/ConstantFolding.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/DeadCodeElimination.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/CommonSubexpressionElimination.h
-    ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopOptimization.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/Mem2Reg.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/SCCP.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/IRUtils.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/FunctionInlining.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/MemoryOptimization.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/SimplifyInstructions.h
-    ${CMAKE_SOURCE_DIR}/include/ir/passes/Mem2Reg.h
-    ${CMAKE_SOURCE_DIR}/include/ir/passes/IRUtils.h
-    ${CMAKE_SOURCE_DIR}/include/ir/passes/SCCP.h
 )
 
 # 创建静态库

@@ -3,18 +3,19 @@ project(ir)
 
 set(IR_SOURCES
     IR.cpp
-    IRPass.cpp
-    IRPassManager.cpp
     IROptimizer.cpp
+    IRPassInfo.cpp
+    IRPassManager.cpp
+    
 )
 
 set(IR_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/IR.h
     ${CMAKE_SOURCE_DIR}/include/ir/IRBuilder.h
     ${CMAKE_SOURCE_DIR}/include/ir/range.h
-    ${CMAKE_SOURCE_DIR}/include/ir/IRPass.h
     ${CMAKE_SOURCE_DIR}/include/ir/IRPassManager.h
     ${CMAKE_SOURCE_DIR}/include/ir/IROptimizer.h
+    ${CMAKE_SOURCE_DIR}/include/ir/IRPassInfo.h
 )
 
 # 创建静态库

@@ -10,8 +10,6 @@
 #include <stack>
 #include <queue>
 #include <unordered_map>
-
-#include "ir/IRPass.h"
 #include "ir/IRPassManager.h"
 /*class Mem2RegPass : public IRPass {
 public:

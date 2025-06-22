@@ -2,7 +2,6 @@
 
 #include "ir/IR.h"
 #include "ir/IRBuilder.h"
-#include "ir/IRPass.h"
 #include "ir/IRPassManager.h"
 #include "ir/passes/IRUtils.h"
 #include <unordered_map>
