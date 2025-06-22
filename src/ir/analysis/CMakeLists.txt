@@ -4,11 +4,12 @@ project(ir_analysis)
 set(IR_ANALYSIS_SOURCES
     IRLivenessAnalysis.cpp
     DominatorTree.cpp
-    LoopInfo.cpp
+    LoopAnalysis.cpp
 )
 
 set(IR_ANALYSIS_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/analysis/IRLivenessAnalysis.h
+    ${CMAKE_SOURCE_DIR}/include/ir/analysis/LoopAnalysis.h
 )
 
 # 创建静态库

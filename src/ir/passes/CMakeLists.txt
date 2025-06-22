@@ -5,6 +5,8 @@ set(IR_PASSES_SOURCES
     ConstantFolding.cpp
     DeadCodeElimination.cpp
     CommonSubexpressionElimination.cpp
+    LoopOptimization.cpp
+    LICM.cpp
     FunctionInlining.cpp
     MemoryOptimization.cpp
     SimplifyInstructions.cpp
