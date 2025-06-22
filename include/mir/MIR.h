@@ -300,31 +300,124 @@ public:
     // 判断操作数是否为定义操作数
     bool isDefOperand(size_t index) const {
         // 根据指令类型和操作数位置判断
-        switch (opcode) {
-            case MachineOpcode::MOVE:
-            case MachineOpcode::COPY:
-            case MachineOpcode::LOAD:
-                return index == 0;  // 第一个操作数是定义
-            case MachineOpcode::STORE:
-                return index == 1;  // 第二个操作数是定义
-            default:
-                return false;
+        if (index == 0) {
+            // 第一个操作数是定义，适用于大多数指令
+            switch (opcode) {
+                // 数据移动指令
+                case MachineOpcode::MOVE:
+                case MachineOpcode::COPY:
+                case MachineOpcode::LOAD:
+                case MachineOpcode::FMOV:
+                
+                // 算术运算指令
+                case MachineOpcode::ADD:
+                case MachineOpcode::SUB:
+                case MachineOpcode::MUL:
+                case MachineOpcode::DIV:
+                case MachineOpcode::MOD:
+                
+                // 浮点算术运算指令
+                case MachineOpcode::FADD:
+                case MachineOpcode::FSUB:
+                case MachineOpcode::FMUL:
+                case MachineOpcode::FDIV:
+                
+                // 浮点特殊操作
+                case MachineOpcode::FABS:
+                case MachineOpcode::FNEG:
+                
+                // 类型转换指令
+                case MachineOpcode::FCVT:
+                case MachineOpcode::FCVTZS:
+                
+                // 其他有目标寄存器的指令
+                case MachineOpcode::PHI:
+                case MachineOpcode::SELECT:
+                case MachineOpcode::ALLOCA:
+                    return true;
+                    
+                default:
+                    break;
+            }
+        } else if (index == 1 && opcode == MachineOpcode::STORE) {
+            // STORE指令的第二个操作数是定义
+            return true;
         }
+        
+        return false;
     }
 
     // 判断操作数是否为使用操作数
     bool isUseOperand(size_t index) const {
+        // 首先检查是否为定义操作数，定义操作数通常不是使用操作数
+        if (isDefOperand(index))
+            return false;
+            
         // 根据指令类型和操作数位置判断
         switch (opcode) {
+            // 单操作数指令
+            case MachineOpcode::RETURN:
+                return index == 0; // 返回值是使用操作数
+                
+            // 双操作数指令（第二个操作数是使用）
             case MachineOpcode::MOVE:
             case MachineOpcode::COPY:
-                return index == 1;  // 第二个操作数是使用
-            case MachineOpcode::STORE:
-                return index == 0;  // 第一个操作数是使用
+            case MachineOpcode::FMOV:
             case MachineOpcode::LOAD:
-                return index == 1;  // 第二个操作数是使用
+            case MachineOpcode::FNEG:
+            case MachineOpcode::FABS:
+            case MachineOpcode::FCVT:
+            case MachineOpcode::FCVTZS:
+                return index == 1;
+                
+            // 特殊情况：STORE指令第一个操作数是使用的值，第二个操作数是定义的内存位置
+            case MachineOpcode::STORE:
+                return index == 0;
+                
+            // 三操作数算术指令（第二、三操作数是使用）
+            case MachineOpcode::ADD:
+            case MachineOpcode::SUB:
+            case MachineOpcode::MUL:
+            case MachineOpcode::DIV:
+            case MachineOpcode::MOD:
+            case MachineOpcode::FADD:
+            case MachineOpcode::FSUB:
+            case MachineOpcode::FMUL:
+            case MachineOpcode::FDIV:
+                return index == 1 || index == 2;
+                
+            // 比较指令，两个操作数都是使用
+            case MachineOpcode::CMP:
+            case MachineOpcode::FCMP:
+                return index == 0 || index == 1;
+                
+            // 所有分支指令的操作数都是使用操作数
+            case MachineOpcode::JUMP:
+            case MachineOpcode::BRANCH:
+            case MachineOpcode::BRANCH_COND:
+            case MachineOpcode::BRANCH_EQ:
+            case MachineOpcode::BRANCH_NE:
+            case MachineOpcode::BRANCH_LT:
+            case MachineOpcode::BRANCH_LE:
+            case MachineOpcode::BRANCH_GT:
+            case MachineOpcode::BRANCH_GE:
+                return true;
+                
+            // PHI指令除第一个操作数外都是使用操作数
+            case MachineOpcode::PHI:
+                return index > 0;
+                
+            // CALL指令的所有操作数都是使用的（包括函数名和参数）
+            case MachineOpcode::CALL:
+                return true;
+                
+            // SELECT指令：第一个是目标，其他是使用
+            case MachineOpcode::SELECT:
+                return index > 0;
+                
+            // 默认情况下，不确定的操作数视为使用操作数（保守处理）
             default:
-                return true;  // 其他指令的操作数都是使用
+                return !isDefOperand(index);
         }
     }
 
