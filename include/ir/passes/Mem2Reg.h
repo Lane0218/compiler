@@ -1,124 +1,75 @@
-// Mem2Reg.h
-#ifndef MEM2REG_H
-#define MEM2REG_H
+#pragma once
 
 #include "ir/IR.h"
-#include "ir/IRBuilder.h"
+#include "ir/IRPass.h"
 #include "ir/analysis/DominatorTree.h"
 #include <vector>
 #include <map>
-#include <set>
 #include <stack>
-#include <queue>
-#include <unordered_map>
+#include <unordered_set>
+#include <memory>
 
-#include "ir/IRPass.h"
-#include "ir/IRPassManager.h"
-/*class Mem2RegPass : public IRPass {
-public:
-  void run(Function& func) override;  // 核心优化逻辑
-};*/
+namespace sysy {
+    class AllocaInst;
+    class LoadInst;
+    class StoreInst;
+    class PhiInst;
+    class Instruction;
+    class Function;
+    class BasicBlock;
+    class Value;
+    class Type;
+}
 
-namespace IR {
+namespace IRpass {
 
-class Mem2RegPass : public IRpass::FunctionPass {
+// 变量状态结构体，用于跟踪mem2reg过程中的状态
+struct VariableState {
+    std::unordered_set<sysy::Instruction*> deadInstructions; // 需要删除的指令
+    std::vector<sysy::PhiInst*> phiNodes; // 插入的Phi节点
+};
+
+// Mem2Reg Pass类 - 将内存访问转换为寄存器访问
+class Mem2RegPass : public FunctionPass {
 private:
-    struct VariableState {
-        std::stack<sysy::Value*> stack;
-        std::set<sysy::Instruction*> deadInstructions;
-    };
-    
-    // 新增：安全的指令删除方法
+    // 安全的指令删除辅助方法
     void removeInstruction(sysy::Instruction* inst);
     
-    // 新增循环检测相关方法
-    bool isLoopHeader(sysy::BasicBlock* block, IRpass::DominatorTree& domTree);
-    bool isLoopLatch(sysy::BasicBlock* block, IRpass::DominatorTree& domTree);
-    bool isInLoop(sysy::BasicBlock* block, sysy::BasicBlock* header, IRpass::DominatorTree& domTree);
-    std::set<sysy::BasicBlock*> getLoopBlocks(sysy::BasicBlock* header, IRpass::DominatorTree& domTree);
-    
-    // 新增变量值追踪相关方法
-    void trackVariableValues(sysy::Function* func,
-                           std::map<sysy::AllocaInst*, sysy::Value*>& currentValue,
-                           std::vector<sysy::Instruction*>& toRemove);
-    void removeDeadInstructions(sysy::Function* func,
-                              const std::vector<sysy::Instruction*>& toRemove);
-    void removeUnusedAlloca(sysy::Function* func);
-    
-    bool isAllocaPromotable(sysy::AllocaInst* alloca);
-    std::set<sysy::BasicBlock*> computeLiveInBlocks(sysy::AllocaInst* alloca);
-    void collectCandidates(sysy::Function* func, 
-                           std::vector<sysy::AllocaInst*>& candidates);
-    void insertPhiNodes(sysy::AllocaInst* alloca, 
-                       sysy::Function* func,
-                       IRpass::DominatorTree& domTree);
+    // 变量重命名（SSA转换的核心）
     void renameVariables(sysy::Function* function,
                         std::vector<sysy::AllocaInst*>& candidates,
                         std::map<sysy::AllocaInst*, VariableState>& states,
                         IRpass::DominatorTree& domTree);
-    void replaceAllUses(sysy::LoadInst* load, sysy::Value* newValue);
+    
+    // 删除未使用的alloca指令
+    void removeUnusedAlloca(sysy::Function* func);
+    
+    // 检查alloca是否只有单一store
     bool hasSingleStore(sysy::AllocaInst* alloca);
+    
+    // 优化单一store的alloca
     bool optimizeSingleStoreAlloca(sysy::AllocaInst* alloca, IRpass::DominatorTree& domTree);
+    
+    // 获取未定义值
     sysy::Value* getUndefValue(sysy::Type* type);
-
-    // 缓存支配树实例
-    std::unique_ptr<IRpass::DominatorTree> domTree;
     
-    // 循环信息缓存
-    std::set<sysy::BasicBlock*> loopInfoCache;
+    // 收集可提升的alloca候选
+    void collectCandidates(sysy::Function* func, std::vector<sysy::AllocaInst*>& candidates);
     
-    // 支配边界缓存
-    std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>> cachedDF;
+    // 插入Phi节点
+    void insertPhiNodes(sysy::AllocaInst* alloca, sysy::Function* function, IRpass::DominatorTree& domTree);
     
-    // 变量状态管理
-    std::map<sysy::AllocaInst*, VariableState> states;
+    // 检查alloca是否可提升
+    bool isAllocaPromotable(sysy::AllocaInst* alloca);
     
-    
-    // 预计算的store指令映射
-    std::map<sysy::AllocaInst*, std::vector<sysy::StoreInst*>> stores;
-    
-    // 辅助函数声明
-    void computeLoopInfo(sysy::Function* func);
-    void removeDeadInstructions();
-    
-    // 新增：用于批量处理Phi节点的数据结构
-    std::map<sysy::BasicBlock*, std::vector<sysy::AllocaInst*>> phiInsertionMap;
-
-    // 辅助方法
-    void processPendingPhiNodes();
-
-    void renameVariablesInBlock(
-        sysy::BasicBlock* block,
-        std::map<sysy::AllocaInst*, std::stack<sysy::Value*>>& currentValues,
-        std::map<sysy::AllocaInst*, VariableState>& states,
-        IRpass::DominatorTree& domTree,
-        std::map<sysy::BasicBlock*, std::map<sysy::AllocaInst*, size_t>>& stackDepths
-    );
-
-    std::map<sysy::BasicBlock*, std::set<sysy::AllocaInst*>> loopModifiedVars;
-
-    bool isLoopExitBlock(sysy::BasicBlock* block, IRpass::DominatorTree& domTree);
-    std::vector<sysy::BasicBlock*> getLoopHeadersForExit(sysy::BasicBlock* exitBlock, IRpass::DominatorTree& domTree);
-    sysy::Value* findLoopHeaderValue(sysy::BasicBlock* header, sysy::AllocaInst* alloca, IRpass::DominatorTree& domTree);
-
-    // 新增：删除多余的全局变量load指令
-    void removeRedundantGlobalLoads(sysy::Function* function);
-
-    void renameVariablesDFS(
-        sysy::BasicBlock* block,
-        std::map<sysy::AllocaInst*, std::stack<sysy::Value*>> valueStack,
-        std::vector<sysy::AllocaInst*>& candidates,
-        std::map<sysy::AllocaInst*, VariableState>& states,
-        IRpass::DominatorTree& domTree);
+    // 删除死亡指令
+    void removeDeadInstructions(sysy::Function* func, const std::vector<sysy::Instruction*>& toRemove);
 
 public:
-    Mem2RegPass() : IRpass::FunctionPass("Mem2Reg") {}
-    bool runOnFunction(sysy::Function *function) override;
-    const char* getPassName() const { return "Mem2Reg"; }
+    Mem2RegPass() : FunctionPass("Mem2Reg") {}
+    
+    // 在函数上运行mem2reg优化
+    bool runOnFunction(sysy::Function* function) override;
 };
 
-
-} 
-
-
-#endif
+} // namespace IRpass

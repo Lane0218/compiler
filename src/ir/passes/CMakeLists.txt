@@ -6,13 +6,13 @@ set(IR_PASSES_SOURCES
     DeadCodeElimination.cpp
     CommonSubexpressionElimination.cpp
     LoopOptimization.cpp
+    LICM.cpp
     FunctionInlining.cpp
     MemoryOptimization.cpp
     SimplifyInstructions.cpp
     Mem2Reg.cpp
     IRUtils.cpp
     SCCP.cpp
-    LICM.cpp
 )
 
 set(IR_PASSES_HEADERS
@@ -26,7 +26,6 @@ set(IR_PASSES_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/passes/Mem2Reg.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/IRUtils.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/SCCP.h
-    ${CMAKE_SOURCE_DIR}/include/ir/passes/LICM.h
 )
 
 # 创建静态库
