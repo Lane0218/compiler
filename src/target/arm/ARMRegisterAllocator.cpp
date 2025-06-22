@@ -614,6 +614,26 @@ void ARMRegisterAllocator::handleSpill(int spilledVReg) {
 void ARMRegisterAllocator::allocateRegisters(ARMFunction* func) {
     Utils::Debug::debug("Allocating physical registers based on coloring");
     
+    // 特殊处理：检查并确保x0-x7有适当的映射到x19/x20
+    for (int vreg = 100; vreg <= 107; ++vreg) {
+        // 检查v100-v107是否已被分配，这些寄存器可能对应参数寄存器x0-x7
+        if (colorMapping.find(vreg) != colorMapping.end()) {
+            ::ARM::Register physReg = colorMapping[vreg];
+            
+            // 如果分配到了参数寄存器x0-x7，我们重新映射到x19/x20
+            int physRegNum = static_cast<int>(physReg);
+            if (physRegNum >= 0 && physRegNum <= 7) {
+                int varReg = 19 + ((vreg - 100) % 2);
+                Utils::Debug::info("特殊处理：虚拟寄存器v" + std::to_string(vreg - 100) +
+                              " 从参数寄存器x" + std::to_string(physRegNum) +
+                              " 重新映射到变量寄存器x" + std::to_string(varReg));
+                
+                // 更新映射
+                colorMapping[vreg] = static_cast<::ARM::Register>(varReg);
+            }
+        }
+    }
+    
     // 遍历所有基本块和指令
     for (auto& bb : func->getBasicBlocks()) {
         for (auto& inst : bb->getInstructions()) {
@@ -716,11 +736,18 @@ void ARMRegisterAllocator::initAvailableRegisters() {
     }
     
     // 可分配的被调用者保存寄存器 (callee-saved, x19-x28)
-    for (int i = 19; i <= 28; ++i) {
+    // 修改：预留x19和x20作为变量地址寄存器，不进行通用分配
+    for (int i = 21; i <= 28; ++i) {  // 从x21开始，而不是x19
         Register reg = static_cast<Register>(i);
         availableGPRegisters.push_back(reg);
         calleeSavedRegs.insert(reg);
     }
+    
+    // 将x19和x20加入被调用者保存寄存器集合，但不加入可分配寄存器集合
+    calleeSavedRegs.insert(static_cast<Register>(19));
+    calleeSavedRegs.insert(static_cast<Register>(20));
+    
+    Utils::Debug::debug("预留x19和x20作为变量地址寄存器，不进行通用分配");
     
     // x29(FP)和x30(LR)由函数序言和尾声管理，不分配
     // x31(SP/XZR)是特殊寄存器，不分配
