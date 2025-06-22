@@ -80,6 +80,47 @@ void ARMBasicBlock::removeSuccessor(ARMBasicBlock* succ)
     }
 }
 
+void ARMBasicBlock::insertInstAfterPrologue(std::unique_ptr<ARMInstruction> instr)
+{
+    // 找到函数序言指令(通常是栈帧设置指令)，并在其后插入
+    for (auto it = instructions.begin(); it != instructions.end(); ++it) {
+        ::ARM::Opcode type = (*it)->getType();
+        // 通常在STP之后，这里假设第一个STP就是序言的结束
+        if (type == ::ARM::Opcode::STP) {
+            instructions.insert(it + 1, std::move(instr));
+            return;
+        }
+    }
+    
+    // 如果没有找到序言指令，就插入到开头
+    instructions.insert(instructions.begin(), std::move(instr));
+}
+
+void ARMBasicBlock::insertInstBeforeTerminator(std::unique_ptr<ARMInstruction> instr)
+{
+    // 找到终结指令(通常是RET、BR、B等)，并在其前插入
+    for (auto it = instructions.begin(); it != instructions.end(); ++it) {
+        ::ARM::Opcode type = (*it)->getType();
+        if (type == ::ARM::Opcode::RET || type == ::ARM::Opcode::B) {
+            instructions.insert(it, std::move(instr));
+            return;
+        }
+    }
+    
+    // 如果没有找到终结指令，就插入到末尾
+    instructions.push_back(std::move(instr));
+}
+
+void ARMBasicBlock::insertInstBefore(std::vector<std::unique_ptr<ARMInstruction>>::iterator pos, 
+                                    std::unique_ptr<ARMInstruction> instr)
+{
+    if (pos != instructions.end()) {
+        instructions.insert(pos, std::move(instr));
+    } else {
+        instructions.push_back(std::move(instr));
+    }
+}
+
 std::string ARMBasicBlock::toString() const
 {
     std::ostringstream oss;

@@ -10,6 +10,7 @@
 #include "target/arm/ARMInstruction.h"
 #include "target/arm/ARMInstrSelect.h"
 #include "target/arm/ARMAsmPrinter.h"
+#include "target/arm/ARMRegisterAllocator.h"
 #include "utils/Debug.h"
 #include "visitor/SysYIRGenerator.h"
 #include <cstdlib>
@@ -924,8 +925,6 @@ int main(int argc, char **argv)
 
         Utils::Debug::info("MIR generation completed successfully");
 
-        // 输出MIR表示（如果需要）
-        
         // 步骤2：使用ARMInstrSelect选择ARM指令
         Utils::Debug::info("Performing ARM instruction selection...");
         Target::ARM::ARMInstrSelect instrSelect;
@@ -936,7 +935,30 @@ int main(int argc, char **argv)
             throw std::runtime_error("ARM instruction selection failed");
         }
         
-        // 步骤3：使用ARMAsmPrinter生成ARM汇编代码
+        // 步骤3：执行寄存器分配
+        Utils::Debug::info("Starting register allocation...");
+        Target::ARM::ARMRegisterAllocator regAllocator;
+        bool regAllocSuccess = true;
+        
+        // 对每个函数执行寄存器分配
+        for (auto& func : armModule->getFunctions()) {
+            // 仅对非外部函数执行寄存器分配
+            if (!func->getExternal()) {
+                Utils::Debug::debug("Allocating registers for function: " + func->getName());
+                regAllocSuccess &= regAllocator.runOnFunction(func.get());
+                if (!regAllocSuccess) {
+                    Utils::Debug::info("Register allocation failed for function: " + func->getName());
+                }
+            }
+        }
+        
+        if (!regAllocSuccess) {
+            Utils::Debug::info("Some functions failed during register allocation");
+        } else {
+            Utils::Debug::info("Register allocation completed successfully");
+        }
+        
+        // 步骤4：使用ARMAsmPrinter生成ARM汇编代码
         Utils::Debug::info("Generating ARM assembly code...");
         std::stringstream asmStream;
         Target::ARM::ARMAsmPrinter asmPrinter(asmStream);
