@@ -1,0 +1,150 @@
+// SCCP（稀疏条件常量传播）测试用例
+// 测试条件分支预测、死代码消除、以及复杂的控制流
+
+int main() {
+    // 1. 简单的条件分支预测
+    int x = 10;
+    int y = 20;
+    
+    if (1) {  // 条件为真，else分支是死代码
+        int result = x + y;  // 应该被折叠为 30
+        putint(result);      // 输出 30
+        putch(10);
+    } else {
+        // 这个分支永远不会执行，整个基本块都是死代码
+        int dead_result = x - y;
+        putint(dead_result);
+        putch(10);
+    }
+    
+    // 2. 嵌套条件分支预测
+    int flag1 = 1;
+    int flag2 = 0;
+    
+    if (flag1 == 1) {
+        if (flag2 == 0) {
+            int nested_result = 100 + 200;  // 应该被折叠为 300
+            putint(nested_result);          // 输出 300
+            putch(10);
+        } else {
+            // 死代码
+            putint(999);
+        }
+    } else {
+        // 死代码
+        putint(888);
+    }
+    
+    // 3. 循环中的条件分支预测
+    int i = 0;
+    int sum = 0;
+    
+    while (i < 3) {
+        if (i < 2) {  // 条件在循环中变化，无法预测
+            sum = sum + i;
+        } else {
+            sum = sum + 100;  // 只在最后一次迭代执行
+        }
+        i = i + 1;
+    }
+    putint(sum);  // 输出 102 (0+1+100)
+    putch(10);
+    
+    // 4. 复杂的控制流图测试
+    int a = 5;
+    int b = 10;
+    int c = 15;
+    
+    if (a < b) {  // 条件为真
+        if (b < c) {  // 条件为真
+            int result1 = a + b + c;  // 应该被折叠为 30
+            putint(result1);          // 输出 30
+            putch(10);
+        } else {
+            // 死代码
+            putint(777);
+        }
+    } else {
+        // 死代码
+        putint(666);
+    }
+    
+    // 5. 测试PHI节点的常量传播
+    int input = 42;
+    int processed;
+    
+    if (input > 40) {  // 条件为真
+        processed = input * 2;  // 应该被折叠为 84
+    } else {
+        processed = input / 2;  // 死代码
+    }
+    putint(processed);  // 输出 84
+    putch(10);
+    
+    // 6. 测试不可预测的条件
+    int unknown = 1;  // 这个值在运行时可能变化
+    int val1 = 50;
+    int val2 = 100;
+    
+    if (unknown > 0) {
+        int result = val1 + val2;  // 无法常量传播，因为条件不确定
+        putint(result);            // 输出 150
+        putch(10);
+    } else {
+        int result = val1 - val2;  // 这个分支也可能执行
+        putint(result);            // 输出 -50
+        putch(10);
+    }
+    
+    // 7. 测试函数调用后的常量传播
+    int base = 100;
+    int offset = 50;
+    int final = base + offset;  // 应该被折叠为 150
+    putint(final);              // 输出 150
+    putch(10);
+    
+    // 8. 测试浮点数条件分支
+    float f1 = 3.14;
+    float f2 = 2.71;
+    
+    if (f1 > f2) {  // 条件为真
+        float result = f1 + f2;  // 应该被折叠为 5.85
+        putfloat(result);        // 输出 5.85
+        putch(10);
+    } else {
+        // 死代码
+        putfloat(0.0);
+    }
+    
+    // 9. 测试类型转换的常量传播
+    int int_val = 200;
+    float float_val;
+    
+    if (int_val > 100) {  // 条件为真
+        float_val = int_val;  // 应该被折叠为 200.0
+    } else {
+        float_val = 0.0;  // 死代码
+    }
+    putfloat(float_val);  // 输出 200.0
+    putch(10);
+    
+    // 10. 测试复杂的死代码消除
+    int outer_flag = 1;
+    int inner_flag = 0;
+    
+    if (outer_flag == 1) {
+        if (inner_flag == 1) {
+            // 死代码
+            putint(111);
+        } else {
+            int alive_result = 500 + 600;  // 应该被折叠为 1100
+            putint(alive_result);          // 输出 1100
+            putch(10);
+        }
+    } else {
+        // 死代码
+        putint(222);
+    }
+    
+    return 0;
+} 

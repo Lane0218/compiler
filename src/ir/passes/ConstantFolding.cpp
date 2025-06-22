@@ -1,4 +1,5 @@
 #include "ir/passes/ConstantFolding.h"
+#include "ir/passes/SCCP.h"
 #include "ir/IR.h"
 #include "utils/Debug.h"
 #include <map>
@@ -57,27 +58,29 @@ sysy::Value* ConstantFolding::getConstantValue(sysy::Value* value) {
     return nullptr;
 }
 
-sysy::Value* ConstantFolding::foldBinaryInst(sysy::BinaryInst* inst) {
+sysy::Value* ConstantFolding::InstCombine(sysy::BinaryInst* inst) {
     if (!inst) return nullptr;
     
-    sysy::Value* lhs = getConstantValue(inst->getLhs());
-    sysy::Value* rhs = getConstantValue(inst->getRhs());
+    sysy::Value* lhs = inst->getLhs();
+    sysy::Value* rhs = inst->getRhs();
     
     // InstCombine: x * 1 -> x, x + 0 -> x (整数)
     if (inst->getType()->isI32() || inst->getType()->isI1()) {
-        // x * 1 -> x
+        // x * 1 -> x , x * 0 -> 0
         if (inst->getKind() == sysy::Value::kMul) {
             if (rhs && rhs->getKind() == Value::kConstant) {
                 auto constRhs = static_cast<ConstantValue*>(rhs);
                 if (constRhs->getInt() == 1) return lhs;
+                else if (constRhs->getInt() == 0) return static_cast<Value*>(ConstantValue::get(0));
             }
             if (lhs && lhs->getKind() == Value::kConstant) {
                 auto constLhs = static_cast<ConstantValue*>(lhs);
                 if (constLhs->getInt() == 1) return rhs;
+                else if (constLhs->getInt() == 0) return static_cast<Value*>(ConstantValue::get(0));
             }
         }
         // x + 0 -> x
-        if (inst->getKind() == sysy::Value::kAdd) {
+        else if (inst->getKind() == sysy::Value::kAdd) {
             if (rhs && rhs->getKind() == Value::kConstant) {
                 auto constRhs = static_cast<ConstantValue*>(rhs);
                 if (constRhs->getInt() == 0) return lhs;
@@ -87,7 +90,73 @@ sysy::Value* ConstantFolding::foldBinaryInst(sysy::BinaryInst* inst) {
                 if (constLhs->getInt() == 0) return rhs;
             }
         }
+        // x - 0 -> x
+        // 注意：0 - x 不进行优化，因为减法指令通常比取负指令更通用
+        else if (inst->getKind() == sysy::Value::kSub) {
+            if (rhs && rhs->getKind() == Value::kConstant) {
+                auto constRhs = static_cast<ConstantValue*>(rhs);
+                if (constRhs->getInt() == 0) return lhs;
+            }
+        }
+        // x / 1 -> x
+        else if (inst->getKind() == sysy::Value::kDiv) {
+            if (rhs && rhs->getKind() == Value::kConstant) {
+                auto constRhs = static_cast<ConstantValue*>(rhs);
+                if (constRhs->getInt() == 1) return lhs;
+            }
+        }
     }
+    // 浮点数代数恒等式
+    else if (inst->getType()->isFloat()) {
+        // x + 0.0 -> x
+        if (inst->getKind() == sysy::Value::kFAdd) {
+            if (rhs && rhs->getKind() == Value::kConstant) {
+                auto constRhs = static_cast<ConstantValue*>(rhs);
+                if (constRhs->getFloat() == 0.0f) return lhs;
+            }
+            if (lhs && lhs->getKind() == Value::kConstant) {
+                auto constLhs = static_cast<ConstantValue*>(lhs);
+                if (constLhs->getFloat() == 0.0f) return rhs;
+            }
+        }
+        // x - 0.0 -> x
+        // 注意：0.0 - x 不进行优化，保持减法指令
+        else if (inst->getKind() == sysy::Value::kFSub) {
+            if (rhs && rhs->getKind() == Value::kConstant) {
+                auto constRhs = static_cast<ConstantValue*>(rhs);
+                if (constRhs->getFloat() == 0.0f) return lhs;
+            }
+            // 不优化 0.0 - x -> -x，保持减法指令
+        }
+        // x * 1.0 -> x, x * 0.0 -> 0.0
+        else if (inst->getKind() == sysy::Value::kFMul) {
+            if (rhs && rhs->getKind() == Value::kConstant) {
+                auto constRhs = static_cast<ConstantValue*>(rhs);
+                if (constRhs->getFloat() == 1.0f) return lhs;
+                else if (constRhs->getFloat() == 0.0f) return static_cast<Value*>(ConstantValue::get(0.0f));
+            }
+            if (lhs && lhs->getKind() == Value::kConstant) {
+                auto constLhs = static_cast<ConstantValue*>(lhs);
+                if (constLhs->getFloat() == 1.0f) return rhs;
+                else if (constLhs->getFloat() == 0.0f) return static_cast<Value*>(ConstantValue::get(0.0f));
+            }
+        }
+        // x / 1.0 -> x
+        else if (inst->getKind() == sysy::Value::kFDiv) {
+            if (rhs && rhs->getKind() == Value::kConstant) {
+                auto constRhs = static_cast<ConstantValue*>(rhs);
+                if (constRhs->getFloat() == 1.0f) return lhs;
+            }
+        }
+    }
+    return nullptr;
+}
+
+sysy::Value* ConstantFolding::foldBinaryInst(sysy::BinaryInst* inst) {
+    if (!inst) return nullptr;
+    
+    sysy::Value* lhs = getConstantValue(inst->getLhs());
+    sysy::Value* rhs = getConstantValue(inst->getRhs());
     
     if (!lhs || !rhs) return nullptr;
     
@@ -143,6 +212,7 @@ sysy::Value* ConstantFolding::foldBinaryInst(sysy::BinaryInst* inst) {
         }
         return sysy::ConstantValue::get(result);
     }
+    
     return nullptr;
 }
 
@@ -286,6 +356,11 @@ bool ConstantFolding::processStore(sysy::StoreInst* store) {
     sysy::Value* value = store->getValue();
     sysy::Value* ptr = store->getPointer();
     
+    // 禁止对全局变量进行常量传播
+    if (ptr->getKind() == Value::kGlobal) {
+        return false;
+    }
+    
     // 获取存储的常量值
     sysy::Value* constValue = getConstantValue(value);
     if (constValue) {
@@ -301,6 +376,11 @@ bool ConstantFolding::processLoad(sysy::LoadInst* load) {
     if (!load) return false;
     
     sysy::Value* ptr = load->getPointer();
+    
+    // 禁止对全局变量进行常量传播
+    if (ptr->getKind() == Value::kGlobal) {
+        return false;
+    }
     
     // 检查是否有对该地址的常量存储
     auto it = constantMap.find(ptr);
@@ -321,7 +401,12 @@ bool ConstantFolding::processInstruction(sysy::Instruction* inst) {
     
     // 根据指令类型进行折叠
     if (auto binary = dynamic_cast<sysy::BinaryInst*>(inst)) {
-        foldedValue = foldBinaryInst(binary);
+        // 先尝试InstCombine代数简化
+        foldedValue = InstCombine(binary);
+        // 如果InstCombine没有简化，再尝试常量折叠
+        if (!foldedValue) {
+            foldedValue = foldBinaryInst(binary);
+        }
     }
     else if (auto unary = dynamic_cast<sysy::UnaryInst*>(inst)) {
         foldedValue = foldUnaryInst(unary);
@@ -359,17 +444,8 @@ void ConstantFolding::replaceInstructionWithConstant(sysy::Instruction* inst, sy
     // 替换所有使用
     inst->replaceAllUsesWith(constant);
     
-    // 从基本块中移除指令
-    sysy::BasicBlock* parent = inst->getParent();
-    if (parent) {
-        auto& instructions = parent->getInstructions();
-        for (auto it = instructions.begin(); it != instructions.end(); ++it) {
-            if (it->get() == inst) {
-                instructions.erase(it);
-                break;
-            }
-        }
-    }
+    // 使用IRUtils中的removeInstruction函数删除指令
+    IRpass::removeInstruction(inst);
 }
 
 bool ConstantFolding::runOnFunction(sysy::Function* function) {
@@ -396,7 +472,7 @@ bool ConstantFolding::runOnFunction(sysy::Function* function) {
             for (auto& instPtr : block->getInstructions()) {
                 sysy::Instruction* inst = instPtr.get();
                 if (!inst || inst->isTerminator()) continue;
-                
+                          
                 try {
                     bool instChanged = processInstruction(inst);
                     if (instChanged) {
@@ -412,7 +488,12 @@ bool ConstantFolding::runOnFunction(sysy::Function* function) {
         
         // 执行延迟的替换操作
         for (auto& pair : toReplace) {
-            replaceInstructionWithConstant(pair.first, pair.second);
+            try {
+                replaceInstructionWithConstant(pair.first, pair.second);
+            } catch (...) {
+                // 忽略替换异常，继续下一个
+                continue;
+            }
         }
         toReplace.clear();
         
