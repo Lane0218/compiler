@@ -45,6 +45,7 @@ bool IRPassManager::runOnModule(sysy::Module* module) {
                 if (fp->runOnFunction(func)) { // 检查返回值
                     changed = true;
                     totalTransformations++;
+                }
 
                 passesRun++;
             }

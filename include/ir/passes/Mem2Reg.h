@@ -4,6 +4,7 @@
 
 #include "ir/IR.h"
 #include "ir/IRBuilder.h"
+#include "ir/analysis/DominatorTree.h"
 #include <vector>
 #include <map>
 #include <set>
@@ -20,50 +21,6 @@ public:
 
 namespace IR {
 
-class DominatorTree {
-public:
-    std::map<sysy::BasicBlock*, sysy::BasicBlock*> idom;
-    sysy::BasicBlock* intersectDominators(sysy::BasicBlock* b1, sysy::BasicBlock* b2);
-private:
-    sysy::Function* function;
-    std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>> doms;
-    std::map<sysy::BasicBlock*, std::vector<sysy::BasicBlock*>> children;
-    std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>> dominanceFrontier;
-    
-    // 位向量支持
-    std::vector<bool> dominanceBitVector;
-    std::unordered_map<sysy::BasicBlock*, size_t> blockIndexMap;
-    size_t numBlocks;
-
-    // 私有方法
-    void computeDominance();
-    void computeDominanceFrontier();
-    void computeReversePostOrder(sysy::BasicBlock* entry, std::vector<sysy::BasicBlock*>& order);
-    
-    // 位向量操作方法
-    void initializeBitVectors();
-    void convertSetToBitVector(const std::set<sysy::BasicBlock*>& domSet, std::vector<bool>& bitVector);
-    void convertBitVectorToSet(const std::vector<bool>& bitVector, std::set<sysy::BasicBlock*>& domSet);
-    void intersectBitVectors(std::vector<bool>& result, const std::vector<bool>& v1, const std::vector<bool>& v2);
-
-public:
-    explicit DominatorTree(sysy::Function* f) : function(f) {}
-    
-    // 获取当前分析的函数
-    sysy::Function* getFunction() const { return function; }
-    
-    void build();
-    bool dominates(sysy::BasicBlock* a, sysy::BasicBlock* b);
-    void getDominanceOrder(std::vector<sysy::BasicBlock*>& order);
-    const std::vector<sysy::BasicBlock*>& getChildren(sysy::BasicBlock* block) const;
-    const std::set<sysy::BasicBlock*>& getDominators(sysy::BasicBlock* block) const;
-    const std::map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>>& getDominanceFrontier() const;
-    const std::map<sysy::BasicBlock*, sysy::BasicBlock*>& getIdom() const { return idom; }
-    void getDominanceOrderDFS(std::vector<sysy::BasicBlock*>& order);
-};
-
-
-
 class Mem2RegPass : public IRpass::FunctionPass {
 private:
     struct VariableState {
@@ -75,10 +32,10 @@ private:
     void removeInstruction(sysy::Instruction* inst);
     
     // 新增循环检测相关方法
-    bool isLoopHeader(sysy::BasicBlock* block, DominatorTree& domTree);
-    bool isLoopLatch(sysy::BasicBlock* block, DominatorTree& domTree);
-    bool isInLoop(sysy::BasicBlock* block, sysy::BasicBlock* header, DominatorTree& domTree);
-    std::set<sysy::BasicBlock*> getLoopBlocks(sysy::BasicBlock* header, DominatorTree& domTree);
+    bool isLoopHeader(sysy::BasicBlock* block, IRpass::DominatorTree& domTree);
+    bool isLoopLatch(sysy::BasicBlock* block, IRpass::DominatorTree& domTree);
+    bool isInLoop(sysy::BasicBlock* block, sysy::BasicBlock* header, IRpass::DominatorTree& domTree);
+    std::set<sysy::BasicBlock*> getLoopBlocks(sysy::BasicBlock* header, IRpass::DominatorTree& domTree);
     
     // 新增变量值追踪相关方法
     void trackVariableValues(sysy::Function* func,
@@ -94,18 +51,18 @@ private:
                            std::vector<sysy::AllocaInst*>& candidates);
     void insertPhiNodes(sysy::AllocaInst* alloca, 
                        sysy::Function* func,
-                       DominatorTree& domTree);
+                       IRpass::DominatorTree& domTree);
     void renameVariables(sysy::Function* function,
                         std::vector<sysy::AllocaInst*>& candidates,
                         std::map<sysy::AllocaInst*, VariableState>& states,
-                        DominatorTree& domTree);
+                        IRpass::DominatorTree& domTree);
     void replaceAllUses(sysy::LoadInst* load, sysy::Value* newValue);
     bool hasSingleStore(sysy::AllocaInst* alloca);
-    bool optimizeSingleStoreAlloca(sysy::AllocaInst* alloca, DominatorTree& domTree);
+    bool optimizeSingleStoreAlloca(sysy::AllocaInst* alloca, IRpass::DominatorTree& domTree);
     sysy::Value* getUndefValue(sysy::Type* type);
 
     // 缓存支配树实例
-    std::unique_ptr<DominatorTree> domTree;
+    std::unique_ptr<IRpass::DominatorTree> domTree;
     
     // 循环信息缓存
     std::set<sysy::BasicBlock*> loopInfoCache;
@@ -134,15 +91,15 @@ private:
         sysy::BasicBlock* block,
         std::map<sysy::AllocaInst*, std::stack<sysy::Value*>>& currentValues,
         std::map<sysy::AllocaInst*, VariableState>& states,
-        DominatorTree& domTree,
+        IRpass::DominatorTree& domTree,
         std::map<sysy::BasicBlock*, std::map<sysy::AllocaInst*, size_t>>& stackDepths
     );
 
     std::map<sysy::BasicBlock*, std::set<sysy::AllocaInst*>> loopModifiedVars;
 
-    bool isLoopExitBlock(sysy::BasicBlock* block, DominatorTree& domTree);
-    std::vector<sysy::BasicBlock*> getLoopHeadersForExit(sysy::BasicBlock* exitBlock, DominatorTree& domTree);
-    sysy::Value* findLoopHeaderValue(sysy::BasicBlock* header, sysy::AllocaInst* alloca, DominatorTree& domTree);
+    bool isLoopExitBlock(sysy::BasicBlock* block, IRpass::DominatorTree& domTree);
+    std::vector<sysy::BasicBlock*> getLoopHeadersForExit(sysy::BasicBlock* exitBlock, IRpass::DominatorTree& domTree);
+    sysy::Value* findLoopHeaderValue(sysy::BasicBlock* header, sysy::AllocaInst* alloca, IRpass::DominatorTree& domTree);
 
     // 新增：删除多余的全局变量load指令
     void removeRedundantGlobalLoads(sysy::Function* function);
@@ -152,7 +109,7 @@ private:
         std::map<sysy::AllocaInst*, std::stack<sysy::Value*>> valueStack,
         std::vector<sysy::AllocaInst*>& candidates,
         std::map<sysy::AllocaInst*, VariableState>& states,
-        DominatorTree& domTree);
+        IRpass::DominatorTree& domTree);
 
 public:
     Mem2RegPass() : IRpass::FunctionPass("Mem2Reg") {}

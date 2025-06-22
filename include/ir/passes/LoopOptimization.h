@@ -1,24 +1,19 @@
 // 循环优化
 #pragma once
 #include "ir/IR.h"
+#include "ir/IRPass.h"
 #include <set>
 #include <vector>
 
 
 namespace IRpass {
 
-class LoopInfo {
+class LoopOptimizationPass : public FunctionPass {
 public:
-    struct Loop {
-        sysy::BasicBlock* header;
-        std::set<sysy::BasicBlock*> blocks;
-    };
-    explicit LoopInfo(sysy::Function* func);
-    void analyze();
-    const std::vector<Loop>& getLoops() const { return loops; }
-private:
-    sysy::Function* function;
-    std::vector<Loop> loops;
+    LoopOptimizationPass() : FunctionPass("LoopOptimization") {}
+    
+    bool runOnFunction(sysy::Function* function) override;
+    const char* getPassName() const;
 };
 
 } // namespace IRpass
