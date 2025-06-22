@@ -2,6 +2,7 @@
 #include "ir/passes/ConstantFolding.h"
 #include "ir/passes/DeadCodeElimination.h"
 #include "ir/passes/Mem2Reg.h"
+#include "ir/passes/SCCP.h"
 #include "utils/Debug.h"
 
 
@@ -36,8 +37,10 @@ bool IROptimizer::optimize(sysy::Module *module) {
 
 void IROptimizer::setupDefaultPasses() {
     passManager->addPass(std::make_unique<IR::Mem2RegPass>()); // 先运行mem2reg
+    passManager->addPass(std::make_unique<ConstantFolding>()); // 常量折叠和代数优化
+    passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
     //passManager->addPass(std::make_unique<DeadCodeElimination>()); // 再运行死代码删除
-    //passManager->addPass(std::make_unique<ConstantPropagation>()); //常量传播和优化
+    
 }
 void IROptimizer::printOptimizationSummary() const {
     // 示例：打印优化统计信息

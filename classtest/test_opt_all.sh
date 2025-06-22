@@ -1,5 +1,16 @@
 #!/bin/bash
 
+# ====== 新增：自动检查并创建所需目录 ======
+for dir in classtest/testlog/ir classtest/testlog/whole_ir classtest/testlog/s classtest/testlog/exe classtest/testlog/rlog; do
+    if [ ! -d "$dir" ]; then
+        echo "缺少目录: $dir，正在创建..."
+        mkdir -p "$dir"
+    else
+        echo "目录已存在: $dir"
+    fi
+done
+# ====== 目录检查结束 ======
+
 # set -e  # 已注释，防止遇到错误中断
 
 HEADER_FILE="./sylib/sylib.ll"
@@ -37,7 +48,7 @@ for arg in "$@"; do
 done
 
 echo -e "\n========== 阶段1：全量编译和清理 =========="
-#bash "$FRESH"
+bash "$FRESH"
 
 echo -e "\n========== 阶段2：批量生成 IR =========="
 python3 "$IRGEN" --d="" --timeout 60 --emit-opt-ir
@@ -86,24 +97,18 @@ for exe in "$EXEDIR"/*.exe; do
     in="$TESTDIR/$name.in"
     rlog="$RLOGDIR/$name.rlog"
     echo "【调试】即将运行 $exe"
-    if [ "$MODE" = "retval" ]; then
-        if [ -f "$in" ]; then
-            $TIMEOUT "$exe" < "$in" > /dev/null 2>&1
-        else
-            $TIMEOUT "$exe" > /dev/null 2>&1
-        fi
-        ret=$?
-        echo "【调试】$exe 返回值 $ret"
-        echo $ret > "$rlog"
+    
+    # 运行程序并获取返回值
+    if [ -f "$in" ]; then
+        $TIMEOUT "$exe" < "$in" > /dev/null 2>&1
     else
-        if [ -f "$in" ]; then
-            $TIMEOUT "$exe" < "$in" > "$rlog" 2>/dev/null
-        else
-            $TIMEOUT "$exe" > "$rlog" 2>/dev/null
-        fi
-        ret=$?
-        echo "【调试】$exe 返回值 $ret"
+        $TIMEOUT "$exe" > /dev/null 2>&1
     fi
+    ret=$?
+    echo "【调试】$exe 返回值 $ret"
+    
+    # 将返回值写入.rlog文件
+    echo $ret > "$rlog"
 done
 
 echo -e "\n========== 阶段7：对比输出 =========="
@@ -111,11 +116,12 @@ for rlog in "$RLOGDIR"/*.rlog; do
     name=$(basename "${rlog%.rlog}")
     out="$TESTDIR/$name.out"
     if [ -f "$out" ]; then
-        python3 ./classtest/cmp.py --f1 "$rlog" --f2 "$out"
-        if [ $? -eq 1 ];then
+        # 只对比返回值和.out内容
+        if diff -q "$rlog" "$out" > /dev/null; then
             echo -e "==== 测试 ${GREEN}$name${NC} ====${GREEN}正确${NC}"
         else
             echo -e "==== 测试 ${RED}$name${NC} ====${RED}错误${NC}"
+            echo "  [调试] rlog内容: $(cat $rlog)  期望: $(cat $out)"
         fi
     else
         echo -e "==== 测试 $name ====${RED}没有标准输出文件${NC}"

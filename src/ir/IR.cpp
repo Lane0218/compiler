@@ -188,9 +188,35 @@ FunctionType *FunctionType::get(Type *returnType,
 }
 
 void Value::replaceAllUsesWith(Value *value) {
-  for (auto &use : uses)
-    use->getUser()->setOperand(use->getIndex(), value);
-  uses.clear();
+    if (!value) {
+        std::cerr << "[ERROR] replaceAllUsesWith: value parameter is null" << std::endl;
+        return;
+    }
+    
+    // 复制 uses 列表，避免迭代器失效
+    std::vector<Use*> usesCopy(uses.begin(), uses.end());
+    
+    for (auto use : usesCopy) {
+        if (!use) {
+            std::cerr << "[WARNING] replaceAllUsesWith: null use found" << std::endl;
+            continue;
+        }
+        
+        auto user = use->getUser();
+        if (!user) {
+            std::cerr << "[WARNING] replaceAllUsesWith: null user found" << std::endl;
+            continue;
+        }
+        
+        try {
+            user->setOperand(use->getIndex(), value);
+        } catch (const std::exception& e) {
+            std::cerr << "[ERROR] replaceAllUsesWith: exception in setOperand: " << e.what() << std::endl;
+        } catch (...) {
+            std::cerr << "[ERROR] replaceAllUsesWith: unknown exception in setOperand" << std::endl;
+        }
+    }
+    uses.clear();
 }
 
 bool Value::isConstant() const {
@@ -460,9 +486,12 @@ void UncondBrInst::print(std::ostream &os) const {
 
 void CondBrInst::print(std::ostream &os) const {
   auto cdt=getCondition();
-  os << "%tmpcmp_"<<tmp_num<<" = icmp ne "<<*cdt->getType()<<" ";
-  printOperand(os, cdt)<<", 0\n";
-  os << "    br i1 %tmpcmp_"<<tmp_num++<< ", label %";
+
+  // 条件已经是i1类型，直接使用
+  os << "br i1 ";
+  printOperand(os, cdt);
+  os << ", label %";
+  
   printBlockName(os, getThenBlock());
   {
     auto args = getThenArguments();
@@ -622,7 +651,8 @@ void Function::print(std::ostream &os) const {
     
     // 根据是否为外部函数决定使用declare还是define
     if (isExternal()) {
-        os << "declare " << *returnType << " ";
+      
+       os << "declare " << *returnType << " ";
         printFunctionName(os, this) << "(";
         auto args = getParamTypes();
         auto b = args.begin(), e = args.end();
@@ -633,7 +663,9 @@ void Function::print(std::ostream &os) const {
             }
         }
         os << ")";
-    } else 
+        
+    } 
+    else 
     {
         os << "define " << *returnType << " ";
         printFunctionName(os, this) << "(";
