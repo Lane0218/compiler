@@ -1,106 +1,143 @@
 /**
  * @file ARMRegisterAllocator.h
- * @brief ARM寄存器分配器
- * 
- * 本文件定义了ARM架构的寄存器分配器，负责将MIR中的虚拟寄存器分配到ARM物理寄存器。
- * 该模块处理寄存器溢出，保存和恢复调用约定所需的寄存器，并优化寄存器使用。
- * 
- * 主要功能包括：
- * - 虚拟寄存器到物理寄存器的映射
- * - 处理寄存器溢出到栈空间
- * - 保存和恢复被调用者保存的寄存器
- * - 遵循ARM调用约定
- * 
- * 注意：该文件目前处于注释状态，表示功能尚未完全实现。
+ * @brief ARM架构寄存器分配器
  */
+#ifndef ARM_REGISTER_ALLOCATOR_H
+#define ARM_REGISTER_ALLOCATOR_H
 
-// #ifndef ARM_REGISTER_ALLOCATOR_H
-// #define ARM_REGISTER_ALLOCATOR_H
+#include "mir/MIR.h"
+#include "target/arm/ARM.h"
+#include "target/arm/ARMRegisterInfo.h"  // 添加ARMRegisterInfo.h以获取Register类型
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+#include <set>
+#include <map>
+#include <queue>
 
-// #include "mir/MIR.h"
-// #include "target/arm/ARMRegisterInfo.h"
-// #include "analysis/LivenessAnalysis.h"
-// #include "analysis/InterferenceGraph.h"
-// #include <unordered_map>
-// #include <vector>
+namespace Target {
+namespace ARM {
 
-// namespace Target {
-// namespace ARM {
+class ARMFunction;
+class ARMInstruction;
 
-// /**
-//  * @brief ARM架构的寄存器分配器
-//  * 
-//  * 负责将MIR中的虚拟寄存器分配到ARM物理寄存器，
-//  * 处理寄存器溢出，并遵循ARM调用约定。
-//  */
-// class ARMRegisterAllocator {
-// public:
-//     ARMRegisterAllocator();
-//     ~ARMRegisterAllocator() = default;
+/**
+ * @brief ARM架构寄存器分配器
+ * 
+ * 使用图着色算法为MIR中的虚拟寄存器分配物理寄存器
+ */
+class ARMRegisterAllocator {
+public:
+    ARMRegisterAllocator();
+    ~ARMRegisterAllocator() = default;
 
-//     /**
-//      * @brief 在MIR函数上执行寄存器分配
-//      * 
-//      * @param function 要分配寄存器的MIR函数
-//      * @return true 如果分配成功
-//      * @return false 如果需要重新分配（例如因为溢出）
-//      */
-//     bool allocateRegisters(MIR::MachineFunction* function);
+    /**
+     * @brief 对一个ARM函数进行寄存器分配
+     * 
+     * @param func ARM函数
+     * @return true 寄存器分配成功
+     * @return false 寄存器分配失败
+     */
+    bool runOnFunction(ARMFunction* func);
 
-//     /**
-//      * @brief 获取虚拟寄存器到物理寄存器的映射
-//      * 
-//      * @return 寄存器映射表
-//      */
-//     const std::unordered_map<int, int>& getRegisterMapping() const { return vregToPhysical; }
+private:
+    // ===== 图着色算法的主要步骤 =====
 
-// private:
-//     /**
-//      * @brief 初始化可用的物理寄存器列表
-//      */
-//     void initAvailableRegisters();
+    /**
+     * @brief 构建虚拟寄存器之间的干涉图
+     */
+    void buildInterferenceGraph(ARMFunction* func);
 
-//     /**
-//      * @brief 处理寄存器溢出
-//      * 
-//      * @param function MIR函数
-//      * @param spilledRegs 溢出的虚拟寄存器列表
-//      */
-//     void handleSpilledRegisters(MIR::MachineFunction* function, 
-//                                const std::vector<int>& spilledRegs);
-    
-//     /**
-//      * @brief 应用寄存器分配结果
-//      * 
-//      * @param function MIR函数
-//      */
-//     void applyRegisterAssignment(MIR::MachineFunction* function);
+    /**
+     * @brief 执行图着色算法
+     * @return true 着色成功
+     * @return false 着色失败，需要处理溢出
+     */
+    bool colorGraph();
 
-//     /**
-//      * @brief 保存调用者保存的寄存器
-//      * 
-//      * @param function MIR函数
-//      */
-//     void saveCallerSavedRegisters(MIR::MachineFunction* function);
+    /**
+     * @brief 处理寄存器溢出情况
+     * @param spilledVReg 溢出的虚拟寄存器
+     */
+    void handleSpill(int spilledVReg);
 
-//     /**
-//      * @brief 恢复被调用者保存的寄存器
-//      * 
-//      * @param function MIR函数
-//      */
-//     void restoreCalleeSavedRegisters(MIR::MachineFunction* function);
+    /**
+     * @brief 根据着色结果，将虚拟寄存器替换为物理寄存器
+     */
+    void allocateRegisters(ARMFunction* func);
 
-//     // 可用的物理寄存器列表
-//     std::vector<int> availableRegisters;
-    
-//     // 虚拟寄存器到物理寄存器的映射
-//     std::unordered_map<int, int> vregToPhysical;
-    
-//     // 被使用的被调用者保存寄存器
-//     std::vector<int> usedCalleeSavedRegs;
-// };
+    // ===== 活跃性分析 =====
 
-// } // namespace ARM
-// } // namespace Target
+    /**
+     * @brief 计算程序点的活跃变量
+     */
+    void computeLiveness(ARMFunction* func);
 
-// #endif // ARM_REGISTER_ALLOCATOR_H 
+    /**
+     * @brief 计算指令的定义和使用的寄存器
+     * 
+     * @param inst 指令
+     * @param defs 定义的寄存器集合(输出)
+     * @param uses 使用的寄存器集合(输出)
+     */
+    void computeDefUse(ARMInstruction* inst, std::set<int>& defs, std::set<int>& uses);
+
+    // ===== 干涉图操作 =====
+
+    /**
+     * @brief 添加干涉边(表示两个寄存器不能分配到同一物理寄存器)
+     */
+    void addInterference(int vreg1, int vreg2);
+
+    // ===== 寄存器池管理 =====
+
+    /**
+     * @brief 初始化可用物理寄存器池
+     */
+    void initAvailableRegisters();
+
+    /**
+     * @brief 获取ARM寄存器的颜色数(可用物理寄存器数)
+     */
+    int getNumColors() const;
+
+    // ===== 调用约定处理 =====
+
+    /**
+     * @brief 保存被调用者保存的寄存器
+     */
+    void insertCalleeSavedRegisterCode(ARMFunction* func);
+
+    // ===== 数据结构 =====
+
+    // 干涉图：键是虚拟寄存器，值是与之冲突的虚拟寄存器集合
+    std::map<int, std::set<int>> interferenceGraph;
+
+    // 映射：虚拟寄存器 -> 物理寄存器
+    std::map<int, ::ARM::Register> colorMapping;
+
+    // 可用物理寄存器池
+    std::vector<::ARM::Register> availableGPRegisters;   // 通用寄存器
+    std::vector<::ARM::Register> availableFPRegisters;   // 浮点寄存器
+
+    // 被调用者保存的寄存器集合
+    std::set<::ARM::Register> calleeSavedRegs;
+
+    // 活跃性分析结果
+    std::map<ARMInstruction*, std::set<int>> liveIn;
+    std::map<ARMInstruction*, std::set<int>> liveOut;
+
+    // 当前函数中使用的被调用者保存的寄存器
+    std::set<::ARM::Register> usedCalleeSavedRegs;
+
+    // 追踪当前寄存器分配是第几次尝试(用于处理溢出)
+    int allocAttempt;
+
+    // 需要溢出到栈上的虚拟寄存器
+    std::set<int> spilledVRegs;
+};
+
+} // namespace ARM
+} // namespace Target
+
+#endif // ARM_REGISTER_ALLOCATOR_H

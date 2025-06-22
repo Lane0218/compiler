@@ -81,6 +81,12 @@ public:
     const std::vector<ARMBasicBlock*>& getPredecessors() const { return predecessors; }
     const std::vector<ARMBasicBlock*>& getSuccessors() const { return successors; }
     
+    // 特殊位置指令插入
+    void insertInstAfterPrologue(std::unique_ptr<ARMInstruction> instr);
+    void insertInstBeforeTerminator(std::unique_ptr<ARMInstruction> instr);
+    void insertInstBefore(std::vector<std::unique_ptr<ARMInstruction>>::iterator pos, 
+                         std::unique_ptr<ARMInstruction> instr);
+    
     bool empty() const { return instructions.empty(); }
     std::string toString() const;
     
@@ -127,6 +133,9 @@ public:
     int getStackFrameSize() const { return stackFrameSize; }
     void setSpillSlot(int vreg, int slot) { spillSlots[vreg] = slot; }
     int getSpillSlot(int vreg) const;
+    
+    // 虚拟寄存器管理
+    int getNextVirtualRegister() const { return 200; } // 暂时固定值，后续扩展
     
     // Statistics
     size_t getInstructionCount() const;
