@@ -1,5 +1,6 @@
 // IRPassManager.cpp
 #include "ir/IRPassManager.h"
+#include "ir/passes/DeadCodeElimination.h"
 #include <string.h>
 namespace IRpass {
 
@@ -39,9 +40,19 @@ bool IRPassManager::runOnModule(sysy::Module* module) {
                 if (func->isExternal()) continue;
                 std::cout << "Function name: "<< name << std::endl;
                 fp->setFunction(func);
-                if (fp->runOnFunction(func)) { // 检查返回值
-                    changed = true;
-                    totalTransformations++;
+                
+                // 特殊处理DeadCodeElimination，在mem2reg之前运行
+                if (auto* dce = dynamic_cast<DeadCodeElimination*>(fp)) {
+                    if (dce->runOnFunctionBeforeMem2Reg(func)) {
+                        changed = true;
+                        totalTransformations++;
+                    }
+                } else {
+                    // 其他Pass正常调用
+                    if (fp->runOnFunction(func)) {
+                        changed = true;
+                        totalTransformations++;
+                    }
                 }
                 passesRun++;
             }

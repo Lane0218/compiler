@@ -23,10 +23,7 @@ private:
     
     // 删除死代码
     void removeDeadCode(sysy::Function* function);
-    
-    // 简单版本的死代码删除（用于大函数）
-    void removeDeadCodeSimple(sysy::Function* function);
-    
+
     // 执行激进死代码删除 (ADCE)
     void performADCE(sysy::Function* function);
 

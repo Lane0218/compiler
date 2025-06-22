@@ -46,6 +46,7 @@ doxygen
 !/testdata/functional/*.out
 !/testdata/h_functional/*.out
 !/testdata/performance/*.out
+!/classtest/testdata/*.out
 
 !/.vscode*
 
