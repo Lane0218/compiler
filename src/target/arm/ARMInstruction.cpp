@@ -48,8 +48,14 @@ std::string ARMOperand::toString() const {
                     oss << "xzr"; // 零寄存器
                 }
             }
-            else if (value >= 0 && value < 1000) { // 虚拟寄存器
-                // 对于虚拟寄存器，简单地打印为数字形式
+            else if (value >= 100) { // 虚拟寄存器
+                // 虚拟寄存器不应该出现在这里，因为已经进行了寄存器分配
+                // 但是为了调试目的，仍然保留虚拟寄存器的输出格式
+                Utils::Debug::warn("在toString中发现未分配的虚拟寄存器: v" + std::to_string(value - 100));
+                oss << "v" << (value - 100);
+            }
+            else if (value >= 0 && value < 100) { // 物理寄存器
+                // 对于物理寄存器，简单地打印为数字形式
                 oss << "x" << value;
             }
             else {
@@ -72,7 +78,11 @@ std::string ARMOperand::toString() const {
                 } else {
                     oss << "xzr"; // 零寄存器
                 }
-            } else if (value >= 0 && value < 1000) { // 虚拟寄存器
+            } else if (value >= 100) { // 虚拟寄存器
+                // 虚拟寄存器不应该出现在这里，因为已经进行了寄存器分配
+                Utils::Debug::warn("在内存操作数中发现未分配的虚拟寄存器: v" + std::to_string(value - 100));
+                oss << "v" << (value - 100);
+            } else if (value >= 0 && value < 100) { // 物理寄存器
                 oss << "x" << value;
             } else {
                 oss << "UNKNOWN_REG(" << value << ")";
@@ -111,6 +121,98 @@ std::string ARMOperand::toString() const {
     }
     
     return oss.str();
+}
+
+void ARMInstruction::replaceVirtualRegisters(const std::map<int, ::ARM::Register>& regMapping) {
+    // 遍历所有操作数
+    for (size_t i = 0; i < operands.size(); ++i) {
+        const ARMOperand& op = operands[i];
+        
+        // 只处理寄存器类型的操作数
+        if (op.isRegister()) {
+            int regNum = static_cast<int>(op.getValue());
+            
+            // 检查是否为虚拟寄存器（编号大于等于100）
+            if (regNum >= 100) {
+                // 在映射表中查找对应的物理寄存器
+                auto it = regMapping.find(regNum);
+                if (it != regMapping.end()) {
+                    // 创建新的物理寄存器操作数并替换
+                    ::ARM::Register physReg = it->second;
+                    ARMOperand newOp = ARMOperand::createRegister(static_cast<int>(physReg));
+                    operands[i] = newOp;
+                    
+                    Utils::Debug::verbose("替换虚拟寄存器 %v" + std::to_string(regNum - 100) + 
+                                        " 为物理寄存器 " + ::ARM::RegisterInfo::getName(physReg));
+                } else {
+                    Utils::Debug::warn("虚拟寄存器 %v" + std::to_string(regNum - 100) + 
+                                     " 没有对应的物理寄存器映射");
+                }
+            }
+        }
+        
+        // 处理内存操作数的基址寄存器
+        else if (op.isMemory()) {
+            int baseReg = static_cast<int>(op.getValue());
+            int offset = op.getOffset();
+            
+            // 检查基址寄存器是否为虚拟寄存器
+            if (baseReg >= 100) {
+                // 检查是否为特殊变量地址寄存器映射：虚拟寄存器v100-v107映射到x19/x20
+                bool isSpecialMapping = false;
+                if (baseReg >= 100 && baseReg <= 107) {
+                    // 将v100-v107特殊处理为x19/x20
+                    int varReg = 19 + ((baseReg - 100) % 2);
+                    ARMOperand newOp = ARMOperand::createMemory(varReg, offset);
+                    operands[i] = newOp;
+                    
+                    Utils::Debug::debug("保护内存操作数映射: 将虚拟寄存器v" + std::to_string(baseReg - 100) + 
+                                     " 特殊映射到变量寄存器x" + std::to_string(varReg));
+                    isSpecialMapping = true;
+                }
+                
+                if (!isSpecialMapping) {
+                    // 正常寄存器分配处理
+                    auto it = regMapping.find(baseReg);
+                    if (it != regMapping.end()) {
+                        // 创建新的内存操作数并替换
+                        ::ARM::Register physReg = it->second;
+                        
+                        // 检查映射的物理寄存器是否为x0-x7，如果是，则改为使用变量寄存器x19/x20
+                        int physRegNum = static_cast<int>(physReg);
+                        if (physRegNum >= 0 && physRegNum <= 7) {
+                            // 将映射到x0-x7的情况重定向到x19/x20
+                            int varReg = 19 + (physRegNum % 2);
+                            ARMOperand newOp = ARMOperand::createMemory(varReg, offset);
+                            operands[i] = newOp;
+                            
+                            Utils::Debug::debug("保护内存操作数映射: 将物理寄存器x" + std::to_string(physRegNum) + 
+                                          " 重定向到变量寄存器x" + std::to_string(varReg));
+                        } else {
+                            // 创建正常的内存操作数
+                            ARMOperand newOp = ARMOperand::createMemory(physRegNum, offset);
+                            operands[i] = newOp;
+                            
+                            Utils::Debug::verbose("替换内存操作数中的虚拟寄存器 %v" + std::to_string(baseReg - 100) + 
+                                            " 为物理寄存器 " + ::ARM::RegisterInfo::getName(physReg));
+                        }
+                    } else {
+                        Utils::Debug::warn("内存操作数中的虚拟寄存器 %v" + std::to_string(baseReg - 100) + 
+                                       " 没有对应的物理寄存器映射");
+                    }
+                }
+            }
+            // 检查物理寄存器是否为x0-x7，如果是，重定向到变量寄存器
+            else if (baseReg >= 0 && baseReg <= 7) {
+                int varReg = 19 + (baseReg % 2);
+                ARMOperand newOp = ARMOperand::createMemory(varReg, offset);
+                operands[i] = newOp;
+                
+                Utils::Debug::debug("保护内存操作数映射: 将物理寄存器x" + std::to_string(baseReg) + 
+                               " 重定向到变量寄存器x" + std::to_string(varReg));
+            }
+        }
+    }
 }
 
 std::string ARMInstruction::toString() const {

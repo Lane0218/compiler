@@ -18,20 +18,17 @@ bool ConstantFolding::isConstantValue(Value* value) {
     if (!value) {
         return false;
     }
-    // 如果是常量值
-    if (value->getKind() == Value::kConstant) {
+    // 优先使用 Value 类自带的判断，处理天生就是常量的值
+    if (value->isConstant()) {
         return true;
     }
-    // 如果是全局常量
-    if (value->getKind() == Value::kGlobal) {
-        auto global = static_cast<GlobalValue*>(value);
-        return global->isConstant();
-    }
-    // 检查是否在常量映射中
+    // 如果不是，再检查是否在本轮常量折叠中被推导为常量
+    // （只对指令和参数有意义）
     if (value->getKind() == Value::kArgument || 
         (value->getKind() >= Value::kFirstInst && value->getKind() <= Value::kLastInst)) {
         return constantMap.find(value) != constantMap.end();
     }
+
     return false;
 }
 
@@ -403,25 +400,31 @@ bool ConstantFolding::processInstruction(sysy::Instruction* inst) {
     
     // 根据指令类型进行折叠
     if (auto binary = dynamic_cast<sysy::BinaryInst*>(inst)) {
-        // 先尝试InstCombine代数简化
-        foldedValue = InstCombine(binary);
-        // 如果InstCombine没有简化，再尝试常量折叠
-        if (!foldedValue) {
-            foldedValue = foldBinaryInst(binary);
+        if (inst->getKind() >= sysy::Value::kICmpEQ && inst->getKind() <= sysy::Value::kFCmpGE) {
+            foldedValue = foldCmpInst(inst);
+        }
+        else{
+            // 先尝试InstCombine代数简化
+            foldedValue = InstCombine(binary);
+            // 如果InstCombine没有简化，再尝试常量折叠
+            if (!foldedValue) {
+                foldedValue = foldBinaryInst(binary);
+            }
         }
     }
     else if (auto unary = dynamic_cast<sysy::UnaryInst*>(inst)) {
-        foldedValue = foldUnaryInst(unary);
+        if (inst->getKind() == sysy::Value::kFtoI || inst->getKind() == sysy::Value::kIToF) {
+            foldedValue = foldCastInst(inst);
+        }
+        else{
+            foldedValue = foldUnaryInst(unary);
+        }
     }
     else if (auto phi = dynamic_cast<sysy::PhiInst*>(inst)) {
         foldedValue = foldPhiInst(phi);
     }
-    else if (inst->getKind() >= sysy::Value::kICmpEQ && inst->getKind() <= sysy::Value::kFCmpGE) {
-        foldedValue = foldCmpInst(inst);
-    }
-    else if (inst->getKind() == sysy::Value::kFtoI || inst->getKind() == sysy::Value::kIToF) {
-        foldedValue = foldCastInst(inst);
-    }
+    
+    
     else if (auto store = dynamic_cast<sysy::StoreInst*>(inst)) {
         return processStore(store);
     }
