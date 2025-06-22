@@ -33,9 +33,11 @@
 
 # logs and middle products
 **/*.ir
+**/*.mir
 **/*.s
 **/*.log
 **/*.rlog
+**/*.mlog
 
 .cache
 .~
