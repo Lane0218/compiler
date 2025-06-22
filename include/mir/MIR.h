@@ -303,6 +303,7 @@ public:
         switch (opcode) {
             case MachineOpcode::MOVE:
             case MachineOpcode::COPY:
+            case MachineOpcode::LOAD:
                 return index == 0;  // 第一个操作数是定义
             case MachineOpcode::STORE:
                 return index == 1;  // 第二个操作数是定义
