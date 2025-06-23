@@ -884,7 +884,7 @@ void MIRBuilder::lowerPhiInst(sysy::PhiInst *phiInst)
         auto operand =createOperandFromValue(value);
         auto destReg = OperandFactory::createVirtualReg(result,TypeConverter::convertIRTypeToVRegType(phiInst->getType()));
         auto moveInst = InstructionFactory::createMove(destReg, operand);
-        mirBlock->addInstruction(std::move(moveInst));
+        mirBlock->addInstructionBeforeTerminator(std::move(moveInst));
     }
 }
 

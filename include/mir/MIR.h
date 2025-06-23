@@ -456,6 +456,7 @@ public:
 
     // 指令管理
     void                                                    addInstruction(std::unique_ptr<MachineInstruction> instr);
+    void                                                    addInstructionBeforeTerminator(std::unique_ptr<MachineInstruction> instr);
     void                                                    insertInstruction(size_t pos, std::unique_ptr<MachineInstruction> instr);
     void                                                    removeInstruction(size_t pos);
     const std::vector<std::unique_ptr<MachineInstruction>> &getInstructions() const;
