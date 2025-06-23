@@ -313,6 +313,13 @@ void MachineBasicBlock::addInstruction(std::unique_ptr<MachineInstruction> instr
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_BUILD, "添加指令到基本块 " + name + ": " + instructions.back()->toString());
 }
 
+void MachineBasicBlock::addInstructionBeforeTerminator(std::unique_ptr<MachineInstruction> instr)
+{
+    instr->setParent(this);
+    instructions.insert(instructions.end()-1, std::move(instr));
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_BUILD, "添加指令到基本块 " + name + ": " + instructions.back()->toString());
+}
+
 void MachineBasicBlock::insertInstruction(size_t pos, std::unique_ptr<MachineInstruction> instr)
 {
     assert(pos <= instructions.size());
