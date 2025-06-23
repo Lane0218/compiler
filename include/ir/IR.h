@@ -1682,6 +1682,10 @@ public:
     {
         return isConst;
     }
+    bool isInited() const
+    {
+        return hasInit;
+    }
     void setConstant(bool value)
     {
         isConst = value;
