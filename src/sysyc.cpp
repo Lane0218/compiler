@@ -962,6 +962,16 @@ int main(int argc, char **argv)
             Utils::Debug::info("Register allocation completed successfully");
         }
         
+        // 步骤3.5：计算栈布局 - 这一步在寄存器分配后进行，确保包括溢出寄存器的栈空间
+        Utils::Debug::info("Calculating stack layout...");
+        for (auto& func : armModule->getFunctions()) {
+            if (!func->getExternal()) {
+                // 调用ARMModule的栈布局计算方法
+                armModule->calculateStackLayout(func.get());
+            }
+        }
+        Utils::Debug::info("Stack layout calculation completed");
+        
         // 步骤4：使用ARMAsmPrinter生成ARM汇编代码
         Utils::Debug::info("Generating ARM assembly code...");
         std::stringstream asmStream;

@@ -189,6 +189,19 @@ private:
     std::vector<std::unique_ptr<ARMFunction>> functions;
     std::vector<std::unique_ptr<ARMGlobalVariable>> globalVariables;
     
+    // 栈变量分配信息 - 为了在寄存器分配之后进行栈布局
+    struct VarAllocation {
+        int regNum;      // 寄存器编号，如19, 20
+        int size;        // 变量大小（字节）
+        int offset;      // 相对于FP的偏移量（由栈布局计算）
+    };
+    
+    // 函数到变量分配信息的映射
+    std::unordered_map<ARMFunction*, std::vector<VarAllocation>> varAllocations;
+    
+    // 溢出寄存器信息
+    std::unordered_map<ARMFunction*, std::unordered_map<int, int>> spilledRegs; // vreg -> offset
+
 public:
     ARMModule(const std::string& name);
     ~ARMModule() = default;
@@ -209,6 +222,12 @@ public:
     
     // Basic information
     const std::string& getName() const { return name; }
+    
+    // 栈变量分配管理
+    void recordVarAllocation(ARMFunction* func, int regNum, int size);
+    void recordSpilledReg(ARMFunction* func, int vreg, int size);
+    void calculateStackLayout(ARMFunction* func);
+    int getVarOffset(ARMFunction* func, int regNum) const;
     
     // String representation
     std::string toString() const;

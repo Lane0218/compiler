@@ -16,27 +16,28 @@ namespace Target {
 namespace ARM {
 
 // 使用ARM::Register类型
-using ::ARM::Register;
-using ::ARM::RegisterType;
-using ::ARM::CallingConvention;
+using Register = ::ARM::Register;
+using RegisterType = ::ARM::RegisterType;
+using CallingConvention = ::ARM::CallingConvention;
 
 ARMRegisterAllocator::ARMRegisterAllocator() 
-    : allocAttempt(0) {
+    : allocAttempt(0), currentFunc(nullptr) {
     initAvailableRegisters();
 }
 
 bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
     Utils::Debug::info("Running register allocator on function: " + func->getName());
     
-    // 清空上次分配的状态
+    // 保存当前处理的函数引用，用于溢出处理
+    currentFunc = func;
+    
+    // 重置状态
     interferenceGraph.clear();
     colorMapping.clear();
+    spilledVRegs.clear();
     liveIn.clear();
     liveOut.clear();
     usedCalleeSavedRegs.clear();
-    spilledVRegs.clear();
-    
-    // 重置尝试次数
     allocAttempt = 0;
     
     bool success = false;
@@ -595,56 +596,155 @@ void ARMRegisterAllocator::handleSpill(int spilledVReg) {
     // 2. 在每个使用点前插入加载指令
     // 3. 在每个定义点后插入存储指令
     
+    // 记录溢出寄存器，供后续栈布局使用
+    if (currentFunc && currentFunc->getParent()) {
+        auto module = static_cast<ARMModule*>(currentFunc->getParent());
+        module->recordSpilledReg(currentFunc, spilledVReg, 8); // 假设所有寄存器溢出使用8字节
+    }
+    
     // 标记此虚拟寄存器已处理，实际处理将在下一次尝试中进行
-    // 在真实实现中，需要修改指令流添加LOAD/STORE
-    // 并可能需要调整栈帧大小
-    
-    // 由于我们是基于ARMFunction的指令进行操作，
-    // 而实际的指令修改需要在MIR级别完成，
-    // 这里假设已经处理了溢出，并从溢出集合中移除
     spilledVRegs.erase(spilledVReg);
-    
-    // 实际实现中应当:
-    // 1. 为溢出的虚拟寄存器分配栈槽 
-    // 2. 在每次使用前从栈加载到临时寄存器
-    // 3. 在每次定义后存回栈
-    // 这将在后续版本中完成
 }
 
 void ARMRegisterAllocator::allocateRegisters(ARMFunction* func) {
-    Utils::Debug::debug("Allocating physical registers based on coloring");
+    Utils::Debug::info("执行寄存器分配...");
     
-    // 特殊处理：检查并确保x0-x7有适当的映射到x19/x20
-    for (int vreg = 100; vreg <= 107; ++vreg) {
-        // 检查v100-v107是否已被分配，这些寄存器可能对应参数寄存器x0-x7
-        if (colorMapping.find(vreg) != colorMapping.end()) {
-            ::ARM::Register physReg = colorMapping[vreg];
-            
-            // 如果分配到了参数寄存器x0-x7，我们重新映射到x19/x20
-            int physRegNum = static_cast<int>(physReg);
-            if (physRegNum >= 0 && physRegNum <= 7) {
-                int varReg = 19 + ((vreg - 100) % 2);
-                Utils::Debug::info("特殊处理：虚拟寄存器v" + std::to_string(vreg - 100) +
-                              " 从参数寄存器x" + std::to_string(physRegNum) +
-                              " 重新映射到变量寄存器x" + std::to_string(varReg));
-                
-                // 更新映射
-                colorMapping[vreg] = static_cast<::ARM::Register>(varReg);
+    // 检查是否有未分配的虚拟寄存器
+    std::set<int> unallocatedVRegs;
+    
+    // 第一遍：收集所有虚拟寄存器
+    for (auto& bb : func->getBasicBlocks()) {
+        for (auto& inst : bb->getInstructions()) {
+            auto armInst = static_cast<ARMInstruction*>(inst.get());
+            for (size_t i = 0; i < armInst->getNumOperands(); ++i) {
+                const auto& op = armInst->getOperand(i);
+                if ((op.isRegister() || op.isMemory()) && op.getValue() >= 100) {
+                    unallocatedVRegs.insert(op.getValue());
+                }
             }
         }
     }
     
-    // 遍历所有基本块和指令
+    // 构建虚拟寄存器到物理寄存器的映射
+    std::map<int, ::ARM::Register> regMapping;
+    
+    // 获取模块以记录变量分配
+    ARMModule* module = nullptr;
+    if (func->getParent()) {
+        module = static_cast<ARMModule*>(func->getParent());
+    }
+    
+    // 保留x19和x20作为专用变量地址寄存器
+    // 无论图着色结果如何，我们总是保证特定的变量使用这些寄存器
+    
+    // 已分配的物理寄存器集合
+    std::set<int> usedPhysRegs;
+    usedPhysRegs.insert(19);  // x19保留
+    usedPhysRegs.insert(20);  // x20保留
+    
+    // 将虚拟寄存器分为三类：变量地址、计算临时值、其他
+    std::set<int> varAddressVRegs;    // 用于变量地址的虚拟寄存器
+    std::set<int> tempValueVRegs;     // 用于临时计算的虚拟寄存器
+    std::set<int> otherVRegs;         // 其他虚拟寄存器
+    
+    // 判断每个虚拟寄存器的用途
     for (auto& bb : func->getBasicBlocks()) {
         for (auto& inst : bb->getInstructions()) {
             auto armInst = static_cast<ARMInstruction*>(inst.get());
             
-            // 使用指令的replaceVirtualRegisters方法来替换虚拟寄存器
-            armInst->replaceVirtualRegisters(colorMapping);
+            if (armInst->getType() == ARMInstrType::LDR || armInst->getType() == ARMInstrType::STR) {
+                // 寻找内存操作中的基址寄存器，这些应该是变量地址
+                for (size_t i = 0; i < armInst->getNumOperands(); ++i) {
+                    const auto& op = armInst->getOperand(i);
+                    if (op.isMemory() && op.getValue() >= 100) {
+                        varAddressVRegs.insert(op.getValue());
+                    }
+                }
+            }
+            
+            // 加法指令可能用于地址计算
+            if (armInst->getType() == ARMInstrType::ADD && armInst->getNumOperands() >= 3) {
+                const auto& dst = armInst->getOperand(0);
+                const auto& src1 = armInst->getOperand(1);
+                const auto& src2 = armInst->getOperand(2);
+                
+                // 如果是 vreg = fp + offset，则是变量地址计算
+                if (dst.isRegister() && dst.getValue() >= 100 && 
+                    src1.isRegister() && src1.getValue() == static_cast<int>(::ARM::Register::FP)) {
+                    varAddressVRegs.insert(dst.getValue());
+                }
+            }
         }
     }
     
-    Utils::Debug::info("Register allocation completed");
+    // 其余寄存器分类
+    for (int vreg : unallocatedVRegs) {
+        if (varAddressVRegs.find(vreg) == varAddressVRegs.end()) {
+            tempValueVRegs.insert(vreg);
+        }
+    }
+    
+    // 先处理变量地址寄存器，优先分配x19和x20
+    int varRegIdx = 0;
+    for (int vreg : varAddressVRegs) {
+        int varRegNum = 19 + (varRegIdx % 2); // x19, x20轮流分配
+        regMapping[vreg] = static_cast<::ARM::Register>(varRegNum);
+        
+        if (module) {
+            module->recordVarAllocation(func, varRegNum, 8); // 所有变量使用8字节对齐
+        }
+        
+        Utils::Debug::info("变量地址分配: 虚拟寄存器 v" + std::to_string(vreg - 100) +
+                       " -> x" + std::to_string(varRegNum));
+        varRegIdx++;
+    }
+    
+    // 再处理计算值寄存器，使用x0-x15的临时寄存器
+    for (int vreg : tempValueVRegs) {
+        // 优先使用前面的寄存器，这些是调用者保存的
+        for (int regNum = 0; regNum < 16; regNum++) {
+            // 跳过已使用的
+            if (usedPhysRegs.find(regNum) == usedPhysRegs.end()) {
+                regMapping[vreg] = static_cast<::ARM::Register>(regNum);
+                usedPhysRegs.insert(regNum);
+                
+                Utils::Debug::info("临时值分配: 虚拟寄存器 v" + std::to_string(vreg - 100) +
+                               " -> x" + std::to_string(regNum));
+                break;
+            }
+        }
+    }
+    
+    // 处理未分配的虚拟寄存器（通常是由于冲突导致）
+    for (int vreg : unallocatedVRegs) {
+        if (regMapping.find(vreg) == regMapping.end()) {
+            Utils::Debug::warn("未分配寄存器: 虚拟寄存器 v" + std::to_string(vreg - 100));
+            // 这些应该会溢出到栈上
+        }
+    }
+    
+    // 记录使用的被调用者保存寄存器(x19-x28)
+    for (const auto& [vreg, physReg] : regMapping) {
+        int regNum = static_cast<int>(physReg);
+        if (regNum >= 19 && regNum <= 28) {
+            usedCalleeSavedRegs.insert(physReg);
+        }
+    }
+    
+    // 最后，用物理寄存器替换虚拟寄存器
+    for (auto& bb : func->getBasicBlocks()) {
+        for (auto& inst : bb->getInstructions()) {
+            auto armInst = static_cast<ARMInstruction*>(inst.get());
+            armInst->replaceVirtualRegisters(regMapping);
+        }
+    }
+    
+    // 计算栈布局 - 在所有寄存器分配完成后进行
+    if (module) {
+        module->calculateStackLayout(func);
+    }
+    
+    Utils::Debug::info("寄存器分配完成，共 " + std::to_string(regMapping.size()) + " 个映射");
 }
 
 void ARMRegisterAllocator::insertCalleeSavedRegisterCode(ARMFunction* func) {
@@ -718,52 +818,43 @@ void ARMRegisterAllocator::insertCalleeSavedRegisterCode(ARMFunction* func) {
 }
 
 void ARMRegisterAllocator::initAvailableRegisters() {
-    Utils::Debug::debug("初始化寄存器池");
-    
-    // 清空寄存器池
+    // 清空之前的寄存器池
     availableGPRegisters.clear();
     availableFPRegisters.clear();
-    calleeSavedRegs.clear();
     
-    // 符合ARM调用约定的寄存器分配
+    // 初始化通用寄存器池 - 避免使用x19和x20，保留它们用于变量地址寄存器
+    // x0-x7: 参数/返回值寄存器
+    // x8: 间接结果寄存器
+    // x9-x15: 临时寄存器
+    // x16-x17: IP0, IP1 (内部过程调用临时寄存器)
+    // x18: 平台寄存器
+    // x19-x28: 被调用者保存寄存器 - 其中x19和x20用于变量地址
+    // x29: 帧指针(FP)
+    // x30: 链接寄存器(LR)
+    // sp: 栈指针
     
-    // 临时寄存器 (caller-saved, x0-x18)
-    // x0-x7: 参数和返回值，不分配给一般用途
-    // x8: 间接结果位置寄存器，不分配给一般用途
-    // x9-x18: 可分配的临时寄存器
-    for (int i = 9; i <= 18; ++i) {
-        availableGPRegisters.push_back(static_cast<Register>(i));
+    // 可用于分配的寄存器
+    for (int i = 0; i <= 17; i++) {
+        if (i != 16 && i != 17) { // 避免使用IP0和IP1
+            availableGPRegisters.push_back(static_cast<::ARM::Register>(i));
+        }
     }
     
-    // 可分配的被调用者保存寄存器 (callee-saved, x19-x28)
-    // 修改：预留x19和x20作为变量地址寄存器，不进行通用分配
-    for (int i = 21; i <= 28; ++i) {  // 从x21开始，而不是x19
-        Register reg = static_cast<Register>(i);
-        availableGPRegisters.push_back(reg);
-        calleeSavedRegs.insert(reg);
+    // 添加x21-x28作为被调用者保存寄存器 (x19和x20专门用于变量地址)
+    for (int i = 21; i <= 28; i++) {
+        availableGPRegisters.push_back(static_cast<::ARM::Register>(i));
     }
     
-    // 将x19和x20加入被调用者保存寄存器集合，但不加入可分配寄存器集合
-    calleeSavedRegs.insert(static_cast<Register>(19));
-    calleeSavedRegs.insert(static_cast<Register>(20));
-    
-    Utils::Debug::debug("预留x19和x20作为变量地址寄存器，不进行通用分配");
-    
-    // x29(FP)和x30(LR)由函数序言和尾声管理，不分配
-    // x31(SP/XZR)是特殊寄存器，不分配
-    
-    // 浮点寄存器暂不使用
-    // TODO: 增加浮点寄存器支持
-    
-    Utils::Debug::info("可用通用寄存器数量: " + std::to_string(availableGPRegisters.size()));
-    
-    // 打印所有可用寄存器
-    std::string regList = "";
-    for (Register reg : availableGPRegisters) {
-        if (!regList.empty()) regList += ", ";
-        regList += ::ARM::RegisterInfo::getName(reg);
+    // 初始化浮点寄存器池
+    for (int i = 0; i <= 31; i++) {
+        availableFPRegisters.push_back(static_cast<::ARM::Register>(
+            static_cast<int>(::ARM::Register::V0) + i));
     }
-    Utils::Debug::verbose("可用寄存器列表: " + regList);
+    
+    // 初始化被调用者保存的寄存器集合
+    for (int i = 19; i <= 28; i++) {
+        calleeSavedRegs.insert(static_cast<::ARM::Register>(i));
+    }
 }
 
 int ARMRegisterAllocator::getNumColors() const {

@@ -15,6 +15,7 @@
 
 #include "target/arm/ARM.h"
 #include "target/arm/ARMInstructionSet.h"
+#include "utils/Debug.h"
 #include <algorithm>
 #include <cassert>
 #include <sstream>
@@ -84,9 +85,9 @@ void ARMBasicBlock::insertInstAfterPrologue(std::unique_ptr<ARMInstruction> inst
 {
     // 找到函数序言指令(通常是栈帧设置指令)，并在其后插入
     for (auto it = instructions.begin(); it != instructions.end(); ++it) {
-        ::ARM::Opcode type = (*it)->getType();
+        ARMInstrType type = (*it)->getType();
         // 通常在STP之后，这里假设第一个STP就是序言的结束
-        if (type == ::ARM::Opcode::STP) {
+        if (type == ARMInstrType::STP) {
             instructions.insert(it + 1, std::move(instr));
             return;
         }
@@ -100,8 +101,8 @@ void ARMBasicBlock::insertInstBeforeTerminator(std::unique_ptr<ARMInstruction> i
 {
     // 找到终结指令(通常是RET、BR、B等)，并在其前插入
     for (auto it = instructions.begin(); it != instructions.end(); ++it) {
-        ::ARM::Opcode type = (*it)->getType();
-        if (type == ::ARM::Opcode::RET || type == ::ARM::Opcode::B) {
+        ARMInstrType type = (*it)->getType();
+        if (type == ARMInstrType::RET || type == ARMInstrType::B) {
             instructions.insert(it, std::move(instr));
             return;
         }
@@ -250,9 +251,9 @@ void ARMModule::addFunction(std::unique_ptr<ARMFunction> function)
 
 ARMFunction* ARMModule::getFunction(const std::string& name)
 {
-    for (auto& func : functions) {
-        if (func->getName() == name) {
-            return func.get();
+    for (auto& function : functions) {
+        if (function->getName() == name) {
+            return function.get();
         }
     }
     return nullptr;
@@ -267,33 +268,239 @@ void ARMModule::addGlobalVariable(std::unique_ptr<ARMGlobalVariable> globalVar)
 
 ARMGlobalVariable* ARMModule::getGlobalVariable(const std::string& name)
 {
-    for (auto& var : globalVariables) {
-        if (var->getName() == name) {
-            return var.get();
+    for (auto& globalVar : globalVariables) {
+        if (globalVar->getName() == name) {
+            return globalVar.get();
         }
     }
     return nullptr;
+}
+
+// 记录变量分配，用于后续栈布局计算
+void ARMModule::recordVarAllocation(ARMFunction* func, int regNum, int size) {
+    if (!func) return;
+    
+    VarAllocation allocation;
+    allocation.regNum = regNum;
+    allocation.size = size;
+    allocation.offset = 0; // 初始化为0，后续计算
+    
+    // 如果没有这个函数的记录，创建一个空的向量
+    if (varAllocations.find(func) == varAllocations.end()) {
+        varAllocations[func] = std::vector<VarAllocation>();
+    }
+    
+    varAllocations[func].push_back(allocation);
+    DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, "函数 " + func->getName() + " 记录变量：x" + 
+                      std::to_string(regNum) + " 大小：" + std::to_string(size));
+}
+
+// 记录溢出寄存器，用于后续栈布局计算
+void ARMModule::recordSpilledReg(ARMFunction* func, int vreg, int size) {
+    if (!func) return;
+    
+    // 如果没有这个函数的记录，创建一个空映射
+    if (spilledRegs.find(func) == spilledRegs.end()) {
+        spilledRegs[func] = std::unordered_map<int, int>();
+    }
+    
+    // 记录虚拟寄存器和其大小，后续用于分配栈空间
+    spilledRegs[func][vreg] = size;
+    DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, "函数 " + func->getName() + " 记录溢出寄存器：v" + 
+                      std::to_string(vreg) + " 大小：" + std::to_string(size));
+}
+
+// 计算栈布局：为所有变量和溢出寄存器在栈上分配空间
+void ARMModule::calculateStackLayout(ARMFunction* func) {
+    if (!func) return;
+    
+    DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, "重新计算函数 " + func->getName() + " 的栈布局");
+    
+    // 计算栈帧大小
+    int stackSize = 16; // 基础栈帧大小，用于保存FP/LR
+    
+    // 1. 分配局部变量空间
+    // 变量从栈底向上分配，通过FP访问
+    int variableSpace = 0;
+    if (varAllocations.find(func) != varAllocations.end()) {
+        for (auto& var : varAllocations[func]) {
+            // 确保8字节对齐
+            int alignedSize = (var.size + 7) & ~7;
+            variableSpace += alignedSize;
+            // 设置变量相对于FP的偏移量
+            var.offset = stackSize;
+            stackSize += alignedSize;
+        }
+    }
+    
+    // 2. 分配溢出寄存器空间
+    int spillSpace = 0;
+    if (spilledRegs.find(func) != spilledRegs.end()) {
+        for (auto& [vreg, size] : spilledRegs[func]) {
+            // 确保8字节对齐
+            int alignedSize = (size + 7) & ~7;
+            spillSpace += alignedSize;
+            // 设置溢出寄存器槽位相对于FP的偏移量
+            func->setSpillSlot(vreg, stackSize);
+            stackSize += alignedSize;
+        }
+    }
+    
+    // 3. 分配被调用者保存寄存器空间 (x19, x20)
+    // 这些寄存器应该在栈帧底部保存，便于访问
+    int calleeSavedSpace = 16; // x19 和 x20 各占8字节
+    
+    // 4. 确保栈帧总大小16字节对齐
+    if (stackSize % 16 != 0) {
+        int padding = 16 - (stackSize % 16);
+        stackSize += padding;
+    }
+    
+    // 5. 设置函数的栈帧大小
+    func->setStackFrameSize(stackSize);
+    
+    DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, "函数 " + func->getName() + " 栈帧大小：" + 
+                  std::to_string(stackSize) + " 字节 (变量空间: " + std::to_string(variableSpace) + 
+                  ", 溢出空间: " + std::to_string(spillSpace) + 
+                  ", 被调用者保存: " + std::to_string(calleeSavedSpace) + ")");
+    
+    // 6. 检查并清除入口块中已有的栈帧设置指令，避免重复
+    for (auto& bb : func->getBasicBlocks()) {
+        if (bb->getName() == "entry") {
+            // 移除所有重复的变量地址计算指令
+            std::vector<size_t> toRemove;
+            
+            // 第一遍：标记要删除的指令
+            for (size_t i = 0; i < bb->getInstructions().size(); i++) {
+                auto& inst = bb->getInstructions()[i];
+                if (inst->getType() == ARMInstrType::ADD) {
+                    // 如果是设置x19/x20地址的指令，则移除
+                    auto armInst = static_cast<ARMInstruction*>(inst.get());
+                    if (armInst->getNumOperands() >= 2) {
+                        const auto& op1 = armInst->getOperand(0);
+                        const auto& op2 = armInst->getOperand(1);
+                        
+                        // 检查是否是x19/x20 = fp + offset
+                        if (op1.isRegister() && op2.isRegister() &&
+                            (op1.getValue() == 19 || op1.getValue() == 20) &&
+                            op2.getValue() == static_cast<int>(::ARM::Register::FP)) {
+                            toRemove.push_back(i);
+                        }
+                    }
+                }
+                // 如果是多余的STP x19, x20指令，也移除
+                else if (inst->getType() == ARMInstrType::STP) {
+                    auto armInst = static_cast<ARMInstruction*>(inst.get());
+                    if (armInst->getNumOperands() >= 3) {
+                        const auto& op1 = armInst->getOperand(0);
+                        const auto& op2 = armInst->getOperand(1);
+                        
+                        if (op1.isRegister() && op2.isRegister() &&
+                            op1.getValue() == 19 && op2.getValue() == 20) {
+                            // 在入口块开头保留一个STP指令，其余删除
+                            if (i > 0) {
+                                toRemove.push_back(i);
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // 从后向前删除指令，避免索引问题
+            std::sort(toRemove.begin(), toRemove.end(), std::greater<size_t>());
+            for (size_t idx : toRemove) {
+                bb->removeInstruction(idx);
+            }
+            
+            break;
+        }
+    }
+    
+    // 7. 确保每个入口块都有正确的变量地址初始化指令
+    for (auto& bb : func->getBasicBlocks()) {
+        if (bb->getName() == "entry") {
+            // 在入口块添加保存x19/x20指令
+            auto saveRegsInst = std::make_unique<ARMInstruction>(ARMInstrType::STP);
+            saveRegsInst->addOperand(ARMOperand::createRegister(19)); // x19
+            saveRegsInst->addOperand(ARMOperand::createRegister(20)); // x20
+            saveRegsInst->addOperand(ARMOperand::createMemory(static_cast<int>(::ARM::Register::FP), -16)); // [fp, #-16]
+            
+            // 插入在序言之后
+            bb->insertInstAfterPrologue(std::move(saveRegsInst));
+            
+            break;
+        }
+    }
+    
+    // 8. 确保函数退出时正确恢复寄存器
+    for (auto& bb : func->getBasicBlocks()) {
+        for (auto& inst : bb->getInstructions()) {
+            if (inst->getType() == ARMInstrType::RET) {
+                // 找到所有退出点，在RET指令前添加恢复x19/x20的指令
+                auto loadRegsInst = std::make_unique<ARMInstruction>(ARMInstrType::LDP);
+                loadRegsInst->addOperand(ARMOperand::createRegister(19)); // x19
+                loadRegsInst->addOperand(ARMOperand::createRegister(20)); // x20
+                loadRegsInst->addOperand(ARMOperand::createMemory(static_cast<int>(::ARM::Register::FP), -16)); // [fp, #-16]
+                
+                // 插入在RET指令前
+                auto instIt = std::find_if(bb->getInstructions().begin(), bb->getInstructions().end(),
+                                          [&inst](const auto& i) { return i.get() == inst.get(); });
+                if (instIt != bb->getInstructions().end()) {
+                    bb->insertInstBefore(instIt, std::move(loadRegsInst));
+                }
+            }
+        }
+    }
+}
+
+// 获取变量的栈偏移量
+int ARMModule::getVarOffset(ARMFunction* func, int regNum) const {
+    if (!func || varAllocations.find(func) == varAllocations.end()) {
+        return 0;
+    }
+    
+    for (const auto& var : varAllocations.at(func)) {
+        if (var.regNum == regNum) {
+            return var.offset;
+        }
+    }
+    
+    return 0;
 }
 
 std::string ARMModule::toString() const
 {
     std::ostringstream oss;
     
-    // 输出全局变量
-    if (!globalVariables.empty()) {
-        oss << ".data\n";
-        for (const auto& var : globalVariables) {
-            oss << var->toString() << "\n";
-        }
+    // 模块注释头
+    oss << "// Module: " << name << "\n\n";
+    
+    // 添加外部符号声明
+    oss << ".extern _sysy_starttime\n";
+    oss << ".extern _sysy_stoptime\n";
+    oss << ".extern getarray\n";
+    oss << ".extern getch\n";
+    oss << ".extern getfarray\n";
+    oss << ".extern getfloat\n";
+    oss << ".extern getint\n";
+    
+    // 全局变量
+    for (const auto& globalVar : globalVariables) {
+        oss << globalVar->toString() << "\n";
     }
     
-    // 输出函数
-    if (!functions.empty()) {
-        oss << ".text\n";
-        for (const auto& func : functions) {
-            oss << func->toString() << "\n";
-        }
+    // 函数
+    for (const auto& function : functions) {
+        oss << function->toString() << "\n";
     }
+    
+    // 添加外部符号声明（用于输出）
+    oss << ".extern putarray\n";
+    oss << ".extern putch\n";
+    oss << ".extern putf\n";
+    oss << ".extern putfarray\n";
+    oss << ".extern putfloat\n";
+    oss << ".extern putint\n";
     
     return oss.str();
 }
