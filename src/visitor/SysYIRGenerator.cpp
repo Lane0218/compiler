@@ -351,7 +351,6 @@ std::any SysYIRGenerator::visitFuncFParams(SysYParser::FuncFParamsContext *ctx)
                     }
                 } 
             }
-            
             // 函数参数中的数组退化规则
             if (numDimensions == 1) {
                 // 一维数组：int a[] 或 int a[10] -> int*
