@@ -12,6 +12,7 @@ namespace IRpass
 
 IROptimizer::IROptimizer()
     : passManager(std::make_unique<IRPassManager>())
+    , infoManager(std::make_unique<IRPassInfoManager>(nullptr))
     , statisticsEnabled(false)
 {
     DEBUG_DEBUG("IROptimizer created");
@@ -24,7 +25,9 @@ bool IROptimizer::optimize(sysy::Module *module) {
     if (!passManager) {
         passManager = std::make_unique<IRPassManager>();
     }
-    
+    if (!infoManager) {
+        infoManager = std::make_unique<IRPassInfoManager>(module);
+    }
     // 2. 设置默认Pass
     setupDefaultPasses();
 

@@ -2,7 +2,7 @@
 #define IR_PASSES_SCCP_H
 
 #include "ir/IR.h"
-#include "ir/IRPass.h"
+#include "ir/IRPassManager.h"
 #include <map>
 #include <vector>
 #include <memory>
@@ -110,7 +110,7 @@ private:
     
 public:
     SCCP() : FunctionPass("SCCP") {}
-    bool runOnFunction(sysy::Function* function) override;
+    bool runOnTarget(sysy::Function* function) override;
     void replaceInstructionWithConstant(sysy::Instruction* inst, sysy::Value* constant);
 };
 

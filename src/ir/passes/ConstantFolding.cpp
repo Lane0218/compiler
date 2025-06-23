@@ -453,7 +453,7 @@ void ConstantFolding::replaceInstructionWithConstant(sysy::Instruction* inst, sy
     IRpass::removeInstruction(inst);
 }
 
-bool ConstantFolding::runOnFunction(sysy::Function* function) {
+bool ConstantFolding::runOnTarget(sysy::Function* function) {
     if (!function) return false;
     
     bool changed = false;

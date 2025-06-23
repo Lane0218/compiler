@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ir/IR.h"
-#include "ir/IRPass.h"
+#include "ir/IRPassManager.h"
 #include "ir/analysis/DominatorTree.h"
 #include <vector>
 #include <map>
@@ -67,9 +67,8 @@ private:
 
 public:
     Mem2RegPass() : FunctionPass("Mem2Reg") {}
-    
-    // 在函数上运行mem2reg优化
-    bool runOnFunction(sysy::Function* function) override;
+
+    bool runOnTarget(sysy::Function* function) override;
 };
 
 } // namespace IRpass

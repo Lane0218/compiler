@@ -2,6 +2,7 @@
 #pragma once
 
 #include "ir/IR.h"
+#include "ir/IRPassManager.h"  
 #include <unordered_map>
 #include <string>
 
@@ -9,11 +10,11 @@ namespace IRpass
 {
 
 // 公共子表达式消除（CSE）Pass类
-class CSE {
+class CSE : public FunctionPass {
 public:
-    CSE() = default;
+    CSE() : FunctionPass("CSE") {}
 
-    bool runOnFunction(sysy::Function* function);
+    bool runOnTarget(sysy::Function* function) override;
 
 private:
     bool isCSECandidate(sysy::Instruction* inst);

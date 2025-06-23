@@ -155,7 +155,7 @@ static sysy::Instruction* cloneInstruction(sysy::Instruction* inst, sysy::BasicB
 }
 
 // 外提循环不变量
-void LICM(sysy::Function* function, const std::vector<IRpass::LoopAnalysis::Loop>& loops) {
+void LICM(sysy::Function* function, const std::vector<IRpass::Loop>& loops) {
     for (const auto& loop : loops) {
         // 找到循环前驱块（preheader）
         sysy::BasicBlock* preheader = nullptr;

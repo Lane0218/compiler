@@ -2,9 +2,10 @@
 #ifndef IR_IROPTIMIZER_H
 #define IR_IROPTIMIZER_H
 
-#include "IRPassManager.h"
+
 #include <memory>
-#include "passes/Mem2Reg.h"
+#include "IRPassInfo.h"
+#include "IRPassManager.h"
 // 使用正确的命名空间
 namespace sysy
 {
@@ -18,6 +19,7 @@ class IROptimizer
 {
 private:
     std::unique_ptr<IRPassManager> passManager;
+    std::unique_ptr<IRPassInfoManager> infoManager; // 新增：分析信息管理器
     bool                           statisticsEnabled; // 修复：重命名避免冲突
 
 public:
@@ -28,7 +30,7 @@ public:
     bool optimize(sysy::Module *module);
 
     // Pass管理
-    void addCustomPass(std::unique_ptr<IRPass> pass);
+    void addCustomPass(std::unique_ptr<BasePass> pass);
     void enablePass(const std::string &passName);
     void disablePass(const std::string &passName);
 
@@ -43,7 +45,13 @@ public:
     }
     void setupDefaultPasses();
     
-    
+    // 新增：初始化分析信息管理器
+    void initializeInfoManager(sysy::Module* module) {
+        infoManager = std::make_unique<IRPassInfoManager>(module);
+        infoManager->initialize();
+    }
+    // 新增：获取分析信息管理器
+    IRPassInfoManager* getInfoManager() const { return infoManager.get(); }
 
     // 统计信息
     void printOptimizationSummary() const;

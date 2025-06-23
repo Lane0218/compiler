@@ -3,7 +3,7 @@
 #ifndef IR_DEADCODEELIMINATION_H
 #define IR_DEADCODEELIMINATION_H
 
-#include "ir/IRPass.h"
+#include "ir/IRPassManager.h"
 #include "ir/IR.h"
 #include <set>
 #include <vector>
@@ -31,7 +31,7 @@ public:
     DeadCodeElimination() : IRpass::FunctionPass("DeadCodeElimination"), 
                            instructionsRemoved(0), variablesRemoved(0) {}
     
-    bool runOnFunction(sysy::Function* function) override;
+    bool runOnTarget(sysy::Function* function) override;
     
     void printStatistics() const override;
     void resetStatistics() override;
