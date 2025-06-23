@@ -460,7 +460,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 // 目标操作数 - 存储分配内存的地址
                 auto dstOp = convertOperand(mirInst->getOperand(0));
                 
-                // *** 重要修复 ***
+                // *** 重要修复 - 栈对齐管理 ***
                 // 为每个变量使用固定的寄存器，不再依赖传入的目标寄存器
                 // 我们使用x19和x20作为变量地址寄存器，不使用x0-x7
                 
@@ -469,28 +469,37 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 int varReg = 19 + (varCount % 2); // 在x19和x20之间交替
                 varCount++;
                 
-                // 为每个变量设置唯一偏移
-                static int currentOffset = 0;
-                currentOffset += 4; // 每个int变量4字节
-                
-                // 确保不超过分配的16字节栈空间
-                if (currentOffset > 16) {
-                    currentOffset = 4; // 重置偏移，防止栈溢出
+                // 第二个操作数是分配的大小
+                int allocSize = 4; // 默认大小为4字节（int）
+                if (mirInst->getNumOperands() >= 2 && mirInst->getOperand(1).isImmediate()) {
+                    allocSize = mirInst->getOperand(1).getImmediate();
                 }
                 
-                // 1. 设置变量地址基址 = SP + 偏移
-                // 1.1 首先将SP加载到变量寄存器
+                // *** 重要修复：确保8字节对齐 ***
+                // AArch64要求访问64位数据时地址必须8字节对齐
+                allocSize = (allocSize + 7) & ~7; // 向上取整到8的倍数
+                
+                // 为每个变量设置唯一偏移 - 现在由ARMFunction统一管理
+                // 这里只记录变量到寄存器的映射
+                // 实际的栈偏移将在ARMAsmPrinter中设置
+                
+                // 1. 设置变量地址基址 = FP + 偏移（将在最终代码生成时确定）
+                // 1.1 设置变量基址寄存器，但暂不添加偏移量
                 auto movSP = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
                 movSP->addOperand(ARMOperand::createRegister(varReg)); // x19/x20
-                movSP->addOperand(ARMOperand::createStackPointer()); // SP寄存器
+                movSP->addOperand(ARMOperand::createRegister(static_cast<int>(::ARM::Register::FP))); // 使用FP而不是SP
                 armInsts.push_back(std::move(movSP));
                 
-                // 1.2 加上偏移量以获得实际变量地址
-                auto addOffset = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                addOffset->addOperand(ARMOperand::createRegister(varReg)); // 目标
-                addOffset->addOperand(ARMOperand::createRegister(varReg)); // 源
-                addOffset->addOperand(ARMOperand::createImmediate(currentOffset)); // 偏移量
-                armInsts.push_back(std::move(addOffset));
+                // 现在不添加偏移量，偏移量将在最终的栈布局计算后添加
+                // 记录这个ALLOCA指令使用的寄存器和大小，供后续栈布局使用
+                MIR::MachineFunction* mirFunc = mirInst->getParent()->getParent();
+                ARMFunction* armFunc = functionMap[mirFunc]; 
+                ARMModule* module = static_cast<ARMModule*>(armFunc->getParent());
+                if (module) {
+                    module->recordVarAllocation(armFunc, varReg, allocSize);
+                    Utils::Debug::info("记录变量分配: 寄存器x" + std::to_string(varReg) + 
+                                  ", 大小" + std::to_string(allocSize) + "字节");
+                }
             }
             break;
         }
@@ -503,41 +512,48 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 // 目标寄存器
                 ldrInst->addOperand(convertOperand(mirInst->getOperand(0)));
                 
-                // 内存地址操作数
+                // 处理内存源地址操作数
                 const auto& srcOp = mirInst->getOperand(1);
                 
-                // 修复: 针对变量地址处理逻辑，强化处理所有可能的参数寄存器
+                // 修复: 统一处理所有可能的内存基址寄存器
                 if (srcOp.isPhysicalRegister()) {
                     int physReg = srcOp.getPhysicalReg();
+                    // 如果是x0-x7，我们强制使用变量地址寄存器x19/x20
                     if (physReg >= 0 && physReg <= 7) {
-                        // 如果是x0-x7，我们将使用变量地址寄存器x19/x20
-                        int varReg = 19 + (physReg % 2);
+                        int varReg = 19 + (physReg % 2); // x19或x20
                         Utils::Debug::debug("内存加载: 将参数寄存器x" + std::to_string(physReg) + 
-                                        "映射到变量寄存器x" + std::to_string(varReg));
+                                       " 映射到变量寄存器x" + std::to_string(varReg));
                         ldrInst->addOperand(ARMOperand::createMemory(varReg, 0));
                     } else {
-                        // 正常使用指定的寄存器作为内存基址
+                        // 为其他物理寄存器创建内存操作数
                         ldrInst->addOperand(ARMOperand::createMemory(physReg, 0));
                     }
-                }
-                else if (srcOp.isMemory()) {
-                    ldrInst->addOperand(convertOperand(srcOp));
                 } else if (srcOp.isVirtualRegister()) {
-                    // 检查该虚拟寄存器的预期用途
-                    int baseReg = srcOp.getVirtualReg();
-                    if (baseReg >= 100 && baseReg <= 107) {  // 假设虚拟寄存器100-107对应于参数寄存器0-7
-                        int varReg = 19 + ((baseReg - 100) % 2);
-                        Utils::Debug::debug("内存加载: 将虚拟寄存器v" + std::to_string(baseReg - 100) + 
-                                       "映射到变量寄存器x" + std::to_string(varReg));
+                    // 检查虚拟寄存器是否映射到参数寄存器
+                    int vReg = srcOp.getVirtualReg();
+                    if (vReg >= 0 && vReg <= 7) {
+                        // 直接映射到参数寄存器的虚拟寄存器，强制使用x19/x20
+                        int varReg = 19 + (vReg % 2);
+                        Utils::Debug::debug("内存加载: 将虚拟参数寄存器v" + std::to_string(vReg) + 
+                                       " 映射到变量寄存器x" + std::to_string(varReg));
+                        ldrInst->addOperand(ARMOperand::createMemory(varReg, 0));
+                    } else if (vReg >= 100 && vReg <= 107) {
+                        // v100-v107特殊处理，直接映射到x19/x20
+                        int varReg = 19 + ((vReg - 100) % 2);
+                        Utils::Debug::debug("内存加载: 将虚拟寄存器v" + std::to_string(vReg - 100) + 
+                                       " 映射到变量寄存器x" + std::to_string(varReg));
                         ldrInst->addOperand(ARMOperand::createMemory(varReg, 0));
                     } else {
-                        auto memOp = ARMOperand::createMemory(baseReg, 0);
+                        // 其他虚拟寄存器
+                        auto memOp = ARMOperand::createMemory(vReg, 0);
                         ldrInst->addOperand(memOp);
                     }
+                } else if (srcOp.isMemory()) {
+                    // 原始操作数已经是内存类型
+                    ldrInst->addOperand(convertOperand(srcOp));
                 } else {
-                    // 如果不是内存操作数，可能需要计算地址
-                    Utils::Debug::warn("LOAD指令的源操作数不是内存地址");
-                    // 使用默认的变量寄存器
+                    // 未知类型，使用默认的x19作为变量寄存器
+                    Utils::Debug::warn("LOAD指令的源操作数类型未知，使用默认变量寄存器x19");
                     ldrInst->addOperand(ARMOperand::createMemory(19, 0));
                 }
             }
@@ -575,44 +591,49 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                     strInst->addOperand(convertOperand(srcOp));
                 }
                 
-                // 内存地址操作数
+                // 处理内存目的地址操作数
                 const auto& dstOp = mirInst->getOperand(1);
                 
-                // 修复: 针对变量地址处理逻辑，强化处理所有可能的参数寄存器
+                // 修复: 针对变量地址处理逻辑
                 if (dstOp.isPhysicalRegister()) {
                     int physReg = dstOp.getPhysicalReg();
+                    // 如果是x0-x7，我们强制使用变量地址寄存器x19/x20
                     if (physReg >= 0 && physReg <= 7) {
-                        // 如果是x0-x7，我们将使用变量地址寄存器x19/x20
-                        int varReg = 19 + (physReg % 2);
+                        int varReg = 19 + (physReg % 2); // x19或x20
                         Utils::Debug::debug("内存存储: 将参数寄存器x" + std::to_string(physReg) + 
-                                       "映射到变量寄存器x" + std::to_string(varReg));
+                                       " 映射到变量寄存器x" + std::to_string(varReg));
                         strInst->addOperand(ARMOperand::createMemory(varReg, 0));
                     } else {
-                        // 正常使用指定的寄存器作为内存基址
+                        // 为其他物理寄存器创建内存操作数
                         strInst->addOperand(ARMOperand::createMemory(physReg, 0));
                     }
-                }
-                else if (dstOp.isMemory()) {
-                    strInst->addOperand(convertOperand(dstOp));
                 } else if (dstOp.isVirtualRegister()) {
-                    // 注意：这里我们使用虚拟寄存器，在寄存器分配阶段会被替换
-                    int baseReg = dstOp.getVirtualReg();
-                    // 检查该虚拟寄存器的预期用途
-                    // 如果它实际上引用的是变量地址，我们应该使用变量地址寄存器
-                    if (baseReg >= 100 && baseReg <= 107) {  // 假设虚拟寄存器100-107对应于参数寄存器0-7
-                        int varReg = 19 + ((baseReg - 100) % 2);
-                        Utils::Debug::debug("内存存储: 将虚拟寄存器v" + std::to_string(baseReg - 100) + 
-                                       "映射到变量寄存器x" + std::to_string(varReg));
+                    // 检查虚拟寄存器是否映射到参数寄存器
+                    int vReg = dstOp.getVirtualReg();
+                    if (vReg >= 0 && vReg <= 7) {
+                        // 直接映射到参数寄存器的虚拟寄存器，强制使用x19/x20
+                        int varReg = 19 + (vReg % 2);
+                        Utils::Debug::debug("内存存储: 将虚拟参数寄存器v" + std::to_string(vReg) + 
+                                       " 映射到变量寄存器x" + std::to_string(varReg));
+                        strInst->addOperand(ARMOperand::createMemory(varReg, 0));
+                    } else if (vReg >= 100 && vReg <= 107) {
+                        // v100-v107特殊处理，直接映射到x19/x20
+                        int varReg = 19 + ((vReg - 100) % 2);
+                        Utils::Debug::debug("内存存储: 将虚拟寄存器v" + std::to_string(vReg - 100) + 
+                                       " 映射到变量寄存器x" + std::to_string(varReg));
                         strInst->addOperand(ARMOperand::createMemory(varReg, 0));
                     } else {
-                        auto memOp = ARMOperand::createMemory(baseReg, 0);
+                        // 其他虚拟寄存器
+                        auto memOp = ARMOperand::createMemory(vReg, 0);
                         strInst->addOperand(memOp);
                     }
+                } else if (dstOp.isMemory()) {
+                    // 原始操作数已经是内存类型
+                    strInst->addOperand(convertOperand(dstOp));
                 } else {
-                    // 如果不是内存操作数，可能需要计算地址
-                    Utils::Debug::warn("STORE指令的目标操作数不是内存地址");
-                    // 使用默认的变量寄存器
-                    strInst->addOperand(ARMOperand::createMemory(19, 0)); 
+                    // 未知类型，使用默认的x19作为变量寄存器
+                    Utils::Debug::warn("STORE指令的目标操作数类型未知，使用默认变量寄存器x19");
+                    strInst->addOperand(ARMOperand::createMemory(19, 0));
                 }
             }
             
@@ -857,7 +878,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     ldrInst->addOperand(ARMOperand::createRegister(tempReg)); // x8
                     
                     // 直接使用计算好的baseReg，不再需要特殊处理
-                    ldrInst->addOperand(ARMOperand::createMemory(baseReg, 0));
+                        ldrInst->addOperand(ARMOperand::createMemory(baseReg, 0));
                     armInsts.push_back(std::move(ldrInst));
                     
                     // 从x8移动到x0
