@@ -172,7 +172,16 @@ public:
     void setAlignment(size_t align) { alignment = align; }
     size_t getAlignment() const { return alignment; }
     
-    void setInitialData(const std::vector<uint8_t>& data) { initialData = data; }
+    void setInitialData(const std::vector<MIR::GlobalVar>& data) 
+    { 
+        for(int i=0;i<data.size();++i)
+        {
+            initialData.push_back(data[i].bytes[0]);
+            initialData.push_back(data[i].bytes[1]);
+            initialData.push_back(data[i].bytes[2]);
+            initialData.push_back(data[i].bytes[3]);
+        };
+    }
     const std::vector<uint8_t>& getInitialData() const { return initialData; }
     
     std::string toString() const;

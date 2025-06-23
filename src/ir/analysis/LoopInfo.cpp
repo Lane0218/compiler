@@ -1,21 +1,31 @@
-#include "ir/passes/LoopOptimization.h"
+#include "ir/analysis/LoopInfo.h"
 #include "ir/analysis/DominatorTree.h"
 #include <queue>
 #include <set>
 
 namespace IRpass {
 
-LoopInfo::LoopInfo(sysy::Function* func) : function(func) {}
+LoopInfo::LoopInfo(DominatorTree* domTree) 
+    : mDomTree(domTree), mFunc(domTree->getFunction()) {
+    run();
+}
 
-void LoopInfo::analyze() {
-    loops.clear();
-    if (!function) return;
-    IRpass::DominatorTree domTree(function);
-    domTree.build();
-    for (auto& bb_ptr : function->getBasicBlocks()) {
+LoopInfo::~LoopInfo() {
+    for (auto* loop : mTopLevelLoops) {
+        delete loop;
+    }
+}
+
+void LoopInfo::run() {
+    mTopLevelLoops.clear();
+    mLoopMap.clear();
+
+    if (!mFunc) return;
+
+    for (auto& bb_ptr : mFunc->getBasicBlocks()) {
         auto* bb = bb_ptr.get();
         for (auto* succ : bb->getSuccessors()) {
-            if (domTree.dominates(succ, bb)) { // 反向边，succ为循环头
+            if (mDomTree->dominates(succ, bb)) { // Back edge found, `succ` is the header.
                 // 收集循环体
                 std::set<sysy::BasicBlock*> loopBlocks;
                 std::queue<sysy::BasicBlock*> q;
@@ -31,13 +41,13 @@ void LoopInfo::analyze() {
                 }
                 // 检查是否已记录该循环
                 bool exists = false;
-                for (const auto& l : loops) {
-                    if (l.header == succ && l.blocks == loopBlocks) {
+                for (const auto& l : mTopLevelLoops) {
+                    if (l->header == succ && l->blocks == loopBlocks) {
                         exists = true; break;
                     }
                 }
                 if (!exists) {
-                    loops.push_back({succ, loopBlocks});
+                    mTopLevelLoops.push_back(new Loop{succ, loopBlocks});
                 }
             }
         }

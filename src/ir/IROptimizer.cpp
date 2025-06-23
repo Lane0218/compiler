@@ -3,6 +3,7 @@
 #include "ir/passes/DeadCodeElimination.h"
 #include "ir/passes/Mem2Reg.h"
 #include "ir/passes/SCCP.h"
+#include "ir/passes/LoopOptimization.h"
 #include "utils/Debug.h"
 
 
@@ -11,6 +12,7 @@ namespace IRpass
 
 IROptimizer::IROptimizer()
     : passManager(std::make_unique<IRPassManager>())
+    , infoManager(std::make_unique<IRPassInfoManager>(nullptr))
     , statisticsEnabled(false)
 {
     DEBUG_DEBUG("IROptimizer created");
@@ -23,7 +25,9 @@ bool IROptimizer::optimize(sysy::Module *module) {
     if (!passManager) {
         passManager = std::make_unique<IRPassManager>();
     }
-    
+    if (!infoManager) {
+        infoManager = std::make_unique<IRPassInfoManager>(module);
+    }
     // 2. 设置默认Pass
     setupDefaultPasses();
 
@@ -36,8 +40,9 @@ bool IROptimizer::optimize(sysy::Module *module) {
 }
 
 void IROptimizer::setupDefaultPasses() {
-    passManager->addPass(std::make_unique<IR::Mem2RegPass>()); // 先运行mem2reg
+    passManager->addPass(std::make_unique<Mem2RegPass>()); // 先运行mem2reg
     passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
+    passManager->addPass(std::make_unique<LoopOptimizationPass>()); // 循环优化
     //passManager->addPass(std::make_unique<DeadCodeElimination>()); // 再运行死代码删除
     
 }

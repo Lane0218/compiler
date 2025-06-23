@@ -84,6 +84,7 @@ private:
     // void lowerBranchInst(sysy::BranchInst *brInst);
     void lowerBranchInst(sysy::Instruction *brInst);
     void lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst);
+    void lowerPhiInst(sysy::PhiInst *phiInst);
 
     // 辅助方法
     int            getOrCreateVirtualRegister(sysy::Value *val);
