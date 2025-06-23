@@ -18,7 +18,7 @@
 */
 namespace IRpass {
 
-bool DeadCodeElimination::runOnFunction(sysy::Function* function) {
+bool DeadCodeElimination::runOnTarget(sysy::Function* function) {
     if (!function) return false;
     
     std::cout << "运行激进死代码删除优化: " << function->getName() << std::endl;

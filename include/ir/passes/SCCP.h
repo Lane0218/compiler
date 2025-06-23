@@ -110,7 +110,7 @@ private:
     
 public:
     SCCP() : FunctionPass("SCCP") {}
-    bool runOnFunction(sysy::Function* function) override;
+    bool runOnTarget(sysy::Function* function) override;
     void replaceInstructionWithConstant(sysy::Instruction* inst, sysy::Value* constant);
 };
 

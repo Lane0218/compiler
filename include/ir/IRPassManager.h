@@ -16,6 +16,8 @@ class BasicBlock;
 
 namespace IRpass
 {
+class IRPassInfoManager; // 向前声明
+
 // Pass类型
 enum class PassType
 {
@@ -31,15 +33,21 @@ protected:
     std::string passName;
     PassType    passType;
     bool        enabled;
+    IRPassInfoManager* passInfo = nullptr; // 1. 在基类中添加指针
 
 public:
-    BasePass(const std::string &name, PassType type)
+    BasePass(const std::string &name, IRPassInfoManager* info = nullptr)
         : passName(name)
-        , passType(type)
         , enabled(true)
+        , passInfo(info)
     {
     }
     virtual ~BasePass() = default;
+
+    // 2. 添加设置分析信息的方法
+    virtual void setPassInfoManager(IRPassInfoManager* info) {
+        passInfo = info;
+    }
 
     // 基本信息
     const std::string &getName() const
@@ -71,90 +79,47 @@ public:
     }
 };
 
-// 模块级Pass - 修复：使用正确的类型
-class ModulePass : public BasePass
+// 通用 Pass 模板类
+// T: 目标类型（如 sysy::Module, sysy::Function, sysy::BasicBlock）
+template<typename T>
+class GenericPass : public BasePass
 {
 protected:
-    sysy::Module *module;
+    T* target;
 
 public:
-    ModulePass(const std::string &name)
-        : BasePass(name, PassType::ModulePass)
-        , module(nullptr)
-    {
+    GenericPass(const std::string& name, IRPassInfoManager* info = nullptr)
+        : BasePass(name, info), target(nullptr) {
+        // 根据模板类型自动设置 PassType
+        if constexpr (std::is_same_v<T, sysy::Module>) {
+            passType = PassType::ModulePass;
+        } else if constexpr (std::is_same_v<T, sysy::Function>) {
+            passType = PassType::FunctionPass;
+        } else if constexpr (std::is_same_v<T, sysy::BasicBlock>) {
+            passType = PassType::BasicBlockPass;
+        }
     }
 
-    void setModule(sysy::Module *mod)
-    {
-        module = mod;
-    }
-    virtual bool runOnModule(sysy::Module *module) = 0;
+    void setTarget(T* t) { target = t; }
 
-    bool run() override
-    {
-        if (!enabled || !module)
+    virtual bool runOnTarget(T* t) = 0;
+
+    bool run() override {
+        if (!enabled || !target)
             return false;
-        return runOnModule(module);
+        return runOnTarget(target);
     }
+
 };
 
-// 函数级Pass - 修复：使用正确的类型
-class FunctionPass : public BasePass
-{
-protected:
-    sysy::Function *function;
-
-public:
-    FunctionPass(const std::string &name)
-        : BasePass(name, PassType::FunctionPass)
-        , function(nullptr)
-    {
-    }
-
-    void setFunction(sysy::Function *func)
-    {
-        function = func;
-    }
-    virtual bool runOnFunction(sysy::Function *function) = 0;
-
-    bool run() override
-    {
-        if (!enabled || !function)
-            return false;
-        return runOnFunction(function);
-    }
-};
-
-// 基本块级Pass - 修复：使用正确的类型
-class BasicBlockPass : public BasePass
-{
-protected:
-    sysy::BasicBlock *basicBlock;
-
-public:
-    BasicBlockPass(const std::string &name)
-        : BasePass(name, PassType::BasicBlockPass)
-        , basicBlock(nullptr)
-    {
-    }
-
-    void setBasicBlock(sysy::BasicBlock *bb)
-    {
-        basicBlock = bb;
-    }
-    virtual bool runOnBasicBlock(sysy::BasicBlock *basicBlock) = 0;
-
-    bool run() override
-    {
-        if (!enabled || !basicBlock)
-            return false;
-        return runOnBasicBlock(basicBlock);
-    }
-};
+using ModulePass = GenericPass<sysy::Module>;
+using FunctionPass = GenericPass<sysy::Function>;
+using BasicBlockPass = GenericPass<sysy::BasicBlock>;
 
 class IRPassManager
 {
 private:
+    std::unique_ptr<IRPassInfoManager> passInfo;
     std::vector<std::unique_ptr<BasePass>>  passes;
     std::unordered_map<std::string, bool> passEnabled;
 
@@ -163,7 +128,7 @@ private:
     int passesRun;
 
 public:
-    IRPassManager();
+    IRPassManager(sysy::Module* module);
     ~IRPassManager() = default;
 
     // Pass管理
@@ -174,8 +139,6 @@ public:
 
     // 运行Pass - 修复：使用正确的类型
     bool runOnModule(sysy::Module *module);
-    bool runOnFunction(sysy::Function *function);
-    bool runOnBasicBlock(sysy::BasicBlock *basicBlock);
 
     // 预定义Pass组合
     void setupBasicPasses(); // 基本优化Pass
@@ -207,5 +170,5 @@ public:
 };
 
 } // namespace IR
-
 #endif // IR_IRPASSMANAGER_H
+

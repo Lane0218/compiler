@@ -559,7 +559,7 @@ bool Mem2RegPass::isAllocaPromotable(sysy::AllocaInst* alloca) {
     return true;
 }
 
-bool Mem2RegPass::runOnFunction(sysy::Function *function) {
+bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     bool changed = false;
     
     // ====== 新增：预处理 - 删除没有load只有store的局部变量 ======

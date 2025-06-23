@@ -31,7 +31,7 @@ public:
     DeadCodeElimination() : IRpass::FunctionPass("DeadCodeElimination"), 
                            instructionsRemoved(0), variablesRemoved(0) {}
     
-    bool runOnFunction(sysy::Function* function) override;
+    bool runOnTarget(sysy::Function* function) override;
     
     void printStatistics() const override;
     void resetStatistics() override;

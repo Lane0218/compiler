@@ -536,7 +536,7 @@ Value* SCCPAnalysis::getConstantValue(Value* value) const {
 }
 
 // SCCP Pass 实现
-bool SCCP::runOnFunction(sysy::Function* function) {
+bool SCCP::runOnTarget(sysy::Function* function) {
     if (!function) return false;
     
     bool changed = false;

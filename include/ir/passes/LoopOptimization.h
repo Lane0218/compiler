@@ -2,8 +2,7 @@
 
 #include "ir/IR.h"
 #include "ir/IRPassManager.h"
-#include "ir/analysis/LoopAnalysis.h"
-#include "ir/analysis/DominatorTree.h"
+#include "ir/IRPassInfo.h"
 #include <vector>
 #include <memory>
 
@@ -25,11 +24,11 @@ public:
     LoopOptimizationPass() : FunctionPass("LoopOptimization") {}
     
     // 在函数上运行循环优化
-    bool runOnFunction(sysy::Function* function) override;
+    bool runOnTarget(sysy::Function* function) override;
 };
 
 // 循环不变量外提 (LICM - Loop Invariant Code Motion)
-void LICM(sysy::Function* function, const std::vector<LoopAnalysis::Loop>& loops);
+void LICM(sysy::Function* function, const std::vector<Loop>& loops);
 
 // 循环优化主入口函数
 void runLoopOptimizations(sysy::Function* function);

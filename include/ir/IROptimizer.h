@@ -2,10 +2,10 @@
 #ifndef IR_IROPTIMIZER_H
 #define IR_IROPTIMIZER_H
 
-#include "IRPassManager.h"
+
 #include <memory>
-#include "ir/passes/Mem2Reg.h"
 #include "IRPassInfo.h"
+#include "IRPassManager.h"
 // 使用正确的命名空间
 namespace sysy
 {

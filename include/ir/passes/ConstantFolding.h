@@ -69,7 +69,7 @@ public:
     ConstantFolding() : FunctionPass("ConstantFolding"), sccpAnalysis(nullptr) {}
     
     // 在函数上运行常量折叠优化
-    bool runOnFunction(sysy::Function* function) override;
+    bool runOnTarget(sysy::Function* function) override;
     
     // 获取 SCCP 分析结果（用于其他优化）
     const SCCPAnalysis* getSCCPAnalysis() const { return sccpAnalysis.get(); }

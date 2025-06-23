@@ -50,7 +50,7 @@ void CSE::reset() {
     exprTable.clear();
 }
 
-bool CSE::runOnFunction(sysy::Function* function) {
+bool CSE::runOnTarget(sysy::Function* function) {
     bool changed = false;
     for (auto& bb : function->getBasicBlocks()) {
         reset();
