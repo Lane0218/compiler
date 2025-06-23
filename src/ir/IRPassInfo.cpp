@@ -5,13 +5,7 @@
 
 namespace IRpass {
 
-// LoopInfo 实现
-void LoopInfo::performAnalysis() {
-    if (!passUnit) return;
-    
-    LoopAnalysis analyzer;
-    analyzer.analyze(passUnit, this);
-}
+
 
 // DomTreeInfo 实现
 void DomTreeInfo::performAnalysis() {
@@ -19,6 +13,7 @@ void DomTreeInfo::performAnalysis() {
     
     DominatorTree analyzer;
     analyzer.analyze(passUnit, this);
+    setValid(true);
 }
 
 // CallGraphInfo 实现
@@ -82,10 +77,11 @@ DomTreeInfo* IRPassInfoManager::getDomTreeInfo(sysy::Function* f) {
         mDomTreeInfo[f] = std::make_unique<DomTreeInfo>(f);
         it = mDomTreeInfo.find(f);
     } 
+    std::cout << "[DEBUG][getDomTreeInfo] valid=" << it->second->getValid() << std::endl;
     if (!it->second->getValid()) {
+        std::cout << "[DEBUG][getDomTreeInfo] call refresh()" << std::endl;
         it->second->refresh();
     }
-    
     return it->second.get();
 }
 
@@ -155,6 +151,14 @@ bool IRPassInfoManager::isValid(sysy::Function* f) {
     
     return (loopIt != mLoopInfo.end() && loopIt->second->getValid()) &&
            (domIt != mDomTreeInfo.end() && domIt->second->getValid());
+}
+
+
+
+void LoopInfo::performAnalysis() {
+    /*auto domTreeInfo = getDomTreeInfo(f);
+    LoopAnalysis analyzer;
+    analyzer.analyze(f, domTreeInfo, loopInfo);*/
 }
 
 } // namespace IRpass

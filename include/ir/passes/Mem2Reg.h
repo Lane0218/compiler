@@ -3,6 +3,7 @@
 #include "ir/IR.h"
 #include "ir/IRPassManager.h"
 #include "ir/analysis/DominatorTree.h"
+#include "ir/IRPassInfo.h"
 #include <vector>
 #include <map>
 #include <stack>
@@ -32,6 +33,8 @@ struct VariableState {
 // Mem2Reg Pass类 - 将内存访问转换为寄存器访问
 class Mem2RegPass : public FunctionPass {
 private:
+    IRpass::IRPassInfoManager* passInfoMgr;
+    
     // 安全的指令删除辅助方法
     void removeInstruction(sysy::Instruction* inst);
     
@@ -39,7 +42,7 @@ private:
     void renameVariables(sysy::Function* function,
                         std::vector<sysy::AllocaInst*>& candidates,
                         std::map<sysy::AllocaInst*, VariableState>& states,
-                        IRpass::DominatorTree& domTree);
+                        IRpass::DomTreeInfo* domTreeInfo);
     
     // 删除未使用的alloca指令
     void removeUnusedAlloca(sysy::Function* func);
@@ -48,7 +51,7 @@ private:
     bool hasSingleStore(sysy::AllocaInst* alloca);
     
     // 优化单一store的alloca
-    bool optimizeSingleStoreAlloca(sysy::AllocaInst* alloca, IRpass::DominatorTree& domTree);
+    bool optimizeSingleStoreAlloca(sysy::AllocaInst* alloca, IRpass::DomTreeInfo* domTreeInfo, IRpass::LoopInfo* loopInfo);
     
     // 获取未定义值
     sysy::Value* getUndefValue(sysy::Type* type);
@@ -57,7 +60,7 @@ private:
     void collectCandidates(sysy::Function* func, std::vector<sysy::AllocaInst*>& candidates);
     
     // 插入Phi节点
-    void insertPhiNodes(sysy::AllocaInst* alloca, sysy::Function* function, IRpass::DominatorTree& domTree);
+    void insertPhiNodes(sysy::AllocaInst* alloca, sysy::Function* function, IRpass::DomTreeInfo* domTreeInfo);
     
     // 检查alloca是否可提升
     bool isAllocaPromotable(sysy::AllocaInst* alloca);
@@ -66,7 +69,7 @@ private:
     void removeDeadInstructions(sysy::Function* func, const std::vector<sysy::Instruction*>& toRemove);
 
 public:
-    Mem2RegPass() : FunctionPass("Mem2Reg") {}
+    Mem2RegPass(IRpass::IRPassInfoManager* passInfoMgr) : FunctionPass("Mem2Reg"), passInfoMgr(passInfoMgr) {}
 
     bool runOnTarget(sysy::Function* function) override;
 };

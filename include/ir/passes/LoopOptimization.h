@@ -14,6 +14,7 @@ class Loop;
 // 循环优化Pass类
 class LoopOptimizationPass : public FunctionPass {
 private:
+    sysy::Module* module_ = nullptr;
     // 循环分析器
     std::unique_ptr<LoopAnalysis> loopAnalysis;
     
@@ -21,7 +22,7 @@ private:
     std::unique_ptr<DominatorTree> domTree;
 
 public:
-    LoopOptimizationPass() : FunctionPass("LoopOptimization") {}
+    explicit LoopOptimizationPass(sysy::Module* module) : FunctionPass("LoopOptimization"), module_(module) {}
     
     // 在函数上运行循环优化
     bool runOnTarget(sysy::Function* function) override;

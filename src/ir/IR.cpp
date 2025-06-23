@@ -652,7 +652,7 @@ void Function::print(std::ostream &os) const {
     // 根据是否为外部函数决定使用declare还是define
     if (isExternal()) {
       
-       os << "declare " << *returnType << " ";
+       /*os << "declare " << *returnType << " ";
         printFunctionName(os, this) << "(";
         auto args = getParamTypes();
         auto b = args.begin(), e = args.end();
@@ -663,7 +663,7 @@ void Function::print(std::ostream &os) const {
             }
         }
         os << ")";
-        
+        */
     } 
     else 
     {

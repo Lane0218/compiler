@@ -9,6 +9,10 @@
 
 namespace IRpass {
 
+class Loop;
+class LoopInfo; // 前置声明
+class DomTreeInfo; // 前置声明
+
 // 循环分析器（只做分析，不持有数据）
 class LoopAnalysis {
 public:
@@ -16,7 +20,7 @@ public:
     ~LoopAnalysis() = default;
 
     // 分析接口：分析结果写入 LoopInfo
-    void analyze(sysy::Function* func, LoopInfo* loopInfo);
+    void analyze(sysy::Function* func, DomTreeInfo* domTreeInfo, LoopInfo* loopInfo);
     
     // 兼容性接口：构建并返回 LoopInfo
     LoopInfo* build(sysy::Function* func);
@@ -33,9 +37,9 @@ public:
 private:
     // 核心分析算法
     void collectLoops(sysy::Function* func, LoopInfo* loopInfo, DomTreeInfo* domInfo);
-    void analyzeLoopStructure(Loop* loop, sysy::Function* func);
+    void analyzeLoopStructure(IRpass::Loop* loop, sysy::Function* func);
     void addLoopBlocks(sysy::Function* func, sysy::BasicBlock* header, sysy::BasicBlock* tail, LoopInfo* loopInfo);
-    void loopGetExits(Loop* loop, sysy::Function* func);
+    void loopGetExits(IRpass::Loop* loop, sysy::Function* func);
 };
 
 // 循环信息检查类

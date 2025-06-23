@@ -891,7 +891,11 @@ std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
     // 条件跳转
     std::vector<Value*> emptyArgs;
     builder.createCondBrInst(lhs, trueTarget, falseTarget, emptyArgs, emptyArgs);
-
+    auto *curBB = builder.getBasicBlock();
+    curBB->addSuccessor(trueTarget);
+    curBB->addSuccessor(falseTarget);
+    trueTarget->addPredecessor(curBB);
+    falseTarget->addPredecessor(curBB);
     // 处理右侧表达式
     func->addBasicBlock(std::move(rhsBB));
     builder.setPosition(rhsPtr, rhsPtr->begin());
@@ -932,7 +936,12 @@ std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
     // 确保 lhs 是 i1 类型
     lhs = tryAutoCast(lhs, Type::getI1Type());
     builder.createCondBrInst(lhs, trueTarget, falseTarget,{},{});
-    
+    auto *curBB = builder.getBasicBlock();
+    curBB->addSuccessor(trueTarget);
+    curBB->addSuccessor(falseTarget);
+    trueTarget->addPredecessor(curBB);
+    falseTarget->addPredecessor(curBB);
+
     func->addBasicBlock(std::move(rhsBB));
     builder.setPosition(rhsPtr, rhsPtr->begin());
     return ctx->eqExp()->accept(this);

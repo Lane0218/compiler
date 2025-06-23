@@ -41,7 +41,7 @@ void Mem2RegPass::removeInstruction(Instruction* inst) {
 void Mem2RegPass::renameVariables(sysy::Function* function,
                              vector<sysy::AllocaInst*>& candidates,
                              map<sysy::AllocaInst*, VariableState>& states,
-                             IRpass::DominatorTree& domTree) 
+                             IRpass::DomTreeInfo* domTreeInfo) 
 {
     // ========== 新增：输出所有块的后继关系 ==========
     std::cout << "[mem2reg][CFG后继关系]" << std::endl;
@@ -92,8 +92,7 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
             // 如果当前块是top-1分支点的后继
             //if (std::find(prevBranchBlock->getSuccessors().begin(), prevBranchBlock->getSuccessors().end(), block) != prevBranchBlock->getSuccessors().end()) 
             // 判断是不是直接支配者
-                auto& idomMap = domTree.getIdom();
-                if (idomMap.count(block) && idomMap.at(block) == prevBranchBlock){
+            if (domTreeInfo->idom(block) == prevBranchBlock) {
                 branchStack.pop_back();
                 currentValues = prevSavedState;
             }
@@ -103,8 +102,7 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
         if (!branchStack.empty()) {
             auto& [branchBlock, savedState] = branchStack.back();
             // 判断是不是直接支配者
-            auto& idomMap = domTree.getIdom();
-            if (idomMap.count(block) && idomMap.at(block) == branchBlock) {
+            if (domTreeInfo->idom(block) == branchBlock) {
                 currentValues = savedState;
             }
         }
@@ -335,7 +333,7 @@ bool Mem2RegPass::hasSingleStore(sysy::AllocaInst* alloca) {
     return storeCount == 1;
 }
 
-bool Mem2RegPass::optimizeSingleStoreAlloca(sysy::AllocaInst* alloca, IRpass::DominatorTree& domTree) {
+bool Mem2RegPass::optimizeSingleStoreAlloca(sysy::AllocaInst* alloca, IRpass::DomTreeInfo* domTreeInfo, IRpass::LoopInfo* loopInfo) {
     if (!alloca) {
         return false;
     }
@@ -377,11 +375,9 @@ bool Mem2RegPass::optimizeSingleStoreAlloca(sysy::AllocaInst* alloca, IRpass::Do
         return false;
     }
 
-    // 修复：使用LoopAnalysis进行循环检测
-    IRpass::LoopAnalysis loopAnalysis(alloca->getParent()->getParent(), &domTree);
-    loopAnalysis.build();
+
     auto storeBlock = store->getParent();
-    if (storeBlock && loopAnalysis.isLoopHeader(storeBlock)) {
+    if (storeBlock && loopInfo->isHeader(storeBlock)) {
         // 如果store在循环头中，需要更仔细的检查
         return false;
     }
@@ -410,7 +406,7 @@ bool Mem2RegPass::optimizeSingleStoreAlloca(sysy::AllocaInst* alloca, IRpass::Do
                 return false;
             }
         } else {
-            if (!domTree.dominates(store->getParent(), load->getParent())) {
+            if (!domTreeInfo->getDominators(load->getParent()).count(store->getParent())) {
                 return false;
             }
         }
@@ -485,8 +481,8 @@ void Mem2RegPass::collectCandidates(sysy::Function* func,
 }
 
 void Mem2RegPass::insertPhiNodes(sysy::AllocaInst* alloca,
-                             sysy::Function* func,
-                             IRpass::DominatorTree& domTree) 
+                                 sysy::Function* func,
+                                 IRpass::DomTreeInfo* domTreeInfo)
 {
     // 参考Mem2RegContext::insertphi的经典算法
     std::unordered_set<sysy::BasicBlock*> Phiset;
@@ -506,9 +502,9 @@ void Mem2RegPass::insertPhiNodes(sysy::AllocaInst* alloca,
     while (!W.empty()) {
         auto x = W.back();
         W.pop_back();
-        auto it = domTree.getDominanceFrontier().find(x);
-        if (it == domTree.getDominanceFrontier().end()) continue;
-        for (auto Y : it->second) {
+        auto* domInfo = passInfoMgr->getDomTreeInfo(func);
+        const auto& domFrontier = domInfo->getDominanceFrontier(x);
+        for (auto Y : domFrontier) {
             if (Phiset.find(Y) == Phiset.end()) {
                 auto allocabaseType = alloca->getType()->as<sysy::PointerType>()->getBaseType();
                 auto phi = new sysy::PhiInst(allocabaseType, Y);
@@ -650,10 +646,7 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     // ====== 预处理结束 ======
     
     // ====== 删除前驱后继调试输出，改为支配树信息输出 ======
-    // 构建支配树
-    IRpass::DominatorTree domTree(function);
-    domTree.build();
-    
+  
     // 2. 收集可提升的alloca指令
     std::vector<sysy::AllocaInst*> candidates;
     collectCandidates(function, candidates);
@@ -662,25 +655,80 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     std::map<sysy::AllocaInst*, VariableState> states;
     std::vector<sysy::AllocaInst*> multiStoreAllocas; // 存储需要完整mem2reg的alloca
     
+    // 获取支配树分析
+    std::cout << "[DEBUG][mem2reg] function ptr: " << function << std::endl;
+    std::cout << "[DEBUG][mem2reg] passInfoMgr ptr: " << passInfoMgr << std::endl;
+    auto* domTreeInfo = passInfoMgr->getDomTreeInfo(function);
+    std::cout << "[DEBUG][mem2reg] domTreeInfo ptr: " << domTreeInfo << std::endl;
+    std::cout << "[DEBUG][mem2reg] mDominators size: " << domTreeInfo->mDominators.size() << std::endl;
+
+    // ====== 支配树调试输出 ======
+    std::cout << "[mem2reg][支配树 idom]" << std::endl;
+    for (auto& bb_ptr : function->getBasicBlocks()) {
+        auto* bb = bb_ptr.get();
+        std::cout << "  Block: ";
+        if (bb->hasName()) std::cout << bb->getName();
+        else std::cout << "unnamed";
+        auto* idom = domTreeInfo->idom(bb);
+        std::cout << "  idom: ";
+        if (idom) {
+            if (idom->hasName()) std::cout << idom->getName();
+            else std::cout << "unnamed";
+        } else {
+            std::cout << "(entry or null)";
+        }
+        std::cout << std::endl;
+    }
+    std::cout << "[mem2reg][支配者集合]" << std::endl;
+    for (auto& bb_ptr : function->getBasicBlocks()) {
+        auto* bb = bb_ptr.get();
+        std::cout << "  Block: ";
+        if (bb->hasName()) std::cout << bb->getName();
+        else std::cout << "unnamed";
+        std::cout << "  Dominators: ";
+        for (auto* dom : domTreeInfo->getDominators(bb)) {
+            if (dom->hasName()) std::cout << dom->getName() << " ";
+            else std::cout << "unnamed ";
+        }
+        std::cout << std::endl;
+    }
+    std::cout << "[mem2reg][支配边界]" << std::endl;
+    for (auto& bb_ptr : function->getBasicBlocks()) {
+        auto* bb = bb_ptr.get();
+        std::cout << "  Block: ";
+        if (bb->hasName()) std::cout << bb->getName();
+        else std::cout << "unnamed";
+        std::cout << "  Frontier: ";
+        for (auto* df : domTreeInfo->getDominanceFrontier(bb)) {
+            if (df->hasName()) std::cout << df->getName() << " ";
+            else std::cout << "unnamed ";
+        }
+        std::cout << std::endl;
+    }
+    // ====== 支配树调试输出结束 ======
+
+    // 获取循环分析
+    auto* loopInfo = passInfoMgr->getLoopInfo(function);
+
     for (auto alloca : candidates) {
         bool isSingleStore = hasSingleStore(alloca);
         
         if (isSingleStore) {
-            if (optimizeSingleStoreAlloca(alloca, domTree)) {
+            if (optimizeSingleStoreAlloca(alloca, domTreeInfo, loopInfo)) {
                 changed = true;
             } else {
                 multiStoreAllocas.push_back(alloca); // 单一store优化失败时，也要添加到多store处理列表
-                insertPhiNodes(alloca, function, domTree); // 插入Phi节点
+                insertPhiNodes(alloca, function, domTreeInfo); // 插入Phi节点
             }
         } else {
             multiStoreAllocas.push_back(alloca); // 记录需要完整处理的alloca
-            insertPhiNodes(alloca, function, domTree); // 插入Phi节点
+            insertPhiNodes(alloca, function, domTreeInfo); // 插入Phi节点
         }
     }
 
     // 4. 修复：先完成重命名，再删除指令
     if (!multiStoreAllocas.empty()) {
-        renameVariables(function, multiStoreAllocas, states, domTree);
+        renameVariables(function, multiStoreAllocas, states, domTreeInfo);
         changed = true;
     }
 

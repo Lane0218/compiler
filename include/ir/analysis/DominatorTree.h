@@ -13,6 +13,7 @@ class BasicBlock;
 }
 
 namespace IRpass {
+class DomTreeInfo;
 
 // 支配树分析器（只做分析，不持有数据）
 class DominatorTree {

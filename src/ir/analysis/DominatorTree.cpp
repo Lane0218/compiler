@@ -5,6 +5,7 @@
 #include <map>
 #include <vector>
 #include <algorithm>
+#include <iostream>
 
 using namespace sysy;
 
@@ -12,6 +13,8 @@ namespace IRpass {
 
 void DominatorTree::analyze(sysy::Function* func, DomTreeInfo* domInfo) {
     if (!func || !domInfo) return;
+    std::cout << "[DEBUG][computeDominance] function ptr: " << func << std::endl;
+    std::cout << "[DEBUG][computeDominance] domTreeInfo ptr: " << domInfo << std::endl;
     computeDominance(func, domInfo);
     computeDominanceFrontier(func, domInfo);
 }
@@ -38,7 +41,7 @@ void DominatorTree::computeDominance(sysy::Function* func, DomTreeInfo* domInfo)
         size_t blockIdx = blockIndexMap[block];
         if (block == entry) {
             domBitVectors[blockIdx][blockIdx] = true;
-            domInfo->setIDom(block, nullptr);
+            domInfo->mIDom[block] = nullptr;
         } else {
             std::fill(domBitVectors[blockIdx].begin(), domBitVectors[blockIdx].end(), true);
         }
@@ -90,25 +93,26 @@ void DominatorTree::computeDominance(sysy::Function* func, DomTreeInfo* domInfo)
                 idom = dom_node;
             }
         }
-        domInfo->setIDom(block, idom);
-        domInfo->setDomlevel(block, (int)domSet.size());
+        domInfo->mIDom[block] = idom;
         // 记录支配树结构
         if (idom) {
-            auto& children = const_cast<std::vector<sysy::BasicBlock*>&>(domInfo->getChildren(idom));
+            auto& children = domInfo->mChildren[idom];
             children.push_back(block);
         }
+        domInfo->mDominators[block] = domSet;
     }
+    
 }
 
 void DominatorTree::computeDominanceFrontier(sysy::Function* func, DomTreeInfo* domInfo) {
-    domInfo->clear(); // 清空旧的frontier
+    domInfo->mDominanceFrontier.clear(); // 只清空边界，不要清空整个domInfo
     for (auto& block_ptr : func->getBasicBlocks()) {
         sysy::BasicBlock* bb = block_ptr.get();
         if (bb->getPredecessors().size() < 2) continue;
         for (auto pred : bb->getPredecessors()) {
             sysy::BasicBlock* runner = pred;
             while (runner != domInfo->idom(bb) && runner != func->getEntryBlock()) {
-                auto& df = const_cast<std::set<sysy::BasicBlock*>&>(domInfo->getDominanceFrontier(runner));
+                auto& df = domInfo->mDominanceFrontier[runner];
                 df.insert(bb);
                 runner = domInfo->idom(runner);
                 if (!runner) break;

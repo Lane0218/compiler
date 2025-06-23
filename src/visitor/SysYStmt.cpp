@@ -319,10 +319,11 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
     cerr<<"TRUETARGET:"<<trueTarget->getName()<<"FALSETARGET"<<falseTarget->getName()<<endl;
     builder.createCondBrInst(condValue, trueTarget, falseTarget, {}, {});
     
-    thenPtr->addPredecessor(condPtr);
-    falseTarget->addPredecessor(condPtr);
-    condPtr->addSuccessor(thenPtr);
-    condPtr->addSuccessor(falseTarget);
+    auto *curBB = builder.getBasicBlock();
+    curBB->addSuccessor(trueTarget);
+    curBB->addSuccessor(falseTarget);
+    trueTarget->addPredecessor(curBB);
+    falseTarget->addPredecessor(curBB);
 
     // 设置merge目标并处理then块
     func->addBasicBlock(std::move(thenBlock));
@@ -460,10 +461,12 @@ std::any SysYIRGenerator::visitWhileStmt(SysYParser::WhileStmtContext *ctx)
     else {
         // 正常条件：创建条件分支
         builder.createCondBrInst(condValue, trueTarget, falseTarget, {}, {});
-        condPtr->addSuccessor(trueTarget);
-        condPtr->addSuccessor(falseTarget);
-        trueTarget->addPredecessor(condPtr);
-        falseTarget->addPredecessor(condPtr);
+       
+        auto *curBB = builder.getBasicBlock();
+        curBB->addSuccessor(trueTarget);
+        curBB->addSuccessor(falseTarget);
+        trueTarget->addPredecessor(curBB);
+        falseTarget->addPredecessor(curBB);
     }
     
     // 处理循环体

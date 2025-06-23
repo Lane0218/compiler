@@ -58,63 +58,95 @@ using ModuleAnalysisInfo = AnalysisInfo<sysy::Module>;
 using FunctionAnalysisInfo = AnalysisInfo<sysy::Function>;
 
 // 循环信息结构（统一在这里定义）
-struct Loop {
+class Loop {
+public:
     sysy::BasicBlock* header;
+    sysy::Function* parent;
+    Loop* parentLoop;
     std::set<sysy::BasicBlock*> blocks;
     std::set<sysy::BasicBlock*> exits;
     std::set<sysy::BasicBlock*> latches;
+    std::set<Loop*> subLoops;
+    
+    Loop(sysy::BasicBlock* h, sysy::Function* f) 
+        : header(h), parent(f), parentLoop(nullptr) {}
+    
+    void setParent(Loop* p) { parentLoop = p; }
+    Loop* getParent() const { return parentLoop; }
+    
+    // 访问器方法
+    const std::set<sysy::BasicBlock*>& getBlocks() const { return blocks; }
+    const std::set<sysy::BasicBlock*>& getExits() const { return exits; }
+    const std::set<sysy::BasicBlock*>& getLatches() const { return latches; }
+    const std::set<Loop*>& getSubLoops() const { return subLoops; }
+    
+    // 修改器方法
+    std::set<sysy::BasicBlock*>& getBlocks() { return blocks; }
+    std::set<sysy::BasicBlock*>& getExits() { return exits; }
+    std::set<sysy::BasicBlock*>& getLatches() { return latches; }
+    std::set<Loop*>& getSubLoops() { return subLoops; }
 };
 
 // 循环分析信息
 class LoopInfo : public FunctionAnalysisInfo {
-protected:
-    std::vector<Loop*> mLoops;
-    std::unordered_map<sysy::BasicBlock*, Loop*> mHeader2Loop;
-    std::unordered_map<sysy::BasicBlock*, int> mLoopLevel;
-
 public:
-    LoopInfo(sysy::Function* func) : FunctionAnalysisInfo(func) {}
+    explicit LoopInfo(sysy::Function* func) : FunctionAnalysisInfo(func) {}
+    std::vector<Loop*> loops;
+    std::unordered_map<sysy::BasicBlock*, Loop*> headToLoop;
+    std::unordered_map<sysy::BasicBlock*, int> loopLevel;
     
-    auto& loops() { return mLoops; }
-    Loop* head2loop(sysy::BasicBlock* bb) {
-        auto it = mHeader2Loop.find(bb);
-        return it != mHeader2Loop.end() ? it->second : nullptr;
+    void setLooplevel(sysy::BasicBlock* bb, int level) {
+        loopLevel[bb] = level;
     }
-    void setHead2loop(sysy::BasicBlock* bb, Loop* lp) { mHeader2Loop[bb] = lp; }
-    int looplevel(sysy::BasicBlock* bb) { return mLoopLevel[bb]; }
-    void setLooplevel(sysy::BasicBlock* bb, int lv) { mLoopLevel[bb] = lv; }
-    bool isHeader(sysy::BasicBlock* bb) { return mHeader2Loop.count(bb); }
     
+    int getLooplevel(sysy::BasicBlock* bb) const {
+        auto it = loopLevel.find(bb);
+        return it != loopLevel.end() ? it->second : 0;
+    }
+    
+    Loop* getHead2loop(sysy::BasicBlock* header) const {
+        auto it = headToLoop.find(header);
+        return it != headToLoop.end() ? it->second : nullptr;
+    }
+    
+    void setHead2loop(sysy::BasicBlock* header, Loop* loop) {
+        headToLoop[header] = loop;
+    }
+    
+    bool isHeader(sysy::BasicBlock* bb) const {
+        return headToLoop.find(bb) != headToLoop.end();
+    }
+    
+    const std::vector<Loop*>& getLoops() const { return loops; }
+    std::vector<Loop*>& getLoops() { return loops; }
+
     void clear() override {
-        mLoops.clear();
-        mHeader2Loop.clear();
-        mLoopLevel.clear();
+        loops.clear();
+        headToLoop.clear();
+        loopLevel.clear();
         setValid(false);
     }
-    
+
 protected:
     void performAnalysis() override;
 };
 
 // 支配树分析信息
 class DomTreeInfo : public FunctionAnalysisInfo {
-protected:
+public:
     std::unordered_map<sysy::BasicBlock*, sysy::BasicBlock*> mIDom;
-    std::unordered_map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>> mDomTree;
-    std::unordered_map<sysy::BasicBlock*, int> mDomLevel;
+    std::unordered_map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>> mDominators;
     std::unordered_map<sysy::BasicBlock*, std::vector<sysy::BasicBlock*>> mChildren;
     std::unordered_map<sysy::BasicBlock*, std::set<sysy::BasicBlock*>> mDominanceFrontier;
-
-public:
     DomTreeInfo(sysy::Function* func) : FunctionAnalysisInfo(func) {}
-    
-    sysy::BasicBlock* idom(sysy::BasicBlock* bb) { return mIDom[bb]; }
-    void setIDom(sysy::BasicBlock* bb, sysy::BasicBlock* idbb) { mIDom[bb] = idbb; }
-    int domlevel(sysy::BasicBlock* bb) { return mDomLevel[bb]; }
-    void setDomlevel(sysy::BasicBlock* bb, int lv) { mDomLevel[bb] = lv; }
-    bool dominates(sysy::BasicBlock* a, sysy::BasicBlock* b) {
-        auto it = mDomTree.find(a);
-        return it != mDomTree.end() && it->second.count(b);
+    sysy::BasicBlock* idom(sysy::BasicBlock* bb) const {
+        auto it = mIDom.find(bb);
+        return it != mIDom.end() ? it->second : nullptr;
+    }
+    const std::set<sysy::BasicBlock*>& getDominators(sysy::BasicBlock* bb) const {
+        static std::set<sysy::BasicBlock*> empty;
+        auto it = mDominators.find(bb);
+        return it != mDominators.end() ? it->second : empty;
     }
     const std::vector<sysy::BasicBlock*>& getChildren(sysy::BasicBlock* bb) const {
         static std::vector<sysy::BasicBlock*> empty;
@@ -126,16 +158,13 @@ public:
         auto it = mDominanceFrontier.find(bb);
         return it != mDominanceFrontier.end() ? it->second : empty;
     }
-    
     void clear() override {
         mIDom.clear();
-        mDomTree.clear();
-        mDomLevel.clear();
+        mDominators.clear();
         mChildren.clear();
         mDominanceFrontier.clear();
         setValid(false);
     }
-    
 protected:
     void performAnalysis() override;
 };

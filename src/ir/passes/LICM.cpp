@@ -5,6 +5,7 @@
 #include <set>
 #include <vector>
 #include <queue>
+#include "ir/passes/LoopOptimization.h"
 
 namespace IRpass {
 
