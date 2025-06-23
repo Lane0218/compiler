@@ -476,7 +476,9 @@ void testARMStructureAndPrinter()
     globalVar1->setAlignment(4);
     
     // 添加初始化数据
-    std::vector<uint8_t> initData = {0x01, 0x02, 0x03, 0x04};
+    MIR::GlobalVar gv;
+    gv.int32_t=0x01020304;
+    std::vector<MIR::GlobalVar> initData = {gv};
     globalVar1->setInitialData(initData);
     
     // 创建常量全局变量
@@ -961,6 +963,16 @@ int main(int argc, char **argv)
         } else {
             Utils::Debug::info("Register allocation completed successfully");
         }
+        
+        // 步骤3.5：计算栈布局 - 这一步在寄存器分配后进行，确保包括溢出寄存器的栈空间
+        Utils::Debug::info("Calculating stack layout...");
+        for (auto& func : armModule->getFunctions()) {
+            if (!func->getExternal()) {
+                // 调用ARMModule的栈布局计算方法
+                armModule->calculateStackLayout(func.get());
+            }
+        }
+        Utils::Debug::info("Stack layout calculation completed");
         
         // 步骤4：使用ARMAsmPrinter生成ARM汇编代码
         Utils::Debug::info("Generating ARM assembly code...");

@@ -135,6 +135,9 @@ private:
 
     // 需要溢出到栈上的虚拟寄存器
     std::set<int> spilledVRegs;
+    
+    // 当前处理的函数，用于溢出处理
+    ARMFunction* currentFunc;
 };
 
 } // namespace ARM
