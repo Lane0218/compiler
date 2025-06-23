@@ -476,7 +476,9 @@ void testARMStructureAndPrinter()
     globalVar1->setAlignment(4);
     
     // 添加初始化数据
-    std::vector<uint8_t> initData = {0x01, 0x02, 0x03, 0x04};
+    MIR::GlobalVar gv;
+    gv.int32_t=0x01020304;
+    std::vector<MIR::GlobalVar> initData = {gv};
     globalVar1->setInitialData(initData);
     
     // 创建常量全局变量
