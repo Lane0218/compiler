@@ -208,6 +208,7 @@ enum class MachineOpcode
 union GlobalVar{
     int int32_t;
     float float_t;
+    uint8_t bytes[4];
 };
 
 // 机器指令
@@ -655,6 +656,7 @@ private:
     VRegType             regType;
     bool                 isConstant;
     bool                 isArray;
+    bool                 isftype; //1 for float ; 0 for int
     std::vector<GlobalVar> initialData;
     size_t               size;
     size_t               alignment;
@@ -685,6 +687,14 @@ public:
     bool getArray() const
     {
         return isArray;
+    }
+    void setftype(bool type)
+    {
+        isftype = type;
+    }
+    bool getftype() const
+    {
+        return isftype;
     }
 
     void setSize(size_t s)
