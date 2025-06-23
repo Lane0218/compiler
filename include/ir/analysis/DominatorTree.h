@@ -18,6 +18,8 @@ public:
     DominatorTree(sysy::Function* func);
     void build();
 
+    sysy::Function* getFunction() const { return function; }
+
     bool dominates(sysy::BasicBlock* a, sysy::BasicBlock* b);
     const std::vector<sysy::BasicBlock*>& getChildren(sysy::BasicBlock* block) const;
     const std::set<sysy::BasicBlock*>& getDominators(sysy::BasicBlock* block) const;

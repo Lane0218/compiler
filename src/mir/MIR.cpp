@@ -566,7 +566,8 @@ std::string MachineGlobalVariable::toString() const
         oss << "constant ";
     else
         oss << "global ";
-    oss << vregTypeToString(regType);
+    auto vregT=vregTypeToString(regType);
+    oss << vregT;
 
     if (size > 0)
     {
@@ -575,14 +576,23 @@ std::string MachineGlobalVariable::toString() const
 
     if (!initialData.empty())
     {
-        oss << " = { ";
-        for (size_t i = 0; i < initialData.size(); ++i)
+        oss << " = ";
+        if(isArray)
         {
-            if (i > 0)
-                oss << ", ";
-            oss << static_cast<int>(initialData[i]);
+            oss<<"{";
+            for (size_t i = 0; i < initialData.size(); ++i)
+            {
+                if (i > 0)
+                    oss << ", ";
+                oss << (isftype?initialData[i].float_t:initialData[i].int32_t);
+            }
+            oss << "}";
         }
-        oss << " }";
+        else
+        {
+            oss << (isftype?initialData[0].float_t:initialData[0].int32_t);
+        }
+
     }
 
     return oss.str();

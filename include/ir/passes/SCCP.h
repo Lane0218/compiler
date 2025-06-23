@@ -2,7 +2,7 @@
 #define IR_PASSES_SCCP_H
 
 #include "ir/IR.h"
-#include "ir/IRPass.h"
+#include "ir/IRPassManager.h"
 #include <map>
 #include <vector>
 #include <memory>
