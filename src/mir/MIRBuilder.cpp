@@ -97,25 +97,43 @@ void MIRBuilder::lowerGlobalVariables(sysy::Module *irModule)
             {
                 auto initValptr=globalVar->init();
                 std::vector<GlobalVar> idata;
+                GlobalVar singleGlobal;
                 if (auto arr = dynamic_cast<const sysy::ConstantArrayValue*>(initValptr)) 
                 {
+                    auto arr_elements=arr->getElements();
                     machineGlobal->setArray(true);
-                    
+                    for(int i=0;i<arr_elements.size();++i)
+                    {
+                        auto curptr=arr_elements[i];
+                        auto constant = sysy::dyncast<sysy::ConstantValue>(curptr);
+                        if(constant->isI32())
+                        {
+                            machineGlobal->setftype(0);
+                            singleGlobal.int32_t=constant->getInt();
+                        }
+                        else if(constant->isFloat())
+                        {
+                            machineGlobal->setftype(1);
+                            singleGlobal.float_t=constant->getFloat();
+                        }
+                        idata.emplace_back(singleGlobal);
+                    }
                 } 
                 else 
                 {
                     machineGlobal->setArray(false);
                     auto constant = sysy::dyncast<sysy::ConstantValue>(initValptr);
-                    GlobalVar singleGlobal;
-                    if(constant->isI32())
-                    {
-                        singleGlobal.int32_t=constant->getInt();
-                    }
-                    else if(constant->isFloat())
-                    {
-                        singleGlobal.float_t=constant->getFloat();
-                    }
-                    idata.push_back(singleGlobal);
+                        if(constant->isI32())
+                        {
+                            machineGlobal->setftype(0);
+                            singleGlobal.int32_t=constant->getInt();
+                        }
+                        else if(constant->isFloat())
+                        {
+                            machineGlobal->setftype(1);
+                            singleGlobal.float_t=constant->getFloat();
+                        }
+                    idata.emplace_back(singleGlobal);
                 }
                 machineGlobal->setInitialData(idata);
             }
@@ -421,6 +439,9 @@ void MIRBuilder::lowerInstruction(sysy::Instruction *irInst)
     case sysy::Value::kGetElementPtr:
         lowerGetElementPtrInst(static_cast<sysy::GetElementPtrInst *>(irInst));
         break;
+    case sysy::Value::kPhi:
+        lowerPhiInst(static_cast<sysy::PhiInst *>(irInst));
+        break;
 
     default:
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Unsupported instruction type: " + std::to_string(static_cast<int>(irInst->getKind())));
@@ -578,12 +599,25 @@ void MIRBuilder::lowerAllocaInst(sysy::AllocaInst *allocaInst)
     VRegType       regType = VRegType::Pointer;
     MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
 
-    // 计算分配大小 - 根据实际IR系统，可能需要从操作数获取
-    size_t allocSize = 4; // 默认大小，实际应该从类型推导
-    if (allocaInst->getNumOperands() > 0)
+    size_t allocSize = 4;
+    int dimnum=allocaInst->getNumDims();
+    if (dimnum > 0)
     {
-        // 如果有操作数，可能包含大小信息
-        allocSize = TypeConverter::getTypeSize(allocaInst->getType());
+        for(int i=0;i<dimnum;++i)
+        {
+            auto inds=allocaInst->getDim(i);
+            if(inds->isConstant())
+            {
+               allocSize*=sysy::dyncast<sysy::ConstantValue>(inds)->getInt();
+            }
+            else{
+                DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Invalid alloca!!!");
+            }
+        }
+    }
+    else
+    {
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Invalid alloca!!!");
     }
     MachineOperand size = OperandFactory::createImmediate(static_cast<int64_t>(allocSize));
 
@@ -781,34 +815,76 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
 
     // 简化处理：计算偏移量并加到基址上
     // 实际实现需要根据类型信息计算正确的偏移
-
-    if (gepInst->getNumOperands() == 2)
+    std::vector<size_t> dimensions=gepInst->getDims();
+    int dimnum=dimensions.size();
+    std::vector<sysy::Value *> inds=gepInst->getIndices();
+    int indnum=inds.size();
+    int offset=0;
+    int offbase=4;
+    std::vector<int> vars;
+    std::vector<sysy::ConstantValue> offbases;
+    std::ostringstream ss;
+    ss<<dimnum<<" "<<indnum;
+    for(int i=dimnum-1,j=indnum-1;j>=0;--i,--j)
     {
-        // 简单情况：只有一个索引
-        MachineOperand index = createOperandFromValue(gepInst->getOperand(1));
-
-        // 如果索引是常量0，直接复制指针
-        if (isConstant(gepInst->getOperand(1)) && getConstantValue(gepInst->getOperand(1)) == 0)
+        if(inds[j]->isConstant())
         {
-            auto moveInst = InstructionFactory::createMove(result, basePtr);
-            moveInst->setComment("GEP with zero offset");
-            currentMBB->addInstruction(std::move(moveInst));
+            int ind=sysy::dyncast<sysy::ConstantValue>(inds[j])->getInt();
+            offset+=ind*offbase;
         }
         else
         {
-            // 计算偏移地址
-            auto addInst = InstructionFactory::createAdd(result, basePtr, index);
-            addInst->setComment("GEP address calculation");
-            currentMBB->addInstruction(std::move(addInst));
+            vars.push_back(j);
         }
+        offbases.insert(offbases.begin(),sysy::ConstantValue(offbase));
+        if(j)
+        {
+            offbase*=dimensions[i];
+        }
+    }
+    sysy::ConstantValue constoff=sysy::ConstantValue(offset);
+    if(offset==0)
+    {
+        auto moveInst = InstructionFactory::createMove(result, basePtr);
+        moveInst->setComment("GEP with zero offset");
+        currentMBB->addInstruction(std::move(moveInst));
     }
     else
     {
-        // 复杂情况：多个索引，需要逐步计算
-        // 这里简化为直接复制基址
-        auto moveInst = InstructionFactory::createMove(result, basePtr);
-        moveInst->setComment("Complex GEP (simplified)");
-        currentMBB->addInstruction(std::move(moveInst));
+        MachineOperand index = createOperandFromValue(&constoff);
+        auto addInst = InstructionFactory::createAdd(result, basePtr, index);
+        addInst->setComment("GEP address calculation");
+        currentMBB->addInstruction(std::move(addInst));
+    }
+    if(vars.empty())
+        return;
+    MachineOperand offval,offind;
+    for(int p=0;p<vars.size();++p)
+    {
+        int j=vars[p];
+        offind=createOperandFromValue(inds[j]);
+        offval=createOperandFromValue(&offbases[j]);
+        auto mulInst = InstructionFactory::createMul(offind, offval, offind);
+        mulInst->setComment("GEP address calculation");
+        currentMBB->addInstruction(std::move(mulInst));
+        auto addInst = InstructionFactory::createAdd(result, result, offval);
+        addInst->setComment("GEP address calculation");
+        currentMBB->addInstruction(std::move(addInst));
+    }
+}
+
+void MIRBuilder::lowerPhiInst(sysy::PhiInst *phiInst)
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting phi instruction");
+    auto result = getOrCreateVirtualRegister(phiInst);
+    for(unsigned i=0;i<phiInst->getNumIncomings();i++){
+        auto value = phiInst->getIncomingValue(i);
+        auto block = phiInst->getIncomingBlock(i);
+        auto mirBlock=getOrCreateBasicBlock(block);
+        auto operand =createOperandFromValue(value);
+        auto destReg = OperandFactory::createVirtualReg(result,TypeConverter::convertIRTypeToVRegType(phiInst->getType()));
+        auto moveInst = InstructionFactory::createMove(destReg, operand);
+        mirBlock->addInstruction(std::move(moveInst));
     }
 }
 

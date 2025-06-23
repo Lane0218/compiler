@@ -584,15 +584,15 @@ std::string MachineGlobalVariable::toString() const
             {
                 if (i > 0)
                     oss << ", ";
-                oss << static_cast<int>(initialData[i].int32_t);
+                oss << (isftype?initialData[i].float_t:initialData[i].int32_t);
             }
+            oss << "}";
         }
         else
         {
-
+            oss << (isftype?initialData[0].float_t:initialData[0].int32_t);
         }
 
-        oss << " }";
     }
 
     return oss.str();

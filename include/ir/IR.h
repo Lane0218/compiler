@@ -1345,13 +1345,23 @@ protected:
     GetElementPtrInst(Type *resultType, Value * arrPointer, const std::vector<Value *> &indices, const std::vector<size_t> &dims = {},
         const std::vector<size_t> &curDims = {}, BasicBlock *parent = nullptr, const std::string &name = "")
         : Instruction(kGetElementPtr, resultType, parent, name)
-        , dims_(dims)
         , curDims_(curDims)
     {
         addOperand(arrPointer);
-        for (auto *index : indices)
+        for(auto *index:indices)
         {
             addOperand(index);
+        }
+        if (!dims.empty()) {
+            dims_ = dims;
+        } else {
+            Type* baseType = arrPointer->getType();
+            while (baseType->isPointer()) {
+                baseType = baseType->as<PointerType>()->getBaseType();
+            }
+            if (baseType->isArray()) {
+                dims_ = baseType->as<ArrayType>()->getDimensions();
+            }
         }
     }
 public:
