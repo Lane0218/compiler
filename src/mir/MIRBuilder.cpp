@@ -93,6 +93,32 @@ void MIRBuilder::lowerGlobalVariables(sysy::Module *irModule)
             {
                 machineGlobal->setConstant(true);
             }
+            if (globalVar->isInited())
+            {
+                auto initValptr=globalVar->init();
+                std::vector<GlobalVar> idata;
+                if (auto arr = dynamic_cast<const sysy::ConstantArrayValue*>(initValptr)) 
+                {
+                    machineGlobal->setArray(true);
+                    
+                } 
+                else 
+                {
+                    machineGlobal->setArray(false);
+                    auto constant = sysy::dyncast<sysy::ConstantValue>(initValptr);
+                    GlobalVar singleGlobal;
+                    if(constant->isI32())
+                    {
+                        singleGlobal.int32_t=constant->getInt();
+                    }
+                    else if(constant->isFloat())
+                    {
+                        singleGlobal.float_t=constant->getFloat();
+                    }
+                    idata.push_back(singleGlobal);
+                }
+                machineGlobal->setInitialData(idata);
+            }
 
             machineModule->addGlobalVariable(std::move(machineGlobal));
 

@@ -205,6 +205,11 @@ enum class MachineOpcode
     BRANCH_GE, // 大于等于分支
 };
 
+union GlobalVar{
+    int int32_t;
+    float float_t;
+};
+
 // 机器指令
 class MachineInstruction
 {
@@ -649,7 +654,8 @@ private:
     std::string          name;
     VRegType             regType;
     bool                 isConstant;
-    std::vector<uint8_t> initialData;
+    bool                 isArray;
+    std::vector<GlobalVar> initialData;
     size_t               size;
     size_t               alignment;
 
@@ -672,6 +678,14 @@ public:
     {
         return isConstant;
     }
+    void setArray(bool array)
+    {
+        isArray = array;
+    }
+    bool getArray() const
+    {
+        return isArray;
+    }
 
     void setSize(size_t s)
     {
@@ -690,11 +704,11 @@ public:
         return alignment;
     }
 
-    void setInitialData(const std::vector<uint8_t> &data)
+    void setInitialData(const std::vector<GlobalVar> &data)
     {
         initialData = data;
     }
-    const std::vector<uint8_t> &getInitialData() const
+    const std::vector<GlobalVar> &getInitialData() const
     {
         return initialData;
     }
