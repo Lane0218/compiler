@@ -49,9 +49,7 @@ std::string ARMOperand::toString() const {
                 }
             }
             else if (value >= 100) { // 虚拟寄存器
-                // 虚拟寄存器不应该出现在这里，因为已经进行了寄存器分配
-                // 但是为了调试目的，仍然保留虚拟寄存器的输出格式
-                Utils::Debug::warn("在toString中发现未分配的虚拟寄存器: v" + std::to_string(value - 100));
+                // 直接打印虚拟寄存器，不输出警告
                 oss << "v" << (value - 100);
             }
             else if (value >= 0 && value < 100) { // 物理寄存器
@@ -79,8 +77,7 @@ std::string ARMOperand::toString() const {
                     oss << "xzr"; // 零寄存器
                 }
             } else if (value >= 100) { // 虚拟寄存器
-                // 虚拟寄存器不应该出现在这里，因为已经进行了寄存器分配
-                Utils::Debug::warn("在内存操作数中发现未分配的虚拟寄存器: v" + std::to_string(value - 100));
+                // 直接打印虚拟寄存器，不输出警告
                 oss << "v" << (value - 100);
             } else if (value >= 0 && value < 100) { // 物理寄存器
                 oss << "x" << value;
@@ -126,7 +123,7 @@ std::string ARMOperand::toString() const {
 void ARMInstruction::replaceVirtualRegisters(const std::map<int, ::ARM::Register>& regMapping) {
     // 遍历所有操作数
     for (size_t i = 0; i < operands.size(); ++i) {
-        const ARMOperand& op = operands[i];
+        ARMOperand& op = operands[i];
         
         // 处理寄存器类型的操作数
         if (op.isRegister()) {
@@ -145,7 +142,7 @@ void ARMInstruction::replaceVirtualRegisters(const std::map<int, ::ARM::Register
                     Utils::Debug::verbose("替换虚拟寄存器 v" + std::to_string(regNum - 100) + 
                                         " 为物理寄存器 " + ::ARM::RegisterInfo::getName(physReg));
                 } else {
-                    Utils::Debug::warn("虚拟寄存器 v" + std::to_string(regNum - 100) + 
+                    Utils::Debug::error("虚拟寄存器 v" + std::to_string(regNum - 100) + 
                                      " 没有对应的物理寄存器映射");
                 }
             }
@@ -155,28 +152,25 @@ void ARMInstruction::replaceVirtualRegisters(const std::map<int, ::ARM::Register
             int baseReg = static_cast<int>(op.getValue());
             int offset = op.getOffset();
             
-            // 始终将内存操作重定向到帧指针FP相对寻址
-            // 这是最根本的解决方案 - 不使用任何临时寄存器或参数寄存器作为内存基址
-            // 统一使用帧指针(x29)相对寻址，这样栈帧管理更加清晰，也避免了寄存器冲突
-            
-            // 将偏移量调整为相对于帧指针的偏移
-            if (baseReg != static_cast<int>(::ARM::Register::FP)) {
-                // 修正偏移量 - 如果使用的是x19/x20作为变量寄存器，则使用已存储的位置
-                if (baseReg == 19 || baseReg == 20) {
-                    // 使用栈中保存的地址
-                    int varSlot = baseReg == 19 ? 0 : -8; // x19在[x29], x20在[x29, #-8]
-                    ARMOperand newOp = ARMOperand::createMemory(static_cast<int>(::ARM::Register::FP), varSlot);
+            // 如果基址寄存器是虚拟寄存器，需要替换
+            if (baseReg >= 100) {
+                auto it = regMapping.find(baseReg);
+                if (it != regMapping.end()) {
+                    // 创建新的内存操作数，使用物理寄存器作为基址
+                    ::ARM::Register physReg = it->second;
+                    ARMOperand newOp = ARMOperand::createMemory(static_cast<int>(physReg), offset);
                     operands[i] = newOp;
                     
-                    Utils::Debug::debug("内存寻址统一: 将x" + std::to_string(baseReg) + 
-                                     "基址重定向到帧指针相对寻址 [fp, #" + std::to_string(varSlot) + "]");
+                    Utils::Debug::verbose("替换内存操作数中的虚拟寄存器 v" + std::to_string(baseReg - 100) + 
+                                        " 为物理寄存器 " + ::ARM::RegisterInfo::getName(physReg));
                 } else {
-                    // 对于其他基址寄存器，统一使用帧指针
+                    Utils::Debug::error("内存操作数中的虚拟寄存器 v" + std::to_string(baseReg - 100) + 
+                                     " 没有对应的物理寄存器映射");
+                    
+                    // 如果找不到映射，将基址寄存器替换为帧指针，避免未替换的虚拟寄存器
                     ARMOperand newOp = ARMOperand::createMemory(static_cast<int>(::ARM::Register::FP), 0);
                     operands[i] = newOp;
-                    
-                    Utils::Debug::debug("内存寻址统一: 将寄存器x" + std::to_string(baseReg) + 
-                                     "基址重定向到帧指针 [fp]");
+                    Utils::Debug::warn("将未映射的内存基址寄存器替换为帧指针 [fp]");
                 }
             }
         }

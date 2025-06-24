@@ -1,0 +1,6 @@
+---
+description: 写git commit message的要求
+globs: 
+alwaysApply: false
+---
+阅读doc/design/generate_commit_message.txt，按照这个要求写目前git uncommitted代码的commit message
