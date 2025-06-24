@@ -6,6 +6,7 @@
 #include <queue>
 #include <iostream>
 #include <unordered_set>
+#include <chrono>
 using namespace std;
 using namespace sysy;
 
@@ -345,24 +346,19 @@ bool Mem2RegPass::optimizeSingleStoreAlloca(sysy::AllocaInst* alloca, IRpass::Do
     std::vector<sysy::LoadInst*> loads;
     bool canOptimize = true;
 
-    // 修复：遍历所有基本块查找store和load指令
-    for (auto& bb : alloca->getParent()->getParent()->getBasicBlocks()) {
-        for (auto& inst : bb->getInstructions()) {
-            if (auto s = dynamic_cast<sysy::StoreInst*>(inst.get())) {
-                if (s->getPointer() == alloca) {
-                    if (store) {
-                        canOptimize = false;
-                        break;
-                    }
-                    store = s;
-                }
-            } else if (auto load = dynamic_cast<sysy::LoadInst*>(inst.get())) {
-                if (load->getPointer() == alloca) {
-                    loads.push_back(load);
-                }
+    // 直接通过uses列表获取
+    for (auto use : alloca->getUses()) {
+        if (auto store = dynamic_cast<sysy::StoreInst*>(use->getUser())) {
+            if (store) {
+                canOptimize = false;
+                break;
+            }
+            store = store;
+        } else if (auto load = dynamic_cast<sysy::LoadInst*>(use->getUser())) {
+            if (load->getPointer() == alloca) {
+                loads.push_back(load);
             }
         }
-        if (!canOptimize) break;
     }
 
     if (!store || !canOptimize) {
@@ -556,44 +552,59 @@ bool Mem2RegPass::isAllocaPromotable(sysy::AllocaInst* alloca) {
 }
 
 bool Mem2RegPass::runOnTarget(sysy::Function *function) {
+    auto startTime = std::chrono::high_resolution_clock::now();
+    std::cout << "[Mem2Reg] 开始处理函数: " << (function->hasName() ? function->getName() : "unnamed") << std::endl;
+    
     bool changed = false;
     
     // ====== 新增：预处理 - 删除没有load只有store的局部变量 ======
+    auto preprocessStart = std::chrono::high_resolution_clock::now();
     std::vector<std::pair<sysy::AllocaInst*, std::vector<sysy::StoreInst*>>> toRemoveAllocas;
     
     // 1. 查找所有alloca指令（只在入口块中）
+    auto findAllocaStart = std::chrono::high_resolution_clock::now();
     auto entry = function->getEntryBlock();
+    std::vector<sysy::AllocaInst*> entryAllocas;
     for (auto& inst : entry->getInstructions()) {
         if (auto alloca = dynamic_cast<sysy::AllocaInst*>(inst.get())) {
             // 只处理局部变量（非全局变量）
             if (alloca->getParent() && alloca->getParent()->getParent() == function) {
-                std::vector<sysy::StoreInst*> stores;
-                std::vector<sysy::LoadInst*> loads;
-                
-                // 2. 收集该alloca的所有store和load指令
-                for (auto& bb2 : function->getBasicBlocks()) {
-                    for (auto& inst2 : bb2->getInstructions()) {
-                        if (auto store = dynamic_cast<sysy::StoreInst*>(inst2.get())) {
-                            if (store->getPointer() == alloca) {
-                                stores.push_back(store);
-                            }
-                        } else if (auto load = dynamic_cast<sysy::LoadInst*>(inst2.get())) {
-                            if (load->getPointer() == alloca) {
-                                loads.push_back(load);
-                            }
-                        }
-                    }
-                }
-                
-                // 3. 检查是否只有store没有load
-                if (!stores.empty() && loads.empty()) {
-                    toRemoveAllocas.emplace_back(alloca, stores);
-                }
+                entryAllocas.push_back(alloca);
             }
         }
     }
+    auto findAllocaEnd = std::chrono::high_resolution_clock::now();
+    auto findAllocaDuration = std::chrono::duration_cast<std::chrono::microseconds>(findAllocaEnd - findAllocaStart);
+    std::cout << "[Mem2Reg] 查找入口块alloca耗时: " << findAllocaDuration.count() << " μs, 找到: " << entryAllocas.size() << " 个" << std::endl;
+    
+    // 2. 收集该alloca的所有store和load指令
+    auto collectStoreLoadStart = std::chrono::high_resolution_clock::now();
+    for (auto alloca : entryAllocas) {
+        std::vector<sysy::StoreInst*> stores;
+        std::vector<sysy::LoadInst*> loads;
+        
+        // 直接通过uses列表获取
+        for (auto use : alloca->getUses()) {
+            if (auto store = dynamic_cast<sysy::StoreInst*>(use->getUser())) {
+                stores.push_back(store);
+            } else if (auto load = dynamic_cast<sysy::LoadInst*>(use->getUser())) {
+                loads.push_back(load);
+            }
+        }
+        
+        // 3. 检查是否只有store没有load
+        if (!stores.empty() && loads.empty()) {
+            toRemoveAllocas.emplace_back(alloca, stores);
+        }
+    }
+    auto collectStoreLoadEnd = std::chrono::high_resolution_clock::now();
+    auto collectStoreLoadDuration = std::chrono::duration_cast<std::chrono::microseconds>(collectStoreLoadEnd - collectStoreLoadStart);
+    std::cout << "[Mem2Reg] 收集store/load指令耗时: " << collectStoreLoadDuration.count() << " μs, 待删除: " << toRemoveAllocas.size() << " 个alloca" << std::endl;
     
     // 4. 删除这些alloca和对应的store指令
+    auto deleteStart = std::chrono::high_resolution_clock::now();
+    int deletedStores = 0;
+    int deletedAllocas = 0;
     for (auto& [alloca, stores] : toRemoveAllocas) {
         // 删除store指令
         for (auto store : stores) {
@@ -610,6 +621,7 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
                     for (auto it = instList.begin(); it != instList.end(); ) {
                         if (it->get() == store) {
                             it = instList.erase(it);
+                            deletedStores++;
                             break;
                         } else {
                             ++it;
@@ -633,6 +645,7 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
                 for (auto it = instList.begin(); it != instList.end(); ) {
                     if (it->get() == alloca) {
                         it = instList.erase(it);
+                        deletedAllocas++;
                         break;
                     } else {
                         ++it;
@@ -643,24 +656,36 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
         
         changed = true;
     }
+    auto deleteEnd = std::chrono::high_resolution_clock::now();
+    auto deleteDuration = std::chrono::duration_cast<std::chrono::microseconds>(deleteEnd - deleteStart);
+    std::cout << "[Mem2Reg] 删除指令耗时: " << deleteDuration.count() << " μs, 删除store: " << deletedStores << " 个, 删除alloca: " << deletedAllocas << " 个" << std::endl;
+    
+    auto preprocessEnd = std::chrono::high_resolution_clock::now();
+    auto preprocessDuration = std::chrono::duration_cast<std::chrono::microseconds>(preprocessEnd - preprocessStart);
+    std::cout << "[Mem2Reg] 预处理总耗时: " << preprocessDuration.count() << " μs" << std::endl;
     // ====== 预处理结束 ======
     
     // ====== 删除前驱后继调试输出，改为支配树信息输出 ======
   
     // 2. 收集可提升的alloca指令
+    auto collectStart = std::chrono::high_resolution_clock::now();
     std::vector<sysy::AllocaInst*> candidates;
     collectCandidates(function, candidates);
+    auto collectEnd = std::chrono::high_resolution_clock::now();
+    auto collectDuration = std::chrono::duration_cast<std::chrono::microseconds>(collectEnd - collectStart);
+    std::cout << "[Mem2Reg] 收集候选耗时: " << collectDuration.count() << " μs, 候选数量: " << candidates.size() << std::endl;
 
     // 3. 处理每个候选alloca
+    auto processStart = std::chrono::high_resolution_clock::now();
     std::map<sysy::AllocaInst*, VariableState> states;
     std::vector<sysy::AllocaInst*> multiStoreAllocas; // 存储需要完整mem2reg的alloca
     
     // 获取支配树分析
-    std::cout << "[DEBUG][mem2reg] function ptr: " << function << std::endl;
-    std::cout << "[DEBUG][mem2reg] passInfoMgr ptr: " << passInfoMgr << std::endl;
+    auto domTreeStart = std::chrono::high_resolution_clock::now();
     auto* domTreeInfo = passInfoMgr->getDomTreeInfo(function);
-    std::cout << "[DEBUG][mem2reg] domTreeInfo ptr: " << domTreeInfo << std::endl;
-    std::cout << "[DEBUG][mem2reg] mDominators size: " << domTreeInfo->mDominators.size() << std::endl;
+    auto domTreeEnd = std::chrono::high_resolution_clock::now();
+    auto domTreeDuration = std::chrono::duration_cast<std::chrono::microseconds>(domTreeEnd - domTreeStart);
+    std::cout << "[Mem2Reg] 支配树分析耗时: " << domTreeDuration.count() << " μs" << std::endl;
 
     // ====== 支配树调试输出 ======
     std::cout << "[mem2reg][支配树 idom]" << std::endl;
@@ -706,10 +731,15 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
         std::cout << std::endl;
     }
     // ====== 支配树调试输出结束 ======
-
+    
     // 获取循环分析
+    auto loopStart = std::chrono::high_resolution_clock::now();
     auto* loopInfo = passInfoMgr->getLoopInfo(function);
+    auto loopEnd = std::chrono::high_resolution_clock::now();
+    auto loopDuration = std::chrono::duration_cast<std::chrono::microseconds>(loopEnd - loopStart);
+    std::cout << "[Mem2Reg] 循环分析耗时: " << loopDuration.count() << " μs" << std::endl;
 
+    auto candidateProcessStart = std::chrono::high_resolution_clock::now();
     for (auto alloca : candidates) {
         bool isSingleStore = hasSingleStore(alloca);
         
@@ -725,14 +755,22 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
             insertPhiNodes(alloca, function, domTreeInfo); // 插入Phi节点
         }
     }
+    auto candidateProcessEnd = std::chrono::high_resolution_clock::now();
+    auto candidateProcessDuration = std::chrono::duration_cast<std::chrono::microseconds>(candidateProcessEnd - candidateProcessStart);
+    std::cout << "[Mem2Reg] 候选处理耗时: " << candidateProcessDuration.count() << " μs, 多store候选: " << multiStoreAllocas.size() << std::endl;
 
     // 4. 修复：先完成重命名，再删除指令
+    auto renameStart = std::chrono::high_resolution_clock::now();
     if (!multiStoreAllocas.empty()) {
         renameVariables(function, multiStoreAllocas, states, domTreeInfo);
         changed = true;
     }
+    auto renameEnd = std::chrono::high_resolution_clock::now();
+    auto renameDuration = std::chrono::duration_cast<std::chrono::microseconds>(renameEnd - renameStart);
+    std::cout << "[Mem2Reg] 变量重命名耗时: " << renameDuration.count() << " μs" << std::endl;
 
     // 5. 修复：在重命名完成后收集并删除死亡指令
+    auto cleanupStart = std::chrono::high_resolution_clock::now();
     std::vector<sysy::Instruction*> toRemove;
     for (auto& [alloca, state] : states) {
         toRemove.insert(toRemove.end(), 
@@ -782,6 +820,13 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
             ++it;
         }
     }
+    auto cleanupEnd = std::chrono::high_resolution_clock::now();
+    auto cleanupDuration = std::chrono::duration_cast<std::chrono::microseconds>(cleanupEnd - cleanupStart);
+    std::cout << "[Mem2Reg] 清理指令耗时: " << cleanupDuration.count() << " μs" << std::endl;
+
+    auto endTime = std::chrono::high_resolution_clock::now();
+    auto totalDuration = std::chrono::duration_cast<std::chrono::microseconds>(endTime - startTime);
+    std::cout << "[Mem2Reg] 总耗时: " << totalDuration.count() << " μs" << std::endl;
 
     return changed;
 }
