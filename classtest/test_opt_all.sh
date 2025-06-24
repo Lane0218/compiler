@@ -98,6 +98,8 @@ for exe in "$EXEDIR"/*.exe; do
     rlog="$RLOGDIR/$name.rlog"
     echo "【调试】即将运行 $exe"
     
+    # 记录开始时间（纳秒）
+    start_time=$(date +%s%N)
     # 运行程序并获取返回值
     if [ -f "$in" ]; then
         $TIMEOUT "$exe" < "$in" > /dev/null 2>&1
@@ -105,7 +107,10 @@ for exe in "$EXEDIR"/*.exe; do
         $TIMEOUT "$exe" > /dev/null 2>&1
     fi
     ret=$?
-    echo "【调试】$exe 返回值 $ret"
+    # 记录结束时间（纳秒）
+    end_time=$(date +%s%N)
+    duration_ms=$(( (end_time - start_time) / 1000000 ))
+    echo "【调试】$exe 返回值 $ret, 运行时长 ${duration_ms} ms"
     
     # 将返回值写入.rlog文件
     echo $ret > "$rlog"

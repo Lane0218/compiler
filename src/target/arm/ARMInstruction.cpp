@@ -120,6 +120,110 @@ std::string ARMOperand::toString() const {
     return oss.str();
 }
 
+std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
+    std::ostringstream oss;
+    
+    switch (type) {
+        case ARMOperandType::REGISTER:
+            // 如果是X0-X30，直接打印xNN
+            if (value >= static_cast<int>(::ARM::Register::X0) && value <= static_cast<int>(::ARM::Register::X30)) {
+                oss << "x" << (value - static_cast<int>(::ARM::Register::X0));
+            }
+            // 如果是V0-V31，打印为sNN (标量单精度浮点)
+            else if (value >= static_cast<int>(::ARM::Register::V0) && value <= static_cast<int>(::ARM::Register::V31)) {
+                oss << "s" << (value - static_cast<int>(::ARM::Register::V0));
+            }
+            // 特殊寄存器：31号寄存器，根据isSP标志区分sp和xzr
+            else if (value == 31) {
+                if (isSP) {
+                    oss << "sp";  // 栈指针
+                } else {
+                    oss << "xzr"; // 零寄存器
+                }
+            }
+            else if (value >= 100) { // 虚拟寄存器
+                // 虚拟寄存器不应该出现在这里，因为已经进行了寄存器分配
+                // 但是为了调试目的，仍然保留虚拟寄存器的输出格式
+                int offset=module->getVarOffset(funct,value);
+                if(offset<0)
+                {
+                    Utils::Debug::warn("在toString中发现未分配的虚拟寄存器: v" + std::to_string(value - 100));
+                    oss << "v" << (value - 100);
+                }
+                else
+                {
+                    oss <<"[x29,#-"<<offset<<"]";
+                }
+            }
+            else if (value >= 0 && value < 100) { // 物理寄存器
+                // 对于物理寄存器，简单地打印为数字形式
+                oss << "x" << value;
+            }
+            else {
+                oss << "UNKNOWN_REG(" << value << ")";
+            }
+            break;
+            
+        case ARMOperandType::IMMEDIATE:
+            oss << "#" << value;
+            break;
+            
+        case ARMOperandType::MEMORY:
+            oss << "[";
+            // 打印基址寄存器
+            if (value >= static_cast<int>(::ARM::Register::X0) && value <= static_cast<int>(::ARM::Register::X30)) {
+                oss << "x" << (value - static_cast<int>(::ARM::Register::X0));
+            } else if (value == 31) {
+                if (isSP) {
+                    oss << "sp";  // 栈指针
+                } else {
+                    oss << "xzr"; // 零寄存器
+                }
+            } else if (value >= 100) { // 虚拟寄存器
+                // 虚拟寄存器不应该出现在这里，因为已经进行了寄存器分配
+                Utils::Debug::warn("在内存操作数中发现未分配的虚拟寄存器: v" + std::to_string(value - 100));
+                oss << "v" << (value - 100);
+            } else if (value >= 0 && value < 100) { // 物理寄存器
+                oss << "x" << value;
+            } else {
+                oss << "UNKNOWN_REG(" << value << ")";
+            }
+            
+            // 如果有偏移量，打印偏移量
+            if (offset != 0) {
+                oss << ", #" << offset;
+            }
+            
+            oss << "]";
+            break;
+            
+        case ARMOperandType::LABEL:
+            oss << label;
+            break;
+            
+        case ARMOperandType::CONDITION:
+            // 打印条件码
+            {
+                std::string condName = ::ARM::InstructionSet::getConditionCodeName(static_cast<ARMCondition>(value));
+                std::transform(condName.begin(), condName.end(), condName.begin(), ::tolower);
+                oss << condName;
+            }
+            break;
+            
+        case ARMOperandType::SHIFT:
+            // 实现移位操作数的字符串表示
+            oss << "shift(" << value << ", " << shift << ")";
+            break;
+            
+        case ARMOperandType::NONE:
+        default:
+            oss << "NONE";
+            break;
+    }
+    
+    return oss.str();
+}
+
 void ARMInstruction::replaceVirtualRegisters(const std::map<int, ::ARM::Register>& regMapping) {
     // 遍历所有操作数
     for (size_t i = 0; i < operands.size(); ++i) {
@@ -211,6 +315,52 @@ std::string ARMInstruction::toString() const {
             oss << ", ";
         }
         oss << operands[i].toString();
+        
+        // 特殊处理MOVZ和MOVK指令的移位参数
+        if ((type == ARMInstrType::MOVZ || type == ARMInstrType::MOVK) && i == 1 && i + 1 < operands.size()) {
+            // 第三个操作数是移位值
+            oss << ", lsl #" << operands[i+1].getValue();
+            i++; // 跳过下一个操作数，因为已经处理过了
+        }
+    }
+    
+    return oss.str();
+}
+
+std::string ARMInstruction::toStringR(ARMModule* module,ARMFunction* funct) const {
+    std::ostringstream oss;
+    
+    // 获取指令名称
+    std::string name = ::ARM::InstructionSet::getOpcodeName(type);
+    
+    // 转换为小写
+    std::transform(name.begin(), name.end(), name.begin(), ::tolower);
+    
+    // 特殊处理条件分支指令BCOND
+    if (type == ARMInstrType::BCOND) {
+        // 使用条件分支专用格式
+        std::string condStr = ::ARM::InstructionSet::getConditionCodeName(condition);
+        std::transform(condStr.begin(), condStr.end(), condStr.begin(), ::tolower);
+        oss << "b." << condStr;
+    } else {
+        oss << name;
+        
+        // 如果有条件码且不是AL（总是执行），则添加条件后缀
+        if (condition != ARMCondition::AL) {
+            std::string condStr = ::ARM::InstructionSet::getConditionCodeName(condition);
+            std::transform(condStr.begin(), condStr.end(), condStr.begin(), ::tolower);
+            oss << "." << condStr;
+        }
+    }
+    
+    // 添加操作数
+    for (size_t i = 0; i < operands.size(); ++i) {
+        if (i == 0) {
+            oss << " ";
+        } else {
+            oss << ", ";
+        }
+        oss << operands[i].toStringR(module,funct);
         
         // 特殊处理MOVZ和MOVK指令的移位参数
         if ((type == ARMInstrType::MOVZ || type == ARMInstrType::MOVK) && i == 1 && i + 1 < operands.size()) {

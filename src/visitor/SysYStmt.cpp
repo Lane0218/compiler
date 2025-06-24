@@ -37,6 +37,8 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
             cerr<<"expResult:"<<exp->getType()->kind<<endl;
         }
     }
+    // 获取当前基本块
+    currBlock=builder.getBasicBlock();
 
     // 处理void函数情况
     if (func->getReturnType()->isVoid())
@@ -46,8 +48,7 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
             cerr << "Error: Void function cannot return a value." << endl;
             exit(EXIT_FAILURE);
         }
-        // 跳转到 exit 块
-        builder.createReturnInst(nullptr);
+        builder.createReturnInst(nullptr,currBlock);
         return nullptr;
     }
     // 处理非void函数但没有返回值的情况
@@ -66,7 +67,7 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
     //auto exitBlock = func->addBasicBlock("exit");
     //builder.createUncondBrInst(exitBlock, {});
     //builder.setPosition(exitBlock, exitBlock->begin());
-    return builder.createReturnInst(exp);
+    return builder.createReturnInst(exp,currBlock);
 }
 
 /**

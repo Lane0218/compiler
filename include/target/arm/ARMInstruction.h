@@ -14,10 +14,18 @@
 
 #include "mir/MIR.h"
 #include "target/arm/ARMInstructionSet.h"
+#include "target/arm/ARM.h"
 #include <string>
 #include <vector>
 #include <memory>
 #include <map>
+
+namespace Target {
+namespace ARM {
+class ARMFunction;
+class ARMModule;
+}
+}
 
 namespace Target {
 namespace ARM {
@@ -170,9 +178,14 @@ public:
     
     // 判断寄存器是否为虚拟寄存器（编号大于100的寄存器）
     bool isVirtualRegister() const { return isRegister() && value >= 100; }
+
+    bool isAlloca() const { return ifAlloca; }
+
+    void setAlloca(bool alloca) { ifAlloca=alloca; }
     
     // 获取操作数的字符串表示
     std::string toString() const;
+    std::string toStringR(ARMModule* module,ARMFunction* funct) const;
     
 private:
     ARMOperandType type;    // 操作数类型
@@ -182,6 +195,7 @@ private:
     int shift;              // 移位量
     int shiftType;          // 移位类型
     bool isSP;              // 是否为栈指针寄存器（sp vs xzr）
+    bool ifAlloca;
 };
 
 /**
@@ -255,6 +269,7 @@ public:
      * @brief 获取指令的字符串表示
      */
     std::string toString() const;
+    std::string toStringR(ARMModule* module,ARMFunction* funct) const;
     
 private:
     ARMInstrType type;                  // 指令类型

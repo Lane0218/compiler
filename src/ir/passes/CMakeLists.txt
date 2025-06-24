@@ -7,12 +7,14 @@ set(IR_PASSES_SOURCES
     CommonSubexpressionElimination.cpp
     LoopOptimization.cpp
     LICM.cpp
+    StrengthReduction.cpp
     FunctionInlining.cpp
     MemoryOptimization.cpp
     SimplifyInstructions.cpp
     Mem2Reg.cpp
     IRUtils.cpp
     SCCP.cpp
+    SimplifyCFG.cpp
 )
 
 set(IR_PASSES_HEADERS
@@ -25,6 +27,7 @@ set(IR_PASSES_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/passes/FunctionInlining.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/MemoryOptimization.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/SimplifyInstructions.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/SimplifyCFG.h
 )
 
 # 创建静态库

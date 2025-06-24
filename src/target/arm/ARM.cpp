@@ -287,10 +287,12 @@ void ARMModule::recordVarAllocation(ARMFunction* func, int regNum, int size) {
     
     // 如果没有这个函数的记录，创建一个空的向量
     if (varAllocations.find(func) == varAllocations.end()) {
-        varAllocations[func] = std::vector<VarAllocation>();
+        varAllocations[func] = std::unordered_map<int,VarAllocation>();
+        AllocationOrder[func] = std::queue<int>();
     }
     
-    varAllocations[func].push_back(allocation);
+    varAllocations[func][regNum]=allocation;
+    AllocationOrder[func].push(regNum);
     DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, "函数 " + func->getName() + " 记录变量：x" + 
                       std::to_string(regNum) + " 大小：" + std::to_string(size));
 }
@@ -317,21 +319,27 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
     DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, "重新计算函数 " + func->getName() + " 的栈布局");
     
     // 计算栈帧大小
-    int stackSize = 16; // 基础栈帧大小，用于保存FP/LR
+    int stackSize = 0; // 基础栈帧大小，用于保存FP/LR
     
     // 1. 分配局部变量空间
     // 变量从栈底向上分配，通过FP访问
     int variableSpace = 0;
     if (varAllocations.find(func) != varAllocations.end()) {
-        for (auto& var : varAllocations[func]) {
-            // 确保8字节对齐
-            int alignedSize = (var.size + 7) & ~7;
+        auto allocs=varAllocations[func];
+        auto allocOrder=AllocationOrder[func];
+        while(!allocOrder.empty())
+        {
+            int vreg=allocOrder.front();
+            auto var=&varAllocations[func][vreg];
+            int alignedSize = (var->size + 7) & ~7;
             variableSpace += alignedSize;
             // 设置变量相对于FP的偏移量
-            var.offset = stackSize;
+            var->offset = stackSize;
             stackSize += alignedSize;
+            allocOrder.pop();
         }
     }
+
     
     // 2. 分配溢出寄存器空间
     int spillSpace = 0;
@@ -454,18 +462,13 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
 }
 
 // 获取变量的栈偏移量
-int ARMModule::getVarOffset(ARMFunction* func, int regNum) const {
+int ARMModule::getVarOffset(ARMFunction* func, int regNum){
     if (!func || varAllocations.find(func) == varAllocations.end()) {
-        return 0;
+        return -1;
     }
-    
-    for (const auto& var : varAllocations.at(func)) {
-        if (var.regNum == regNum) {
-            return var.offset;
-        }
-    }
-    
-    return 0;
+    auto allocas=varAllocations[func];
+    int off=allocas[regNum].offset;
+    return off;
 }
 
 std::string ARMModule::toString() const

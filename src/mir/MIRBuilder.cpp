@@ -568,7 +568,16 @@ void MIRBuilder::lowerLoadInst(sysy::LoadInst *loadInst)
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting load instruction");
 
     // 根据实际IR系统，LoadInst的第一个操作数是地址
-    MachineOperand addr = createOperandFromValue(loadInst->getOperand(0));
+    auto operand1=loadInst->getOperand(0);
+    MachineOperand addr;
+    if(sysy::dyncast<sysy::GlobalValue>(operand1))
+    {
+        addr = MachineOperand::createSymbol(operand1->getName());
+    }
+    else
+    {
+        addr = createOperandFromValue(operand1);
+    }
     int            resultReg = getOrCreateVirtualRegister(loadInst);
     VRegType       regType = TypeConverter::convertIRTypeToVRegType(loadInst->getType());
     MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
@@ -584,7 +593,16 @@ void MIRBuilder::lowerStoreInst(sysy::StoreInst *storeInst)
 
     // 根据实际IR系统，StoreInst的操作数顺序：value, address
     MachineOperand value = createOperandFromValue(storeInst->getOperand(0));
-    MachineOperand addr = createOperandFromValue(storeInst->getOperand(1));
+    auto operand2=storeInst->getOperand(1);
+    MachineOperand addr;
+    if(sysy::dyncast<sysy::GlobalValue>(operand2))
+    {
+        addr = MachineOperand::createSymbol(operand2->getName());
+    }
+    else
+    {
+        addr = createOperandFromValue(operand2);
+    }
 
     auto storeMachineInst = InstructionFactory::createStore(value, addr);
     storeMachineInst->setComment("Store to memory");
