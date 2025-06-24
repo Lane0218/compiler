@@ -22,7 +22,7 @@ namespace IRpass {
 bool DeadCodeElimination::runOnTarget(sysy::Function* function) {
     if (!function) return false;
     
-    std::cout << "运行激进死代码删除优化: " << function->getName() << std::endl;
+    std::cout << "[DCE] 运行激进死代码删除优化: " << function->getName() << std::endl;
     
     // 重置统计信息
     instructionsRemoved = 0;
@@ -31,7 +31,7 @@ bool DeadCodeElimination::runOnTarget(sysy::Function* function) {
     // 执行ADCE
     performADCE(function);
     
-    std::cout << "激进死代码删除完成: 删除了 " << instructionsRemoved 
+    std::cout << "[DCE] 激进死代码删除完成: 删除了 " << instructionsRemoved 
               << " 条指令, " << variablesRemoved << " 个变量" << std::endl;
     
     return instructionsRemoved > 0 || variablesRemoved > 0;

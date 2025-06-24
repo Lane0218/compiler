@@ -656,7 +656,7 @@ bool SCCP::runonfunction(sysy::Function* function) {
 void SCCP::removeBasicBlockSafe(BasicBlock *block) {
     if (!block) return;
     
-    std::cout << "[DCE] 删除不可达基本块: " << block->getName() << std::endl;
+    std::cout << "[SCCP] 删除不可达基本块: " << block->getName() << std::endl;
     
     // 1. 处理前驱块的终结指令
     // 不可达基本块的前驱可能通过条件跳转指向它，但这个分支永远不会执行
@@ -676,7 +676,7 @@ void SCCP::removeBasicBlockSafe(BasicBlock *block) {
             if (thenBlock == block && elseBlock == block) {
                 // 两个分支都指向不可达块，这种情况很少见
                 // 可能是 br i1 undef, label %dead, label %dead
-                std::cout << "[DCE] 条件跳转的两个分支都指向不可达块，转换为无条件跳转到第一个后继" << std::endl;
+                std::cout << "[SCCP] 条件跳转的两个分支都指向不可达块，转换为无条件跳转到第一个后继" << std::endl;
                 
                 if (!block->getSuccessors().empty()) {
                     pred->removeInstructionSafe(terminator);
@@ -692,7 +692,7 @@ void SCCP::removeBasicBlockSafe(BasicBlock *block) {
                 
             } else if (thenBlock == block) {
                 // then 分支指向不可达块，转换为无条件跳转到 else 分支
-                std::cout << "[DCE] 条件跳转的 then 分支指向不可达块，转换为无条件跳转到 else 分支" << std::endl;
+                std::cout << "[SCCP] 条件跳转的 then 分支指向不可达块，转换为无条件跳转到 else 分支" << std::endl;
                 
                 pred->removeInstructionSafe(terminator);
                 IRBuilder builder(pred);
@@ -703,7 +703,7 @@ void SCCP::removeBasicBlockSafe(BasicBlock *block) {
                 
             } else if (elseBlock == block) {
                 // else 分支指向不可达块，转换为无条件跳转到 then 分支
-                std::cout << "[DCE] 条件跳转的 else 分支指向不可达块，转换为无条件跳转到 then 分支" << std::endl;
+                std::cout << "[SCCP] 条件跳转的 else 分支指向不可达块，转换为无条件跳转到 then 分支" << std::endl;
                 
                 pred->removeInstructionSafe(terminator);
                 IRBuilder builder(pred);
@@ -749,7 +749,7 @@ void SCCP::removeBasicBlockSafe(BasicBlock *block) {
     // 4. 从函数中移除基本块
     block->getParent()->removeBasicBlock(block);
     
-    std::cout << "[DCE] 成功删除不可达基本块: " << block->getName() << std::endl;
+    std::cout << "[SCCP] 成功删除不可达基本块: " << block->getName() << std::endl;
 }
 
 

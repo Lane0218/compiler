@@ -26,6 +26,7 @@ static bool mergeEmptyBlocks(Function* func) {
                 if (static_cast<UncondBrInst*>(term)->getBlock() != succ) continue;
                 // 修改pred的终结指令
                 Instruction* predTerm = pred->getTerminator();
+                std::cout << "[SimplifyCFG] 合并空块: " << block->getName() << " 到 " << pred->getName() << std::endl;
                 if (auto* br = dynamic_cast<UncondBrInst*>(predTerm)) {
                     if (br->getBlock() == block) {
                         br->setOperand(0, succ);
@@ -81,6 +82,7 @@ static bool removeUnreachableBlocks(Function* func) {
     }
     for (auto* block : toDelete) {
         // 清理phi引用
+       std::cout << "[SimplifyCFG] 移除不可达块: " << block->getName() << std::endl;
         for (auto* succ : block->getSuccessors()) {
             for (auto& instPtr : succ->getInstructions()) {
                 if (auto* phi = dynamic_cast<PhiInst*>(instPtr.get())) {
@@ -107,6 +109,7 @@ static bool removeSingleIncomingPhi(Function* func) {
             auto* phi = dynamic_cast<PhiInst*>(it->get());
             if (!phi) break;
             if (phi->getNumIncomings() == 1) {
+                std::cout << "[SimplifyCFG] 移除只有一个incoming的phi节点: " << phi->getName() << std::endl;
                 Value* v = phi->getIncomingValue(0);
                 phi->replaceAllUsesWith(v);
                 it = insts.erase(it);
@@ -133,6 +136,7 @@ static bool foldConstantBranches(Function* func) {
         bool condTrue = cval->getBool();
         BasicBlock* target = condTrue ? condbr->getThenBlock() : condbr->getElseBlock();
         BasicBlock* removed = condTrue ? condbr->getElseBlock() : condbr->getThenBlock();
+        std::cout << "[SimplifyCFG] 恒定条件分支折叠: " << block->getName() << " 到 " << target->getName() << std::endl;
         // 替换为无条件跳转
         auto& insts = block->getInstructions();
         insts.pop_back();
@@ -146,12 +150,20 @@ static bool foldConstantBranches(Function* func) {
                 phi->removeIncomingValue(block);
             }
         }
+        block->getSuccessors().clear();
+        block->addSuccessor(target);
+        removed->removePredecessor(block);
+
+        if (std::find(target->getPredecessors().begin(), target->getPredecessors().end(), block) == target->getPredecessors().end()) {
+            target->addPredecessor(block);
+        }
         changed = true;
     }
     return changed;
 }
 
 bool SimplifyCFG::runOnTarget(Function* func) {
+    std::cout << "[SimplifyCFG] 运行简化控制流图: " << func->getName() << std::endl;
     bool changed = false;
     bool localChanged;
     do {

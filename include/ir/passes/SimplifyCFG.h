@@ -10,6 +10,5 @@ public:
     SimplifyCFG() : FunctionPass("SimplifyCFG") {}
     // 返回是否有变化
     bool runOnTarget(sysy::Function* func) override;
-    bool runonfunction(sysy::Function* func);
 };
 }
