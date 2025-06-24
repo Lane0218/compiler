@@ -28,11 +28,14 @@ void SCCPAnalysis::analyze() {
     
     // 标记入口基本块为可执行
     if (!function->getBasicBlocks().empty()) {
-        BasicBlock* entry = function->getBasicBlocks().begin()->get();
+        BasicBlock* entry = function->getEntryBlock();
+        std::cout << "插入 entry block: " << entry << " name=" << entry->getName() << std::endl;
         executableBlocks.insert(entry);
+
         
         // 将入口基本块的所有指令加入工作列表
         for (auto& inst : entry->getInstructions()) {
+            std::cout << "  加入指令: " << inst.get() << " parent=" << inst->getParent() << " parentname=" << inst->getParent()->getName() <<  std::endl;
             addInstructionToWorkList(inst.get());
         }
     }
@@ -43,8 +46,10 @@ void SCCPAnalysis::analyze() {
         while (!instWorkList.empty()) {
             Instruction* inst = instWorkList.front();
             instWorkList.pop();
-            
-            if (isExecutable(inst->getParent())) {
+            bool isExe = isExecutable(inst->getParent());
+            std::cout << "判断指令: " << inst->getKind() << " parent=" << inst->getParent()->getName()
+            << " isExe=" << isExe << std::endl;
+            if (isExe) {
                 processInstruction(inst);
             }
         }
@@ -243,7 +248,7 @@ SCCPValueInfo SCCPAnalysis::foldBinaryInst(BinaryInst* inst) {
                 case Value::kFSub: result_val = lhs->getFloat() - rhs->getFloat(); break;
                 case Value::kFMul: result_val = lhs->getFloat() * rhs->getFloat(); break;
                 case Value::kFDiv: 
-                    if (rhs->getFloat() == 0.0f) { newInfo.markBottom(); return newInfo; }
+                    if (std::fabs(rhs->getFloat()) < 1e-8f) { newInfo.markBottom(); return newInfo; }
                     result_val = lhs->getFloat() / rhs->getFloat(); break;
                 default: newInfo.markBottom(); return newInfo;
             }
@@ -464,17 +469,21 @@ void SCCPAnalysis::processBranchInstruction(Instruction* branch) {
         addEdgeToWorkList(branch->getParent(), target);
     } else if (branch->getKind() == Value::kCondBr) {
         // 条件分支
+        std::cout << "[SCCP] 处理条件分支: " << branch->getParent()->getName() << std::endl;
+        if(branch->getParent()->getName()=="if.cond.1"){
+            std::cout<<1;
+        }
         auto condBr = static_cast<CondBrInst*>(branch);
         Value* condition = condBr->getCondition();
         SCCPValueInfo condInfo = getValueInfo(condition);
-        
+
         if (condInfo.isConstant()) {
             // 条件是常量，只有一个分支可执行
             auto constCond = static_cast<ConstantValue*>(condInfo.constantValue);
-            bool condValue = (constCond->getInt() != 0);
-            
+            bool condValue = (constCond->getBool());
             BasicBlock* target = condValue ? condBr->getThenBlock() : condBr->getElseBlock();
             addEdgeToWorkList(branch->getParent(), target);
+            BranchToConvert.insert(std::make_pair(condBr,target));
         } else if (condInfo.isBottom()) {
             // 条件不确定，两个分支都可能执行
             addEdgeToWorkList(branch->getParent(), condBr->getThenBlock());
@@ -536,7 +545,7 @@ Value* SCCPAnalysis::getConstantValue(Value* value) const {
 }
 
 // SCCP Pass 实现
-bool SCCP::runOnTarget(sysy::Function* function) {
+bool SCCP::runonfunction(sysy::Function* function) {
     if (!function) return false;
     
     bool changed = false;
@@ -551,7 +560,7 @@ bool SCCP::runOnTarget(sysy::Function* function) {
     
     // 应用 SCCP 结果
     const auto& executableBlocks = sccpAnalysis->getExecutableBlocks();
-    
+    const auto& condBrsToConvert = sccpAnalysis->getBranchToConvert();
     for (auto& block : function->getBasicBlocks()) {
         if (!block) continue;
         
@@ -588,6 +597,33 @@ bool SCCP::runOnTarget(sysy::Function* function) {
             continue;
         }
     }
+    /*
+    // 把条件跳转变成无条件跳转
+    struct CondBrReplaceInfo {
+        CondBrInst* condBr;
+        BasicBlock* block;      // condBr 的 parent
+        BasicBlock* target;     // 跳转目标
+        BasicBlock* removeBlock;// 需要断开的后继
+    };
+    std::vector<CondBrReplaceInfo> Convert;
+    for (auto& pair : condBrsToConvert) {
+        CondBrInst* condBr = pair.first;
+        BasicBlock* target = pair.second;
+        BasicBlock* block = condBr->getParent();
+        BasicBlock* removeBlock = condBr->getThenBlock() == target ? condBr->getElseBlock() : condBr->getThenBlock();
+        Convert.push_back({condBr, block, target, removeBlock});
+    }
+    for (auto& info : Convert) {
+        info.block->removeInstructionSafe(info.condBr);
+        IRBuilder builder(info.block);
+        builder.createUncondBrInst(info.target, {});
+        info.removeBlock->removePredecessor(info.block);
+        info.block->removeSuccessor(info.removeBlock);
+        // 用工具函数移除 phi incoming
+        removePhiIncomingFrom(info.removeBlock, info.block);
+    }
+
+    */
     
     // 删除死代码（不可执行的基本块）
     std::vector<BasicBlock*> blocksToDelete;
@@ -598,16 +634,133 @@ bool SCCP::runOnTarget(sysy::Function* function) {
     }
     
     for (auto* block : blocksToDelete) {
-        // 这里需要实现基本块删除逻辑
-        // removeBasicBlock(block);
-        changed = true;
+        if (block && block->getParent()) {
+            std::cout << "[SCCP] 删除死代码基本块: " << block->getName() << std::endl;
+            removeBasicBlockSafe(block);
+            changed = true;
+        }
     }
-    
+    std::ofstream fout("myfunc_cfg.dot");
+    IRpass::printCFG(function, fout);
+    fout.close();
+    // 然后用 dot -Tpng myfunc_cfg.dot -o myfunc_cfg.png 可视化
     std::cout << "[SCCP] 完成: " << function->getName() 
               << " 替换了 " << toReplace.size() << " 个常量" 
               << " 删除了 " << blocksToDelete.size() << " 个死基本块"
               << (changed ? " (有变化)" : " (无变化)") << std::endl;
     
+    return changed;
+}
+
+
+void SCCP::removeBasicBlockSafe(BasicBlock *block) {
+    if (!block) return;
+    
+    std::cout << "[DCE] 删除不可达基本块: " << block->getName() << std::endl;
+    
+    // 1. 处理前驱块的终结指令
+    // 不可达基本块的前驱可能通过条件跳转指向它，但这个分支永远不会执行
+    std::vector<BasicBlock*> predecessors = block->getPredecessors(); // 复制一份，避免迭代时修改
+    
+    for (auto* pred : predecessors) {
+        if (!pred) continue;
+        
+        Instruction* terminator = pred->getTerminator();
+        if (!terminator) continue;
+        
+        if (auto* condBr = dynamic_cast<CondBrInst*>(terminator)) {
+            // 条件跳转指令
+            BasicBlock* thenBlock = condBr->getThenBlock();
+            BasicBlock* elseBlock = condBr->getElseBlock();
+            
+            if (thenBlock == block && elseBlock == block) {
+                // 两个分支都指向不可达块，这种情况很少见
+                // 可能是 br i1 undef, label %dead, label %dead
+                std::cout << "[DCE] 条件跳转的两个分支都指向不可达块，转换为无条件跳转到第一个后继" << std::endl;
+                
+                if (!block->getSuccessors().empty()) {
+                    pred->removeInstructionSafe(terminator);
+                    IRBuilder builder(pred);
+                    BasicBlock* target = block->getSuccessors()[0];
+                    builder.createUncondBrInst(target,{});
+                    
+                    // 更新 CFG
+                    pred->removeSuccessor(block);
+                    pred->addSuccessor(target);
+                    target->addPredecessor(pred);
+                }
+                
+            } else if (thenBlock == block) {
+                // then 分支指向不可达块，转换为无条件跳转到 else 分支
+                std::cout << "[DCE] 条件跳转的 then 分支指向不可达块，转换为无条件跳转到 else 分支" << std::endl;
+                
+                pred->removeInstructionSafe(terminator);
+                IRBuilder builder(pred);
+                builder.createUncondBrInst(elseBlock,{});
+                
+                // 更新 CFG：pred 现在只跳转到 elseBlock
+                pred->removeSuccessor(block); // 移除到 block 的连接
+                
+            } else if (elseBlock == block) {
+                // else 分支指向不可达块，转换为无条件跳转到 then 分支
+                std::cout << "[DCE] 条件跳转的 else 分支指向不可达块，转换为无条件跳转到 then 分支" << std::endl;
+                
+                pred->removeInstructionSafe(terminator);
+                IRBuilder builder(pred);
+                builder.createUncondBrInst(thenBlock,{});
+                
+                // 更新 CFG：pred 现在只跳转到 thenBlock
+                pred->removeSuccessor(block); // 移除到 block 的连接
+            }
+            
+        } else if (auto* br = dynamic_cast<UncondBrInst*>(terminator)) {
+            // 无条件跳转指向不可达块
+            // 这种情况理论上不应该发生，因为如果有无条件跳转到某个块，那个块就是可达的
+            std::cout << "[WARNING] 发现无条件跳转指向不可达块: " 
+                      << pred->getName() << " -> " << block->getName() << std::endl;
+            
+            // 如果不可达块有后继，重定向到第一个后继
+            if (!block->getSuccessors().empty()) {
+                BasicBlock* target = block->getSuccessors()[0];
+                br->setOperand(0, target);
+                
+                // 更新 CFG
+                pred->removeSuccessor(block);
+                pred->addSuccessor(target);
+                target->addPredecessor(pred);
+            }
+        }
+    }
+    
+    // 2. 处理后继块中的 phi 节点
+    std::vector<BasicBlock*> successors = block->getSuccessors(); // 复制一份
+    
+    for (auto* succ : successors) {
+        if (!succ) continue;
+        removePhiIncomingFrom(succ, block);
+        // 更新后继块的前驱列表
+        succ->removePredecessor(block);
+    }
+    
+    // 3. 清理当前块的前驱后继关系和指令
+    block->getSuccessors().clear();
+    block->getPredecessors().clear();
+    block->getInstructions().clear();
+    // 4. 从函数中移除基本块
+    block->getParent()->removeBasicBlock(block);
+    
+    std::cout << "[DCE] 成功删除不可达基本块: " << block->getName() << std::endl;
+}
+
+
+bool SCCP::runOnTarget(sysy::Function* function) {
+    bool changed = false;
+    bool localChanged;
+    do {
+        localChanged = runonfunction(function);
+        changed = changed || localChanged;
+    } while (localChanged);
+    //renameSSA(function);
     return changed;
 }
 
@@ -624,6 +777,41 @@ void SCCP::replaceInstructionWithConstant(sysy::Instruction* inst, sysy::Value* 
         instructions.remove_if([&](const std::unique_ptr<Instruction>& i) { 
             return i.get() == inst; 
         });
+    }
+}
+
+// 工具函数：移除块中所有phi节点来自某前驱的incoming
+void SCCP::removePhiIncomingFrom(BasicBlock* block, BasicBlock* pred) {
+    std::vector<PhiInst*> phisToRemove;
+    for (auto& instPtr : block->getInstructions()) {
+        if (auto* phi = dynamic_cast<PhiInst*>(instPtr.get())) {
+            // 移除来自不可达基本块的 phi 操作数
+            phi->removeIncomingValue(pred);
+            std::cout << "[SCCP] 从 phi 节点移除不可达分支: " 
+                        << block->getName() << " -> " << pred->getName() << std::endl;
+            
+            // 检查 phi 节点是否还有操作数
+            if (phi->getNumIncomings() == 0) {
+                std::cout << "[SCCP] phi 节点没有操作数了，标记删除: " 
+                            << phi->getName() << std::endl;
+                phisToRemove.push_back(phi);
+            } else if (phi->getNumIncomings() == 1) {
+                // 如果 phi 节点只有一个操作数，可以用该操作数替换整个 phi 节点
+                Value* singleValue = phi->getIncomingValue(0);
+                std::cout << "[SCCP] phi 节点只有一个操作数，用 " 
+                            << singleValue->getName() << " 替换 " 
+                            << phi->getName() << std::endl;
+                
+                // 替换所有使用
+                phi->replaceAllUsesWith(singleValue);
+                phisToRemove.push_back(phi);
+            }
+        }
+    }
+    
+    // 删除无用的 phi 节点
+    for (auto* phi : phisToRemove) {
+        block->removeInstructionSafe(phi);
     }
 }
 

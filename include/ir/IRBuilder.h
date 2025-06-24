@@ -269,15 +269,15 @@ public:
     return createBinaryInst(Instruction::kFCmpGE, Type::getI1Type(), lhs,
                             rhs, name);
   }
-  ReturnInst *createReturnInst(Value *value = nullptr) {
-    auto inst = new ReturnInst(value);
+  ReturnInst *createReturnInst(Value *value = nullptr,BasicBlock* parent = nullptr) {
+    auto inst = new ReturnInst(value,parent);
     assert(inst);
     block->getInstructions().emplace(position, inst);
     return inst;
   }
-  UncondBrInst *createUncondBrInst(BasicBlock *block,
+  UncondBrInst *createUncondBrInst(BasicBlock *targetBlock,
                                    std::vector<Value *> args) {
-    auto inst = new UncondBrInst(block, args, block);
+    auto inst = new UncondBrInst(targetBlock, args, block);
     assert(inst);
     block->getInstructions().emplace(position, inst);
     return inst;

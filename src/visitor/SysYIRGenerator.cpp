@@ -175,15 +175,15 @@ std::any SysYIRGenerator::visitFuncDef(SysYParser::FuncDefContext *ctx) {
     if (lastBB->getInstructions().empty() || !lastBB->getInstructions().back()->isTerminator()) {
         if (func->getReturnType()->isVoid()) {
             // void 函数自动添加 ret void
-            builder.createReturnInst(nullptr);
+            builder.createReturnInst(nullptr,lastBB);
         } else {
             if(funcName=="main"){
                 int zero=0;
                 float fzero=0;
                 if(func->getReturnType()->isI32())
-                    builder.createReturnInst(ConstantValue::get(zero));
+                    builder.createReturnInst(ConstantValue::get(zero),lastBB);
                 if(func->getReturnType()->isFloat())
-                    builder.createReturnInst(ConstantValue::get(fzero));
+                    builder.createReturnInst(ConstantValue::get(fzero),lastBB);
             }
             // 非void函数,且非main函数缺少return语句，这是错误
             throw SemanticError("Non-void function '" + func->getName() + 
