@@ -29,7 +29,7 @@ std::any SysYIRGenerator::visitDecl(SysYParser::DeclContext *ctx)
     }
 }
 
-/*辅助函数*/
+
 Value *createZeroValue(Type *type)
 {
     if (type->isInt())
@@ -120,81 +120,97 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
     Value *initValue = nullptr;
     if (initVal)
     {
-        
-        // 3.1 优先处理简单字面量
-        if (initVal->exp())
+        try
         {
-            auto expResult = initVal->exp()->accept(this);
-
-            // 处理整型字面量
-            if (expResult.type() == typeid(int))
+            // 3.1 优先处理简单字面量
+            if (initVal->exp())
             {
-                int val = std::any_cast<int>(expResult);
-                if (baseType->isFloat())
-                {
-                    initValue = ConstantValue::get(static_cast<float>(val));
-                    std::cout << "Created float constant: " << val << ".0" << std::endl;
-                }
-                else
-                {
-                    initValue = ConstantValue::get(val);
-                }
-            }
-            // 处理浮点字面量
-            else if (expResult.type() == typeid(float))
-            {
-                float val = std::any_cast<float>(expResult);
-                if (baseType->isInt())
-                {
-                    initValue = ConstantValue::get(static_cast<int>(val));
-                }
-                else
-                {
-                    initValue = ConstantValue::get(val);
-                }
-            }
-            // 处理复杂表达式结果
-            else if (expResult.has_value() && expResult.type() == typeid(Value *))
-            {
-                initValue = std::any_cast<Value *>(expResult);
+                auto expResult = initVal->exp()->accept(this);
 
-                // 安全解引用
-                if (initValue->getType()->isPointer() && !initValue->getType()->isFunction())
+                // 处理整型字面量
+                if (expResult.type() == typeid(int))
                 {
-                    initValue = builder.createLoadInst(initValue);
-                }
-
-                // 类型转换
-                if (initValue->getType() != baseType)
-                {
-                    if (!mTables.isGlobalScope())
+                    int val = std::any_cast<int>(expResult);
+                    if (baseType->isFloat())
                     {
-                        if (baseType->isInt() && initValue->getType()->isFloat())
-                        {
-                            initValue = builder.createFtoIInst(initValue);
-                        }
-                        else if (baseType->isFloat() && initValue->getType()->isInt())
-                        {
-                            initValue = builder.createItoFInst(initValue);
-                        }
+                        initValue = ConstantValue::get(static_cast<float>(val));
+                        std::cout << "Created float constant: " << val << ".0" << std::endl;
                     }
-                    else{
-                            ConstantValue *cv = dynamic_cast<ConstantValue *>(initValue);
-
-                        if (baseType->isInt() && initValue->getType()->isFloat()) {
-                            initValue = ConstantValue::get(static_cast<int>(cv->getFloat()));
-                        } else if (baseType->isFloat() && initValue->getType()->isInt()) {
-                            // 整型转浮点的常量表达式（如 SIToFP）
-                            initValue = ConstantValue::get(static_cast<float>(cv->getInt()));
-                        }
+                    else
+                    {
+                        initValue = ConstantValue::get(val);
                     }
                 }
+                // 处理浮点字面量
+                else if (expResult.type() == typeid(float))
+                {
+                    float val = std::any_cast<float>(expResult);
+                    if (baseType->isInt())
+                    {
+                        initValue = ConstantValue::get(static_cast<int>(val));
+                    }
+                    else
+                    {
+                        initValue = ConstantValue::get(val);
+                    }
+                }
+                // 处理复杂表达式结果
+                else if (expResult.has_value() && expResult.type() == typeid(Value *))
+                {
+                    initValue = std::any_cast<Value *>(expResult);
 
+                    // 安全解引用
+                    if (initValue->getType()->isPointer() && !initValue->getType()->isFunction())
+                    {
+                        initValue = builder.createLoadInst(initValue);
+                    }
+
+                    // 类型转换
+                    if (initValue->getType() != baseType)
+                    {
+                        if (!mTables.isGlobalScope())
+                        {
+                            if (baseType->isInt() && initValue->getType()->isFloat())
+                            {
+                                initValue = builder.createFtoIInst(initValue);
+                            }
+                            else if (baseType->isFloat() && initValue->getType()->isInt())
+                            {
+                                initValue = builder.createItoFInst(initValue);
+                            }
+                        }
+                        else{
+                             ConstantValue *cv = dynamic_cast<ConstantValue *>(initValue);
+
+                            if (baseType->isInt() && initValue->getType()->isFloat()) {
+                                initValue = ConstantValue::get(static_cast<int>(cv->getFloat()));
+                            } else if (baseType->isFloat() && initValue->getType()->isInt()) {
+                                // 整型转浮点的常量表达式（如 SIToFP）
+                                initValue = ConstantValue::get(static_cast<float>(cv->getInt()));
+                            }
+                        }
+                    }
+
+    
+                }
+            }
+            // 3.2 处理数组等复杂初始化
+            else
+            {
+                //initValue = std::any_cast<Value *>(processArrayInit(initVal, baseType, this, dimensions));
 
             }
         }
-            
-        
+        catch (const std::bad_any_cast &e)
+        {
+            std::cerr << "WARNING: Type cast failed for variable " << name << ": " << e.what() << std::endl;
+            initValue = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
+        }
+        catch (...)
+        {
+            std::cerr << "WARNING: Unknown error initializing variable " << name << std::endl;
+            initValue = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
+        }
     }
 
     // 4. 处理全局变量（增加空指针检查）
@@ -389,80 +405,97 @@ std::any SysYIRGenerator::processConstDef(
     Value *initValue = nullptr;
     if (initVal)
     {
-        
-        // 3.1 优先处理简单字面量
-        if (initVal->constExp())
+        try
         {
-            auto expResult = initVal->constExp()->accept(this);
-
-            // 处理整型字面量
-            if (expResult.type() == typeid(int))
+            // 3.1 优先处理简单字面量
+            if (initVal->constExp())
             {
-                int val = std::any_cast<int>(expResult);
-                if (baseType->isFloat())
-                {
-                    initValue = ConstantValue::get(static_cast<float>(val));
-                    std::cout << "Created float constant: " << val << ".0" << std::endl;
-                }
-                else
-                {
-                    initValue = ConstantValue::get(val);
-                }
-            }
-            // 处理浮点字面量
-            else if (expResult.type() == typeid(float))
-            {
-                float val = std::any_cast<float>(expResult);
-                if (baseType->isInt())
-                {
-                    initValue = ConstantValue::get(static_cast<int>(val));
-                }
-                else
-                {
-                    initValue = ConstantValue::get(val);
-                }
-            }
-            // 处理复杂表达式结果
-            else if (expResult.has_value() && expResult.type() == typeid(Value *))
-            {
-                initValue = std::any_cast<Value *>(expResult);
+                auto expResult = initVal->constExp()->accept(this);
 
-                // 安全解引用
-                if (initValue->getType()->isPointer() && !initValue->getType()->isFunction())
+                // 处理整型字面量
+                if (expResult.type() == typeid(int))
                 {
-                    initValue = builder.createLoadInst(initValue);
-                }
-
-                // 类型转换
-                if (initValue->getType() != baseType)
-                {
-                    if (!mTables.isGlobalScope())
+                    int val = std::any_cast<int>(expResult);
+                    if (baseType->isFloat())
                     {
-                        if (baseType->isInt() && initValue->getType()->isFloat())
-                        {
-                            initValue = builder.createFtoIInst(initValue);
-                        }
-                        else if (baseType->isFloat() && initValue->getType()->isInt())
-                        {
-                            initValue = builder.createItoFInst(initValue);
-                        }
+                        initValue = ConstantValue::get(static_cast<float>(val));
+                        std::cout << "Created float constant: " << val << ".0" << std::endl;
                     }
-                    else{
-                            ConstantValue *cv = dynamic_cast<ConstantValue *>(initValue);
-
-                        if (baseType->isInt() && initValue->getType()->isFloat()) {
-                            initValue = ConstantValue::get(static_cast<int>(cv->getFloat()));
-                        } else if (baseType->isFloat() && initValue->getType()->isInt()) {
-                            // 整型转浮点的常量表达式（如 SIToFP）
-                            initValue = ConstantValue::get(static_cast<float>(cv->getInt()));
-                        }
+                    else
+                    {
+                        initValue = ConstantValue::get(val);
                     }
                 }
+                // 处理浮点字面量
+                else if (expResult.type() == typeid(float))
+                {
+                    float val = std::any_cast<float>(expResult);
+                    if (baseType->isInt())
+                    {
+                        initValue = ConstantValue::get(static_cast<int>(val));
+                    }
+                    else
+                    {
+                        initValue = ConstantValue::get(val);
+                    }
+                }
+                // 处理复杂表达式结果
+                else if (expResult.has_value() && expResult.type() == typeid(Value *))
+                {
+                    initValue = std::any_cast<Value *>(expResult);
 
+                    // 安全解引用
+                    if (initValue->getType()->isPointer() && !initValue->getType()->isFunction())
+                    {
+                        initValue = builder.createLoadInst(initValue);
+                    }
+
+                    // 类型转换
+                    if (initValue->getType() != baseType)
+                    {
+                        if (!mTables.isGlobalScope())
+                        {
+                            if (baseType->isInt() && initValue->getType()->isFloat())
+                            {
+                                initValue = builder.createFtoIInst(initValue);
+                            }
+                            else if (baseType->isFloat() && initValue->getType()->isInt())
+                            {
+                                initValue = builder.createItoFInst(initValue);
+                            }
+                        }
+                        else{
+                             ConstantValue *cv = dynamic_cast<ConstantValue *>(initValue);
+
+                            if (baseType->isInt() && initValue->getType()->isFloat()) {
+                                initValue = ConstantValue::get(static_cast<int>(cv->getFloat()));
+                            } else if (baseType->isFloat() && initValue->getType()->isInt()) {
+                                // 整型转浮点的常量表达式（如 SIToFP）
+                                initValue = ConstantValue::get(static_cast<float>(cv->getInt()));
+                            }
+                        }
+                    }
+
+    
+                }
+            }
+            // 3.2 处理数组等复杂初始化
+            else
+            {
+                //initValue = std::any_cast<Value *>(processArrayInit(initVal, baseType, this, dimensions));
 
             }
         }
-     
+        catch (const std::bad_any_cast &e)
+        {
+            std::cerr << "WARNING: Type cast failed for variable " << name << ": " << e.what() << std::endl;
+            initValue = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
+        }
+        catch (...)
+        {
+            std::cerr << "WARNING: Unknown error initializing variable " << name << std::endl;
+            initValue = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
+        }
     }
 
     // 4. 处理全局变量（增加空指针检查）
@@ -664,6 +697,14 @@ std::any SysYIRGenerator::processArrayInit(
                     
                 }
                 
+                // 对齐到当前维度的结束位置
+                /*if(dim > 0)
+                if (global_pos % strides[dim-1] != 0) {
+                    size_t step = strides[dim-1];
+                    if(global_pos % step != 0)
+                    size_t new_pos = ((global_pos / step) + 1) * step;
+                    global_pos = std::min(new_pos, init.size());  // 防止越界
+                }*/
                 if (dim > 0) {
                     size_t step = strides[dim-1];
                     size_t end_of_current_array = start_of_current_array + step;
@@ -816,8 +857,8 @@ std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
     SysYParser::BTypeContext *btype = nullptr;
     std::vector<Value *>      vs;
     isGlobaltContext = true;
-    // try
-    // {
+    try
+    {
         //处理常量
         if (auto constDecl = ctx->constDecl())
         {
@@ -854,14 +895,14 @@ std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
                     }
                 }
                 
-                // try
-                // {    
+                try
+                {    
                     vs.push_back(any_cast<Value *>(processConstDef(btype, name, initVal, isConst, dimensions)));        
-                // }
-                // catch (...)
-                // {
-                //     continue;
-                // }
+                }
+                catch (...)
+                {
+                    continue;
+                }
             }
         }
         else if (auto varDecl = ctx->varDecl())
@@ -878,6 +919,7 @@ std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
 
                 auto name = varDef->IDENT()->getText();
                 auto initVal = varDef->initVal();
+                
                // 解析数组维度
                 std::vector<size_t> dimensions;
                 
@@ -898,7 +940,7 @@ std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
                 }
             
 
-            // try {
+            try {
             // 调用 processVarDef 获取结果，这里假设返回的是 GlobalValue* 类型
             auto result = processVarDef(btype, name, initVal, isConst, dimensions);
 
@@ -914,16 +956,16 @@ std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
                         << name << ": expected GlobalValue*, got " 
                         << result.type().name() << std::endl;
             }
-        // } catch (const std::bad_any_cast& e) {
-        //     // 捕获 std::bad_any_cast 异常并打印错误信息
-        //     std::cerr << "Bad any_cast for variable " << name << ": " << e.what() << std::endl;
-        // } catch (const std::exception& e) {
-        //     // 捕获其他标准异常并打印错误信息
-        //     std::cerr << "Exception in processVarDef for variable " << name << ": " << e.what() << std::endl;
-        // } catch (...) {
-        //     // 捕获其他未知异常并打印错误信息
-        //     std::cerr << "Unknown exception in processVarDef for variable " << name << std::endl;
-        // }
+        } catch (const std::bad_any_cast& e) {
+            // 捕获 std::bad_any_cast 异常并打印错误信息
+            std::cerr << "Bad any_cast for variable " << name << ": " << e.what() << std::endl;
+        } catch (const std::exception& e) {
+            // 捕获其他标准异常并打印错误信息
+            std::cerr << "Exception in processVarDef for variable " << name << ": " << e.what() << std::endl;
+        } catch (...) {
+            // 捕获其他未知异常并打印错误信息
+            std::cerr << "Unknown exception in processVarDef for variable " << name << std::endl;
+        }
 
 
             }
@@ -932,11 +974,11 @@ std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
         // 打印所有全局变量
         std::cerr << "\n[DEBUG] Current global variables in module:" << std::endl;
         module->print(std::cerr);
-    // }
-    // catch (...)
-    // {
-    //     return vs;
-    // }
+    }
+    catch (...)
+    {
+        return vs;
+    }
     return vs;
 }
 
@@ -947,8 +989,8 @@ std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx)
     std::vector<Value *>      localVars;
     isGlobaltContext = false;
 
-    // try
-    // {
+    try
+    {
         // 处理常量声明
         if (auto constDecl = ctx->constDecl())
         {
@@ -968,8 +1010,22 @@ std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx)
                 auto        initVal = constDef->constInitVal();
                 //解析数组
                 std::vector<size_t> dimensions;
-     
+                /*auto expResult = initVal->exp()->accept(this);
 
+                // 处理整型字面量
+                if (expResult.type() == typeid(int))
+                {
+                    int val = std::any_cast<int>(expResult);
+                    if (baseType->isFloat())
+                    {
+                        initValue = ConstantValue::get(static_cast<float>(val));
+                        std::cout << "Created float constant: " << val << ".0" << std::endl;
+                    }
+                    else
+                    {
+                        initValue = ConstantValue::get(val);
+                    }
+                }*/
                 
                 for (auto dimExpr : constDef->constExp()) {
                     // 解析维度表达式
@@ -987,15 +1043,15 @@ std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx)
                 }
                 
                 // 处理常量初始化
-                // try
-                // {
+                try
+                {
                     Value *var = any_cast<Value *>(processConstDef(btype, name, initVal, isConst,dimensions));
                     localVars.push_back(var);
-                // }
-                // catch (...)
-                // {
-                //     continue;
-                // }
+                }
+                catch (...)
+                {
+                    continue;
+                }
             }
         }
         // 处理变量声明
@@ -1032,22 +1088,22 @@ std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx)
                     }
                 }
 
-                // try
-                // {
+                try
+                {
                     Value *var = any_cast<Value *>(processVarDef(btype, name, initVal, false, dimensions));
                     localVars.push_back(var);
-                // }
-                // catch (...)
-                // {
-                //     continue;
-                // }
+                }
+                catch (...)
+                {
+                    continue;
+                }
             }
         }
-    // }
-    // catch (...)
-    // {
-    //     return localVars;
-    // }
+    }
+    catch (...)
+    {
+        return localVars;
+    }
 
     return localVars;
 }
