@@ -7,6 +7,7 @@ set(IR_PASSES_SOURCES
     CommonSubexpressionElimination.cpp
     LoopOptimization.cpp
     LICM.cpp
+    StrengthReduction.cpp
     FunctionInlining.cpp
     MemoryOptimization.cpp
     SimplifyInstructions.cpp
