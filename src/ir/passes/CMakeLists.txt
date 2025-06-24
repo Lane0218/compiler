@@ -2,7 +2,6 @@
 project(ir_passes)
 
 set(IR_PASSES_SOURCES
-    ConstantFolding.cpp
     DeadCodeElimination.cpp
     CommonSubexpressionElimination.cpp
     LoopOptimization.cpp
@@ -18,7 +17,6 @@ set(IR_PASSES_SOURCES
 )
 
 set(IR_PASSES_HEADERS
-    ${CMAKE_SOURCE_DIR}/include/ir/passes/ConstantFolding.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/DeadCodeElimination.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/CommonSubexpressionElimination.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/Mem2Reg.h

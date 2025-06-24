@@ -327,9 +327,8 @@ public:
     PointerType* ptrType = dynamic_cast<PointerType*>(pointer->getType());
     assert(ptrType && "GEP pointer operand must be pointer type");
     std::vector<Value*> fullIndices;
-    Type* elementType = ptrType->getBaseType();
     fullIndices.insert(fullIndices.end(), indices.begin(), indices.end());
-    auto* inst = new GetElementPtrInst(resultType, pointer, fullIndices, {}, {}, block, name);
+    auto* inst = new GetElementPtrInst(resultType, pointer, fullIndices, dims, cur_dims, block, name);
     
     block->getInstructions().emplace(position, inst);
     return inst;

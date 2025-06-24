@@ -483,8 +483,7 @@ void SCCPAnalysis::processBranchInstruction(Instruction* branch) {
             bool condValue = (constCond->getBool());
             BasicBlock* target = condValue ? condBr->getThenBlock() : condBr->getElseBlock();
             addEdgeToWorkList(branch->getParent(), target);
-            BranchToConvert.insert(std::make_pair(condBr,target));
-        } else if (condInfo.isBottom()) {
+        } else  {
             // 条件不确定，两个分支都可能执行
             addEdgeToWorkList(branch->getParent(), condBr->getThenBlock());
             addEdgeToWorkList(branch->getParent(), condBr->getElseBlock());
@@ -560,10 +559,11 @@ bool SCCP::runonfunction(sysy::Function* function) {
     
     // 应用 SCCP 结果
     const auto& executableBlocks = sccpAnalysis->getExecutableBlocks();
-    const auto& condBrsToConvert = sccpAnalysis->getBranchToConvert();
     for (auto& block : function->getBasicBlocks()) {
         if (!block) continue;
-        
+        if(block->getName()=="if.merge.1"){
+            std::cout<<1;
+        }
         // 跳过不可执行的基本块
         if (executableBlocks.find(block.get()) == executableBlocks.end()) {
             std::cout << "[SCCP] 跳过不可执行基本块: " << block->getName() << std::endl;
@@ -572,8 +572,8 @@ bool SCCP::runonfunction(sysy::Function* function) {
         
         for (auto& instPtr : block->getInstructions()) {
             sysy::Instruction* inst = instPtr.get();
-            if (!inst || inst->isTerminator()) continue;
-            
+            if (!inst || inst->isTerminator() || inst->getKind() == Value::kPhi) continue;
+
             try {
                 // 检查指令是否可以被常量替换
                 if (sccpAnalysis->isConstant(inst)) {
