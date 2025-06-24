@@ -34,6 +34,12 @@ void SideEffectInfo::performAnalysis() {
     std::cout << "SideEffect analysis not implemented yet" << std::endl;
 }
 
+void LoopInfo::performAnalysis() {
+    if (!passUnit || !domTreeInfo_) return;
+    LoopAnalysis analyzer;
+    analyzer.analyze(passUnit, domTreeInfo_, this);
+}
+
 // IRPassInfoManager 实现
 IRPassInfoManager::IRPassInfoManager(sysy::Module* module) : mModule(module) {
     initialize();
@@ -52,8 +58,9 @@ void IRPassInfoManager::initialize() {
     if (mModule) {
         // 这里需要根据实际的 Module 接口调整
         for (auto& [name, func] : *(mModule->getFunctions())) {
-            mLoopInfo[func] = std::make_unique<LoopInfo>(func);
             mDomTreeInfo[func] = std::make_unique<DomTreeInfo>(func);
+            mLoopInfo[func] = std::make_unique<LoopInfo>(func, mDomTreeInfo[func].get());
+            
         }
     }
 }
@@ -61,7 +68,7 @@ void IRPassInfoManager::initialize() {
 LoopInfo* IRPassInfoManager::getLoopInfo(sysy::Function* f) {
     auto it = mLoopInfo.find(f);
     if (it == mLoopInfo.end()) {
-        mLoopInfo[f] = std::make_unique<LoopInfo>(f);
+        mLoopInfo[f] = std::make_unique<LoopInfo>(f, mDomTreeInfo[f].get());
         it = mLoopInfo.find(f);
     }
     if (!it->second->getValid()) {
@@ -155,10 +162,6 @@ bool IRPassInfoManager::isValid(sysy::Function* f) {
 
 
 
-void LoopInfo::performAnalysis() {
-    /*auto domTreeInfo = getDomTreeInfo(f);
-    LoopAnalysis analyzer;
-    analyzer.analyze(f, domTreeInfo, loopInfo);*/
-}
+
 
 } // namespace IRpass

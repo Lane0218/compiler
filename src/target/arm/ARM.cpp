@@ -317,7 +317,7 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
     DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, "重新计算函数 " + func->getName() + " 的栈布局");
     
     // 计算栈帧大小
-    int stackSize = 16; // 基础栈帧大小，用于保存FP/LR
+    int stackSize = 0; // 基础栈帧大小，用于保存FP/LR
     
     // 1. 分配局部变量空间
     // 变量从栈底向上分配，通过FP访问

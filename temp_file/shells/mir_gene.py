@@ -13,7 +13,7 @@ irD_name="./temp_file/my_mid/my_mir/"+dirname+"/"
 lgD_name="./temp_file/log/m_log/"+dirname+"/"
 file_name="./temp_file/my_mid/my_mir/sh/mir_"+dirname+".sh"
 sysy_name="./build/bin/compiler"
-control="--emit-mir --enable-ir-opt -o"
+control="--emit-mir -o"
 # 创建必要的目录
 os.makedirs(os.path.dirname(file_name), exist_ok=True)
 os.makedirs(irD_name, exist_ok=True)

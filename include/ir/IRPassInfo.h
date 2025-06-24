@@ -90,10 +90,12 @@ public:
 // 循环分析信息
 class LoopInfo : public FunctionAnalysisInfo {
 public:
-    explicit LoopInfo(sysy::Function* func) : FunctionAnalysisInfo(func) {}
+    explicit LoopInfo(sysy::Function* func, DomTreeInfo* domTreeInfo = nullptr)
+        : FunctionAnalysisInfo(func), domTreeInfo_(domTreeInfo) {}
     std::vector<Loop*> loops;
     std::unordered_map<sysy::BasicBlock*, Loop*> headToLoop;
     std::unordered_map<sysy::BasicBlock*, int> loopLevel;
+    DomTreeInfo* domTreeInfo_ = nullptr;
     
     void setLooplevel(sysy::BasicBlock* bb, int level) {
         loopLevel[bb] = level;
@@ -236,6 +238,8 @@ public:
     void refresh();
     void clear();
     bool isValid(sysy::Function* f);
+
+    sysy::Module* getModule() const { return mModule; }
 
 private:
     // 持有指向IR模块的指针，这是所有分析的上下文
