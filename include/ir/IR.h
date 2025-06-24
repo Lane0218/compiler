@@ -815,6 +815,9 @@ public:
     const std::vector<BasicBlock *> &getSuccessors() const {
         return successors;
     }
+
+    // 安全删除指令：先断开 use，再从 instructions 列表中移除
+    void removeInstructionSafe(Instruction* inst);
 }; // class BasicBlock
 
 //! User is the abstract base type of `Value` types which use other `Value` as
@@ -1458,6 +1461,23 @@ public:
         addOperand(value);
         addOperand(block);
     }
+    
+    void removeIncomingValue(BasicBlock *block)
+    {
+        assert(block != nullptr && "PhiInst::removeIncomingValue: block不能为nullptr!");
+        
+        for (int i = getNumIncomings() - 1; i >= 0; i--) {
+            if (getIncomingBlock(i) == block) {
+                std::cerr << "[PhiInst::removeIncomingValue] 移除来自基本块 " 
+                         << block->getName() << " 的 incoming 值" << std::endl;
+                removeIncoming(i);
+                return; // 假设每个基本块最多只有一个对应的值
+            }
+        }
+        
+        std::cerr << "[PhiInst::removeIncomingValue] 警告: 未找到来自基本块 " 
+                 << block->getName() << " 的 incoming 值" << std::endl;
+    }
     int getNumIncomings() const
     {
         return getNumOperands() / 2;
@@ -1617,6 +1637,7 @@ public:
     }
     void removeBasicBlock(BasicBlock *block)
     {
+        assert(block && block->getPredecessors().size() == 0 && block->getSuccessors().size() == 0);
         blocks.remove_if([&](std::unique_ptr<BasicBlock> &b) -> bool { return block == b.get(); });
     }
     int allocateVariableID()
