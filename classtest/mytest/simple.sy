@@ -1,5 +1,5 @@
 //test the priority of add and mul
-int e;
+int e,f,g;
 int main(){
     int a, b, c, d;
     a = 10;
@@ -11,5 +11,8 @@ int main(){
     c = 2;
     d = 2;
     e = 12;
+    g = a + b;
+    c = 16 - g;
+    f = e + g;
     return c + a * b - d; 
 }

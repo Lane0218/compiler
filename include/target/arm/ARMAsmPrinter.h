@@ -46,6 +46,7 @@ private:
     int indentLevel;
     int indentSize;
     int tempLabelCounter;
+
     
     // Helper methods for formatting output
     void printIndent();
@@ -72,14 +73,16 @@ private:
     std::string getRegisterName(int regNum, bool isFloat = false);
     
 public:
+    ARMModule *cur_module;
+    ARMFunction *cur_func;
     // Constructors
     ARMAsmPrinter(std::ostream &os);
     ARMAsmPrinter(const std::string &filename);
     ~ARMAsmPrinter();
     
     // Print ARM code
-    void printARMModule(const ARMModule *module);
-    void printARMFunction(const ARMFunction *func);
+    void printARMModule(ARMModule *module);
+    void printARMFunction(ARMFunction *func);
     void printARMBasicBlock(const ARMBasicBlock *block);
     void printARMBasicBlockWithStackCheck(const ARMBasicBlock *block, int stackFrameSize);
     void printARMInstruction(const ARMInstruction *inst);

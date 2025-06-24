@@ -49,13 +49,13 @@ ARMAsmPrinter::~ARMAsmPrinter()
 }
 
 // ARM模块打印
-void ARMAsmPrinter::printARMModule(const ARMModule *module)
+void ARMAsmPrinter::printARMModule(ARMModule *module)
 {
     if (!module)
     {
         return;
     }
-    
+    cur_module=module;
     os << "// Module: " << module->getName() << "\n\n";
     
     // 打印全局数据部分
@@ -84,7 +84,7 @@ void ARMAsmPrinter::printARMModule(const ARMModule *module)
 }
 
 // ARM函数打印
-void ARMAsmPrinter::printARMFunction(const ARMFunction *func)
+void ARMAsmPrinter::printARMFunction(ARMFunction *func)
 {
     if (!func) {
         return;
@@ -272,7 +272,7 @@ void ARMAsmPrinter::printARMInstruction(const ARMInstruction *inst)
     printIndent();
     
     // 打印指令的字符串表示
-    os << inst->toString() << "\n";
+    os << inst->toStringR(cur_module,cur_func) << "\n";
 }
 
 // ARM全局变量打印
