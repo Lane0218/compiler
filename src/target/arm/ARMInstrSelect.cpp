@@ -485,10 +485,11 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 
                 // 1. 设置变量地址基址 = FP + 偏移（将在最终代码生成时确定）
                 // 1.1 设置变量基址寄存器，但暂不添加偏移量
+                /*
                 auto movSP = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
                 movSP->addOperand(ARMOperand::createRegister(varReg)); // x19/x20
                 movSP->addOperand(ARMOperand::createRegister(static_cast<int>(::ARM::Register::FP))); // 使用FP而不是SP
-                armInsts.push_back(std::move(movSP));
+                armInsts.push_back(std::move(movSP));*/
                 
                 // 现在不添加偏移量，偏移量将在最终的栈布局计算后添加
                 // 记录这个ALLOCA指令使用的寄存器和大小，供后续栈布局使用

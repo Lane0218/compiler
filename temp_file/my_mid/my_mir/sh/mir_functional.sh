@@ -1,101 +1,101 @@
-./build/bin/compiler ./testdata/functional/00_main.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/00_main.mir -d -l ./temp_file/log/m_log/functional/00_main.log
-./build/bin/compiler ./testdata/functional/01_var_defn2.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/01_var_defn2.mir -d -l ./temp_file/log/m_log/functional/01_var_defn2.log
-./build/bin/compiler ./testdata/functional/02_var_defn3.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/02_var_defn3.mir -d -l ./temp_file/log/m_log/functional/02_var_defn3.log
-./build/bin/compiler ./testdata/functional/03_arr_defn2.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/03_arr_defn2.mir -d -l ./temp_file/log/m_log/functional/03_arr_defn2.log
-./build/bin/compiler ./testdata/functional/04_arr_defn3.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/04_arr_defn3.mir -d -l ./temp_file/log/m_log/functional/04_arr_defn3.log
-./build/bin/compiler ./testdata/functional/05_arr_defn4.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/05_arr_defn4.mir -d -l ./temp_file/log/m_log/functional/05_arr_defn4.log
-./build/bin/compiler ./testdata/functional/06_const_var_defn2.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/06_const_var_defn2.mir -d -l ./temp_file/log/m_log/functional/06_const_var_defn2.log
-./build/bin/compiler ./testdata/functional/07_const_var_defn3.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/07_const_var_defn3.mir -d -l ./temp_file/log/m_log/functional/07_const_var_defn3.log
-./build/bin/compiler ./testdata/functional/08_const_array_defn.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/08_const_array_defn.mir -d -l ./temp_file/log/m_log/functional/08_const_array_defn.log
-./build/bin/compiler ./testdata/functional/09_func_defn.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/09_func_defn.mir -d -l ./temp_file/log/m_log/functional/09_func_defn.log
-./build/bin/compiler ./testdata/functional/10_var_defn_func.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/10_var_defn_func.mir -d -l ./temp_file/log/m_log/functional/10_var_defn_func.log
-./build/bin/compiler ./testdata/functional/11_add2.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/11_add2.mir -d -l ./temp_file/log/m_log/functional/11_add2.log
-./build/bin/compiler ./testdata/functional/12_addc.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/12_addc.mir -d -l ./temp_file/log/m_log/functional/12_addc.log
-./build/bin/compiler ./testdata/functional/13_sub2.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/13_sub2.mir -d -l ./temp_file/log/m_log/functional/13_sub2.log
-./build/bin/compiler ./testdata/functional/14_subc.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/14_subc.mir -d -l ./temp_file/log/m_log/functional/14_subc.log
-./build/bin/compiler ./testdata/functional/15_mul.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/15_mul.mir -d -l ./temp_file/log/m_log/functional/15_mul.log
-./build/bin/compiler ./testdata/functional/16_mulc.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/16_mulc.mir -d -l ./temp_file/log/m_log/functional/16_mulc.log
-./build/bin/compiler ./testdata/functional/17_div.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/17_div.mir -d -l ./temp_file/log/m_log/functional/17_div.log
-./build/bin/compiler ./testdata/functional/18_divc.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/18_divc.mir -d -l ./temp_file/log/m_log/functional/18_divc.log
-./build/bin/compiler ./testdata/functional/19_mod.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/19_mod.mir -d -l ./temp_file/log/m_log/functional/19_mod.log
-./build/bin/compiler ./testdata/functional/20_rem.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/20_rem.mir -d -l ./temp_file/log/m_log/functional/20_rem.log
-./build/bin/compiler ./testdata/functional/21_if_test2.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/21_if_test2.mir -d -l ./temp_file/log/m_log/functional/21_if_test2.log
-./build/bin/compiler ./testdata/functional/22_if_test3.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/22_if_test3.mir -d -l ./temp_file/log/m_log/functional/22_if_test3.log
-./build/bin/compiler ./testdata/functional/23_if_test4.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/23_if_test4.mir -d -l ./temp_file/log/m_log/functional/23_if_test4.log
-./build/bin/compiler ./testdata/functional/24_if_test5.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/24_if_test5.mir -d -l ./temp_file/log/m_log/functional/24_if_test5.log
-./build/bin/compiler ./testdata/functional/25_while_if.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/25_while_if.mir -d -l ./temp_file/log/m_log/functional/25_while_if.log
-./build/bin/compiler ./testdata/functional/26_while_test1.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/26_while_test1.mir -d -l ./temp_file/log/m_log/functional/26_while_test1.log
-./build/bin/compiler ./testdata/functional/27_while_test2.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/27_while_test2.mir -d -l ./temp_file/log/m_log/functional/27_while_test2.log
-./build/bin/compiler ./testdata/functional/28_while_test3.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/28_while_test3.mir -d -l ./temp_file/log/m_log/functional/28_while_test3.log
-./build/bin/compiler ./testdata/functional/29_break.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/29_break.mir -d -l ./temp_file/log/m_log/functional/29_break.log
-./build/bin/compiler ./testdata/functional/30_continue.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/30_continue.mir -d -l ./temp_file/log/m_log/functional/30_continue.log
-./build/bin/compiler ./testdata/functional/31_while_if_test1.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/31_while_if_test1.mir -d -l ./temp_file/log/m_log/functional/31_while_if_test1.log
-./build/bin/compiler ./testdata/functional/32_while_if_test2.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/32_while_if_test2.mir -d -l ./temp_file/log/m_log/functional/32_while_if_test2.log
-./build/bin/compiler ./testdata/functional/33_while_if_test3.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/33_while_if_test3.mir -d -l ./temp_file/log/m_log/functional/33_while_if_test3.log
-./build/bin/compiler ./testdata/functional/34_arr_expr_len.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/34_arr_expr_len.mir -d -l ./temp_file/log/m_log/functional/34_arr_expr_len.log
-./build/bin/compiler ./testdata/functional/35_op_priority1.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/35_op_priority1.mir -d -l ./temp_file/log/m_log/functional/35_op_priority1.log
-./build/bin/compiler ./testdata/functional/36_op_priority2.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/36_op_priority2.mir -d -l ./temp_file/log/m_log/functional/36_op_priority2.log
-./build/bin/compiler ./testdata/functional/37_op_priority3.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/37_op_priority3.mir -d -l ./temp_file/log/m_log/functional/37_op_priority3.log
-./build/bin/compiler ./testdata/functional/38_op_priority4.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/38_op_priority4.mir -d -l ./temp_file/log/m_log/functional/38_op_priority4.log
-./build/bin/compiler ./testdata/functional/39_op_priority5.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/39_op_priority5.mir -d -l ./temp_file/log/m_log/functional/39_op_priority5.log
-./build/bin/compiler ./testdata/functional/40_unary_op.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/40_unary_op.mir -d -l ./temp_file/log/m_log/functional/40_unary_op.log
-./build/bin/compiler ./testdata/functional/41_unary_op2.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/41_unary_op2.mir -d -l ./temp_file/log/m_log/functional/41_unary_op2.log
-./build/bin/compiler ./testdata/functional/42_empty_stmt.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/42_empty_stmt.mir -d -l ./temp_file/log/m_log/functional/42_empty_stmt.log
-./build/bin/compiler ./testdata/functional/43_logi_assign.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/43_logi_assign.mir -d -l ./temp_file/log/m_log/functional/43_logi_assign.log
-./build/bin/compiler ./testdata/functional/44_stmt_expr.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/44_stmt_expr.mir -d -l ./temp_file/log/m_log/functional/44_stmt_expr.log
-./build/bin/compiler ./testdata/functional/45_comment1.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/45_comment1.mir -d -l ./temp_file/log/m_log/functional/45_comment1.log
-./build/bin/compiler ./testdata/functional/46_hex_defn.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/46_hex_defn.mir -d -l ./temp_file/log/m_log/functional/46_hex_defn.log
-./build/bin/compiler ./testdata/functional/47_hex_oct_add.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/47_hex_oct_add.mir -d -l ./temp_file/log/m_log/functional/47_hex_oct_add.log
-./build/bin/compiler ./testdata/functional/48_assign_complex_expr.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/48_assign_complex_expr.mir -d -l ./temp_file/log/m_log/functional/48_assign_complex_expr.log
-./build/bin/compiler ./testdata/functional/49_if_complex_expr.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/49_if_complex_expr.mir -d -l ./temp_file/log/m_log/functional/49_if_complex_expr.log
-./build/bin/compiler ./testdata/functional/50_short_circuit.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/50_short_circuit.mir -d -l ./temp_file/log/m_log/functional/50_short_circuit.log
-./build/bin/compiler ./testdata/functional/51_short_circuit3.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/51_short_circuit3.mir -d -l ./temp_file/log/m_log/functional/51_short_circuit3.log
-./build/bin/compiler ./testdata/functional/52_scope.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/52_scope.mir -d -l ./temp_file/log/m_log/functional/52_scope.log
-./build/bin/compiler ./testdata/functional/53_scope2.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/53_scope2.mir -d -l ./temp_file/log/m_log/functional/53_scope2.log
-./build/bin/compiler ./testdata/functional/54_hidden_var.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/54_hidden_var.mir -d -l ./temp_file/log/m_log/functional/54_hidden_var.log
-./build/bin/compiler ./testdata/functional/55_sort_test1.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/55_sort_test1.mir -d -l ./temp_file/log/m_log/functional/55_sort_test1.log
-./build/bin/compiler ./testdata/functional/56_sort_test2.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/56_sort_test2.mir -d -l ./temp_file/log/m_log/functional/56_sort_test2.log
-./build/bin/compiler ./testdata/functional/57_sort_test3.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/57_sort_test3.mir -d -l ./temp_file/log/m_log/functional/57_sort_test3.log
-./build/bin/compiler ./testdata/functional/58_sort_test4.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/58_sort_test4.mir -d -l ./temp_file/log/m_log/functional/58_sort_test4.log
-./build/bin/compiler ./testdata/functional/59_sort_test5.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/59_sort_test5.mir -d -l ./temp_file/log/m_log/functional/59_sort_test5.log
-./build/bin/compiler ./testdata/functional/60_sort_test6.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/60_sort_test6.mir -d -l ./temp_file/log/m_log/functional/60_sort_test6.log
-./build/bin/compiler ./testdata/functional/61_sort_test7.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/61_sort_test7.mir -d -l ./temp_file/log/m_log/functional/61_sort_test7.log
-./build/bin/compiler ./testdata/functional/62_percolation.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/62_percolation.mir -d -l ./temp_file/log/m_log/functional/62_percolation.log
-./build/bin/compiler ./testdata/functional/63_big_int_mul.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/63_big_int_mul.mir -d -l ./temp_file/log/m_log/functional/63_big_int_mul.log
-./build/bin/compiler ./testdata/functional/64_calculator.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/64_calculator.mir -d -l ./temp_file/log/m_log/functional/64_calculator.log
-./build/bin/compiler ./testdata/functional/65_color.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/65_color.mir -d -l ./temp_file/log/m_log/functional/65_color.log
-./build/bin/compiler ./testdata/functional/66_exgcd.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/66_exgcd.mir -d -l ./temp_file/log/m_log/functional/66_exgcd.log
-./build/bin/compiler ./testdata/functional/67_reverse_output.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/67_reverse_output.mir -d -l ./temp_file/log/m_log/functional/67_reverse_output.log
-./build/bin/compiler ./testdata/functional/68_brainfk.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/68_brainfk.mir -d -l ./temp_file/log/m_log/functional/68_brainfk.log
-./build/bin/compiler ./testdata/functional/69_expr_eval.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/69_expr_eval.mir -d -l ./temp_file/log/m_log/functional/69_expr_eval.log
-./build/bin/compiler ./testdata/functional/70_dijkstra.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/70_dijkstra.mir -d -l ./temp_file/log/m_log/functional/70_dijkstra.log
-./build/bin/compiler ./testdata/functional/71_full_conn.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/71_full_conn.mir -d -l ./temp_file/log/m_log/functional/71_full_conn.log
-./build/bin/compiler ./testdata/functional/72_hanoi.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/72_hanoi.mir -d -l ./temp_file/log/m_log/functional/72_hanoi.log
-./build/bin/compiler ./testdata/functional/73_int_io.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/73_int_io.mir -d -l ./temp_file/log/m_log/functional/73_int_io.log
-./build/bin/compiler ./testdata/functional/74_kmp.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/74_kmp.mir -d -l ./temp_file/log/m_log/functional/74_kmp.log
-./build/bin/compiler ./testdata/functional/75_max_flow.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/75_max_flow.mir -d -l ./temp_file/log/m_log/functional/75_max_flow.log
-./build/bin/compiler ./testdata/functional/76_n_queens.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/76_n_queens.mir -d -l ./temp_file/log/m_log/functional/76_n_queens.log
-./build/bin/compiler ./testdata/functional/77_substr.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/77_substr.mir -d -l ./temp_file/log/m_log/functional/77_substr.log
-./build/bin/compiler ./testdata/functional/78_side_effect.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/78_side_effect.mir -d -l ./temp_file/log/m_log/functional/78_side_effect.log
-./build/bin/compiler ./testdata/functional/79_var_name.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/79_var_name.mir -d -l ./temp_file/log/m_log/functional/79_var_name.log
-./build/bin/compiler ./testdata/functional/80_chaos_token.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/80_chaos_token.mir -d -l ./temp_file/log/m_log/functional/80_chaos_token.log
-./build/bin/compiler ./testdata/functional/81_skip_spaces.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/81_skip_spaces.mir -d -l ./temp_file/log/m_log/functional/81_skip_spaces.log
-./build/bin/compiler ./testdata/functional/82_long_func.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/82_long_func.mir -d -l ./temp_file/log/m_log/functional/82_long_func.log
-./build/bin/compiler ./testdata/functional/83_long_array.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/83_long_array.mir -d -l ./temp_file/log/m_log/functional/83_long_array.log
-./build/bin/compiler ./testdata/functional/84_long_array2.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/84_long_array2.mir -d -l ./temp_file/log/m_log/functional/84_long_array2.log
-./build/bin/compiler ./testdata/functional/85_long_code.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/85_long_code.mir -d -l ./temp_file/log/m_log/functional/85_long_code.log
-./build/bin/compiler ./testdata/functional/86_long_code2.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/86_long_code2.mir -d -l ./temp_file/log/m_log/functional/86_long_code2.log
-./build/bin/compiler ./testdata/functional/87_many_params.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/87_many_params.mir -d -l ./temp_file/log/m_log/functional/87_many_params.log
-./build/bin/compiler ./testdata/functional/88_many_params2.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/88_many_params2.mir -d -l ./temp_file/log/m_log/functional/88_many_params2.log
-./build/bin/compiler ./testdata/functional/89_many_globals.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/89_many_globals.mir -d -l ./temp_file/log/m_log/functional/89_many_globals.log
-./build/bin/compiler ./testdata/functional/90_many_locals.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/90_many_locals.mir -d -l ./temp_file/log/m_log/functional/90_many_locals.log
-./build/bin/compiler ./testdata/functional/91_many_locals2.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/91_many_locals2.mir -d -l ./temp_file/log/m_log/functional/91_many_locals2.log
-./build/bin/compiler ./testdata/functional/92_register_alloc.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/92_register_alloc.mir -d -l ./temp_file/log/m_log/functional/92_register_alloc.log
-./build/bin/compiler ./testdata/functional/93_nested_calls.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/93_nested_calls.mir -d -l ./temp_file/log/m_log/functional/93_nested_calls.log
-./build/bin/compiler ./testdata/functional/94_nested_loops.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/94_nested_loops.mir -d -l ./temp_file/log/m_log/functional/94_nested_loops.log
-./build/bin/compiler ./testdata/functional/95_float.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/95_float.mir -d -l ./temp_file/log/m_log/functional/95_float.log
-./build/bin/compiler ./testdata/functional/96_matrix_add.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/96_matrix_add.mir -d -l ./temp_file/log/m_log/functional/96_matrix_add.log
-./build/bin/compiler ./testdata/functional/97_matrix_sub.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/97_matrix_sub.mir -d -l ./temp_file/log/m_log/functional/97_matrix_sub.log
-./build/bin/compiler ./testdata/functional/98_matrix_mul.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/98_matrix_mul.mir -d -l ./temp_file/log/m_log/functional/98_matrix_mul.log
-./build/bin/compiler ./testdata/functional/99_matrix_tran.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/99_matrix_tran.mir -d -l ./temp_file/log/m_log/functional/99_matrix_tran.log
-./build/bin/compiler ./testdata/functional/test_dead_alloca.sy --emit-mir --enable-ir-opt -o ./temp_file/my_mid/my_mir/functional/test_dead_alloca.mir -d -l ./temp_file/log/m_log/functional/test_dead_alloca.log
+./build/bin/compiler ./testdata/functional/00_main.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/00_main.mir -d -l ./temp_file/log/m_log/functional/00_main.log
+./build/bin/compiler ./testdata/functional/01_var_defn2.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/01_var_defn2.mir -d -l ./temp_file/log/m_log/functional/01_var_defn2.log
+./build/bin/compiler ./testdata/functional/02_var_defn3.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/02_var_defn3.mir -d -l ./temp_file/log/m_log/functional/02_var_defn3.log
+./build/bin/compiler ./testdata/functional/03_arr_defn2.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/03_arr_defn2.mir -d -l ./temp_file/log/m_log/functional/03_arr_defn2.log
+./build/bin/compiler ./testdata/functional/04_arr_defn3.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/04_arr_defn3.mir -d -l ./temp_file/log/m_log/functional/04_arr_defn3.log
+./build/bin/compiler ./testdata/functional/05_arr_defn4.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/05_arr_defn4.mir -d -l ./temp_file/log/m_log/functional/05_arr_defn4.log
+./build/bin/compiler ./testdata/functional/06_const_var_defn2.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/06_const_var_defn2.mir -d -l ./temp_file/log/m_log/functional/06_const_var_defn2.log
+./build/bin/compiler ./testdata/functional/07_const_var_defn3.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/07_const_var_defn3.mir -d -l ./temp_file/log/m_log/functional/07_const_var_defn3.log
+./build/bin/compiler ./testdata/functional/08_const_array_defn.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/08_const_array_defn.mir -d -l ./temp_file/log/m_log/functional/08_const_array_defn.log
+./build/bin/compiler ./testdata/functional/09_func_defn.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/09_func_defn.mir -d -l ./temp_file/log/m_log/functional/09_func_defn.log
+./build/bin/compiler ./testdata/functional/10_var_defn_func.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/10_var_defn_func.mir -d -l ./temp_file/log/m_log/functional/10_var_defn_func.log
+./build/bin/compiler ./testdata/functional/11_add2.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/11_add2.mir -d -l ./temp_file/log/m_log/functional/11_add2.log
+./build/bin/compiler ./testdata/functional/12_addc.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/12_addc.mir -d -l ./temp_file/log/m_log/functional/12_addc.log
+./build/bin/compiler ./testdata/functional/13_sub2.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/13_sub2.mir -d -l ./temp_file/log/m_log/functional/13_sub2.log
+./build/bin/compiler ./testdata/functional/14_subc.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/14_subc.mir -d -l ./temp_file/log/m_log/functional/14_subc.log
+./build/bin/compiler ./testdata/functional/15_mul.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/15_mul.mir -d -l ./temp_file/log/m_log/functional/15_mul.log
+./build/bin/compiler ./testdata/functional/16_mulc.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/16_mulc.mir -d -l ./temp_file/log/m_log/functional/16_mulc.log
+./build/bin/compiler ./testdata/functional/17_div.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/17_div.mir -d -l ./temp_file/log/m_log/functional/17_div.log
+./build/bin/compiler ./testdata/functional/18_divc.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/18_divc.mir -d -l ./temp_file/log/m_log/functional/18_divc.log
+./build/bin/compiler ./testdata/functional/19_mod.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/19_mod.mir -d -l ./temp_file/log/m_log/functional/19_mod.log
+./build/bin/compiler ./testdata/functional/20_rem.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/20_rem.mir -d -l ./temp_file/log/m_log/functional/20_rem.log
+./build/bin/compiler ./testdata/functional/21_if_test2.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/21_if_test2.mir -d -l ./temp_file/log/m_log/functional/21_if_test2.log
+./build/bin/compiler ./testdata/functional/22_if_test3.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/22_if_test3.mir -d -l ./temp_file/log/m_log/functional/22_if_test3.log
+./build/bin/compiler ./testdata/functional/23_if_test4.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/23_if_test4.mir -d -l ./temp_file/log/m_log/functional/23_if_test4.log
+./build/bin/compiler ./testdata/functional/24_if_test5.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/24_if_test5.mir -d -l ./temp_file/log/m_log/functional/24_if_test5.log
+./build/bin/compiler ./testdata/functional/25_while_if.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/25_while_if.mir -d -l ./temp_file/log/m_log/functional/25_while_if.log
+./build/bin/compiler ./testdata/functional/26_while_test1.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/26_while_test1.mir -d -l ./temp_file/log/m_log/functional/26_while_test1.log
+./build/bin/compiler ./testdata/functional/27_while_test2.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/27_while_test2.mir -d -l ./temp_file/log/m_log/functional/27_while_test2.log
+./build/bin/compiler ./testdata/functional/28_while_test3.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/28_while_test3.mir -d -l ./temp_file/log/m_log/functional/28_while_test3.log
+./build/bin/compiler ./testdata/functional/29_break.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/29_break.mir -d -l ./temp_file/log/m_log/functional/29_break.log
+./build/bin/compiler ./testdata/functional/30_continue.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/30_continue.mir -d -l ./temp_file/log/m_log/functional/30_continue.log
+./build/bin/compiler ./testdata/functional/31_while_if_test1.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/31_while_if_test1.mir -d -l ./temp_file/log/m_log/functional/31_while_if_test1.log
+./build/bin/compiler ./testdata/functional/32_while_if_test2.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/32_while_if_test2.mir -d -l ./temp_file/log/m_log/functional/32_while_if_test2.log
+./build/bin/compiler ./testdata/functional/33_while_if_test3.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/33_while_if_test3.mir -d -l ./temp_file/log/m_log/functional/33_while_if_test3.log
+./build/bin/compiler ./testdata/functional/34_arr_expr_len.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/34_arr_expr_len.mir -d -l ./temp_file/log/m_log/functional/34_arr_expr_len.log
+./build/bin/compiler ./testdata/functional/35_op_priority1.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/35_op_priority1.mir -d -l ./temp_file/log/m_log/functional/35_op_priority1.log
+./build/bin/compiler ./testdata/functional/36_op_priority2.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/36_op_priority2.mir -d -l ./temp_file/log/m_log/functional/36_op_priority2.log
+./build/bin/compiler ./testdata/functional/37_op_priority3.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/37_op_priority3.mir -d -l ./temp_file/log/m_log/functional/37_op_priority3.log
+./build/bin/compiler ./testdata/functional/38_op_priority4.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/38_op_priority4.mir -d -l ./temp_file/log/m_log/functional/38_op_priority4.log
+./build/bin/compiler ./testdata/functional/39_op_priority5.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/39_op_priority5.mir -d -l ./temp_file/log/m_log/functional/39_op_priority5.log
+./build/bin/compiler ./testdata/functional/40_unary_op.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/40_unary_op.mir -d -l ./temp_file/log/m_log/functional/40_unary_op.log
+./build/bin/compiler ./testdata/functional/41_unary_op2.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/41_unary_op2.mir -d -l ./temp_file/log/m_log/functional/41_unary_op2.log
+./build/bin/compiler ./testdata/functional/42_empty_stmt.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/42_empty_stmt.mir -d -l ./temp_file/log/m_log/functional/42_empty_stmt.log
+./build/bin/compiler ./testdata/functional/43_logi_assign.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/43_logi_assign.mir -d -l ./temp_file/log/m_log/functional/43_logi_assign.log
+./build/bin/compiler ./testdata/functional/44_stmt_expr.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/44_stmt_expr.mir -d -l ./temp_file/log/m_log/functional/44_stmt_expr.log
+./build/bin/compiler ./testdata/functional/45_comment1.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/45_comment1.mir -d -l ./temp_file/log/m_log/functional/45_comment1.log
+./build/bin/compiler ./testdata/functional/46_hex_defn.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/46_hex_defn.mir -d -l ./temp_file/log/m_log/functional/46_hex_defn.log
+./build/bin/compiler ./testdata/functional/47_hex_oct_add.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/47_hex_oct_add.mir -d -l ./temp_file/log/m_log/functional/47_hex_oct_add.log
+./build/bin/compiler ./testdata/functional/48_assign_complex_expr.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/48_assign_complex_expr.mir -d -l ./temp_file/log/m_log/functional/48_assign_complex_expr.log
+./build/bin/compiler ./testdata/functional/49_if_complex_expr.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/49_if_complex_expr.mir -d -l ./temp_file/log/m_log/functional/49_if_complex_expr.log
+./build/bin/compiler ./testdata/functional/50_short_circuit.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/50_short_circuit.mir -d -l ./temp_file/log/m_log/functional/50_short_circuit.log
+./build/bin/compiler ./testdata/functional/51_short_circuit3.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/51_short_circuit3.mir -d -l ./temp_file/log/m_log/functional/51_short_circuit3.log
+./build/bin/compiler ./testdata/functional/52_scope.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/52_scope.mir -d -l ./temp_file/log/m_log/functional/52_scope.log
+./build/bin/compiler ./testdata/functional/53_scope2.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/53_scope2.mir -d -l ./temp_file/log/m_log/functional/53_scope2.log
+./build/bin/compiler ./testdata/functional/54_hidden_var.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/54_hidden_var.mir -d -l ./temp_file/log/m_log/functional/54_hidden_var.log
+./build/bin/compiler ./testdata/functional/55_sort_test1.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/55_sort_test1.mir -d -l ./temp_file/log/m_log/functional/55_sort_test1.log
+./build/bin/compiler ./testdata/functional/56_sort_test2.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/56_sort_test2.mir -d -l ./temp_file/log/m_log/functional/56_sort_test2.log
+./build/bin/compiler ./testdata/functional/57_sort_test3.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/57_sort_test3.mir -d -l ./temp_file/log/m_log/functional/57_sort_test3.log
+./build/bin/compiler ./testdata/functional/58_sort_test4.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/58_sort_test4.mir -d -l ./temp_file/log/m_log/functional/58_sort_test4.log
+./build/bin/compiler ./testdata/functional/59_sort_test5.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/59_sort_test5.mir -d -l ./temp_file/log/m_log/functional/59_sort_test5.log
+./build/bin/compiler ./testdata/functional/60_sort_test6.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/60_sort_test6.mir -d -l ./temp_file/log/m_log/functional/60_sort_test6.log
+./build/bin/compiler ./testdata/functional/61_sort_test7.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/61_sort_test7.mir -d -l ./temp_file/log/m_log/functional/61_sort_test7.log
+./build/bin/compiler ./testdata/functional/62_percolation.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/62_percolation.mir -d -l ./temp_file/log/m_log/functional/62_percolation.log
+./build/bin/compiler ./testdata/functional/63_big_int_mul.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/63_big_int_mul.mir -d -l ./temp_file/log/m_log/functional/63_big_int_mul.log
+./build/bin/compiler ./testdata/functional/64_calculator.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/64_calculator.mir -d -l ./temp_file/log/m_log/functional/64_calculator.log
+./build/bin/compiler ./testdata/functional/65_color.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/65_color.mir -d -l ./temp_file/log/m_log/functional/65_color.log
+./build/bin/compiler ./testdata/functional/66_exgcd.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/66_exgcd.mir -d -l ./temp_file/log/m_log/functional/66_exgcd.log
+./build/bin/compiler ./testdata/functional/67_reverse_output.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/67_reverse_output.mir -d -l ./temp_file/log/m_log/functional/67_reverse_output.log
+./build/bin/compiler ./testdata/functional/68_brainfk.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/68_brainfk.mir -d -l ./temp_file/log/m_log/functional/68_brainfk.log
+./build/bin/compiler ./testdata/functional/69_expr_eval.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/69_expr_eval.mir -d -l ./temp_file/log/m_log/functional/69_expr_eval.log
+./build/bin/compiler ./testdata/functional/70_dijkstra.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/70_dijkstra.mir -d -l ./temp_file/log/m_log/functional/70_dijkstra.log
+./build/bin/compiler ./testdata/functional/71_full_conn.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/71_full_conn.mir -d -l ./temp_file/log/m_log/functional/71_full_conn.log
+./build/bin/compiler ./testdata/functional/72_hanoi.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/72_hanoi.mir -d -l ./temp_file/log/m_log/functional/72_hanoi.log
+./build/bin/compiler ./testdata/functional/73_int_io.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/73_int_io.mir -d -l ./temp_file/log/m_log/functional/73_int_io.log
+./build/bin/compiler ./testdata/functional/74_kmp.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/74_kmp.mir -d -l ./temp_file/log/m_log/functional/74_kmp.log
+./build/bin/compiler ./testdata/functional/75_max_flow.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/75_max_flow.mir -d -l ./temp_file/log/m_log/functional/75_max_flow.log
+./build/bin/compiler ./testdata/functional/76_n_queens.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/76_n_queens.mir -d -l ./temp_file/log/m_log/functional/76_n_queens.log
+./build/bin/compiler ./testdata/functional/77_substr.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/77_substr.mir -d -l ./temp_file/log/m_log/functional/77_substr.log
+./build/bin/compiler ./testdata/functional/78_side_effect.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/78_side_effect.mir -d -l ./temp_file/log/m_log/functional/78_side_effect.log
+./build/bin/compiler ./testdata/functional/79_var_name.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/79_var_name.mir -d -l ./temp_file/log/m_log/functional/79_var_name.log
+./build/bin/compiler ./testdata/functional/80_chaos_token.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/80_chaos_token.mir -d -l ./temp_file/log/m_log/functional/80_chaos_token.log
+./build/bin/compiler ./testdata/functional/81_skip_spaces.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/81_skip_spaces.mir -d -l ./temp_file/log/m_log/functional/81_skip_spaces.log
+./build/bin/compiler ./testdata/functional/82_long_func.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/82_long_func.mir -d -l ./temp_file/log/m_log/functional/82_long_func.log
+./build/bin/compiler ./testdata/functional/83_long_array.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/83_long_array.mir -d -l ./temp_file/log/m_log/functional/83_long_array.log
+./build/bin/compiler ./testdata/functional/84_long_array2.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/84_long_array2.mir -d -l ./temp_file/log/m_log/functional/84_long_array2.log
+./build/bin/compiler ./testdata/functional/85_long_code.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/85_long_code.mir -d -l ./temp_file/log/m_log/functional/85_long_code.log
+./build/bin/compiler ./testdata/functional/86_long_code2.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/86_long_code2.mir -d -l ./temp_file/log/m_log/functional/86_long_code2.log
+./build/bin/compiler ./testdata/functional/87_many_params.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/87_many_params.mir -d -l ./temp_file/log/m_log/functional/87_many_params.log
+./build/bin/compiler ./testdata/functional/88_many_params2.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/88_many_params2.mir -d -l ./temp_file/log/m_log/functional/88_many_params2.log
+./build/bin/compiler ./testdata/functional/89_many_globals.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/89_many_globals.mir -d -l ./temp_file/log/m_log/functional/89_many_globals.log
+./build/bin/compiler ./testdata/functional/90_many_locals.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/90_many_locals.mir -d -l ./temp_file/log/m_log/functional/90_many_locals.log
+./build/bin/compiler ./testdata/functional/91_many_locals2.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/91_many_locals2.mir -d -l ./temp_file/log/m_log/functional/91_many_locals2.log
+./build/bin/compiler ./testdata/functional/92_register_alloc.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/92_register_alloc.mir -d -l ./temp_file/log/m_log/functional/92_register_alloc.log
+./build/bin/compiler ./testdata/functional/93_nested_calls.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/93_nested_calls.mir -d -l ./temp_file/log/m_log/functional/93_nested_calls.log
+./build/bin/compiler ./testdata/functional/94_nested_loops.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/94_nested_loops.mir -d -l ./temp_file/log/m_log/functional/94_nested_loops.log
+./build/bin/compiler ./testdata/functional/95_float.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/95_float.mir -d -l ./temp_file/log/m_log/functional/95_float.log
+./build/bin/compiler ./testdata/functional/96_matrix_add.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/96_matrix_add.mir -d -l ./temp_file/log/m_log/functional/96_matrix_add.log
+./build/bin/compiler ./testdata/functional/97_matrix_sub.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/97_matrix_sub.mir -d -l ./temp_file/log/m_log/functional/97_matrix_sub.log
+./build/bin/compiler ./testdata/functional/98_matrix_mul.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/98_matrix_mul.mir -d -l ./temp_file/log/m_log/functional/98_matrix_mul.log
+./build/bin/compiler ./testdata/functional/99_matrix_tran.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/99_matrix_tran.mir -d -l ./temp_file/log/m_log/functional/99_matrix_tran.log
+./build/bin/compiler ./testdata/functional/test_dead_alloca.sy --emit-mir -o ./temp_file/my_mid/my_mir/functional/test_dead_alloca.mir -d -l ./temp_file/log/m_log/functional/test_dead_alloca.log
