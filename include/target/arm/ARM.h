@@ -27,6 +27,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+#include <queue>
 
 // 前向声明ARMInstruction.h中的类
 namespace Target {
@@ -206,7 +207,8 @@ private:
     };
     
     // 函数到变量分配信息的映射
-    std::unordered_map<ARMFunction*, std::vector<VarAllocation>> varAllocations;
+    std::unordered_map<ARMFunction*, std::unordered_map<int,VarAllocation>> varAllocations;
+    std::unordered_map<ARMFunction*, std::queue<int>> AllocationOrder;
     
     // 溢出寄存器信息
     std::unordered_map<ARMFunction*, std::unordered_map<int, int>> spilledRegs; // vreg -> offset
@@ -236,7 +238,7 @@ public:
     void recordVarAllocation(ARMFunction* func, int regNum, int size);
     void recordSpilledReg(ARMFunction* func, int vreg, int size);
     void calculateStackLayout(ARMFunction* func);
-    int getVarOffset(ARMFunction* func, int regNum) const;
+    int getVarOffset(ARMFunction* func, int regNum);
     
     // String representation
     std::string toString() const;

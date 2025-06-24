@@ -25,6 +25,7 @@ MachineOperand::MachineOperand(const MachineOperand &other)
     , regType(other.regType)
     , value(other.value)
 {
+    symbolName=other.getSymbolName();
 }
 
 // 赋值操作符
@@ -35,6 +36,7 @@ MachineOperand &MachineOperand::operator=(const MachineOperand &other)
         type = other.type;
         regType = other.regType;
         value = other.value;
+        symbolName=other.getSymbolName();
     }
     return *this;
 }
@@ -100,8 +102,9 @@ MachineOperand MachineOperand::createSymbol(const std::string &name)
     operand.type = OperandType::GlobalSymbol;
     operand.regType = VRegType::Pointer;
     // 注意：这里需要处理字符串存储
+    operand.symbolName=name.c_str();
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_BUILD, "创建符号操作数: " + name);
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_BUILD, "创建符号操作数: " + operand.symbolName);
     return operand;
 }
 
@@ -205,7 +208,7 @@ std::string MachineOperand::toString() const
     case OperandType::MemoryAddress:
         return "[sp+" + std::to_string(value.memoryOffset) + "]";
     case OperandType::GlobalSymbol:
-        return "@global";
+        return ("@"+symbolName);
     default:
         return "unknown";
     }

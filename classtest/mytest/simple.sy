@@ -1,15 +1,35 @@
-//test the priority of add and mul
-int e;
-int main(){
-    int a, b, c, d;
-    a = 10;
-    b = 4;
-    c = 2;
-    d = 2;
-    a = 10;
-    b = 4;
-    c = 2;
-    d = 2;
-    e = 12;
-    return c + a * b - d; 
+// 图着色寄存器分配测试程序
+// 目标：创建一个简单但有足够复杂度的程序来测试图着色寄存器分配算法
+// 特性：多个变量的生命周期重叠，强制干涉图有足够的边
+
+int main() {
+    // 定义多个变量，它们的生命周期会重叠
+    int a = 1, b = 2, c = 3, d = 4, e = 5;
+    int f = 6, g = 7, h = 8, i = 9, j = 10;
+    
+    // 使所有变量同时活跃，创建一个完全图
+    // 这将使每个变量都与其他所有变量冲突
+    int sum1 = a + b + c + d + e;
+    int sum2 = f + g + h + i + j;
+    
+    // 让一些变量结束生命周期
+    a = sum1 + 1;  // a = 16
+    b = sum2 + 2;  // b = 42
+    
+    // 重新定义一些新变量，覆盖已经"死亡"的变量位置
+    int k = 11;
+    int l = 12;
+    
+    // 创建另一组活跃变量集合
+    int sum3 = c + d + e + k + l;  // sum3 = 35
+    
+    // 进行一些计算，使多个变量同时活跃
+    int result1 = a * b;       // 16 * 42 = 672
+    int result2 = sum2 * sum3; // 40 * 35 = 1400
+    
+    // 最终结果计算，所有变量同时活跃
+    int final_result = result1 + result2 + f + g + h + i + j;
+    // 672 + 1400 + 6 + 7 + 8 + 9 + 10 = 2112
+    
+    return final_result;
 }

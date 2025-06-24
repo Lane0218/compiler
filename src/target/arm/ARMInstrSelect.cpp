@@ -459,15 +459,14 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
             if (mirInst->getNumOperands() >= 2) {
                 // 目标操作数 - 存储分配内存的地址
                 auto dstOp = convertOperand(mirInst->getOperand(0));
+                dstOp.setAlloca(true);
+                int VirReg=dstOp.getValue();
                 
                 // *** 重要修复 - 栈对齐管理 ***
                 // 为每个变量使用固定的寄存器，不再依赖传入的目标寄存器
                 // 我们使用x19和x20作为变量地址寄存器，不使用x0-x7
                 
                 // 根据变量的序号决定使用哪个寄存器
-                static int varCount = 0;
-                int varReg = 19 + (varCount % 2); // 在x19和x20之间交替
-                varCount++;
                 
                 // 第二个操作数是分配的大小
                 int allocSize = 4; // 默认大小为4字节（int）
@@ -497,9 +496,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 ARMFunction* armFunc = functionMap[mirFunc]; 
                 ARMModule* module = static_cast<ARMModule*>(armFunc->getParent());
                 if (module) {
-                    module->recordVarAllocation(armFunc, varReg, allocSize);
-                    Utils::Debug::info("记录变量分配: 寄存器x" + std::to_string(varReg) + 
-                                  ", 大小" + std::to_string(allocSize) + "字节");
+                    module->recordVarAllocation(armFunc, VirReg, allocSize);
                 }
             }
             break;
@@ -552,7 +549,11 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 } else if (srcOp.isMemory()) {
                     // 原始操作数已经是内存类型
                     ldrInst->addOperand(convertOperand(srcOp));
-                } else {
+                } else if (srcOp.isSymbol()) {
+                    // 原始操作数已经是内存类型
+                    ldrInst->addOperand(convertOperand(srcOp));
+                } 
+                else {
                     // 未知类型，使用默认的x19作为变量寄存器
                     Utils::Debug::warn("LOAD指令的源操作数类型未知，使用默认变量寄存器x19");
                     ldrInst->addOperand(ARMOperand::createMemory(19, 0));
