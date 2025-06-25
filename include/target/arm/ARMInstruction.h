@@ -56,7 +56,7 @@ enum class ARMOperandType {
 class ARMOperand {
 public:
     // 构造函数
-    ARMOperand() : type(ARMOperandType::NONE), value(0), offset(0), shift(0), shiftType(0), isSP(false) {}
+    ARMOperand() : type(ARMOperandType::NONE), value(0), offset(0), shift(0), shiftType(0), isSP(false),ifAlloca(false){}
     
     // 创建寄存器操作数
     static ARMOperand createRegister(int regNum, bool isStackPointer = false) {
