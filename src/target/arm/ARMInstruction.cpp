@@ -30,6 +30,13 @@ ARMInstruction::ARMInstruction(ARMInstrType type)
 std::string ARMOperand::toString() const {
     std::ostringstream oss;
     
+    // // 如果是被标记为alloca的操作数，特殊处理
+    // if (isRegister() && isAlloca()) {
+    //     // 将alloca操作数表示为帧指针相对偏移
+    //     oss << "[x29, #-" << value << "]";
+    //     return oss.str();
+    // }
+    
     switch (type) {
         case ARMOperandType::REGISTER:
             // 如果是X0-X30，直接打印xNN
@@ -122,6 +129,19 @@ std::string ARMOperand::toString() const {
 
 std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
     std::ostringstream oss;
+    
+    // // 如果是被标记为alloca的操作数，特殊处理
+    // if (isRegister() && isAlloca()) {
+    //     // 将alloca操作数表示为帧指针相对偏移
+    //     int offset = module ? module->getVarOffset(funct, value) : 0;
+    //     if (offset > 0) {
+    //         oss << "[x29, #-" << offset << "]";
+    //     } else {
+    //         // 如果没有有效偏移，使用默认表示
+    //         oss << "[x29, #-" << value << "]";
+    //     }
+    //     return oss.str();
+    // }
     
     switch (type) {
         case ARMOperandType::REGISTER:
@@ -231,6 +251,11 @@ void ARMInstruction::replaceVirtualRegisters(const std::map<int, ::ARM::Register
         
         // 处理寄存器类型的操作数
         if (op.isRegister()) {
+            // 跳过被标记为alloca的操作数
+            if (op.isAlloca()) {
+                continue;
+            }
+            
             int regNum = static_cast<int>(op.getValue());
             
             // 检查是否为虚拟寄存器（编号大于等于100）

@@ -101,8 +101,10 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
             auto armInst = static_cast<ARMInstruction*>(inst.get());
                 for (size_t i = 0; i < armInst->getNumOperands(); ++i) {
                     const auto& op = armInst->getOperand(i);
-                if ((op.isRegister() || op.isMemory()) && op.getValue() >= 100) {
-                    allVregs.insert(op.getValue());
+                    // 只收集非alloca的寄存器操作数
+                    if ((op.isRegister() || op.isMemory()) && op.getValue() >= 100 && 
+                        !(op.isRegister() && op.isAlloca())) {
+                        allVregs.insert(op.getValue());
                     }
                 }
             }
@@ -112,29 +114,52 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
         if (colorMapping.find(vreg) == colorMapping.end()) {
             Utils::Debug::warn("虚拟寄存器 v" + std::to_string(vreg - 100) + " 未被分配物理寄存器");
             
-            // 为未分配的寄存器分配一个备用物理寄存器
-            // 从可用寄存器中找一个未使用的
-            for (Register reg : availableGPRegisters) {
-                bool alreadyUsed = false;
-                for (const auto& [v, p] : colorMapping) {
-                    if (p == reg) {
-                        alreadyUsed = true;
+            // 检查这个寄存器是否是alloca操作数
+            bool isAllocaOperand = false;
+            for (auto& bb : func->getBasicBlocks()) {
+                for (auto& inst : bb->getInstructions()) {
+                    auto armInst = static_cast<ARMInstruction*>(inst.get());
+                    for (size_t i = 0; i < armInst->getNumOperands(); ++i) {
+                        const auto& op = armInst->getOperand(i);
+                        if (op.isRegister() && op.getValue() == vreg && op.isAlloca()) {
+                            isAllocaOperand = true;
+                            break;
+                        }
+                    }
+                    if (isAllocaOperand) break;
+                }
+                if (isAllocaOperand) break;
+            }
+            
+            // 如果不是alloca操作数，才进行备用分配
+            if (!isAllocaOperand) {
+                // 为未分配的寄存器分配一个备用物理寄存器
+                // 从可用寄存器中找一个未使用的
+                for (Register reg : availableGPRegisters) {
+                    bool alreadyUsed = false;
+                    for (const auto& [v, p] : colorMapping) {
+                        if (p == reg) {
+                            alreadyUsed = true;
+                            break;
+                        }
+                    }
+        
+                    if (!alreadyUsed) {
+                        colorMapping[vreg] = reg;
+                        Utils::Debug::info("  备用分配: 虚拟寄存器 v" + std::to_string(vreg - 100) + 
+                                        " -> " + ::ARM::RegisterInfo::getName(reg));
+                        
+                        // 记录使用的被调用者保存寄存器
+                        if (calleeSavedRegs.find(reg) != calleeSavedRegs.end()) {
+                            usedCalleeSavedRegs.insert(reg);
+                        }
+                        
                         break;
                     }
                 }
-    
-                if (!alreadyUsed) {
-                    colorMapping[vreg] = reg;
-                    Utils::Debug::info("  备用分配: 虚拟寄存器 v" + std::to_string(vreg - 100) + 
-                                    " -> " + ::ARM::RegisterInfo::getName(reg));
-                    
-                    // 记录使用的被调用者保存寄存器
-                    if (calleeSavedRegs.find(reg) != calleeSavedRegs.end()) {
-                        usedCalleeSavedRegs.insert(reg);
-                    }
-                    
-                    break;
-                }
+            } else {
+                Utils::Debug::info("  跳过分配: 虚拟寄存器 v" + std::to_string(vreg - 100) + 
+                                " 是alloca操作数，不需要分配物理寄存器");
             }
         }
     }
@@ -376,7 +401,8 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
         case ::ARM::Opcode::FCVTZS:
             if (inst->getNumOperands() > 0) {
                 const auto& op = inst->getOperand(0);
-                if (op.isRegister()) {
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
                     if (op.isVirtualRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
@@ -387,7 +413,8 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
             // 其余操作数都是使用
             for (size_t i = 1; i < inst->getNumOperands(); ++i) {
                 const auto& op = inst->getOperand(i);
-                if (op.isRegister()) {
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
                     if (op.isVirtualRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
@@ -410,7 +437,8 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
         case ::ARM::Opcode::STP:
             for (size_t i = 0; i < inst->getNumOperands(); ++i) {
                 const auto& op = inst->getOperand(i);
-                if (op.isRegister()) {
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
                     if (op.isVirtualRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
@@ -433,7 +461,8 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
         case ::ARM::Opcode::FCMP:
             for (size_t i = 0; i < inst->getNumOperands(); ++i) {
                 const auto& op = inst->getOperand(i);
-                if (op.isRegister()) {
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
                     if (op.isVirtualRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
@@ -451,7 +480,8 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
         case ::ARM::Opcode::CBNZ:
             for (size_t i = 0; i < inst->getNumOperands(); ++i) {
                 const auto& op = inst->getOperand(i);
-                if (op.isRegister()) {
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
                     if (op.isVirtualRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
@@ -465,7 +495,8 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
         case ::ARM::Opcode::RET:
             for (size_t i = 0; i < inst->getNumOperands(); ++i) {
                 const auto& op = inst->getOperand(i);
-                if (op.isRegister()) {
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
                     if (op.isVirtualRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
@@ -486,7 +517,8 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
         case ::ARM::Opcode::FDIV:
             if (inst->getNumOperands() > 0) {
                 const auto& op = inst->getOperand(0);
-                if (op.isRegister()) {
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
                     if (op.isVirtualRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
@@ -497,7 +529,8 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
             // 其余操作数都是使用
             for (size_t i = 1; i < inst->getNumOperands(); ++i) {
                 const auto& op = inst->getOperand(i);
-                if (op.isRegister()) {
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
                     if (op.isVirtualRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
@@ -513,7 +546,8 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
         case ::ARM::Opcode::MOVK:
             if (inst->getNumOperands() > 0) {
                 const auto& op = inst->getOperand(0);
-                if (op.isRegister()) {
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
                     if (op.isVirtualRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
@@ -523,7 +557,8 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
             }
             if (inst->getNumOperands() > 1) {
                 const auto& op = inst->getOperand(1);
-                if (op.isRegister()) {
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
                     if (op.isVirtualRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
@@ -539,7 +574,8 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
             bool foundDef = false;
             for (size_t i = 0; i < inst->getNumOperands(); ++i) {
                 const auto& op = inst->getOperand(i);
-                if (op.isRegister()) {
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
                     if (op.isVirtualRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
@@ -597,8 +633,8 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
     
     if (Utils::Debug::getDebugLevel() >= Utils::DebugLevel::DEBUG) {
         Utils::Debug::debug("指令: " + inst->toString() + 
-                           " def: [" + (defsStr.empty() ? "无" : defsStr) + "]" +
-                           " use: [" + (usesStr.empty() ? "无" : usesStr) + "]");
+                          " def: [" + (defsStr.empty() ? "无" : defsStr) + "] " +
+                          "use: [" + (usesStr.empty() ? "无" : usesStr) + "]");
     }
 }
 
