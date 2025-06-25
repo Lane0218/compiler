@@ -146,6 +146,8 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
     switch (type) {
         case ARMOperandType::REGISTER:
             // 如果是X0-X30，直接打印xNN
+            if(ifAlloca)
+                Utils::Debug::warn("Alloca: " + std::to_string(value));
             if (value >= static_cast<int>(::ARM::Register::X0) && value <= static_cast<int>(::ARM::Register::X30)) {
                 oss << "x" << (value - static_cast<int>(::ARM::Register::X0));
             }
@@ -165,7 +167,8 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
                 // 虚拟寄存器不应该出现在这里，因为已经进行了寄存器分配
                 // 但是为了调试目的，仍然保留虚拟寄存器的输出格式
                 int offset=module->getVarOffset(funct,value);
-                if(offset<0)
+                Utils::Debug::warn("offset:" + std::to_string(offset));
+                if(!ifAlloca)
                 {
                     Utils::Debug::warn("在toString中发现未分配的虚拟寄存器: v" + std::to_string(value - 100));
                     oss << "v" << (value - 100);

@@ -82,7 +82,7 @@ private:
      * @param mirOp MIR操作数
      * @return ARM操作数
      */
-    ARMOperand convertOperand(const MIR::MachineOperand& mirOp);
+    ARMOperand convertOperand(const MIR::MachineOperand& mirOp,ARMFunction* func=0,bool alloca=0);
     
     /**
      * @brief 获取指令类别
@@ -98,7 +98,7 @@ private:
      * @param mirInst MIR指令
      * @return ARM指令序列
      */
-    std::vector<std::unique_ptr<ARMInstruction>> selectInstruction(const MIR::MachineInstruction* mirInst);
+    std::vector<std::unique_ptr<ARMInstruction>> selectInstruction(const MIR::MachineInstruction* mirInst,ARMFunction* func=0);
     
     /**
      * @brief 选择算术指令
@@ -114,7 +114,7 @@ private:
      * @param mirInst MIR指令
      * @return ARM指令序列
      */
-    std::vector<std::unique_ptr<ARMInstruction>> selectMemoryInst(const MIR::MachineInstruction* mirInst);
+    std::vector<std::unique_ptr<ARMInstruction>> selectMemoryInst(const MIR::MachineInstruction* mirInst,ARMFunction* func=0);
     
     /**
      * @brief 选择控制流指令
