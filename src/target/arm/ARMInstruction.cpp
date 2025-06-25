@@ -30,6 +30,13 @@ ARMInstruction::ARMInstruction(ARMInstrType type)
 std::string ARMOperand::toString() const {
     std::ostringstream oss;
     
+    // // 如果是被标记为alloca的操作数，特殊处理
+    // if (isRegister() && isAlloca()) {
+    //     // 将alloca操作数表示为帧指针相对偏移
+    //     oss << "[x29, #-" << value << "]";
+    //     return oss.str();
+    // }
+    
     switch (type) {
         case ARMOperandType::REGISTER:
             // 如果是X0-X30，直接打印xNN
@@ -123,9 +130,24 @@ std::string ARMOperand::toString() const {
 std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
     std::ostringstream oss;
     
+    // // 如果是被标记为alloca的操作数，特殊处理
+    // if (isRegister() && isAlloca()) {
+    //     // 将alloca操作数表示为帧指针相对偏移
+    //     int offset = module ? module->getVarOffset(funct, value) : 0;
+    //     if (offset > 0) {
+    //         oss << "[x29, #-" << offset << "]";
+    //     } else {
+    //         // 如果没有有效偏移，使用默认表示
+    //         oss << "[x29, #-" << value << "]";
+    //     }
+    //     return oss.str();
+    // }
+    
     switch (type) {
         case ARMOperandType::REGISTER:
             // 如果是X0-X30，直接打印xNN
+            if(ifAlloca)
+                Utils::Debug::warn("Alloca: " + std::to_string(value));
             if (value >= static_cast<int>(::ARM::Register::X0) && value <= static_cast<int>(::ARM::Register::X30)) {
                 oss << "x" << (value - static_cast<int>(::ARM::Register::X0));
             }
@@ -145,7 +167,8 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
                 // 虚拟寄存器不应该出现在这里，因为已经进行了寄存器分配
                 // 但是为了调试目的，仍然保留虚拟寄存器的输出格式
                 int offset=module->getVarOffset(funct,value);
-                if(offset<0)
+                Utils::Debug::warn("offset:" + std::to_string(offset));
+                if(!ifAlloca)
                 {
                     Utils::Debug::warn("在toString中发现未分配的虚拟寄存器: v" + std::to_string(value - 100));
                     oss << "v" << (value - 100);
@@ -231,6 +254,11 @@ void ARMInstruction::replaceVirtualRegisters(const std::map<int, ::ARM::Register
         
         // 处理寄存器类型的操作数
         if (op.isRegister()) {
+            // 跳过被标记为alloca的操作数
+            if (op.isAlloca()) {
+                continue;
+            }
+            
             int regNum = static_cast<int>(op.getValue());
             
             // 检查是否为虚拟寄存器（编号大于等于100）

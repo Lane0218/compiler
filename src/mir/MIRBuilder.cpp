@@ -633,10 +633,6 @@ void MIRBuilder::lowerAllocaInst(sysy::AllocaInst *allocaInst)
             }
         }
     }
-    else
-    {
-        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Invalid alloca!!!");
-    }
     MachineOperand size = OperandFactory::createImmediate(static_cast<int64_t>(allocSize));
 
     auto allocaMachineInst = InstructionFactory::createWithComment(MachineOpcode::ALLOCA, { result, size }, "Stack allocation");
