@@ -24,7 +24,7 @@ void runLoopOptimizations(sysy::Function* function, sysy::Module* module) {
         if (ptr) loopObjs.push_back(*ptr);
     }
     LICM(function, loopObjs);
-    StrengthReduction(function, loopObjs);
+    //StrengthReduction(function, loopObjs);
     DEBUG_INFO("Loop optimization completed for function: " + function->getName());
 }
 
