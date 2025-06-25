@@ -39,13 +39,23 @@
 **/*.rlog
 **/*.mlog
 
+# logs and middle products
+**/*.ir
+**/*.mir
+**/*.s
+**/*.log
+**/*.rlog
+**/*.mlog
+
 .cache
 .~
 doxygen
 
 !/testdata/functional/*.out
 !/testdata/h_functional/*.out
+!/testdata/h_functional/*.out
 !/testdata/performance/*.out
+!/classtest/testdata/*.out
 !/classtest/testdata/*.out
 
 !/.vscode*
