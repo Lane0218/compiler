@@ -7,36 +7,12 @@
 
 namespace IRpass
 {
-
-// TODO: 实现循环优化Pass
-// 暂时为空实现，避免链接错误
-
-// 循环优化主入口
-void runLoopOptimizations(sysy::Function* function, sysy::Module* module) {
-    if (!function || !module) return;
-    IRPassInfoManager passMgr(module);
-    auto* domInfo = passMgr.getDomTreeInfo(function);
-    auto* loopInfo = passMgr.getLoopInfo(function);
-    if (!loopInfo) return;
-    auto& loops = loopInfo->getLoops();
-    std::vector<IRpass::Loop> loopObjs;
-    for (auto* ptr : loops) {
-        if (ptr) loopObjs.push_back(*ptr);
-    }
-    LICM(function, loopObjs);
-    StrengthReduction(function, loopObjs);
-    DEBUG_INFO("Loop optimization completed for function: " + function->getName());
-}
-
-// LoopOptimizationPass实现
+// 实现循环优化Pass
 bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
     if (!function) return false;
-    sysy::Module* module = this->module_;
-    if (!module) return false;
     DEBUG_INFO("Running loop optimization on function: " + function->getName());
-    IRPassInfoManager passMgr(module);
-    auto* domInfo = passMgr.getDomTreeInfo(function);
-    auto* loopInfo = passMgr.getLoopInfo(function);
+    auto* domInfo = passInfo->getDomTreeInfo(function);
+    auto* loopInfo = passInfo->getLoopInfo(function);
     if (!loopInfo) {
         DEBUG_INFO("No loops found in function: " + function->getName());
         return false;
