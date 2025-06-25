@@ -1,0 +1,10 @@
+./build/bin/compiler ./classtest/testdata/21_if_test2.sy --emit-opt-ir -o ./classtest/testlog/ir/21_if_test2.ir -d -l ./classtest/testlog/log/21_if_test2.log
+./build/bin/compiler ./classtest/testdata/26_while_test1.sy --emit-opt-ir -o ./classtest/testlog/ir/26_while_test1.ir -d -l ./classtest/testlog/log/26_while_test1.log
+./build/bin/compiler ./classtest/testdata/35_op_priority1.sy --emit-opt-ir -o ./classtest/testlog/ir/35_op_priority1.ir -d -l ./classtest/testlog/log/35_op_priority1.log
+./build/bin/compiler ./classtest/testdata/40_unary_op.sy --emit-opt-ir -o ./classtest/testlog/ir/40_unary_op.ir -d -l ./classtest/testlog/log/40_unary_op.log
+./build/bin/compiler ./classtest/testdata/44_stmt_expr.sy --emit-opt-ir -o ./classtest/testlog/ir/44_stmt_expr.ir -d -l ./classtest/testlog/log/44_stmt_expr.log
+./build/bin/compiler ./classtest/testdata/50_short_circuit.sy --emit-opt-ir -o ./classtest/testlog/ir/50_short_circuit.ir -d -l ./classtest/testlog/log/50_short_circuit.log
+./build/bin/compiler ./classtest/testdata/52_scope.sy --emit-opt-ir -o ./classtest/testlog/ir/52_scope.ir -d -l ./classtest/testlog/log/52_scope.log
+./build/bin/compiler ./classtest/testdata/96_matrix_add.sy --emit-opt-ir -o ./classtest/testlog/ir/96_matrix_add.ir -d -l ./classtest/testlog/log/96_matrix_add.log
+./build/bin/compiler ./classtest/testdata/dead-code-elimination-1.sy --emit-opt-ir -o ./classtest/testlog/ir/dead-code-elimination-1.ir -d -l ./classtest/testlog/log/dead-code-elimination-1.log
+./build/bin/compiler ./classtest/testdata/stencil0.sy --emit-opt-ir -o ./classtest/testlog/ir/stencil0.ir -d -l ./classtest/testlog/log/stencil0.log
