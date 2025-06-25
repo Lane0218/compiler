@@ -1,0 +1,20 @@
+
+
+int input(){
+    return 100;
+}
+
+int main() {
+  int a = input();
+  int b = input();
+  int c = input();
+
+  int x, y, z;
+  x = a + b;
+  y = a + b; // CSE 应优化为重用 x
+  c = a * b + a * b; // CSE 应优化为乘法复用
+  a = input();       // 改变 a，阻断之前 CSE
+  z = (a + b) * (a + b); // 新的表达式
+  c = a * b + a * b; // 新一轮 CSE 机会
+  return x + y + z + c;
+}

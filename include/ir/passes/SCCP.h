@@ -72,7 +72,6 @@ private:
     std::unordered_map<sysy::Value*, SCCPValueInfo> valueState;
     std::unordered_set<sysy::BasicBlock*> executableBlocks;
     std::unordered_set<std::pair<sysy::BasicBlock*, sysy::BasicBlock*>, PairHash> executableEdges;
-    std::unordered_set<std::pair<sysy::CondBrInst*,sysy::BasicBlock*>, PairHash> BranchToConvert;
     // 工作列表
     std::queue<sysy::Instruction*> instWorkList;
     std::queue<std::pair<sysy::BasicBlock*, sysy::BasicBlock*>> edgeWorkList;
@@ -101,7 +100,6 @@ public:
     void analyze();
     bool isConstant(sysy::Value* value) const;
     sysy::Value* getConstantValue(sysy::Value* value) const;
-    std::unordered_set<std::pair<sysy::CondBrInst*,sysy::BasicBlock*>, PairHash> getBranchToConvert() const { return BranchToConvert; }
     const std::unordered_set<sysy::BasicBlock*>& getExecutableBlocks() const { return executableBlocks; }
 };
 

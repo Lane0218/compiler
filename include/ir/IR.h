@@ -422,7 +422,7 @@ public:
         if (type == nullptr) {
             std::cerr << "[IR] getType() failed: this=" << this;
             if (this && this->hasName()) std::cerr << " name=" << this->getName();
-            std::cerr << " kind=" << (this ? this->getKind() : -1) << std::endl;
+            std::cerr << " kind=" << this->getKind()<< std::endl;
         }
         assert(type != nullptr && "Value::getType() type为nullptr");
         return type;
@@ -483,7 +483,7 @@ public:
     bool isConstant() const;
 
 public:
-    virtual void print(std::ostream &os) const {};
+    virtual void print(std::ostream &os) const {(void)os;}
 
     // 新增：断开所有 use
     void dropAllUses();
@@ -1386,7 +1386,7 @@ public:
     std::vector<Value *> getIndices() const
     {
         std::vector<Value *> result;
-        for (size_t i = 1; i < getNumOperands(); ++i)
+        for (int i = 1; i < getNumOperands(); ++i)
         {
             result.push_back(getOperand(i));
         }

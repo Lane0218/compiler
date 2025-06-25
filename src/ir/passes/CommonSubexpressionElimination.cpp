@@ -52,6 +52,7 @@ void CSE::reset() {
 
 bool CSE::runOnTarget(sysy::Function* function) {
     bool changed = false;
+    std::cout << "[CSE] 运行公共子表达式消除: " << function->getName() << std::endl;
     for (auto& bb : function->getBasicBlocks()) {
         reset();
         auto& instList = bb->getInstructions();
@@ -68,6 +69,7 @@ bool CSE::runOnTarget(sysy::Function* function) {
             }
             if (exprTable.count(key)) {
                 // 替换所有use
+                std::cout << "[CSE] 替换公共子表达式: " << inst->getName() << " -> " << exprTable[key]->getName() << std::endl;
                 inst->replaceAllUsesWith(exprTable[key]);
                 it = instList.erase(it);
                 changed = true;

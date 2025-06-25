@@ -836,7 +836,7 @@ void Mem2RegPass::removeDeadInstructions(sysy::Function* func,
     for (auto inst : toRemove) {
         // 1. 断开 use/user 链
         inst->dropAllUses();
-        for (size_t i = 0; i < inst->getNumOperands(); ++i) {
+        for (int i = 0; i < inst->getNumOperands(); ++i) {
             inst->setOperand(i, nullptr);
         }
         // 2. 从基本块中删除
