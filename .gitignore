@@ -80,3 +80,10 @@ doxygen
 **/CPack*.cmake
 
 !sylib/libsysy.a
+
+# 排除超过GitHub大小限制的特定文件
+testdata/performance/03_sort2.in
+testdata/performance/shuffle2.in
+log/s_log/h_functional/23_json.log
+my_mid/whole_ir/h_functional/23_json.ir
+my_mid/my_ir/h_functional/23_json.ir
