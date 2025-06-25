@@ -464,8 +464,13 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
 
 // 获取变量的栈偏移量
 int ARMModule::getVarOffset(ARMFunction* func, int regNum){
-    if (!func || varAllocations.find(func) == varAllocations.end()) {
+    if (!func)
+    {
         return -1;
+    }
+    if(varAllocations.find(func) == varAllocations.end())
+    {
+        return -2;
     }
     auto allocas=varAllocations[func];
     int off=allocas[regNum].offset;

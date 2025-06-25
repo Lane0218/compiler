@@ -86,6 +86,7 @@ void ARMAsmPrinter::printARMModule(ARMModule *module)
 // ARM函数打印
 void ARMAsmPrinter::printARMFunction(ARMFunction *func)
 {
+    cur_func=func;
     if (!func) {
         return;
     }
