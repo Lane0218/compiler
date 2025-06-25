@@ -21,7 +21,7 @@ static bool isLoopInvariant(sysy::Instruction* inst, const std::set<sysy::BasicB
         inst->isTerminator()) return false;
     
     // 2. 检查所有操作数是否都在循环外定义
-    for (size_t i = 0; i < inst->getNumOperands(); ++i) {
+    for (int i = 0; i < inst->getNumOperands(); ++i) {
         auto* op = inst->getOperand(i);
         if (!op) continue;
         

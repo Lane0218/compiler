@@ -1,15 +1,10 @@
-//test the priority of add and mul
-int e;
-int main(){
-    int a, b, c, d;
-    a = 10;
-    b = 4;
-    c = 2;
-    d = 2;
-    a = 10;
-    b = 4;
-    c = 2;
-    d = 2;
-    e = 12;
-    return c + a * b - d; 
+int main() {
+    // 定义多个变量，它们的生命周期会重叠
+    int a = 1, b = 2, c = 3, d = 4, e = 5;
+    int f = 6, g = 7, h = 8, i = 9, j = 10;
+    
+    // 最终结果计算，所有变量同时活跃
+    int final_result = a+b+c+d+e+f+g+h+i+j;
+    
+    return final_result;
 }

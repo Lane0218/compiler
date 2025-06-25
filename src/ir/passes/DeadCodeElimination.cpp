@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <queue>
 #include <unordered_set>
+#include "ir/IR.h"
 
 /*
 激进的死代码删除 (Aggressive Dead Code Elimination - ADCE)
@@ -21,7 +22,7 @@ namespace IRpass {
 bool DeadCodeElimination::runOnTarget(sysy::Function* function) {
     if (!function) return false;
     
-    std::cout << "运行激进死代码删除优化: " << function->getName() << std::endl;
+    std::cout << "[DCE] 运行激进死代码删除优化: " << function->getName() << std::endl;
     
     // 重置统计信息
     instructionsRemoved = 0;
@@ -30,7 +31,7 @@ bool DeadCodeElimination::runOnTarget(sysy::Function* function) {
     // 执行ADCE
     performADCE(function);
     
-    std::cout << "激进死代码删除完成: 删除了 " << instructionsRemoved 
+    std::cout << "[DCE] 激进死代码删除完成: 删除了 " << instructionsRemoved 
               << " 条指令, " << variablesRemoved << " 个变量" << std::endl;
     
     return instructionsRemoved > 0 || variablesRemoved > 0;
@@ -163,5 +164,48 @@ void DeadCodeElimination::resetStatistics() {
     instructionsRemoved = 0;
     variablesRemoved = 0;
 }
+
+class SimpleDCE {
+public:
+    void runOnFunction(sysy::Function* func) {
+        alive.clear();
+        if (!func || func->isExternal()) return;
+        // 1. 标记所有有副作用的指令为活的
+        for (auto& bbPtr : func->getBasicBlocks()) {
+            sysy::BasicBlock* bb = bbPtr.get();
+            for (auto& instPtr : bb->getInstructions()) {
+                sysy::Instruction* inst = instPtr.get();
+                if (isAlive(inst)) addAlive(inst);
+            }
+        }
+        // 2. 删除未被标记为活的指令
+        for (auto& bbPtr : func->getBasicBlocks()) {
+            sysy::BasicBlock* bb = bbPtr.get();
+            for (auto it = bb->getInstructions().begin(); it != bb->getInstructions().end(); ) {
+                sysy::Instruction* inst = it->get();
+                if (alive.count(inst) == 0) {
+                    it = bb->getInstructions().erase(it);
+                } else {
+                    ++it;
+                }
+            }
+        }
+    }
+private:
+    std::unordered_set<sysy::Instruction*> alive;
+    bool isAlive(sysy::Instruction* inst) {
+        // 只保留store、终结指令、call等有副作用的指令
+        return inst->isTerminator() || inst->getKind() == sysy::Value::kStore || inst->getKind() == sysy::Value::kCall;
+    }
+    void addAlive(sysy::Instruction* inst) {
+        if (!inst || alive.count(inst)) return;
+        alive.insert(inst);
+        for (int i = 0; i < inst->getNumOperands(); ++i) {
+            if (auto opInst = dynamic_cast<sysy::Instruction*>(inst->getOperand(i))) {
+                addAlive(opInst);
+            }
+        }
+    }
+};
 
 } // namespace pass

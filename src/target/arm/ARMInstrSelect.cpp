@@ -102,7 +102,7 @@ std::unique_ptr<ARMFunction> ARMInstrSelect::selectFunction(
         
         // 处理所有指令
         for (const auto& mirInst : mirBB->getInstructions()) {
-            auto armInsts = selectInstruction(mirInst.get());
+            auto armInsts = selectInstruction(mirInst.get(),armFunc.get());
             
             // 将生成的ARM指令添加到ARM基本块
             for (auto& armInst : armInsts) {
@@ -141,7 +141,7 @@ std::unique_ptr<ARMBasicBlock> ARMInstrSelect::selectBasicBlock(
     
     // 将所有指令转换为ARM指令
     for (const auto& mirInst : mirBB->getInstructions()) {
-        auto armInsts = selectInstruction(mirInst.get());
+        auto armInsts = selectInstruction(mirInst.get(),function);
         
         // 添加到ARM基本块
         for (auto& armInst : armInsts) {
@@ -152,12 +152,24 @@ std::unique_ptr<ARMBasicBlock> ARMInstrSelect::selectBasicBlock(
     return armBB;
 }
 
-ARMOperand ARMInstrSelect::convertOperand(const MIR::MachineOperand& mirOp) {
+ARMOperand ARMInstrSelect::convertOperand(const MIR::MachineOperand& mirOp,ARMFunction* func,bool alloca) {
     switch (mirOp.getType()) {
         case MIR::OperandType::VirtualRegister: {
             // 虚拟寄存器编号从100开始，以便与物理寄存器区分
             int regNum = mirOp.getVirtualReg() + 100;
-            return ARMOperand::createRegister(regNum);
+            auto armOpr=ARMOperand::createRegister(regNum);
+            if(func)
+            {
+                if(alloca)
+                {
+                    func->allocas[regNum]=1;
+                    Utils::Debug::debug("record alloca: "+std::to_string(func->allocas[regNum]));
+                }
+                else
+                    if(func->allocas.find(regNum)!=func->allocas.end())
+                        armOpr.setAlloca(true);
+            }
+            return armOpr;
         }
         case MIR::OperandType::PhysicalRegister: {
             // 物理寄存器直接使用其编号（应该小于100）
@@ -237,7 +249,7 @@ ARMInstrSelect::InstructionCategory ARMInstrSelect::getInstructionCategory(MIR::
     }
 }
 
-std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectInstruction(const MIR::MachineInstruction* mirInst) {
+std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectInstruction(const MIR::MachineInstruction* mirInst,ARMFunction* func) {
     // 根据指令类型选择不同的处理函数
     auto category = getInstructionCategory(mirInst->getOpcode());
     
@@ -245,7 +257,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectInstruction(c
         case InstructionCategory::Arithmetic:
             return selectArithmeticInst(mirInst);
         case InstructionCategory::Memory:
-            return selectMemoryInst(mirInst);
+            return selectMemoryInst(mirInst,func);
         case InstructionCategory::ControlFlow:
             return selectControlFlowInst(mirInst);
         case InstructionCategory::Float:
@@ -449,7 +461,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
     return armInsts;
 }
 
-std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(const MIR::MachineInstruction* mirInst) {
+std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(const MIR::MachineInstruction* mirInst,ARMFunction* func) {
     std::vector<std::unique_ptr<ARMInstruction>> armInsts;
     
     switch (mirInst->getOpcode()) {
@@ -458,16 +470,14 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
             // 在ARM中，不再单独调整SP，而是使用函数序言统一分配栈空间
             if (mirInst->getNumOperands() >= 2) {
                 // 目标操作数 - 存储分配内存的地址
-                auto dstOp = convertOperand(mirInst->getOperand(0));
+                auto dstOp = convertOperand(mirInst->getOperand(0),func,1);
+                int VirReg=dstOp.getValue();
                 
                 // *** 重要修复 - 栈对齐管理 ***
                 // 为每个变量使用固定的寄存器，不再依赖传入的目标寄存器
                 // 我们使用x19和x20作为变量地址寄存器，不使用x0-x7
                 
                 // 根据变量的序号决定使用哪个寄存器
-                static int varCount = 0;
-                int varReg = 19 + (varCount % 2); // 在x19和x20之间交替
-                varCount++;
                 
                 // 第二个操作数是分配的大小
                 int allocSize = 4; // 默认大小为4字节（int）
@@ -497,9 +507,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 ARMFunction* armFunc = functionMap[mirFunc]; 
                 ARMModule* module = static_cast<ARMModule*>(armFunc->getParent());
                 if (module) {
-                    module->recordVarAllocation(armFunc, varReg, allocSize);
-                    Utils::Debug::info("记录变量分配: 寄存器x" + std::to_string(varReg) + 
-                                  ", 大小" + std::to_string(allocSize) + "字节");
+                    module->recordVarAllocation(armFunc, VirReg, allocSize);
                 }
             }
             break;
@@ -532,27 +540,43 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 } else if (srcOp.isVirtualRegister()) {
                     // 检查虚拟寄存器是否映射到参数寄存器
                     int vReg = srcOp.getVirtualReg();
-                    if (vReg >= 0 && vReg <= 7) {
-                        // 直接映射到参数寄存器的虚拟寄存器，强制使用x19/x20
-                        int varReg = 19 + (vReg % 2);
-                        Utils::Debug::debug("内存加载: 将虚拟参数寄存器v" + std::to_string(vReg) + 
-                                       " 映射到变量寄存器x" + std::to_string(varReg));
-                        ldrInst->addOperand(ARMOperand::createMemory(varReg, 0));
-                    } else if (vReg >= 100 && vReg <= 107) {
-                        // v100-v107特殊处理，直接映射到x19/x20
-                        int varReg = 19 + ((vReg - 100) % 2);
-                        Utils::Debug::debug("内存加载: 将虚拟寄存器v" + std::to_string(vReg - 100) + 
-                                       " 映射到变量寄存器x" + std::to_string(varReg));
-                        ldrInst->addOperand(ARMOperand::createMemory(varReg, 0));
-                    } else {
-                        // 其他虚拟寄存器
-                        auto memOp = ARMOperand::createMemory(vReg, 0);
+                    if(func->allocas.find(vReg+100)!=func->allocas.end())
+                    {
+                        Utils::Debug::debug("L: Alloca!");
+                        auto  memOp = convertOperand(srcOp,func);
+                        if(!memOp.isAlloca())
+                            Utils::Debug::debug("L: not Alloca!");
                         ldrInst->addOperand(memOp);
+                    }
+                    else
+                    {
+                        if (vReg >= 0 && vReg <= 7) {
+                            // 直接映射到参数寄存器的虚拟寄存器，强制使用x19/x20
+
+                            int varReg = 19 + (vReg % 2);
+                            Utils::Debug::debug("内存加载: 将虚拟参数寄存器v" + std::to_string(vReg) + 
+                                        " 映射到变量寄存器x" + std::to_string(varReg));
+                            ldrInst->addOperand(ARMOperand::createMemory(varReg, 0));
+                        } else if (vReg >= 100 && vReg <= 107) {
+                            // v100-v107特殊处理，直接映射到x19/x20
+                            int varReg = 19 + ((vReg - 100) % 2);
+                            Utils::Debug::debug("内存加载: 将虚拟寄存器v" + std::to_string(vReg - 100) + 
+                                        " 映射到变量寄存器x" + std::to_string(varReg));
+                            ldrInst->addOperand(ARMOperand::createMemory(varReg, 0));
+                        } else {
+                            // 其他虚拟寄存器
+                            auto memOp = ARMOperand::createMemory(vReg, 0);
+                            ldrInst->addOperand(memOp);
+                        }
                     }
                 } else if (srcOp.isMemory()) {
                     // 原始操作数已经是内存类型
                     ldrInst->addOperand(convertOperand(srcOp));
-                } else {
+                } else if (srcOp.isSymbol()) {
+                    // 原始操作数已经是内存类型
+                    ldrInst->addOperand(convertOperand(srcOp));
+                } 
+                else {
                     // 未知类型，使用默认的x19作为变量寄存器
                     Utils::Debug::warn("LOAD指令的源操作数类型未知，使用默认变量寄存器x19");
                     ldrInst->addOperand(ARMOperand::createMemory(19, 0));
@@ -611,22 +635,33 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 } else if (dstOp.isVirtualRegister()) {
                     // 检查虚拟寄存器是否映射到参数寄存器
                     int vReg = dstOp.getVirtualReg();
-                    if (vReg >= 0 && vReg <= 7) {
-                        // 直接映射到参数寄存器的虚拟寄存器，强制使用x19/x20
-                        int varReg = 19 + (vReg % 2);
-                        Utils::Debug::debug("内存存储: 将虚拟参数寄存器v" + std::to_string(vReg) + 
-                                       " 映射到变量寄存器x" + std::to_string(varReg));
-                        strInst->addOperand(ARMOperand::createMemory(varReg, 0));
-                    } else if (vReg >= 100 && vReg <= 107) {
-                        // v100-v107特殊处理，直接映射到x19/x20
-                        int varReg = 19 + ((vReg - 100) % 2);
-                        Utils::Debug::debug("内存存储: 将虚拟寄存器v" + std::to_string(vReg - 100) + 
-                                       " 映射到变量寄存器x" + std::to_string(varReg));
-                        strInst->addOperand(ARMOperand::createMemory(varReg, 0));
-                    } else {
-                        // 其他虚拟寄存器
-                        auto memOp = ARMOperand::createMemory(vReg, 0);
+                    if(func->allocas.find(vReg+100)!=func->allocas.end())
+                    {
+                        Utils::Debug::debug("S: Alloca!");
+                        auto  memOp = convertOperand(dstOp,func);
+                        if(!memOp.isAlloca())
+                            Utils::Debug::debug("S: not Alloca!");
                         strInst->addOperand(memOp);
+                    }
+                    else
+                    {
+                        if (vReg >= 0 && vReg <= 7) {
+                            // 直接映射到参数寄存器的虚拟寄存器，强制使用x19/x20
+                            int varReg = 19 + (vReg % 2);
+                            Utils::Debug::debug("内存存储: 将虚拟参数寄存器v" + std::to_string(vReg) + 
+                                        " 映射到变量寄存器x" + std::to_string(varReg));
+                            strInst->addOperand(ARMOperand::createMemory(varReg, 0));
+                        } else if (vReg >= 100 && vReg <= 107) {
+                            // v100-v107特殊处理，直接映射到x19/x20
+                            int varReg = 19 + ((vReg - 100) % 2);
+                            Utils::Debug::debug("内存存储: 将虚拟寄存器v" + std::to_string(vReg - 100) + 
+                                        " 映射到变量寄存器x" + std::to_string(varReg));
+                            strInst->addOperand(ARMOperand::createMemory(varReg, 0));
+                        } else {
+                            // 其他虚拟寄存器
+                            auto memOp = ARMOperand::createMemory(vReg, 0);
+                            strInst->addOperand(memOp);
+                        }
                     }
                 } else if (dstOp.isMemory()) {
                     // 原始操作数已经是内存类型

@@ -1,0 +1,24 @@
+// 变量活跃性测试程序
+// 简单但有明确的变量重叠模式，便于分析
+
+int main() {
+    // 定义四个变量
+    int a = 10;  
+    int b = 20;
+    int c = 30;
+    int d = 40;
+    
+    // a和b都是活跃的
+    int sum1 = a + b;  // 此处a和b应同时活跃
+    
+    // b和c都是活跃的
+    int sum2 = b + c;  // 此处b和c应同时活跃
+    
+    // c和d都是活跃的
+    int sum3 = c + d;  // 此处c和d应同时活跃
+    
+    // sum1, sum2, sum3都是活跃的
+    int result = sum1 + sum2 + sum3;  // 此处sum1, sum2, sum3应同时活跃
+    
+    return result;
+} 

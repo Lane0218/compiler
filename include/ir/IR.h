@@ -422,7 +422,7 @@ public:
         if (type == nullptr) {
             std::cerr << "[IR] getType() failed: this=" << this;
             if (this && this->hasName()) std::cerr << " name=" << this->getName();
-            std::cerr << " kind=" << (this ? this->getKind() : -1) << std::endl;
+            std::cerr << " kind=" << this->getKind()<< std::endl;
         }
         assert(type != nullptr && "Value::getType() type为nullptr");
         return type;
@@ -483,7 +483,7 @@ public:
     bool isConstant() const;
 
 public:
-    virtual void print(std::ostream &os) const {};
+    virtual void print(std::ostream &os) const {(void)os;}
 
     // 新增：断开所有 use
     void dropAllUses();
@@ -815,6 +815,9 @@ public:
     const std::vector<BasicBlock *> &getSuccessors() const {
         return successors;
     }
+
+    // 安全删除指令：先断开 use，再从 instructions 列表中移除
+    void removeInstructionSafe(Instruction* inst);
 }; // class BasicBlock
 
 //! User is the abstract base type of `Value` types which use other `Value` as
@@ -1383,7 +1386,7 @@ public:
     std::vector<Value *> getIndices() const
     {
         std::vector<Value *> result;
-        for (size_t i = 1; i < getNumOperands(); ++i)
+        for (int i = 1; i < getNumOperands(); ++i)
         {
             result.push_back(getOperand(i));
         }
@@ -1457,6 +1460,23 @@ public:
         std::cerr << "[PhiInst::addIncoming] value=" << value << " block=" << block << " (" << (block && block->hasName() ? block->getName() : "unnamed") << ")" << std::endl;
         addOperand(value);
         addOperand(block);
+    }
+    
+    void removeIncomingValue(BasicBlock *block)
+    {
+        assert(block != nullptr && "PhiInst::removeIncomingValue: block不能为nullptr!");
+        
+        for (int i = getNumIncomings() - 1; i >= 0; i--) {
+            if (getIncomingBlock(i) == block) {
+                std::cerr << "[PhiInst::removeIncomingValue] 移除来自基本块 " 
+                         << block->getName() << " 的 incoming 值" << std::endl;
+                removeIncoming(i);
+                return; // 假设每个基本块最多只有一个对应的值
+            }
+        }
+        
+        std::cerr << "[PhiInst::removeIncomingValue] 警告: 未找到来自基本块 " 
+                 << block->getName() << " 的 incoming 值" << std::endl;
     }
     int getNumIncomings() const
     {
@@ -1617,6 +1637,7 @@ public:
     }
     void removeBasicBlock(BasicBlock *block)
     {
+        assert(block && block->getPredecessors().size() == 0 && block->getSuccessors().size() == 0);
         blocks.remove_if([&](std::unique_ptr<BasicBlock> &b) -> bool { return block == b.get(); });
     }
     int allocateVariableID()

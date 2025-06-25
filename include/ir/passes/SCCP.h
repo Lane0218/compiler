@@ -2,7 +2,9 @@
 #define IR_PASSES_SCCP_H
 
 #include "ir/IR.h"
+#include "ir/IRBuilder.h"
 #include "ir/IRPassManager.h"
+#include <cmath>
 #include <map>
 #include <vector>
 #include <memory>
@@ -70,7 +72,6 @@ private:
     std::unordered_map<sysy::Value*, SCCPValueInfo> valueState;
     std::unordered_set<sysy::BasicBlock*> executableBlocks;
     std::unordered_set<std::pair<sysy::BasicBlock*, sysy::BasicBlock*>, PairHash> executableEdges;
-    
     // 工作列表
     std::queue<sysy::Instruction*> instWorkList;
     std::queue<std::pair<sysy::BasicBlock*, sysy::BasicBlock*>> edgeWorkList;
@@ -110,8 +111,11 @@ private:
     
 public:
     SCCP() : FunctionPass("SCCP") {}
+    bool runonfunction(sysy::Function* function);
+    void removeBasicBlockSafe(sysy::BasicBlock *block);
     bool runOnTarget(sysy::Function* function) override;
     void replaceInstructionWithConstant(sysy::Instruction* inst, sysy::Value* constant);
+    void removePhiIncomingFrom(sysy::BasicBlock* block, sysy::BasicBlock* pred);
 };
 
 } // namespace IRpass

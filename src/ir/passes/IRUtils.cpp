@@ -1,5 +1,7 @@
 #include "ir/passes/IRUtils.h"
 #include <iostream>
+#include <string>
+#include <unordered_set>
 
 namespace IRpass {
 
@@ -50,6 +52,61 @@ void removeInstruction(sysy::Instruction* inst) {
         std::cout << "[ERROR] removeInstruction: exception: " << e.what() << std::endl;
     } catch (...) {
         std::cout << "[ERROR] removeInstruction: unknown exception" << std::endl;
+    }
+}
+
+void printCFG(Function* func, std::ostream& os) {
+    os << "digraph CFG_" << func->getName() << " {\n";
+    std::set<BasicBlock*> visited;
+    for (auto& blockPtr : func->getBasicBlockList()) {
+        BasicBlock* block = blockPtr.get();
+        std::string blockName = block->getName();
+        if (blockName.empty()) blockName = "bb" + std::to_string(reinterpret_cast<uintptr_t>(block) & 0xFFF);
+        os << "    \"" << blockName << "\";\n";
+        for (auto* succ : block->getSuccessors()) {
+            std::string succName = succ->getName();
+            if (succName.empty()) succName = "bb" + std::to_string(reinterpret_cast<uintptr_t>(succ) & 0xFFF);
+            os << "    \"" << blockName << "\" -> \"" << succName << "\";\n";
+        }
+    }
+    os << "}\n";
+}
+
+// 新增：统一重命名SSA变量和基本块
+void renameSSA(sysy::Function* func) {
+    if (!func) return;
+    for (auto& bb_ptr : func->getBasicBlocks()) {
+        sysy::BasicBlock* bb = bb_ptr.get();
+        int instId = 0;
+        for (auto& instPtr : bb->getInstructions()) {
+            sysy::Instruction* inst = instPtr.get();
+            // 只给没有名字的指令命名
+            if (!inst->hasName()) {
+                inst->setName("v" + std::to_string(instId++));
+            }
+        }
+    }
+}
+
+// 新增：批量安全删除指令
+void removeDeadInstructions(sysy::Function* func, const std::vector<sysy::Instruction*>& toRemove) {
+    if (!func) return;
+    std::unordered_set<sysy::Instruction*> toDel(toRemove.begin(), toRemove.end());
+    for (auto& bb_ptr : func->getBasicBlocks()) {
+        sysy::BasicBlock* bb = bb_ptr.get();
+        auto& instList = bb->getInstructions();
+        for (auto it = instList.begin(); it != instList.end(); ) {
+            sysy::Instruction* inst = it->get();
+            if (toDel.count(inst)) {
+                inst->dropAllUses();
+                for (size_t i = 0; i < inst->getNumOperands(); ++i) {
+                    inst->setOperand(i, nullptr);
+                }
+                it = instList.erase(it);
+            } else {
+                ++it;
+            }
+        }
     }
 }
 

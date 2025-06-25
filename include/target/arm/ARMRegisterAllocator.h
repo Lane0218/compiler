@@ -61,11 +61,6 @@ private:
      */
     void handleSpill(int spilledVReg);
 
-    /**
-     * @brief 根据着色结果，将虚拟寄存器替换为物理寄存器
-     */
-    void allocateRegisters(ARMFunction* func);
-
     // ===== 活跃性分析 =====
 
     /**

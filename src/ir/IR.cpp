@@ -301,6 +301,19 @@ BasicBlock::BasicBlock(Function *parent, const std::string &name)
     setName("bb" + to_string(getParent()->allocateblockID()));
 }
 
+void BasicBlock::removeInstructionSafe(Instruction* inst) {
+    if (!inst) return;
+    // 1. 断开所有 use
+    inst->dropAllUses();
+    for (int i = 0; i < inst->getNumOperands(); ++i) {
+        inst->setOperand(i, nullptr);
+    }
+    // 2. 从 instructions 列表中移除
+    instructions.remove_if([inst](const std::unique_ptr<Instruction>& ptr) {
+        return ptr.get() == inst;
+    });
+}
+
 void BasicBlock::print(std::ostream &os) const {
   assert(hasName());
   os << "  ";

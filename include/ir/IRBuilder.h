@@ -269,15 +269,15 @@ public:
     return createBinaryInst(Instruction::kFCmpGE, Type::getI1Type(), lhs,
                             rhs, name);
   }
-  ReturnInst *createReturnInst(Value *value = nullptr) {
-    auto inst = new ReturnInst(value);
+  ReturnInst *createReturnInst(Value *value = nullptr,BasicBlock* parent = nullptr) {
+    auto inst = new ReturnInst(value,parent);
     assert(inst);
     block->getInstructions().emplace(position, inst);
     return inst;
   }
-  UncondBrInst *createUncondBrInst(BasicBlock *block,
+  UncondBrInst *createUncondBrInst(BasicBlock *targetBlock,
                                    std::vector<Value *> args) {
-    auto inst = new UncondBrInst(block, args, block);
+    auto inst = new UncondBrInst(targetBlock, args, block);
     assert(inst);
     block->getInstructions().emplace(position, inst);
     return inst;
@@ -327,9 +327,8 @@ public:
     PointerType* ptrType = dynamic_cast<PointerType*>(pointer->getType());
     assert(ptrType && "GEP pointer operand must be pointer type");
     std::vector<Value*> fullIndices;
-    Type* elementType = ptrType->getBaseType();
     fullIndices.insert(fullIndices.end(), indices.begin(), indices.end());
-    auto* inst = new GetElementPtrInst(resultType, pointer, fullIndices, {}, {}, block, name);
+    auto* inst = new GetElementPtrInst(resultType, pointer, fullIndices, dims, cur_dims, block, name);
     
     block->getInstructions().emplace(position, inst);
     return inst;
