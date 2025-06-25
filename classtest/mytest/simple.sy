@@ -2,11 +2,11 @@ int main() {
     // 定义多个变量，它们的生命周期会重叠
     int a = 1, b = 2, c = 3, d = 4, e = 5;
     int f = 6, g = 7, h = 8, i = 9, j = 10;
-    a=e-d;
-    b=i-g;
-    j=b+h;
+    //a=e-d;
+    //b=i-g;
+    //j=b+h;
     // 最终结果计算，所有变量同时活跃
-    int final_result = 2*(a+b+c+d+e+f+g+h+i+j);
+    int final_result = a+b+c+d+e+f+g+h+i+j;
     
     return final_result;
 }
