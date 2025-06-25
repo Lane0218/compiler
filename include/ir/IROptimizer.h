@@ -19,8 +19,8 @@ class IROptimizer
 {
 private:
     std::unique_ptr<IRPassManager> passManager;
-    std::unique_ptr<IRPassInfoManager> infoManager; // 新增：分析信息管理器
-    bool                           statisticsEnabled; // 修复：重命名避免冲突
+    std::unique_ptr<IRPassInfoManager> infoManager;
+    bool                           statisticsEnabled;
 
 public:
     IROptimizer();
