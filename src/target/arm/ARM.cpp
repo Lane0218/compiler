@@ -139,6 +139,7 @@ std::string ARMBasicBlock::toString() const
 ARMFunction::ARMFunction(const std::string& name)
     : name(name), parent(nullptr), isExternal(false), stackFrameSize(0) 
 {
+    allocas=std::unordered_map<int,int>();
 }
 
 void ARMFunction::addBasicBlock(std::unique_ptr<ARMBasicBlock> block)

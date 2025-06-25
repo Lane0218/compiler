@@ -146,6 +146,7 @@ public:
     // No copy constructor or assignment
     ARMFunction(const ARMFunction&) = delete;
     ARMFunction& operator=(const ARMFunction&) = delete;
+    std::unordered_map<int,int> allocas;
 };
 
 // ARM Global Variable class
