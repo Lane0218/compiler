@@ -12,10 +12,7 @@ private:
   BasicBlock *block;
   BasicBlock::iterator position;
 
-  // 真假跳转目标栈
   std::stack<std::pair<BasicBlock*, BasicBlock*>> tfStack;
-
-  //循环控制跳转栈(condexit)
   std::stack<std::pair<BasicBlock*, BasicBlock*>> condexitStack;
 
 public:

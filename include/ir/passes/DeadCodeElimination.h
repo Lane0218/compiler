@@ -24,8 +24,8 @@ private:
     // 删除死代码
     void removeDeadCode(sysy::Function* function);
 
-    // 执行激进死代码删除 (ADCE)
-    void performADCE(sysy::Function* function);
+    // 执行死代码删除 (DCE)
+    void performDCE(sysy::Function* function);
 
 public:
     DeadCodeElimination() : IRpass::FunctionPass("DeadCodeElimination"), 
