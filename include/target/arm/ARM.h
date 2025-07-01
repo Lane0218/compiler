@@ -87,6 +87,8 @@ public:
     void insertInstBeforeTerminator(std::unique_ptr<ARMInstruction> instr);
     void insertInstBefore(std::vector<std::unique_ptr<ARMInstruction>>::iterator pos, 
                          std::unique_ptr<ARMInstruction> instr);
+    void insertInstAfter(std::vector<std::unique_ptr<ARMInstruction>>::iterator pos, 
+                         std::unique_ptr<ARMInstruction> instr);
     
     bool empty() const { return instructions.empty(); }
     std::string toString() const;
@@ -110,7 +112,10 @@ private:
     int stackFrameSize;
     std::unordered_map<int, int> spillSlots; // Virtual register to stack slot mapping
     
+    
 public:
+    int currentStackSize;
+    std::set<int> spilledRegs;
     ARMFunction(const std::string& name);
     ~ARMFunction() = default;
     
@@ -134,6 +139,7 @@ public:
     int getStackFrameSize() const { return stackFrameSize; }
     void setSpillSlot(int vreg, int slot) { spillSlots[vreg] = slot; }
     int getSpillSlot(int vreg) const;
+    void insertSpillInst(int vreg,int size=8);
     
     // 虚拟寄存器管理
     int getNextVirtualRegister() const { return 200; } // 暂时固定值，后续扩展
@@ -238,6 +244,7 @@ public:
     // 栈变量分配管理
     void recordVarAllocation(ARMFunction* func, int regNum, int size);
     void recordSpilledReg(ARMFunction* func, int vreg, int size);
+    void calculateLocalVarLayout(ARMFunction* func);
     void calculateStackLayout(ARMFunction* func);
     int getVarOffset(ARMFunction* func, int regNum);
     

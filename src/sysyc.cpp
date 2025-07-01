@@ -940,6 +940,15 @@ int main(int argc, char **argv)
             Utils::Debug::error("Failed to perform ARM instruction selection");
             throw std::runtime_error("ARM instruction selection failed");
         }
+
+        Utils::Debug::info("Calculating local variables stack layout...");
+        for (auto& func : armModule->getFunctions()) {
+            if (!func->getExternal()) {
+                // 调用ARMModule的栈布局计算方法
+                armModule->calculateLocalVarLayout(func.get());
+            }
+        }
+        Utils::Debug::info("Local variables stack layout calculation completed");
         
         // 步骤3：执行寄存器分配
         Utils::Debug::info("Starting register allocation...");
