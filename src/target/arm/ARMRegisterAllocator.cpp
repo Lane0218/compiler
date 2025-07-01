@@ -788,11 +788,11 @@ bool ARMRegisterAllocator::colorGraph(ARMFunction* func) {
                             " 分配颜色，需要溢出");
             for(int spillreg : workList)
             {
-                if(func->spilledRegs.count(spillreg)>0)
+                if(func->spilledRegs.count(spillreg)==0)
                 {
-                    continue;
+                    spilledVRegs.insert(spillreg);
+                    break;
                 }
-                spilledVRegs.insert(vreg);
             }
 
             return false;

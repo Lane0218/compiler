@@ -28,6 +28,7 @@
 #include <unordered_set>
 #include <vector>
 #include <queue>
+#include <set>
 
 // 前向声明ARMInstruction.h中的类
 namespace Target {
