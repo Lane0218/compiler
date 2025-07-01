@@ -173,32 +173,38 @@
 
 # echo -e "${GREEN}====== 测试完成 ======${NC}"
 
-# 定义颜色
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-CYAN='\033[0;36m'
-PURPLE='\033[0;35m'
-NC='\033[0m' # 无色
+# # 定义颜色
+# RED='\033[0;31m'
+# GREEN='\033[0;32m'
+# CYAN='\033[0;36m'
+# PURPLE='\033[0;35m'
+# NC='\033[0m' # 无色
 
-echo -e "${CYAN}======= 步骤1: 编译ARM汇编为可执行文件 =======${NC}"
+# echo -e "${CYAN}======= 步骤1: 编译ARM汇编为可执行文件 =======${NC}"
+# aarch64-linux-gnu-gcc -static -o test_output ./test_output.s
+# if [ $? -eq 0 ]; then
+#     echo -e "${GREEN}✓ 编译成功，生成 test_output 可执行文件${NC}"
+# else
+#     echo -e "${RED}✗ 编译失败${NC}"
+#     exit 1
+# fi
+
+# echo -e "${CYAN}======= 步骤2: 使用QEMU运行可执行文件 =======${NC}"
+# echo -e "${PURPLE}程序输出:${NC}"
+# qemu-aarch64 ./test_output
+# ret=$?
+# echo -e "${CYAN}${ret}${NC}"
+
+# echo -e "${CYAN}======= 步骤3: 删除可执行文件 =======${NC}"
+# rm -f test_output
+# if [ $? -eq 0 ]; then
+#     echo -e "${GREEN}✓ 已删除 test_output 可执行文件${NC}"
+# else
+#     echo -e "${RED}✗ 删除 test_output 失败${NC}"
+# fi
+
 aarch64-linux-gnu-gcc -static -o test_output ./test_output.s
-if [ $? -eq 0 ]; then
-    echo -e "${GREEN}✓ 编译成功，生成 test_output 可执行文件${NC}"
-else
-    echo -e "${RED}✗ 编译失败${NC}"
-    exit 1
-fi
-
-echo -e "${CYAN}======= 步骤2: 使用QEMU运行可执行文件 =======${NC}"
-echo -e "${PURPLE}程序输出:${NC}"
 qemu-aarch64 ./test_output
 ret=$?
-echo -e "${CYAN}${ret}${NC}"
-
-echo -e "${CYAN}======= 步骤3: 删除可执行文件 =======${NC}"
+echo -e "${ret}"
 rm -f test_output
-if [ $? -eq 0 ]; then
-    echo -e "${GREEN}✓ 已删除 test_output 可执行文件${NC}"
-else
-    echo -e "${RED}✗ 删除 test_output 失败${NC}"
-fi

@@ -33,8 +33,6 @@ struct VariableState {
 // Mem2Reg Pass类 - 将内存访问转换为寄存器访问
 class Mem2RegPass : public FunctionPass {
 private:
-    IRpass::IRPassInfoManager* passInfoMgr;
-    
     // 安全的指令删除辅助方法
     void removeInstruction(sysy::Instruction* inst);
     
@@ -69,7 +67,7 @@ private:
     void removeDeadInstructions(sysy::Function* func, const std::vector<sysy::Instruction*>& toRemove);
 
 public:
-    Mem2RegPass(IRpass::IRPassInfoManager* passInfoMgr) : FunctionPass("Mem2Reg"), passInfoMgr(passInfoMgr) {}
+    Mem2RegPass() : FunctionPass("Mem2Reg") {}
 
     bool runOnTarget(sysy::Function* function) override;
 };

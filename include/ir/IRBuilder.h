@@ -12,14 +12,7 @@ private:
   BasicBlock *block;
   BasicBlock::iterator position;
 
-  // 真假跳转目标栈
   std::stack<std::pair<BasicBlock*, BasicBlock*>> tfStack;
-
-  // merge目标栈 - 用于嵌套的if结构
-  std::stack<BasicBlock*> mergeStack;
-  bool usedExternalMerge= false;
-
-  //循环控制跳转栈(condexit)
   std::stack<std::pair<BasicBlock*, BasicBlock*>> condexitStack;
 
 public:
@@ -42,18 +35,6 @@ public:
     this->position = block->end();
   }
 
-  void TusedExternalMerge(){
-    usedExternalMerge=true;
-  }
-
-  void FusedExternalMerge(){
-    usedExternalMerge=false;
-  }
-
-  bool ifusedExternalMerge(){
-    return usedExternalMerge;
-  }
-
 
   // 真假跳转目标栈相关函数
   void pushTF(BasicBlock* trueTarget, BasicBlock* falseTarget) {
@@ -74,31 +55,6 @@ public:
 
   BasicBlock* getFalseTarget() const {
     return tfStack.empty() ? nullptr : tfStack.top().second;
-  }
-  // merge目标栈相关函数
-  void pushMergeTarget(BasicBlock* mergeTarget) {
-      mergeStack.push(mergeTarget);
-  }
-
-  void popMergeTarget() {
-      if (!mergeStack.empty()) {
-          mergeStack.pop();
-      }
-  }
-
-  BasicBlock* getCurrentMergeTarget() const {
-      return mergeStack.empty() ? nullptr : mergeStack.top();
-  }
-
-  bool hasMergeTarget() const {
-      return !mergeStack.empty();
-  }
-
-  BasicBlock* getEffectiveMergeTarget(BasicBlock* localMerge) const {
-    BasicBlock* parentMerge = getCurrentMergeTarget();
-    BasicBlock* result = parentMerge ? parentMerge : localMerge;
- 
-    return result;
   }
 
   // condexit跳转目标栈相关函数

@@ -498,7 +498,7 @@ void Mem2RegPass::insertPhiNodes(sysy::AllocaInst* alloca,
     while (!W.empty()) {
         auto x = W.back();
         W.pop_back();
-        auto* domInfo = passInfoMgr->getDomTreeInfo(func);
+        auto* domInfo = passInfo->getDomTreeInfo(func);
         const auto& domFrontier = domInfo->getDominanceFrontier(x);
         for (auto Y : domFrontier) {
             if (Phiset.find(Y) == Phiset.end()) {
@@ -682,7 +682,7 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     
     // 获取支配树分析
     auto domTreeStart = std::chrono::high_resolution_clock::now();
-    auto* domTreeInfo = passInfoMgr->getDomTreeInfo(function);
+    auto* domTreeInfo = passInfo->getDomTreeInfo(function);
     auto domTreeEnd = std::chrono::high_resolution_clock::now();
     auto domTreeDuration = std::chrono::duration_cast<std::chrono::microseconds>(domTreeEnd - domTreeStart);
     std::cout << "[Mem2Reg] 支配树分析耗时: " << domTreeDuration.count() << " μs" << std::endl;
@@ -734,7 +734,7 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     
     // 获取循环分析
     auto loopStart = std::chrono::high_resolution_clock::now();
-    auto* loopInfo = passInfoMgr->getLoopInfo(function);
+    auto* loopInfo = passInfo->getLoopInfo(function);
     auto loopEnd = std::chrono::high_resolution_clock::now();
     auto loopDuration = std::chrono::duration_cast<std::chrono::microseconds>(loopEnd - loopStart);
     std::cout << "[Mem2Reg] 循环分析耗时: " << loopDuration.count() << " μs" << std::endl;

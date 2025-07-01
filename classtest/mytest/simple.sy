@@ -1,10 +1,23 @@
 int main() {
     // 定义多个变量，它们的生命周期会重叠
-    int a = 1, b = 2, c = 3, d = 4, e = 5;
-    int f = 6, g = 7, h = 8, i = 9, j = 10;
-    
+    int a,b,c,d,e,f,g,h,i,j,k,l,m,n;
+    a=1; //1
+    b=a+1; //2
+    c=a+b+1; //4
+    d=a+b+c+1; //8
+    e=a+b+c+d+1; //16
+    f=a+b+c+d+e+1; //32
+    g=a+b+c+d+e+f+1; //64
+    h=a+b+c+d+e+f+g+1; //128
+    i=a+b+c+d+e+f+g+h+1; //256
+    j=a+b+c+d+e+f+g+h+i+1;
+    k=a+b+c+d+e+f+g+h+i+j+1;
+    l=a+b+c+d+e+f+g+h+i+j+k+1;
+    m=a+b+c+d+e+f+g+h+i+j+k+l+1;
+    n=a+b+c+d+e+f+g+h+i+j+k+l+m+1;
+
     // 最终结果计算，所有变量同时活跃
-    int final_result = a+b+c+d+e+f+g+h+i+j;
+    int final_result = a+b+c+d+e+f+g+h+i+j+k+l+m+n+1;
     
-    return final_result;
+    return j+1;
 }
