@@ -99,3 +99,4 @@
 ./build/bin/compiler ./testdata/functional/98_matrix_mul.sy --emit-ir -o ./temp_file/my_mid/my_ir/functional/98_matrix_mul.ir -d -l ./temp_file/log/cplog/functional/98_matrix_mul.log
 ./build/bin/compiler ./testdata/functional/99_matrix_tran.sy --emit-ir -o ./temp_file/my_mid/my_ir/functional/99_matrix_tran.ir -d -l ./temp_file/log/cplog/functional/99_matrix_tran.log
 ./build/bin/compiler ./testdata/functional/test_dead_alloca.sy --emit-ir -o ./temp_file/my_mid/my_ir/functional/test_dead_alloca.ir -d -l ./temp_file/log/cplog/functional/test_dead_alloca.log
+
