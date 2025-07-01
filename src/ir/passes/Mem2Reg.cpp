@@ -87,27 +87,17 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
     // 3. 遍历所有基本块
     for (auto block : blocks) {
         // ====== 分支点快照恢复（支持嵌套） ======
-        // 先处理size>=2的情况（top-1）
-        if (branchStack.size() >= 2) {
-            auto& [prevBranchBlock, prevSavedState] = branchStack[branchStack.size() - 2];
-            // 如果当前块是top-1分支点的后继
-            //if (std::find(prevBranchBlock->getSuccessors().begin(), prevBranchBlock->getSuccessors().end(), block) != prevBranchBlock->getSuccessors().end()) 
-            // 判断是不是直接支配者
-            if (domTreeInfo->idom(block) == prevBranchBlock) {
-                branchStack.pop_back();
-                currentValues = prevSavedState;
+        // 从栈顶向下遍历
+        int foundIdx = -1;
+        for (int i = branchStack.size() - 1; i >= 0; --i) {
+            auto& [branchBlock, savedState] = branchStack[i];
+            if (domTreeInfo->idom(block) == branchBlock) {
+                currentValues = savedState;
+                foundIdx = i;
+                break;
             }
         }
         
-        // 再处理栈顶分支点
-        if (!branchStack.empty()) {
-            auto& [branchBlock, savedState] = branchStack.back();
-            // 判断是不是直接支配者
-            if (domTreeInfo->idom(block) == branchBlock) {
-                currentValues = savedState;
-            }
-        }
-
         // 3.1 保存进入块时的栈大小
         map<sysy::AllocaInst*, size_t> incomingStackSizes;
         for (auto alloca : candidates) {
@@ -277,9 +267,19 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
         }
         
         // ====== 分支点快照保存 ======
-        if (block->getSuccessors().size() > 1) {
-            // 保存当前currentValues快照
+        if (block->getSuccessors().size() > 0) {
             branchStack.emplace_back(block, currentValues);
+            // ====== 新增：分支点快照调试输出 ======
+            std::cout << "[mem2reg][分支点快照加入] Block: ";
+            if (block->hasName()) std::cout << block->getName();
+            else std::cout << "unnamed";
+            std::cout << "  当前branchStack: ";
+            for (const auto& [b, _] : branchStack) {
+                if (b->hasName()) std::cout << b->getName() << " ";
+                else std::cout << "unnamed ";
+            }
+            std::cout << std::endl;
+            // ====== 新增结束 ======
         }
         
        
