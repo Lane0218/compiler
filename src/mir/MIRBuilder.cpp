@@ -18,7 +18,7 @@ MIRBuilder::MIRBuilder()
     , totalBasicBlocksGenerated(0)
     , totalFunctionsGenerated(0)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "MIRBuilder created");
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "MIRBuilder created");
 }
 
 // ============================================================================
@@ -29,11 +29,11 @@ std::unique_ptr<MachineModule> MIRBuilder::lowerModule(sysy::Module *irModule)
 {
     if (!irModule)
     {
-        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "MIRBuilder: null IR module");
+        DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "MIRBuilder: null IR module");
         return nullptr;
     }
 
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "Starting IR to MIR conversion for module");
+    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "Starting IR to MIR conversion for module");
 
     // 重置状态
     reset();
@@ -52,7 +52,7 @@ std::unique_ptr<MachineModule> MIRBuilder::lowerModule(sysy::Module *irModule)
         // 3. 构建控制流图
         finalizeControlFlowGraph();
 
-        DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "IR to MIR conversion completed successfully");
+        DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "IR to MIR conversion completed successfully");
 
         // 打印统计信息
         if (Utils::Debug::shouldPrint(Utils::DebugLevel::INFO))
@@ -64,7 +64,7 @@ std::unique_ptr<MachineModule> MIRBuilder::lowerModule(sysy::Module *irModule)
     }
     catch (const std::exception &e)
     {
-        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "IR to MIR conversion failed: " + std::string(e.what()));
+        DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "IR to MIR conversion failed: " + std::string(e.what()));
         return nullptr;
     }
 }
@@ -75,7 +75,7 @@ std::unique_ptr<MachineModule> MIRBuilder::lowerModule(sysy::Module *irModule)
 
 void MIRBuilder::lowerGlobalVariables(sysy::Module *irModule)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting global variables");
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Converting global variables");
 
     // 根据实际IR系统，使用getGlobalValues()
     for (auto &pair : *irModule->getGlobalValues())
@@ -140,14 +140,14 @@ void MIRBuilder::lowerGlobalVariables(sysy::Module *irModule)
 
             machineModule->addGlobalVariable(std::move(machineGlobal));
 
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converted global variable: " + globalVar->getName());
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converted global variable: " + globalVar->getName());
         }
     }
 }
 
 void MIRBuilder::lowerFunctions(sysy::Module *irModule)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting functions");
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Converting functions");
 
     // 根据实际IR系统，遍历函数map
     for (auto &pair : *irModule->getFunctions())
@@ -242,7 +242,7 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
 
 void MIRBuilder::setupFunctionParameters(sysy::Function *irFunc, MachineFunction *machineFunc)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Setting up parameters for function: " + irFunc->getName());
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Setting up parameters for function: " + irFunc->getName());
 
     // 根据实际IR系统，使用getParamTypes()
     for (auto *paramType : irFunc->getParamTypes())
@@ -254,13 +254,13 @@ void MIRBuilder::setupFunctionParameters(sysy::Function *irFunc, MachineFunction
         int vreg = machineFunc->createVirtualRegister(vregType);
 
         DEBUG_VERBOSE_CAT(
-            Utils::DebugCategory::IR_TO_MIR, "Parameter type " + TypeConverter::getIRTypeName(paramType) + " -> v" + std::to_string(vreg));
+            Utils::DebugCategory::MIR_GEN, "Parameter type " + TypeConverter::getIRTypeName(paramType) + " -> v" + std::to_string(vreg));
     }
 }
 
 void MIRBuilder::lowerBasicBlocks(sysy::Function *irFunc)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting basic blocks for function: " + irFunc->getName());
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Converting basic blocks for function: " + irFunc->getName());
 
     // 转换每个基本块的内容
     for (auto &irBB : irFunc->getBasicBlocks())
@@ -277,7 +277,7 @@ void MIRBuilder::lowerBasicBlocks(sysy::Function *irFunc)
 
 void MIRBuilder::buildControlFlowGraph(sysy::Function *irFunc)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Building control flow graph for function: " + irFunc->getName());
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Building control flow graph for function: " + irFunc->getName());
 
     for (auto &irBB : irFunc->getBasicBlocks())
     {
@@ -303,7 +303,7 @@ void MIRBuilder::buildControlFlowGraph(sysy::Function *irFunc)
 
 void MIRBuilder::lowerInstructions(sysy::BasicBlock *irBB)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting instructions in block: " + irBB->getName());
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting instructions in block: " + irBB->getName());
 
     for (auto &irInst : irBB->getInstructions())
     {
@@ -315,7 +315,7 @@ void MIRBuilder::lowerInstructions(sysy::BasicBlock *irBB)
         }
         catch (const std::exception &e)
         {
-            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Failed to convert instruction: " + std::string(e.what()));
+            DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Failed to convert instruction: " + std::string(e.what()));
             // 继续处理其他指令，不因单个指令失败而停止
         }
     }
@@ -329,19 +329,19 @@ void MIRBuilder::lowerInstruction(sysy::Instruction *irInst)
 {
     if (!irInst)
     {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Invalid instruction or basic block1");
+        DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Invalid instruction or basic block1");
         return;
     }
 
     if (!currentMBB)
     {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Invalid instruction or basic block2");
+        DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Invalid instruction or basic block2");
         return;
     }
 
     auto kind = irInst->getKind();
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting instruction of kind: " + std::to_string(static_cast<uint64_t>(kind)));
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting instruction of kind: " + std::to_string(static_cast<uint64_t>(kind)));
 
     switch (irInst->getKind())
     {
@@ -418,11 +418,11 @@ void MIRBuilder::lowerInstruction(sysy::Instruction *irInst)
         lowerReturnInst(static_cast<sysy::ReturnInst *>(irInst));
         break;
     case sysy::Value::kBr:
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "kBr instruction found!!!!");
+        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "kBr instruction found!!!!");
         lowerBranchInst(irInst);
         break;
     case sysy::Value::kCondBr:
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "kCondBr instruction found!!!!");
+        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "kCondBr instruction found!!!!");
         lowerBranchInst(irInst);
         break;
     case sysy::Value::kCall:
@@ -444,7 +444,7 @@ void MIRBuilder::lowerInstruction(sysy::Instruction *irInst)
         break;
 
     default:
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Unsupported instruction type: " + std::to_string(static_cast<int>(irInst->getKind())));
+        DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Unsupported instruction type: " + std::to_string(static_cast<int>(irInst->getKind())));
         break;
     }
 }
@@ -455,7 +455,7 @@ void MIRBuilder::lowerInstruction(sysy::Instruction *irInst)
 
 void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting binary instruction");
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting binary instruction");
 
     // 获取操作数
     MachineOperand lhs = createOperandFromValue(binInst->getOperand(0));
@@ -499,7 +499,7 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
         machineInst = InstructionFactory::createWithComment(opcode, { result, lhs, rhs }, "Float operation");
         break;
     default:
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Unsupported binary operation");
+        DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Unsupported binary operation");
         return;
     }
 
@@ -511,7 +511,7 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
 
 void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting unary instruction");
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting unary instruction");
 
     MachineOperand operand = createOperandFromValue(unInst->getOperand(0));
     int            resultReg = getOrCreateVirtualRegister(unInst);
@@ -553,7 +553,7 @@ void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
         machineInst = InstructionFactory::createFloatToInt(result, operand);
         break;
     default:
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Unsupported unary operation");
+        DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Unsupported unary operation");
         return;
     }
 
@@ -565,7 +565,7 @@ void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
 
 void MIRBuilder::lowerLoadInst(sysy::LoadInst *loadInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting load instruction");
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting load instruction");
 
     // 根据实际IR系统，LoadInst的第一个操作数是地址
     auto operand1=loadInst->getOperand(0);
@@ -589,7 +589,7 @@ void MIRBuilder::lowerLoadInst(sysy::LoadInst *loadInst)
 
 void MIRBuilder::lowerStoreInst(sysy::StoreInst *storeInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting store instruction");
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting store instruction");
 
     // 根据实际IR系统，StoreInst的操作数顺序：value, address
     MachineOperand value = createOperandFromValue(storeInst->getOperand(0));
@@ -611,7 +611,7 @@ void MIRBuilder::lowerStoreInst(sysy::StoreInst *storeInst)
 
 void MIRBuilder::lowerAllocaInst(sysy::AllocaInst *allocaInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting alloca instruction");
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting alloca instruction");
 
     int            resultReg = getOrCreateVirtualRegister(allocaInst);
     VRegType       regType = VRegType::Pointer;
@@ -629,7 +629,7 @@ void MIRBuilder::lowerAllocaInst(sysy::AllocaInst *allocaInst)
                allocSize*=sysy::dyncast<sysy::ConstantValue>(inds)->getInt();
             }
             else{
-                DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Invalid alloca!!!");
+                DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Invalid alloca!!!");
             }
         }
     }
@@ -641,13 +641,13 @@ void MIRBuilder::lowerAllocaInst(sysy::AllocaInst *allocaInst)
 
 void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting call instruction");
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting call instruction");
 
     // 获取被调用函数
     sysy::Function *calledFunc = callInst->getFunction();
     if (!calledFunc)
     {
-        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Call instruction has no function");
+        DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Call instruction has no function");
         return;
     }
 
@@ -677,11 +677,11 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
 
 void MIRBuilder::lowerReturnInst(sysy::ReturnInst *retInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting return instruction");
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting return instruction");
 
     if (!currentMBB)
     {
-        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "currentMBB is null!");
+        DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "currentMBB is null!");
         return;
     }
 
@@ -706,21 +706,21 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
     // ✅ 1. 基础安全检查
     if (!irInst)
     {
-        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Branch instruction is null");
+        DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Branch instruction is null");
         return;
     }
 
     if (!currentMBB)
     {
-        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Current MBB is null when processing branch");
+        DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Current MBB is null when processing branch");
         return;
     }
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting branch instruction");
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting branch instruction");
 
     // ✅ 2. 检查指令类型
     auto kind = irInst->getKind();
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Branch instruction kind111: " + std::to_string(static_cast<uint64_t>(kind)));
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Branch instruction kind111: " + std::to_string(static_cast<uint64_t>(kind)));
 
     // ✅ 3. 安全的类型转换和处理
     try
@@ -728,23 +728,23 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
         if (kind == sysy::Value::kBr)
         {
             // 无条件分支处理
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Processing unconditional branch");
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Processing unconditional branch");
 
             // ✅ 使用原有的方法名
             auto target = irInst->getTargetBlock();
             if (!target)
             {
-                DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Branch target is null");
+                DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Branch target is null");
                 return;
             }
 
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Branch target: " + target->getName());
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Branch target: " + target->getName());
 
             // ✅ 使用正确的方法名
             auto *targetMBB = getOrCreateBasicBlock(target);
             if (!targetMBB)
             {
-                DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Failed to get machine basic block for: " + target->getName());
+                DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Failed to get machine basic block for: " + target->getName());
                 return;
             }
 
@@ -755,18 +755,18 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
             jumpInstr->setComment("unconditional branch");
 
             currentMBB->addInstruction(std::move(jumpInstr));
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Added unconditional jump instruction");
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Added unconditional jump instruction");
         }
         else if (kind == sysy::Value::kCondBr)
         {
             // 条件分支处理
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Processing conditional branch");
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Processing conditional branch");
 
             // ✅ 获取条件操作数
             auto condition = getOrCreateOperand(irInst->getOperand(0));
             if (condition.getType() == MIR::MachineOperand::Type::Invalid)
             {
-                DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Invalid condition operand");
+                DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Invalid condition operand");
                 return;
             }
 
@@ -776,11 +776,11 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
 
             if (!trueBB || !falseBB)
             {
-                DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Invalid conditional branch - missing target blocks");
+                DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Invalid conditional branch - missing target blocks");
                 return;
             }
 
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "True target: " + trueBB->getName() + ", False target: " + falseBB->getName());
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "True target: " + trueBB->getName() + ", False target: " + falseBB->getName());
 
             // ✅ 获取目标MBB
             auto *trueMBB = getOrCreateBasicBlock(trueBB);
@@ -788,7 +788,7 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
 
             if (!trueMBB || !falseMBB)
             {
-                DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Failed to get machine basic blocks for conditional branch");
+                DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Failed to get machine basic blocks for conditional branch");
                 return;
             }
 
@@ -800,26 +800,26 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
             branchInstr->setComment("conditional branch");
 
             currentMBB->addInstruction(std::move(branchInstr));
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Added conditional branch instruction");
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Added conditional branch instruction");
         }
         else
         {
-            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Unknown branch instruction kind: " + std::to_string(static_cast<int>(kind)));
+            DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Unknown branch instruction kind: " + std::to_string(static_cast<int>(kind)));
         }
     }
     catch (const std::exception &e)
     {
-        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Exception in lowerBranchInst: " + std::string(e.what()));
+        DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Exception in lowerBranchInst: " + std::string(e.what()));
     }
     catch (...)
     {
-        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "Unknown exception in lowerBranchInst");
+        DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Unknown exception in lowerBranchInst");
     }
 }
 
 void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting GetElementPtr instruction");
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting GetElementPtr instruction");
 
     // 根据实际IR系统，第一个操作数是基址指针
     MachineOperand basePtr = createOperandFromValue(gepInst->getOperand(0));
@@ -889,7 +889,7 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
 
 void MIRBuilder::lowerPhiInst(sysy::PhiInst *phiInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Converting phi instruction");
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting phi instruction");
     auto result = getOrCreateVirtualRegister(phiInst);
     for(unsigned i=0;i<phiInst->getNumIncomings();i++){
         auto value = phiInst->getIncomingValue(i);
@@ -910,7 +910,7 @@ int MIRBuilder::getOrCreateVirtualRegister(sysy::Value *val)
 {
     if (!val || !currentMF)
     {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Invalid value or function in getOrCreateVirtualRegister");
+        DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Invalid value or function in getOrCreateVirtualRegister");
         return -1;
     }
 
@@ -924,7 +924,7 @@ int MIRBuilder::getOrCreateVirtualRegister(sysy::Value *val)
     int      vreg = currentMF->createVirtualRegister(regType);
     valueToVReg[val] = vreg;
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Created virtual register v" + std::to_string(vreg) + " for value: " + val->getName());
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Created virtual register v" + std::to_string(vreg) + " for value: " + val->getName());
 
     return vreg;
 }
@@ -933,7 +933,7 @@ MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val)
 {
     if (!val)
     {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Null value in createOperandFromValue");
+        DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Null value in createOperandFromValue");
         return OperandFactory::createImmediate(0);
     }
 
@@ -979,7 +979,7 @@ MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val)
         return OperandFactory::createVirtualReg(vreg, type);
     }
 
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Failed to create operand for value, using immediate 0");
+    DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Failed to create operand for value, using immediate 0");
     return OperandFactory::createImmediate(0);
 }
 
@@ -1107,13 +1107,13 @@ void MIRBuilder::addControlFlowEdge(MachineBasicBlock *from, MachineBasicBlock *
     {
         from->addSuccessor(to);
         to->addPredecessor(from);
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "Added control flow edge: " + from->getName() + " -> " + to->getName());
+        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Added control flow edge: " + from->getName() + " -> " + to->getName());
     }
 }
 
 void MIRBuilder::finalizeControlFlowGraph()
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Finalizing control flow graph");
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Finalizing control flow graph");
 
     // 验证控制流图的完整性
     for (auto &func : machineModule->getFunctions())
@@ -1127,7 +1127,7 @@ void MIRBuilder::finalizeControlFlowGraph()
                 const auto &lastInst = instructions.back();
                 if (!lastInst->getTerminator())
                 {
-                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "Basic block " + block->getName() + " does not end with terminator instruction");
+                    DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Basic block " + block->getName() + " does not end with terminator instruction");
                 }
             }
         }
@@ -1140,7 +1140,7 @@ void MIRBuilder::finalizeControlFlowGraph()
 
 void MIRBuilder::reportError(const std::string &message)
 {
-    DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "MIRBuilder error: " + message);
+    DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "MIRBuilder error: " + message);
     throw std::runtime_error("MIRBuilder: " + message);
 }
 
@@ -1196,16 +1196,16 @@ void MIRBuilder::validateInstruction(sysy::Instruction *irInst)
 
 void MIRBuilder::printStatistics() const
 {
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "=== MIRBuilder Statistics ===");
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "Functions generated: " + std::to_string(totalFunctionsGenerated));
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "Basic blocks generated: " + std::to_string(totalBasicBlocksGenerated));
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "Instructions generated: " + std::to_string(totalInstructionsGenerated));
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "Virtual registers created: " + std::to_string(valueToVReg.size()));
+    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "=== MIRBuilder Statistics ===");
+    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "Functions generated: " + std::to_string(totalFunctionsGenerated));
+    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "Basic blocks generated: " + std::to_string(totalBasicBlocksGenerated));
+    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "Instructions generated: " + std::to_string(totalInstructionsGenerated));
+    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "Virtual registers created: " + std::to_string(valueToVReg.size()));
 
     if (machineModule)
     {
         DEBUG_INFO_CAT(
-            Utils::DebugCategory::IR_TO_MIR, "Total virtual registers in module: " + std::to_string(machineModule->getTotalVirtualRegisterCount()));
+            Utils::DebugCategory::MIR_GEN, "Total virtual registers in module: " + std::to_string(machineModule->getTotalVirtualRegisterCount()));
     }
 }
 
@@ -1213,25 +1213,25 @@ void MIRBuilder::validateGeneratedMIR() const
 {
     if (!machineModule)
     {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, "No machine module to validate");
+        DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "No machine module to validate");
         return;
     }
 
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "Validating generated MIR...");
+    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "Validating generated MIR...");
 
     std::vector<std::string> errors;
     bool                     isValid = MIRValidator::validateModule(machineModule.get(), errors);
 
     if (isValid)
     {
-        DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "MIR validation passed");
+        DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "MIR validation passed");
     }
     else
     {
-        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "MIR validation failed with " + std::to_string(errors.size()) + " errors:");
+        DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "MIR validation failed with " + std::to_string(errors.size()) + " errors:");
         for (const auto &error : errors)
         {
-            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_TO_MIR, "  " + error);
+            DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "  " + error);
         }
     }
 }
@@ -1242,7 +1242,7 @@ void MIRBuilder::validateGeneratedMIR() const
 
 void MIRBuilder::reset()
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, "Resetting MIRBuilder state");
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Resetting MIRBuilder state");
 
     machineModule.reset();
     valueToVReg.clear();

@@ -554,6 +554,14 @@ public:
         return false;
     }
 
+    // 判断常量是否为零
+    bool isZero() const {
+        if (isI1()) return bScalar == false;
+        if (isI32() || isInt()) return iScalar == 0;
+        if (isFloat()) return fScalar == 0.0f;
+        return false;
+    }
+
 public:
     void print(std::ostream &os) const override;
 }; // class ConstantValue
@@ -1457,7 +1465,7 @@ public:
     void addIncoming(Value *value, BasicBlock *block)
     {
         assert(block != nullptr && "PhiInst::addIncoming: block不能为nullptr!");
-        std::cerr << "[PhiInst::addIncoming] value=" << value << " block=" << block << " (" << (block && block->hasName() ? block->getName() : "unnamed") << ")" << std::endl;
+        //std::cerr << "[PhiInst::addIncoming] value=" << value << " block=" << block << " (" << (block && block->hasName() ? block->getName() : "unnamed") << ")" << std::endl;
         addOperand(value);
         addOperand(block);
     }

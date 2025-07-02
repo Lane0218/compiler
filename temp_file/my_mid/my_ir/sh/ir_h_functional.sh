@@ -27,6 +27,7 @@
 ./build/bin/compiler ./testdata/h_functional/26_scope4.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/h_functional/26_scope4.ir -d -l ./temp_file/log/cplog/h_functional/26_scope4.log
 ./build/bin/compiler ./testdata/h_functional/27_scope5.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/h_functional/27_scope5.ir -d -l ./temp_file/log/cplog/h_functional/27_scope5.log
 ./build/bin/compiler ./testdata/h_functional/28_side_effect2.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/h_functional/28_side_effect2.ir -d -l ./temp_file/log/cplog/h_functional/28_side_effect2.log
+./build/bin/compiler ./testdata/h_functional/29_long_line.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/h_functional/29_long_line.ir -d -l ./temp_file/log/cplog/h_functional/29_long_line.log
 ./build/bin/compiler ./testdata/h_functional/30_many_dimensions.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/h_functional/30_many_dimensions.ir -d -l ./temp_file/log/cplog/h_functional/30_many_dimensions.log
 ./build/bin/compiler ./testdata/h_functional/31_many_indirections.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/h_functional/31_many_indirections.ir -d -l ./temp_file/log/cplog/h_functional/31_many_indirections.log
 ./build/bin/compiler ./testdata/h_functional/32_many_params3.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/h_functional/32_many_params3.ir -d -l ./temp_file/log/cplog/h_functional/32_many_params3.log

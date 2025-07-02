@@ -32,17 +32,13 @@ compiler [options] inputfile
 |------|--------|------|------|
 | `-h` | `--help` | 无 | 显示帮助信息并退出 |
 | `-f` | 无 | 无 | 格式化输入文件（美化输出） |
-| `-o` | 无 | `<file>` | 指定输出文件（默认：标准输出）。**无论输出 IR、优化 IR、MIR 还是汇编，均通过 -o 指定输出文件。** |
+| `-o` | 无 | `<file>` | 指定输出文件（默认：自动生成在 `<filename>/` 目录下） |
 
 ### 编译阶段控制
 
-| 选项 | 长选项 | 参数 | 描述 |
-|------|--------|------|------|
-| `-s` | 无 | `{ast,ir,opt-ir,mir,asm}` | 在指定阶段后停止编译 |
-| 无 | `--emit-ir` | 无 | 输出 IR 中间表示 |
-| 无 | `--emit-opt-ir` | 无 | 输出优化后的 IR 中间表示（自动启用 IR 优化） |
-| 无 | `--emit-mir` | 无 | 输出 MIR 机器中间表示 |
-| 无 | `--emit-opt-mir` | 无 | 输出优化后的 MIR 机器中间表示（自动启用 MIR 优化） |
+| 选项 | 参数 | 描述 |
+|------|------|------|
+| `-s` | `{ast,ir,opt-ir,mir,opt-mir,asm,opt-s}` | 在指定阶段后停止编译 |
 
 ### 优化选项
 
@@ -50,9 +46,10 @@ compiler [options] inputfile
 |------|--------|------|------|
 | 无 | `--enable-ir-opt` | 无 | 启用 IR 级别优化 |
 | 无 | `--enable-mir-opt` | 无 | 启用 MIR 级别优化 |
+| 无 | `--enable-s-opt` | 无 | 启用汇编代码优化 |
 | 无 | `--enable-all-opt` | 无 | 启用所有级别的优化 |
 
-> **注意：** 默认情况下，所有优化都是禁用的，需要使用上述选项明确启用优化。之前版本中默认启用优化的行为已被改变。
+> **注意：** 默认情况下，所有优化都是禁用的，需要使用上述选项明确启用优化。
 
 ### 调试选项
 
@@ -60,7 +57,7 @@ compiler [options] inputfile
 |------|------|------|
 | `-d` | 无 | 启用调试输出 |
 | `-v` | 无 | 启用详细调试输出 |
-| `-l` | `<file>` | 将调试信息记录到指定文件 |
+| `-l` | `<file>` | 将调试信息记录到指定文件（未指定时会生成默认的日志文件） |
 
 ## 💡 使用示例
 
@@ -70,13 +67,16 @@ compiler [options] inputfile
 compiler main.sy
 
 # 启用所有优化并编译
-compiler main.sy --enable-all-opt -o main.s
+compiler main.sy --enable-all-opt -o output.s
 
 # 仅启用 IR 优化
-compiler main.sy --enable-ir-opt -o main.s
+compiler main.sy --enable-ir-opt
 
 # 仅启用 MIR 优化
-compiler main.sy --enable-mir-opt -o main.s
+compiler main.sy --enable-mir-opt
+
+# 仅启用汇编代码优化
+compiler main.sy --enable-s-opt
 ```
 
 ### 查看中间表示
@@ -85,52 +85,62 @@ compiler main.sy --enable-mir-opt -o main.s
 compiler main.sy -s ast
 
 # 查看 IR 中间表示（无优化）
-compiler main.sy --emit-ir
-compiler main.sy -s ir
-compiler main.sy --emit-ir -o main.ir   # 输出 IR 到文件
+compiler main.sy -s ir -o output.ir   # 输出 IR 到指定文件
 
 # 查看优化后的 IR 中间表示
-compiler main.sy --emit-opt-ir
-compiler main.sy -s opt-ir
-compiler main.sy --emit-opt-ir -o main.optir
+compiler main.sy -s opt-ir --enable-ir-opt
 
 # 查看 MIR 机器中间表示（无优化）
-compiler main.sy --emit-mir
 compiler main.sy -s mir
-compiler main.sy --emit-mir -o main.mir # 输出 MIR 到文件
 
 # 查看优化后的 MIR 机器中间表示
-compiler main.sy --emit-opt-mir -o main.optmir
+compiler main.sy -s opt-mir --enable-mir-opt
+
+# 查看未优化的汇编代码
+compiler main.sy -s asm
+
+# 查看优化后的汇编代码
+compiler main.sy -s opt-s --enable-s-opt
 ```
 
 ### 调试模式
 ```bash
-# 启用基本调试信息
+# 启用基本调试信息，自动生成日志文件 main/main.log
 compiler main.sy -d
 
 # 启用详细调试信息
 compiler main.sy -v
 
-# 调试信息保存到文件
-compiler main.sy -d -l debug.log
+# 调试信息保存到指定文件
+compiler main.sy -d -l custom_debug.log
 
 # 生成 MIR 并启用调试
-compiler main.sy --emit-mir -v -l mir_debug.log
+compiler main.sy -s mir -v
 ```
 
 ### 组合使用
 ```bash
-# 生成 IR 并保存到文件，同时记录调试信息
-compiler main.sy --emit-ir -o main.ir -d -l compile.log
+# 启用 IR 优化并在 opt-ir 阶段停止，将结果输出到指定文件
+compiler main.sy -s opt-ir --enable-ir-opt -o optimized.ir
 
-# 生成优化后的 MIR 并保存到文件
-compiler main.sy --emit-opt-mir -o main.optmir
+# 启用所有优化并生成优化后的汇编代码
+compiler main.sy --enable-all-opt -s opt-s
 
-# 生成优化后 IR 并保存到文件
-compiler main.sy --emit-opt-ir -o main.optir
+# 仅执行到 MIR 阶段并启用调试
+compiler main.sy -s mir -d
+```
 
-# 启用 IR 和 MIR 优化并生成汇编代码
-compiler main.sy --enable-all-opt -v -o main.s
+### 输出文件位置
+当编译 `example.sy` 文件时，编译器会自动创建以下文件结构：
+```
+example/              # 以源文件名创建的目录
+├── example.ir        # IR 中间表示
+├── example.opt.ir    # 优化后的 IR（如果启用 IR 优化）
+├── example.mir       # MIR 中间表示
+├── example.opt.mir   # 优化后的 MIR（如果启用 MIR 优化）
+├── example.s         # 汇编代码
+├── example.opt.s     # 优化后的汇编代码（如果启用汇编优化）
+└── example.log       # 调试日志（如果启用调试）
 ```
 
 #1)bash ./fresh.sh 这一步是重新编译

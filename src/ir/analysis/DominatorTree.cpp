@@ -6,6 +6,8 @@
 #include <vector>
 #include <algorithm>
 #include <iostream>
+#include <unordered_map>
+#include <functional>
 
 using namespace sysy;
 
@@ -19,6 +21,7 @@ void DominatorTree::analyze(sysy::Function* func, DomTreeInfo* domInfo) {
     computeDominanceFrontier(func, domInfo);
 }
 
+/*
 void DominatorTree::computeDominance(sysy::Function* func, DomTreeInfo* domInfo) {
     auto* entry = func->getEntryBlock();
     if (!entry) return;
@@ -102,6 +105,90 @@ void DominatorTree::computeDominance(sysy::Function* func, DomTreeInfo* domInfo)
         domInfo->mDominators[block] = domSet;
     }
     
+}
+
+*/
+void DominatorTree::computeDominance(sysy::Function* func, DomTreeInfo* domInfo) {
+    auto* entry = func->getEntryBlock();
+    if (!entry) return;
+
+    // 1. 初始化索引映射和数据结构
+    std::vector<sysy::BasicBlock*> blocks;
+    std::unordered_map<sysy::BasicBlock*, size_t> dfn;
+    std::unordered_map<size_t, sysy::BasicBlock*> id2block;
+    std::unordered_map<sysy::BasicBlock*, sysy::BasicBlock*> parent, semi, idom, ancestor, label;
+    std::vector<std::vector<sysy::BasicBlock*>> bucket;
+    size_t N = 0;
+
+    // 2. DFS 遍历构建 DFS 树
+    std::function<void(sysy::BasicBlock*)> dfs = [&](sysy::BasicBlock* u) {
+        dfn[u] = N;
+        id2block[N] = u;
+        label[u] = u;
+        semi[u] = u;
+        blocks.push_back(u);
+        N++;
+        for (auto v : u->getSuccessors()) {
+            if (dfn.find(v) == dfn.end()) {
+                parent[v] = u;
+                dfs(v);
+            }
+        }
+    };
+    dfs(entry);
+    bucket.resize(N);
+
+    // 3. 并查集辅助函数
+    std::function<void(sysy::BasicBlock*)> compress = [&](sysy::BasicBlock* v) {
+        if (ancestor.find(v) != ancestor.end() && ancestor.find(ancestor[v]) != ancestor.end()) {
+            sysy::BasicBlock* av = ancestor[v];
+            if (ancestor.find(av) != ancestor.end() && ancestor[av]) {
+                compress(av);
+                if (dfn[semi[label[av]]] < dfn[semi[label[v]]])
+                    label[v] = label[av];
+                ancestor[v] = ancestor[av];
+            }
+        }
+    };
+    auto eval = [&](sysy::BasicBlock* v) -> sysy::BasicBlock* {
+        if (!ancestor[v]) return label[v];
+        compress(v);
+        return dfn[semi[label[ancestor[v]]]] < dfn[semi[label[v]]] ? label[ancestor[v]] : label[v];
+    };
+
+    // 4. 逆DFS序处理半支配点
+    for (int i = N - 1; i >= 1; --i) {
+        auto w = blocks[i];
+        for (auto v : w->getPredecessors()) {
+            if (dfn.find(v) == dfn.end()) continue; // 跳过不可达
+            sysy::BasicBlock* u = eval(v);
+            if (dfn[semi[u]] < dfn[semi[w]])
+                semi[w] = semi[u];
+        }
+        bucket[dfn[semi[w]]].push_back(w);
+        ancestor[w] = parent[w];
+        for (auto v : bucket[dfn[parent[w]]]) {
+            sysy::BasicBlock* u = eval(v);
+            idom[v] = (semi[u] == semi[v]) ? parent[w] : u;
+        }
+        bucket[dfn[parent[w]]].clear();
+    }
+    // 5. 修正直接支配点
+    for (size_t i = 1; i < N; ++i) {
+        auto w = blocks[i];
+        if (idom[w] != semi[w])
+            idom[w] = idom[idom[w]];
+    }
+    idom[entry] = nullptr;
+
+    // 6. 构建支配树结构
+    domInfo->clear();
+    for (size_t i = 0; i < N; ++i) {
+        auto block = blocks[i];
+        domInfo->mIDom[block] = idom[block];
+        if (idom[block])
+            domInfo->mChildren[idom[block]].push_back(block);
+    }
 }
 
 void DominatorTree::computeDominanceFrontier(sysy::Function* func, DomTreeInfo* domInfo) {
