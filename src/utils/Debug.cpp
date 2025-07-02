@@ -146,20 +146,24 @@ std::string Debug::categoryToString(DebugCategory category)
     {
     case DebugCategory::GENERAL:
         return "GENERAL";
-    case DebugCategory::IR_TO_MIR:
-        return "IR->MIR";
-    case DebugCategory::MIR_BUILD:
-        return "MIR_BUILD";
-    case DebugCategory::CODE_GEN:
-        return "CODE_GEN";
+    case DebugCategory::IR_GEN:
+        return "IR_GEN";
+    case DebugCategory::IR_OPT:
+        return "IR_OPT";
+    case DebugCategory::MIR_GEN:
+        return "MIR_GEN";
+    case DebugCategory::MIR_OPT:
+        return "MIR_OPT";
+    case DebugCategory::INST_SEL:
+        return "INST_SEL";
+    case DebugCategory::POST_INST_SEL_OPT:
+        return "POST_INST_SEL_OPT";
     case DebugCategory::REG_ALLOC:
         return "REG_ALLOC";
+    case DebugCategory::POST_REG_ALLOC_OPT:
+        return "POST_REG_ALLOC_OPT";
     case DebugCategory::ASM_PRINT:
         return "ASM_PRINT";
-    case DebugCategory::BACKEND:
-        return "BACKEND";
-    case DebugCategory::MIR_PASS:
-        return "MIR_PASS";
     default:
         return "UNKNOWN";
     }

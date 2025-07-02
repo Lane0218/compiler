@@ -852,7 +852,7 @@ int main(int argc, char **argv)
         if (argStopAfter == "mir")
         {
             // 🔍 添加 IR 内容验证
-            DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "验证生成的 IR 内容:");
+            DEBUG_INFO_CAT(Utils::DebugCategory::IR_GEN, "验证生成的 IR 内容:");
 
             // ✅ 正确的遍历方式
             for (auto &funcPair : *moduleIR->getFunctions())
@@ -860,14 +860,13 @@ int main(int argc, char **argv)
                 auto *func = funcPair.second;
                 auto  basicBlocks = func->getBasicBlocks();
 
-                DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, "函数: " + func->getName() + " 包含基本块");
+                DEBUG_INFO_CAT(Utils::DebugCategory::IR_GEN, "函数: " + func->getName() + " 包含基本块");
 
                 for (auto &bbPtr : basicBlocks)
                 {
                     auto *bb = bbPtr.get();
                     const auto &instructions = bb->getInstructions();
-                    DEBUG_INFO_CAT(
-                        Utils::DebugCategory::IR_TO_MIR, "  基本块: " + bb->getName() + " 有 " + std::to_string(instructions.size()) + " 条指令");
+                    DEBUG_INFO_CAT(Utils::DebugCategory::IR_GEN, "  基本块: " + bb->getName() + " 有 " + std::to_string(instructions.size()) + " 条指令");
 
                     // ✅ 使用迭代器和计数器
                     size_t i = 1;
@@ -875,7 +874,7 @@ int main(int argc, char **argv)
                     {
                         std::ostringstream oss;
                         inst->print(oss);
-                        DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, "    指令[" + std::to_string(i) + "]: " + oss.str());
+                        DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_GEN, "    指令[" + std::to_string(i) + "]: " + oss.str());
                         ++i;
                     }
                 }

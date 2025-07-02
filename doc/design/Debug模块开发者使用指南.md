@@ -49,23 +49,23 @@ void MIRBuilder::lowerFunction(Function* irFunc) {
 ```cpp
 // 在 MIRBuilder.cpp 中
 void MIRBuilder::lowerInstruction(Instruction* inst) {
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, 
+    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, 
                    "转换指令: " + inst->getOpcodeName());
     
     switch (inst->getOpcode()) {
     case Instruction::Add:
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, 
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, 
                         "处理加法指令");
         lowerAddInst(cast<AddInst>(inst));
         break;
     case Instruction::Load:
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, 
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, 
                         "处理加载指令");
         lowerLoadInst(cast<LoadInst>(inst));
         break;
     }
     
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, 
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, 
                       "指令转换完成");
 }
 ```
@@ -76,23 +76,23 @@ void MIRBuilder::lowerInstruction(Instruction* inst) {
 ```cpp
 // 在 MIRBuilder.cpp 中调试类型转换问题
 MIR::VRegType MIRBuilder::getVRegTypeFromIRType(Type* irType) {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::IR_TO_MIR, 
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, 
                       "转换IR类型: " + irType->toString());
     
     if (irType->isIntegerType()) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, 
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, 
                         "识别为整数类型");
         return MIR::VRegType::Integer;
     } else if (irType->isFloatType()) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, 
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, 
                         "识别为浮点类型");
         return MIR::VRegType::Float;
     } else if (irType->isPointerType()) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_TO_MIR, 
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, 
                         "识别为指针类型");
         return MIR::VRegType::Pointer;
     } else {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, 
+        DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, 
                        "未知类型，默认为整数: " + irType->toString());
         return MIR::VRegType::Integer;
     }
@@ -192,7 +192,7 @@ void MIRBuilder::processInstructions(const std::vector<Instruction*>& instructio
 void Backend::compile(Module* module) {
     auto startTime = std::chrono::high_resolution_clock::now();
     
-    DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, "开始编译模块");
+    DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL, "开始编译模块");
     
     // IR to MIR
     auto mirStart = std::chrono::high_resolution_clock::now();
@@ -201,7 +201,7 @@ void Backend::compile(Module* module) {
     auto mirEnd = std::chrono::high_resolution_clock::now();
     
     auto mirTime = std::chrono::duration_cast<std::chrono::milliseconds>(mirEnd - mirStart);
-    DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, 
+    DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL, 
                    "IR->MIR 转换耗时: " + std::to_string(mirTime.count()) + "ms");
 }
 ```
