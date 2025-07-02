@@ -1,3 +1,4 @@
+//./build/bin/compiler classtest/mytest/simple.sy --enable-ir-opt -o test_results/test_output_iropt.s -l test_results/trys_iropt.log
 int main() {
     // 定义多个变量，它们的生命周期会重叠
     int a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t;
