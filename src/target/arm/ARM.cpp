@@ -402,10 +402,10 @@ void ARMFunction::insertSpillInst(int vreg,int size)
     currentStackSize += alignedSize;
     std::map<int,int> defs, uses;
     for (auto& bb : getBasicBlocks()) {
-        for (auto inst = bb->getInstructions().begin(); inst != bb->getInstructions().end(); ++inst) {
+        std::vector<std::unique_ptr<ARMInstruction>> newInstructions;
+        for (auto inst = bb->getInstructions().begin(); inst != bb->getInstructions().end();inst++) {
             ARMInstruction* armInst=inst->get();
             cmpdefUse(armInst,defs,uses);
-            std::string debug;
             if(uses.count(vreg)>0)
             {
                 ARMOperand op1=armInst->getOperand(uses[vreg]);
@@ -413,10 +413,17 @@ void ARMFunction::insertSpillInst(int vreg,int size)
                 auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
                 ldrInst->addOperand(op1);
                 ldrInst->addOperand(op2);
-                bb->insertInstBefore(inst,std::move(ldrInst));
-                inst++;
-                Utils::Debug::warn(inst->get()->toString());
+                //Utils::Debug::warn(ldrInst->toString());
+                newInstructions.push_back(std::move(ldrInst));
             }
+            auto insertInst = std::make_unique<ARMInstruction>(armInst->getType());
+            for(int i=0;i<armInst->getNumOperands();++i)
+            {
+                auto op=armInst->getOperand(i);
+                insertInst->addOperand(op);
+            }
+            insertInst->setCondition(armInst->getCondition());
+            newInstructions.push_back(std::move(insertInst));
             if(defs.count(vreg)>0)
             {
                 ARMOperand op1=armInst->getOperand(defs[vreg]);
@@ -424,11 +431,11 @@ void ARMFunction::insertSpillInst(int vreg,int size)
                 auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
                 strInst->addOperand(op1);
                 strInst->addOperand(op2);
-                bb->insertInstAfter(inst,std::move(strInst));
-                inst++;
-                Utils::Debug::warn(inst->get()->toString());
+                newInstructions.push_back(std::move(strInst));
+                //Utils::Debug::warn(inst->get()->toString());
             }
         }
+        bb->instructions.swap(newInstructions);
     }
 }
 

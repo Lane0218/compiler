@@ -17,6 +17,7 @@
  */
 
 #include "target/arm/ARMInstructionSet.h"
+#include "utils/Debug.h"
 #include <cassert>
 
 namespace ARM
@@ -65,7 +66,9 @@ const std::unordered_map<ConditionCode, std::string> InstructionSet::conditionCo
 
 std::string InstructionSet::getOpcodeName(Opcode op)
 {
+    Utils::Debug::warn(std::to_string((long)(void*)&opcodeNames));
     auto it = opcodeNames.find(op);
+    Utils::Debug::warn("here2");
     assert(it != opcodeNames.end() && "Unknown opcode");
     return it->second;
 }
