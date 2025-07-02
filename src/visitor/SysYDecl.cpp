@@ -243,24 +243,28 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
 
                 // 确保这里得到的是 std::vector<Value*> 类型
                 auto elem = std::any_cast<std::vector<Value*>>(result);
-                // 打印 elem 中的所有元素
-                std::cout << "Array elements: ";
-                for (auto *e : elem) {
-                    // 确保 e 不是 nullptr
-                    if (e) {
-                        e->print(std::cout);  // 假设 Value 类有 print 方法
-                    } else {
-                        std::cout << "nullptr";
+                // 判断是否全为0
+                bool isAllZero = true;
+                for (auto* v : elem) {
+                    if (!v) continue;
+                    auto* cv = dynamic_cast<ConstantValue*>(v);
+                    if (!cv || !cv->isZero()) {
+                        isAllZero = false;
+                        break;
                     }
-                    std::cout << " ";  // 输出一个空格分隔每个元素
                 }
-                std::cout << std::endl;
-                // 创建 ConstantArrayValue
-                ConstantArrayValue* gv = ConstantArrayValue::get(baseType, elem, dimensions);
-                // 创建全局变量
-                GlobalValue* globalarray = module->createGlobalValue(name, pointerType, dims, gv,isConst);
-                mTables.insert(name, globalarray,arrType);
-                return globalarray;
+                if (isAllZero) {
+                    // 直接用zeroinitializer
+                    GlobalValue* globalarray = module->createGlobalValue(name, pointerType, dims, nullptr, isConst);
+                    mTables.insert(name, globalarray, arrType);
+                    return globalarray;
+                } else {
+                    // 原有方式
+                    ConstantArrayValue* gv = ConstantArrayValue::get(baseType, elem, dimensions);
+                    GlobalValue* globalarray = module->createGlobalValue(name, pointerType, dims, gv, isConst);
+                    mTables.insert(name, globalarray, arrType);
+                    return globalarray;
+                }
             }
             else{ //没有显式初始化
                 GlobalValue* gv = module->createGlobalValue(name, pointerType, dims, initValue,isConst);
@@ -307,38 +311,123 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
             if(initVal){
                 auto result = processArrayInit(initVal, baseType, this, dimensions);
                 auto elem = std::any_cast<std::vector<Value*>>(result);
-                size_t index = 0;
-                std::vector<size_t> strides(dimensions.size(), 1);
-                for (int i = dimensions.size()-2; i >=0; --i)
-                        strides[i] = strides[i+1] * dimensions[i+1];
-
-                // 先插入符号表，获取符号表中的名字
-                mTables.insert(name, alloca, arrayType);
-                std::string symName = mTables.getUniqueName(name);
-
-                for (auto *e : elem) {
-                    if (e) {
-                        Value *indexValue = ConstantValue::get(static_cast<int>(index));
-                        // 使用符号表中的名字生成新的元素名称
-                        std::string elemName = symName + "_" + std::to_string(index);
-                        
-                        // 生成多维索引
-                        std::vector<Value*> indices;
-                        size_t remaining = index;
-                        indices.push_back(ConstantValue::get(0));
-                        for (size_t dimSize : strides) {
-                            indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
-                            remaining %= dimSize;
-                        }
-
-                        GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
-                        
-                        builder.createStoreInst(e, static_cast<Value*>(addr));                 
+                // 判断是否全为0
+                bool isAllZero = true;
+                for (auto* v : elem) {
+                    if (!v) continue;
+                    auto* cv = dynamic_cast<ConstantValue*>(v);
+                    if (!cv || !cv->isZero()) {
+                        isAllZero = false;
+                        break;
                     }
-                    index++;
                 }
-
-                return static_cast<Value*>(alloca);
+                if (isAllZero) {
+                    // 生成循环IR
+                    size_t total = 1;
+                    for (auto d : dimensions) total *= d;
+                    auto *func = builder.getBasicBlock()->getParent();
+                    auto loopCondBlock = std::make_unique<BasicBlock>(name + ".zero.loop.cond");
+                    auto loopBodyBlock = std::make_unique<BasicBlock>(name + ".zero.loop.body");
+                    auto loopEndBlock  = std::make_unique<BasicBlock>(name + ".zero.loop.end");
+                    BasicBlock *condPtr = loopCondBlock.get();
+                    BasicBlock *bodyPtr = loopBodyBlock.get();
+                    BasicBlock *endPtr  = loopEndBlock.get();
+                    // 添加基本块到函数
+                    func->addBasicBlock(std::move(loopCondBlock));
+                    func->addBasicBlock(std::move(loopBodyBlock));
+                    func->addBasicBlock(std::move(loopEndBlock));
+                    // 记录前一个块
+                    BasicBlock *prevBlock = builder.getBasicBlock();
+                    // 跳转到条件块
+                    builder.createUncondBrInst(condPtr, {});
+                    prevBlock->addSuccessor(condPtr);
+                    condPtr->addPredecessor(prevBlock);
+                    builder.setPosition(condPtr, condPtr->begin());
+                    // 在 entry block 插入 iAlloca
+                    auto *curBlock = builder.getBasicBlock();
+                    auto curPos = builder.getPosition();
+                   
+                    BasicBlock *entryBlock = func->getEntryBlock();
+                    Type* i32PtrType = Type::getPointerType(Type::getI32Type());
+                    AllocaInst  *iAlloca = nullptr;
+                    if (curBlock == entryBlock) {
+                        iAlloca = builder.createAllocaInst(i32PtrType, {}, name + ".i");
+                        builder.createStoreInst(ConstantValue::get(0), iAlloca);
+                    } else {
+                        auto termPos = entryBlock->terminator();
+                        builder.setPosition(entryBlock, termPos);
+                        iAlloca = builder.createAllocaInst(i32PtrType, {}, name + ".i");
+                        builder.createStoreInst(ConstantValue::get(0), iAlloca);
+                        builder.setPosition(curBlock, curPos);
+                    }
+                    
+                    // 恢复到 condPtr
+                    builder.setPosition(condPtr, condPtr->begin());
+                    Value *iVal = builder.createLoadInst(iAlloca);     
+                    auto totalConst = ConstantValue::get((int)total);
+                    Value *cond = builder.createICmpLTInst(iVal, totalConst);
+                    builder.createCondBrInst(cond, bodyPtr, endPtr, {}, {});
+                    // condPtr跳到bodyPtr和endPtr
+                    condPtr->addSuccessor(bodyPtr);
+                    condPtr->addSuccessor(endPtr);
+                    bodyPtr->addPredecessor(condPtr);
+                    endPtr->addPredecessor(condPtr);
+                    builder.setPosition(bodyPtr, bodyPtr->begin());
+                    // 多维GEP索引展开（用IR指令拆分iVal）
+                    std::vector<size_t> strides(dimensions.size(), 1);
+                    for (int i = dimensions.size()-2; i >=0; --i)
+                        strides[i] = strides[i+1] * dimensions[i+1];
+                    std::vector<Value*> indices;
+                    indices.push_back(ConstantValue::get(0));
+                    Value* remain = builder.createLoadInst(iAlloca);
+                    for (size_t k = 0; k < strides.size(); ++k) {
+                        Value* idx = nullptr;
+                        if (k+1 < strides.size()) {
+                            idx = builder.createDivInst(remain, ConstantValue::get((int)strides[k]));
+                            remain = builder.createRemInst(remain, ConstantValue::get((int)strides[k]));
+                        } else {
+                            idx = remain;
+                        }
+                        indices.push_back(idx);
+                    }
+                    Value* gep = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, name + ".zero.gep");
+                    Value* zeroVal = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
+                    builder.createStoreInst(zeroVal, gep);
+                    Value* iNext = builder.createAddInst(builder.createLoadInst(iAlloca), ConstantValue::get(1));
+                    builder.createStoreInst(iNext, iAlloca);
+                    builder.createUncondBrInst(condPtr, {});
+                    // bodyPtr跳回condPtr
+                    bodyPtr->addSuccessor(condPtr);
+                    condPtr->addPredecessor(bodyPtr);
+                    builder.setPosition(endPtr, endPtr->begin());
+                    mTables.insert(name, alloca, arrayType);
+                    return static_cast<Value*>(alloca);
+                } else {
+                    // 原有展开store逻辑
+                    size_t index = 0;
+                    std::vector<size_t> strides(dimensions.size(), 1);
+                    for (int i = dimensions.size()-2; i >=0; --i)
+                        strides[i] = strides[i+1] * dimensions[i+1];
+                    mTables.insert(name, alloca, arrayType);
+                    std::string symName = mTables.getUniqueName(name);
+                    for (auto *e : elem) {
+                        if (e) {
+                            Value *indexValue = ConstantValue::get(static_cast<int>(index));
+                            std::string elemName = symName + "_" + std::to_string(index);
+                            std::vector<Value*> indices;
+                            size_t remaining = index;
+                            indices.push_back(ConstantValue::get(0));
+                            for (size_t dimSize : strides) {
+                                indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
+                                remaining %= dimSize;
+                            }
+                            GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
+                            builder.createStoreInst(e, static_cast<Value*>(addr));                 
+                        }
+                        index++;
+                    }
+                    return static_cast<Value*>(alloca);
+                }
             }
             else{
                 mTables.insert(name, alloca, arrayType);
@@ -528,24 +617,28 @@ std::any SysYIRGenerator::processConstDef(
 
                 // 确保这里得到的是 std::vector<Value*> 类型
                 auto elem = std::any_cast<std::vector<Value*>>(result);
-                // 打印 elem 中的所有元素
-                std::cout << "Array elements: ";
+                // 判断是否全为0
+                bool isAllZero = true;
                 for (auto *e : elem) {
-                    // 确保 e 不是 nullptr
-                    if (e) {
-                        e->print(std::cout);  // 假设 Value 类有 print 方法
-                    } else {
-                        std::cout << "nullptr";
+                    if (!e) continue;
+                    auto* cv = dynamic_cast<ConstantValue*>(e);
+                    if (!cv || !cv->isZero()) {
+                        isAllZero = false;
+                        break;
                     }
-                    std::cout << " ";  // 输出一个空格分隔每个元素
                 }
-                std::cout << std::endl;
-                // 创建 ConstantArrayValue
-                ConstantArrayValue* gv = ConstantArrayValue::get(baseType, elem, dimensions);
-                // 创建全局变量
-                GlobalValue* globalarray = module->createGlobalValue(name, pointerType, dims, gv,isConst);
-                mTables.insert(name, globalarray,arrType);
-                return globalarray;
+                if (isAllZero) {
+                    // 直接用zeroinitializer
+                    GlobalValue* globalarray = module->createGlobalValue(name, pointerType, dims, nullptr, isConst);
+                    mTables.insert(name, globalarray, arrType);
+                    return globalarray;
+                } else {
+                    // 原有方式
+                    ConstantArrayValue* gv = ConstantArrayValue::get(baseType, elem, dimensions);
+                    GlobalValue* globalarray = module->createGlobalValue(name, pointerType, dims, gv, isConst);
+                    mTables.insert(name, globalarray, arrType);
+                    return globalarray;
+                }
             }
             else{ //没有显式初始化
                 GlobalValue* gv = module->createGlobalValue(name, pointerType, dims, initValue,isConst);
@@ -577,38 +670,123 @@ std::any SysYIRGenerator::processConstDef(
             if(initVal){
                 auto result = processConstArrayInit(initVal, baseType, this, dimensions);
                 auto elem = std::any_cast<std::vector<Value*>>(result);
-                size_t index = 0;
-                std::vector<size_t> strides(dimensions.size(), 1);
-                for (int i = dimensions.size()-2; i >=0; --i)
-                        strides[i] = strides[i+1] * dimensions[i+1];
-
-                // 先插入符号表，获取符号表中的名字
-                mTables.insert(name, alloca, arrayType);
-                std::string symName = mTables.getUniqueName(name);
-
-                for (auto *e : elem) {
-                    if (e) {
-                        Value *indexValue = ConstantValue::get(static_cast<int>(index));
-                        // 使用符号表中的名字生成新的元素名称
-                        std::string elemName = symName + "_" + std::to_string(index);
-                        
-                        // 生成多维索引
-                        std::vector<Value*> indices;
-                        size_t remaining = index;
-                        indices.push_back(ConstantValue::get(0));
-                        for (size_t dimSize : strides) {
-                            indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
-                            remaining %= dimSize;
-                        }
-
-                        GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
-                        
-                        builder.createStoreInst(e, static_cast<Value*>(addr));                 
+                // 判断是否全为0
+                bool isAllZero = true;
+                for (auto* v : elem) {
+                    if (!v) continue;
+                    auto* cv = dynamic_cast<ConstantValue*>(v);
+                    if (!cv || !cv->isZero()) {
+                        isAllZero = false;
+                        break;
                     }
-                    index++;
                 }
-            
-                return static_cast<Value*>(alloca);
+                if (isAllZero) {
+                    // 生成循环IR
+                    size_t total = 1;
+                    for (auto d : dimensions) total *= d;
+                    auto *func = builder.getBasicBlock()->getParent();
+                    auto loopCondBlock = std::make_unique<BasicBlock>(name + ".zero.loop.cond");
+                    auto loopBodyBlock = std::make_unique<BasicBlock>(name + ".zero.loop.body");
+                    auto loopEndBlock  = std::make_unique<BasicBlock>(name + ".zero.loop.end");
+                    BasicBlock *condPtr = loopCondBlock.get();
+                    BasicBlock *bodyPtr = loopBodyBlock.get();
+                    BasicBlock *endPtr  = loopEndBlock.get();
+                    // 添加基本块到函数
+                    func->addBasicBlock(std::move(loopCondBlock));
+                    func->addBasicBlock(std::move(loopBodyBlock));
+                    func->addBasicBlock(std::move(loopEndBlock));
+                    // 记录前一个块
+                    BasicBlock *prevBlock = builder.getBasicBlock();
+                    // 跳转到条件块
+                    builder.createUncondBrInst(condPtr, {});
+                    prevBlock->addSuccessor(condPtr);
+                    condPtr->addPredecessor(prevBlock);
+                    builder.setPosition(condPtr, condPtr->begin());
+                    // 在 entry block 插入 iAlloca
+                    auto *curBlock = builder.getBasicBlock();
+                    auto curPos = builder.getPosition();
+                   
+                    BasicBlock *entryBlock = func->getEntryBlock();
+                    Type* i32PtrType = Type::getPointerType(Type::getI32Type());
+                    AllocaInst  *iAlloca = nullptr;
+                    if (curBlock == entryBlock) {
+                        iAlloca = builder.createAllocaInst(i32PtrType, {}, name + ".i");
+                        builder.createStoreInst(ConstantValue::get(0), iAlloca);
+                    } else {
+                        auto termPos = entryBlock->terminator();
+                        builder.setPosition(entryBlock, termPos);
+                        iAlloca = builder.createAllocaInst(i32PtrType, {}, name + ".i");
+                        builder.createStoreInst(ConstantValue::get(0), iAlloca);
+                        builder.setPosition(curBlock, curPos);
+                    }
+                    
+                    // 恢复到 condPtr
+                    builder.setPosition(condPtr, condPtr->begin());
+                    Value *iVal = builder.createLoadInst(iAlloca);     
+                    auto totalConst = ConstantValue::get((int)total);
+                    Value *cond = builder.createICmpLTInst(iVal, totalConst);
+                    builder.createCondBrInst(cond, bodyPtr, endPtr, {}, {});
+                    // condPtr跳到bodyPtr和endPtr
+                    condPtr->addSuccessor(bodyPtr);
+                    condPtr->addSuccessor(endPtr);
+                    bodyPtr->addPredecessor(condPtr);
+                    endPtr->addPredecessor(condPtr);
+                    builder.setPosition(bodyPtr, bodyPtr->begin());
+                    // 多维GEP索引展开（用IR指令拆分iVal）
+                    std::vector<size_t> strides(dimensions.size(), 1);
+                    for (int i = dimensions.size()-2; i >=0; --i)
+                        strides[i] = strides[i+1] * dimensions[i+1];
+                    std::vector<Value*> indices;
+                    indices.push_back(ConstantValue::get(0));
+                    Value* remain = builder.createLoadInst(iAlloca);
+                    for (size_t k = 0; k < strides.size(); ++k) {
+                        Value* idx = nullptr;
+                        if (k+1 < strides.size()) {
+                            idx = builder.createDivInst(remain, ConstantValue::get((int)strides[k]));
+                            remain = builder.createRemInst(remain, ConstantValue::get((int)strides[k]));
+                        } else {
+                            idx = remain;
+                        }
+                        indices.push_back(idx);
+                    }
+                    Value* gep = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, name + ".zero.gep");
+                    Value* zeroVal = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
+                    builder.createStoreInst(zeroVal, gep);
+                    Value* iNext = builder.createAddInst(builder.createLoadInst(iAlloca), ConstantValue::get(1));
+                    builder.createStoreInst(iNext, iAlloca);
+                    builder.createUncondBrInst(condPtr, {});
+                    // bodyPtr跳回condPtr
+                    bodyPtr->addSuccessor(condPtr);
+                    condPtr->addPredecessor(bodyPtr);
+                    builder.setPosition(endPtr, endPtr->begin());
+                    mTables.insert(name, alloca, arrayType);
+                    return static_cast<Value*>(alloca);
+                } else {
+                    // 原有展开store逻辑
+                    size_t index = 0;
+                    std::vector<size_t> strides(dimensions.size(), 1);
+                    for (int i = dimensions.size()-2; i >=0; --i)
+                        strides[i] = strides[i+1] * dimensions[i+1];
+                    mTables.insert(name, alloca, arrayType);
+                    std::string symName = mTables.getUniqueName(name);
+                    for (auto *e : elem) {
+                        if (e) {
+                            Value *indexValue = ConstantValue::get(static_cast<int>(index));
+                            std::string elemName = symName + "_" + std::to_string(index);
+                            std::vector<Value*> indices;
+                            size_t remaining = index;
+                            indices.push_back(ConstantValue::get(0));
+                            for (size_t dimSize : strides) {
+                                indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
+                                remaining %= dimSize;
+                            }
+                            GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
+                            builder.createStoreInst(e, static_cast<Value*>(addr));                 
+                        }
+                        index++;
+                    }
+                    return static_cast<Value*>(alloca);
+                }
             }
             else{
                 mTables.insert(name, alloca, arrayType);

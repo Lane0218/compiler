@@ -45,6 +45,7 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
                              IRpass::DomTreeInfo* domTreeInfo) 
 {
     // ========== 新增：输出所有块的后继关系 ==========
+    /*
     std::cout << "[mem2reg][CFG后继关系]" << std::endl;
     for (auto& bb_ptr : function->getBasicBlocks()) {
         auto* bb = bb_ptr.get();
@@ -58,6 +59,7 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
         }
         std::cout << std::endl;
     }
+    */
     // ========== 新增结束 ==========
 
     // 1. 初始化值栈 - 修复：使用candidates中的所有alloca
@@ -126,6 +128,7 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
         // 4. 现在才把phi push进栈（遍历到phi所在块时才入栈，保证SSA重命名正确性）
         for (auto& [alloca, phi] : phisInBlock) {
             currentValues[alloca].push(phi);
+            /*
             // ====== push调试输出 ======
             std::cout << "[mem2reg][push] BasicBlock: ";
             if (block->hasName()) std::cout << block->getName();
@@ -145,6 +148,7 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
             }
             std::cout << std::endl;
             // ====== push调试输出结束 ======
+            */
         }
 
         // 3.3 处理普通指令
@@ -156,6 +160,7 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
                 // 直接替换为当前值
                 Value* newValue = currentValues[alloca].top();
                 
+                /*
                 // ====== 新增调试输出（所有alloca的值栈信息） ======
                 std::cout << "[mem2reg][值栈快照] BasicBlock: ";
                 if (block->hasName()) std::cout << block->getName();
@@ -186,6 +191,7 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
                     std::cout << std::endl;
                 }
                 // ====== 新增调试输出结束 ======
+                */
                 
                 // 收集所有使用点
                 std::vector<Use*> usesToReplace;
@@ -216,6 +222,7 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
                 // 更新当前值
                 Value* storeValue = store->getValue();
                 currentValues[alloca].push(storeValue);
+                /*
                 // ====== push调试输出 ======
                 std::cout << "[mem2reg][push] BasicBlock: ";
                 if (block->hasName()) std::cout << block->getName();
@@ -235,6 +242,7 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
                 }
                 std::cout << std::endl;
                 // ====== push调试输出结束 ======
+                */
                 states[alloca].deadInstructions.insert(store);
             }
         }
@@ -269,6 +277,7 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
         // ====== 分支点快照保存 ======
         if (block->getSuccessors().size() > 0) {
             branchStack.emplace_back(block, currentValues);
+            /*
             // ====== 新增：分支点快照调试输出 ======
             std::cout << "[mem2reg][分支点快照加入] Block: ";
             if (block->hasName()) std::cout << block->getName();
@@ -280,6 +289,7 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
             }
             std::cout << std::endl;
             // ====== 新增结束 ======
+            */
         }
         
        
@@ -688,6 +698,7 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     std::cout << "[Mem2Reg] 支配树分析耗时: " << domTreeDuration.count() << " μs" << std::endl;
 
     // ====== 支配树调试输出 ======
+    /*
     std::cout << "[mem2reg][支配树 idom]" << std::endl;
     for (auto& bb_ptr : function->getBasicBlocks()) {
         auto* bb = bb_ptr.get();
@@ -730,6 +741,7 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
         }
         std::cout << std::endl;
     }
+    */
     // ====== 支配树调试输出结束 ======
     
     // 获取循环分析
