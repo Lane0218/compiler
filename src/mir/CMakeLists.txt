@@ -4,7 +4,6 @@ project(mir)
 set(MIR_SOURCES
     MIR.cpp
     MIRBuilder.cpp
-    MIRPass.cpp
     MIROptimizer.cpp
     MIRUtils.cpp
 )
@@ -12,7 +11,6 @@ set(MIR_SOURCES
 set(MIR_HEADERS
     ${CMAKE_SOURCE_DIR}/include/mir/MIR.h
     ${CMAKE_SOURCE_DIR}/include/mir/MIRBuilder.h
-    ${CMAKE_SOURCE_DIR}/include/mir/MIRPass.h
     ${CMAKE_SOURCE_DIR}/include/mir/MIROptimizer.h
     ${CMAKE_SOURCE_DIR}/include/mir/MIRUtils.h
 )

@@ -31,55 +31,27 @@
 *.out
 *.app
 
-# logs and middle products
-**/*.ir
-**/*.mir
-**/*.s
-**/*.log
-**/*.rlog
-**/*.mlog
-
-# logs and middle products
-**/*.ir
-**/*.mir
-**/*.s
-**/*.log
-**/*.rlog
-**/*.mlog
-
-.cache
-.~
-doxygen
-
-!/testdata/functional/*.out
-!/testdata/h_functional/*.out
-!/testdata/h_functional/*.out
-!/testdata/performance/*.out
-!/classtest/testdata/*.out
-!/classtest/testdata/*.out
-
-!/.vscode*
-
+# 忽略整个目录
+/testdata/*
+/.cursor/*
 **/build/
 !**/build/antlr/
-
 **/bin/
 **/lib/
-**/*.a
-**/*.so
-**/*.dylib
-**/*.dll
-**/*.exe
-**/*.obj
-**/*.o
-**/*.pdb
-**/*.ilk
-**/*.exp
-**/*.lib
 
-# 所有层级的 build 目录
-**/build/
-# CMake 生成文件
+# 保留.gitkeep文件以保持目录结构
+!testdata/.gitkeep
+!.cursor/.gitkeep
+
+# 中间产物和日志
+**/*.ir
+**/*.mir
+**/*.s
+**/*.log
+**/*.rlog
+**/*.mlog
+
+# CMake生成文件
 **/CMakeCache.txt
 **/CMakeFiles/
 **/cmake_install.cmake
@@ -89,11 +61,10 @@ doxygen
 **/compile_commands.json
 **/CPack*.cmake
 
-!sylib/libsysy.a
+# 其他
+.cache
+doxygen
 
-# 排除超过GitHub大小限制的特定文件
-testdata/performance/03_sort2.in
-testdata/performance/shuffle2.in
-log/s_log/h_functional/23_json.log
-my_mid/whole_ir/h_functional/23_json.ir
-my_mid/my_ir/h_functional/23_json.ir
+# 例外规则
+!/.vscode*
+!sylib/libsysy.a

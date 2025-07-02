@@ -56,7 +56,7 @@ enum class ARMOperandType {
 class ARMOperand {
 public:
     // 构造函数
-    ARMOperand() : type(ARMOperandType::NONE), value(0), offset(0), shift(0), shiftType(0), isSP(false),ifAlloca(false){}
+    ARMOperand() : type(ARMOperandType::NONE), value(0), offset(0), shift(0), shiftType(0), isSP(false),ifAlloca(false),ifSpill(false){}
     
     // 创建寄存器操作数
     static ARMOperand createRegister(int regNum, bool isStackPointer = false) {
@@ -86,11 +86,12 @@ public:
     }
     
     // 创建内存操作数 [base, offset]
-    static ARMOperand createMemory(int baseReg, int offset = 0) {
+    static ARMOperand createMemory(int baseReg, int offset = 0,int isSpill=0) {
         ARMOperand op;
         op.type = ARMOperandType::MEMORY;
         op.value = baseReg;
         op.offset = offset;
+        op.ifSpill = isSpill;
         return op;
     }
     
@@ -182,6 +183,10 @@ public:
     bool isAlloca() const { return ifAlloca; }
 
     void setAlloca(bool alloca) { ifAlloca=alloca; }
+
+    bool isSpill() const { return ifSpill; }
+
+    void setSpill(bool spill) { ifSpill=spill; }
     
     // 获取操作数的字符串表示
     std::string toString() const;
@@ -196,6 +201,7 @@ private:
     int shiftType;          // 移位类型
     bool isSP;              // 是否为栈指针寄存器（sp vs xzr）
     bool ifAlloca;
+    bool ifSpill;
 };
 
 /**

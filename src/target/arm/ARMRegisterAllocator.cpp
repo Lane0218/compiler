@@ -45,7 +45,7 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
     
     bool success = false;
     // 尝试最多3次，如果仍然失败，则报错
-    while (!success && allocAttempt < 3) {
+    while (!success && allocAttempt < 20) {
         allocAttempt++;
         Utils::Debug::verbose("Register allocation attempt #" + std::to_string(allocAttempt));
         
@@ -56,7 +56,7 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
         buildInterferenceGraph(func);
         
         // 3. 执行图着色
-        success = colorGraph();
+        success = colorGraph(func);
         
         if (!success) {
             // 图着色失败，需要处理溢出
@@ -217,7 +217,8 @@ void ARMRegisterAllocator::computeLiveness(ARMFunction* func) {
     // 清空先前的活跃分析数据
     liveIn.clear();
     liveOut.clear();
-    
+    std::set<int> specialPhysicalRegs = {19, 20, 29};
+
     // 初始化活跃信息
     for (auto& bb : func->getBasicBlocks()) {
         for (auto& inst : bb->getInstructions()) {
@@ -314,11 +315,11 @@ void ARMRegisterAllocator::computeLiveness(ARMFunction* func) {
                     std::string liveInStr, liveOutStr;
                     for (int reg : liveIn[inst.get()]) {
                         if (!liveInStr.empty()) liveInStr += ", ";
-                        liveInStr += "v" + std::to_string(reg - 100);
+                        liveInStr += (reg>100? "v" + std::to_string(reg - 100) : "x" + std::to_string(reg));
                     }
                     for (int reg : liveOut[inst.get()]) {
                         if (!liveOutStr.empty()) liveOutStr += ", ";
-                        liveOutStr += "v" + std::to_string(reg - 100);
+                        liveOutStr += (reg>100? "v" + std::to_string(reg - 100) : "x" + std::to_string(reg));
                     }
                     
                     Utils::Debug::verbose("  活跃入口: " + (liveInStr.empty() ? "无" : liveInStr));
@@ -729,7 +730,7 @@ void ARMRegisterAllocator::addInterference(int vreg1, int vreg2) {
     interferenceGraph[vreg2].insert(vreg1);
 }
 
-bool ARMRegisterAllocator::colorGraph() {
+bool ARMRegisterAllocator::colorGraph(ARMFunction* func) {
     Utils::Debug::debug("Coloring the interference graph");
     
     // 清空溢出集合
@@ -785,7 +786,15 @@ bool ARMRegisterAllocator::colorGraph() {
         if (selectedColor == Register::INVALID_REG) {
             Utils::Debug::info("无法为虚拟寄存器 v" + std::to_string(vreg - 100) + 
                             " 分配颜色，需要溢出");
-            spilledVRegs.insert(vreg);
+            for(int spillreg : workList)
+            {
+                if(func->spilledRegs.count(spillreg)==0&&spillreg!=29)
+                {
+                    spilledVRegs.insert(spillreg);
+                    break;
+                }
+            }
+
             return false;
         }
         
@@ -835,7 +844,9 @@ void ARMRegisterAllocator::handleSpill(int spilledVReg) {
     // 记录溢出寄存器，供后续栈布局使用
     if (currentFunc && currentFunc->getParent()) {
         auto module = static_cast<ARMModule*>(currentFunc->getParent());
-        module->recordSpilledReg(currentFunc, spilledVReg, 8); // 假设所有寄存器溢出使用8字节
+        int size=8;
+        module->recordSpilledReg(currentFunc, spilledVReg, size); // 假设所有寄存器溢出使用8字节
+        currentFunc->insertSpillInst(spilledVReg,size);
     }
     
     // 标记此虚拟寄存器已处理，实际处理将在下一次尝试中进行

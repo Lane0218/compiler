@@ -17,6 +17,7 @@
  */
 
 #include "target/arm/ARMInstructionSet.h"
+#include "utils/Debug.h"
 #include <cassert>
 
 namespace ARM
