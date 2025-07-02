@@ -1,23 +1,29 @@
 int main() {
     // 定义多个变量，它们的生命周期会重叠
-    int a,b,c,d,e,f,g,h,i,j,k,l,m,n;
+    int a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t;
     a=1; //1
-    b=a+1; //2
-    c=a+b+1; //4
-    d=a+b+c+1; //8
-    e=a+b+c+d+1; //16
-    f=a+b+c+d+e+1; //32
-    g=a+b+c+d+e+f+1; //64
-    h=a+b+c+d+e+f+g+1; //128
-    i=a+b+c+d+e+f+g+h+1; //256
-    j=a+b+c+d+e+f+g+h+i+1;
-    k=a+b+c+d+e+f+g+h+i+j+1;
-    l=a+b+c+d+e+f+g+h+i+j+k+1;
-    m=a+b+c+d+e+f+g+h+i+j+k+l+1;
-    n=a+b+c+d+e+f+g+h+i+j+k+l+m+1;
+    b=a+a; //2
+    c=a+b+a; //4
+    d=a+b+c+a; //8
+    e=a+b+c+d+a; //16
+    f=a+b+c+d+e+a; //32
+    g=a+b+c+d+e+f+a; //64
+    h=a+b+c+d+e+f+g+a; //128
+    i=a+b+c+d+e+f+g+h+a; //256
+    j=a+b+c+d+e+f+g+h+i+a;
+    k=a+b+c+d+e+f+g+h+i+j+a;
+    l=a+b+c+d+e+f+g+h+i+j+k+a;
+    m=a+b+c+d+e+f+g+h+i+j+k+l+a;
+    n=a+b+c+d+e+f+g+h+i+j+k+l+m+a;
+    o=a+b+c+d+e+f+g+h+i+j+k+l+m+n+a;
+    p=a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+a;
+    q=a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+a;
+    r=a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+q+a;
+    s=a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+q+r+a;
+    t=a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+q+r+s+a;
 
     // 最终结果计算，所有变量同时活跃
-    int final_result = a+b+c+d+e+f+g+h+i+j+k+l+m+n+1;
+    int final_result = a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+q+r+s+t+a;
     
-    return j+1;
+    return h+a;
 }

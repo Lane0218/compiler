@@ -32,12 +32,16 @@
 *.app
 
 # 忽略整个目录
-/testdata/
-/.cursor/
+/testdata/*
+/.cursor/*
 **/build/
 !**/build/antlr/
 **/bin/
 **/lib/
+
+# 保留.gitkeep文件以保持目录结构
+!testdata/.gitkeep
+!.cursor/.gitkeep
 
 # 中间产物和日志
 **/*.ir

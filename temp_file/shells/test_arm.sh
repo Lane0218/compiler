@@ -203,8 +203,8 @@
 #     echo -e "${RED}✗ 删除 test_output 失败${NC}"
 # fi
 
-aarch64-linux-gnu-gcc -static -o test_output ./test_output.s
-qemu-aarch64 ./test_output
+aarch64-linux-gnu-gcc -static -o ./test_results/test_output_iropt ./test_results/test_output_iropt.s
+qemu-aarch64 ./test_results/test_output_iropt
 ret=$?
 echo -e "${ret}"
-rm -f test_output
+rm -f ./test_results/test_output_iropt

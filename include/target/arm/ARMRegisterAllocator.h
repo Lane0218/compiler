@@ -53,7 +53,7 @@ private:
      * @return true 着色成功
      * @return false 着色失败，需要处理溢出
      */
-    bool colorGraph();
+    bool colorGraph(ARMFunction* func);
 
     /**
      * @brief 处理寄存器溢出情况
