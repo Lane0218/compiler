@@ -914,7 +914,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     ldrInst->addOperand(ARMOperand::createRegister(tempReg)); // x8
                     
                     // 直接使用计算好的baseReg，不再需要特殊处理
-                        ldrInst->addOperand(ARMOperand::createMemory(baseReg, 0));
+                    ldrInst->addOperand(ARMOperand::createMemory(baseReg, 0));
                     armInsts.push_back(std::move(ldrInst));
                     
                     // 从x8移动到x0

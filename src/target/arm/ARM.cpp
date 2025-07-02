@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cassert>
 #include <sstream>
+#include <set>
 
 namespace Target {
 namespace ARM {
@@ -122,6 +123,16 @@ void ARMBasicBlock::insertInstBefore(std::vector<std::unique_ptr<ARMInstruction>
     }
 }
 
+void ARMBasicBlock::insertInstAfter(std::vector<std::unique_ptr<ARMInstruction>>::iterator pos, 
+                                    std::unique_ptr<ARMInstruction> instr)
+{
+    if (pos != instructions.end() && pos != instructions.end()) {
+        instructions.insert(pos+1, std::move(instr));
+    } else {
+        instructions.push_back(std::move(instr));
+    }
+}
+
 std::string ARMBasicBlock::toString() const
 {
     std::ostringstream oss;
@@ -167,6 +178,265 @@ int ARMFunction::getSpillSlot(int vreg) const
         return it->second;
     }
     return -1; // No spill slot for this register
+}
+
+void cmpdefUse(ARMInstruction* inst, std::map<int,int>& defs, std::map<int,int>& uses)
+{
+    defs.clear();
+    uses.clear();
+    
+    std::set<int> specialPhysicalRegs = {19, 20, 29};
+
+    ::ARM::Opcode type = inst->getType();
+    
+    switch (type) {
+        case ::ARM::Opcode::LDR:
+        case ::ARM::Opcode::FMOV:
+        case ::ARM::Opcode::FCVT:
+        case ::ARM::Opcode::FCVTZS:
+            if (inst->getNumOperands() > 0) {
+                const auto& op = inst->getOperand(0);
+                if (op.isRegister() && !op.isAlloca()) {
+                    int regNum = static_cast<int>(op.getValue());
+                    if (op.isVirtualRegister() || 
+                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
+                        defs[regNum]=0;
+                    }
+                }
+            }
+
+            for (size_t i = 1; i < inst->getNumOperands(); ++i) {
+                const auto& op = inst->getOperand(i);
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
+                    int regNum = static_cast<int>(op.getValue());
+                    if (op.isVirtualRegister() || 
+                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
+                        uses[regNum]=i;
+                    }
+                }
+                // 检查内存操作数中的基址寄存器
+                else if (op.isMemory()) {
+                    int baseReg = static_cast<int>(op.getValue());
+                    if (baseReg >= 100 || 
+                        (baseReg >= 0 && baseReg < 100 && specialPhysicalRegs.count(baseReg) > 0)) {
+                        uses[baseReg]=i;
+                    }
+                }
+            }
+            break;
+        
+        // 内存存储指令：所有操作数都是使用
+        case ::ARM::Opcode::STR:
+        case ::ARM::Opcode::STP:
+            for (size_t i = 0; i < inst->getNumOperands(); ++i) {
+                const auto& op = inst->getOperand(i);
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
+                    int regNum = static_cast<int>(op.getValue());
+                    if (op.isVirtualRegister() || 
+                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
+                        uses[regNum]=i;
+                    }
+                }
+                // 检查内存操作数中的基址寄存器
+                else if (op.isMemory()) {
+                    int baseReg = static_cast<int>(op.getValue());
+                    if (baseReg >= 100 || 
+                        (baseReg >= 0 && baseReg < 100 && specialPhysicalRegs.count(baseReg) > 0)) {
+                        uses[baseReg]=i;
+                    }
+                }
+            }
+            break;
+        
+        // 比较指令：所有操作数都是使用
+        case ::ARM::Opcode::CMP:
+        case ::ARM::Opcode::FCMP:
+            for (size_t i = 0; i < inst->getNumOperands(); ++i) {
+                const auto& op = inst->getOperand(i);
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
+                    int regNum = static_cast<int>(op.getValue());
+                    if (op.isVirtualRegister() || 
+                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
+                        uses[regNum]=i;
+                    }
+                }
+            }
+            break;
+        
+        // 分支指令：所有操作数都是使用
+        case ::ARM::Opcode::B:
+        case ::ARM::Opcode::BCOND:
+        case ::ARM::Opcode::BL:
+        case ::ARM::Opcode::CBZ:
+        case ::ARM::Opcode::CBNZ:
+            for (size_t i = 0; i < inst->getNumOperands(); ++i) {
+                const auto& op = inst->getOperand(i);
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
+                    int regNum = static_cast<int>(op.getValue());
+                    if (op.isVirtualRegister() || 
+                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
+                        uses[regNum]=i;
+                    }
+                }
+            }
+            break;
+        
+        // 返回指令：可能有一个返回值寄存器作为使用
+        case ::ARM::Opcode::RET:
+            for (size_t i = 0; i < inst->getNumOperands(); ++i) {
+                const auto& op = inst->getOperand(i);
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
+                    int regNum = static_cast<int>(op.getValue());
+                    if (op.isVirtualRegister() || 
+                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
+                        uses[regNum]=i;
+                    }
+                }
+            }
+            break;
+        
+        // 算术运算指令和逻辑运算指令：第一个操作数通常是定义，其他是使用
+        case ::ARM::Opcode::ADD:
+        case ::ARM::Opcode::SUB:
+        case ::ARM::Opcode::MUL:
+        case ::ARM::Opcode::SDIV:
+        case ::ARM::Opcode::FADD:
+        case ::ARM::Opcode::FSUB:
+        case ::ARM::Opcode::FMUL:
+        case ::ARM::Opcode::FDIV:
+            if (inst->getNumOperands() > 0) {
+                const auto& op = inst->getOperand(0);
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
+                    int regNum = static_cast<int>(op.getValue());
+                    if (op.isVirtualRegister() || 
+                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
+                        defs[regNum]=0;
+                    }
+                }
+            }
+            // 其余操作数都是使用
+            for (size_t i = 1; i < inst->getNumOperands(); ++i) {
+                const auto& op = inst->getOperand(i);
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
+                    int regNum = static_cast<int>(op.getValue());
+                    if (op.isVirtualRegister() || 
+                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
+                        uses[regNum]=i;
+                    }
+                }
+            }
+            break;
+        
+        // 移动指令：第一个操作数是定义，第二个是使用
+        case ::ARM::Opcode::MOV:
+        case ::ARM::Opcode::MOVZ:
+        case ::ARM::Opcode::MOVK:
+            if (inst->getNumOperands() > 0) {
+                const auto& op = inst->getOperand(0);
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
+                    int regNum = static_cast<int>(op.getValue());
+                    if (op.isVirtualRegister() || 
+                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
+                        defs[regNum]=0;
+                    }
+                }
+            }
+            if (inst->getNumOperands() > 1) {
+                const auto& op = inst->getOperand(1);
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
+                    int regNum = static_cast<int>(op.getValue());
+                    if (op.isVirtualRegister() || 
+                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
+                        uses[regNum]=1;
+                    }
+                }
+            }
+            break;
+        
+        // 所有其他指令：默认处理方式
+        default:
+            // 安全的默认处理：假设第一个寄存器操作数是def，其余是use
+            bool foundDef = false;
+            for (size_t i = 0; i < inst->getNumOperands(); ++i) {
+                const auto& op = inst->getOperand(i);
+                // 跳过被标记为alloca的操作数
+                if (op.isRegister() && !op.isAlloca()) {
+                    int regNum = static_cast<int>(op.getValue());
+                    if (op.isVirtualRegister() || 
+                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
+                        if (!foundDef) {
+                            defs[regNum]=i;
+                            foundDef = true;
+                        } else {
+                            uses[regNum]=i;
+                        }
+                    }
+                }
+                // 检查内存操作数中的基址寄存器
+                else if (op.isMemory()) {
+                    int baseReg = static_cast<int>(op.getValue());
+                    if (baseReg >= 100 || 
+                        (baseReg >= 0 && baseReg < 100 && specialPhysicalRegs.count(baseReg) > 0)) {
+                        uses[baseReg]=i;
+                    }
+                }
+            }
+            break;
+        }
+}
+
+void ARMFunction::insertSpillInst(int vreg,int size)
+{
+    int alignedSize = (size + 7) & ~7;
+    spilledRegs.insert(vreg);
+    int offset=-1*currentStackSize;
+    currentStackSize += alignedSize;
+    std::map<int,int> defs, uses;
+    for (auto& bb : getBasicBlocks()) {
+        std::vector<std::unique_ptr<ARMInstruction>> newInstructions;
+        for (auto inst = bb->getInstructions().begin(); inst != bb->getInstructions().end();inst++) {
+            ARMInstruction* armInst=inst->get();
+            cmpdefUse(armInst,defs,uses);
+            if(uses.count(vreg)>0)
+            {
+                ARMOperand op1=armInst->getOperand(uses[vreg]);
+                ARMOperand op2=ARMOperand::createMemory(29,offset,1);
+                auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
+                ldrInst->addOperand(op1);
+                ldrInst->addOperand(op2);
+                //Utils::Debug::warn(ldrInst->toString());
+                newInstructions.push_back(std::move(ldrInst));
+            }
+            auto insertInst = std::make_unique<ARMInstruction>(armInst->getType());
+            for(int i=0;i<armInst->getNumOperands();++i)
+            {
+                auto op=armInst->getOperand(i);
+                insertInst->addOperand(op);
+            }
+            insertInst->setCondition(armInst->getCondition());
+            newInstructions.push_back(std::move(insertInst));
+            if(defs.count(vreg)>0)
+            {
+                ARMOperand op1=armInst->getOperand(defs[vreg]);
+                ARMOperand op2=ARMOperand::createMemory(29,offset,1);
+                auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
+                strInst->addOperand(op1);
+                strInst->addOperand(op2);
+                newInstructions.push_back(std::move(strInst));
+                //Utils::Debug::warn(inst->get()->toString());
+            }
+        }
+        bb->instructions.swap(newInstructions);
+    }
 }
 
 size_t ARMFunction::getInstructionCount() const
@@ -313,17 +583,9 @@ void ARMModule::recordSpilledReg(ARMFunction* func, int vreg, int size) {
                       std::to_string(vreg) + " 大小：" + std::to_string(size));
 }
 
-// 计算栈布局：为所有变量和溢出寄存器在栈上分配空间
-void ARMModule::calculateStackLayout(ARMFunction* func) {
-    if (!func) return;
-    
-    DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, "重新计算函数 " + func->getName() + " 的栈布局");
-    
-    // 计算栈帧大小
-    int stackSize = 0; // 基础栈帧大小，用于保存FP/LR
-    
-    // 1. 分配局部变量空间
-    // 变量从栈底向上分配，通过FP访问
+void ARMModule::calculateLocalVarLayout(ARMFunction* func)
+{
+    int stackSize=0;
     int variableSpace = 0;
     if (varAllocations.find(func) != varAllocations.end()) {
         auto allocs=varAllocations[func];
@@ -335,14 +597,23 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
             int alignedSize = (var->size + 7) & ~7;
             variableSpace += alignedSize;
             // 设置变量相对于FP的偏移量
-            var->offset = stackSize;
+            var->offset = -1*stackSize;
             stackSize += alignedSize;
             allocOrder.pop();
         }
     }
+    func->currentStackSize=stackSize;
+}
 
+// 计算栈布局：为所有变量和溢出寄存器在栈上分配空间
+void ARMModule::calculateStackLayout(ARMFunction* func) {
+    if (!func) return;
     
-    // 2. 分配溢出寄存器空间
+    DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, "继续计算函数 " + func->getName() + " 的栈布局");
+    
+    // 计算栈帧大小
+    int stackSize = func->currentStackSize; // 基础栈帧大小，用于保存FP/LR
+
     int spillSpace = 0;
     if (spilledRegs.find(func) != spilledRegs.end()) {
         for (auto& [vreg, size] : spilledRegs[func]) {
@@ -367,11 +638,6 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
     
     // 5. 设置函数的栈帧大小
     func->setStackFrameSize(stackSize);
-    
-    DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, "函数 " + func->getName() + " 栈帧大小：" + 
-                  std::to_string(stackSize) + " 字节 (变量空间: " + std::to_string(variableSpace) + 
-                  ", 溢出空间: " + std::to_string(spillSpace) + 
-                  ", 被调用者保存: " + std::to_string(calleeSavedSpace) + ")");
     
     // 6. 检查并清除入口块中已有的栈帧设置指令，避免重复
     for (auto& bb : func->getBasicBlocks()) {

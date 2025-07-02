@@ -313,11 +313,12 @@ std::string ARMInstruction::toString() const {
     std::ostringstream oss;
     
     // 获取指令名称
+    //Utils::Debug::warn("1");
     std::string name = ::ARM::InstructionSet::getOpcodeName(type);
-    
+    //Utils::Debug::warn("2");
     // 转换为小写
     std::transform(name.begin(), name.end(), name.begin(), ::tolower);
-    
+    //Utils::Debug::warn("3");
     // 特殊处理条件分支指令BCOND
     if (type == ARMInstrType::BCOND) {
         // 使用条件分支专用格式
@@ -342,8 +343,9 @@ std::string ARMInstruction::toString() const {
         } else {
             oss << ", ";
         }
+        //Utils::Debug::warn("3");
         oss << operands[i].toString();
-        
+        //Utils::Debug::warn("4");
         // 特殊处理MOVZ和MOVK指令的移位参数
         if ((type == ARMInstrType::MOVZ || type == ARMInstrType::MOVK) && i == 1 && i + 1 < operands.size()) {
             // 第三个操作数是移位值
