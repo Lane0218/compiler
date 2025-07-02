@@ -29,7 +29,8 @@ enum class DebugCategory
     CODE_GEN, // 代码生成
     REG_ALLOC, // 寄存器分配
     ASM_PRINT, // 汇编输出
-    BACKEND // 后端总体
+    BACKEND, // 后端总体
+    MIR_PASS, // 添加MIR优化Pass类别
 };
 
 class Debug
@@ -94,6 +95,7 @@ private:
     static std::string categoryToString(DebugCategory category);
     static std::string getCurrentTime();
     static void        writeToOutput(const std::string &message);
+    static std::string mapCategoryToString(DebugCategory category);
 };
 
 // 便捷宏定义

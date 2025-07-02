@@ -1,0 +1,28 @@
+// 窥孔优化专项测试
+// 专注于已实现的优化模式：
+// 1. 无效的加法 (ADD x, y, 0 -> MOVE x, y)
+// 2. 无效的乘法 (MUL x, y, 1 -> MOVE x, y)
+
+int test_trivial_arithmetic(int a, int b) {
+    // 这些操作应该被优化为直接赋值
+    int add_zero = a + 0;       // 应该优化为 move
+    int mul_one = b * 1;        // 应该优化为 move
+    
+    // 测试结果
+    int result = add_zero + mul_one;
+    
+    return result;              // 应该等于 a + b
+}
+
+int main() {
+    int x = 42;
+    int y = 10;
+    
+    int result = test_trivial_arithmetic(x, y);
+    
+    // 输出结果应该是 52
+    putint(result);
+    putch(10);  // 换行符
+    
+    return 0;
+} 

@@ -158,6 +158,8 @@ std::string Debug::categoryToString(DebugCategory category)
         return "ASM_PRINT";
     case DebugCategory::BACKEND:
         return "BACKEND";
+    case DebugCategory::MIR_PASS:
+        return "MIR_PASS";
     default:
         return "UNKNOWN";
     }

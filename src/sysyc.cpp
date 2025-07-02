@@ -4,6 +4,7 @@
 #include "mir/MIR.h"
 #include "mir/MIRBuilder.h"
 #include "mir/MIRUtils.h"
+#include "mir/MIROptimizer.h"
 #include "ir/IROptimizer.h"
 #include "target/arm/ARMInstructionSet.h"
 #include "target/arm/ARMRegisterInfo.h"
@@ -887,9 +888,8 @@ int main(int argc, char **argv)
             // 添加MIR优化
             if (optLevel & OPT_MIR) {
                 Utils::Debug::info("Starting MIR optimization...");
-                // 这里添加MIR优化代码
-                // MIR::MIROptimizer mirOptimizer;
-                // mirOptimizer.optimize(machineModule);
+                MIR::MIROptimizer mirOptimizer;
+                mirOptimizer.optimize(machineModule.get());
                 Utils::Debug::info("MIR optimization completed");
             } else {
                 Utils::Debug::info("MIR optimization skipped (disabled)");
@@ -921,9 +921,8 @@ int main(int argc, char **argv)
         // MIR优化
         if (optLevel & OPT_MIR) {
             Utils::Debug::info("Starting MIR optimization...");
-            // 这里添加MIR优化代码
-            // MIR::MIROptimizer mirOptimizer;
-            // mirOptimizer.optimize(machineModule);
+            MIR::MIROptimizer mirOptimizer;
+            mirOptimizer.optimize(machineModule.get());
             Utils::Debug::info("MIR optimization completed");
         } else {
             Utils::Debug::info("MIR optimization skipped (disabled)");
