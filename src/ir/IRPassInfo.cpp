@@ -84,9 +84,9 @@ DomTreeInfo* IRPassInfoManager::getDomTreeInfo(sysy::Function* f) {
         mDomTreeInfo[f] = std::make_unique<DomTreeInfo>(f);
         it = mDomTreeInfo.find(f);
     } 
-    std::cout << "[DEBUG][getDomTreeInfo] valid=" << it->second->getValid() << std::endl;
+    //std::cout << "[DEBUG][getDomTreeInfo] valid=" << it->second->getValid() << std::endl;
     if (!it->second->getValid()) {
-        std::cout << "[DEBUG][getDomTreeInfo] call refresh()" << std::endl;
+        //std::cout << "[DEBUG][getDomTreeInfo] call refresh()" << std::endl;
         it->second->refresh();
     }
     return it->second.get();
