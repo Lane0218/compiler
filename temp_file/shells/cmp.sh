@@ -1,6 +1,6 @@
 #!/bin/bash
 # 清空 cmp_log 目录下所有内容（不删除自身目录）
-rm -rf /home/lianyi/compiler-2025-spring/haha/sysy/temp_file/log/cmp_log/*
+rm -rf ./temp_file/log/cmp_log/*
 
 SOURCE_DIR="temp_file/log/r_log"
 OUTPUT_DIR="testdata"
