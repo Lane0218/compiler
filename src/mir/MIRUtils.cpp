@@ -294,40 +294,124 @@ MachineOperand OperandFactory::createFromIRValue(sysy::Value *irValue, const std
 
 std::unique_ptr<MachineInstruction> InstructionFactory::createAdd(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
 {
-    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::ADD);
-    instr->addOperand(dst);
-    instr->addOperand(src1);
-    instr->addOperand(src2);
+    OperandType type1,type2;
+    type1=src1.getType();
+    type2=src2.getType();
+    std::unique_ptr<MIR::MachineInstruction> instr;
+    if((type1==OperandType::Immediate) && (type2==OperandType::Immediate))
+    {
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
+        long limm=src1.getImmediate(),rimm=src2.getImmediate();
+        auto mov_value=MachineOperand::createImmediate(limm+rimm);
+        instr->addOperand(dst);
+        instr->addOperand(mov_value);
+    }
+    else if(type1==OperandType::Immediate){
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::ADD);
+        instr->addOperand(dst);
+        instr->addOperand(src2);
+        instr->addOperand(src1);
+    }
+    else 
+    {
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::ADD);
+        instr->addOperand(dst);
+        instr->addOperand(src1);
+        instr->addOperand(src2);
+    }
     DEBUG_VERBOSE("InstructionFactory: created ADD instruction");
     return instr;
 }
 
 std::unique_ptr<MachineInstruction> InstructionFactory::createSub(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
 {
-    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::SUB);
-    instr->addOperand(dst);
-    instr->addOperand(src1);
-    instr->addOperand(src2);
+    OperandType type1,type2;
+    type1=src1.getType();
+    type2=src2.getType();
+    std::unique_ptr<MIR::MachineInstruction> instr;
+    if((type1==OperandType::Immediate) && (type2==OperandType::Immediate))
+    {
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
+        long limm=src1.getImmediate(),rimm=src2.getImmediate();
+        auto mov_value=MachineOperand::createImmediate(limm-rimm);
+        instr->addOperand(dst);
+        instr->addOperand(mov_value);
+    }
+    else if(type1==OperandType::Immediate){
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::SUB);
+        instr->addOperand(dst);
+        instr->addOperand(src2);
+        instr->addOperand(src1);
+    }
+    else 
+    {
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::SUB);
+        instr->addOperand(dst);
+        instr->addOperand(src1);
+        instr->addOperand(src2);
+    }
     DEBUG_VERBOSE("InstructionFactory: created SUB instruction");
     return instr;
 }
 
 std::unique_ptr<MachineInstruction> InstructionFactory::createMul(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
 {
-    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::MUL);
-    instr->addOperand(dst);
-    instr->addOperand(src1);
-    instr->addOperand(src2);
+    OperandType type1,type2;
+    type1=src1.getType();
+    type2=src2.getType();
+    std::unique_ptr<MIR::MachineInstruction> instr;
+    if((type1==OperandType::Immediate) && (type2==OperandType::Immediate))
+    {
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
+        long limm=src1.getImmediate(),rimm=src2.getImmediate();
+        auto mov_value=MachineOperand::createImmediate(limm*rimm);
+        instr->addOperand(dst);
+        instr->addOperand(mov_value);
+    }
+    else if(type1==OperandType::Immediate){
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::MUL);
+        instr->addOperand(dst);
+        instr->addOperand(src2);
+        instr->addOperand(src1);
+    }
+    else 
+    {
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::MUL);
+        instr->addOperand(dst);
+        instr->addOperand(src1);
+        instr->addOperand(src2);
+    }
     DEBUG_VERBOSE("InstructionFactory: created MUL instruction");
     return instr;
 }
 
 std::unique_ptr<MachineInstruction> InstructionFactory::createDiv(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
 {
-    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::DIV);
-    instr->addOperand(dst);
-    instr->addOperand(src1);
-    instr->addOperand(src2);
+    OperandType type1,type2;
+    type1=src1.getType();
+    type2=src2.getType();
+    std::unique_ptr<MIR::MachineInstruction> instr;
+    if((type1==OperandType::Immediate) && (type2==OperandType::Immediate))
+    {
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
+        long limm=src1.getImmediate(),rimm=src2.getImmediate();
+        auto mov_value=MachineOperand::createImmediate(limm/rimm);
+        instr->addOperand(dst);
+        instr->addOperand(mov_value);
+    }
+    else if(type1==OperandType::Immediate){
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::DIV);
+        instr->addOperand(dst);
+        instr->addOperand(src2);
+        instr->addOperand(src1);
+    }
+    else 
+    {
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::DIV);
+        instr->addOperand(dst);
+        instr->addOperand(src1);
+        instr->addOperand(src2);
+    }
     DEBUG_VERBOSE("InstructionFactory: created DIV instruction");
     return instr;
 }

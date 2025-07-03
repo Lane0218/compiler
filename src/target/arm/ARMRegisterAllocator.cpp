@@ -885,11 +885,8 @@ void ARMRegisterAllocator::insertCalleeSavedRegisterCode(ARMFunction* func) {
     // 计算保存寄存器所需的栈空间
     int registerSaveSpace = usedCalleeSavedRegs.size() * 8; // 每个寄存器8字节
     
-    // 更新函数的栈帧大小
-    func->setStackFrameSize(func->getStackFrameSize() + registerSaveSpace);
-    
     // 在入口插入保存寄存器的指令
-    int offset = 0;
+    int offset = -1*currentFunc->currentStackSize;
     for (Register reg : usedCalleeSavedRegs) {
         auto saveInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
         saveInst->addOperand(ARMOperand::createRegister(static_cast<int>(reg)));
@@ -900,9 +897,10 @@ void ARMRegisterAllocator::insertCalleeSavedRegisterCode(ARMFunction* func) {
         
         offset -= 8; // 移动到下一个寄存器位置
     }
+
     
     // 在出口插入恢复寄存器的指令(在返回指令之前)
-    offset = 0;
+    offset = -1*currentFunc->currentStackSize;
     for (Register reg : usedCalleeSavedRegs) {
         auto loadInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
         loadInst->addOperand(ARMOperand::createRegister(static_cast<int>(reg)));
@@ -918,6 +916,7 @@ void ARMRegisterAllocator::insertCalleeSavedRegisterCode(ARMFunction* func) {
         
         offset -= 8;
     }
+    currentFunc->currentStackSize=-1*offset;
     
     Utils::Debug::info("Inserted code for " + std::to_string(usedCalleeSavedRegs.size()) + 
                      " callee-saved registers");

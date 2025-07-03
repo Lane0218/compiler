@@ -614,21 +614,6 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
     // 计算栈帧大小
     int stackSize = func->currentStackSize; // 基础栈帧大小，用于保存FP/LR
 
-    int spillSpace = 0;
-    if (spilledRegs.find(func) != spilledRegs.end()) {
-        for (auto& [vreg, size] : spilledRegs[func]) {
-            // 确保8字节对齐
-            int alignedSize = (size + 7) & ~7;
-            spillSpace += alignedSize;
-            // 设置溢出寄存器槽位相对于FP的偏移量
-            func->setSpillSlot(vreg, stackSize);
-            stackSize += alignedSize;
-        }
-    }
-    
-    // 3. 分配被调用者保存寄存器空间 (x19, x20)
-    // 这些寄存器应该在栈帧底部保存，便于访问
-    int calleeSavedSpace = 16; // x19 和 x20 各占8字节
     
     // 4. 确保栈帧总大小16字节对齐
     if (stackSize % 16 != 0) {
