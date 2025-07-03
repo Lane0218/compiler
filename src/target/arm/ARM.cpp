@@ -564,7 +564,7 @@ void ARMModule::recordVarAllocation(ARMFunction* func, int regNum, int size) {
     
     varAllocations[func][regNum]=allocation;
     AllocationOrder[func].push(regNum);
-    DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, "函数 " + func->getName() + " 记录变量：x" + 
+    DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL, "函数 " + func->getName() + " 记录变量：x" + 
                       std::to_string(regNum) + " 大小：" + std::to_string(size));
 }
 
@@ -579,7 +579,7 @@ void ARMModule::recordSpilledReg(ARMFunction* func, int vreg, int size) {
     
     // 记录虚拟寄存器和其大小，后续用于分配栈空间
     spilledRegs[func][vreg] = size;
-    DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, "函数 " + func->getName() + " 记录溢出寄存器：v" + 
+    DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL, "函数 " + func->getName() + " 记录溢出寄存器：v" + 
                       std::to_string(vreg) + " 大小：" + std::to_string(size));
 }
 
@@ -609,7 +609,7 @@ void ARMModule::calculateLocalVarLayout(ARMFunction* func)
 void ARMModule::calculateStackLayout(ARMFunction* func) {
     if (!func) return;
     
-    DEBUG_INFO_CAT(Utils::DebugCategory::BACKEND, "继续计算函数 " + func->getName() + " 的栈布局");
+    DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL, "继续计算函数 " + func->getName() + " 的栈布局");
     
     // 计算栈帧大小
     int stackSize = func->currentStackSize; // 基础栈帧大小，用于保存FP/LR

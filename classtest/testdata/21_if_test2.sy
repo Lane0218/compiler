@@ -1,4 +1,5 @@
 // test if-else-if
+//./build/bin/compiler classtest/testdata/21_if_test2.sy --enable-ir-opt -o test_results/21_if_test2.s -l test_results/21_if_test2.log
 int main(){
   int a;
   a = 5;

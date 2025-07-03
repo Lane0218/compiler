@@ -51,6 +51,9 @@
 **/*.rlog
 **/*.mlog
 
+temp_file/log/
+temp_file/my_mid/
+temp_file/testLOG/
 # CMake生成文件
 **/CMakeCache.txt
 **/CMakeFiles/

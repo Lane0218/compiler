@@ -501,17 +501,17 @@ protected:
 
 public:
     ConstantValue(int value)
-        : Value(kConstant, Type::getI32Type(), "")
+        : Value(kConstant, Type::getI32Type(), "const_" + std::to_string(value))
         , iScalar(value)
     {
     }
     ConstantValue(float value)
-        : Value(kConstant, Type::getFloatType(), "")
+        : Value(kConstant, Type::getFloatType(), "const_" + std::to_string(value))
         , fScalar(value)
     {
     }
     ConstantValue(bool value) // 添加布尔构造函数
-        : Value(kConstant, Type::getI1Type(), "")
+        : Value(kConstant, Type::getI1Type(), "const_" + std::to_string(value))
         , bScalar(value)
     {
     }
@@ -551,6 +551,14 @@ public:
             return iScalar != 0;
         if (isFloat())
             return fScalar != 0.0f;
+        return false;
+    }
+
+    // 判断常量是否为零
+    bool isZero() const {
+        if (isI1()) return bScalar == false;
+        if (isI32() || isInt()) return iScalar == 0;
+        if (isFloat()) return fScalar == 0.0f;
         return false;
     }
 
@@ -1457,7 +1465,7 @@ public:
     void addIncoming(Value *value, BasicBlock *block)
     {
         assert(block != nullptr && "PhiInst::addIncoming: block不能为nullptr!");
-        std::cerr << "[PhiInst::addIncoming] value=" << value << " block=" << block << " (" << (block && block->hasName() ? block->getName() : "unnamed") << ")" << std::endl;
+        //std::cerr << "[PhiInst::addIncoming] value=" << value << " block=" << block << " (" << (block && block->hasName() ? block->getName() : "unnamed") << ")" << std::endl;
         addOperand(value);
         addOperand(block);
     }

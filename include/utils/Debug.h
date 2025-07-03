@@ -23,13 +23,16 @@ enum class DebugLevel
 // 调试类别
 enum class DebugCategory
 {
-    GENERAL, // 通用调试
-    IR_TO_MIR, // IR到MIR转换
-    MIR_BUILD, // MIR构建
-    CODE_GEN, // 代码生成
-    REG_ALLOC, // 寄存器分配
-    ASM_PRINT, // 汇编输出
-    BACKEND // 后端总体
+    GENERAL,              // 通用调试
+    IR_GEN,               // 生成IR阶段
+    IR_OPT,               // IR优化阶段
+    MIR_GEN,              // 生成MIR阶段
+    MIR_OPT,              // MIR优化阶段
+    INST_SEL,             // 指令选择阶段
+    POST_INST_SEL_OPT,    // 指令选择后的优化阶段
+    REG_ALLOC,            // 寄存器分配阶段
+    POST_REG_ALLOC_OPT,   // 寄存器分配后的优化阶段
+    ASM_PRINT,            // 汇编输出
 };
 
 class Debug
@@ -94,6 +97,7 @@ private:
     static std::string categoryToString(DebugCategory category);
     static std::string getCurrentTime();
     static void        writeToOutput(const std::string &message);
+    static std::string mapCategoryToString(DebugCategory category);
 };
 
 // 便捷宏定义

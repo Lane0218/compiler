@@ -9,6 +9,7 @@
 #include <queue>
 #include <unordered_set>
 #include <unordered_map>
+#include <sstream>
 
 using namespace sysy;
 
@@ -47,8 +48,6 @@ void SCCPAnalysis::analyze() {
             Instruction* inst = instWorkList.front();
             instWorkList.pop();
             bool isExe = isExecutable(inst->getParent());
-            std::cout << "判断指令: " << inst->getKind() << " parent=" << inst->getParent()->getName()
-            << " isExe=" << isExe << std::endl;
             if (isExe) {
                 processInstruction(inst);
             }
@@ -150,73 +149,6 @@ SCCPValueInfo SCCPAnalysis::meetValues(const SCCPValueInfo& a, const SCCPValueIn
     return result;
 }
 
-SCCPValueInfo SCCPAnalysis::instCombine(BinaryInst* inst) {
-    // 移植自 ConstantFolding::InstCombine
-    // 注意：这里的返回值是 SCCPValueInfo，但我们暂时只利用它返回一个 Value*
-    // 一个更高级的实现可能会返回一个带有 TOP/BOTTOM 状态的 Info
-    if (!inst) return {};
-    
-    Value* lhs = inst->getLhs();
-    Value* rhs = inst->getRhs();
-    Value* result = nullptr;
-    
-    if (inst->getType()->isI32() || inst->getType()->isI1()) {
-        if (inst->getKind() == Value::kMul) {
-            if (auto constRhs = dyncast<ConstantValue>(rhs)) {
-                if (constRhs->getInt() == 1) result = lhs;
-                else if (constRhs->getInt() == 0) result = ConstantValue::get(0);
-            } else if (auto constLhs = dyncast<ConstantValue>(lhs)) {
-                if (constLhs->getInt() == 1) result = rhs;
-                else if (constLhs->getInt() == 0) result = ConstantValue::get(0);
-            }
-        } else if (inst->getKind() == Value::kAdd) {
-            if (auto constRhs = dyncast<ConstantValue>(rhs)) {
-                if (constRhs->getInt() == 0) result = lhs;
-            } else if (auto constLhs = dyncast<ConstantValue>(lhs)) {
-                if (constLhs->getInt() == 0) result = rhs;
-            }
-        } else if (inst->getKind() == Value::kSub) {
-            if (auto constRhs = dyncast<ConstantValue>(rhs)) {
-                if (constRhs->getInt() == 0) result = lhs;
-            }
-        } else if (inst->getKind() == Value::kDiv) {
-            if (auto constRhs = dyncast<ConstantValue>(rhs)) {
-                if (constRhs->getInt() == 1) result = lhs;
-            }
-        }
-    } else if (inst->getType()->isFloat()) {
-        if (inst->getKind() == Value::kFAdd) {
-             if (auto constRhs = dyncast<ConstantValue>(rhs)) {
-                if (constRhs->getFloat() == 0.0f) result = lhs;
-            } else if (auto constLhs = dyncast<ConstantValue>(lhs)) {
-                if (constLhs->getFloat() == 0.0f) result = rhs;
-            }
-        } else if (inst->getKind() == Value::kFSub) {
-            if (auto constRhs = dyncast<ConstantValue>(rhs)) {
-                if (constRhs->getFloat() == 0.0f) result = lhs;
-            }
-        } else if (inst->getKind() == Value::kFMul) {
-            if (auto constRhs = dyncast<ConstantValue>(rhs)) {
-                if (constRhs->getFloat() == 1.0f) result = lhs;
-                else if (constRhs->getFloat() == 0.0f) result = ConstantValue::get(0.0f);
-            } else if (auto constLhs = dyncast<ConstantValue>(lhs)) {
-                if (constLhs->getFloat() == 1.0f) result = rhs;
-                else if (constLhs->getFloat() == 0.0f) result = ConstantValue::get(0.0f);
-            }
-        } else if (inst->getKind() == Value::kFDiv) {
-            if (auto constRhs = dyncast<ConstantValue>(rhs)) {
-                if (constRhs->getFloat() == 1.0f) result = lhs;
-            }
-        }
-    }
-
-    if (result) {
-        // 如果简化成功，返回一个常量Info
-        return SCCPValueInfo(result);
-    }
-    return {}; // 返回 TOP
-}
-
 SCCPValueInfo SCCPAnalysis::foldBinaryInst(BinaryInst* inst) {
     SCCPValueInfo newInfo;
     SCCPValueInfo lhsInfo = getValueInfo(inst->getLhs());
@@ -240,7 +172,8 @@ SCCPValueInfo SCCPAnalysis::foldBinaryInst(BinaryInst* inst) {
                     result_val = lhs->getInt() % rhs->getInt(); break;
                 default: newInfo.markBottom(); return newInfo;
             }
-            newInfo.setConstant(ConstantValue::get(result_val));
+            Value* result = ConstantValue::get(result_val);
+            newInfo.setConstant(result);
         } else if (inst->getType()->isFloat()) {
             float result_val = 0.0f;
             switch (inst->getKind()) {
@@ -362,10 +295,7 @@ void SCCPAnalysis::processInstruction(Instruction* inst) {
         if (inst->getKind() >= Value::kICmpEQ && inst->getKind() <= Value::kFCmpGE) {
             newInfo = foldCmpInst(binary);
         } else {
-            newInfo = instCombine(binary);
-            if (newInfo.isTop()) { // instCombine 未简化
-                newInfo = foldBinaryInst(binary);
-            }
+            newInfo = foldBinaryInst(binary);
         }
     } else if (auto unary = dynamic_cast<UnaryInst*>(inst)) {
         if (inst->getKind() == Value::kFtoI || inst->getKind() == Value::kIToF) {
@@ -561,9 +491,6 @@ bool SCCP::runonfunction(sysy::Function* function) {
     const auto& executableBlocks = sccpAnalysis->getExecutableBlocks();
     for (auto& block : function->getBasicBlocks()) {
         if (!block) continue;
-        if(block->getName()=="if.merge.1"){
-            std::cout<<1;
-        }
         // 跳过不可执行的基本块
         if (executableBlocks.find(block.get()) == executableBlocks.end()) {
             std::cout << "[SCCP] 跳过不可执行基本块: " << block->getName() << std::endl;
@@ -580,6 +507,24 @@ bool SCCP::runonfunction(sysy::Function* function) {
                     Value* constValue = sccpAnalysis->getConstantValue(inst);
                     if (constValue && constValue != inst) {
                         toReplace.push_back({inst, constValue});
+                        auto getNameOrPtr = [](Value* v) -> std::string {
+                            std::string name = v->getName();
+                            if (!name.empty()) return name;
+                            // 指针地址转为字符串，取后5位
+                            std::ostringstream oss;
+                            oss << v;
+                            std::string addr = oss.str();
+                            if (addr.size() > 5) {
+                                return addr.substr(addr.size() - 5);
+                            } else {
+                                return addr;
+                            }
+                        };
+                        std::string op1 = getNameOrPtr(inst->getOperand(0));
+                        std::string op2 = getNameOrPtr(inst->getOperand(1));
+                        std::string constname = getNameOrPtr(constValue);
+                        std::cout << inst->getOpcodeName() << " " << op1 << " " << op2 << " ";
+                        std::cout<<"is replace to "<<constname<<std::endl;
                         changed = true;
                     }
                 }
@@ -597,34 +542,7 @@ bool SCCP::runonfunction(sysy::Function* function) {
             continue;
         }
     }
-    /*
-    // 把条件跳转变成无条件跳转
-    struct CondBrReplaceInfo {
-        CondBrInst* condBr;
-        BasicBlock* block;      // condBr 的 parent
-        BasicBlock* target;     // 跳转目标
-        BasicBlock* removeBlock;// 需要断开的后继
-    };
-    std::vector<CondBrReplaceInfo> Convert;
-    for (auto& pair : condBrsToConvert) {
-        CondBrInst* condBr = pair.first;
-        BasicBlock* target = pair.second;
-        BasicBlock* block = condBr->getParent();
-        BasicBlock* removeBlock = condBr->getThenBlock() == target ? condBr->getElseBlock() : condBr->getThenBlock();
-        Convert.push_back({condBr, block, target, removeBlock});
-    }
-    for (auto& info : Convert) {
-        info.block->removeInstructionSafe(info.condBr);
-        IRBuilder builder(info.block);
-        builder.createUncondBrInst(info.target, {});
-        info.removeBlock->removePredecessor(info.block);
-        info.block->removeSuccessor(info.removeBlock);
-        // 用工具函数移除 phi incoming
-        removePhiIncomingFrom(info.removeBlock, info.block);
-    }
 
-    */
-    
     // 删除死代码（不可执行的基本块）
     std::vector<BasicBlock*> blocksToDelete;
     for (auto& block : function->getBasicBlocks()) {
@@ -640,9 +558,9 @@ bool SCCP::runonfunction(sysy::Function* function) {
             changed = true;
         }
     }
-    std::ofstream fout("myfunc_cfg.dot");
-    IRpass::printCFG(function, fout);
-    fout.close();
+    //std::ofstream fout("myfunc_cfg.dot");
+    //IRpass::printCFG(function, fout);
+    //fout.close();
     // 然后用 dot -Tpng myfunc_cfg.dot -o myfunc_cfg.png 可视化
     std::cout << "[SCCP] 完成: " << function->getName() 
               << " 替换了 " << toReplace.size() << " 个常量" 
