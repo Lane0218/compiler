@@ -17,6 +17,11 @@ namespace sysy
  * - 如果是局部作用域,调用 visitLocalDecl 处理局部声明
  */
 
+struct ArrayInitResult {
+    std::vector<Value*> elements;
+    bool isAllZero;
+};
+
 std::any SysYIRGenerator::visitDecl(SysYParser::DeclContext *ctx)
 {
     if (mTables.isGlobalScope()) //如果是全局作用域
@@ -239,20 +244,9 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
             if(initVal)
             {
             // 这里要安全拿到数组元素
-                auto result = processArrayInit(initVal, baseType, this, dimensions);
-
-                // 确保这里得到的是 std::vector<Value*> 类型
-                auto elem = std::any_cast<std::vector<Value*>>(result);
-                // 判断是否全为0
-                bool isAllZero = true;
-                for (auto* v : elem) {
-                    if (!v) continue;
-                    auto* cv = dynamic_cast<ConstantValue*>(v);
-                    if (!cv || !cv->isZero()) {
-                        isAllZero = false;
-                        break;
-                    }
-                }
+                auto result = std::any_cast<ArrayInitResult>(processArrayInit(initVal, baseType, this, dimensions));
+                auto& elem = result.elements;
+                bool isAllZero = result.isAllZero;
                 if (isAllZero) {
                     // 直接用zeroinitializer
                     GlobalValue* globalarray = module->createGlobalValue(name, pointerType, dims, nullptr, isConst);
@@ -309,18 +303,9 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
         if (!dimensions.empty()) {
             Type* arrayType = ArrayType::get(baseType, dimensions);
             if(initVal){
-                auto result = processArrayInit(initVal, baseType, this, dimensions);
-                auto elem = std::any_cast<std::vector<Value*>>(result);
-                // 判断是否全为0
-                bool isAllZero = true;
-                for (auto* v : elem) {
-                    if (!v) continue;
-                    auto* cv = dynamic_cast<ConstantValue*>(v);
-                    if (!cv || !cv->isZero()) {
-                        isAllZero = false;
-                        break;
-                    }
-                }
+                auto result = std::any_cast<ArrayInitResult>(processArrayInit(initVal, baseType, this, dimensions));
+                auto& elem = result.elements;
+                bool isAllZero = result.isAllZero;
                 if (isAllZero) {
                     // 生成循环IR
                     size_t total = 1;
@@ -613,20 +598,9 @@ std::any SysYIRGenerator::processConstDef(
             if(initVal)
             {
             // 这里要安全拿到数组元素
-                auto result = processConstArrayInit(initVal, baseType, this, dimensions);
-
-                // 确保这里得到的是 std::vector<Value*> 类型
-                auto elem = std::any_cast<std::vector<Value*>>(result);
-                // 判断是否全为0
-                bool isAllZero = true;
-                for (auto *e : elem) {
-                    if (!e) continue;
-                    auto* cv = dynamic_cast<ConstantValue*>(e);
-                    if (!cv || !cv->isZero()) {
-                        isAllZero = false;
-                        break;
-                    }
-                }
+                auto result = std::any_cast<ArrayInitResult>(processConstArrayInit(initVal, baseType, this, dimensions));
+                auto& elem = result.elements;
+                bool isAllZero = result.isAllZero;
                 if (isAllZero) {
                     // 直接用zeroinitializer
                     GlobalValue* globalarray = module->createGlobalValue(name, pointerType, dims, nullptr, isConst);
@@ -668,18 +642,9 @@ std::any SysYIRGenerator::processConstDef(
             }
             Type* arrayType = ArrayType::get(baseType, dimensions);
             if(initVal){
-                auto result = processConstArrayInit(initVal, baseType, this, dimensions);
-                auto elem = std::any_cast<std::vector<Value*>>(result);
-                // 判断是否全为0
-                bool isAllZero = true;
-                for (auto* v : elem) {
-                    if (!v) continue;
-                    auto* cv = dynamic_cast<ConstantValue*>(v);
-                    if (!cv || !cv->isZero()) {
-                        isAllZero = false;
-                        break;
-                    }
-                }
+                auto result = std::any_cast<ArrayInitResult>(processConstArrayInit(initVal, baseType, this, dimensions));
+                auto& elem = result.elements;
+                bool isAllZero = result.isAllZero;
                 if (isAllZero) {
                     // 生成循环IR
                     size_t total = 1;
@@ -827,6 +792,7 @@ std::any SysYIRGenerator::processArrayInit(
 
     std::vector<Value*> init(total, nullptr);
     size_t global_pos = 0;
+    bool isAllZero = true;
 
     std::function<void(SysYParser::InitValContext*, size_t)> dfs = 
         [&](SysYParser::InitValContext* node, size_t dim) {
@@ -855,6 +821,8 @@ std::any SysYIRGenerator::processArrayInit(
                     }
                 }
                 
+                auto *cv = dynamic_cast<ConstantValue*>(val);
+                if (!cv || !cv->isZero()) isAllZero = false;
                 init[global_pos++] = val;
 
             } 
@@ -902,9 +870,11 @@ std::any SysYIRGenerator::processArrayInit(
         if (val) filled++;
     }
     std::cout << "Filled elements: " << filled << "/" << total << std::endl;
-
-    // 全局变量填充剩余零值（保险）
-    //if (mTables.isGlobalScope()) {
+    if(isAllZero){
+        return std::any(ArrayInitResult{init, isAllZero});
+    }
+    // 填充剩余零值（保险）
+    
 
         for (auto& val : init) {
             if (!val) {
@@ -912,7 +882,7 @@ std::any SysYIRGenerator::processArrayInit(
             }
         }
     //}
-    return init;
+    return std::any(ArrayInitResult{init, isAllZero});
 }
 
 std::any SysYIRGenerator:: processConstArrayInit(SysYParser::ConstInitValContext *ctx, Type *elemType, SysYIRGenerator *generator, const std::vector<size_t> &staticDims){
@@ -931,6 +901,7 @@ std::any SysYIRGenerator:: processConstArrayInit(SysYParser::ConstInitValContext
 
     std::vector<Value*> init(total, nullptr);
     size_t global_pos = 0;
+    bool isAllZero = true;
 
     std::function<void(SysYParser::ConstInitValContext*, size_t)> dfs = 
         [&](SysYParser::ConstInitValContext* node, size_t dim) {
@@ -959,6 +930,8 @@ std::any SysYIRGenerator:: processConstArrayInit(SysYParser::ConstInitValContext
                     }
                 }
                 
+                auto *cv = dynamic_cast<ConstantValue*>(val);
+                if (!cv || !cv->isZero()) isAllZero = false;
                 init[global_pos++] = val;
 
             } 
@@ -1000,8 +973,9 @@ std::any SysYIRGenerator:: processConstArrayInit(SysYParser::ConstInitValContext
     }
     std::cout << "Filled elements: " << filled << "/" << total << std::endl;
 
-    // 全局变量填充剩余零值（保险）
-    //if (mTables.isGlobalScope()) {
+    if(isAllZero){
+        return std::any(ArrayInitResult{init, isAllZero});
+    }
     
     for (auto& val : init) {
         if (!val) {
@@ -1009,7 +983,7 @@ std::any SysYIRGenerator:: processConstArrayInit(SysYParser::ConstInitValContext
         }
     }
     //}
-    return init;
+    return std::any(ArrayInitResult{init, isAllZero});
 }
 /**
  * Processes global declarations (const/var) in SysY language and generates corresponding IR.
