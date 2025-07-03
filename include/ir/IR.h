@@ -501,17 +501,17 @@ protected:
 
 public:
     ConstantValue(int value)
-        : Value(kConstant, Type::getI32Type(), "")
+        : Value(kConstant, Type::getI32Type(), "const_" + std::to_string(value))
         , iScalar(value)
     {
     }
     ConstantValue(float value)
-        : Value(kConstant, Type::getFloatType(), "")
+        : Value(kConstant, Type::getFloatType(), "const_" + std::to_string(value))
         , fScalar(value)
     {
     }
     ConstantValue(bool value) // 添加布尔构造函数
-        : Value(kConstant, Type::getI1Type(), "")
+        : Value(kConstant, Type::getI1Type(), "const_" + std::to_string(value))
         , bScalar(value)
     {
     }

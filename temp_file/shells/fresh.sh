@@ -1,3 +1,6 @@
+rm -rf temp_file/log/*
+rm -rf temp_file/testLOG/*
+rm -rf temp_file/my_mid/*
 cd antlr/antlr4-runtime-4.13.2/
 cmake -S . -B build -DANTLR_JAR_LOCATION=$(realpath ../antlr-4.13.2-complete.jar) -DWITH_DEMO=True
 cmake --build build -j4

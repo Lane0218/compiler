@@ -19,12 +19,12 @@ bool MachineFunctionPass::run(MachineModule* module) {
         
         // 跳过外部函数
         if (func->getExternal()) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_PASS, 
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, 
                            "Skipping external function: " + func->getName());
             continue;
         }
         
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_PASS, 
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, 
                        "Running pass " + getName() + " on function: " + func->getName());
         
         if (runOnFunction(func)) {
@@ -51,7 +51,7 @@ bool MachineBlockPass::run(MachineModule* module) {
         for (size_t j = 0; j < func->getBasicBlockCount(); ++j) {
             auto* bb = func->getBasicBlocks()[j].get();
             
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_PASS, 
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_OPT, 
                             "Running pass " + getName() + 
                             " on basic block in function: " + func->getName());
             
@@ -71,16 +71,16 @@ MIROptimizer::MIROptimizer()
       statisticsEnabled(false),
       optimizationLevel(0)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_PASS, "MIROptimizer created");
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, "MIROptimizer created");
 }
 
 bool MIROptimizer::optimize(MachineModule* module) {
     if (!module) {
-        DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_PASS, "Null module passed to MIROptimizer::optimize");
+        DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_OPT, "Null module passed to MIROptimizer::optimize");
         return false;
     }
     
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_PASS, "Starting MIR optimization");
+    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT, "Starting MIR optimization");
     
     // 设置Pass
     setupPasses();
@@ -97,12 +97,12 @@ bool MIROptimizer::optimize(MachineModule* module) {
     // 运行所有启用的Pass
     for (auto& pass : passes) {
         if (!pass->isEnabled()) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_PASS, 
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, 
                            "Skipping disabled pass: " + pass->getName());
             continue;
         }
         
-        DEBUG_INFO_CAT(Utils::DebugCategory::MIR_PASS, 
+        DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT, 
                       "Running pass: " + pass->getName());
         
         pass->setOptimizer(this);
@@ -118,7 +118,7 @@ bool MIROptimizer::optimize(MachineModule* module) {
         printStatistics();
     }
     
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_PASS, 
+    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT, 
                   "MIR optimization completed with " + 
                   std::to_string(transformations) + " transformations");
     
@@ -131,7 +131,7 @@ void MIROptimizer::addPass(std::unique_ptr<MIRPass> pass) {
     pass->setOptimizer(this);
     passes.push_back(std::move(pass));
     
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_PASS, 
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, 
                    "Added pass: " + passes.back()->getName());
 }
 
@@ -141,7 +141,7 @@ void MIROptimizer::enablePass(const std::string& passName) {
     for (auto& pass : passes) {
         if (pass->getName() == passName) {
             pass->setEnabled(true);
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_PASS, 
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, 
                            "Enabled pass: " + passName);
             break;
         }
@@ -154,7 +154,7 @@ void MIROptimizer::disablePass(const std::string& passName) {
     for (auto& pass : passes) {
         if (pass->getName() == passName) {
             pass->setEnabled(false);
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_PASS, 
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, 
                            "Disabled pass: " + passName);
             break;
         }
@@ -164,7 +164,7 @@ void MIROptimizer::disablePass(const std::string& passName) {
 void MIROptimizer::clearPasses() {
     passes.clear();
     passEnabled.clear();
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_PASS, "Cleared all passes");
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, "Cleared all passes");
 }
 
 // 设置所有可用的Pass
@@ -172,11 +172,11 @@ void MIROptimizer::setupPasses() {
     // 清空现有的Pass
     clearPasses();
     
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_PASS, 
+    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT, 
                   "Setting up optimization passes");
     
     // 添加调试信息，打印MIR指令类型
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_PASS,
+    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT,
                   "MIR optimization will be applied on machine instructions");
     
     // 添加所有可用的优化Pass
@@ -206,7 +206,7 @@ void MIROptimizer::setupPasses() {
 const std::unordered_set<int>& MIROptimizer::getLiveVars(MachineFunction* func) {
     // 如果信息无效或不存在，重新计算
     if (liveVars.find(func) == liveVars.end() || !liveVarsValid[func]) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_PASS, 
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, 
                        "Computing live variables for function: " + func->getName());
         
         // 这里应该实现活跃变量分析算法
@@ -239,7 +239,7 @@ const std::unordered_set<int>& MIROptimizer::getLiveVars(MachineFunction* func) 
 void MIROptimizer::invalidateLiveVars(MachineFunction* func) {
     if (liveVarsValid.find(func) != liveVarsValid.end()) {
         liveVarsValid[func] = false;
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_PASS, 
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, 
                        "Invalidated live variables for function: " + func->getName());
     }
 }
@@ -265,7 +265,7 @@ void MIROptimizer::resetStatistics() {
         pass->resetStatistics();
     }
     
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_PASS, "Statistics reset");
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, "Statistics reset");
 }
 
 } // namespace MIR

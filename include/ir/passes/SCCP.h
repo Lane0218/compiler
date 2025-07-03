@@ -87,8 +87,7 @@ private:
     void addInstructionToWorkList(sysy::Instruction* inst);
     void addEdgeToWorkList(sysy::BasicBlock* from, sysy::BasicBlock* to);
     
-    // 新增：用于指令折叠和简化的辅助函数
-    SCCPValueInfo instCombine(sysy::BinaryInst* inst);
+    // 新增：用于指令简化的辅助函数
     SCCPValueInfo foldBinaryInst(sysy::BinaryInst* inst);
     SCCPValueInfo foldUnaryInst(sysy::UnaryInst* inst);
     SCCPValueInfo foldCmpInst(sysy::Instruction* inst);

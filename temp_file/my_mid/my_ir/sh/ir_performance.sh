@@ -1,59 +1,59 @@
-./build/bin/compiler ./testdata/performance/01_mm1.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/01_mm1.ir -d -l ./temp_file/log/cplog/performance/01_mm1.log
-./build/bin/compiler ./testdata/performance/01_mm2.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/01_mm2.ir -d -l ./temp_file/log/cplog/performance/01_mm2.log
-./build/bin/compiler ./testdata/performance/01_mm3.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/01_mm3.ir -d -l ./temp_file/log/cplog/performance/01_mm3.log
-./build/bin/compiler ./testdata/performance/03_sort1.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/03_sort1.ir -d -l ./temp_file/log/cplog/performance/03_sort1.log
-./build/bin/compiler ./testdata/performance/03_sort2.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/03_sort2.ir -d -l ./temp_file/log/cplog/performance/03_sort2.log
-./build/bin/compiler ./testdata/performance/03_sort3.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/03_sort3.ir -d -l ./temp_file/log/cplog/performance/03_sort3.log
-./build/bin/compiler ./testdata/performance/04_spmv1.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/04_spmv1.ir -d -l ./temp_file/log/cplog/performance/04_spmv1.log
-./build/bin/compiler ./testdata/performance/04_spmv2.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/04_spmv2.ir -d -l ./temp_file/log/cplog/performance/04_spmv2.log
-./build/bin/compiler ./testdata/performance/04_spmv3.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/04_spmv3.ir -d -l ./temp_file/log/cplog/performance/04_spmv3.log
-./build/bin/compiler ./testdata/performance/crypto-1.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/crypto-1.ir -d -l ./temp_file/log/cplog/performance/crypto-1.log
-./build/bin/compiler ./testdata/performance/crypto-2.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/crypto-2.ir -d -l ./temp_file/log/cplog/performance/crypto-2.log
-./build/bin/compiler ./testdata/performance/crypto-3.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/crypto-3.ir -d -l ./temp_file/log/cplog/performance/crypto-3.log
-./build/bin/compiler ./testdata/performance/fft0.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/fft0.ir -d -l ./temp_file/log/cplog/performance/fft0.log
-./build/bin/compiler ./testdata/performance/fft1.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/fft1.ir -d -l ./temp_file/log/cplog/performance/fft1.log
-./build/bin/compiler ./testdata/performance/fft2.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/fft2.ir -d -l ./temp_file/log/cplog/performance/fft2.log
-./build/bin/compiler ./testdata/performance/gameoflife-gosper.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/gameoflife-gosper.ir -d -l ./temp_file/log/cplog/performance/gameoflife-gosper.log
-./build/bin/compiler ./testdata/performance/gameoflife-oscillator.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/gameoflife-oscillator.ir -d -l ./temp_file/log/cplog/performance/gameoflife-oscillator.log
-./build/bin/compiler ./testdata/performance/gameoflife-p61glidergun.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/gameoflife-p61glidergun.ir -d -l ./temp_file/log/cplog/performance/gameoflife-p61glidergun.log
-./build/bin/compiler ./testdata/performance/h-1-01.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-1-01.ir -d -l ./temp_file/log/cplog/performance/h-1-01.log
-./build/bin/compiler ./testdata/performance/h-1-02.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-1-02.ir -d -l ./temp_file/log/cplog/performance/h-1-02.log
-./build/bin/compiler ./testdata/performance/h-1-03.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-1-03.ir -d -l ./temp_file/log/cplog/performance/h-1-03.log
-./build/bin/compiler ./testdata/performance/h-10-01.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-10-01.ir -d -l ./temp_file/log/cplog/performance/h-10-01.log
-./build/bin/compiler ./testdata/performance/h-10-02.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-10-02.ir -d -l ./temp_file/log/cplog/performance/h-10-02.log
-./build/bin/compiler ./testdata/performance/h-11-01.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-11-01.ir -d -l ./temp_file/log/cplog/performance/h-11-01.log
-./build/bin/compiler ./testdata/performance/h-12-01.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-12-01.ir -d -l ./temp_file/log/cplog/performance/h-12-01.log
-./build/bin/compiler ./testdata/performance/h-13-01.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-13-01.ir -d -l ./temp_file/log/cplog/performance/h-13-01.log
-./build/bin/compiler ./testdata/performance/h-14-01.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-14-01.ir -d -l ./temp_file/log/cplog/performance/h-14-01.log
-./build/bin/compiler ./testdata/performance/h-2-01.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-2-01.ir -d -l ./temp_file/log/cplog/performance/h-2-01.log
-./build/bin/compiler ./testdata/performance/h-2-02.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-2-02.ir -d -l ./temp_file/log/cplog/performance/h-2-02.log
-./build/bin/compiler ./testdata/performance/h-2-03.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-2-03.ir -d -l ./temp_file/log/cplog/performance/h-2-03.log
-./build/bin/compiler ./testdata/performance/h-4-01.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-4-01.ir -d -l ./temp_file/log/cplog/performance/h-4-01.log
-./build/bin/compiler ./testdata/performance/h-4-02.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-4-02.ir -d -l ./temp_file/log/cplog/performance/h-4-02.log
-./build/bin/compiler ./testdata/performance/h-4-03.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-4-03.ir -d -l ./temp_file/log/cplog/performance/h-4-03.log
-./build/bin/compiler ./testdata/performance/h-5-01.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-5-01.ir -d -l ./temp_file/log/cplog/performance/h-5-01.log
-./build/bin/compiler ./testdata/performance/h-5-02.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-5-02.ir -d -l ./temp_file/log/cplog/performance/h-5-02.log
-./build/bin/compiler ./testdata/performance/h-5-03.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-5-03.ir -d -l ./temp_file/log/cplog/performance/h-5-03.log
-./build/bin/compiler ./testdata/performance/h-7-01.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-7-01.ir -d -l ./temp_file/log/cplog/performance/h-7-01.log
-./build/bin/compiler ./testdata/performance/h-8-01.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-8-01.ir -d -l ./temp_file/log/cplog/performance/h-8-01.log
-./build/bin/compiler ./testdata/performance/h-8-02.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-8-02.ir -d -l ./temp_file/log/cplog/performance/h-8-02.log
-./build/bin/compiler ./testdata/performance/h-8-03.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-8-03.ir -d -l ./temp_file/log/cplog/performance/h-8-03.log
-./build/bin/compiler ./testdata/performance/h-9-01.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-9-01.ir -d -l ./temp_file/log/cplog/performance/h-9-01.log
-./build/bin/compiler ./testdata/performance/h-9-02.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-9-02.ir -d -l ./temp_file/log/cplog/performance/h-9-02.log
-./build/bin/compiler ./testdata/performance/h-9-03.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/h-9-03.ir -d -l ./temp_file/log/cplog/performance/h-9-03.log
-./build/bin/compiler ./testdata/performance/if-combine1.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/if-combine1.ir -d -l ./temp_file/log/cplog/performance/if-combine1.log
-./build/bin/compiler ./testdata/performance/if-combine2.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/if-combine2.ir -d -l ./temp_file/log/cplog/performance/if-combine2.log
-./build/bin/compiler ./testdata/performance/if-combine3.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/if-combine3.ir -d -l ./temp_file/log/cplog/performance/if-combine3.log
-./build/bin/compiler ./testdata/performance/matmul1.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/matmul1.ir -d -l ./temp_file/log/cplog/performance/matmul1.log
-./build/bin/compiler ./testdata/performance/matmul2.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/matmul2.ir -d -l ./temp_file/log/cplog/performance/matmul2.log
-./build/bin/compiler ./testdata/performance/matmul3.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/matmul3.ir -d -l ./temp_file/log/cplog/performance/matmul3.log
-./build/bin/compiler ./testdata/performance/shuffle0.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/shuffle0.ir -d -l ./temp_file/log/cplog/performance/shuffle0.log
-./build/bin/compiler ./testdata/performance/shuffle1.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/shuffle1.ir -d -l ./temp_file/log/cplog/performance/shuffle1.log
-./build/bin/compiler ./testdata/performance/shuffle2.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/shuffle2.ir -d -l ./temp_file/log/cplog/performance/shuffle2.log
-./build/bin/compiler ./testdata/performance/sl1.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/sl1.ir -d -l ./temp_file/log/cplog/performance/sl1.log
-./build/bin/compiler ./testdata/performance/sl2.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/sl2.ir -d -l ./temp_file/log/cplog/performance/sl2.log
-./build/bin/compiler ./testdata/performance/sl3.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/sl3.ir -d -l ./temp_file/log/cplog/performance/sl3.log
-./build/bin/compiler ./testdata/performance/sort_search.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/sort_search.ir -d -l ./temp_file/log/cplog/performance/sort_search.log
-./build/bin/compiler ./testdata/performance/transpose0.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/transpose0.ir -d -l ./temp_file/log/cplog/performance/transpose0.log
-./build/bin/compiler ./testdata/performance/transpose1.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/transpose1.ir -d -l ./temp_file/log/cplog/performance/transpose1.log
-./build/bin/compiler ./testdata/performance/transpose2.sy --emit-opt-ir -o ./temp_file/my_mid/my_ir/performance/transpose2.ir -d -l ./temp_file/log/cplog/performance/transpose2.log
+./build/bin/compiler ./testdata/performance/01_mm1.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/01_mm1.ir -d -l ./temp_file/log/cplog/performance/01_mm1.log
+./build/bin/compiler ./testdata/performance/01_mm2.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/01_mm2.ir -d -l ./temp_file/log/cplog/performance/01_mm2.log
+./build/bin/compiler ./testdata/performance/01_mm3.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/01_mm3.ir -d -l ./temp_file/log/cplog/performance/01_mm3.log
+./build/bin/compiler ./testdata/performance/03_sort1.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/03_sort1.ir -d -l ./temp_file/log/cplog/performance/03_sort1.log
+./build/bin/compiler ./testdata/performance/03_sort2.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/03_sort2.ir -d -l ./temp_file/log/cplog/performance/03_sort2.log
+./build/bin/compiler ./testdata/performance/03_sort3.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/03_sort3.ir -d -l ./temp_file/log/cplog/performance/03_sort3.log
+./build/bin/compiler ./testdata/performance/04_spmv1.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/04_spmv1.ir -d -l ./temp_file/log/cplog/performance/04_spmv1.log
+./build/bin/compiler ./testdata/performance/04_spmv2.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/04_spmv2.ir -d -l ./temp_file/log/cplog/performance/04_spmv2.log
+./build/bin/compiler ./testdata/performance/04_spmv3.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/04_spmv3.ir -d -l ./temp_file/log/cplog/performance/04_spmv3.log
+./build/bin/compiler ./testdata/performance/crypto-1.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/crypto-1.ir -d -l ./temp_file/log/cplog/performance/crypto-1.log
+./build/bin/compiler ./testdata/performance/crypto-2.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/crypto-2.ir -d -l ./temp_file/log/cplog/performance/crypto-2.log
+./build/bin/compiler ./testdata/performance/crypto-3.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/crypto-3.ir -d -l ./temp_file/log/cplog/performance/crypto-3.log
+./build/bin/compiler ./testdata/performance/fft0.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/fft0.ir -d -l ./temp_file/log/cplog/performance/fft0.log
+./build/bin/compiler ./testdata/performance/fft1.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/fft1.ir -d -l ./temp_file/log/cplog/performance/fft1.log
+./build/bin/compiler ./testdata/performance/fft2.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/fft2.ir -d -l ./temp_file/log/cplog/performance/fft2.log
+./build/bin/compiler ./testdata/performance/gameoflife-gosper.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/gameoflife-gosper.ir -d -l ./temp_file/log/cplog/performance/gameoflife-gosper.log
+./build/bin/compiler ./testdata/performance/gameoflife-oscillator.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/gameoflife-oscillator.ir -d -l ./temp_file/log/cplog/performance/gameoflife-oscillator.log
+./build/bin/compiler ./testdata/performance/gameoflife-p61glidergun.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/gameoflife-p61glidergun.ir -d -l ./temp_file/log/cplog/performance/gameoflife-p61glidergun.log
+./build/bin/compiler ./testdata/performance/h-1-01.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-1-01.ir -d -l ./temp_file/log/cplog/performance/h-1-01.log
+./build/bin/compiler ./testdata/performance/h-1-02.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-1-02.ir -d -l ./temp_file/log/cplog/performance/h-1-02.log
+./build/bin/compiler ./testdata/performance/h-1-03.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-1-03.ir -d -l ./temp_file/log/cplog/performance/h-1-03.log
+./build/bin/compiler ./testdata/performance/h-10-01.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-10-01.ir -d -l ./temp_file/log/cplog/performance/h-10-01.log
+./build/bin/compiler ./testdata/performance/h-10-02.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-10-02.ir -d -l ./temp_file/log/cplog/performance/h-10-02.log
+./build/bin/compiler ./testdata/performance/h-11-01.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-11-01.ir -d -l ./temp_file/log/cplog/performance/h-11-01.log
+./build/bin/compiler ./testdata/performance/h-12-01.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-12-01.ir -d -l ./temp_file/log/cplog/performance/h-12-01.log
+./build/bin/compiler ./testdata/performance/h-13-01.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-13-01.ir -d -l ./temp_file/log/cplog/performance/h-13-01.log
+./build/bin/compiler ./testdata/performance/h-14-01.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-14-01.ir -d -l ./temp_file/log/cplog/performance/h-14-01.log
+./build/bin/compiler ./testdata/performance/h-2-01.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-2-01.ir -d -l ./temp_file/log/cplog/performance/h-2-01.log
+./build/bin/compiler ./testdata/performance/h-2-02.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-2-02.ir -d -l ./temp_file/log/cplog/performance/h-2-02.log
+./build/bin/compiler ./testdata/performance/h-2-03.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-2-03.ir -d -l ./temp_file/log/cplog/performance/h-2-03.log
+./build/bin/compiler ./testdata/performance/h-4-01.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-4-01.ir -d -l ./temp_file/log/cplog/performance/h-4-01.log
+./build/bin/compiler ./testdata/performance/h-4-02.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-4-02.ir -d -l ./temp_file/log/cplog/performance/h-4-02.log
+./build/bin/compiler ./testdata/performance/h-4-03.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-4-03.ir -d -l ./temp_file/log/cplog/performance/h-4-03.log
+./build/bin/compiler ./testdata/performance/h-5-01.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-5-01.ir -d -l ./temp_file/log/cplog/performance/h-5-01.log
+./build/bin/compiler ./testdata/performance/h-5-02.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-5-02.ir -d -l ./temp_file/log/cplog/performance/h-5-02.log
+./build/bin/compiler ./testdata/performance/h-5-03.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-5-03.ir -d -l ./temp_file/log/cplog/performance/h-5-03.log
+./build/bin/compiler ./testdata/performance/h-7-01.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-7-01.ir -d -l ./temp_file/log/cplog/performance/h-7-01.log
+./build/bin/compiler ./testdata/performance/h-8-01.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-8-01.ir -d -l ./temp_file/log/cplog/performance/h-8-01.log
+./build/bin/compiler ./testdata/performance/h-8-02.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-8-02.ir -d -l ./temp_file/log/cplog/performance/h-8-02.log
+./build/bin/compiler ./testdata/performance/h-8-03.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-8-03.ir -d -l ./temp_file/log/cplog/performance/h-8-03.log
+./build/bin/compiler ./testdata/performance/h-9-01.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-9-01.ir -d -l ./temp_file/log/cplog/performance/h-9-01.log
+./build/bin/compiler ./testdata/performance/h-9-02.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-9-02.ir -d -l ./temp_file/log/cplog/performance/h-9-02.log
+./build/bin/compiler ./testdata/performance/h-9-03.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/h-9-03.ir -d -l ./temp_file/log/cplog/performance/h-9-03.log
+./build/bin/compiler ./testdata/performance/if-combine1.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/if-combine1.ir -d -l ./temp_file/log/cplog/performance/if-combine1.log
+./build/bin/compiler ./testdata/performance/if-combine2.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/if-combine2.ir -d -l ./temp_file/log/cplog/performance/if-combine2.log
+./build/bin/compiler ./testdata/performance/if-combine3.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/if-combine3.ir -d -l ./temp_file/log/cplog/performance/if-combine3.log
+./build/bin/compiler ./testdata/performance/matmul1.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/matmul1.ir -d -l ./temp_file/log/cplog/performance/matmul1.log
+./build/bin/compiler ./testdata/performance/matmul2.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/matmul2.ir -d -l ./temp_file/log/cplog/performance/matmul2.log
+./build/bin/compiler ./testdata/performance/matmul3.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/matmul3.ir -d -l ./temp_file/log/cplog/performance/matmul3.log
+./build/bin/compiler ./testdata/performance/shuffle0.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/shuffle0.ir -d -l ./temp_file/log/cplog/performance/shuffle0.log
+./build/bin/compiler ./testdata/performance/shuffle1.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/shuffle1.ir -d -l ./temp_file/log/cplog/performance/shuffle1.log
+./build/bin/compiler ./testdata/performance/shuffle2.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/shuffle2.ir -d -l ./temp_file/log/cplog/performance/shuffle2.log
+./build/bin/compiler ./testdata/performance/sl1.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/sl1.ir -d -l ./temp_file/log/cplog/performance/sl1.log
+./build/bin/compiler ./testdata/performance/sl2.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/sl2.ir -d -l ./temp_file/log/cplog/performance/sl2.log
+./build/bin/compiler ./testdata/performance/sl3.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/sl3.ir -d -l ./temp_file/log/cplog/performance/sl3.log
+./build/bin/compiler ./testdata/performance/sort_search.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/sort_search.ir -d -l ./temp_file/log/cplog/performance/sort_search.log
+./build/bin/compiler ./testdata/performance/transpose0.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/transpose0.ir -d -l ./temp_file/log/cplog/performance/transpose0.log
+./build/bin/compiler ./testdata/performance/transpose1.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/transpose1.ir -d -l ./temp_file/log/cplog/performance/transpose1.log
+./build/bin/compiler ./testdata/performance/transpose2.sy -s ir --no-output-dir -o ./temp_file/my_mid/my_ir/performance/transpose2.ir -d -l ./temp_file/log/cplog/performance/transpose2.log
