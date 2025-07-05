@@ -81,13 +81,12 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
     std::vector<std::pair<sysy::BasicBlock*, std::map<sysy::AllocaInst*, std::stack<sysy::Value*>>>> branchStack;
 
     // 2. 使用IR生成的自然顺序
-    vector<sysy::BasicBlock*> blocks;
-    for (auto& bb_ptr : function->getBasicBlocks()) {
-        blocks.push_back(bb_ptr.get());
-    }
-
+    // 生成DFS顺序
+    std::vector<sysy::BasicBlock*> dfsBlocks;
+    getDFSDomOrder(function->getEntryBlock(), domTreeInfo, dfsBlocks);
+    
     // 3. 遍历所有基本块
-    for (auto block : blocks) {
+    for (auto block : dfsBlocks) {
         // ====== 分支点快照恢复（支持嵌套） ======
         // 从栈顶向下遍历
         int foundIdx = -1;
@@ -98,6 +97,10 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
                 foundIdx = i;
                 break;
             }
+        }
+        
+        if (foundIdx != -1) {
+            branchStack.resize(foundIdx + 1);
         }
         
         // 3.1 保存进入块时的栈大小
@@ -863,6 +866,18 @@ void Mem2RegPass::removeDeadInstructions(sysy::Function* func,
                 }
             }
         }
+    }
+}
+
+// 生成支配树DFS顺序的块列表
+void Mem2RegPass::getDFSDomOrder(
+    sysy::BasicBlock* entry,
+    IRpass::DomTreeInfo* domTreeInfo,
+    std::vector<sysy::BasicBlock*>& dfsOrder
+) {
+    dfsOrder.push_back(entry);
+    for (auto child : domTreeInfo->mChildren[entry]) {
+        getDFSDomOrder(child, domTreeInfo, dfsOrder);
     }
 }
 

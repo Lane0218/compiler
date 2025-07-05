@@ -65,7 +65,11 @@ private:
     
     // 删除死亡指令
     void removeDeadInstructions(sysy::Function* func, const std::vector<sysy::Instruction*>& toRemove);
-
+    void getDFSDomOrder(
+        sysy::BasicBlock* entry,
+        IRpass::DomTreeInfo* domTreeInfo,
+        std::vector<sysy::BasicBlock*>& dfsOrder
+    );
 public:
     Mem2RegPass() : FunctionPass("Mem2Reg") {}
 
