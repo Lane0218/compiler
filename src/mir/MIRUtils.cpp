@@ -214,7 +214,7 @@ MachineOperand OperandFactory::createDoubleImmediate(double value)
 MachineOperand OperandFactory::createMemoryOperand(int baseReg, int offset)
 {
     DEBUG_VERBOSE("OperandFactory: creating memory operand [r" + std::to_string(baseReg) + " + " + std::to_string(offset) + "]");
-    return MachineOperand::createMemory(offset);
+    return MachineOperand::createMemory(offset,baseReg);
 }
 
 MachineOperand OperandFactory::createStackSlot(int offset)

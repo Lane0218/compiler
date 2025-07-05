@@ -38,6 +38,7 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
     liveIn.clear();
     liveOut.clear();
     usedCalleeSavedRegs.clear();
+    usedCallerSavedRegs.clear();
     allocAttempt = 0;
     
     // 初始化可用寄存器
@@ -153,6 +154,9 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
                         if (calleeSavedRegs.find(reg) != calleeSavedRegs.end()) {
                             usedCalleeSavedRegs.insert(reg);
                         }
+                        if (callerSavedRegs.find(reg) != callerSavedRegs.end()) {
+                            usedCallerSavedRegs.insert(reg);
+                        }
                         
                         break;
                     }
@@ -206,6 +210,10 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
     
     // 插入保存和恢复被调用者保存寄存器的代码
     insertCalleeSavedRegisterCode(func);
+    for(auto reg=usedCallerSavedRegs.begin();reg!=usedCallerSavedRegs.end();++reg)
+    {
+        func->usedCallersaved.insert(*reg);
+    }
     
     Utils::Debug::info("Register allocation completed successfully");
     return true;
@@ -388,7 +396,7 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
     uses.clear();
     
     // 需要跟踪的特殊物理寄存器列表 (x19, x20, x29等)
-    std::set<int> specialPhysicalRegs = {19, 20, 29};
+    std::set<int> specialPhysicalRegs = {};
     
     // 获取指令类型
     ::ARM::Opcode type = inst->getType();
@@ -805,6 +813,9 @@ bool ARMRegisterAllocator::colorGraph(ARMFunction* func) {
         if (calleeSavedRegs.find(selectedColor) != calleeSavedRegs.end()) {
             usedCalleeSavedRegs.insert(selectedColor);
         }
+        if (callerSavedRegs.find(selectedColor) != callerSavedRegs.end()) {
+            usedCallerSavedRegs.insert(selectedColor);
+        }
         
         std::string regName = ::ARM::RegisterInfo::getName(selectedColor);
         Utils::Debug::verbose("虚拟寄存器 v" + std::to_string(vreg - 100) + 
@@ -968,6 +979,10 @@ void ARMRegisterAllocator::initAvailableRegisters() {
     calleeSavedRegs.clear();
     for (int i = 19; i <= 28; i++) {
         calleeSavedRegs.insert(static_cast<::ARM::Register>(i));
+    }
+    callerSavedRegs.clear();
+    for (int i = 9; i <= 15; i++) {
+        callerSavedRegs.insert(static_cast<::ARM::Register>(i));
     }
 }
 

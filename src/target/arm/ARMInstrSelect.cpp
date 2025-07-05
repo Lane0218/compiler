@@ -76,7 +76,7 @@ std::unique_ptr<ARMFunction> ARMInstrSelect::selectFunction(
     armFunc->setParent(module);
     armFunc->setExternal(mirFunc->getExternal());
     armFunc->setStackFrameSize(mirFunc->getStackFrameSize());
-    
+    armFunc->argsNum=mirFunc->irArgs.size();
     // 将函数添加到映射表
     functionMap[mirFunc] = armFunc.get();
     
@@ -88,7 +88,7 @@ std::unique_ptr<ARMFunction> ARMInstrSelect::selectFunction(
     
     // 创建所有基本块，建立映射关系
     for (const auto& mirBB : mirFunc->getBasicBlocks()) {
-        auto armBB = std::make_unique<ARMBasicBlock>(mirBB->getName());
+        auto armBB = std::make_unique<ARMBasicBlock>(mirFunc->getName()+"_"+mirBB->getName());
         armBB->setParent(armFunc.get());
         // 先保存指针，再添加到函数中
         auto* armBBPtr = armBB.get();
@@ -174,15 +174,17 @@ ARMOperand ARMInstrSelect::convertOperand(const MIR::MachineOperand& mirOp,ARMFu
         case MIR::OperandType::PhysicalRegister: {
             // 物理寄存器直接使用其编号（应该小于100）
             int regNum = mirOp.getPhysicalReg();
-            return ARMOperand::createRegister(regNum);
+            //if(regNum<=7 || regNum==32)
+                return ARMOperand::createRegister(regNum);
+            /*else
+            {
+                return ARMOperand::createMemory(29,8+8*(func->argsNum-regNum),0);
+            }*/
         }
         case MIR::OperandType::Immediate:
             return ARMOperand::createImmediate(mirOp.getImmediate());
         case MIR::OperandType::MemoryAddress: {
-            // 处理内存地址操作数
-            // 目前简单处理，使用默认的0作为基址寄存器
-            // 在实际场景中，基址寄存器应该是一个寄存器操作数
-            return ARMOperand::createMemory(0, mirOp.getMemoryOffset());
+            return ARMOperand::createMemory(mirOp.getMemoryBaseReg(), mirOp.getMemoryOffset());
         }
         case MIR::OperandType::BasicBlockLabel:
         case MIR::OperandType::BasicBlock: {
@@ -255,13 +257,13 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectInstruction(c
     
     switch (category) {
         case InstructionCategory::Arithmetic:
-            return selectArithmeticInst(mirInst);
+            return selectArithmeticInst(mirInst,func);
         case InstructionCategory::Memory:
             return selectMemoryInst(mirInst,func);
         case InstructionCategory::ControlFlow:
-            return selectControlFlowInst(mirInst);
+            return selectControlFlowInst(mirInst,func);
         case InstructionCategory::Float:
-            return selectFloatInst(mirInst);
+            return selectFloatInst(mirInst,func);
         default:
             // 对于未处理的指令类型，创建一条注释指令
             Utils::Debug::warn("未处理的指令类型: " + MIR::opcodeToString(mirInst->getOpcode()));
@@ -273,7 +275,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectInstruction(c
     }
 }
 
-std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticInst(const MIR::MachineInstruction* mirInst) {
+std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticInst(const MIR::MachineInstruction* mirInst,ARMFunction* func) {
     std::vector<std::unique_ptr<ARMInstruction>> armInsts;
     
     switch (mirInst->getOpcode()) {
@@ -283,9 +285,9 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 3) {
-                addInst->addOperand(convertOperand(mirInst->getOperand(0))); // 目标寄存器
-                addInst->addOperand(convertOperand(mirInst->getOperand(1))); // 源寄存器1
-                addInst->addOperand(convertOperand(mirInst->getOperand(2))); // 源寄存器2或立即数
+                addInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
+                addInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器1
+                addInst->addOperand(convertOperand(mirInst->getOperand(2),func)); // 源寄存器2或立即数
             }
             
             armInsts.push_back(std::move(addInst));
@@ -296,7 +298,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 3) {
-                const auto& dst = convertOperand(mirInst->getOperand(0)); // 目标寄存器
+                const auto& dst = convertOperand(mirInst->getOperand(0),func); // 目标寄存器
                 const auto& op1 = mirInst->getOperand(1);
                 const auto& op2 = mirInst->getOperand(2);
                 
@@ -324,7 +326,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
                     subInst->addOperand(dst);
                     subInst->addOperand(ARMOperand::createZeroRegister());
-                    subInst->addOperand(convertOperand(op2));
+                    subInst->addOperand(convertOperand(op2,func));
                     armInsts.push_back(std::move(subInst));
                 }
                 else {
@@ -336,9 +338,9 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     if (op1.isImmediate() && op1.getImmediate() == 0) {
                         subInst->addOperand(ARMOperand::createZeroRegister());
                     } else {
-                        subInst->addOperand(convertOperand(op1));
+                        subInst->addOperand(convertOperand(op1,func));
                     }
-                    subInst->addOperand(convertOperand(op2)); // 源寄存器2或立即数
+                    subInst->addOperand(convertOperand(op2,func)); // 源寄存器2或立即数
                     armInsts.push_back(std::move(subInst));
                 }
             }
@@ -350,9 +352,9 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 3) {
-                mulInst->addOperand(convertOperand(mirInst->getOperand(0))); // 目标寄存器
-                mulInst->addOperand(convertOperand(mirInst->getOperand(1))); // 源寄存器1
-                mulInst->addOperand(convertOperand(mirInst->getOperand(2))); // 源寄存器2
+                mulInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
+                mulInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器1
+                mulInst->addOperand(convertOperand(mirInst->getOperand(2),func)); // 源寄存器2
             }
             
             armInsts.push_back(std::move(mulInst));
@@ -364,9 +366,9 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 3) {
-                divInst->addOperand(convertOperand(mirInst->getOperand(0))); // 目标寄存器
-                divInst->addOperand(convertOperand(mirInst->getOperand(1))); // 源寄存器1
-                divInst->addOperand(convertOperand(mirInst->getOperand(2))); // 源寄存器2
+                divInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
+                divInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器1
+                divInst->addOperand(convertOperand(mirInst->getOperand(2),func)); // 源寄存器2
             }
             
             armInsts.push_back(std::move(divInst));
@@ -380,9 +382,9 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             // 3. dst = src1 - tmp (SUB)
             
             if (mirInst->getNumOperands() >= 3) {
-                const auto& dst = convertOperand(mirInst->getOperand(0));  // 目标寄存器
-                const auto& src1 = convertOperand(mirInst->getOperand(1)); // 被除数
-                const auto& src2 = convertOperand(mirInst->getOperand(2)); // 除数
+                const auto& dst = convertOperand(mirInst->getOperand(0),func);  // 目标寄存器
+                const auto& src1 = convertOperand(mirInst->getOperand(1),func); // 被除数
+                const auto& src2 = convertOperand(mirInst->getOperand(2),func); // 除数
                 
                 // 步骤1：tmp = src1 / src2
                 auto divInst = std::make_unique<ARMInstruction>(ARMInstrType::SDIV);
@@ -413,7 +415,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 2) {
-                movInst->addOperand(convertOperand(mirInst->getOperand(0))); // 目标寄存器
+                movInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
                 
                 // 检查第二个操作数，如果是立即数，可能需要特殊处理
                 const auto& srcOp = mirInst->getOperand(1);
@@ -422,7 +424,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     
                     // 检查立即数是否合法
                     if (isLegalImmediate(imm, 0)) {
-                        movInst->addOperand(convertOperand(srcOp));
+                        movInst->addOperand(convertOperand(srcOp,func));
                         armInsts.push_back(std::move(movInst));
                     } else {
                         // 立即数不合法，需要使用加载序列
@@ -435,7 +437,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     }
                 } else {
                     // 源操作数是寄存器，直接生成MOV指令
-                    movInst->addOperand(convertOperand(srcOp));
+                    movInst->addOperand(convertOperand(srcOp,func));
                     armInsts.push_back(std::move(movInst));
                 }
             }
@@ -445,8 +447,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             // 生成ARM的CMP指令
             auto cmpInst = std::make_unique<ARMInstruction>(ARMInstrType::CMP);
             if (mirInst->getNumOperands() >= 2) {
-                cmpInst->addOperand(convertOperand(mirInst->getOperand(0)));
-                cmpInst->addOperand(convertOperand(mirInst->getOperand(1)));
+                cmpInst->addOperand(convertOperand(mirInst->getOperand(0),func));
+                cmpInst->addOperand(convertOperand(mirInst->getOperand(1),func));
             }
             armInsts.push_back(std::move(cmpInst));
             break;
@@ -519,7 +521,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
             // 添加操作数
             if (mirInst->getNumOperands() >= 2) {
                 // 目标寄存器
-                ldrInst->addOperand(convertOperand(mirInst->getOperand(0)));
+                ldrInst->addOperand(convertOperand(mirInst->getOperand(0),func));
                 
                 // 处理内存源地址操作数
                 const auto& srcOp = mirInst->getOperand(1);
@@ -571,10 +573,10 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                     }
                 } else if (srcOp.isMemory()) {
                     // 原始操作数已经是内存类型
-                    ldrInst->addOperand(convertOperand(srcOp));
+                    ldrInst->addOperand(convertOperand(srcOp,func));
                 } else if (srcOp.isSymbol()) {
                     // 原始操作数已经是内存类型
-                    ldrInst->addOperand(convertOperand(srcOp));
+                    ldrInst->addOperand(convertOperand(srcOp,func));
                 } 
                 else {
                     // 未知类型，使用默认的x19作为变量寄存器
@@ -613,7 +615,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                     strInst->addOperand(ARMOperand::createRegister(tempReg));
                 } else {
                     // 源操作数是寄存器，直接使用
-                    strInst->addOperand(convertOperand(srcOp));
+                    strInst->addOperand(convertOperand(srcOp,func));
                 }
                 
                 // 处理内存目的地址操作数
@@ -665,7 +667,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                     }
                 } else if (dstOp.isMemory()) {
                     // 原始操作数已经是内存类型
-                    strInst->addOperand(convertOperand(dstOp));
+                    strInst->addOperand(convertOperand(dstOp,func));
                 } else {
                     // 未知类型，使用默认的x19作为变量寄存器
                     Utils::Debug::warn("STORE指令的目标操作数类型未知，使用默认变量寄存器x19");
@@ -686,7 +688,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
     return armInsts;
 }
 
-std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowInst(const MIR::MachineInstruction* mirInst) {
+std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowInst(const MIR::MachineInstruction* mirInst,ARMFunction* func) {
     std::vector<std::unique_ptr<ARMInstruction>> armInsts;
     
     switch (mirInst->getOpcode()) {
@@ -754,8 +756,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 }
                 
                 // 转换为ARM操作数
-                auto armTrueTarget = convertOperand(trueTarget);
-                auto armFalseTarget = convertOperand(falseTarget);
+                auto armTrueTarget = convertOperand(trueTarget,func);
+                auto armFalseTarget = convertOperand(falseTarget,func);
                 
                 if (isLogicalOrBranch) {
                     // 逻辑或运算符(||)的控制流:
@@ -843,7 +845,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             
             // 添加目标操作数
             if (mirInst->getNumOperands() >= 1) {
-                bInst->addOperand(convertOperand(mirInst->getOperand(0)));
+                bInst->addOperand(convertOperand(mirInst->getOperand(0),func));
             }
             
             armInsts.push_back(std::move(bInst));
@@ -855,7 +857,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             
             // 添加目标操作数
             if (mirInst->getNumOperands() >= 1) {
-                bInst->addOperand(convertOperand(mirInst->getOperand(0)));
+                bInst->addOperand(convertOperand(mirInst->getOperand(0),func));
             }
             
             armInsts.push_back(std::move(bInst));
@@ -867,7 +869,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             
             // 添加目标操作数
             if (mirInst->getNumOperands() >= 1) {
-                blInst->addOperand(convertOperand(mirInst->getOperand(0)));
+                blInst->addOperand(convertOperand(mirInst->getOperand(0),func));
             }
             
             armInsts.push_back(std::move(blInst));
@@ -927,7 +929,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     int tempReg = 8;
                     auto movTmp = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
                     movTmp->addOperand(ARMOperand::createRegister(tempReg)); // x8
-                    movTmp->addOperand(convertOperand(operand));
+                    movTmp->addOperand(convertOperand(operand,func));
                     armInsts.push_back(std::move(movTmp));
                     
                     auto movRet = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
@@ -938,7 +940,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     // 直接移动立即数或其他非寄存器、非内存值到x0
                     auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
                     movInst->addOperand(ARMOperand::createRegister(0)); // x0
-                    movInst->addOperand(convertOperand(operand));
+                    movInst->addOperand(convertOperand(operand,func));
                     armInsts.push_back(std::move(movInst));
                 }
             }
@@ -955,8 +957,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 2) {
-                cmpInst->addOperand(convertOperand(mirInst->getOperand(0)));
-                cmpInst->addOperand(convertOperand(mirInst->getOperand(1)));
+                cmpInst->addOperand(convertOperand(mirInst->getOperand(0),func));
+                cmpInst->addOperand(convertOperand(mirInst->getOperand(1),func));
             }
             
             armInsts.push_back(std::move(cmpInst));
@@ -972,7 +974,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
     return armInsts;
 }
 
-std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(const MIR::MachineInstruction* mirInst) {
+std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(const MIR::MachineInstruction* mirInst,ARMFunction* func) {
     std::vector<std::unique_ptr<ARMInstruction>> armInsts;
     
     switch (mirInst->getOpcode()) {
@@ -982,9 +984,9 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 3) {
-                faddInst->addOperand(convertOperand(mirInst->getOperand(0))); // 目标寄存器
-                faddInst->addOperand(convertOperand(mirInst->getOperand(1))); // 源寄存器1
-                faddInst->addOperand(convertOperand(mirInst->getOperand(2))); // 源寄存器2
+                faddInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
+                faddInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器1
+                faddInst->addOperand(convertOperand(mirInst->getOperand(2),func)); // 源寄存器2
             }
             
             armInsts.push_back(std::move(faddInst));
@@ -996,9 +998,9 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 3) {
-                fsubInst->addOperand(convertOperand(mirInst->getOperand(0))); // 目标寄存器
-                fsubInst->addOperand(convertOperand(mirInst->getOperand(1))); // 源寄存器1
-                fsubInst->addOperand(convertOperand(mirInst->getOperand(2))); // 源寄存器2
+                fsubInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
+                fsubInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器1
+                fsubInst->addOperand(convertOperand(mirInst->getOperand(2),func)); // 源寄存器2
             }
             
             armInsts.push_back(std::move(fsubInst));
@@ -1010,9 +1012,9 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 3) {
-                fmulInst->addOperand(convertOperand(mirInst->getOperand(0))); // 目标寄存器
-                fmulInst->addOperand(convertOperand(mirInst->getOperand(1))); // 源寄存器1
-                fmulInst->addOperand(convertOperand(mirInst->getOperand(2))); // 源寄存器2
+                fmulInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
+                fmulInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器1
+                fmulInst->addOperand(convertOperand(mirInst->getOperand(2),func)); // 源寄存器2
             }
             
             armInsts.push_back(std::move(fmulInst));
@@ -1024,9 +1026,9 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 3) {
-                fdivInst->addOperand(convertOperand(mirInst->getOperand(0))); // 目标寄存器
-                fdivInst->addOperand(convertOperand(mirInst->getOperand(1))); // 源寄存器1
-                fdivInst->addOperand(convertOperand(mirInst->getOperand(2))); // 源寄存器2
+                fdivInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
+                fdivInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器1
+                fdivInst->addOperand(convertOperand(mirInst->getOperand(2),func)); // 源寄存器2
             }
             
             armInsts.push_back(std::move(fdivInst));
@@ -1038,8 +1040,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 2) {
-                fcmpInst->addOperand(convertOperand(mirInst->getOperand(0))); // 源寄存器1
-                fcmpInst->addOperand(convertOperand(mirInst->getOperand(1))); // 源寄存器2
+                fcmpInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 源寄存器1
+                fcmpInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器2
             }
             
             armInsts.push_back(std::move(fcmpInst));
@@ -1051,8 +1053,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 2) {
-                fmovInst->addOperand(convertOperand(mirInst->getOperand(0))); // 目标寄存器
-                fmovInst->addOperand(convertOperand(mirInst->getOperand(1))); // 源寄存器或立即数
+                fmovInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
+                fmovInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器或立即数
             }
             
             armInsts.push_back(std::move(fmovInst));
@@ -1064,8 +1066,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 2) {
-                vcvtInst->addOperand(convertOperand(mirInst->getOperand(0))); // 目标寄存器
-                vcvtInst->addOperand(convertOperand(mirInst->getOperand(1))); // 源寄存器
+                vcvtInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
+                vcvtInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器
             }
             
             armInsts.push_back(std::move(vcvtInst));
@@ -1077,8 +1079,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 2) {
-                vcvtInst->addOperand(convertOperand(mirInst->getOperand(0))); // 目标寄存器
-                vcvtInst->addOperand(convertOperand(mirInst->getOperand(1))); // 源寄存器
+                vcvtInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
+                vcvtInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器
             }
             
             armInsts.push_back(std::move(vcvtInst));

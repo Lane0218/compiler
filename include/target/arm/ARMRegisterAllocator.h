@@ -117,6 +117,7 @@ private:
 
     // 被调用者保存的寄存器集合
     std::set<::ARM::Register> calleeSavedRegs;
+    std::set<::ARM::Register> callerSavedRegs;
 
     // 活跃性分析结果
     std::map<ARMInstruction*, std::set<int>> liveIn;
@@ -124,6 +125,7 @@ private:
 
     // 当前函数中使用的被调用者保存的寄存器
     std::set<::ARM::Register> usedCalleeSavedRegs;
+    std::set<::ARM::Register> usedCallerSavedRegs;
 
     // 追踪当前寄存器分配是第几次尝试(用于处理溢出)
     int allocAttempt;

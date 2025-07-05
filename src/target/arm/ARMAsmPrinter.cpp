@@ -143,7 +143,8 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
         Utils::Debug::verbose("生成带返回指令的最后基本块: " + lastBlock->getName());
         
         // 打印基本块标签
-        printLabel(lastBlock->getName());
+        std::string whole_label=lastBlock->getName();
+        printLabel(whole_label);
         
         // 打印最后一个基本块中除了返回指令外的所有指令
         indentLevel++;
@@ -189,7 +190,8 @@ void ARMAsmPrinter::printARMBasicBlockWithStackCheck(const ARMBasicBlock *block,
     }
     
     // 打印基本块标签
-    printLabel(block->getName());
+    std::string whole_label=block->getParent()->getName()+"_"+block->getName();
+    printLabel(whole_label);
     
     // 打印每条指令，跳过重复的栈操作
     indentLevel++;
@@ -241,7 +243,8 @@ void ARMAsmPrinter::printARMBasicBlock(const ARMBasicBlock *block)
     }
     
     // 打印基本块标签
-    printLabel(block->getName());
+    std::string whole_label=block->getName();
+    printLabel(whole_label);
     
     // 打印每条指令
     indentLevel++;
