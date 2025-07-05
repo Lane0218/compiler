@@ -1,12 +1,23 @@
 #!/bin/bash
-# 用法：./test_arm.sh 测试文件（.sy）
-#bash temp_file/shells/test_arm.sh classtest/mytest/simple.sy
-input_sy="$1"
-base_name=$(basename "${input_sy%.*}")  # 只取文件名，不带路径和后缀
+# 用法：cat input.in | ./test_arm.sh
+# 用于编译已生成的汇编文件temp_file/test_results/test_output.s并执行
 
-./build/bin/compiler "$input_sy" --emit-ir --enable-ir-opt -o "test_results/${base_name}.s" -l "test_results/${base_name}.log"
-aarch64-linux-gnu-gcc -static -o "test_results/${base_name}" "test_results/${base_name}.s"
-qemu-aarch64 "test_results/${base_name}"
+# 确保temp_file/test_results目录存在
+mkdir -p temp_file/test_results
+
+# 编译汇编文件为可执行文件
+aarch64-linux-gnu-gcc -static -o "temp_file/test_results/test_output" "temp_file/test_results/test_output.s" 2>/dev/null
+
+# 检查编译是否成功
+if [ $? -ne 0 ]; then
+    echo "汇编编译失败"
+    exit 1
+fi
+
+# 执行程序，将标准输入传递给程序（如果有）
+qemu-aarch64 "temp_file/test_results/test_output"
 ret=$?
 echo -e "${ret}"
-rm -f "test_results/${base_name}"
+
+# 清理临时文件
+rm -f "temp_file/test_results/test_output"
