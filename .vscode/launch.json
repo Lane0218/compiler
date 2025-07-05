@@ -6,7 +6,7 @@
             "type": "cppdbg",
             "request": "launch",
             "program": "${workspaceFolder}/build/bin/compiler",  // 可执行文件路径
-            "args": ["${workspaceFolder}/classtest/mytest/simple.sy", "--enable-ir-opt", "-o","./test_results/test_output_iropt.s","-d","-l","./test_results/trys_iropt.log"],        // 运行参数
+            "args": ["${workspaceFolder}/classtest/mytest/digui.sy", "-s", "opt-ir"],        // 运行参数
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",                      // 工作目录
             "environment": [],

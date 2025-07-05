@@ -181,13 +181,29 @@ void DominatorTree::computeDominance(sysy::Function* func, DomTreeInfo* domInfo)
     }
     idom[entry] = nullptr;
 
-    // 6. 构建支配树结构
+    // 6. 构建支配树结构和支配者集合
     domInfo->clear();
     for (size_t i = 0; i < N; ++i) {
         auto block = blocks[i];
         domInfo->mIDom[block] = idom[block];
         if (idom[block])
             domInfo->mChildren[idom[block]].push_back(block);
+    }
+    
+    // 7. 计算完整的支配者集合
+    for (size_t i = 0; i < N; ++i) {
+        auto block = blocks[i];
+        std::set<sysy::BasicBlock*> domSet;
+        domSet.insert(block); // 每个块支配自己
+        
+        // 从直接支配者开始，向上遍历支配树
+        sysy::BasicBlock* current = idom[block];
+        while (current) {
+            domSet.insert(current);
+            current = idom[current];
+        }
+        
+        domInfo->mDominators[block] = domSet;
     }
 }
 

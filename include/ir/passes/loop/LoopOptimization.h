@@ -21,10 +21,10 @@ public:
 };
 
 // 循环不变量外提 (LICM - Loop Invariant Code Motion)
-void LICM(sysy::Function* function, const std::vector<Loop>& loops);
+void LICM(sysy::Function* function, const std::vector<IRpass::Loop>& loops);
 
 // 强度削弱 (Strength Reduction)
-void StrengthReduction(sysy::Function* function, const std::vector<Loop>& loops);
+void StrengthReduction(sysy::Function* function, const std::vector<IRpass::Loop>& loops);
 
 // 循环优化主入口函数
 void runLoopOptimizations(sysy::Function* function);
