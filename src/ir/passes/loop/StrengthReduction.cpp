@@ -1,4 +1,4 @@
-#include "ir/passes/LoopOptimization.h"
+#include "ir/passes/loop/LoopOptimization.h"
 #include "ir/IR.h"
 #include "ir/IRBuilder.h"
 #include <set>

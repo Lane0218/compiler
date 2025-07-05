@@ -4,7 +4,7 @@
 #include "ir/passes/Mem2Reg.h"
 #include "ir/passes/SCCP.h"
 #include "ir/passes/SimplifyCFG.h"
-#include "ir/passes/LoopOptimization.h"
+#include "ir/passes/loop/LoopOptimization.h"
 #include "utils/Debug.h"
 
 
