@@ -148,7 +148,7 @@ std::string ARMBasicBlock::toString() const
 // ARMFunction实现
 
 ARMFunction::ARMFunction(const std::string& name)
-    : name(name), parent(nullptr), isExternal(false), stackFrameSize(0) 
+    : name(name), parent(nullptr), isExternal(false), stackFrameSize(0),argsNum(0) 
 {
     allocas=std::unordered_map<int,int>();
 }
@@ -614,21 +614,6 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
     // 计算栈帧大小
     int stackSize = func->currentStackSize; // 基础栈帧大小，用于保存FP/LR
 
-    int spillSpace = 0;
-    if (spilledRegs.find(func) != spilledRegs.end()) {
-        for (auto& [vreg, size] : spilledRegs[func]) {
-            // 确保8字节对齐
-            int alignedSize = (size + 7) & ~7;
-            spillSpace += alignedSize;
-            // 设置溢出寄存器槽位相对于FP的偏移量
-            func->setSpillSlot(vreg, stackSize);
-            stackSize += alignedSize;
-        }
-    }
-    
-    // 3. 分配被调用者保存寄存器空间 (x19, x20)
-    // 这些寄存器应该在栈帧底部保存，便于访问
-    int calleeSavedSpace = 16; // x19 和 x20 各占8字节
     
     // 4. 确保栈帧总大小16字节对齐
     if (stackSize % 16 != 0) {
@@ -691,6 +676,7 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
         }
     }
     
+    /*
     // 7. 确保每个入口块都有正确的变量地址初始化指令
     for (auto& bb : func->getBasicBlocks()) {
         if (bb->getName() == "entry") {
@@ -725,7 +711,7 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
                 }
             }
         }
-    }
+    }*/
 }
 
 // 获取变量的栈偏移量
@@ -742,6 +728,147 @@ int ARMModule::getVarOffset(ARMFunction* func, int regNum){
     int off=allocas[regNum].offset;
     return off;
 }
+
+void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
+{
+    DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL, "为函数 " + func->getName() + "补全指令 with CallerSaved"+std::to_string(func->usedCallersaved.size()));
+    int additionalStackSize=8*((func->argsNum>=8?8:func->argsNum)+func->usedCallersaved.size());
+    std::unordered_map<Register,ARMOperand> positions;
+    int offset=additionalStackSize-8;
+    for(int i=0;i<8&&i<func->argsNum;++i)
+    {
+
+        positions[Register(i)]=ARMOperand::createMemory(31,offset);
+        offset-=8;
+    }
+    for(auto reg=func->usedCallersaved.begin();reg!=func->usedCallersaved.end();++reg)
+    {
+        positions[*reg]=ARMOperand::createMemory(31,offset);
+        offset-=8;
+    }
+    for (auto& bb : func->getBasicBlocks()) {
+        std::vector<std::unique_ptr<ARMInstruction>> newInstructions;
+        int ready_to_end=0;
+        int called=0;
+        int inserted=0;
+        for (auto inst = bb->getInstructions().begin(); inst != bb->getInstructions().end();inst++) {
+            ARMInstruction* armInst=inst->get();
+            if(called&&!(armInst->getType()==ARMInstrType::ADD&&armInst->getOperand(0).isRegister()&&armInst->getOperand(0).getValue()==31))
+            {
+                if(additionalStackSize>0)
+                {
+                    for(auto reg=func->usedCallersaved.rbegin();reg!=func->usedCallersaved.rend();++reg)
+                    {
+                        auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
+                        ldrInst->addOperand(ARMOperand::createRegister(int(*reg)));
+                        ldrInst->addOperand(positions[*reg]);
+                        newInstructions.push_back(std::move(ldrInst));
+                    }
+                }
+                called=0;
+            }
+            if(!inserted&&!((armInst->getType()==ARMInstrType::MOV&&armInst->getOperand(1).isRegister()&& armInst->getOperand(1).getValue()==0)||
+                        (armInst->getType()==ARMInstrType::ADD&&armInst->getOperand(0).isRegister()&&armInst->getOperand(0).getValue()==31)))
+            {
+                if(ready_to_end)
+                {
+                    if(additionalStackSize>0)
+                    {
+                        for(int i=((func->argsNum>=8?8:func->argsNum)-1);i>=0;--i)
+                        {
+                            auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
+                            ldrInst->addOperand(ARMOperand::createRegister(i));
+                            ldrInst->addOperand(positions[Register(i)]);
+                            newInstructions.push_back(std::move(ldrInst));
+                        }
+                        auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                        addInst->addOperand(ARMOperand::createRegister(31,true));
+                        addInst->addOperand(ARMOperand::createRegister(31,true));
+                        addInst->addOperand(ARMOperand::createImmediate(additionalStackSize));
+                        newInstructions.push_back(std::move(addInst));
+                        ready_to_end=0;
+                    }
+                }
+            }
+            if((armInst->getType()==ARMInstrType::SUB&&armInst->getOperand(0).isRegister()&& armInst->getOperand(0).getValue()==31)
+                || armInst->getType()==ARMInstrType::BL)
+            {
+                if(additionalStackSize>0&&!ready_to_end&&!called&&!inserted)
+                {
+                    auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+                    subInst->addOperand(ARMOperand::createRegister(31,true));
+                    subInst->addOperand(ARMOperand::createRegister(31,true));
+                    subInst->addOperand(ARMOperand::createImmediate(additionalStackSize));
+                    newInstructions.push_back(std::move(subInst));
+                    for(int i=0;i<8&&i<func->argsNum;++i)
+                    {
+                        auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
+                        strInst->addOperand(ARMOperand::createRegister(i));
+                        strInst->addOperand(positions[Register(i)]);
+                        newInstructions.push_back(std::move(strInst));
+                    }
+                    for(auto reg=func->usedCallersaved.begin();reg!=func->usedCallersaved.end();++reg)
+                    {
+                        auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
+                        strInst->addOperand(ARMOperand::createRegister(int(*reg)));
+                        strInst->addOperand(positions[*reg]);
+                        newInstructions.push_back(std::move(strInst));
+                    }
+                    ready_to_end=1;
+                    inserted=1;
+                }
+            }
+            if(armInst->getType()==ARMInstrType::BL)
+            {
+                called=1;
+                inserted=0;
+            }
+            auto insertInst = std::make_unique<ARMInstruction>(armInst->getType());
+            for(int i=0;i<armInst->getNumOperands();++i)
+            {
+                auto op=armInst->getOperand(i);
+                if (op.isRegister()&&op.getValue() >= 100&&op.isAlloca()) {
+                    int offset=getVarOffset(func,op.getValue());
+                    ARMOperand newOp=ARMOperand::createMemory(29,offset);
+                    op=newOp;
+                }
+                insertInst->addOperand(op);
+            }
+            insertInst->setCondition(armInst->getCondition());
+
+            newInstructions.push_back(std::move(insertInst));
+        }
+        if(called&&ready_to_end)
+        {
+            if(additionalStackSize>0)
+            {
+                for(auto reg=func->usedCallersaved.rbegin();reg!=func->usedCallersaved.rend();++reg)
+                {
+                    auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
+                    ldrInst->addOperand(ARMOperand::createRegister(int(*reg)));
+                    ldrInst->addOperand(positions[*reg]);
+                    newInstructions.push_back(std::move(ldrInst));
+                }
+            }
+            for(int i=((func->argsNum>=8?8:func->argsNum)-1);i>=0;--i)
+            {
+                auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
+                ldrInst->addOperand(ARMOperand::createRegister(i));
+                ldrInst->addOperand(positions[Register(i)]);
+                newInstructions.push_back(std::move(ldrInst));
+            }
+            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+            addInst->addOperand(ARMOperand::createRegister(31,true));
+            addInst->addOperand(ARMOperand::createRegister(31,true));
+            addInst->addOperand(ARMOperand::createImmediate(additionalStackSize));
+            newInstructions.push_back(std::move(addInst));
+            ready_to_end=0;
+        }
+        bb->instructions.swap(newInstructions);
+    }
+}
+
+
 
 std::string ARMModule::toString() const
 {

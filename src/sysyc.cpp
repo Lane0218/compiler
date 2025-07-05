@@ -527,6 +527,12 @@ int main(int argc, char **argv)
             }
         }
         Utils::Debug::info("Stack layout calculation completed");
+        for (auto& func : armModule->getFunctions()) {
+            if (!func->getExternal()) {
+                // 调用ARMModule的栈布局计算方法
+                armModule->addCallerSaved_and_adjustLocalVariable(func.get());
+            }
+        }
         
         // 生成ARM汇编代码
         Utils::Debug::info("Generating ARM assembly code...");

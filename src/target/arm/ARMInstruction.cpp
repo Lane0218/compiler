@@ -175,7 +175,10 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
                 }
                 else
                 {
-                    oss <<"[x29,#-"<<offset<<"]";
+                    if(offset!=0)
+                        oss <<"[x29,#"<<offset<<"]";
+                    else
+                        oss <<"[x29]";
                 }
             }
             else if (value >= 0 && value < 100) { // 物理寄存器

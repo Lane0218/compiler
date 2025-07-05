@@ -106,7 +106,7 @@ private:
      * @param mirInst MIR指令
      * @return ARM指令序列
      */
-    std::vector<std::unique_ptr<ARMInstruction>> selectArithmeticInst(const MIR::MachineInstruction* mirInst);
+    std::vector<std::unique_ptr<ARMInstruction>> selectArithmeticInst(const MIR::MachineInstruction* mirInst,ARMFunction* func);
     
     /**
      * @brief 选择内存指令
@@ -122,7 +122,7 @@ private:
      * @param mirInst MIR指令
      * @return ARM指令序列
      */
-    std::vector<std::unique_ptr<ARMInstruction>> selectControlFlowInst(const MIR::MachineInstruction* mirInst);
+    std::vector<std::unique_ptr<ARMInstruction>> selectControlFlowInst(const MIR::MachineInstruction* mirInst,ARMFunction* func);
     
     /**
      * @brief 选择浮点指令
@@ -130,7 +130,7 @@ private:
      * @param mirInst MIR指令
      * @return ARM指令序列
      */
-    std::vector<std::unique_ptr<ARMInstruction>> selectFloatInst(const MIR::MachineInstruction* mirInst);
+    std::vector<std::unique_ptr<ARMInstruction>> selectFloatInst(const MIR::MachineInstruction* mirInst,ARMFunction* func);
 
     /**
      * @brief 检查立即数是否合法

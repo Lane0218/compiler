@@ -64,6 +64,11 @@ public:
         op.type = ARMOperandType::REGISTER;
         op.value = regNum;
         op.isSP = isStackPointer;
+        if(regNum==32)
+        {
+            op.value=31;
+            op.isSP=true;
+        }
         return op;
     }
     
@@ -90,6 +95,8 @@ public:
         ARMOperand op;
         op.type = ARMOperandType::MEMORY;
         op.value = baseReg;
+        if(baseReg==31)
+            op.isSP=true;
         op.offset = offset;
         op.ifSpill = isSpill;
         return op;
