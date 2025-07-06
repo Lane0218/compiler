@@ -5,9 +5,9 @@
 #ifndef ARM_REGISTER_ALLOCATOR_H
 #define ARM_REGISTER_ALLOCATOR_H
 
-#include "mir/MIR.h"
-#include "target/arm/ARM.h"
-#include "target/arm/ARMRegisterInfo.h"  // 添加ARMRegisterInfo.h以获取Register类型
+#include "MIR.h"
+#include "ARM.h"
+#include "ARMRegisterInfo.h"  // 添加ARMRegisterInfo.h以获取Register类型
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>

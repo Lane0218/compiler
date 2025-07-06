@@ -1,11 +1,11 @@
-#include "ir/IROptimizer.h"
-#include "ir/passes/DeadCodeElimination.h"
-#include "ir/passes/CommonSubexpressionElimination.h"
-#include "ir/passes/Mem2Reg.h"
-#include "ir/passes/SCCP.h"
-#include "ir/passes/SimplifyCFG.h"
-#include "ir/passes/loop/LoopOptimization.h"
-#include "utils/Debug.h"
+#include "IROptimizer.h"
+#include "passes/DeadCodeElimination.h"
+#include "passes/CommonSubexpressionElimination.h"
+#include "passes/Mem2Reg.h"
+#include "passes/SCCP.h"
+#include "passes/SimplifyCFG.h"
+#include "passes/LoopOptimization.h"
+#include "Debug.h"
 
 
 namespace IRpass

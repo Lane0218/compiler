@@ -1,4 +1,4 @@
-// #include "mir/passes/RegisterAllocation.h"
+// #include "passes/RegisterAllocation.h"
 // #include "analysis/LivenessAnalysis.h"
 // #include "analysis/InterferenceGraph.h"
 // #include "analysis/GraphColoring.h"

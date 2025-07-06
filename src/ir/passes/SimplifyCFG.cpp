@@ -1,7 +1,7 @@
-#include "ir/passes/SimplifyCFG.h"
-#include "ir/IR.h"
-#include "ir/IRBuilder.h"
-#include "ir/passes/IRUtils.h"
+#include "passes/SimplifyCFG.h"
+#include "IR.h"
+#include "IRBuilder.h"
+#include "passes/IRUtils.h"
 #include <set>
 #include <iostream>
 

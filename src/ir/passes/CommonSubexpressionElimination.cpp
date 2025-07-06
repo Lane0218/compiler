@@ -1,5 +1,5 @@
-#include "ir/passes/CommonSubexpressionElimination.h"
-#include "utils/Debug.h"
+#include "passes/CommonSubexpressionElimination.h"
+#include "Debug.h"
 #include <unordered_map>
 #include <vector>
 #include <algorithm>

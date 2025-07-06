@@ -1,9 +1,9 @@
 #ifndef IR_PASSES_SCCP_H
 #define IR_PASSES_SCCP_H
 
-#include "ir/IR.h"
-#include "ir/IRBuilder.h"
-#include "ir/IRPassManager.h"
+#include "IR.h"
+#include "IRBuilder.h"
+#include "IRPassManager.h"
 #include <cmath>
 #include <map>
 #include <vector>

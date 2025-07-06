@@ -16,8 +16,8 @@
  * 该文件的实现确保生成的代码符合ARM指令集规范。
  */
 
-#include "target/arm/ARMInstructionSet.h"
-#include "utils/Debug.h"
+#include "ARMInstructionSet.h"
+#include "Debug.h"
 #include <cassert>
 
 namespace ARM

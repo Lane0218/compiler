@@ -1,6 +1,6 @@
-#include "ir/passes/Mem2Reg.h"
-#include "ir/IR.h"
-#include "ir/analysis/LoopAnalysis.h"
+#include "passes/Mem2Reg.h"
+#include "IR.h"
+#include "analysis/LoopAnalysis.h"
 
 #include <algorithm>
 #include <queue>

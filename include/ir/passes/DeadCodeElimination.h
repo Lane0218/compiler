@@ -3,8 +3,8 @@
 #ifndef IR_DEADCODEELIMINATION_H
 #define IR_DEADCODEELIMINATION_H
 
-#include "ir/IRPassManager.h"
-#include "ir/IR.h"
+#include "IRPassManager.h"
+#include "IR.h"
 #include <set>
 #include <vector>
 

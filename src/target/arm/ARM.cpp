@@ -13,9 +13,9 @@
  * - 字符串化方法用于调试输出
  */
 
-#include "target/arm/ARM.h"
-#include "target/arm/ARMInstructionSet.h"
-#include "utils/Debug.h"
+#include "ARM.h"
+#include "ARMInstructionSet.h"
+#include "Debug.h"
 #include <algorithm>
 #include <cassert>
 #include <sstream>

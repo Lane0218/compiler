@@ -1,7 +1,7 @@
-#include "ir/passes/SCCP.h"
-#include "ir/IR.h"
-#include "utils/Debug.h"
-#include "ir/analysis/IRLivenessAnalysis.h"
+#include "passes/SCCP.h"
+#include "IR.h"
+#include "Debug.h"
+#include "analysis/IRLivenessAnalysis.h"
 #include <map>
 #include <vector>
 #include <iostream>

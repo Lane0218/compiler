@@ -15,7 +15,7 @@
  * 该实现确保生成的代码符合ARM架构ABI规范。
  */
 
-#include "target/arm/ARMRegisterInfo.h"
+#include "ARMRegisterInfo.h"
 
 namespace ARM
 {

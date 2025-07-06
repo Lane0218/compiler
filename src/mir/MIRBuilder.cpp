@@ -1,6 +1,6 @@
 // MIR构建器
-#include "mir/MIRBuilder.h"
-#include "utils/Debug.h"
+#include "MIRBuilder.h"
+#include "Debug.h"
 #include <cassert>
 
 namespace MIR

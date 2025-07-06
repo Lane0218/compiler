@@ -17,10 +17,10 @@
 #ifndef ARM_INSTR_SELECT_H
 #define ARM_INSTR_SELECT_H
 
-#include "mir/MIR.h"
-#include "target/arm/ARMInstructionSet.h"
-#include "target/arm/ARMInstruction.h"
-#include "target/arm/ARM.h"
+#include "MIR.h"
+#include "ARMInstructionSet.h"
+#include "ARMInstruction.h"
+#include "ARM.h"
 #include <unordered_map>
 #include <vector>
 #include <memory>

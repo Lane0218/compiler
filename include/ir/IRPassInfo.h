@@ -5,14 +5,14 @@
 #include <set>
 #include <vector>
 #include <unordered_map>
-#include "ir/IR.h"
-#include "ir/analysis/DominatorTree.h"
-//#include "ir/analysis/PostDominatorTree.h"
-#include "ir/analysis/LoopAnalysis.h"
-//#include "ir/analysis/CallGraph.h"
-//#include "ir/analysis/IndVarInfo.h"
-//#include "ir/analysis/SideEffectInfo.h"
-//#include "ir/analysis/DependenceInfo.h"
+#include "IR.h"
+#include "analysis/DominatorTree.h"
+//#include "analysis/PostDominatorTree.h"
+#include "analysis/LoopAnalysis.h"
+//#include "analysis/CallGraph.h"
+//#include "analysis/IndVarInfo.h"
+//#include "analysis/SideEffectInfo.h"
+//#include "analysis/DependenceInfo.h"
 
 namespace IRpass {
 

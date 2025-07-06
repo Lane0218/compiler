@@ -12,9 +12,9 @@
 #ifndef ARM_INSTRUCTION_H
 #define ARM_INSTRUCTION_H
 
-#include "mir/MIR.h"
-#include "target/arm/ARMInstructionSet.h"
-#include "target/arm/ARM.h"
+#include "MIR.h"
+#include "ARMInstructionSet.h"
+#include "ARM.h"
 #include <string>
 #include <vector>
 #include <memory>

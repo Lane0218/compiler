@@ -1,6 +1,6 @@
 // #pragma once
 
-// #include "mir/MIR.h"
+// #include "MIR.h"
 // #include "analysis/GraphColoring.h"
 // #include <vector>
 

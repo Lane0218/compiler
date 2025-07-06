@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ir/IR.h"
-#include "ir/IRPassInfo.h"
+#include "IR.h"
+#include "IRPassInfo.h"
 #include <map>
 #include <set>
 #include <vector>

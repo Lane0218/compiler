@@ -1,6 +1,6 @@
 // IRPassManager.cpp
-#include "ir/IRPassManager.h"
-#include "ir/IRPassInfo.h"
+#include "IRPassManager.h"
+#include "IRPassInfo.h"
 
 #include <string.h>
 namespace IRpass {

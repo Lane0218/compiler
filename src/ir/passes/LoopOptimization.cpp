@@ -1,10 +1,10 @@
-#include "ir/passes/loop/LoopOptimization.h"
-#include "ir/passes/loop/LICM.h"
-#include "ir/passes/loop/StrengthReduction.h"
-#include "ir/analysis/LoopAnalysis.h"
-#include "ir/analysis/DominatorTree.h"
-#include "ir/IRPassInfo.h"
-#include "utils/Debug.h"
+#include "LoopOptimization.h"
+#include "LICM.h"
+#include "StrengthReduction.h"
+#include "analysis/LoopAnalysis.h"
+#include "analysis/DominatorTree.h"
+#include "IRPassInfo.h"
+#include "Debug.h"
 
 namespace IRpass
 {
