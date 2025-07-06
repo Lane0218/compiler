@@ -9,6 +9,8 @@ set(ARM_SRCS
     ARMRegisterInfo.cpp
     ARMInstructionSet.cpp
     ARMRegisterAllocator.cpp
+    ARMOptimizer.cpp
+    passes/ARMInstructionCombining.cpp
 )
 
 add_library(arm_target STATIC ${ARM_SRCS})
