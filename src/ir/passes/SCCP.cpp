@@ -24,11 +24,19 @@ void SCCPAnalysis::analyze() {
         std::cout << "插入 entry block: " << entry << " name=" << entry->getName() << std::endl;
         executableBlocks.insert(entry);
 
-        
-        // 将入口基本块的所有指令加入工作列表
+        // 先处理 phi 指令
         for (auto& inst : entry->getInstructions()) {
-            std::cout << "  加入指令: " << inst.get() << " parent=" << inst->getParent() << " parentname=" << inst->getParent()->getName() <<  std::endl;
-            addInstructionToWorkList(inst.get());
+            if (auto phi = dynamic_cast<PhiInst*>(inst.get())) {
+                addInstructionToWorkList(phi);
+            } else {
+                break;
+            }
+        }
+        // 再处理其它指令
+        for (auto& inst : entry->getInstructions()) {
+            if (!dynamic_cast<PhiInst*>(inst.get())) {
+                addInstructionToWorkList(inst.get());
+            }
         }
     }
     
@@ -54,18 +62,28 @@ void SCCPAnalysis::analyze() {
                 // 新的可执行基本块
                 executableBlocks.insert(to);
                 
-                // 将该基本块的所有指令加入工作列表
+                // 先处理 phi 指令
                 for (auto& inst : to->getInstructions()) {
-                    addInstructionToWorkList(inst.get());
+                    if (auto phi = dynamic_cast<PhiInst*>(inst.get())) {
+                        addInstructionToWorkList(phi);
+                    } else {
+                        break;
+                    }
                 }
-            }
-            
-            // 处理该基本块的 Phi 指令
-            for (auto& inst : to->getInstructions()) {
-                if (auto phi = dynamic_cast<PhiInst*>(inst.get())) {
-                    addInstructionToWorkList(phi);
-                } else {
-                    break; // Phi 指令总是在基本块开头
+                // 再处理其它指令
+                for (auto& inst : to->getInstructions()) {
+                    if (!dynamic_cast<PhiInst*>(inst.get())) {
+                        addInstructionToWorkList(inst.get());
+                    }
+                }
+            } else {
+                // 已可执行块，重新处理 phi
+                for (auto& inst : to->getInstructions()) {
+                    if (auto phi = dynamic_cast<PhiInst*>(inst.get())) {
+                        addInstructionToWorkList(phi);
+                    } else {
+                        break;
+                    }
                 }
             }
         }
@@ -331,49 +349,40 @@ void SCCPAnalysis::processInstruction(Instruction* inst) {
 
 void SCCPAnalysis::processPhiInstruction(PhiInst* phi) {
     if (!phi) return;
-    
     SCCPValueInfo resultInfo;
     bool hasExecutableInput = false;
-    
     for (int i = 0; i < phi->getNumIncomings(); i++) {
         BasicBlock* incomingBB = phi->getIncomingBlock(i);
         Value* incomingValue = phi->getIncomingValue(i);
-        
-        if (isExecutable(incomingBB, phi->getParent())) {
+        // 只检查前驱块是否可执行
+        if (isExecutable(incomingBB)) {
             hasExecutableInput = true;
             SCCPValueInfo incomingInfo = getValueInfo(incomingValue);
             resultInfo = meetValues(resultInfo, incomingInfo);
         }
     }
-    
     if (!hasExecutableInput) {
-        // 没有可执行的输入，保持 TOP 状态
-        return;
+        return; // 保持 TOP 状态
     }
-    
-    // 更新 Phi 指令的值状态
+    // 更新值状态
     auto it = valueState.find(phi);
     if (it == valueState.end()) {
         if (!resultInfo.isTop()) {
             valueState[phi] = resultInfo;
-            
             for (auto& use : phi->getUses()) {
                 if(use&&use->getUser()){
                     if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
                         addInstructionToWorkList(userInst);
                     }
                 }
-                
             }
         }
     } else {
         SCCPValueInfo oldInfo = it->second;
         SCCPValueInfo meetResult = meetValues(oldInfo, resultInfo);
-        
         if (meetResult.state != oldInfo.state || 
             meetResult.constantValue != oldInfo.constantValue) {
             valueState[phi] = meetResult;
-            
             for (auto& use : phi->getUses()) {
                 if(use&&use->getUser()){
                     if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
@@ -495,15 +504,14 @@ bool SCCP::runonfunction(sysy::Function* function) {
         
         for (auto& instPtr : block->getInstructions()) {
             sysy::Instruction* inst = instPtr.get();
-            if (!inst || inst->isTerminator() || inst->getKind() == Value::kPhi) continue;
+            if (!inst || inst->isTerminator()) continue; // 只跳过终结指令，phi也要处理
 
             try {
-                // 检查指令是否可以被常量替换
+                // 检查指令是否可以被常量替换（包括phi）
                 if (sccpAnalysis->isConstant(inst)) {
                     Value* constValue = sccpAnalysis->getConstantValue(inst);
                     if (constValue && constValue != inst) {
                         toReplace.push_back({inst, constValue});
-                        
                         std::string op1 = getNameOrPtr(inst->getOperand(0));
                         std::string op2 = getNameOrPtr(inst->getOperand(1));
                         std::string constname = getNameOrPtr(constValue);
@@ -552,7 +560,6 @@ bool SCCP::runonfunction(sysy::Function* function) {
     
     return changed;
 }
-
 
 void SCCP::removeBasicBlockSafe(BasicBlock *block) {
     if (!block) return;
@@ -644,23 +651,15 @@ void SCCP::removeBasicBlockSafe(BasicBlock *block) {
     }
     
     // 3. 清理当前块的前驱后继关系和指令
-    // 先安全删除所有指令
-    std::vector<Instruction*> instructionsToDelete;
-    for (auto& instPtr : block->getInstructions()) {
-        if (instPtr) {  // 检查 unique_ptr 是否有效
-            instructionsToDelete.push_back(instPtr.get());
-        }
-    }
-
-    // 逐个安全删除指令
-    for (auto* inst : instructionsToDelete) {
-        if (inst && inst->getParent() == block) {  // 再次检查
-            block->removeInstructionSafe(inst);
+    // 先安全删除所有指令，从后到前删除
+    auto& insts = block->getInstructions();
+    for (auto it = insts.rbegin(); it != insts.rend(); ++it) {
+        if (it->get()) {
+            block->removeInstructionSafe(it->get());
         }
     }
 
     // 最后清空容器
-    block->getInstructions().clear();
     block->getSuccessors().clear();
     block->getPredecessors().clear();
     // 4. 从函数中移除基本块
@@ -669,17 +668,15 @@ void SCCP::removeBasicBlockSafe(BasicBlock *block) {
     std::cout << "[SCCP] 成功删除不可达基本块: " << block->getName() << std::endl;
 }
 
-
 bool SCCP::runOnTarget(sysy::Function* function) {
     bool changed = false;
     bool localChanged;
     do {
         localChanged = runonfunction(function);
         changed = changed || localChanged;
-        //sccpAnalysis.reset();
-        //toReplace.clear();
+        
     } while (localChanged);
-    //renameSSA(function);
+   
     return changed;
 }
 
@@ -698,38 +695,53 @@ void SCCP::replaceInstructionWithConstant(sysy::Instruction* inst, sysy::Value* 
 
 // 工具函数：移除块中所有phi节点来自某前驱的incoming
 void SCCP::removePhiIncomingFrom(BasicBlock* block, BasicBlock* pred) {
-    std::vector<PhiInst*> phisToRemove;
+    if (!block || !pred) return; // 防止空指针
+    
+    std::set<PhiInst*> phisToRemove; // 改为 set 判重
     for (auto& instPtr : block->getInstructions()) {
         if (auto* phi = dynamic_cast<PhiInst*>(instPtr.get())) {
-            // 移除来自不可达基本块的 phi 操作数
-            phi->removeIncomingValue(pred);
-            std::cout << "[SCCP] 从 phi 节点移除不可达分支: " 
-                        << block->getName() << " -> " << pred->getName() << std::endl;
+            // 检查phi节点是否还有来自pred的incoming值
+            bool hasIncoming = false;
+            for (int i = 0; i < phi->getNumIncomings(); ++i) {
+                if (phi->getIncomingBlock(i) == pred) {
+                    hasIncoming = true;
+                    break;
+                }
+            }
             
-            // 检查 phi 节点是否还有操作数
-            if (phi->getNumIncomings() == 0) {
-                std::cout << "[SCCP] phi 节点没有操作数了，标记删除: " 
-                            << phi->getName() << std::endl;
-                phisToRemove.push_back(phi);
-            } else if (phi->getNumIncomings() == 1) {
-                // 如果 phi 节点只有一个操作数，可以用该操作数替换整个 phi 节点
-                Value* singleValue = phi->getIncomingValue(0);
-                std::string singleName = getNameOrPtr(singleValue);
-                std::string phiName = getNameOrPtr(phi);
-                std::cout << "[SCCP] phi 节点只有一个操作数，用 " 
-                            << singleName << " 替换 " 
-                            << phiName << std::endl;
+            if (hasIncoming) {
+                // 移除来自不可达基本块的 phi 操作数
+                phi->removeIncomingValue(pred);
+                std::cout << "[SCCP] 从 phi 节点移除不可达分支: " 
+                            << block->getName() << " -> " << pred->getName() << std::endl;
                 
-                // 替换所有使用
-                phi->replaceAllUsesWith(singleValue);
-                phisToRemove.push_back(phi);
+                // 检查 phi 节点是否还有操作数
+                if (phi->getNumIncomings() == 0) {
+                    std::cout << "[SCCP] phi 节点没有操作数了，标记删除: " 
+                                << phi->getName() << std::endl;
+                    phisToRemove.insert(phi);
+                } else if (phi->getNumIncomings() == 1) {
+                    // 如果 phi 节点只有一个操作数，可以用该操作数替换整个 phi 节点
+                    Value* singleValue = phi->getIncomingValue(0);
+                    std::string singleName = getNameOrPtr(singleValue);
+                    std::string phiName = getNameOrPtr(phi);
+                    std::cout << "[SCCP] phi 节点"<<phiName<<"只有一个操作数，用 " 
+                                << singleName << " 替换 " 
+                                <<std::endl;
+                    
+                    // 替换所有使用
+                    phi->replaceAllUsesWith(singleValue);
+                    phisToRemove.insert(phi);
+                }
             }
         }
     }
     
     // 删除无用的 phi 节点
     for (auto* phi : phisToRemove) {
-        block->removeInstructionSafe(phi);
+        if (phi && phi->getParent() == block) {
+            block->removeInstructionSafe(phi);
+        }
     }
 }
 

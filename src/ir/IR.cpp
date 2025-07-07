@@ -207,7 +207,11 @@ void Value::replaceAllUsesWith(Value *value) {
             std::cerr << "[WARNING] replaceAllUsesWith: null user found" << std::endl;
             continue;
         }
-        
+        if(user==value){
+          std::cout << "[SCCP] 跳过自引用替换: " << user->getName()
+          << " 已经是目标值" << std::endl;
+          continue;
+        }
         try {
             user->setOperand(use->getIndex(), value);
         } catch (const std::exception& e) {
@@ -302,7 +306,8 @@ BasicBlock::BasicBlock(Function *parent, const std::string &name)
 }
 
 void BasicBlock::removeInstructionSafe(Instruction* inst) {
-    if (!inst) return;
+    if (!inst || inst->deleted) return;
+    inst->deleted = true;
     // 1. 断开所有 use
     inst->dropAllUses();
     for (int i = 0; i < inst->getNumOperands(); ++i) {
@@ -747,8 +752,17 @@ void Module::print(std::ostream &os) const {
   for (auto &value : children)
     os << *value << '\n';
 }
+/*
+Use::~Use() {
+  if (value) {
+      value->removeUse(this);
+  }
+}
+*/
 
 void User::setOperand(int index, Value *value) {
+  // 设置新值前，防止自引用
+assert(value != this && "setOperand: 不允许将自身作为自己的操作数（自引用）！");
     auto it = operands.begin();
     std::advance(it, index);
 
@@ -761,24 +775,6 @@ void User::setOperand(int index, Value *value) {
     it->setValue(value);
 
     // 绑定新值
-    if (value) {
-        value->addUse(&(*it));
-    }
-}
-
-void User::replaceOperand(int index, Value *value) {
-    auto it = operands.begin();
-    std::advance(it, index);
-    
-    // 从旧值的uses列表中移除当前指令
-    if (it->getValue()) {
-        it->getValue()->removeUse(&(*it));
-    }
-    
-    // 更新操作数的值
-    it->setValue(value);
-    
-    // 将当前指令添加到新值的uses列表中
     if (value) {
         value->addUse(&(*it));
     }
@@ -862,9 +858,25 @@ void ConstantArrayValue::printArray(std::ostream &os, size_t pos, size_t depth) 
 }
 
 void PhiInst::removeIncoming(int idx) {
-    int base = idx * 2;
-    removeOperand(base + 1); // block
-    removeOperand(base);     // value
+  std::cout << "[DEBUG] removeIncoming: 移除索引 " << idx 
+            << " 当前incoming数量: " << getNumIncomings() << std::endl;
+  
+  if (idx < 0 || idx >= getNumIncomings()) {
+      std::cerr << "[ERROR] removeIncoming: 索引越界 " << idx << std::endl;
+      return;
+  }
+  
+  // 在移除操作数前，检查是否有效
+  Value* valueToRemove = getIncomingValue(idx);
+  if (valueToRemove) {
+      std::cout << "[DEBUG] 即将移除的值: " << valueToRemove->getName() << std::endl;
+  }
+  
+  // 执行移除操作
+  removeOperand(idx * 2);     // 移除值
+  removeOperand(idx * 2);     // 移除基本块（索引会自动调整）
+  
+  std::cout << "[DEBUG] removeIncoming: 完成，剩余incoming数量: " << getNumIncomings() << std::endl;
 }
 
 void PhiInst::setIncomingValue(int idx, Value* v) {
@@ -875,16 +887,19 @@ void PhiInst::setIncomingValue(int idx, Value* v) {
         std::cerr << "  now: #" << i << " block=" << getIncomingBlock(i) << " value=" << getIncomingValue(i) << std::endl;
     }
 }
-
 void Value::dropAllUses() {
-    // 复制一份，防止遍历时修改
-    std::vector<Use*> usesCopy(uses.begin(), uses.end());
-    for (auto use : usesCopy) {
-        if (use && use->getUser()) {
-            use->getUser()->removeOperand(use->getIndex());
-        }
-    }
-    uses.clear();
+  // 从后向前遍历，避免索引变化的问题
+  while (!uses.empty()) {
+      Use* use = uses.back();
+      if (use && use->getUser()) {
+          User* user = use->getUser();
+          int index = use->getIndex();
+          user->removeOperand(index);
+      } else {
+          uses.pop_back();  // 移除无效的 use
+      }
+  }
+  uses.clear();
 }
 
 } // namespace sysy

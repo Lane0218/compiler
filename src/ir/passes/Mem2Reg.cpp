@@ -214,7 +214,7 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
                             if (use->getIndex() % 2 == 1) continue;
                         }
                         if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
-                            userInst->replaceOperand(use->getIndex(), newValue);
+                            userInst->setOperand(use->getIndex(), newValue);
                         }
                     }
                 }
@@ -440,7 +440,7 @@ bool Mem2RegPass::optimizeSingleStoreAlloca(sysy::AllocaInst* alloca, IRpass::Do
                         if (use->getIndex() % 2 == 1) continue;
                     }
                     if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
-                        userInst->replaceOperand(use->getIndex(), storeValue);
+                        userInst->setOperand(use->getIndex(), storeValue);
                     }
                 }
             }

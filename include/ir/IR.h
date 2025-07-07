@@ -292,7 +292,7 @@ public:
         , value(value)
     {
     }
-
+    //~Use();
 public:
     int getIndex() const
     {
@@ -478,7 +478,16 @@ public:
     void replaceAllUsesWith(Value *value);
     void removeUse(Use *use)
     {
+        if (!use) return;
+        // 检查 use 是否悬空
+        for (auto u : uses) {
+            if (u == nullptr) {
+                std::cerr << "[BUG] uses 列表中有 nullptr!" << std::endl;
+            }
+            // 你可以加更多检查，比如 u->getUser() 是否悬空
+        }
         uses.remove(use);
+
     }
     bool isConstant() const;
 
@@ -905,7 +914,7 @@ public:
     }
     
     void setOperand(int index, Value *value);
-    void replaceOperand(int index, Value *value);
+    //void replaceOperand(int index, Value *value);
     void removeOperand(int index);
 }; // class User
 
@@ -1059,6 +1068,8 @@ public:
     {
         return kind == kCondBr;
     }
+
+    bool deleted = false; // 新增，防止多次删除
 }; // class Instruction
 
 class Function;
@@ -1474,17 +1485,14 @@ public:
     {
         assert(block != nullptr && "PhiInst::removeIncomingValue: block不能为nullptr!");
         
-        for (int i = getNumIncomings() - 1; i >= 0; i--) {
+        for (int i = 0; i < getNumIncomings(); ++i) {
             if (getIncomingBlock(i) == block) {
-                std::cerr << "[PhiInst::removeIncomingValue] 移除来自基本块 " 
-                         << block->getName() << " 的 incoming 值" << std::endl;
+                std::cout << "[DEBUG] 找到要移除的索引: " << i << std::endl;
                 removeIncoming(i);
-                return; // 假设每个基本块最多只有一个对应的值
+                std::cout << "[DEBUG] 成功移除索引 " << i << std::endl;
+                break;
             }
         }
-        
-        std::cerr << "[PhiInst::removeIncomingValue] 警告: 未找到来自基本块 " 
-                 << block->getName() << " 的 incoming 值" << std::endl;
     }
     int getNumIncomings() const
     {
