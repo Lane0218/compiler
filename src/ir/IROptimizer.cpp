@@ -40,7 +40,7 @@ bool IROptimizer::optimize(sysy::Module *module) {
 
 void IROptimizer::setupDefaultPasses() {
     passManager->addPass(std::make_unique<Mem2RegPass>()); // 先运行mem2reg
-    //passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
+    passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
     //passManager->addPass(std::make_unique<SimplifyCFG>()); // 简化控制流图
     //passManager->addPass(std::make_unique<CSE>()); // 公共子表达式消除
     //passManager->addPass(std::make_unique<DeadCodeElimination>()); // 再运行死代码删除
