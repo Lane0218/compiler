@@ -297,6 +297,12 @@ public:
     block->getInstructions().emplace(position, inst);
     return inst;
 }
+UnreachableInst* createUnreachableInst() {
+  auto inst = new UnreachableInst(block);
+  assert(inst);
+  block->getInstructions().emplace(position, inst);
+  return inst;
+}
 
 };
 

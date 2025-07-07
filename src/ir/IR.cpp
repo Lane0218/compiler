@@ -306,14 +306,16 @@ BasicBlock::BasicBlock(Function *parent, const std::string &name)
 }
 
 void BasicBlock::removeInstructionSafe(Instruction* inst) {
-    if (!inst || inst->deleted) return;
+    if (!inst) return;
+    if (inst->deleted) {
+        std::cerr << "[WARNING] removeInstructionSafe: 指令已被删除! inst=" << inst << std::endl;
+        return;
+    }
     inst->deleted = true;
-    // 1. 断开所有 use
     inst->dropAllUses();
     for (int i = 0; i < inst->getNumOperands(); ++i) {
         inst->setOperand(i, nullptr);
     }
-    // 2. 从 instructions 列表中移除
     instructions.remove_if([inst](const std::unique_ptr<Instruction>& ptr) {
         return ptr.get() == inst;
     });
@@ -663,6 +665,10 @@ void ZextInst::print(std::ostream &os) const {
     printOperand(os, val) << " to " << *getTargetType();
 }
 
+void UnreachableInst::print(std::ostream &os) const {
+  os << "unreachable";
+}
+
 void Function::print(std::ostream &os) const {
     // 获取返回类型
     auto returnType = getReturnType();
@@ -783,10 +789,19 @@ assert(value != this && "setOperand: 不允许将自身作为自己的操作数�
 void User::removeOperand(int index) {
     auto it = operands.begin();
     std::advance(it, index);
-    if (it->getValue()) {
+    assert(it != operands.end() && "removeOperand: 迭代器越界");
+    assert(it->getUser() != nullptr && "removeOperand: Use 的 user 是 nullptr");
+    assert(it->getValue() != nullptr && "removeOperand: Use 的 value 是 nullptr");
+    if (it->getValue()&&it->getValue()->getKind()!=kUnreachable) {
         it->getValue()->removeUse(&(*it));
     }
+    auto nextIt = std::next(it);
     operands.erase(it);
+    // 更新后续 Use 的 index
+    int newIndex = index;
+    for (; nextIt != operands.end(); ++nextIt, ++newIndex) {
+        nextIt->setIndex(newIndex);
+    }
 }
 
 CallInst::CallInst(Function *callee, const std::vector<Value *> &args,
@@ -868,6 +883,17 @@ void PhiInst::removeIncoming(int idx) {
   
   // 在移除操作数前，检查是否有效
   Value* valueToRemove = getIncomingValue(idx);
+  if(valueToRemove->getName()=="107"){
+    for (auto it = operands.begin(); it != operands.end(); ++it) {
+      std::cout << "operands[" << idx << "]: index=" << it->getIndex()
+                << " value=" << it->getValue()
+                << " user=" << it->getUser();
+      if (it->getValue()) {
+          std::cout << " value->name=" << it->getValue()->getName();
+      }
+      std::cout << std::endl;
+  }
+  }
   if (valueToRemove) {
       std::cout << "[DEBUG] 即将移除的值: " << valueToRemove->getName() << std::endl;
   }
@@ -901,5 +927,6 @@ void Value::dropAllUses() {
   }
   uses.clear();
 }
+
 
 } // namespace sysy

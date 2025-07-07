@@ -306,6 +306,10 @@ public:
     {
         return value;
     }
+    void setIndex(int newIndex)
+    {
+        index = newIndex;
+    }
     void setValue(Value *newValue)
     {
         this->value = newValue;
@@ -386,6 +390,7 @@ public:
         kPhi = 0x1UL << 43,
         kZext = 0x1UL << 44,
         kMemset = 0x1UL << 45,
+        kUnreachable = 0x1UL << 46,
     };
 
 protected:
@@ -476,17 +481,33 @@ public:
         uses.push_back(use);
     }
     void replaceAllUsesWith(Value *value);
+    void printUses(){
+        for (auto u : uses) {
+            std::cout << "use=" << u << " user=" << u->getUser() << " value=" << u->getValue() << " index=" << u->getIndex() << std::endl;    
+        }
+    }
     void removeUse(Use *use)
     {
         if (!use) return;
         // 检查 use 是否悬空
-        for (auto u : uses) {
-            if (u == nullptr) {
-                std::cerr << "[BUG] uses 列表中有 nullptr!" << std::endl;
-            }
-            // 你可以加更多检查，比如 u->getUser() 是否悬空
+        
+        if(this->getKind()==kPhi){
+            std::cout<<"Before removeUse"<<std::endl;
+            printUses();
+        }
+        
+        assert(use->getValue() == this && "Use's value does not match this Value!");
+        auto it = std::find(uses.begin(), uses.end(), use);
+        if (it == uses.end()) {
+            std::cerr << "[ERROR] removeUse: use 不在 uses 容器里! use=" << use << std::endl;
+            abort();
         }
         uses.remove(use);
+        
+        if(this->getKind()==kPhi){
+            std::cout<<"After removeUse"<<std::endl;
+            printUses();
+        }
 
     }
     bool isConstant() const;
@@ -1541,6 +1562,18 @@ public:
     }
     void print(std::ostream &os) const override;
 }; // class ZextInst
+
+class UnreachableInst : public Instruction {
+    friend class IRBuilder;
+protected:
+    UnreachableInst(BasicBlock *parent = nullptr)
+        : Instruction(static_cast<Kind>(kUnreachable), Type::getVoidType(), parent, "") {}
+public:
+    static bool classof(const Value *value) {
+        return value->getKind() == kUnreachable;
+    }
+    void print(std::ostream &os) const override;
+}; // class UnreachableInst
 
 class Module;
 //! Function definition

@@ -623,19 +623,26 @@ void SCCP::removeBasicBlockSafe(BasicBlock *block) {
             
         } else if (auto* br = dynamic_cast<UncondBrInst*>(terminator)) {
             // 无条件跳转指向不可达块
-            // 这种情况理论上不应该发生，因为如果有无条件跳转到某个块，那个块就是可达的
             std::cout << "[WARNING] 发现无条件跳转指向不可达块: " 
                       << pred->getName() << " -> " << block->getName() << std::endl;
             
-            // 如果不可达块有后继，重定向到第一个后继
-            if (!block->getSuccessors().empty()) {
+            // 只有当不可达块有且仅有一个后继时，才重定向
+            if (block->getSuccessors().size() == 1) {
                 BasicBlock* target = block->getSuccessors()[0];
                 br->setOperand(0, target);
-                
                 // 更新 CFG
                 pred->removeSuccessor(block);
                 pred->addSuccessor(target);
                 target->addPredecessor(pred);
+            } else {
+                std::cerr << "[ERROR] 无条件跳转指向不可达块，但该块有 "
+                          << block->getSuccessors().size() << " 个后继，无法自动重定向，已断开该跳转: "
+                          << pred->getName() << " -> " << block->getName() << std::endl;
+                // 断开 pred 到 block 的跳转，直接将终结指令替换为 unreachable
+                pred->removeInstructionSafe(terminator);
+                IRBuilder builder(pred);
+                builder.createUnreachableInst();
+                pred->removeSuccessor(block);
             }
         }
     }
