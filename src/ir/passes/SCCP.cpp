@@ -1,15 +1,6 @@
 #include "ir/passes/SCCP.h"
-#include "ir/IR.h"
-#include "utils/Debug.h"
-#include "ir/analysis/IRLivenessAnalysis.h"
-#include <map>
-#include <vector>
-#include <iostream>
-#include <cassert>
-#include <queue>
-#include <unordered_set>
-#include <unordered_map>
-#include <sstream>
+
+
 
 using namespace sysy;
 
@@ -367,9 +358,12 @@ void SCCPAnalysis::processPhiInstruction(PhiInst* phi) {
             valueState[phi] = resultInfo;
             
             for (auto& use : phi->getUses()) {
-                if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
-                    addInstructionToWorkList(userInst);
+                if(use&&use->getUser()){
+                    if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
+                        addInstructionToWorkList(userInst);
+                    }
                 }
+                
             }
         }
     } else {
@@ -381,8 +375,10 @@ void SCCPAnalysis::processPhiInstruction(PhiInst* phi) {
             valueState[phi] = meetResult;
             
             for (auto& use : phi->getUses()) {
-                if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
-                    addInstructionToWorkList(userInst);
+                if(use&&use->getUser()){
+                    if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
+                        addInstructionToWorkList(userInst);
+                    }
                 }
             }
         }
@@ -507,19 +503,7 @@ bool SCCP::runonfunction(sysy::Function* function) {
                     Value* constValue = sccpAnalysis->getConstantValue(inst);
                     if (constValue && constValue != inst) {
                         toReplace.push_back({inst, constValue});
-                        auto getNameOrPtr = [](Value* v) -> std::string {
-                            std::string name = v->getName();
-                            if (!name.empty()) return name;
-                            // 指针地址转为字符串，取后5位
-                            std::ostringstream oss;
-                            oss << v;
-                            std::string addr = oss.str();
-                            if (addr.size() > 5) {
-                                return addr.substr(addr.size() - 5);
-                            } else {
-                                return addr;
-                            }
-                        };
+                        
                         std::string op1 = getNameOrPtr(inst->getOperand(0));
                         std::string op2 = getNameOrPtr(inst->getOperand(1));
                         std::string constname = getNameOrPtr(constValue);
@@ -553,7 +537,6 @@ bool SCCP::runonfunction(sysy::Function* function) {
     
     for (auto* block : blocksToDelete) {
         if (block && block->getParent()) {
-            std::cout << "[SCCP] 删除死代码基本块: " << block->getName() << std::endl;
             removeBasicBlockSafe(block);
             changed = true;
         }
@@ -661,9 +644,25 @@ void SCCP::removeBasicBlockSafe(BasicBlock *block) {
     }
     
     // 3. 清理当前块的前驱后继关系和指令
+    // 先安全删除所有指令
+    std::vector<Instruction*> instructionsToDelete;
+    for (auto& instPtr : block->getInstructions()) {
+        if (instPtr) {  // 检查 unique_ptr 是否有效
+            instructionsToDelete.push_back(instPtr.get());
+        }
+    }
+
+    // 逐个安全删除指令
+    for (auto* inst : instructionsToDelete) {
+        if (inst && inst->getParent() == block) {  // 再次检查
+            block->removeInstructionSafe(inst);
+        }
+    }
+
+    // 最后清空容器
+    block->getInstructions().clear();
     block->getSuccessors().clear();
     block->getPredecessors().clear();
-    block->getInstructions().clear();
     // 4. 从函数中移除基本块
     block->getParent()->removeBasicBlock(block);
     
@@ -677,6 +676,8 @@ bool SCCP::runOnTarget(sysy::Function* function) {
     do {
         localChanged = runonfunction(function);
         changed = changed || localChanged;
+        //sccpAnalysis.reset();
+        //toReplace.clear();
     } while (localChanged);
     //renameSSA(function);
     return changed;
@@ -687,14 +688,11 @@ void SCCP::replaceInstructionWithConstant(sysy::Instruction* inst, sysy::Value* 
     
     // 替换所有使用
     inst->replaceAllUsesWith(constant);
-    
-    // 删除指令
+
+    // 安全删除指令
     auto* parent = inst->getParent();
     if (parent) {
-        auto& instructions = parent->getInstructions();
-        instructions.remove_if([&](const std::unique_ptr<Instruction>& i) { 
-            return i.get() == inst; 
-        });
+        parent->removeInstructionSafe(inst);
     }
 }
 
@@ -716,9 +714,11 @@ void SCCP::removePhiIncomingFrom(BasicBlock* block, BasicBlock* pred) {
             } else if (phi->getNumIncomings() == 1) {
                 // 如果 phi 节点只有一个操作数，可以用该操作数替换整个 phi 节点
                 Value* singleValue = phi->getIncomingValue(0);
+                std::string singleName = getNameOrPtr(singleValue);
+                std::string phiName = getNameOrPtr(phi);
                 std::cout << "[SCCP] phi 节点只有一个操作数，用 " 
-                            << singleValue->getName() << " 替换 " 
-                            << phi->getName() << std::endl;
+                            << singleName << " 替换 " 
+                            << phiName << std::endl;
                 
                 // 替换所有使用
                 phi->replaceAllUsesWith(singleValue);

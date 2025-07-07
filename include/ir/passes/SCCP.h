@@ -2,6 +2,7 @@
 #define IR_PASSES_SCCP_H
 
 #include "ir/IR.h"
+#include "utils/Debug.h"
 #include "ir/IRBuilder.h"
 #include "ir/IRPassManager.h"
 #include <cmath>
@@ -11,6 +12,13 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <queue>
+#include <sstream>
+#include <iostream>
+#include <cassert>
+#include <queue>
+#include <unordered_set>
+#include <unordered_map>
+#include "ir/analysis/IRLivenessAnalysis.h"
 
 namespace sysy {
     class Function;
@@ -115,6 +123,19 @@ public:
     bool runOnTarget(sysy::Function* function) override;
     void replaceInstructionWithConstant(sysy::Instruction* inst, sysy::Value* constant);
     void removePhiIncomingFrom(sysy::BasicBlock* block, sysy::BasicBlock* pred);
+    std::string getNameOrPtr(sysy::Value* v) {
+        std::string name = v->getName();
+        if (!name.empty()) return name;
+        // 指针地址转为字符串，取后5位
+        std::ostringstream oss;
+        oss << v;
+        std::string addr = oss.str();
+        if (addr.size() > 5) {
+            return addr.substr(addr.size() - 5);
+        } else {
+            return addr;
+        }
+    };
 };
 
 } // namespace IRpass

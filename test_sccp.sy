@@ -1,0 +1,31 @@
+int test_sccp(int a) {
+    int x = 0;
+    int y = 1;
+    
+    // 这个条件永远为真，if.false应该被标记为不可达
+    if (y > 0) {
+        x = 1;
+    } else {
+        x = 2;  // 不可达代码
+    }
+
+    // 循环结构，条件可能被常量折叠
+    while (x < 10) {
+        if (y == 1) {  // 永远为真
+            x += 1;
+        } else {
+            x += 2;    // 不可达代码
+        }
+        
+        // 这个条件分支会产生phi节点
+        if (a > 0) {
+            y = x;
+        }
+    }
+
+    return x;
+}
+
+int main() {
+    return test_sccp(5);
+} 
