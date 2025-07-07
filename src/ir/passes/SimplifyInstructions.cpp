@@ -1,5 +1,5 @@
-#include "ir/passes/SimplifyInstructions.h"
-#include "utils/Debug.h"
+#include "passes/SimplifyInstructions.h"
+#include "Debug.h"
 
 namespace IRpass
 {

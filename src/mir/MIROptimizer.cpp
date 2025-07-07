@@ -1,7 +1,7 @@
 // MIR层优化器
-#include "mir/MIROptimizer.h"
-#include "utils/Debug.h"
-#include "mir/passes/MachinePeephole.h"
+#include "MIROptimizer.h"
+#include "Debug.h"
+#include "passes/MachinePeephole.h"
 #include <iostream>
 #include <algorithm>
 

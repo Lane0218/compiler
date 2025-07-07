@@ -1,6 +1,6 @@
 // MIR构建器
-#include "mir/MIRBuilder.h"
-#include "utils/Debug.h"
+#include "MIRBuilder.h"
+#include "Debug.h"
 #include <cassert>
 
 namespace MIR
@@ -243,18 +243,19 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
 void MIRBuilder::setupFunctionParameters(sysy::Function *irFunc, MachineFunction *machineFunc)
 {
     DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Setting up parameters for function: " + irFunc->getName());
-
+    auto irArgList=irFunc->getEntryBlock()->getArguments();
+    int index=0;
+    for(auto arg=irArgList.begin();arg!=irArgList.end();++arg,++index)
+    {
+        machineFunc->irArgs[arg->get()]=index;
+    }
     // 根据实际IR系统，使用getParamTypes()
     for (auto *paramType : irFunc->getParamTypes())
     {
         VRegType vregType = TypeConverter::convertIRTypeToVRegType(paramType);
         machineFunc->addParameterType(vregType);
-
-        // 为参数创建虚拟寄存器
-        int vreg = machineFunc->createVirtualRegister(vregType);
-
         DEBUG_VERBOSE_CAT(
-            Utils::DebugCategory::MIR_GEN, "Parameter type " + TypeConverter::getIRTypeName(paramType) + " -> v" + std::to_string(vreg));
+            Utils::DebugCategory::MIR_GEN, "Parameter type " + TypeConverter::getIRTypeName(paramType) + " -> v" );
     }
 }
 
@@ -456,10 +457,35 @@ void MIRBuilder::lowerInstruction(sysy::Instruction *irInst)
 void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
 {
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting binary instruction");
-
     // 获取操作数
     MachineOperand lhs = createOperandFromValue(binInst->getOperand(0));
+    if(lhs.isMemory())
+    {
+        int            lhsrReg = getOrCreateVirtualRegister(binInst->getOperand(0));
+        VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(0)->getType());
+        MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, lhsType);
+        std::unique_ptr<MachineInstruction> machineInst;
+        machineInst = InstructionFactory::createLoad(lhsr, lhs);
+        if (machineInst)
+        {
+            currentMBB->addInstruction(std::move(machineInst));
+        }
+        lhs=lhsr;
+    }
     MachineOperand rhs = createOperandFromValue(binInst->getOperand(1));
+    if(rhs.isMemory())
+    {
+        int            rhsrReg = getOrCreateVirtualRegister(binInst->getOperand(1));
+        VRegType       rhsType = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(1)->getType());
+        MachineOperand rhsr = OperandFactory::createVirtualReg(rhsrReg, rhsType);
+        std::unique_ptr<MachineInstruction> machineInst;
+        machineInst = InstructionFactory::createLoad(rhsr, rhs);
+        if (machineInst)
+        {
+            currentMBB->addInstruction(std::move(machineInst));
+        }
+        rhs=rhsr;
+    }
 
     // 创建目标寄存器
     int            resultReg = getOrCreateVirtualRegister(binInst);
@@ -644,35 +670,73 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting call instruction");
 
     // 获取被调用函数
-    sysy::Function *calledFunc = callInst->getFunction();
+    sysy::Function *calledFunc = callInst->getCallee();
+    DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, calledFunc->getName());
     if (!calledFunc)
     {
         DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Call instruction has no function");
         return;
     }
 
-    // 准备参数 - 根据实际IR系统，从getArguments()获取
+    
     std::vector<MachineOperand> args;
     for (auto *arg : callInst->getArguments())
     {
         args.push_back(createOperandFromValue(arg));
     }
-
+    if(args.size()>8)
+    {
+        VRegType       regType = VRegType::Integer;
+        MachineOperand SP1= OperandFactory::createPhysicalReg(32,regType);
+        MachineOperand SP2= OperandFactory::createPhysicalReg(32,regType);
+        int stackParamSize=8*(args.size()-8);
+        MachineOperand Offset=OperandFactory::createImmediate(stackParamSize);
+        auto subMachineInst=InstructionFactory::createSub(SP1,SP2,Offset);
+        currentMBB->addInstruction(std::move(subMachineInst));
+    }
     // 创建调用指令
+    if(!args.empty())
+    {
+        int i=0;
+        for(;i<args.size()&&i<=7;++i)
+        {
+            VRegType       regType = args[i].getRegType();
+            MachineOperand physical= OperandFactory::createPhysicalReg(i,regType);
+            auto moveMachineInst= InstructionFactory::createMove(physical,args[i]);
+            currentMBB->addInstruction(std::move(moveMachineInst));
+        }
+        for(;i<args.size();++i)
+        {
+            VRegType       regType = args[i].getRegType();
+            MachineOperand physical= OperandFactory::createMemoryOperand(32,8+8*(i-args.size()));
+            auto storeMachineInst= InstructionFactory::createStore(args[i],physical);
+            currentMBB->addInstruction(std::move(storeMachineInst));
+        }
+    }
     auto callMachineInst = InstructionFactory::createCall(calledFunc->getName(), args);
-
-    // 如果函数有返回值，创建结果寄存器
+    currentMBB->addInstruction(std::move(callMachineInst));
+        // 如果函数有返回值，创建结果寄存器
+    if(args.size()>=8)
+    {
+        VRegType       regType = VRegType::Integer;
+        MachineOperand SP1= OperandFactory::createPhysicalReg(32,regType);
+        MachineOperand SP2= OperandFactory::createPhysicalReg(32,regType);
+        int stackParamSize=8*(args.size()-8);
+        MachineOperand Offset=OperandFactory::createImmediate(stackParamSize);
+        auto addMachineInst=InstructionFactory::createAdd(SP1,SP2,Offset);
+        currentMBB->addInstruction(std::move(addMachineInst));
+    }
     if (callInst->getType()->getKind() != sysy::Type::kVoid)
     {
         int            resultReg = getOrCreateVirtualRegister(callInst);
         VRegType       regType = TypeConverter::convertIRTypeToVRegType(callInst->getType());
         MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
-
-        // 在调用指令前插入结果寄存器（简化处理）
-        callMachineInst->addOperand(result);
+        MachineOperand physical_0= OperandFactory::createPhysicalReg(0,regType);
+        auto moveMachineInst= InstructionFactory::createMove(result,physical_0);
+        currentMBB->addInstruction(std::move(moveMachineInst));
     }
 
-    currentMBB->addInstruction(std::move(callMachineInst));
+
 }
 
 void MIRBuilder::lowerReturnInst(sysy::ReturnInst *retInst)
@@ -923,6 +987,7 @@ int MIRBuilder::getOrCreateVirtualRegister(sysy::Value *val)
     VRegType regType = TypeConverter::convertIRTypeToVRegType(val->getType());
     int      vreg = currentMF->createVirtualRegister(regType);
     valueToVReg[val] = vreg;
+    DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, std::to_string((long)(void*)val) +" "+ val->getName());
 
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Created virtual register v" + std::to_string(vreg) + " for value: " + val->getName());
 
@@ -949,11 +1014,23 @@ MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val)
             return OperandFactory::createImmediate(getConstantValue(val));
         }
     }
+    auto args=currentMF->irArgs;
+    if(args.find(val)!=args.end())
+    {
+        VRegType type = TypeConverter::convertIRTypeToVRegType(val->getType());
+        if(args[val]>=8)
+            return OperandFactory::createMemoryOperand(29,8+8*(args.size()-args[val]));
+        else
+            return OperandFactory::createPhysicalReg(args[val], type);
+        
+            
+    }
 
     // 检查是否已有虚拟寄存器
     auto it = valueToVReg.find(val);
     if (it != valueToVReg.end())
     {
+        DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "remeet:"+std::to_string((long)(void*)val) +" "+ val->getName());
         VRegType type = TypeConverter::convertIRTypeToVRegType(val->getType());
         return OperandFactory::createVirtualReg(it->second, type);
     }

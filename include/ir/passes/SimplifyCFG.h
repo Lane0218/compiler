@@ -1,6 +1,6 @@
 #pragma once
-#include "ir/IR.h"
-#include "ir/IRPassManager.h"
+#include "IR.h"
+#include "IRPassManager.h"
 
 
 namespace IRpass {

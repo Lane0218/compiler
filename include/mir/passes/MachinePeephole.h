@@ -6,7 +6,7 @@
 #ifndef MIR_MACHINEPEEPHOLE_H
 #define MIR_MACHINEPEEPHOLE_H
 
-#include "mir/MIROptimizer.h"
+#include "MIROptimizer.h"
 
 namespace MIR {
 

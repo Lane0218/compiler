@@ -2,7 +2,7 @@
 #ifndef MIR_MIROPTIMIZER_H
 #define MIR_MIROPTIMIZER_H
 
-#include "mir/MIR.h"
+#include "MIR.h"
 #include <memory>
 #include <string>
 #include <unordered_map>

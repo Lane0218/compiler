@@ -1,10 +1,10 @@
-#include "ir/passes/DeadCodeElimination.h"
-#include "utils/Debug.h"
+#include "passes/DeadCodeElimination.h"
+#include "Debug.h"
 #include <iostream>
 #include <algorithm>
 #include <queue>
 #include <unordered_set>
-#include "ir/IR.h"
+#include "IR.h"
 
 /*
 激进的死代码删除 (Aggressive Dead Code Elimination - ADCE)

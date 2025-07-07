@@ -1,11 +1,10 @@
-#include "ir/passes/LICM.h"
-#include "ir/analysis/LoopAnalysis.h"
-#include "ir/IR.h"
-#include "ir/IRBuilder.h"
+#include "LICM.h"
+#include "analysis/LoopAnalysis.h"
+#include "IR.h"
+#include "IRBuilder.h"
 #include <set>
 #include <vector>
 #include <queue>
-#include "ir/passes/LoopOptimization.h"
 
 namespace IRpass {
 
@@ -86,10 +85,10 @@ static bool isLoopInvariant(sysy::Instruction* inst, const std::set<sysy::BasicB
 }
 
 // 创建指令的副本
-static sysy::Instruction* cloneInstruction(sysy::Instruction* inst, sysy::BasicBlock* targetBlock) {
+static sysy::Instruction* cloneInstruction(sysy::Instruction* inst, sysy::BasicBlock* targetBlock, sysy::BasicBlock::iterator insertPos) {
     if (!inst || !targetBlock) return nullptr;
     
-    sysy::IRBuilder builder(targetBlock, targetBlock->end());
+    sysy::IRBuilder builder(targetBlock, insertPos);
     
     // 根据指令类型创建副本
     switch (inst->getKind()) {
@@ -200,7 +199,7 @@ void LICM(sysy::Function* function, const std::vector<IRpass::Loop>& loops) {
             
             if (toMove.empty()) break;
             
-            // 外提到preheader末尾（终结符前）
+            // 外提到preheader的终结符前
             auto& preList = preheader->getInstructions();
             auto termIt = preList.end();
             
@@ -212,10 +211,10 @@ void LICM(sysy::Function* function, const std::vector<IRpass::Loop>& loops) {
                 }
             }
             
-            // 插入所有外提的指令
+            // 插入所有外提的指令到终结符前
             for (auto& [fromBlock, inst] : toMove) {
-                // 创建指令的副本
-                sysy::Instruction* newInst = cloneInstruction(inst, preheader);
+                // 创建指令的副本并插入到正确位置
+                sysy::Instruction* newInst = cloneInstruction(inst, preheader, termIt);
                 if (!newInst) continue;
                 
                 // 替换所有对原指令的引用
@@ -225,13 +224,7 @@ void LICM(sysy::Function* function, const std::vector<IRpass::Loop>& loops) {
                 movedInsts.insert(inst);
                 
                 // 从原位置删除指令（使用安全的方式）
-                auto& fromList = fromBlock->getInstructions();
-                for (auto it = fromList.begin(); it != fromList.end(); ++it) {
-                    if (it->get() == inst) {
-                        fromList.erase(it);
-                        break;
-                    }
-                }
+                fromBlock->removeInstructionSafe(inst);
                 
                 changed = true;
             }

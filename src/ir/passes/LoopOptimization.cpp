@@ -1,9 +1,10 @@
-#include "ir/passes/LoopOptimization.h"
-#include "ir/passes/StrengthReduction.h"
-#include "ir/analysis/LoopAnalysis.h"
-#include "ir/analysis/DominatorTree.h"
-#include "ir/IRPassInfo.h"
-#include "utils/Debug.h"
+#include "LoopOptimization.h"
+#include "LICM.h"
+#include "StrengthReduction.h"
+#include "analysis/LoopAnalysis.h"
+#include "analysis/DominatorTree.h"
+#include "IRPassInfo.h"
+#include "Debug.h"
 
 namespace IRpass
 {
@@ -29,7 +30,7 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
         if (ptr) loopObjs.push_back(*ptr);
     }
     LICM(function, loopObjs);
-    StrengthReduction(function, loopObjs);
+    //StrengthReduction(function, loopObjs);
     changed = true; // 假设LICM总是有改进
     DEBUG_INFO("Loop optimization completed for function: " + function->getName());
     return changed;

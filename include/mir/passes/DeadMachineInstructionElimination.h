@@ -6,7 +6,7 @@
 #ifndef MIR_DEAD_MACHINE_INSTRUCTION_ELIMINATION_H
 #define MIR_DEAD_MACHINE_INSTRUCTION_ELIMINATION_H
 
-#include "mir/MIR.h"
+#include "MIR.h"
 
 namespace MIR {
 

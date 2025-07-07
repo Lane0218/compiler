@@ -71,7 +71,10 @@ private:
         // 添加缺失的成员
         int virtualRegId; // 虚拟寄存器ID
         int physicalRegId; // 物理寄存器ID
-        int memoryOffset; // 内存偏移
+        struct{
+            int baseReg;
+            int Offset; // 内存偏移
+        } memory;
     } value;
 
     std::string        symbolName; // 符号名称
@@ -85,7 +88,7 @@ public:
     static MachineOperand createVReg(int regId, VRegType type);
     static MachineOperand createPhysReg(int regId, VRegType type);
     static MachineOperand createImmediate(int64_t imm);
-    static MachineOperand createMemory(int offset);
+    static MachineOperand createMemory(int offset,int baseReg=-1);
     static MachineOperand createLabel(MachineBasicBlock *block);
     static MachineOperand createSymbol(const std::string &name);
     // 添加创建基本块操作数的静态方法
@@ -109,6 +112,7 @@ public:
     int                getPhysicalReg() const;
     int64_t            getImmediate() const;
     int                getMemoryOffset() const;
+    int                getMemoryBaseReg() const;
     const std::string &getSymbolName() const
     {
         return symbolName;
@@ -561,6 +565,7 @@ private:
     std::unordered_map<int, int> spillSlots; // 虚拟寄存器到栈槽的映射
 
 public:
+    std::unordered_map<void*,int> irArgs;
     MachineFunction(const std::string &name);
     ~MachineFunction() = default;
 

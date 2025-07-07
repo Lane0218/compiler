@@ -17,10 +17,10 @@
 #ifndef ARM_INSTR_SELECT_H
 #define ARM_INSTR_SELECT_H
 
-#include "mir/MIR.h"
-#include "target/arm/ARMInstructionSet.h"
-#include "target/arm/ARMInstruction.h"
-#include "target/arm/ARM.h"
+#include "MIR.h"
+#include "ARMInstructionSet.h"
+#include "ARMInstruction.h"
+#include "ARM.h"
 #include <unordered_map>
 #include <vector>
 #include <memory>
@@ -106,7 +106,7 @@ private:
      * @param mirInst MIR指令
      * @return ARM指令序列
      */
-    std::vector<std::unique_ptr<ARMInstruction>> selectArithmeticInst(const MIR::MachineInstruction* mirInst);
+    std::vector<std::unique_ptr<ARMInstruction>> selectArithmeticInst(const MIR::MachineInstruction* mirInst,ARMFunction* func);
     
     /**
      * @brief 选择内存指令
@@ -122,7 +122,7 @@ private:
      * @param mirInst MIR指令
      * @return ARM指令序列
      */
-    std::vector<std::unique_ptr<ARMInstruction>> selectControlFlowInst(const MIR::MachineInstruction* mirInst);
+    std::vector<std::unique_ptr<ARMInstruction>> selectControlFlowInst(const MIR::MachineInstruction* mirInst,ARMFunction* func);
     
     /**
      * @brief 选择浮点指令
@@ -130,7 +130,7 @@ private:
      * @param mirInst MIR指令
      * @return ARM指令序列
      */
-    std::vector<std::unique_ptr<ARMInstruction>> selectFloatInst(const MIR::MachineInstruction* mirInst);
+    std::vector<std::unique_ptr<ARMInstruction>> selectFloatInst(const MIR::MachineInstruction* mirInst,ARMFunction* func);
 
     /**
      * @brief 检查立即数是否合法

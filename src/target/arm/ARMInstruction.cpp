@@ -12,11 +12,11 @@
  * 
  * 这些实现使得编译器能够生成有效的ARM指令序列并输出可读的汇编代码。
  */
-#include "target/arm/ARMInstruction.h"
-#include "target/arm/ARM.h"
-#include "target/arm/ARMInstructionSet.h"
-#include "target/arm/ARMRegisterInfo.h"
-#include "utils/Debug.h"
+#include "ARMInstruction.h"
+#include "ARM.h"
+#include "ARMInstructionSet.h"
+#include "ARMRegisterInfo.h"
+#include "Debug.h"
 #include <sstream>
 #include <cassert>
 #include <algorithm> // 用于std::transform
@@ -175,7 +175,10 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
                 }
                 else
                 {
-                    oss <<"[x29,#-"<<offset<<"]";
+                    if(offset!=0)
+                        oss <<"[x29,#"<<offset<<"]";
+                    else
+                        oss <<"[x29]";
                 }
             }
             else if (value >= 0 && value < 100) { // 物理寄存器

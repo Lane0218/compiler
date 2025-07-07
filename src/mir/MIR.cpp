@@ -1,6 +1,6 @@
 // MIR核心数据结构
-#include "mir/MIR.h"
-#include "utils/Debug.h"
+#include "MIR.h"
+#include "Debug.h"
 #include <algorithm>
 #include <cassert>
 
@@ -74,12 +74,16 @@ MachineOperand MachineOperand::createImmediate(int64_t imm)
     return operand;
 }
 
-MachineOperand MachineOperand::createMemory(int offset)
+MachineOperand MachineOperand::createMemory(int offset,int baseReg)
 {
     MachineOperand operand;
     operand.type = OperandType::MemoryAddress;
     operand.regType = VRegType::Pointer;
-    operand.value.memoryOffset = offset;
+    operand.value.memory.Offset = offset;
+    if(baseReg==32)
+        baseReg-=1;
+    operand.value.memory.baseReg=baseReg;
+
 
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建内存操作数: [" + std::to_string(offset) + "]");
     return operand;
@@ -141,7 +145,13 @@ int64_t MachineOperand::getImmediate() const
 int MachineOperand::getMemoryOffset() const
 {
     assert(type == OperandType::MemoryAddress);
-    return value.memoryOffset;
+    return value.memory.Offset;
+}
+
+int MachineOperand::getMemoryBaseReg() const
+{
+    assert(type == OperandType::MemoryAddress);
+    return value.memory.baseReg;
 }
 
 MachineBasicBlock *MachineOperand::getBasicBlock() const
@@ -206,7 +216,7 @@ std::string MachineOperand::toString() const
     case OperandType::BasicBlockLabel:
         return "bb." + (value.basicBlock ? value.basicBlock->getName() : "null");
     case OperandType::MemoryAddress:
-        return "[sp+" + std::to_string(value.memoryOffset) + "]";
+        return "["+(value.memory.baseReg>100?("v"+std::to_string(value.memory.baseReg-100)):"x"+std::to_string(value.memory.baseReg))+",#" + std::to_string(value.memory.Offset) + "]";
     case OperandType::GlobalSymbol:
         return ("@"+symbolName);
     default:
@@ -474,7 +484,7 @@ int MachineFunction::createVirtualRegister(VRegType type)
 {
     int regId = nextVirtualRegId++;
     virtualRegTypes[regId] = type;
-    DEBUG_VERBOSE_CAT(
+    DEBUG_INFO_CAT(
         Utils::DebugCategory::MIR_GEN, "创建虚拟寄存器: v" + std::to_string(regId) + " (" + vregTypeToString(type) + ") 在函数 " + name);
     return regId;
 }

@@ -1,19 +1,20 @@
 #include "SysYLexer.h"
 #include "SysYParser.h"
 #include "antlr4-runtime.h"
-#include "mir/MIR.h"
-#include "mir/MIRBuilder.h"
-#include "mir/MIRUtils.h"
-#include "mir/MIROptimizer.h"
-#include "ir/IROptimizer.h"
-#include "target/arm/ARMInstructionSet.h"
-#include "target/arm/ARMRegisterInfo.h"
-#include "target/arm/ARMInstruction.h"
-#include "target/arm/ARMInstrSelect.h"
-#include "target/arm/ARMAsmPrinter.h"
-#include "target/arm/ARMRegisterAllocator.h"
-#include "utils/Debug.h"
-#include "visitor/SysYIRGenerator.h"
+#include "MIR.h"
+#include "MIRBuilder.h"
+#include "MIRUtils.h"
+#include "MIROptimizer.h"
+#include "IROptimizer.h"
+#include "ARMInstructionSet.h"
+#include "ARMRegisterInfo.h"
+#include "ARMInstruction.h"
+#include "ARMInstrSelect.h"
+#include "ARMAsmPrinter.h"
+#include "ARMRegisterAllocator.h"
+#include "ARMOptimizer.h"
+#include "Debug.h"
+#include "SysYIRGenerator.h"
 #include <cstdlib>
 #include <fstream>
 #include <getopt.h>
@@ -495,6 +496,16 @@ int main(int argc, char **argv)
         }
         Utils::Debug::info("Local variables stack layout calculation completed");
         
+        // 添加ARM指令级优化
+        if (optLevel & OPT_ASM) {
+            Utils::Debug::info("Starting ARM instruction-level optimization...");
+            Target::ARM::ARMOptimizer armOptimizer;
+            armOptimizer.optimize(armModule.get());
+            Utils::Debug::info("ARM instruction-level optimization completed");
+        } else {
+            Utils::Debug::info("ARM instruction-level optimization skipped (disabled)");
+        }
+        
         // 寄存器分配
         Utils::Debug::info("Starting register allocation...");
         Target::ARM::ARMRegisterAllocator regAllocator;
@@ -527,6 +538,12 @@ int main(int argc, char **argv)
             }
         }
         Utils::Debug::info("Stack layout calculation completed");
+        for (auto& func : armModule->getFunctions()) {
+            if (!func->getExternal()) {
+                // 调用ARMModule的栈布局计算方法
+                armModule->addCallerSaved_and_adjustLocalVariable(func.get());
+            }
+        }
         
         // 生成ARM汇编代码
         Utils::Debug::info("Generating ARM assembly code...");

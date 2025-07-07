@@ -14,12 +14,12 @@
  * 
  * 该实现可以输出到文件或流，并支持格式控制。
  */
-#include "target/arm/ARMAsmPrinter.h"
-#include "target/arm/ARM.h"             // 包含ARM基础设施
-#include "target/arm/ARMInstruction.h"  // 包含ARMInstruction和ARMOperand定义
-#include "ir/IR.h"                     // 确保基础IR类型可用
-#include "mir/MIR.h"                   // 确保MIR类型可用
-#include "utils/Debug.h"
+#include "ARMAsmPrinter.h"
+#include "ARM.h"             // 包含ARM基础设施
+#include "ARMInstruction.h"  // 包含ARMInstruction和ARMOperand定义
+#include "IR.h"                     // 确保基础IR类型可用
+#include "MIR.h"                   // 确保MIR类型可用
+#include "Debug.h"
 #include <iomanip>
 #include <algorithm>  // 用于 std::transform
 
@@ -143,7 +143,8 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
         Utils::Debug::verbose("生成带返回指令的最后基本块: " + lastBlock->getName());
         
         // 打印基本块标签
-        printLabel(lastBlock->getName());
+        std::string whole_label=lastBlock->getName();
+        printLabel(whole_label);
         
         // 打印最后一个基本块中除了返回指令外的所有指令
         indentLevel++;
@@ -189,7 +190,8 @@ void ARMAsmPrinter::printARMBasicBlockWithStackCheck(const ARMBasicBlock *block,
     }
     
     // 打印基本块标签
-    printLabel(block->getName());
+    std::string whole_label=block->getParent()->getName()+"_"+block->getName();
+    printLabel(whole_label);
     
     // 打印每条指令，跳过重复的栈操作
     indentLevel++;
@@ -241,7 +243,8 @@ void ARMAsmPrinter::printARMBasicBlock(const ARMBasicBlock *block)
     }
     
     // 打印基本块标签
-    printLabel(block->getName());
+    std::string whole_label=block->getName();
+    printLabel(whole_label);
     
     // 打印每条指令
     indentLevel++;

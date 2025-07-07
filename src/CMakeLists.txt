@@ -17,6 +17,12 @@ add_subdirectory(visitor)
 add_executable(compiler ${SRC_FILES})
 
 # 设置包含目录
+include_directories(${CMAKE_SOURCE_DIR}/include/ir)
+include_directories(${CMAKE_SOURCE_DIR}/include/mir)
+include_directories(${CMAKE_SOURCE_DIR}/include/target)
+include_directories(${CMAKE_SOURCE_DIR}/include/target/arm)
+include_directories(${CMAKE_SOURCE_DIR}/include/utils)
+include_directories(${CMAKE_SOURCE_DIR}/include/visitor)
 include_directories(${CMAKE_SOURCE_DIR}/include)
 
 target_link_libraries(compiler PUBLIC 

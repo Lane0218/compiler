@@ -1,5 +1,5 @@
 #pragma once
-#include "ir/IR.h"
+#include "IR.h"
 #include <vector>
 #include <ostream>
 

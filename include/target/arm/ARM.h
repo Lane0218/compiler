@@ -17,9 +17,9 @@
 #ifndef ARM_ARM_H
 #define ARM_ARM_H
 
-#include "target/arm/ARMInstructionSet.h"
-#include "target/arm/ARMRegisterInfo.h"
-#include "target/arm/ARMInstruction.h"
+#include "ARMInstructionSet.h"
+#include "ARMRegisterInfo.h"
+#include "ARMInstruction.h"
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -46,6 +46,7 @@ namespace ARM {
 class ARMModule;
 class ARMFunction;
 class ARMBasicBlock;
+using Register = ::ARM::Register;
 
 // ARM Basic Block class
 class ARMBasicBlock {
@@ -116,7 +117,9 @@ private:
     
 public:
     int currentStackSize;
+    int argsNum;
     std::set<int> spilledRegs;
+    std::set<ARM::Register> usedCallersaved;
     ARMFunction(const std::string& name);
     ~ARMFunction() = default;
     
@@ -251,6 +254,7 @@ public:
     
     // String representation
     std::string toString() const;
+    void addCallerSaved_and_adjustLocalVariable(ARMFunction* func);
     
     // No copy constructor or assignment
     ARMModule(const ARMModule&) = delete;
