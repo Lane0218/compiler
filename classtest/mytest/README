@@ -1,0 +1,15 @@
+#llvm测试
+#.s
+./build/bin/compiler classtest/mytest/test_global.sy -s opt-ir -o classtest/mytest/test_global.opt.ir
+llc -march=aarch64 -o classtest/mytest/test_global.llc.s classtest/mytest/test_global.opt.ir
+#执行
+aarch64-linux-gnu-gcc -static -o classtest/mytest/test_global.llc classtest/mytest/test_global.llc.s
+qemu-aarch64 ./classtest/mytest/test_global.llc
+echo $?
+
+#compiler测试
+#.s
+./build/bin/compiler classtest/mytest/test_global.sy -s asm -o classtest/mytest/test_global.s -d -l classtest/mytest/test_global.log
+#执行
+cp classtest/mytest/test_global.s temp_file/test_results/test_output.s
+cat /dev/null | ./temp_file/shells/test_arm.sh

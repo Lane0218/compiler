@@ -1,0 +1,11 @@
+int g_data = 100;       // .data 区（有初始值）
+int g_array[3] = {1, 2, 3}; // .data 区（数组初始化）
+
+const int g_const = 999;  
+
+int g_bss;              // .bss 区（无初始值）
+int g_bss_array[10];    // .bss 区（数组无初始值）
+
+int main() {
+    return 255;
+}
