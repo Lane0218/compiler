@@ -1,13 +1,12 @@
 int main()
 {
-    int a = 4;
     int i = 1;
-   
-    while(i < 5 )
+    int a = 1;
+    while(i < 5)
     {
-        int b = a+1;
+        int b = a + 1;
+        int c = i*4;
         i = i+1;
-        b = i*4;
     }
     return 0;
 }

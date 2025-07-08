@@ -46,7 +46,7 @@ void IROptimizer::setupDefaultPasses() {
     //passManager->addPass(std::make_unique<DeadCodeElimination>()); // 再运行死代码删除
     passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环不变量外提
     
-    //passManager->addPass(std::make_unique<LoopOptimizationPass>(module)); // 循环优化
+    
     
 }
 void IROptimizer::printOptimizationSummary() const {

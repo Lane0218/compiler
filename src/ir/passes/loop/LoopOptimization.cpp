@@ -30,7 +30,7 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
         if (ptr) loopObjs.push_back(*ptr);
     }
     LICM(function, loopObjs);
-    //StrengthReduction(function, loopObjs);
+    StrengthReduction(function, loopObjs);
     changed = true; // 假设LICM总是有改进
     DEBUG_INFO("Loop optimization completed for function: " + function->getName());
     return changed;
