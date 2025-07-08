@@ -1,11 +1,11 @@
-#include "ir/IROptimizer.h"
-#include "ir/passes/DeadCodeElimination.h"
-#include "ir/passes/CommonSubexpressionElimination.h"
-#include "ir/passes/Mem2Reg.h"
-#include "ir/passes/SCCP.h"
-#include "ir/passes/SimplifyCFG.h"
-#include "ir/passes/loop/LoopOptimization.h"
-#include "utils/Debug.h"
+#include "IROptimizer.h"
+#include "passes/DeadCodeElimination.h"
+#include "passes/CommonSubexpressionElimination.h"
+#include "passes/Mem2Reg.h"
+#include "passes/SCCP.h"
+#include "passes/SimplifyCFG.h"
+#include "passes/LoopOptimization.h"
+#include "Debug.h"
 
 
 namespace IRpass
@@ -40,7 +40,7 @@ bool IROptimizer::optimize(sysy::Module *module) {
 
 void IROptimizer::setupDefaultPasses() {
     passManager->addPass(std::make_unique<Mem2RegPass>()); // 先运行mem2reg
-    //passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
+    passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
     //passManager->addPass(std::make_unique<SimplifyCFG>()); // 简化控制流图
     //passManager->addPass(std::make_unique<CSE>()); // 公共子表达式消除
     //passManager->addPass(std::make_unique<DeadCodeElimination>()); // 再运行死代码删除

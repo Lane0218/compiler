@@ -6,7 +6,7 @@
 #include <unordered_map>
 #include <vector>
 #include <string>
-#include"ir/passes/IRUtils.h"
+#include "passes/IRUtils.h"
 // 使用正确的命名空间
 namespace sysy
 {

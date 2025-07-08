@@ -14,12 +14,12 @@
  * 
  * 该实现可以输出到文件或流，并支持格式控制。
  */
-#include "target/arm/ARMAsmPrinter.h"
-#include "target/arm/ARM.h"             // 包含ARM基础设施
-#include "target/arm/ARMInstruction.h"  // 包含ARMInstruction和ARMOperand定义
-#include "ir/IR.h"                     // 确保基础IR类型可用
-#include "mir/MIR.h"                   // 确保MIR类型可用
-#include "utils/Debug.h"
+#include "ARMAsmPrinter.h"
+#include "ARM.h"             // 包含ARM基础设施
+#include "ARMInstruction.h"  // 包含ARMInstruction和ARMOperand定义
+#include "IR.h"                     // 确保基础IR类型可用
+#include "MIR.h"                   // 确保MIR类型可用
+#include "Debug.h"
 #include <iomanip>
 #include <algorithm>  // 用于 std::transform
 

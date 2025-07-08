@@ -1,7 +1,7 @@
 # 这是老师仓库里的测试文件
 
 #加上IR优化
-./build/bin/compiler -s opt-ir /classtest/testdata/21_if_test2.sy
+./build/bin/compiler -s opt-ir testdata/functional/82_long_func.sy
 
 调试方法：
 # 1. 测试 IR 是否能运行（如果不依赖外部函数）

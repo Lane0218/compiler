@@ -2,7 +2,7 @@
 #define MIR_MIRUTILS_H
 
 #include "MIR.h"
-#include "ir/IR.h"
+#include "IR.h"
 #include <sstream>
 #include <string>
 #include <unordered_map>

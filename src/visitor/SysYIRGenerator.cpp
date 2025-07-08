@@ -1,4 +1,4 @@
-#include "visitor/SysYIRGenerator.h"
+#include "SysYIRGenerator.h"
 using namespace std;
 #include <cxxabi.h>
 namespace sysy

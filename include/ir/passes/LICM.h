@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ir/IRPassManager.h"  
-#include "utils/Debug.h"
+#include "IRPassManager.h"  
+#include "Debug.h"
 #include <iostream>
 
 namespace IRpass

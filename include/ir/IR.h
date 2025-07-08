@@ -292,7 +292,7 @@ public:
         , value(value)
     {
     }
-
+    //~Use();
 public:
     int getIndex() const
     {
@@ -305,6 +305,10 @@ public:
     Value *getValue() const
     {
         return value;
+    }
+    void setIndex(int newIndex)
+    {
+        index = newIndex;
     }
     void setValue(Value *newValue)
     {
@@ -386,6 +390,7 @@ public:
         kPhi = 0x1UL << 43,
         kZext = 0x1UL << 44,
         kMemset = 0x1UL << 45,
+        kUnreachable = 0x1UL << 46,
     };
 
 protected:
@@ -476,9 +481,34 @@ public:
         uses.push_back(use);
     }
     void replaceAllUsesWith(Value *value);
+    void printUses(){
+        for (auto u : uses) {
+            std::cout << "use=" << u << " user=" << u->getUser() << " value=" << u->getValue() << " index=" << u->getIndex() << std::endl;    
+        }
+    }
     void removeUse(Use *use)
     {
+        if (!use) return;
+        // 检查 use 是否悬空
+        
+        if(this->getKind()==kPhi){
+            std::cout<<"Before removeUse"<<std::endl;
+            printUses();
+        }
+        
+        assert(use->getValue() == this && "Use's value does not match this Value!");
+        auto it = std::find(uses.begin(), uses.end(), use);
+        if (it == uses.end()) {
+            std::cerr << "[ERROR] removeUse: use 不在 uses 容器里! use=" << use << std::endl;
+            abort();
+        }
         uses.remove(use);
+        
+        if(this->getKind()==kPhi){
+            std::cout<<"After removeUse"<<std::endl;
+            printUses();
+        }
+
     }
     bool isConstant() const;
 
@@ -905,7 +935,7 @@ public:
     }
     
     void setOperand(int index, Value *value);
-    void replaceOperand(int index, Value *value);
+    //void replaceOperand(int index, Value *value);
     void removeOperand(int index);
 }; // class User
 
@@ -1059,6 +1089,8 @@ public:
     {
         return kind == kCondBr;
     }
+
+    bool deleted = false; // 新增，防止多次删除
 }; // class Instruction
 
 class Function;
@@ -1474,17 +1506,14 @@ public:
     {
         assert(block != nullptr && "PhiInst::removeIncomingValue: block不能为nullptr!");
         
-        for (int i = getNumIncomings() - 1; i >= 0; i--) {
+        for (int i = 0; i < getNumIncomings(); ++i) {
             if (getIncomingBlock(i) == block) {
-                std::cerr << "[PhiInst::removeIncomingValue] 移除来自基本块 " 
-                         << block->getName() << " 的 incoming 值" << std::endl;
+                std::cout << "[DEBUG] 找到要移除的索引: " << i << std::endl;
                 removeIncoming(i);
-                return; // 假设每个基本块最多只有一个对应的值
+                std::cout << "[DEBUG] 成功移除索引 " << i << std::endl;
+                break;
             }
         }
-        
-        std::cerr << "[PhiInst::removeIncomingValue] 警告: 未找到来自基本块 " 
-                 << block->getName() << " 的 incoming 值" << std::endl;
     }
     int getNumIncomings() const
     {
@@ -1533,6 +1562,18 @@ public:
     }
     void print(std::ostream &os) const override;
 }; // class ZextInst
+
+class UnreachableInst : public Instruction {
+    friend class IRBuilder;
+protected:
+    UnreachableInst(BasicBlock *parent = nullptr)
+        : Instruction(static_cast<Kind>(kUnreachable), Type::getVoidType(), parent, "") {}
+public:
+    static bool classof(const Value *value) {
+        return value->getKind() == kUnreachable;
+    }
+    void print(std::ostream &os) const override;
+}; // class UnreachableInst
 
 class Module;
 //! Function definition

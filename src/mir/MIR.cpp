@@ -1,6 +1,6 @@
 // MIR核心数据结构
-#include "mir/MIR.h"
-#include "utils/Debug.h"
+#include "MIR.h"
+#include "Debug.h"
 #include <algorithm>
 #include <cassert>
 

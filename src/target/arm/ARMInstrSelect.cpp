@@ -14,10 +14,10 @@
  * 
  * 该实现使编译器能够生成针对ARM架构优化的指令序列。
  */
-#include "target/arm/ARMInstrSelect.h"
-#include "target/arm/ARMInstructionSet.h"
-#include "target/arm/ARMRegisterInfo.h"
-#include "utils/Debug.h"
+#include "ARMInstrSelect.h"
+#include "ARMInstructionSet.h"
+#include "ARMRegisterInfo.h"
+#include "Debug.h"
 #include <cassert>
 #include <algorithm>
 

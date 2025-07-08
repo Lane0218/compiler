@@ -2,11 +2,11 @@
  * @file ARMRegisterAllocator.cpp
  * @brief ARM寄存器分配器实现
  */
-#include "target/arm/ARMRegisterAllocator.h"
-#include "target/arm/ARM.h"
-#include "target/arm/ARMRegisterInfo.h"
-#include "target/arm/ARMInstruction.h"
-#include "utils/Debug.h"
+#include "ARMRegisterAllocator.h"
+#include "ARM.h"
+#include "ARMRegisterInfo.h"
+#include "ARMInstruction.h"
+#include "Debug.h"
 #include <algorithm>
 #include <cassert>
 #include <queue>

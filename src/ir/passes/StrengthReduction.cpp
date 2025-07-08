@@ -1,6 +1,6 @@
-#include "ir/passes/loop/LoopOptimization.h"
-#include "ir/IR.h"
-#include "ir/IRBuilder.h"
+#include "LoopOptimization.h"
+#include "IR.h"
+#include "IRBuilder.h"
 #include <set>
 #include <vector>
 #include <map>

@@ -18,7 +18,7 @@
 #ifndef ARM_ASM_PRINTER_H
 #define ARM_ASM_PRINTER_H
 
-#include "target/arm/ARM.h"
+#include "ARM.h"
 #include <fstream>
 #include <ostream>
 #include <string>

@@ -1,5 +1,5 @@
-#include "mir/MIRUtils.h"
-#include "utils/Debug.h"
+#include "MIRUtils.h"
+#include "Debug.h"
 #include <algorithm>
 #include <cassert>
 #include <iomanip>

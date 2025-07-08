@@ -1,6 +1,6 @@
-#include "ir/IRPassInfo.h"
-#include "ir/analysis/DominatorTree.h"
-#include "ir/analysis/LoopAnalysis.h"
+#include "IRPassInfo.h"
+#include "analysis/DominatorTree.h"
+#include "analysis/LoopAnalysis.h"
 #include <iostream>
 
 namespace IRpass {

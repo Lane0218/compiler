@@ -1,5 +1,5 @@
-#include "ir/passes/FunctionInlining.h"
-#include "utils/Debug.h"
+#include "passes/FunctionInlining.h"
+#include "Debug.h"
 
 namespace IRpass
 {

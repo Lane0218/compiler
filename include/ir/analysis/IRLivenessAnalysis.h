@@ -1,7 +1,7 @@
 // IR活跃性分析
 #pragma once
 
-#include "ir/IR.h"
+#include "IR.h"
 #include <unordered_set>
 #include <unordered_map>
 #include <vector>

@@ -1,4 +1,4 @@
-#include "ir/analysis/DominatorTree.h"
+#include "analysis/DominatorTree.h"
 #include <queue>
 #include <stack>
 #include <set>

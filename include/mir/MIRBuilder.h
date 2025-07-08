@@ -3,7 +3,7 @@
 
 #include "MIR.h"
 #include "MIRUtils.h"
-#include "ir/IR.h"
+#include "IR.h"
 #include <memory>
 #include <unordered_map>
 #include <unordered_set>

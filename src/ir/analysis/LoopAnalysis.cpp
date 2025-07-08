@@ -1,8 +1,8 @@
-#include "ir/analysis/LoopAnalysis.h"
+#include "analysis/LoopAnalysis.h"
 #include <stack>
 #include <queue>
 #include <iostream>
-//#include "ir/passes/LoopOptimization.h"
+//#include "passes/LoopOptimization.h"
 
 namespace IRpass {
 

@@ -31,6 +31,16 @@ include_directories(${ANTLR_RUNTIME}/runtime/src)
 link_directories(${ANTLR_RUNTIME}/dist)
 
 # Add include directories
+include_directories(${CMAKE_SOURCE_DIR}/include/ir)
+include_directories(${CMAKE_SOURCE_DIR}/include/ir/passes)
+include_directories(${CMAKE_SOURCE_DIR}/include/ir/passes/loop)
+include_directories(${CMAKE_SOURCE_DIR}/include/ir/analysis)
+include_directories(${CMAKE_SOURCE_DIR}/include/mir)
+include_directories(${CMAKE_SOURCE_DIR}/include/mir/passes)
+include_directories(${CMAKE_SOURCE_DIR}/include/target)
+include_directories(${CMAKE_SOURCE_DIR}/include/target/arm)
+include_directories(${CMAKE_SOURCE_DIR}/include/utils)
+include_directories(${CMAKE_SOURCE_DIR}/include/visitor)
 include_directories(${CMAKE_SOURCE_DIR}/include)
 include_directories(${CMAKE_BINARY_DIR}/src)
 

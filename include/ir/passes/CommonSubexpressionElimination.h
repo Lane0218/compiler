@@ -1,8 +1,8 @@
 // 公共子表达式消除
 #pragma once
 
-#include "ir/IR.h"
-#include "ir/IRPassManager.h"  
+#include "IR.h"
+#include "IRPassManager.h"  
 #include <unordered_map>
 #include <string>
 

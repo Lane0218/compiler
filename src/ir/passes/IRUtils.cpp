@@ -1,4 +1,4 @@
-#include "ir/passes/IRUtils.h"
+#include "passes/IRUtils.h"
 #include <iostream>
 #include <string>
 #include <unordered_set>

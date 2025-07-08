@@ -1,5 +1,5 @@
-#include "ir/IR.h"
-#include "ir/range.h"
+#include "IR.h"
+#include "range.h"
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
@@ -207,7 +207,11 @@ void Value::replaceAllUsesWith(Value *value) {
             std::cerr << "[WARNING] replaceAllUsesWith: null user found" << std::endl;
             continue;
         }
-        
+        if(user==value){
+          std::cout << "[SCCP] 跳过自引用替换: " << user->getName()
+          << " 已经是目标值" << std::endl;
+          continue;
+        }
         try {
             user->setOperand(use->getIndex(), value);
         } catch (const std::exception& e) {
@@ -303,12 +307,15 @@ BasicBlock::BasicBlock(Function *parent, const std::string &name)
 
 void BasicBlock::removeInstructionSafe(Instruction* inst) {
     if (!inst) return;
-    // 1. 断开所有 use
+    if (inst->deleted) {
+        std::cerr << "[WARNING] removeInstructionSafe: 指令已被删除! inst=" << inst << std::endl;
+        return;
+    }
+    inst->deleted = true;
     inst->dropAllUses();
     for (int i = 0; i < inst->getNumOperands(); ++i) {
         inst->setOperand(i, nullptr);
     }
-    // 2. 从 instructions 列表中移除
     instructions.remove_if([inst](const std::unique_ptr<Instruction>& ptr) {
         return ptr.get() == inst;
     });
@@ -658,6 +665,10 @@ void ZextInst::print(std::ostream &os) const {
     printOperand(os, val) << " to " << *getTargetType();
 }
 
+void UnreachableInst::print(std::ostream &os) const {
+  os << "unreachable";
+}
+
 void Function::print(std::ostream &os) const {
     // 获取返回类型
     auto returnType = getReturnType();
@@ -747,8 +758,17 @@ void Module::print(std::ostream &os) const {
   for (auto &value : children)
     os << *value << '\n';
 }
+/*
+Use::~Use() {
+  if (value) {
+      value->removeUse(this);
+  }
+}
+*/
 
 void User::setOperand(int index, Value *value) {
+  // 设置新值前，防止自引用
+assert(value != this && "setOperand: 不允许将自身作为自己的操作数（自引用）！");
     auto it = operands.begin();
     std::advance(it, index);
 
@@ -766,31 +786,22 @@ void User::setOperand(int index, Value *value) {
     }
 }
 
-void User::replaceOperand(int index, Value *value) {
-    auto it = operands.begin();
-    std::advance(it, index);
-    
-    // 从旧值的uses列表中移除当前指令
-    if (it->getValue()) {
-        it->getValue()->removeUse(&(*it));
-    }
-    
-    // 更新操作数的值
-    it->setValue(value);
-    
-    // 将当前指令添加到新值的uses列表中
-    if (value) {
-        value->addUse(&(*it));
-    }
-}
-
 void User::removeOperand(int index) {
     auto it = operands.begin();
     std::advance(it, index);
-    if (it->getValue()) {
+    assert(it != operands.end() && "removeOperand: 迭代器越界");
+    assert(it->getUser() != nullptr && "removeOperand: Use 的 user 是 nullptr");
+    assert(it->getValue() != nullptr && "removeOperand: Use 的 value 是 nullptr");
+    if (it->getValue()&&it->getValue()->getKind()!=kUnreachable) {
         it->getValue()->removeUse(&(*it));
     }
+    auto nextIt = std::next(it);
     operands.erase(it);
+    // 更新后续 Use 的 index
+    int newIndex = index;
+    for (; nextIt != operands.end(); ++nextIt, ++newIndex) {
+        nextIt->setIndex(newIndex);
+    }
 }
 
 CallInst::CallInst(Function *callee, const std::vector<Value *> &args,
@@ -862,9 +873,36 @@ void ConstantArrayValue::printArray(std::ostream &os, size_t pos, size_t depth) 
 }
 
 void PhiInst::removeIncoming(int idx) {
-    int base = idx * 2;
-    removeOperand(base + 1); // block
-    removeOperand(base);     // value
+  std::cout << "[DEBUG] removeIncoming: 移除索引 " << idx 
+            << " 当前incoming数量: " << getNumIncomings() << std::endl;
+  
+  if (idx < 0 || idx >= getNumIncomings()) {
+      std::cerr << "[ERROR] removeIncoming: 索引越界 " << idx << std::endl;
+      return;
+  }
+  
+  // 在移除操作数前，检查是否有效
+  Value* valueToRemove = getIncomingValue(idx);
+  if(valueToRemove->getName()=="107"){
+    for (auto it = operands.begin(); it != operands.end(); ++it) {
+      std::cout << "operands[" << idx << "]: index=" << it->getIndex()
+                << " value=" << it->getValue()
+                << " user=" << it->getUser();
+      if (it->getValue()) {
+          std::cout << " value->name=" << it->getValue()->getName();
+      }
+      std::cout << std::endl;
+  }
+  }
+  if (valueToRemove) {
+      std::cout << "[DEBUG] 即将移除的值: " << valueToRemove->getName() << std::endl;
+  }
+  
+  // 执行移除操作
+  removeOperand(idx * 2);     // 移除值
+  removeOperand(idx * 2);     // 移除基本块（索引会自动调整）
+  
+  std::cout << "[DEBUG] removeIncoming: 完成，剩余incoming数量: " << getNumIncomings() << std::endl;
 }
 
 void PhiInst::setIncomingValue(int idx, Value* v) {
@@ -875,16 +913,20 @@ void PhiInst::setIncomingValue(int idx, Value* v) {
         std::cerr << "  now: #" << i << " block=" << getIncomingBlock(i) << " value=" << getIncomingValue(i) << std::endl;
     }
 }
-
 void Value::dropAllUses() {
-    // 复制一份，防止遍历时修改
-    std::vector<Use*> usesCopy(uses.begin(), uses.end());
-    for (auto use : usesCopy) {
-        if (use && use->getUser()) {
-            use->getUser()->removeOperand(use->getIndex());
-        }
-    }
-    uses.clear();
+  // 从后向前遍历，避免索引变化的问题
+  while (!uses.empty()) {
+      Use* use = uses.back();
+      if (use && use->getUser()) {
+          User* user = use->getUser();
+          int index = use->getIndex();
+          user->removeOperand(index);
+      } else {
+          uses.pop_back();  // 移除无效的 use
+      }
+  }
+  uses.clear();
 }
+
 
 } // namespace sysy

@@ -1,4 +1,4 @@
-#include "visitor/SysYIRGenerator.h"
+#include "SysYIRGenerator.h"
 #include <charconv>
 #include <iomanip>
 #include <cmath>

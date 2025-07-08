@@ -14,10 +14,10 @@
 #include "SysYBaseVisitor.h"
 #include "SysYParser.h"
 #include "SysYVisitor.h"
-#include "utils/Error.h"
-#include "ir/IR.h"
-#include "ir/IRBuilder.h"
-#include "visitor/SymbolTable.h"
+#include "Error.h"
+#include "IR.h"
+#include "IRBuilder.h"
+#include "SymbolTable.h"
 #include <any>
 #include <memory>
 #pragma once

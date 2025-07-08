@@ -1,4 +1,4 @@
-#include "ir/analysis/IRLivenessAnalysis.h"
+#include "analysis/IRLivenessAnalysis.h"
 #include <iostream>
 #include <algorithm>
 

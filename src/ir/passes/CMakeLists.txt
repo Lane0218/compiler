@@ -4,9 +4,6 @@ project(ir_passes)
 set(IR_PASSES_SOURCES
     DeadCodeElimination.cpp
     CommonSubexpressionElimination.cpp
-    loop/LoopOptimization.cpp
-    loop/LICM.cpp
-    loop/StrengthReduction.cpp
     FunctionInlining.cpp
     MemoryOptimization.cpp
     SimplifyInstructions.cpp
@@ -14,6 +11,10 @@ set(IR_PASSES_SOURCES
     IRUtils.cpp
     SCCP.cpp
     SimplifyCFG.cpp
+    # 添加原本在loop目录下的文件
+    LICM.cpp
+    StrengthReduction.cpp
+    LoopOptimization.cpp
 )
 
 set(IR_PASSES_HEADERS
@@ -26,9 +27,10 @@ set(IR_PASSES_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/passes/MemoryOptimization.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/SimplifyInstructions.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/SimplifyCFG.h
-    ${CMAKE_SOURCE_DIR}/include/ir/passes/loop/LoopOptimization.h
-    ${CMAKE_SOURCE_DIR}/include/ir/passes/loop/LICM.h
-    ${CMAKE_SOURCE_DIR}/include/ir/passes/loop/StrengthReduction.h
+    # 添加原本在loop目录下的头文件
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/LICM.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/StrengthReduction.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopOptimization.h
 )
 
 # 创建静态库

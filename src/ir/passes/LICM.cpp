@@ -1,7 +1,7 @@
-#include "ir/passes/loop/LICM.h"
-#include "ir/analysis/LoopAnalysis.h"
-#include "ir/IR.h"
-#include "ir/IRBuilder.h"
+#include "LICM.h"
+#include "analysis/LoopAnalysis.h"
+#include "IR.h"
+#include "IRBuilder.h"
 #include <set>
 #include <vector>
 #include <queue>
