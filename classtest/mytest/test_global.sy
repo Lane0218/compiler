@@ -1,11 +1,28 @@
-int g_data = 100;       // .data 区（有初始值）
-int g_array[3] = {1, 2, 3}; // .data 区（数组初始化）
+int g_data = 100;          // .data 段，初始化变量
+int g_array[3] = {1, 2, 3}; // .data 段，初始化数组
 
-const int g_const = 999;  
+const int g_const = 999;   // .rodata 段
 
-int g_bss;              // .bss 区（无初始值）
-int g_bss_array[10];    // .bss 区（数组无初始值）
+int g_bss;                 // .bss 段，未初始化变量
+int g_bss_array[10];       // .bss 段，未初始化数组
 
 int main() {
+    // 读取已初始化变量并进行修改
+    g_data = g_data + 1;         // g_data = 101
+
+    // 访问数组元素
+    int x = g_array[0];          // x = 1
+    g_array[1] = g_array[1] + 5; // g_array[1] = 7
+
+    // 读取只读常量（不修改）
+    int y = g_const;             // y = 999
+
+    // 写入未初始化变量
+    g_bss = 200;
+
+    // 写入未初始化数组
+    g_bss_array[0] = g_bss + x;  // g_bss_array[0] = 200 + 1 = 201
+    g_bss_array[1] = y;          // g_bss_array[1] = 999
+
     return 255;
 }
