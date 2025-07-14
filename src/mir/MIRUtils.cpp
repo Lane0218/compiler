@@ -58,8 +58,21 @@ size_t TypeConverter::getTypeSize(VRegType type)
 
 size_t TypeConverter::getTypeSize(sysy::Type *irType)
 {
-    VRegType vregType = convertIRTypeToVRegType(irType);
-    return getTypeSize(vregType);
+    if (!irType) return 0;
+    switch (irType->getKind()) {
+    case sysy::Type::kArray: {
+        // 数组类型：元素类型大小 × 所有维度乘积
+        auto arrType = static_cast<const sysy::ArrayType*>(irType);
+        size_t elemSize = getTypeSize(arrType->getBaseElementType());
+        size_t total = 1;
+        for (auto d : arrType->getDimensions()) total *= d;
+        return elemSize * total;
+    }
+    // 如有结构体类型可在此补充
+    default:
+        VRegType vregType = convertIRTypeToVRegType(irType);
+        return getTypeSize(vregType);
+    }
 }
 
 size_t TypeConverter::getTypeAlignment(VRegType type)
