@@ -93,7 +93,6 @@ public:
                          std::unique_ptr<ARMInstruction> instr);
     
     bool empty() const { return instructions.empty(); }
-    std::string toString() const;
     
     // No copy constructor or assignment
     ARMBasicBlock(const ARMBasicBlock&) = delete;
@@ -151,8 +150,6 @@ public:
     // Statistics
     size_t getInstructionCount() const;
     
-    std::string toString() const;
-    
     // No copy constructor or assignment
     ARMFunction(const ARMFunction&) = delete;
     ARMFunction& operator=(const ARMFunction&) = delete;
@@ -195,8 +192,6 @@ public:
         };
     }
     const std::vector<uint8_t>& getInitialData() const { return initialData; }
-    
-    std::string toString() const;
     
     // No copy constructor or assignment
     ARMGlobalVariable(const ARMGlobalVariable&) = delete;
@@ -252,8 +247,6 @@ public:
     void calculateStackLayout(ARMFunction* func);
     int getVarOffset(ARMFunction* func, int regNum);
     
-    // String representation
-    std::string toString() const;
     void addCallerSaved_and_adjustLocalVariable(ARMFunction* func);
     
     // No copy constructor or assignment
