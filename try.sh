@@ -3,10 +3,10 @@
 # =============================================
 # 配置项（可自定义颜色）
 # =============================================
-TEST_FILE="./classtest/mytest/simple.sy"
-LOG_FILE="./test_results/trys_iropt.log"
-OUTPUT_ASM="./test_results/test_output_iropt.s"
-OUTPUT_BIN="./test_results/test_output_iropt"
+TEST_FILE="testdata/functional/11_add2.sy"
+LOG_FILE="./06_const_var_defn2/06_const_var_defn2.log"
+OUTPUT_ASM="./06_const_var_defn2/06_const_var_defn2.s"
+OUTPUT_BIN="./06_const_var_defn2/06_const_var_defn2"
 
 # ANSI颜色代码
 COLOR_RESET="\033[0m"
@@ -28,13 +28,7 @@ echo -e "  ✅ 已清理历史文件"
 # 编译阶段（启用IR优化）
 # =============================================
 echo -e "\n${COLOR_INFO}🔧 编译测试文件 ($TEST_FILE)...${COLOR_RESET}"
-if ./build/bin/compiler \
-    --enable-ir-opt \
-    "$TEST_FILE" \
-    -o "$OUTPUT_ASM" \
-    -d \
-    -l "$LOG_FILE" \
-    > /dev/null 2>&1
+if ./build/bin/compiler --enable-all-opt "$TEST_FILE" -v > /dev/null 2>&1
 then
     echo -e "  ✅ ${COLOR_SUCCESS}编译成功${COLOR_RESET}"
 else
@@ -64,25 +58,27 @@ qemu-aarch64 "$OUTPUT_BIN"
 RETURN_CODE=$?
 
 # 结果颜色处理
-if [ $RETURN_CODE -eq 0 ]; then
-    RESULT_COLOR=${COLOR_SUCCESS}
-    RESULT_ICON="✅"
-else
-    RESULT_COLOR=${COLOR_ERROR}
-    RESULT_ICON="❌"
-fi
+# if [ $RETURN_CODE -eq 0 ]; then
+#     RESULT_COLOR=${COLOR_SUCCESS}
+#     RESULT_ICON="✅"
+# else
+#     RESULT_COLOR=${COLOR_ERROR}
+#     RESULT_ICON="❌"
+# fi
 
 # =============================================
 # 输出结果
 # =============================================
-echo -e "\n${COLOR_BOLD}📊 测试结果:${COLOR_RESET}"
-echo -e "  ${RESULT_ICON} 退出代码: ${RESULT_COLOR}${RETURN_CODE}${COLOR_RESET}"
+# echo -e "\n${COLOR_BOLD}📊 测试结果:${COLOR_RESET}"
+# echo -e "  ${RESULT_ICON} 退出代码: ${RESULT_COLOR}${RETURN_CODE}${COLOR_RESET}"
+echo -e "  ${RETURN_CODE}"
+
 
 # =============================================
 # 清理资源
 # =============================================
 echo -e "\n${COLOR_INFO}🧹 清理资源...${COLOR_RESET}"
-rm -f "$OUTPUT_BIN"
+rm -f "$OUTPUT_ASM"
 echo -e "  ✅ 清理完成"
 
-exit $RETURN_CODE
+# exit $RETURN_CODE

@@ -133,18 +133,6 @@ void ARMBasicBlock::insertInstAfter(std::vector<std::unique_ptr<ARMInstruction>>
     }
 }
 
-std::string ARMBasicBlock::toString() const
-{
-    std::ostringstream oss;
-    oss << name << ":\n";
-    
-    for (const auto& instr : instructions) {
-        oss << "    " << instr->toString() << "\n";
-    }
-    
-    return oss.str();
-}
-
 // ARMFunction实现
 
 ARMFunction::ARMFunction(const std::string& name)
@@ -448,61 +436,11 @@ size_t ARMFunction::getInstructionCount() const
     return count;
 }
 
-std::string ARMFunction::toString() const
-{
-    std::ostringstream oss;
-    
-    if (isExternal) {
-        oss << ".extern " << name << "\n";
-    } else {
-        oss << ".global " << name << "\n";
-        oss << name << ":\n";
-        
-        for (const auto& block : basicBlocks) {
-            oss << block->toString();
-        }
-    }
-    
-    return oss.str();
-}
-
 // ARMGlobalVariable实现
 
 ARMGlobalVariable::ARMGlobalVariable(const std::string& name, size_t size)
     : name(name), size(size), alignment(8), isConstant(false)
 {
-}
-
-std::string ARMGlobalVariable::toString() const
-{
-    std::ostringstream oss;
-    
-    oss << ".align " << alignment << "\n";
-    
-    if (isConstant) {
-        oss << ".const ";
-    } else {
-        oss << ".global ";
-    }
-    
-    oss << name << "\n";
-    oss << name << ":\n";
-    
-    // 初始化数据
-    if (!initialData.empty()) {
-        oss << ".byte ";
-        for (size_t i = 0; i < initialData.size(); ++i) {
-            oss << static_cast<int>(initialData[i]);
-            if (i < initialData.size() - 1) {
-                oss << ", ";
-            }
-        }
-        oss << "\n";
-    } else {
-        oss << ".space " << size << "\n";
-    }
-    
-    return oss.str();
 }
 
 // ARMModule实现
@@ -869,43 +807,6 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
 }
 
 
-
-std::string ARMModule::toString() const
-{
-    std::ostringstream oss;
-    
-    // 模块注释头
-    oss << "// Module: " << name << "\n\n";
-    
-    // 添加外部符号声明
-    oss << ".extern _sysy_starttime\n";
-    oss << ".extern _sysy_stoptime\n";
-    oss << ".extern getarray\n";
-    oss << ".extern getch\n";
-    oss << ".extern getfarray\n";
-    oss << ".extern getfloat\n";
-    oss << ".extern getint\n";
-    
-    // 全局变量
-    for (const auto& globalVar : globalVariables) {
-        oss << globalVar->toString() << "\n";
-    }
-    
-    // 函数
-    for (const auto& function : functions) {
-        oss << function->toString() << "\n";
-    }
-    
-    // 添加外部符号声明（用于输出）
-    oss << ".extern putarray\n";
-    oss << ".extern putch\n";
-    oss << ".extern putf\n";
-    oss << ".extern putfarray\n";
-    oss << ".extern putfloat\n";
-    oss << ".extern putint\n";
-    
-    return oss.str();
-}
 
 } // namespace ARM
 } // namespace Target 
