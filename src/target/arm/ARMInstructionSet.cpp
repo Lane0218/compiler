@@ -27,7 +27,7 @@ namespace ARM
 const std::unordered_map<Opcode, std::string> InstructionSet::opcodeNames = {
     // 1. 核心整数指令
     { Opcode::ADD, "ADD" }, { Opcode::SUB, "SUB" }, { Opcode::MUL, "MUL" }, { Opcode::SDIV, "SDIV" }, { Opcode::MOV, "MOV" }, 
-    { Opcode::MOVZ, "MOVZ" }, { Opcode::MOVK, "MOVK" },
+    { Opcode::MOVZ, "MOVZ" }, { Opcode::MOVK, "MOVK" }, { Opcode::MOVN, "MOVN" },
     { Opcode::LDR, "LDR" },
     { Opcode::STR, "STR" }, { Opcode::CMP, "CMP" },
 

@@ -285,9 +285,42 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 3) {
-                addInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
-                addInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器1
-                addInst->addOperand(convertOperand(mirInst->getOperand(2),func)); // 源寄存器2或立即数
+                auto dst = convertOperand(mirInst->getOperand(0),func); // 目标寄存器
+                auto src1 = convertOperand(mirInst->getOperand(1),func); // 源寄存器1
+                auto src2 = convertOperand(mirInst->getOperand(2),func); // 源寄存器2或立即数
+                
+                // 检查是否为 "dst = 0 + immediate" 形式，可以优化为直接加载立即数
+                if (src1.isImmediate() && src1.getValue() == 0 && src2.isImmediate()) {
+                    // 直接加载立即数到目标寄存器
+                    int64_t imm = src2.getValue();
+                    auto loadSeq = loadImmediate(imm, dst.getValue());
+                    for (auto& inst : loadSeq) {
+                        armInsts.push_back(std::move(inst));
+                    }
+                    return armInsts;
+                }
+                
+                // 检查是否为 "dst = reg + 0" 形式，可以优化为直接移动寄存器
+                if (src2.isImmediate() && src2.getValue() == 0) {
+                    auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                    movInst->addOperand(dst);
+                    movInst->addOperand(src1);
+                    armInsts.push_back(std::move(movInst));
+                    return armInsts;
+                }
+                
+                // 检查是否为 "dst = immediate + reg" 形式，调整操作数顺序
+                if (src1.isImmediate() && !src2.isImmediate()) {
+                    // ARM允许将立即数作为第二个操作数，所以交换操作数顺序
+                    addInst->addOperand(dst);
+                    addInst->addOperand(src2); // 寄存器作为第一个源操作数
+                    addInst->addOperand(src1); // 立即数作为第二个源操作数
+                } else {
+                    // 正常的ADD指令
+                    addInst->addOperand(dst);
+                    addInst->addOperand(src1);
+                    addInst->addOperand(src2);
+                }
             }
             
             armInsts.push_back(std::move(addInst));
@@ -304,21 +337,14 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                 
                 // 检查是否为 "dst = 0 - immediate" 形式，即负立即数
                 if (op1.isImmediate() && op1.getImmediate() == 0 && op2.isImmediate()) {
-                    // 对于形如 "dst = -imm" 的情况，先将立即数加载到目标寄存器，再从零寄存器减去它
+                    // 对于形如 "dst = -imm" 的情况，使用MOVN指令直接加载负数
                     int64_t imm = op2.getImmediate();
                     
-                    // 首先将立即数加载到目标寄存器
-                    auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                    movInst->addOperand(dst); 
-                    movInst->addOperand(ARMOperand::createImmediate(imm));
-                    armInsts.push_back(std::move(movInst));
-                    
-                    // 然后计算 xzr - dst 并存回 dst
-                    auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
-                    subInst->addOperand(dst);
-                    subInst->addOperand(ARMOperand::createZeroRegister());
-                    subInst->addOperand(dst);
-                    armInsts.push_back(std::move(subInst));
+                    // 使用loadImmediate函数处理负数值
+                    auto loadSeq = loadImmediate(-imm, dst.getValue());
+                    for (auto& inst : loadSeq) {
+                        armInsts.push_back(std::move(inst));
+                    }
                 }
                 // 检查是否为 "dst = 0 - reg" 形式，即对寄存器取负
                 else if (op1.isImmediate() && op1.getImmediate() == 0 && (op2.isVirtualRegister() || op2.isPhysicalRegister())) {
@@ -415,7 +441,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             
             // 添加操作数
             if (mirInst->getNumOperands() >= 2) {
-                movInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
+                auto dst = convertOperand(mirInst->getOperand(0),func); // 目标寄存器
                 
                 // 检查第二个操作数，如果是立即数，可能需要特殊处理
                 const auto& srcOp = mirInst->getOperand(1);
@@ -424,12 +450,13 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     
                     // 检查立即数是否合法
                     if (isLegalImmediate(imm, 0)) {
+                        movInst->addOperand(dst);
                         movInst->addOperand(convertOperand(srcOp,func));
                         armInsts.push_back(std::move(movInst));
                     } else {
                         // 立即数不合法，需要使用加载序列
-                        int dstReg = mirInst->getOperand(0).getVirtualReg();
-                        auto loadSeq = loadImmediate(imm, dstReg);
+                        // 注意：使用dst中的寄存器值作为目标寄存器
+                        auto loadSeq = loadImmediate(imm, dst.getValue());
                         
                         for (auto& inst : loadSeq) {
                             armInsts.push_back(std::move(inst));
@@ -437,6 +464,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     }
                 } else {
                     // 源操作数是寄存器，直接生成MOV指令
+                    movInst->addOperand(dst);
                     movInst->addOperand(convertOperand(srcOp,func));
                     armInsts.push_back(std::move(movInst));
                 }
@@ -1128,32 +1156,77 @@ bool ARMInstrSelect::isLegalImmediate(int64_t imm, int type) const {
 std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::loadImmediate(int64_t imm, int destReg) {
     std::vector<std::unique_ptr<ARMInstruction>> armInsts;
     
-    // 将大立即数分解为多条指令加载
-    // 例如，使用MOVW/MOVT加载32位立即数
-    if (imm >= 0 && imm < 0x10000) {
-        // 可以用一条MOVW指令加载
-        auto movwInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVZ);
-        movwInst->addOperand(ARMOperand::createRegister(destReg));
-        movwInst->addOperand(ARMOperand::createImmediate(imm));
-        armInsts.push_back(std::move(movwInst));
+    // 特殊处理常见的负数值
+    if (imm == -1) {
+        // 对于-1，使用MVN指令（ARM64中为MOVN）
+        auto movnInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVN);
+        movnInst->addOperand(ARMOperand::createRegister(destReg));
+        movnInst->addOperand(ARMOperand::createImmediate(0)); // ~0 = -1
+        armInsts.push_back(std::move(movnInst));
+        return armInsts;
+    } 
+    // 处理其他负数
+    else if (imm < 0) {
+        // 对于其他负数，可以使用MOVN指令加载取反后的值
+        uint64_t abs_val = static_cast<uint64_t>(-imm - 1); // 取反后的值
+        
+        if (abs_val < 0x10000) {
+            // 可以用一条MOVN指令加载
+            auto movnInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVN);
+            movnInst->addOperand(ARMOperand::createRegister(destReg));
+            movnInst->addOperand(ARMOperand::createImmediate(abs_val));
+            armInsts.push_back(std::move(movnInst));
+        } else {
+            // 需要MOVN和MOVK组合
+            uint32_t value = static_cast<uint32_t>(abs_val);
+            uint16_t low = value & 0xFFFF;
+            uint16_t high = (value >> 16) & 0xFFFF;
+            
+            // 加载低16位取反
+            auto movnInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVN);
+            movnInst->addOperand(ARMOperand::createRegister(destReg));
+            movnInst->addOperand(ARMOperand::createImmediate(low));
+            armInsts.push_back(std::move(movnInst));
+            
+            // 如果高16位非零，加载高16位
+            if (high != 0xFFFF) { // 注意：对于负数，未设置的位应该是1
+                auto movkInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVK);
+                movkInst->addOperand(ARMOperand::createRegister(destReg));
+                movkInst->addOperand(ARMOperand::createImmediate(high));
+                // 设置移位值为16，表示高16位
+                movkInst->setShift(16);
+                armInsts.push_back(std::move(movkInst));
+            }
+        }
+        return armInsts;
+    }
+    // 处理正数和零
+    else if (imm >= 0 && imm < 0x10000) {
+        // 可以用一条MOVZ指令加载
+        auto movzInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVZ);
+        movzInst->addOperand(ARMOperand::createRegister(destReg));
+        movzInst->addOperand(ARMOperand::createImmediate(imm));
+        armInsts.push_back(std::move(movzInst));
     } else {
-        // 需要MOVW和MOVT组合
+        // 需要MOVZ和MOVK组合
         uint32_t value = static_cast<uint32_t>(imm);
         uint16_t low = value & 0xFFFF;
         uint16_t high = (value >> 16) & 0xFFFF;
         
         // 加载低16位
-        auto movwInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVZ);
-        movwInst->addOperand(ARMOperand::createRegister(destReg));
-        movwInst->addOperand(ARMOperand::createImmediate(low));
-        armInsts.push_back(std::move(movwInst));
+        auto movzInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVZ);
+        movzInst->addOperand(ARMOperand::createRegister(destReg));
+        movzInst->addOperand(ARMOperand::createImmediate(low));
+        armInsts.push_back(std::move(movzInst));
         
         // 加载高16位
         if (high != 0) {
-            auto movtInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVK);
-            movtInst->addOperand(ARMOperand::createRegister(destReg));
-            movtInst->addOperand(ARMOperand::createImmediate(high));
-            armInsts.push_back(std::move(movtInst));
+            auto movkInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVK);
+            movkInst->addOperand(ARMOperand::createRegister(destReg));
+            movkInst->addOperand(ARMOperand::createImmediate(high));
+            // 设置移位值为16，表示高16位
+            movkInst->setShift(16);
+            armInsts.push_back(std::move(movkInst));
         }
     }
     

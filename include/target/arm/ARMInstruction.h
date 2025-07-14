@@ -284,6 +284,16 @@ public:
     std::string toString() const;
     std::string toStringR(ARMModule* module,ARMFunction* funct) const;
     
+    /**
+     * @brief 设置指令的移位值（用于MOVZ/MOVK等指令）
+     * 
+     * @param shiftValue 移位值
+     */
+    void setShift(int shiftValue) {
+        // 添加移位值作为额外操作数
+        operands.push_back(ARMOperand::createImmediate(shiftValue));
+    }
+    
 private:
     ARMInstrType type;                  // 指令类型
     ARMCondition condition;             // 条件码
