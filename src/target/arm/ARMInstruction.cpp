@@ -16,7 +16,7 @@
 #include "ARM.h"
 #include "ARMInstructionSet.h"
 #include "ARMRegisterInfo.h"
-#include "Debug.h"
+#include "utils/Debug.h"
 #include <sstream>
 #include <cassert>
 #include <algorithm> // 用于std::transform
@@ -24,38 +24,39 @@
 namespace Target {
 namespace ARM {
 
-ARMInstruction::ARMInstruction(ARMInstrType type) 
-    : type(type), condition(ARMCondition::AL) {}
+ARMFunction* ARMInstruction::getParentFunction() const {
+    if (parent) {
+        return parent->getParent();
+    }
+    return nullptr;
+}
+
+ARMInstruction::ARMInstruction(ARMInstrType type) : type(type), condition(ARMCondition::AL), shift(0), parent(nullptr) {
+}
 
 std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
     std::ostringstream oss;
     
-    // // 如果是被标记为alloca的操作数，特殊处理
-    // if (isRegister() && isAlloca()) {
-    //     // 将alloca操作数表示为帧指针相对偏移
-    //     int offset = module ? module->getVarOffset(funct, value) : 0;
-    //     if (offset > 0) {
-    //         oss << "[x29, #-" << offset << "]";
-    //     } else {
-    //         // 如果没有有效偏移，使用默认表示
-    //         oss << "[x29, #-" << value << "]";
-    //     }
-    //     return oss.str();
-    // }
-    
     switch (type) {
         case ARMOperandType::REGISTER:
-            // 如果是X0-X30，直接打印xNN
-            if(ifAlloca)
+            // 如果是被标记为alloca的操作数，特殊处理
+            if(ifAlloca) {
                 Utils::Debug::warn("Alloca: " + std::to_string(value));
-            if (value >= static_cast<int>(::ARM::Register::X0) && value <= static_cast<int>(::ARM::Register::X30)) {
-                oss << "x" << (value - static_cast<int>(::ARM::Register::X0));
+                
+                if (value >= 100) { // 虚拟寄存器
+                    int offset = module ? module->getVarOffset(funct, value) : 0;
+                    if(offset!=0)
+                        oss <<"[x29,#"<<offset<<"]";
+                    else
+                        oss <<"[x29]";
+                    return oss.str();
+                }
             }
-            // 如果是V0-V31，打印为sNN (标量单精度浮点)
-            else if (value >= static_cast<int>(::ARM::Register::V0) && value <= static_cast<int>(::ARM::Register::V31)) {
-                oss << "s" << (value - static_cast<int>(::ARM::Register::V0));
-            }
-            // 特殊寄存器：31号寄存器，根据isSP标志区分sp和xzr
+            
+            if (value >= 100) { // 虚拟寄存器
+                Utils::Debug::warn("在toString中发现未分配的虚拟寄存器: v" + std::to_string(value - 100));
+                oss << "v" << (value - 100);
+            } 
             else if (value == 31) {
                 if (isSP) {
                     oss << "sp";  // 栈指针
@@ -63,30 +64,20 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
                     oss << "xzr"; // 零寄存器
                 }
             }
-            else if (value >= 100) { // 虚拟寄存器
-                // 虚拟寄存器不应该出现在这里，因为已经进行了寄存器分配
-                // 但是为了调试目的，仍然保留虚拟寄存器的输出格式
-                int offset=module->getVarOffset(funct,value);
-                Utils::Debug::warn("offset:" + std::to_string(offset));
-                if(!ifAlloca)
-                {
-                    Utils::Debug::warn("在toString中发现未分配的虚拟寄存器: v" + std::to_string(value - 100));
-                    oss << "v" << (value - 100);
+            else { // 物理寄存器
+                // 根据寄存器类型使用不同前缀
+                switch (regType) {
+                    case ARMRegType::INT:
+                        oss << "w" << value;
+                        break;
+                    case ARMRegType::FLOAT:
+                        oss << "s" << value;
+                        break;
+                    case ARMRegType::ADDR:
+                    default:
+                        oss << "x" << value;
+                        break;
                 }
-                else
-                {
-                    if(offset!=0)
-                        oss <<"[x29,#"<<offset<<"]";
-                    else
-                        oss <<"[x29]";
-                }
-            }
-            else if (value >= 0 && value < 100) { // 物理寄存器
-                // 对于物理寄存器，简单地打印为数字形式
-                oss << "x" << value;
-            }
-            else {
-                oss << "UNKNOWN_REG(" << value << ")";
             }
             break;
             
@@ -96,23 +87,19 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
             
         case ARMOperandType::MEMORY:
             oss << "[";
-            // 打印基址寄存器
-            if (value >= static_cast<int>(::ARM::Register::X0) && value <= static_cast<int>(::ARM::Register::X30)) {
-                oss << "x" << (value - static_cast<int>(::ARM::Register::X0));
-            } else if (value == 31) {
+            // 内存基址寄存器总是使用x寄存器(64位地址)
+            if (value == 31) {
                 if (isSP) {
-                    oss << "sp";  // 栈指针
+                    oss << "sp";
                 } else {
-                    oss << "xzr"; // 零寄存器
+                    oss << "xzr";
                 }
             } else if (value >= 100) { // 虚拟寄存器
-                // 虚拟寄存器不应该出现在这里，因为已经进行了寄存器分配
                 Utils::Debug::warn("在内存操作数中发现未分配的虚拟寄存器: v" + std::to_string(value - 100));
                 oss << "v" << (value - 100);
-            } else if (value >= 0 && value < 100) { // 物理寄存器
-                oss << "x" << value;
             } else {
-                oss << "UNKNOWN_REG(" << value << ")";
+                // 内存地址必须使用x寄存器，不管寄存器类型是什么
+                oss << "x" << value;
             }
             
             // 如果有偏移量，打印偏移量
@@ -124,7 +111,18 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
             break;
             
         case ARMOperandType::LABEL:
-            oss << label;
+            // 处理全局变量符号
+            if (isGlobalSymbol()) {
+                // 如果是在内存操作数上下文中使用的全局变量，添加适当的前缀
+                if (isLo12Symbol()) {
+                    oss << label;
+                } else {
+                    oss << label;
+                }
+            } else {
+                // 普通标签
+                oss << label;
+            }
             break;
             
         case ARMOperandType::CONDITION:
@@ -151,61 +149,103 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
 }
 
 void ARMInstruction::replaceVirtualRegisters(const std::map<int, ::ARM::Register>& regMapping) {
-    // 遍历所有操作数
-    for (size_t i = 0; i < operands.size(); ++i) {
-        ARMOperand& op = operands[i];
-        
-        // 处理寄存器类型的操作数
-        if (op.isRegister()) {
-            // 跳过被标记为alloca的操作数
-            if (op.isAlloca()) {
-                continue;
+    for (auto& op : operands) {
+        if (op.isVirtualRegister()) {
+            int vregNum = op.getValue();
+            auto it = regMapping.find(vregNum);
+            if (it != regMapping.end()) {
+                ::ARM::Register physReg = it->second;
+                // 将枚举转换为整数值
+                int regNum = static_cast<int>(physReg);
+                // 保留原始寄存器类型
+                ARMRegType originalType = op.getRegType();
+                op = ARMOperand::createRegister(regNum, false, originalType);
+                Utils::Debug::info("[寄存器映射] 虚拟寄存器 v" + std::to_string(vregNum - 100) + 
+                                " -> 物理寄存器 " + std::to_string(regNum) + 
+                                ", 类型: " + op.getRegTypeName());
+            }
+        }
+    }
+    
+    // 特殊处理MOV指令，确保源寄存器和目标寄存器类型匹配
+    if (type == ARMInstrType::MOV && operands.size() >= 2) {
+        // 如果是寄存器到寄存器的移动，确保类型匹配
+        if (operands[0].isRegister() && operands[1].isRegister()) {
+            // 获取目标寄存器和源寄存器的类型
+            ARMRegType dstType = operands[0].getRegType();
+            ARMRegType srcType = operands[1].getRegType();
+            
+            Utils::Debug::info("[MOV指令类型检查] 目标寄存器类型=" + operands[0].getRegTypeName() + 
+                            ", 源寄存器类型=" + operands[1].getRegTypeName());
+            
+            // 记录检查发生
+            if (ARMModule* module = getParentFunction() ? getParentFunction()->getParent() : nullptr) {
+                module->recordRegWidthCheck();
             }
             
-            int regNum = static_cast<int>(op.getValue());
-            
-            // 检查是否为虚拟寄存器（编号大于等于100）
-            if (regNum >= 100) {
-                // 在映射表中查找对应的物理寄存器
-                auto it = regMapping.find(regNum);
-                if (it != regMapping.end()) {
-                    // 创建新的物理寄存器操作数并替换
-                    ::ARM::Register physReg = it->second;
-                    ARMOperand newOp = ARMOperand::createRegister(static_cast<int>(physReg));
-                    operands[i] = newOp;
-                    
-                    Utils::Debug::verbose("替换虚拟寄存器 v" + std::to_string(regNum - 100) + 
-                                        " 为物理寄存器 " + ::ARM::RegisterInfo::getName(physReg));
-                } else {
-                    Utils::Debug::error("虚拟寄存器 v" + std::to_string(regNum - 100) + 
-                                     " 没有对应的物理寄存器映射");
+            // 如果类型不匹配，调整源寄存器类型以匹配目标寄存器
+            if (dstType != srcType) {
+                Utils::Debug::warn("[MOV指令类型不匹配] 目标=" + operands[0].getRegTypeName() + 
+                               ", 源=" + operands[1].getRegTypeName() + 
+                               ", 将调整源寄存器类型以匹配目标");
+                
+                // 记录不匹配发生
+                if (ARMModule* module = getParentFunction() ? getParentFunction()->getParent() : nullptr) {
+                    module->recordRegWidthMismatch();
+                }
+                
+                // 创建一个新的操作数，使用相同的寄存器号但类型匹配目标寄存器
+                operands[1] = ARMOperand::createRegister(
+                    operands[1].getValue(),
+                    operands[1].isStackPointer(),
+                    dstType
+                );
+                
+                // 记录修复完成
+                if (ARMModule* module = getParentFunction() ? getParentFunction()->getParent() : nullptr) {
+                    module->recordRegWidthFixed();
+                }
+                
+                // 对于整数操作，应该确保一致使用32位寄存器（w）
+                if (dstType == ARMRegType::INT) {
+                    Utils::Debug::info("[整数操作] 确保使用32位寄存器(w)进行整数操作");
                 }
             }
         }
-        // 处理内存操作数的基址寄存器
-        else if (op.isMemory()) {
-            int baseReg = static_cast<int>(op.getValue());
-            int offset = op.getOffset();
+    }
+    
+    // 特殊处理SUB指令，确保整数运算使用32位寄存器
+    if (type == ARMInstrType::SUB && operands.size() >= 3) {
+        bool needsWarning = false;
+        bool useInt = true;
+        
+        // 检查是否所有操作数都是寄存器，如果是，则确保它们都是同一类型
+        for (size_t i = 0; i < operands.size(); ++i) {
+            if (operands[i].isRegister()) {
+                if (operands[i].getRegType() != ARMRegType::INT) {
+                    needsWarning = true;
+                    if (i == 0) { // 如果第一个操作数（目标）不是INT类型
+                        useInt = false;
+                    }
+                }
+            }
+        }
+        
+        if (needsWarning) {
+            Utils::Debug::warn("[SUB指令类型不一致] 检测到寄存器类型不一致，" + 
+                          std::string(useInt ? "将使用INT(w)类型" : "将使用目标寄存器类型"));
             
-            // 如果基址寄存器是虚拟寄存器，需要替换
-            if (baseReg >= 100) {
-                auto it = regMapping.find(baseReg);
-                if (it != regMapping.end()) {
-                    // 创建新的内存操作数，使用物理寄存器作为基址
-                    ::ARM::Register physReg = it->second;
-                    ARMOperand newOp = ARMOperand::createMemory(static_cast<int>(physReg), offset);
-                    operands[i] = newOp;
-                    
-                    Utils::Debug::verbose("替换内存操作数中的虚拟寄存器 v" + std::to_string(baseReg - 100) + 
-                                        " 为物理寄存器 " + ::ARM::RegisterInfo::getName(physReg));
-                } else {
-                    Utils::Debug::error("内存操作数中的虚拟寄存器 v" + std::to_string(baseReg - 100) + 
-                                     " 没有对应的物理寄存器映射");
-                    
-                    // 如果找不到映射，将基址寄存器替换为帧指针，避免未替换的虚拟寄存器
-                    ARMOperand newOp = ARMOperand::createMemory(static_cast<int>(::ARM::Register::FP), 0);
-                    operands[i] = newOp;
-                    Utils::Debug::warn("将未映射的内存基址寄存器替换为帧指针 [fp]");
+            // 根据决策调整所有寄存器操作数的类型
+            for (auto& op : operands) {
+                if (op.isRegister()) {
+                    ARMRegType targetType = useInt ? ARMRegType::INT : operands[0].getRegType();
+                    if (op.getRegType() != targetType) {
+                        op = ARMOperand::createRegister(
+                            op.getValue(),
+                            op.isStackPointer(),
+                            targetType
+                        );
+                    }
                 }
             }
         }
@@ -216,12 +256,10 @@ std::string ARMInstruction::toString() const {
     std::ostringstream oss;
     
     // 获取指令名称
-    //Utils::Debug::warn("1");
     std::string name = ::ARM::InstructionSet::getOpcodeName(type);
-    //Utils::Debug::warn("2");
     // 转换为小写
     std::transform(name.begin(), name.end(), name.begin(), ::tolower);
-    //Utils::Debug::warn("3");
+    
     // 特殊处理条件分支指令BCOND
     if (type == ARMInstrType::BCOND) {
         // 使用条件分支专用格式
@@ -240,20 +278,30 @@ std::string ARMInstruction::toString() const {
     }
     
     // 添加操作数
-    for (size_t i = 0; i < operands.size(); ++i) {
-        if (i == 0) {
-            oss << " ";
-        } else {
-            oss << ", ";
-        }
-        //Utils::Debug::warn("3");
-        oss << operands[i].toString();
-        //Utils::Debug::warn("4");
-        // 特殊处理MOVZ和MOVK指令的移位参数
-        if ((type == ARMInstrType::MOVZ || type == ARMInstrType::MOVK) && i == 1 && i + 1 < operands.size()) {
-            // 第三个操作数是移位值
-            oss << ", lsl #" << operands[i+1].getValue();
-            i++; // 跳过下一个操作数，因为已经处理过了
+    if (!operands.empty()) {
+        oss << " ";
+        
+        // 输出所有操作数
+        for (size_t i = 0; i < operands.size(); ++i) {
+            if (i > 0) {
+                oss << ", ";
+            }
+            
+            // 特殊处理ADD指令的:lo12:符号
+            if (type == ARMInstrType::ADD && i == 2 && 
+                operands[i].isLabel() && 
+                operands[i].getLabel().find(":lo12:") == 0) {
+                oss << operands[i].toString();
+            } else {
+                oss << operands[i].toString();
+            }
+            
+            // 特殊处理MOVZ和MOVK指令的移位参数
+            if ((type == ARMInstrType::MOVZ || type == ARMInstrType::MOVK) && i == 1 && i + 1 < operands.size()) {
+                // 第三个操作数是移位值
+                oss << ", lsl #" << operands[i+1].getValue();
+                i++; // 跳过下一个操作数，因为已经处理过了
+            }
         }
     }
     
@@ -304,6 +352,70 @@ std::string ARMInstruction::toStringR(ARMModule* module,ARMFunction* funct) cons
     }
     
     return oss.str();
+}
+
+ARMRegType ARMInstruction::determineRegisterType(size_t opIndex) const {
+    // 对于特定指令类型，返回适合的寄存器类型
+    
+    // 1. 内存操作指令的基址寄存器总是使用地址寄存器(x)
+    if ((type == ARMInstrType::LDR || type == ARMInstrType::STR) && opIndex > 0) {
+        const auto& op = getOperand(opIndex);
+        if (op.isMemory()) {
+            return ARMRegType::ADDR;
+        }
+    }
+    
+    // 2. 处理LDR指令的目标寄存器
+    if (type == ARMInstrType::LDR && opIndex == 0 && operands.size() > 1) {
+        // 检查第二个操作数是否是全局变量符号
+        const auto& src = getOperand(1);
+        if (src.isGlobalSymbol()) {
+            // 使用全局变量自身的类型信息
+            return src.getRegType();
+        }
+        
+        // 如果目标寄存器已经有类型信息，优先使用
+        if (operands[0].getRegType() != ARMRegType::ADDR) {
+            return operands[0].getRegType();
+        }
+    }
+    
+    // 3. 处理STR指令的源寄存器
+    if (type == ARMInstrType::STR && opIndex == 0) {
+        // 如果源操作数已经有类型信息，优先使用
+        if (operands[0].getRegType() != ARMRegType::ADDR) {
+            return operands[0].getRegType();
+        }
+    }
+    
+    // 4. 处理MOV指令
+    if (type == ARMInstrType::MOV && opIndex == 0) {
+        // 目标寄存器类型应该与源寄存器匹配
+        if (operands.size() > 1) {
+            // 如果源操作数是立即数，默认使用INT类型
+            if (operands[1].isImmediate()) {
+                return ARMRegType::INT;
+            }
+            // 否则使用源寄存器的类型
+            return operands[1].getRegType();
+        }
+    }
+    
+    // 5. 算术指令默认使用INT寄存器
+    if (type == ARMInstrType::ADD || type == ARMInstrType::SUB || 
+        type == ARMInstrType::MUL || type == ARMInstrType::SDIV) {
+        return ARMRegType::INT;
+    }
+    
+    // 6. 浮点指令使用FLOAT寄存器
+    if (type == ARMInstrType::FADD || type == ARMInstrType::FSUB || 
+        type == ARMInstrType::FMUL || type == ARMInstrType::FDIV ||
+        type == ARMInstrType::FCVT) {
+        return ARMRegType::FLOAT;
+    }
+    
+    // 默认使用地址寄存器类型
+    return ARMRegType::ADDR;
 }
 
 } // namespace ARM

@@ -377,9 +377,17 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
     // 如果有栈帧大小，分配栈空间
     int stackSize = func->getStackFrameSize();
     if (stackSize > 0) {
-        // 确保栈对齐到16字节
+        // 记录原始栈大小
+        int originalStackSize = stackSize;
+        
+        // 确保栈对齐到16字节 - ARM64 ABI要求
         if (stackSize % 16 != 0) {
-            stackSize = (stackSize + 15) & ~15;
+            int paddingNeeded = 16 - (stackSize % 16);
+            stackSize = (stackSize + 15) & ~15;  // 向上取整到16的倍数
+            
+            // 添加调试注释说明栈对齐调整
+            printIndent();
+            os << "// 栈大小 " << originalStackSize << " 字节已调整为 " << stackSize << " 字节以满足16字节对齐要求\n";
         }
         
         printIndent();
@@ -401,9 +409,14 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
     // 如果有栈帧大小，释放栈空间
     int stackSize = func->getStackFrameSize();
     if (stackSize > 0) {
-        // 确保栈对齐到16字节
+        // 确保栈对齐到16字节 - ARM64 ABI要求
         if (stackSize % 16 != 0) {
-            stackSize = (stackSize + 15) & ~15;
+            int paddingNeeded = 16 - (stackSize % 16);
+            stackSize = (stackSize + 15) & ~15;  // 向上取整到16的倍数
+            
+            // 添加调试注释说明栈对齐调整
+            printIndent();
+            os << "// 恢复栈指针，使用对齐后的栈大小 " << stackSize << " 字节\n";
         }
         
         printIndent();

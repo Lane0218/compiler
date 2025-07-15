@@ -20,6 +20,7 @@
 #include "ARMInstructionSet.h"
 #include "ARMRegisterInfo.h"
 #include "ARMInstruction.h"
+#include "utils/Debug.h" // 添加Debug头文件
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -212,12 +213,24 @@ private:
         int offset;      // 相对于FP的偏移量（由栈布局计算）
     };
     
+    // 寄存器宽度不匹配统计
+    struct RegisterWidthStats {
+        int totalChecks;        // 总共执行的寄存器宽度检查次数
+        int mismatchCount;      // 检测到的宽度不匹配次数
+        int fixedCount;         // 成功修复的不匹配次数
+        
+        RegisterWidthStats() : totalChecks(0), mismatchCount(0), fixedCount(0) {}
+    };
+    
     // 函数到变量分配信息的映射
     std::unordered_map<ARMFunction*, std::unordered_map<int,VarAllocation>> varAllocations;
     std::unordered_map<ARMFunction*, std::queue<int>> AllocationOrder;
     
     // 溢出寄存器信息
     std::unordered_map<ARMFunction*, std::unordered_map<int, int>> spilledRegs; // vreg -> offset
+    
+    // 寄存器宽度统计信息
+    RegisterWidthStats regWidthStats;
 
 public:
     ARMModule(const std::string& name);
@@ -246,8 +259,18 @@ public:
     void calculateLocalVarLayout(ARMFunction* func);
     void calculateStackLayout(ARMFunction* func);
     int getVarOffset(ARMFunction* func, int regNum);
-    
     void addCallerSaved_and_adjustLocalVariable(ARMFunction* func);
+    
+    // 寄存器宽度管理
+    void recordRegWidthCheck() { regWidthStats.totalChecks++; }
+    void recordRegWidthMismatch() { regWidthStats.mismatchCount++; }
+    void recordRegWidthFixed() { regWidthStats.fixedCount++; }
+    const RegisterWidthStats& getRegWidthStats() const { return regWidthStats; }
+    void printRegWidthStats() const {
+        Utils::Debug::info("寄存器宽度检查统计: 总检查次数=" + std::to_string(regWidthStats.totalChecks) + 
+                         ", 发现不匹配=" + std::to_string(regWidthStats.mismatchCount) + 
+                         ", 已修复=" + std::to_string(regWidthStats.fixedCount));
+    }
     
     // No copy constructor or assignment
     ARMModule(const ARMModule&) = delete;

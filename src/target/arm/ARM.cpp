@@ -532,7 +532,7 @@ void ARMModule::calculateLocalVarLayout(ARMFunction* func)
         {
             int vreg=allocOrder.front();
             auto var=&varAllocations[func][vreg];
-            int alignedSize = (var->size + 7) & ~7;
+            int alignedSize = (var->size + 7) & ~7;  // 8字节对齐
             variableSpace += alignedSize;
             // 设置变量相对于FP的偏移量
             var->offset = -1*stackSize;
@@ -540,6 +540,22 @@ void ARMModule::calculateLocalVarLayout(ARMFunction* func)
             allocOrder.pop();
         }
     }
+    
+    // 记录原始栈大小
+    int originalStackSize = stackSize;
+    
+    // 确保16字节对齐
+    if (stackSize % 16 != 0) {
+        int padding = 16 - (stackSize % 16);
+        stackSize += padding;
+        Utils::Debug::info("栈对齐: 函数 " + func->getName() + " 栈大小从 " + 
+                          std::to_string(originalStackSize) + " 字节调整为 " + 
+                          std::to_string(stackSize) + " 字节 (16字节对齐)");
+    } else {
+        Utils::Debug::info("栈对齐: 函数 " + func->getName() + " 栈大小已是16字节对齐: " + 
+                          std::to_string(stackSize) + " 字节");
+    }
+    
     func->currentStackSize=stackSize;
 }
 
@@ -552,17 +568,25 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
     // 计算栈帧大小
     int stackSize = func->currentStackSize; // 基础栈帧大小，用于保存FP/LR
 
+    // 记录原始栈大小
+    int originalStackSize = stackSize;
     
-    // 4. 确保栈帧总大小16字节对齐
+    // 确保栈帧总大小16字节对齐 - ARM64 ABI要求
     if (stackSize % 16 != 0) {
         int padding = 16 - (stackSize % 16);
         stackSize += padding;
+        Utils::Debug::info("栈布局: 函数 " + func->getName() + " 栈帧大小从 " + 
+                          std::to_string(originalStackSize) + " 字节调整为 " + 
+                          std::to_string(stackSize) + " 字节 (16字节对齐)");
+    } else {
+        Utils::Debug::info("栈布局: 函数 " + func->getName() + " 栈帧大小已是16字节对齐: " + 
+                          std::to_string(stackSize) + " 字节");
     }
     
-    // 5. 设置函数的栈帧大小
+    // 设置函数的栈帧大小
     func->setStackFrameSize(stackSize);
     
-    // 6. 检查并清除入口块中已有的栈帧设置指令，避免重复
+    // 检查并清除入口块中已有的栈帧设置指令，避免重复
     for (auto& bb : func->getBasicBlocks()) {
         if (bb->getName() == "entry") {
             // 移除所有重复的变量地址计算指令
@@ -670,12 +694,27 @@ int ARMModule::getVarOffset(ARMFunction* func, int regNum){
 void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
 {
     DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL, "为函数 " + func->getName() + "补全指令 with CallerSaved"+std::to_string(func->usedCallersaved.size()));
-    int additionalStackSize=8*((func->argsNum>=8?8:func->argsNum)+func->usedCallersaved.size());
+    
+    // 计算需要的额外栈空间
+    int additionalStackSize = 8 * ((func->argsNum >= 8 ? 8 : func->argsNum) + func->usedCallersaved.size());
+    
+    // 确保额外栈空间也是16字节对齐
+    int originalAdditionalSize = additionalStackSize;
+    if (additionalStackSize % 16 != 0) {
+        int padding = 16 - (additionalStackSize % 16);
+        additionalStackSize += padding;
+        Utils::Debug::info("调用者保存: 函数 " + func->getName() + " 额外栈空间从 " + 
+                          std::to_string(originalAdditionalSize) + " 字节调整为 " + 
+                          std::to_string(additionalStackSize) + " 字节 (16字节对齐)");
+    } else {
+        Utils::Debug::info("调用者保存: 函数 " + func->getName() + " 额外栈空间已是16字节对齐: " + 
+                          std::to_string(additionalStackSize) + " 字节");
+    }
+    
     std::unordered_map<Register,ARMOperand> positions;
     int offset=additionalStackSize-8;
     for(int i=0;i<8&&i<func->argsNum;++i)
     {
-
         positions[Register(i)]=ARMOperand::createMemory(31,offset);
         offset-=8;
     }

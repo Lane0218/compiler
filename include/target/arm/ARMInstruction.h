@@ -39,6 +39,15 @@ using ARMInstrType = ::ARM::Opcode;
 using ARMCondition = ::ARM::ConditionCode;
 
 /**
+ * @brief ARM寄存器类型
+ */
+enum class ARMRegType {
+    INT,   // 32位整数寄存器 (w0-w30)
+    FLOAT, // 32位浮点寄存器 (s0-s31)
+    ADDR   // 64位地址寄存器 (x0-x30)
+};
+
+/**
  * @brief ARM指令操作数类型
  */
 enum class ARMOperandType {
@@ -57,14 +66,16 @@ enum class ARMOperandType {
 class ARMOperand {
 public:
     // 构造函数
-    ARMOperand() : type(ARMOperandType::NONE), value(0), offset(0), shift(0), shiftType(0), isSP(false),ifAlloca(false),ifSpill(false){}
+    ARMOperand() : type(ARMOperandType::NONE), value(0), offset(0), shift(0), shiftType(0), 
+                  isSP(false), ifAlloca(false), ifSpill(false), regType(ARMRegType::ADDR) {}
     
     // 创建寄存器操作数
-    static ARMOperand createRegister(int regNum, bool isStackPointer = false) {
+    static ARMOperand createRegister(int regNum, bool isStackPointer = false, ARMRegType type = ARMRegType::ADDR) {
         ARMOperand op;
         op.type = ARMOperandType::REGISTER;
         op.value = regNum;
         op.isSP = isStackPointer;
+        op.regType = type;
         if(regNum==32)
         {
             op.value=31;
@@ -73,14 +84,28 @@ public:
         return op;
     }
     
+    // 获取寄存器类型的字符串表示，用于日志和调试
+    std::string getRegTypeName() const {
+        switch (regType) {
+            case ARMRegType::INT:
+                return "INT(w)";
+            case ARMRegType::FLOAT:
+                return "FLOAT(s)";
+            case ARMRegType::ADDR:
+                return "ADDR(x)";
+            default:
+                return "UNKNOWN";
+        }
+    }
+    
     // 创建sp寄存器操作数（栈指针）
     static ARMOperand createStackPointer() {
-        return createRegister(31, true); // 31号寄存器，标记为sp
+        return createRegister(31, true, ARMRegType::ADDR); // 31号寄存器，标记为sp，地址类型
     }
     
     // 创建xzr寄存器操作数（零寄存器）
     static ARMOperand createZeroRegister() {
-        return createRegister(31, false); // 31号寄存器，标记为xzr
+        return createRegister(31, false, ARMRegType::ADDR); // 31号寄存器，标记为xzr，地址类型
     }
     
     // 创建立即数操作数
@@ -123,11 +148,33 @@ public:
         return op;
     }
     
-    // 创建符号操作数（用于全局变量）
-    static ARMOperand createSymbol(const std::string& symbolName) {
+    /**
+     * @brief 创建一个符号操作数（全局变量或函数名）
+     * 
+     * @param symbolName 符号名
+     * @param type 寄存器类型（用于确定加载全局变量时使用的寄存器类型）
+     * @return 符号操作数
+     */
+    static ARMOperand createSymbol(const std::string& symbolName, ARMRegType type = ARMRegType::ADDR) {
         ARMOperand op;
-        op.type = ARMOperandType::LABEL; // 复用标签类型
+        op.type = ARMOperandType::LABEL;
         op.label = symbolName;
+        op.regType = type; // 存储寄存器类型信息
+        return op;
+    }
+    
+    /**
+     * @brief 创建一个带有:lo12:修饰符的符号操作数（用于页内偏移）
+     * 
+     * @param symbolName 符号名
+     * @param type 寄存器类型
+     * @return 带有:lo12:修饰符的符号操作数
+     */
+    static ARMOperand createLo12Symbol(const std::string& symbolName, ARMRegType type = ARMRegType::ADDR) {
+        ARMOperand op;
+        op.type = ARMOperandType::LABEL;
+        op.label = ":lo12:" + symbolName;
+        op.regType = type;
         return op;
     }
     
@@ -145,10 +192,13 @@ public:
                label.find("_") != 0; // 排除内部标签
     }
     
-    // 判断是否为lo12偏移符号
+    /**
+     * @brief 判断是否为带有:lo12:修饰符的符号
+     * 
+     * @return 如果是带有:lo12:修饰符的符号则返回true
+     */
     bool isLo12Symbol() const {
-        return type == ARMOperandType::LABEL && 
-               label.find(":lo12:") == 0;
+        return isLabel() && label.find(":lo12:") == 0;
     }
     
     // 创建带移位的寄存器操作数
@@ -216,6 +266,13 @@ public:
 
     void setSpill(bool spill) { ifSpill=spill; }
     
+    // 获取/设置寄存器类型
+    ARMRegType getRegType() const { return regType; }
+    void setRegType(ARMRegType type) { regType = type; }
+    
+    // 判断寄存器是否为物理寄存器
+    bool isPhysicalRegister() const { return isRegister() && value < 100; }
+    
     // 获取操作数的字符串表示
     std::string toString() const {
         switch (type) {
@@ -227,6 +284,8 @@ public:
                 } else if (value == 31) {
                     return "xzr";
                 } else {
+                    // 在ARMInstruction.cpp中已经实现了详细的寄存器前缀逻辑
+                    // 此处简化为默认使用x前缀，详细逻辑由toStringR实现
                     return "x" + std::to_string(value);
                 }
             case ARMOperandType::IMMEDIATE:
@@ -245,7 +304,7 @@ public:
             case ARMOperandType::LABEL:
                 // 处理特殊的:lo12:偏移表示
                 if (isLo12Symbol()) {
-                    return label;
+                    return label; // 直接返回:lo12:标签
                 } else if (isGlobalSymbol()) {
                     // 全局符号
                     return label;
@@ -279,6 +338,7 @@ private:
     bool isSP;              // 是否为栈指针寄存器（sp vs xzr）
     bool ifAlloca;
     bool ifSpill;
+    ARMRegType regType;     // 寄存器类型（整数/浮点/地址）
 };
 
 /**
@@ -287,87 +347,69 @@ private:
  * 表示一条完整的ARM指令，包括操作码和操作数
  */
 class ARMInstruction {
+private:
+    ARMInstrType type;            // 指令类型
+    std::vector<ARMOperand> operands;  // 操作数列表
+    ARMCondition condition;       // 条件码
+    int shift;                    // 移位值（用于MOVK等指令）
+    ARMBasicBlock* parent;        // 父基本块
+
 public:
-    /**
-     * @brief 构造函数
-     * 
-     * @param type 指令类型
-     */
     ARMInstruction(ARMInstrType type);
     
-    /**
-     * @brief 获取指令类型
-     */
+    // Getters and setters
     ARMInstrType getType() const { return type; }
-    
-    /**
-     * @brief 获取指令条件码
-     */
-    ARMCondition getCondition() const { return condition; }
-    
-    /**
-     * @brief 设置指令条件码
-     * 
-     * @param cond 条件码
-     */
-    void setCondition(ARMCondition cond) { condition = cond; }
-    
-    /**
-     * @brief 添加操作数
-     * 
-     * @param op 操作数
-     */
-    void addOperand(const ARMOperand& op) { operands.push_back(op); }
-    
-    /**
-     * @brief 获取操作数数量
-     */
+    const std::vector<ARMOperand>& getOperands() const { return operands; }
+    std::vector<ARMOperand>& getOperands() { return operands; }
+    const ARMOperand& getOperand(size_t index) const { return operands.at(index); }
+    ARMOperand& getOperand(size_t index) { return operands.at(index); }
     size_t getNumOperands() const { return operands.size(); }
     
-    /**
-     * @brief 获取指定索引的操作数
-     * 
-     * @param index 操作数索引
-     */
-    const ARMOperand& getOperand(size_t index) const { return operands[index]; }
+    // 添加操作数
+    void addOperand(const ARMOperand& operand) { operands.push_back(operand); }
+    
+    // 设置条件码
+    void setCondition(ARMCondition cond) { condition = cond; }
+    ARMCondition getCondition() const { return condition; }
+    
+    // 设置移位值
+    void setShift(int shiftValue) { shift = shiftValue; }
+    int getShift() const { return shift; }
     
     /**
-     * @brief 设置指定索引的操作数
-     * 
-     * @param index 操作数索引
-     * @param op 新的操作数
+     * @brief 获取父基本块
      */
-    void setOperand(size_t index, const ARMOperand& op) { operands[index] = op; }
+    ARMBasicBlock* getParent() const { return parent; }
     
     /**
-     * @brief 替换指令中的虚拟寄存器
-     * 
-     * 根据提供的映射表，将指令中的虚拟寄存器替换为物理寄存器
-     * 
-     * @param regMapping 虚拟寄存器到物理寄存器的映射
+     * @brief 获取父函数
+     * @return 包含此指令的函数指针，如果未找到则返回nullptr
      */
-    virtual void replaceVirtualRegisters(const std::map<int, ::ARM::Register>& regMapping);
+    ARMFunction* getParentFunction() const;
+    
+    /**
+     * @brief 设置指令的父基本块
+     */
+    void setParent(ARMBasicBlock* bb) { parent = bb; }
+    
+    // 替换虚拟寄存器为物理寄存器
+    void replaceVirtualRegisters(const std::map<int, ::ARM::Register>& regMapping);
+
+    /**
+     * @brief 根据指令类型确定寄存器使用情况
+     * 
+     * 判断指定操作数是否应使用特定寄存器类型
+     * 
+     * @param opIndex 操作数索引
+     * @return 适合该操作数的寄存器类型
+     */
+    ARMRegType determineRegisterType(size_t opIndex) const;
     
     /**
      * @brief 获取指令的字符串表示
      */
     std::string toString() const;
     std::string toStringR(ARMModule* module,ARMFunction* funct) const;
-    
-    /**
-     * @brief 设置指令的移位值（用于MOVZ/MOVK等指令）
-     * 
-     * @param shiftValue 移位值
-     */
-    void setShift(int shiftValue) {
-        // 添加移位值作为额外操作数
-        operands.push_back(ARMOperand::createImmediate(shiftValue));
-    }
-    
-private:
-    ARMInstrType type;                  // 指令类型
-    ARMCondition condition;             // 条件码
-    std::vector<ARMOperand> operands;   // 操作数列表
 };
 
 } // namespace ARM
