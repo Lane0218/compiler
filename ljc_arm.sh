@@ -24,7 +24,7 @@ mkdir -p "$OUTPUT_DIR"
 # 配置项（可自定义颜色）
 # =============================================
 LOG_FILE="${OUTPUT_DIR}/${BASE_NAME}.log"
-OUTPUT_ASM="${OUTPUT_DIR}/${BASE_NAME}.s"
+OUTPUT_ASM="${OUTPUT_DIR}/${BASE_NAME}.opt.s"
 OUTPUT_BIN="${OUTPUT_DIR}/${BASE_NAME}"
 
 # ANSI颜色代码

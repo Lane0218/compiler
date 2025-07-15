@@ -19,6 +19,7 @@
 #include <vector>
 #include <memory>
 #include <map>
+#include <cassert> // Added for assert
 
 namespace Target {
 namespace ARM {
@@ -122,12 +123,32 @@ public:
         return op;
     }
     
-    // 创建符号操作数
-    static ARMOperand createSymbol(const std::string& name) {
+    // 创建符号操作数（用于全局变量）
+    static ARMOperand createSymbol(const std::string& symbolName) {
         ARMOperand op;
-        op.type = ARMOperandType::LABEL; // 使用LABEL类型表示符号
-        op.label = name;
+        op.type = ARMOperandType::LABEL; // 复用标签类型
+        op.label = symbolName;
         return op;
+    }
+    
+    // 获取符号名称
+    const std::string& getSymbolName() const {
+        assert(type == ARMOperandType::LABEL);
+        return label;
+    }
+    
+    // 判断是否为全局符号（非标签）
+    bool isGlobalSymbol() const {
+        return type == ARMOperandType::LABEL && 
+               !label.empty() && 
+               label[0] != '.' && 
+               label.find("_") != 0; // 排除内部标签
+    }
+    
+    // 判断是否为lo12偏移符号
+    bool isLo12Symbol() const {
+        return type == ARMOperandType::LABEL && 
+               label.find(":lo12:") == 0;
     }
     
     // 创建带移位的寄存器操作数
@@ -196,7 +217,56 @@ public:
     void setSpill(bool spill) { ifSpill=spill; }
     
     // 获取操作数的字符串表示
-    std::string toString() const;
+    std::string toString() const {
+        switch (type) {
+            case ARMOperandType::REGISTER:
+                if (isVirtualRegister()) {
+                    return "v" + std::to_string(value - 100);
+                } else if (isSP) {
+                    return "sp";
+                } else if (value == 31) {
+                    return "xzr";
+                } else {
+                    return "x" + std::to_string(value);
+                }
+            case ARMOperandType::IMMEDIATE:
+                return "#" + std::to_string(value);
+            case ARMOperandType::MEMORY: {
+                std::string base;
+                if (value == -1) {
+                    base = "sp";
+                } else if (isVirtualRegister()) {
+                    base = "v" + std::to_string(value - 100);
+                } else {
+                    base = "x" + std::to_string(value);
+                }
+                return "[" + base + (offset != 0 ? ", #" + std::to_string(offset) : "") + "]";
+            }
+            case ARMOperandType::LABEL:
+                // 处理特殊的:lo12:偏移表示
+                if (isLo12Symbol()) {
+                    return label;
+                } else if (isGlobalSymbol()) {
+                    // 全局符号
+                    return label;
+                } else {
+                    // 普通标签
+                    return label;
+                }
+            case ARMOperandType::CONDITION:
+                switch (static_cast<ARMCondition>(value)) {
+                    case ARMCondition::EQ: return "eq";
+                    case ARMCondition::NE: return "ne";
+                    case ARMCondition::GT: return "gt";
+                    case ARMCondition::GE: return "ge";
+                    case ARMCondition::LT: return "lt";
+                    case ARMCondition::LE: return "le";
+                    default: return "al";
+                }
+            default:
+                return "<unknown>";
+        }
+    }
     std::string toStringR(ARMModule* module,ARMFunction* funct) const;
     
 private:

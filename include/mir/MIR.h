@@ -9,6 +9,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+#include <cassert> // 添加缺少的头文件
 
 namespace MIR
 {
@@ -147,6 +148,16 @@ public:
     bool isSymbol() const;
     // 添加类型检查方法
     bool isBasicBlock() const;
+    
+    // 添加全局变量辅助方法
+    bool isGlobal() const {
+        return type == OperandType::GlobalSymbol;
+    }
+    
+    const std::string& getGlobalName() const {
+        assert(isGlobal());
+        return symbolName;
+    }
 
     std::string toString() const;
 
