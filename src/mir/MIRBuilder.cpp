@@ -713,7 +713,9 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
             currentMBB->addInstruction(std::move(storeMachineInst));
         }
     }
-    auto callMachineInst = InstructionFactory::createCall(calledFunc->getName(), args);
+    // 使用空参数列表创建CALL指令，因为参数已经通过单独的MOVE指令设置好了
+    std::vector<MachineOperand> emptyArgs;
+    auto callMachineInst = InstructionFactory::createCall(calledFunc->getName(), emptyArgs);
     currentMBB->addInstruction(std::move(callMachineInst));
         // 如果函数有返回值，创建结果寄存器
     if(args.size()>=8)
