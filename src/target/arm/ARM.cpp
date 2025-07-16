@@ -133,18 +133,6 @@ void ARMBasicBlock::insertInstAfter(std::vector<std::unique_ptr<ARMInstruction>>
     }
 }
 
-std::string ARMBasicBlock::toString() const
-{
-    std::ostringstream oss;
-    oss << name << ":\n";
-    
-    for (const auto& instr : instructions) {
-        oss << "    " << instr->toString() << "\n";
-    }
-    
-    return oss.str();
-}
-
 // ARMFunction实现
 
 ARMFunction::ARMFunction(const std::string& name)
@@ -448,61 +436,11 @@ size_t ARMFunction::getInstructionCount() const
     return count;
 }
 
-std::string ARMFunction::toString() const
-{
-    std::ostringstream oss;
-    
-    if (isExternal) {
-        oss << ".extern " << name << "\n";
-    } else {
-        oss << ".global " << name << "\n";
-        oss << name << ":\n";
-        
-        for (const auto& block : basicBlocks) {
-            oss << block->toString();
-        }
-    }
-    
-    return oss.str();
-}
-
 // ARMGlobalVariable实现
 
 ARMGlobalVariable::ARMGlobalVariable(const std::string& name, size_t size)
     : name(name), size(size), alignment(8), isConstant(false)
 {
-}
-
-std::string ARMGlobalVariable::toString() const
-{
-    std::ostringstream oss;
-    
-    oss << ".align " << alignment << "\n";
-    
-    if (isConstant) {
-        oss << ".const ";
-    } else {
-        oss << ".global ";
-    }
-    
-    oss << name << "\n";
-    oss << name << ":\n";
-    
-    // 初始化数据
-    if (!initialData.empty()) {
-        oss << ".byte ";
-        for (size_t i = 0; i < initialData.size(); ++i) {
-            oss << static_cast<int>(initialData[i]);
-            if (i < initialData.size() - 1) {
-                oss << ", ";
-            }
-        }
-        oss << "\n";
-    } else {
-        oss << ".space " << size << "\n";
-    }
-    
-    return oss.str();
 }
 
 // ARMModule实现
@@ -594,7 +532,7 @@ void ARMModule::calculateLocalVarLayout(ARMFunction* func)
         {
             int vreg=allocOrder.front();
             auto var=&varAllocations[func][vreg];
-            int alignedSize = (var->size + 7) & ~7;
+            int alignedSize = (var->size + 7) & ~7;  // 8字节对齐
             variableSpace += alignedSize;
             // 设置变量相对于FP的偏移量
             var->offset = -1*stackSize;
@@ -602,6 +540,22 @@ void ARMModule::calculateLocalVarLayout(ARMFunction* func)
             allocOrder.pop();
         }
     }
+    
+    // 记录原始栈大小
+    int originalStackSize = stackSize;
+    
+    // 确保16字节对齐
+    if (stackSize % 16 != 0) {
+        int padding = 16 - (stackSize % 16);
+        stackSize += padding;
+        Utils::Debug::info("栈对齐: 函数 " + func->getName() + " 栈大小从 " + 
+                          std::to_string(originalStackSize) + " 字节调整为 " + 
+                          std::to_string(stackSize) + " 字节 (16字节对齐)");
+    } else {
+        Utils::Debug::info("栈对齐: 函数 " + func->getName() + " 栈大小已是16字节对齐: " + 
+                          std::to_string(stackSize) + " 字节");
+    }
+    
     func->currentStackSize=stackSize;
 }
 
@@ -614,17 +568,25 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
     // 计算栈帧大小
     int stackSize = func->currentStackSize; // 基础栈帧大小，用于保存FP/LR
 
+    // 记录原始栈大小
+    int originalStackSize = stackSize;
     
-    // 4. 确保栈帧总大小16字节对齐
+    // 确保栈帧总大小16字节对齐 - ARM64 ABI要求
     if (stackSize % 16 != 0) {
         int padding = 16 - (stackSize % 16);
         stackSize += padding;
+        Utils::Debug::info("栈布局: 函数 " + func->getName() + " 栈帧大小从 " + 
+                          std::to_string(originalStackSize) + " 字节调整为 " + 
+                          std::to_string(stackSize) + " 字节 (16字节对齐)");
+    } else {
+        Utils::Debug::info("栈布局: 函数 " + func->getName() + " 栈帧大小已是16字节对齐: " + 
+                          std::to_string(stackSize) + " 字节");
     }
     
-    // 5. 设置函数的栈帧大小
+    // 设置函数的栈帧大小
     func->setStackFrameSize(stackSize);
     
-    // 6. 检查并清除入口块中已有的栈帧设置指令，避免重复
+    // 检查并清除入口块中已有的栈帧设置指令，避免重复
     for (auto& bb : func->getBasicBlocks()) {
         if (bb->getName() == "entry") {
             // 移除所有重复的变量地址计算指令
@@ -732,12 +694,27 @@ int ARMModule::getVarOffset(ARMFunction* func, int regNum){
 void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
 {
     DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL, "为函数 " + func->getName() + "补全指令 with CallerSaved"+std::to_string(func->usedCallersaved.size()));
-    int additionalStackSize=8*((func->argsNum>=8?8:func->argsNum)+func->usedCallersaved.size());
+    
+    // 计算需要的额外栈空间
+    int additionalStackSize = 8 * ((func->argsNum >= 8 ? 8 : func->argsNum) + func->usedCallersaved.size());
+    
+    // 确保额外栈空间也是16字节对齐
+    int originalAdditionalSize = additionalStackSize;
+    if (additionalStackSize % 16 != 0) {
+        int padding = 16 - (additionalStackSize % 16);
+        additionalStackSize += padding;
+        Utils::Debug::info("调用者保存: 函数 " + func->getName() + " 额外栈空间从 " + 
+                          std::to_string(originalAdditionalSize) + " 字节调整为 " + 
+                          std::to_string(additionalStackSize) + " 字节 (16字节对齐)");
+    } else {
+        Utils::Debug::info("调用者保存: 函数 " + func->getName() + " 额外栈空间已是16字节对齐: " + 
+                          std::to_string(additionalStackSize) + " 字节");
+    }
+    
     std::unordered_map<Register,ARMOperand> positions;
     int offset=additionalStackSize-8;
     for(int i=0;i<8&&i<func->argsNum;++i)
     {
-
         positions[Register(i)]=ARMOperand::createMemory(31,offset);
         offset-=8;
     }
@@ -869,43 +846,6 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
 }
 
 
-
-std::string ARMModule::toString() const
-{
-    std::ostringstream oss;
-    
-    // 模块注释头
-    oss << "// Module: " << name << "\n\n";
-    
-    // 添加外部符号声明
-    oss << ".extern _sysy_starttime\n";
-    oss << ".extern _sysy_stoptime\n";
-    oss << ".extern getarray\n";
-    oss << ".extern getch\n";
-    oss << ".extern getfarray\n";
-    oss << ".extern getfloat\n";
-    oss << ".extern getint\n";
-    
-    // 全局变量
-    for (const auto& globalVar : globalVariables) {
-        oss << globalVar->toString() << "\n";
-    }
-    
-    // 函数
-    for (const auto& function : functions) {
-        oss << function->toString() << "\n";
-    }
-    
-    // 添加外部符号声明（用于输出）
-    oss << ".extern putarray\n";
-    oss << ".extern putch\n";
-    oss << ".extern putf\n";
-    oss << ".extern putfarray\n";
-    oss << ".extern putfloat\n";
-    oss << ".extern putint\n";
-    
-    return oss.str();
-}
 
 } // namespace ARM
 } // namespace Target 

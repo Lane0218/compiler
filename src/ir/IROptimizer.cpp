@@ -40,6 +40,7 @@ bool IROptimizer::optimize(sysy::Module *module) {
 
 void IROptimizer::setupDefaultPasses() {
     passManager->addPass(std::make_unique<Mem2RegPass>()); // 先运行mem2reg
+    //passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
     passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
     //passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
     //passManager->addPass(std::make_unique<SimplifyCFG>()); // 简化控制流图

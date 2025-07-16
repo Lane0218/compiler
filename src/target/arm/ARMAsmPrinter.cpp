@@ -278,60 +278,86 @@ void ARMAsmPrinter::printARMInstruction(const ARMInstruction *inst)
     // 打印指令的字符串表示
     os << inst->toStringR(cur_module,cur_func) << "\n";
 }
+// ARMv8 64位全局变量打印
+void ARMAsmPrinter::printARMGlobalVariable(const ARMGlobalVariable *globalVar) {
+    if (!globalVar) return;
 
-// ARM全局变量打印
-void ARMAsmPrinter::printARMGlobalVariable(const ARMGlobalVariable *globalVar)
-{
-    if (!globalVar) {
-        return;
-    }
-    
-    if (globalVar->getAlignment() > 0) {
-        os << ".align " << globalVar->getAlignment() << "\n";
-    }
-    
-    if (globalVar->getConstant()) {
-        os << ".const ";
-    } else {
-        os << ".global ";
-    }
-    os << globalVar->getName() << "\n";
-    os << globalVar->getName() << ":\n";
-    
-    // 初始化数据
+    // 输出 .type
+    os << ".type\t" << globalVar->getName() << ",@object\n";
+
+    // 判断是否有初值
     const auto &data = globalVar->getInitialData();
-    if (!data.empty()) {
-        printIndent();
-        os << ".byte ";
-        for (size_t j = 0; j < data.size(); ++j) {
-            os << static_cast<int>(data[j]);
-            if (j < data.size() - 1) {
-                os << ", ";
-            }
-        }
-        os << "\n";
-    } else if (globalVar->getSize() > 0) {
-        printIndent();
-        os << ".space " << globalVar->getSize() << "\n";
+    bool hasInit = !data.empty();
+    bool isConst= globalVar->getConstant();
+
+    // 有初值用 .data，无初值用 .bss
+    if (isConst) {
+        os << ".section\t.rodata,\"a\",@progbits\n";
+    } 
+    else if (hasInit) {
+        os << ".data\n";
+    } else {
+        os << ".bss\n";
     }
-    
-    os << "\n";
+
+    // .globl
+    os << ".globl\t" << globalVar->getName() << "\n";
+    // .p2align 2
+    os << ".p2align\t2\n";
+    // 符号名
+    os << globalVar->getName() << ":\n";
+
+    // 数据内容
+    if (hasInit) {
+        // 按4字节输出 .word
+        size_t n = data.size() / 4;
+        for (size_t i = 0; i < n; ++i) {
+            uint32_t val = 0;
+            for (size_t j = 0; j < 4; ++j) {
+                val |= (static_cast<uint32_t>(data[i*4+j]) << (j*8));
+            }
+            os << "\t.word\t" << val << "\n";
+        }
+        // 剩余不足4字节的用 .byte
+        size_t rem = data.size() % 4;
+        if (rem) {
+            os << "\t.byte\t";
+            for (size_t j = 0; j < rem; ++j) {
+                os << static_cast<int>(data[n*4+j]);
+                if (j < rem-1) os << ", ";
+            }
+            os << "\n";
+        }
+    } else if (globalVar->getSize() > 0) {
+        // 未初始化变量用 .word 0 或 .zero/.space
+        // 这里用 .word 0 填充，和 llc 输出一致
+        size_t sz = globalVar->getSize();
+        size_t n = sz / 4;
+        for (size_t i = 0; i < n; ++i) {
+            os << "\t.word\t0\n";
+        }
+        size_t rem = sz % 4;
+        if (rem) {
+            os << "\t.zero\t" << rem << "\n";
+        }
+    }
+
+    // .size
+    os << ".size\t" << globalVar->getName() << ", " << globalVar->getSize() << "\n\n";
 }
 
-// 打印全局数据部分
-void ARMAsmPrinter::printARMGlobalData(const ARMModule *module)
-{
+// 打印全局数据部分 - 改进版本
+void ARMAsmPrinter::printARMGlobalData(const ARMModule *module) {
     if (!module || module->getGlobalVariableCount() == 0) {
         return;
     }
-    
-    os << ".data\n";
-    
+
     for (size_t i = 0; i < module->getGlobalVariableCount(); ++i) {
         const auto& globalVar = module->getGlobalVariables()[i];
         printARMGlobalVariable(globalVar.get());
     }
 }
+
 
 // ARM函数序言
 void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
@@ -351,9 +377,17 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
     // 如果有栈帧大小，分配栈空间
     int stackSize = func->getStackFrameSize();
     if (stackSize > 0) {
-        // 确保栈对齐到16字节
+        // 记录原始栈大小
+        int originalStackSize = stackSize;
+        
+        // 确保栈对齐到16字节 - ARM64 ABI要求
         if (stackSize % 16 != 0) {
-            stackSize = (stackSize + 15) & ~15;
+            int paddingNeeded = 16 - (stackSize % 16);
+            stackSize = (stackSize + 15) & ~15;  // 向上取整到16的倍数
+            
+            // 添加调试注释说明栈对齐调整
+            printIndent();
+            os << "// 栈大小 " << originalStackSize << " 字节已调整为 " << stackSize << " 字节以满足16字节对齐要求\n";
         }
         
         printIndent();
@@ -375,9 +409,14 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
     // 如果有栈帧大小，释放栈空间
     int stackSize = func->getStackFrameSize();
     if (stackSize > 0) {
-        // 确保栈对齐到16字节
+        // 确保栈对齐到16字节 - ARM64 ABI要求
         if (stackSize % 16 != 0) {
-            stackSize = (stackSize + 15) & ~15;
+            int paddingNeeded = 16 - (stackSize % 16);
+            stackSize = (stackSize + 15) & ~15;  // 向上取整到16的倍数
+            
+            // 添加调试注释说明栈对齐调整
+            printIndent();
+            os << "// 恢复栈指针，使用对齐后的栈大小 " << stackSize << " 字节\n";
         }
         
         printIndent();

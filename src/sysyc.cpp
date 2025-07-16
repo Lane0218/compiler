@@ -552,6 +552,11 @@ int main(int argc, char **argv)
         asmPrinter.printARMModule(armModule.get());
         std::string asmCode = asmStream.str();
         
+        // 输出寄存器宽度统计信息
+        Utils::Debug::info("=== 寄存器宽度统计信息 ===");
+        armModule->printRegWidthStats();
+        Utils::Debug::info("=========================");
+        
         // 保存汇编代码
         writeToFile(asmCode, baseFileName + ".s");
         
