@@ -34,6 +34,73 @@ ARMFunction* ARMInstruction::getParentFunction() const {
 ARMInstruction::ARMInstruction(ARMInstrType type) : type(type), condition(ARMCondition::AL), shift(0), parent(nullptr) {
 }
 
+/**
+ * @brief 检查指令是否修改指定寄存器
+ * 
+ * @param regNum 要检查的寄存器编号
+ * @return true 如果指令修改了该寄存器，否则为false
+ */
+bool ARMInstruction::modifiesRegister(int regNum) const {
+    // 大多数ARM指令在第一个操作数修改寄存器值
+    if (operands.empty()) {
+        return false;
+    }
+    
+    // 检查指令类型，决定哪些操作数是目标操作数（被修改的）
+    switch (type) {
+        case ARMInstrType::MOV:
+        case ARMInstrType::ADD:
+        case ARMInstrType::SUB:
+        case ARMInstrType::MUL:
+        case ARMInstrType::SDIV:
+        case ARMInstrType::LDR:
+        case ARMInstrType::FMOV:
+        case ARMInstrType::FCVT:
+        case ARMInstrType::FCVTZS:
+            // 这些指令修改第一个操作数
+            if (operands[0].isRegister() && operands[0].getValue() == regNum) {
+                return true;
+            }
+            break;
+            
+        case ARMInstrType::LDP:
+            // LDP修改前两个操作数
+            if ((operands.size() > 0 && operands[0].isRegister() && operands[0].getValue() == regNum) ||
+                (operands.size() > 1 && operands[1].isRegister() && operands[1].getValue() == regNum)) {
+                return true;
+            }
+            break;
+            
+        case ARMInstrType::BL:
+            // 函数调用可能修改r0-r7和r12
+            if (regNum >= 0 && regNum <= 7) {
+                return true; // 假设可能修改所有参数寄存器和返回值寄存器
+            }
+            if (regNum == 12) {
+                return true; // IP寄存器
+            }
+            break;
+            
+        case ARMInstrType::STR:
+        case ARMInstrType::STP:
+        case ARMInstrType::B:
+        case ARMInstrType::CBZ:
+        case ARMInstrType::CBNZ:
+        case ARMInstrType::CMP:
+            // 这些指令不修改任何寄存器
+            return false;
+            
+        default:
+            // 对于其他指令，保守地假设它们可能修改第一个操作数
+            if (!operands.empty() && operands[0].isRegister() && operands[0].getValue() == regNum) {
+                return true;
+            }
+            break;
+    }
+    
+    return false;
+}
+
 std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
     std::ostringstream oss;
     

@@ -392,6 +392,14 @@ public:
      */
     void setParent(ARMBasicBlock* bb) { parent = bb; }
     
+    /**
+     * @brief 检查指令是否修改指定寄存器
+     * 
+     * @param regNum 要检查的寄存器编号
+     * @return true 如果指令修改了该寄存器，否则为false
+     */
+    bool modifiesRegister(int regNum) const;
+    
     // 替换虚拟寄存器为物理寄存器
     void replaceVirtualRegisters(const std::map<int, ::ARM::Register>& regMapping);
 
