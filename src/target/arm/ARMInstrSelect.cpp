@@ -441,6 +441,25 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     Utils::Debug::info("[SUB指令] 生成负数形式: " + subInst->toString());
                     armInsts.push_back(std::move(subInst));
                 }
+                // 处理寄存器减立即数形式: "dst = reg - immediate"
+                else if (op2.isImmediate()) {
+                    // 直接生成 sub dst, src1, #imm 形式的指令
+                    auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+                    subInst->addOperand(dst); // 目标寄存器
+                    
+                    // 将源寄存器1转换为ARM操作数
+                    auto src1 = convertOperand(op1, func);
+                    if (isIntegerOp && src1.getRegType() != ARMRegType::INT) {
+                        src1 = ARMOperand::createRegister(src1.getValue(), src1.isStackPointer(), ARMRegType::INT);
+                    }
+                    subInst->addOperand(src1);
+                    
+                    // 直接添加立即数操作数
+                    subInst->addOperand(ARMOperand::createImmediate(op2.getImmediate()));
+                    
+                    Utils::Debug::info("[SUB指令] 生成立即数形式: " + subInst->toString());
+                    armInsts.push_back(std::move(subInst));
+                }
                 else {
                     // 正常的 SUB 指令
                     auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
