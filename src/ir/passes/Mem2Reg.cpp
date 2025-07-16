@@ -44,23 +44,7 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
                              map<sysy::AllocaInst*, VariableState>& states,
                              IRpass::DomTreeInfo* domTreeInfo) 
 {
-    // ========== 新增：输出所有块的后继关系 ==========
-    /*
-    std::cout << "[mem2reg][CFG后继关系]" << std::endl;
-    for (auto& bb_ptr : function->getBasicBlocks()) {
-        auto* bb = bb_ptr.get();
-        std::cout << "  Block: ";
-        if (bb->hasName()) std::cout << bb->getName();
-        else std::cout << "unnamed";
-        std::cout << "  Successors: ";
-        for (auto succ : bb->getSuccessors()) {
-            if (succ->hasName()) std::cout << succ->getName() << " ";
-            else std::cout << "unnamed ";
-        }
-        std::cout << std::endl;
-    }
-    */
-    // ========== 新增结束 ==========
+
 
     // 1. 初始化值栈 - 修复：使用candidates中的所有alloca
     map<sysy::AllocaInst*, stack<sysy::Value*>> currentValues;
@@ -131,27 +115,6 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
         // 4. 现在才把phi push进栈（遍历到phi所在块时才入栈，保证SSA重命名正确性）
         for (auto& [alloca, phi] : phisInBlock) {
             currentValues[alloca].push(phi);
-            /*
-            // ====== push调试输出 ======
-            std::cout << "[mem2reg][push] BasicBlock: ";
-            if (block->hasName()) std::cout << block->getName();
-            else std::cout << "unnamed";
-            std::cout << ", alloca: ";
-            if (alloca->hasName()) std::cout << alloca->getName();
-            else std::cout << "unnamed_alloca";
-            std::cout << ", value stack size: " << currentValues[alloca].size();
-            std::cout << ", stack top: ";
-            if (!currentValues[alloca].empty() && currentValues[alloca].top()) {
-                std::cout << typeid(*currentValues[alloca].top()).name();
-                if (auto instVal = dynamic_cast<Instruction*>(currentValues[alloca].top())) {
-                    if (instVal->hasName()) std::cout << ":" << instVal->getName();
-                }
-            } else {
-                std::cout << "nullptr";
-            }
-            std::cout << std::endl;
-            // ====== push调试输出结束 ======
-            */
         }
 
         // 3.3 处理普通指令
@@ -163,38 +126,7 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
                 // 直接替换为当前值
                 Value* newValue = currentValues[alloca].top();
                 
-                /*
-                // ====== 新增调试输出（所有alloca的值栈信息） ======
-                std::cout << "[mem2reg][值栈快照] BasicBlock: ";
-                if (block->hasName()) std::cout << block->getName();
-                else std::cout << "unnamed";
-                // 输出当前分支点快照里保存的所有块
-                if (!branchStack.empty()) {
-                    std::cout << "  [分支点快照保存的块]: ";
-                    for (const auto& [savedBlock, _] : branchStack) {
-                        if (savedBlock->hasName()) std::cout << savedBlock->getName() << " ";
-                        else std::cout << "unnamed ";
-                    }
-                    std::cout << std::endl;
-                }
-                for (const auto& [allocaIt, stackVal] : currentValues) {
-                    std::cout << "  alloca: ";
-                    if (allocaIt->hasName()) std::cout << allocaIt->getName();
-                    else std::cout << "unnamed_alloca";
-                    std::cout << ", value stack size: " << stackVal.size();
-                    std::cout << ", stack top: ";
-                    if (!stackVal.empty() && stackVal.top()) {
-                        std::cout << typeid(*stackVal.top()).name();
-                        if (auto instVal = dynamic_cast<Instruction*>(stackVal.top())) {
-                            if (instVal->hasName()) std::cout << ":" << instVal->getName();
-                        }
-                    } else {
-                        std::cout << "nullptr";
-                    }
-                    std::cout << std::endl;
-                }
-                // ====== 新增调试输出结束 ======
-                */
+
                 
                 // 收集所有使用点
                 std::vector<Use*> usesToReplace;
@@ -225,27 +157,6 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
                 // 更新当前值
                 Value* storeValue = store->getValue();
                 currentValues[alloca].push(storeValue);
-                /*
-                // ====== push调试输出 ======
-                std::cout << "[mem2reg][push] BasicBlock: ";
-                if (block->hasName()) std::cout << block->getName();
-                else std::cout << "unnamed";
-                std::cout << ", alloca: ";
-                if (alloca->hasName()) std::cout << alloca->getName();
-                else std::cout << "unnamed_alloca";
-                std::cout << ", value stack size: " << currentValues[alloca].size();
-                std::cout << ", stack top: ";
-                if (!currentValues[alloca].empty() && currentValues[alloca].top()) {
-                    std::cout << typeid(*currentValues[alloca].top()).name();
-                    if (auto instVal = dynamic_cast<Instruction*>(currentValues[alloca].top())) {
-                        if (instVal->hasName()) std::cout << ":" << instVal->getName();
-                    }
-                } else {
-                    std::cout << "nullptr";
-                }
-                std::cout << std::endl;
-                // ====== push调试输出结束 ======
-                */
                 states[alloca].deadInstructions.insert(store);
             }
         }
@@ -280,19 +191,6 @@ void Mem2RegPass::renameVariables(sysy::Function* function,
         // ====== 分支点快照保存 ======
         if (block->getSuccessors().size() > 0) {
             branchStack.emplace_back(block, currentValues);
-            /*
-            // ====== 新增：分支点快照调试输出 ======
-            std::cout << "[mem2reg][分支点快照加入] Block: ";
-            if (block->hasName()) std::cout << block->getName();
-            else std::cout << "unnamed";
-            std::cout << "  当前branchStack: ";
-            for (const auto& [b, _] : branchStack) {
-                if (b->hasName()) std::cout << b->getName() << " ";
-                else std::cout << "unnamed ";
-            }
-            std::cout << std::endl;
-            // ====== 新增结束 ======
-            */
         }
         
        
@@ -678,8 +576,6 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     std::cout << "[Mem2Reg] 预处理总耗时: " << preprocessDuration.count() << " μs" << std::endl;
     // ====== 预处理结束 ======
     
-    // ====== 删除前驱后继调试输出，改为支配树信息输出 ======
-  
     // 2. 收集可提升的alloca指令
     auto collectStart = std::chrono::high_resolution_clock::now();
     std::vector<sysy::AllocaInst*> candidates;
@@ -700,52 +596,7 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     auto domTreeDuration = std::chrono::duration_cast<std::chrono::microseconds>(domTreeEnd - domTreeStart);
     std::cout << "[Mem2Reg] 支配树分析耗时: " << domTreeDuration.count() << " μs" << std::endl;
 
-    // ====== 支配树调试输出 ======
-    /*
-    std::cout << "[mem2reg][支配树 idom]" << std::endl;
-    for (auto& bb_ptr : function->getBasicBlocks()) {
-        auto* bb = bb_ptr.get();
-        std::cout << "  Block: ";
-        if (bb->hasName()) std::cout << bb->getName();
-        else std::cout << "unnamed";
-        auto* idom = domTreeInfo->idom(bb);
-        std::cout << "  idom: ";
-        if (idom) {
-            if (idom->hasName()) std::cout << idom->getName();
-            else std::cout << "unnamed";
-        } else {
-            std::cout << "(entry or null)";
-        }
-        std::cout << std::endl;
-    }
-    std::cout << "[mem2reg][支配者集合]" << std::endl;
-    for (auto& bb_ptr : function->getBasicBlocks()) {
-        auto* bb = bb_ptr.get();
-        std::cout << "  Block: ";
-        if (bb->hasName()) std::cout << bb->getName();
-        else std::cout << "unnamed";
-        std::cout << "  Dominators: ";
-        for (auto* dom : domTreeInfo->getDominators(bb)) {
-            if (dom->hasName()) std::cout << dom->getName() << " ";
-            else std::cout << "unnamed ";
-        }
-        std::cout << std::endl;
-    }
-    std::cout << "[mem2reg][支配边界]" << std::endl;
-    for (auto& bb_ptr : function->getBasicBlocks()) {
-        auto* bb = bb_ptr.get();
-        std::cout << "  Block: ";
-        if (bb->hasName()) std::cout << bb->getName();
-        else std::cout << "unnamed";
-        std::cout << "  Frontier: ";
-        for (auto* df : domTreeInfo->getDominanceFrontier(bb)) {
-            if (df->hasName()) std::cout << df->getName() << " ";
-            else std::cout << "unnamed ";
-        }
-        std::cout << std::endl;
-    }
-    */
-    // ====== 支配树调试输出结束 ======
+
     
     // 获取循环分析
     auto loopStart = std::chrono::high_resolution_clock::now();

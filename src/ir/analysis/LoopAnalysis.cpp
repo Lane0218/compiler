@@ -11,7 +11,7 @@ void LoopAnalysis::analyze(sysy::Function* func, DomTreeInfo* domTreeInfo, LoopI
     if (!func || func->isExternal()) return;
     loopInfo->clear();
     
-    std::cout << "[DEBUG][LoopAnalysis] Analyzing function: " << func->getName() << std::endl;
+
     
     // 初始化所有基本块的循环级别为0
     for (auto& bb : func->getBasicBlocks()) {
@@ -23,18 +23,8 @@ void LoopAnalysis::analyze(sysy::Function* func, DomTreeInfo* domTreeInfo, LoopI
         auto* block = bb.get();
         if (block->getPredecessors().empty()) continue;
         
-        std::cout << "[DEBUG][LoopAnalysis] Checking block: " << block->getName() << std::endl;
         for (auto* pred : block->getPredecessors()) {
-            std::cout << "[DEBUG][LoopAnalysis]   Predecessor: " << pred->getName() 
-                      << ", dominators: ";
-            for (auto* dom : domTreeInfo->getDominators(pred)) {
-                std::cout << dom->getName() << " ";
-            }
-            std::cout << std::endl;
-            
             if (domTreeInfo->getDominators(pred).count(block)) { // 反向边，block为循环头
-                std::cout << "[DEBUG][LoopAnalysis]   Found back edge: " << pred->getName() 
-                          << " -> " << block->getName() << std::endl;
                 addLoopBlocks(func, block, pred, loopInfo);
             }
         }
@@ -45,7 +35,7 @@ void LoopAnalysis::analyze(sysy::Function* func, DomTreeInfo* domTreeInfo, LoopI
         loopGetExits(loop, func);
     }
     
-    std::cout << "[DEBUG][LoopAnalysis] Found " << loopInfo->getLoops().size() << " loops" << std::endl;
+
 }
 
 LoopInfo* LoopAnalysis::build(sysy::Function* func) {

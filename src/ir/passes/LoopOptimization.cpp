@@ -1,10 +1,11 @@
 #include "LoopOptimization.h"
 #include "LICM.h"
 #include "StrengthReduction.h"
+#include "LoopPeeling.h"
 #include "analysis/LoopAnalysis.h"
 #include "analysis/DominatorTree.h"
 #include "IRPassInfo.h"
-#include "Debug.h"
+#include "utils/Debug.h"
 
 namespace IRpass
 {
@@ -29,9 +30,22 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
     for (auto* ptr : loops) {
         if (ptr) loopObjs.push_back(*ptr);
     }
+    
+    // 运行LICM优化
     LICM(function, loopObjs);
+    
+    // 运行强度削弱优化
     StrengthReduction(function, loopObjs);
-    changed = true; // 假设LICM总是有改进
+    
+    // 运行循环剥离Pass
+    /*peelingPass;
+    peelingPass.setPassInfoManager(passInfo);
+    peelingPass.setTarget(function);
+    if (peelingPass.run()) {
+        changed = true;
+    }*/
+    
+    changed = true; 
     DEBUG_INFO("Loop optimization completed for function: " + function->getName());
     return changed;
 }
