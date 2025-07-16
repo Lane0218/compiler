@@ -308,7 +308,6 @@ BasicBlock::BasicBlock(Function *parent, const std::string &name)
 void BasicBlock::removeInstructionSafe(Instruction* inst) {
     if (!inst) return;
     if (inst->deleted) {
-        std::cerr << "[WARNING] removeInstructionSafe: 指令已被删除! inst=" << inst << std::endl;
         return;
     }
     inst->deleted = true;

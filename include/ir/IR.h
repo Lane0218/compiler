@@ -491,11 +491,6 @@ public:
         if (!use) return;
         // 检查 use 是否悬空
         
-        if(this->getKind()==kPhi){
-            std::cout<<"Before removeUse"<<std::endl;
-            printUses();
-        }
-        
         assert(use->getValue() == this && "Use's value does not match this Value!");
         auto it = std::find(uses.begin(), uses.end(), use);
         if (it == uses.end()) {
@@ -503,12 +498,6 @@ public:
             abort();
         }
         uses.remove(use);
-        
-        if(this->getKind()==kPhi){
-            std::cout<<"After removeUse"<<std::endl;
-            printUses();
-        }
-
     }
     bool isConstant() const;
 

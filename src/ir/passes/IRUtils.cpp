@@ -3,6 +3,8 @@
 #include <string>
 #include <unordered_set>
 
+#include "ir/IRBuilder.h"
+
 namespace IRpass {
 
 // 删除指令的安全实现
@@ -106,6 +108,46 @@ void removeDeadInstructions(sysy::Function* func, const std::vector<sysy::Instru
             } else {
                 ++it;
             }
+        }
+    }
+}
+
+void cloneInstructions(sysy::BasicBlock* src, sysy::BasicBlock* dst, std::map<sysy::Value*, sysy::Value*>& valueMap) {
+    if (!src || !dst) return;
+    for (auto& inst : src->getInstructions()) {
+        if (inst->isTerminator()) break;
+        sysy::Instruction* newInst = nullptr;
+        switch (inst->getKind()) {
+            case sysy::Value::kAdd:
+            case sysy::Value::kSub:
+            case sysy::Value::kMul:
+            case sysy::Value::kDiv:
+            case sysy::Value::kRem: {
+                sysy::Value* lhs = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
+                sysy::Value* rhs = valueMap.count(inst->getOperand(1)) ? valueMap[inst->getOperand(1)] : inst->getOperand(1);
+                sysy::IRBuilder builder(dst);
+                newInst = builder.createBinaryInst(inst->getKind(), inst->getType(), lhs, rhs);
+                break;
+            }
+            case sysy::Value::kLoad: {
+                sysy::Value* ptr = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
+                sysy::IRBuilder builder(dst);
+                newInst = builder.createLoadInst(ptr);
+                break;
+            }
+            case sysy::Value::kStore: {
+                sysy::Value* val = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
+                sysy::Value* ptr = valueMap.count(inst->getOperand(1)) ? valueMap[inst->getOperand(1)] : inst->getOperand(1);
+                sysy::IRBuilder builder(dst);
+                newInst = builder.createStoreInst(val, ptr);
+                break;
+            }
+            default:
+                continue;
+        }
+        if (newInst) {
+            dst->getInstructions().push_back(std::unique_ptr<sysy::Instruction>(newInst));
+            valueMap[inst.get()] = newInst;
         }
     }
 }

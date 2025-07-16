@@ -13,4 +13,5 @@ void printCFG(sysy::Function* func, std::ostream& os);
 void renameSSA(sysy::Function* func);
 // 新增：批量安全删除指令
 void removeDeadInstructions(sysy::Function* func, const std::vector<sysy::Instruction*>& toRemove);
+void cloneInstructions(sysy::BasicBlock* src, sysy::BasicBlock* dst, std::map<sysy::Value*, sysy::Value*>& valueMap);
 }

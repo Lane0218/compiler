@@ -1,0 +1,38 @@
+const int threshold = 100;
+int global_config = 1;
+
+int complex_branch_test() {
+    // 测试1: 多层嵌套条件与常量传播
+    int x = (global_config + 3) * 2;  // 应折叠为8 (global_config=1)
+    int y = 0;
+    
+    if (x > 5) {  // 条件为真
+        // 嵌套条件测试
+        if (threshold <= 100) {  // 常量条件为真
+            y = x * 3;  // 应折叠为24
+            if (y % 2 == 0) {  // 条件为真
+                // 循环内的条件分支
+                int i = 0;
+                while(i < 3) {  // 固定次数循环
+                    if (i == 1) {  // 可确定执行路径
+                        y += i;  // 应优化为 y += 1
+                    } else {
+                        y -= (i * 2);  // 应折叠为 y -= 0 或 y -= 4
+                    }
+                    i = i+1;
+                }
+            } else {
+                y = 0;  // 不可达块
+            }
+        } else {
+            y = -1;  // 不可达块
+        }
+    } else {
+        y = x / 2;  // 不可达块
+    }
+
+
+
+
+    return 0;  // 应常量传播为13
+}

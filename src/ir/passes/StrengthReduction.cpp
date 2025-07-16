@@ -1,6 +1,6 @@
-#include "LoopOptimization.h"
-#include "IR.h"
-#include "IRBuilder.h"
+#include "ir/passes/LoopOptimization.h"
+#include "ir/IR.h"
+#include "ir/IRBuilder.h"
 #include <set>
 #include <vector>
 #include <map>
@@ -11,10 +11,7 @@ namespace IRpass {
 // 判断是否为循环计数变量的PHI节点
 static bool isInductionPhi(sysy::PhiInst* phi, const std::set<sysy::BasicBlock*>& loopBlocks, 
                           sysy::Value*& initVal, sysy::Value*& stepVal) {
-    std::cout << "      检查是否为循环变量PHI..." << std::endl;
-    
     if (phi->getNumIncomings() != 2) {
-        std::cout << "        入边数不是2，跳过" << std::endl;
         return false;
     }
 
@@ -22,46 +19,27 @@ static bool isInductionPhi(sysy::PhiInst* phi, const std::set<sysy::BasicBlock*>
     for (int i = 0; i < 2; i++) {
         auto* block = phi->getIncomingBlock(i);
         auto* val = phi->getIncomingValue(i);
-        std::cout << "        检查入边 " << i << ": 块=" << block->getName() 
-                  << ", 值=" << val->getName() << std::endl;
         
         if (loopBlocks.count(block)) {
-            std::cout << "          块在循环内" << std::endl;
             // 循环内值应该是 phi + step
             if (auto* addInst = dynamic_cast<sysy::Instruction*>(val)) {
-                std::cout << "          值是指令: " << addInst->getName() << " (类型=" << addInst->getKind() << ")" << std::endl;
                 if (addInst->getKind() == sysy::Value::kAdd) {
-                    std::cout << "          是加法指令" << std::endl;
                     if (addInst->getOperand(0) == phi) {
                         stepVal = addInst->getOperand(1);
                         loopVal = val;
-                        std::cout << "          左操作数是PHI，右操作数是步长: " << stepVal->getName() << std::endl;
                     } else if (addInst->getOperand(1) == phi) {
                         stepVal = addInst->getOperand(0);
                         loopVal = val;
-                        std::cout << "          右操作数是PHI，左操作数是步长: " << stepVal->getName() << std::endl;
-                    } else {
-                        std::cout << "          操作数不匹配PHI" << std::endl;
                     }
-                } else {
-                    std::cout << "          不是加法指令" << std::endl;
                 }
-            } else {
-                std::cout << "          值不是指令" << std::endl;
             }
         } else {
-            std::cout << "          块在循环外，作为初始值" << std::endl;
             // 循环外值是初始值
             initVal = val;
         }
     }
     
-    bool result = initVal && stepVal && loopVal;
-    std::cout << "        结果: initVal=" << (initVal ? initVal->getName() : "null")
-              << ", stepVal=" << (stepVal ? stepVal->getName() : "null")
-              << ", loopVal=" << (loopVal ? loopVal->getName() : "null")
-              << " -> " << (result ? "true" : "false") << std::endl;
-    return result;
+    return initVal && stepVal && loopVal;
 }
 
 // 判断是否可做强度削弱
@@ -69,7 +47,7 @@ static bool isStrengthReductionCandidate(
     sysy::Instruction* inst,
     sysy::Value* loopVar,
     int& constVal,
-    sysy::Instruction*& loopVarAddInst // 新增参数
+    sysy::Instruction*& loopVarAddInst
 ) {
     loopVarAddInst = nullptr;
     for (auto& instPtr : inst->getParent()->getInstructions()) {
@@ -81,26 +59,19 @@ static bool isStrengthReductionCandidate(
         }
     }
     if (!loopVarAddInst) {
-        std::cout << "        没有找到循环变量加法，跳过" << std::endl;
         return false;
     }
     
     // 只处理整数乘法
     if (inst->getKind() != sysy::Value::kMul || !inst->getType()->isI32()) {
-        std::cout << "        不是整数乘法指令，跳过" << std::endl;
         return false;
     }
    
     if (inst->getParent() != loopVarAddInst->getParent()) {
-        std::cout << "        不在同一块，跳过" << std::endl;
         return false;
     }
     auto* lhs = inst->getOperand(0);
     auto* rhs = inst->getOperand(1);
-    
-    std::cout << "        左操作数: " << lhs->getName() << " (类型: " << lhs->getKind() << ")" << std::endl;
-    std::cout << "        右操作数: " << rhs->getName() << " (类型: " << rhs->getKind() << ")" << std::endl;
-    std::cout << "        循环变量: " << loopVar->getName() << std::endl;
     
     // 检查操作数是否是循环变量或其派生值
     auto isLoopVarOrDerivative = [&](sysy::Value* val) -> bool {
@@ -113,7 +84,6 @@ static bool isStrengthReductionCandidate(
                 auto* op1 = addInst->getOperand(1);
                 if ((op0 == loopVar && op1->getKind() == sysy::Value::kConstant) ||
                     (op1 == loopVar && op0->getKind() == sysy::Value::kConstant)) {
-                    std::cout << "        发现循环变量派生值: " << val->getName() << std::endl;
                     return true;
                 }
             }
@@ -124,16 +94,13 @@ static bool isStrengthReductionCandidate(
     // 一个是循环变量或其派生值，一个是常量
     if (isLoopVarOrDerivative(lhs) && rhs->getKind() == sysy::Value::kConstant) {
         constVal = static_cast<sysy::ConstantValue*>(rhs)->getInt();
-        std::cout << "        ✓ 匹配: 左操作数是循环变量或其派生值，右操作数是常量 " << constVal << std::endl;
         return true;
     }
     if (isLoopVarOrDerivative(rhs) && lhs->getKind() == sysy::Value::kConstant) {
         constVal = static_cast<sysy::ConstantValue*>(lhs)->getInt();
-        std::cout << "        ✓ 匹配: 右操作数是循环变量或其派生值，左操作数是常量 " << constVal << std::endl;
         return true;
     }
     
-    std::cout << "        ✗ 不匹配强度削弱条件" << std::endl;
     return false;
 }
 
@@ -150,41 +117,30 @@ sysy::PhiInst* getHeaderPhiIfInput(sysy::Instruction* mulInst, sysy::BasicBlock*
         if (!phi) break; // PHI一般都在块最前面，遇到非PHI可直接break
         for (int i = 0; i < phi->getNumIncomings(); ++i) {
             if (phi->getIncomingValue(i) == mulInst) {
-                std::cout << "[getHeaderPhiIfInput] 命中循环头PHI: " << phi->getName() << std::endl;
                 return phi;
             }
         }
     }
-    std::cout << "[getHeaderPhiIfInput] 未找到循环头PHI" << std::endl;
     return nullptr;
 }
 
 void StrengthReduction(sysy::Function* function, const std::vector<IRpass::Loop>& loops) {
-    std::cout << "[StrengthReduction] 开始强度削弱优化，函数: " << function->getName() << std::endl;
-    std::cout << "[StrengthReduction] 发现 " << loops.size() << " 个循环" << std::endl;
     for (size_t loopIdx = 0; loopIdx < loops.size(); ++loopIdx) {
         const auto& loop = loops[loopIdx];
-        std::cout << "\n[StrengthReduction] 处理循环 " << loopIdx + 1 << ":" << std::endl;
-        std::cout << "  - 循环头块: " << loop.header->getName() << std::endl;
-        std::cout << "  - 循环块数量: " << loop.blocks.size() << std::endl;
+        
         // 1. 识别循环变量（PHI节点）
         sysy::Value* loopVar = nullptr;
         sysy::Value* initVal = nullptr;
         sysy::Value* stepVal = nullptr;
-        std::cout << "  [步骤1] 查找循环变量..." << std::endl;
         for (std::unique_ptr<sysy::Instruction>& instPtr : loop.header->getInstructions()) {
             if (auto* phi = dynamic_cast<sysy::PhiInst*>(instPtr.get())) {
                 if (isInductionPhi(phi, loop.blocks, initVal, stepVal)) {
                     loopVar = phi;
-                    std::cout << "    ✓ 找到循环变量: " << phi->getName() << std::endl;
-                    std::cout << "      初始值: " << (initVal ? initVal->getName() : "null") << std::endl;
-                    std::cout << "      步长值: " << (stepVal ? stepVal->getName() : "null") << std::endl;
                     break;
                 }
             }
         }
         if (!loopVar) {
-            std::cout << "    ✗ 未找到循环变量，跳过此循环" << std::endl;
             continue;
         }
         // 2. 查找可优化的乘法指令
@@ -198,7 +154,7 @@ void StrengthReduction(sysy::Function* function, const std::vector<IRpass::Loop>
                 }
             }
         }
-        std::cout << "    总共找到 " << constVal2MulInsts.size() << " 组可优化的乘法指令" << std::endl;
+        
         // 找到preheader
         sysy::BasicBlock* preheader = nullptr;
         for (auto* pred : loop.header->getPredecessors()) {
@@ -210,17 +166,14 @@ void StrengthReduction(sysy::Function* function, const std::vector<IRpass::Loop>
         if (!preheader) continue;
         for (auto& [constVal, mulInstList] : constVal2MulInsts) {
             if (mulInstList.empty()) continue;
-            std::cout << "  [步骤3] 优化常量 " << constVal << " 的乘法，共 " << mulInstList.size() << " 个" << std::endl;
+            
             // 3.1 preheader: 创建 initMul
-            //sysy::IRBuilder preheaderBuilder(preheader);
             auto& preInstList = preheader->getInstructions();
             auto preTermIt = preInstList.end();
             if (!preInstList.empty()) {
                 --preTermIt;
             }
             sysy::IRBuilder preheaderBuilder(preheader, preTermIt);
-            
-            
             
             std::map<sysy::BasicBlock*, sysy::Value*> lastReductionValue;
 
@@ -282,9 +235,7 @@ void StrengthReduction(sysy::Function* function, const std::vector<IRpass::Loop>
             }
             
         }
-        std::cout << "  ✓ 循环 " << loopIdx + 1 << " 处理完成" << std::endl;
     }
-    std::cout << "\n[StrengthReduction] 强度削弱优化完成" << std::endl;
 }
 
 } // namespace IRpass

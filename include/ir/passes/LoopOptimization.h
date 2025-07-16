@@ -26,6 +26,9 @@ void LICM(sysy::Function* function, const std::vector<IRpass::Loop>& loops);
 // 强度削弱 (Strength Reduction)
 void StrengthReduction(sysy::Function* function, const std::vector<IRpass::Loop>& loops);
 
+// 循环剥除 (Loop Peeling)
+void runLoopPeeling(sysy::Function* function);
+
 // 循环优化主入口函数
 void runLoopOptimizations(sysy::Function* function);
 
