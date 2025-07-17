@@ -497,14 +497,14 @@ int main(int argc, char **argv)
         Utils::Debug::info("Local variables stack layout calculation completed");
         
         // 添加ARM指令级优化
-        if (optLevel & OPT_ASM) {
-            Utils::Debug::info("Starting ARM instruction-level optimization...");
-            Target::ARM::ARMOptimizer armOptimizer;
-            armOptimizer.optimize(armModule.get());
-            Utils::Debug::info("ARM instruction-level optimization completed");
-        } else {
-            Utils::Debug::info("ARM instruction-level optimization skipped (disabled)");
-        }
+        // if (optLevel & OPT_ASM) {
+        //     Utils::Debug::info("Starting ARM instruction-level optimization...");
+        //     Target::ARM::ARMOptimizer armOptimizer;
+        //     armOptimizer.optimize(armModule.get());
+        //     Utils::Debug::info("ARM instruction-level optimization completed");
+        // } else {
+        //     Utils::Debug::info("ARM instruction-level optimization skipped (disabled)");
+        // }
         
         // 寄存器分配
         Utils::Debug::info("Starting register allocation...");

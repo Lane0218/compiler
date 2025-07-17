@@ -1,4 +1,4 @@
-#include "ir/passes/SCCP.h"
+#include "passes/SCCP.h"
 
 
 

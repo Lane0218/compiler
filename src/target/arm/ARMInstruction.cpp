@@ -16,7 +16,7 @@
 #include "ARM.h"
 #include "ARMInstructionSet.h"
 #include "ARMRegisterInfo.h"
-#include "utils/Debug.h"
+#include "Debug.h"
 #include <sstream>
 #include <cassert>
 #include <algorithm> // 用于std::transform

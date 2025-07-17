@@ -20,7 +20,7 @@
 #include "ARMInstructionSet.h"
 #include "ARMRegisterInfo.h"
 #include "ARMInstruction.h"
-#include "utils/Debug.h" // 添加Debug头文件
+#include "Debug.h" // 添加Debug头文件
 #include <iostream>
 #include <memory>
 #include <sstream>
