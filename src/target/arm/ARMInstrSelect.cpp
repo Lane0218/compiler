@@ -604,12 +604,39 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             break;
         }
         case MIR::MachineOpcode::CMP: {
-            // 生成ARM的CMP指令
+            // 比较指令
             auto cmpInst = std::make_unique<ARMInstruction>(ARMInstrType::CMP);
+            
+            // 添加操作数
             if (mirInst->getNumOperands() >= 2) {
-                cmpInst->addOperand(convertOperand(mirInst->getOperand(0),func));
-                cmpInst->addOperand(convertOperand(mirInst->getOperand(1),func));
+                // 获取操作数
+                auto op1 = convertOperand(mirInst->getOperand(0), func);
+                auto op2 = convertOperand(mirInst->getOperand(1), func);
+                
+                // 检查第一个操作数是否为立即数，如果是则先加载到寄存器中
+                if (op1.isImmediate()) {
+                    // 使用临时寄存器w9存储立即数
+                    int tempReg = 9;  // w9作为通用临时寄存器
+                    int64_t immValue = op1.getValue();
+                    
+                    // 创建MOV指令加载立即数到寄存器
+                    auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                    auto tempRegOp = ARMOperand::createRegister(tempReg, false, ARMRegType::INT);
+                    movInst->addOperand(tempRegOp);
+                    movInst->addOperand(ARMOperand::createImmediate(immValue));
+                    armInsts.push_back(std::move(movInst));
+                    
+                    // 使用寄存器操作数替代立即数
+                    cmpInst->addOperand(tempRegOp);
+                } else {
+                    // 第一个操作数已经是寄存器，直接使用
+                    cmpInst->addOperand(op1);
+                }
+                
+                // 第二个操作数可以是立即数或寄存器
+                cmpInst->addOperand(op2);
             }
+            
             armInsts.push_back(std::move(cmpInst));
             break;
         }
