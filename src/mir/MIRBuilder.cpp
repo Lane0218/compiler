@@ -836,6 +836,50 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
                 return;
             }
 
+            // 新增：从条件操作数中提取比较类型
+            int condType = 1; // 默认为NE (不等于)
+            
+            // 分析比较指令类型
+            if (auto* condVal = irInst->getOperand(0)) {
+                // 判断条件是否来自比较指令
+                if (auto* icmpInst = dynamic_cast<sysy::BinaryInst*>(condVal)) {
+                    if (icmpInst->isCmp()) {
+                        auto cmpKind = icmpInst->getKind();
+                        DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "条件分支比较类型: " + std::to_string(static_cast<int>(cmpKind)));
+                        
+                        switch (cmpKind) {
+                            case sysy::Value::kICmpEQ:
+                            case sysy::Value::kFCmpEQ:
+                                condType = 0; // 等于
+                                break;
+                            case sysy::Value::kICmpNE:
+                            case sysy::Value::kFCmpNE:
+                                condType = 1; // 不等于
+                                break;
+                            case sysy::Value::kICmpGT:
+                            case sysy::Value::kFCmpGT:
+                                condType = 2; // 大于
+                                break;
+                            case sysy::Value::kICmpGE:
+                            case sysy::Value::kFCmpGE:
+                                condType = 3; // 大于等于
+                                break;
+                            case sysy::Value::kICmpLT:
+                            case sysy::Value::kFCmpLT:
+                                condType = 4; // 小于
+                                break;
+                            case sysy::Value::kICmpLE:
+                            case sysy::Value::kFCmpLE:
+                                condType = 5; // 小于等于
+                                break;
+                            default:
+                                DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "未知的比较类型: " + std::to_string(static_cast<int>(cmpKind)));
+                                break;
+                        }
+                    }
+                }
+            }
+
             // ✅ 获取目标基本块
             auto trueBB = irInst->getTrueBlock();
             auto falseBB = irInst->getFalseBlock();
@@ -860,13 +904,16 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
 
             // ✅ 创建条件分支指令
             auto branchInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::BRANCH_COND);
+            // 先添加比较类型作为立即数
+            branchInstr->addOperand(MIR::MachineOperand::createImmediate(condType));
+            // 再添加条件值和目标基本块
             branchInstr->addOperand(condition);
             branchInstr->addOperand(MIR::MachineOperand::createBasicBlock(trueMBB));
             branchInstr->addOperand(MIR::MachineOperand::createBasicBlock(falseMBB));
-            branchInstr->setComment("conditional branch");
+            branchInstr->setComment("conditional branch type=" + std::to_string(condType));
 
             currentMBB->addInstruction(std::move(branchInstr));
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Added conditional branch instruction");
+            DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "添加条件分支指令，比较类型=" + std::to_string(condType));
         }
         else
         {

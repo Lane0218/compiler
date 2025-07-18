@@ -855,13 +855,15 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
     switch (mirInst->getOpcode()) {
         case MIR::MachineOpcode::BRANCH_COND: {
             // 条件分支指令：需要先比较，然后根据条件跳转
-            if (mirInst->getNumOperands() >= 3) {
-                // 条件操作数
-                auto condition = mirInst->getOperand(0);
+            if (mirInst->getNumOperands() >= 4) { // 现在至少有4个操作数：条件类型、条件值、真分支、假分支
+                // 条件类型操作数（我们修改后的第一个操作数）
+                auto condTypeOp = mirInst->getOperand(0);
+                // 条件值操作数（现在是第二个操作数）
+                auto condition = mirInst->getOperand(1);
                 // 真分支目标
-                auto trueTarget = mirInst->getOperand(1);
+                auto trueTarget = mirInst->getOperand(2);
                 // 假分支目标
-                auto falseTarget = mirInst->getOperand(2);
+                auto falseTarget = mirInst->getOperand(3);
                 
                 // 判断是否是特殊的逻辑分支
                 bool isLogicalOrBranch = false;
@@ -885,9 +887,11 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 // 根据比较类型确定使用什么条件码
                 ARMCondition armCond = ARMCondition::EQ; // 默认条件是相等
                 
-                // 如果条件操作数有额外信息描述比较类型
-                if (condition.isImmediate()) {
-                    int condType = condition.getImmediate();
+                // 获取条件类型（现在条件类型总是立即数）
+                if (condTypeOp.isImmediate()) {
+                    int condType = condTypeOp.getImmediate();
+                    Utils::Debug::info("条件分支类型: " + std::to_string(condType));
+                    
                     switch (condType) {
                         case 0: // 等于 - 相等时跳转到真分支
                             armCond = ARMCondition::EQ;
@@ -908,11 +912,13 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                             armCond = ARMCondition::LE;
                             break;
                         default:
+                            Utils::Debug::warn("未知的条件类型: " + std::to_string(condType) + "，使用默认的NE条件码");
                             armCond = ARMCondition::NE; // 默认非零为真
                             break;
                     }
                 } else {
-                    // 非立即数条件（如寄存器），使用NE跳转，即非零值跳转
+                    // 条件类型应该总是立即数，如果不是，这是一个错误
+                    Utils::Debug::error("条件类型不是立即数！使用默认的NE条件码");
                     armCond = ARMCondition::NE;
                 }
                 
@@ -990,6 +996,21 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     auto condBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::BCOND);
                     condBranchInst->addOperand(armTrueTarget);  // 条件满足时跳转到真分支
                     condBranchInst->setCondition(armCond);
+                    
+                    // 添加详细的注释，包括条件类型
+                    std::string condName;
+                    switch (armCond) {
+                        case ARMCondition::EQ: condName = "等于(EQ)"; break;
+                        case ARMCondition::NE: condName = "不等于(NE)"; break;
+                        case ARMCondition::GT: condName = "大于(GT)"; break;
+                        case ARMCondition::GE: condName = "大于等于(GE)"; break;
+                        case ARMCondition::LT: condName = "小于(LT)"; break;
+                        case ARMCondition::LE: condName = "小于等于(LE)"; break;
+                        default: condName = "未知"; break;
+                    }
+                    // Utils::Debug::info可以用来输出调试信息，而不是使用setComment
+                    Utils::Debug::info("生成条件分支指令，条件: " + condName);
+                    
                     armInsts.push_back(std::move(condBranchInst));
                     
                     // 创建无条件分支到假分支
@@ -997,6 +1018,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     uncondBranchInst->addOperand(armFalseTarget);
                     armInsts.push_back(std::move(uncondBranchInst));
                 }
+            } else {
+                Utils::Debug::error("条件分支指令的操作数数量不足，需要至少4个操作数");
             }
             break;
         }
