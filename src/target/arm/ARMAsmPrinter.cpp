@@ -156,7 +156,7 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
         }
         
         // 打印函数尾声
-        Utils::Debug::verbose("生成函数尾声");
+        Utils::Debug::verbose("生成函数尾声 (最后一个基本块)");
         printARMFunctionEpilogue(func);
         
         // 最后打印返回指令
@@ -225,6 +225,12 @@ void ARMAsmPrinter::printARMBasicBlockWithStackCheck(const ARMBasicBlock *block,
         
         if (!skipInstruction)
         {
+            // 检查是否为RET指令，如果是则先生成函数尾声
+            if (armInst->getType() == ::ARM::Opcode::RET) {
+                Utils::Debug::info("在基本块 " + block->getName() + " 中发现RET指令，生成函数尾声");
+                printARMFunctionEpilogue(block->getParent());
+            }
+            
             printARMInstruction(armInst.get());
         }
     }
@@ -254,11 +260,19 @@ void ARMAsmPrinter::printARMBasicBlock(const ARMBasicBlock *block)
     
     // 遍历基本块中的所有ARM指令
     const auto& instructions = block->getInstructions();
-    for (const auto& armInst : instructions)
+    for (size_t i = 0; i < instructions.size(); ++i)
     {
-        if (armInst) {
-            printARMInstruction(armInst.get());
+        const auto& armInst = instructions[i];
+        if (!armInst) continue;
+        
+        // 检查是否为RET指令，如果是则先生成函数尾声
+        if (armInst->getType() == ::ARM::Opcode::RET) {
+            Utils::Debug::info("在基本块 " + block->getName() + " 中发现RET指令，生成函数尾声");
+            printARMFunctionEpilogue(block->getParent());
         }
+        
+        // 打印当前指令
+        printARMInstruction(armInst.get());
     }
     
     indentLevel--;
