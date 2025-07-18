@@ -928,68 +928,37 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 
                 if (isLogicalOrBranch) {
                     // 逻辑或运算符(||)的控制流:
-                    // 在MIR中：
                     // - 如果左侧条件为真，跳转到trueTarget (if.then)
                     // - 如果左侧条件为假，跳转到falseTarget (lor.rhs)
-                    //
-                    // 但在ARM生成时存在问题，MIR中的条件判断方式与我们实际需要的不符
-                    // 需要交换条件判断的结果，使其与期望相符
-                    //
-                    // 在逻辑或(||)的情况下，对于 a==6 || b==11:
-                    // - 如果a==6为真，应跳转到if.then
-                    // - 如果a==6为假，应跳转到lor.rhs
                     
-                    // 交换逻辑或条件的判断方向
-                    switch (armCond) {
-                        case ARMCondition::EQ: armCond = ARMCondition::NE; break;
-                        case ARMCondition::NE: armCond = ARMCondition::EQ; break;
-                        case ARMCondition::GT: armCond = ARMCondition::LE; break;
-                        case ARMCondition::GE: armCond = ARMCondition::LT; break;
-                        case ARMCondition::LT: armCond = ARMCondition::GE; break;
-                        case ARMCondition::LE: armCond = ARMCondition::GT; break;
-                        default: break;
-                    }
+                    Utils::Debug::info("生成逻辑或(||)分支，条件：" + std::to_string(static_cast<int>(armCond)));
                     
-                    // 条件判断
+                    // 条件判断 - 条件成立时跳到真分支(if.then)
                     auto condBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::BCOND);
-                    condBranchInst->addOperand(armTrueTarget);  // 跳到if.then
+                    condBranchInst->addOperand(armTrueTarget);
                     condBranchInst->setCondition(armCond);
                     armInsts.push_back(std::move(condBranchInst));
                     
-                    // 无条件跳转（当条件不满足）
+                    // 无条件跳转到假分支(lor.rhs)
                     auto uncondBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::B);
-                    uncondBranchInst->addOperand(armFalseTarget); // 跳到lor.rhs
+                    uncondBranchInst->addOperand(armFalseTarget);
                     armInsts.push_back(std::move(uncondBranchInst));
                 } else if (isLogicalAndBranch) {
                     // 逻辑与运算符(&&)的控制流:
-                    // 在MIR中：
-                    // - 如果左侧条件为真，跳转到trueTarget (land.rhs)
-                    // - 如果左侧条件为假，跳转到falseTarget (if.else)
-                    //
-                    // 对于逻辑与(&&)的情况下，对于 b==10 && a==1:
-                    // - 如果b==10为真，应跳转到land.rhs检查a==1
-                    // - 如果b==10为假，应跳转到if.else
+                    // - 如果左侧条件为真，跳转到trueTarget (land.rhs)继续检查右侧
+                    // - 如果左侧条件为假，跳转到falseTarget (if.else)直接结束
                     
-                    // 交换逻辑与条件的判断方向
-                    switch (armCond) {
-                        case ARMCondition::EQ: armCond = ARMCondition::NE; break;
-                        case ARMCondition::NE: armCond = ARMCondition::EQ; break;
-                        case ARMCondition::GT: armCond = ARMCondition::LE; break;
-                        case ARMCondition::GE: armCond = ARMCondition::LT; break;
-                        case ARMCondition::LT: armCond = ARMCondition::GE; break;
-                        case ARMCondition::LE: armCond = ARMCondition::GT; break;
-                        default: break;
-                    }
+                    Utils::Debug::info("生成逻辑与(&&)分支，条件：" + std::to_string(static_cast<int>(armCond)));
                     
-                    // 条件判断
+                    // 条件判断 - 条件成立时跳到真分支(land.rhs)
                     auto condBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::BCOND);
-                    condBranchInst->addOperand(armTrueTarget);  // 跳到land.rhs
+                    condBranchInst->addOperand(armTrueTarget);
                     condBranchInst->setCondition(armCond);
                     armInsts.push_back(std::move(condBranchInst));
                     
-                    // 无条件跳转（当条件不满足）
+                    // 无条件跳转到假分支(if.else)
                     auto uncondBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::B);
-                    uncondBranchInst->addOperand(armFalseTarget); // 跳到if.else
+                    uncondBranchInst->addOperand(armFalseTarget); 
                     armInsts.push_back(std::move(uncondBranchInst));
                 } else {
                     // 普通条件分支处理
