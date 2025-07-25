@@ -89,6 +89,7 @@ private:
     // 辅助方法
     int            getOrCreateVirtualRegister(sysy::Value *val);
     MachineOperand createOperandFromValue(sysy::Value *val);
+    MachineOperand createOperandFromValueAndDeglobalize(sysy::Value *val);
     // 添加缺少的方法声明
     MIR::MachineOperand getOrCreateOperand(sysy::Value *irValue);
     MachineBasicBlock  *getOrCreateBasicBlock(sysy::BasicBlock *irBB);

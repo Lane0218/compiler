@@ -458,7 +458,7 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
 {
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting binary instruction");
     // 获取操作数
-    MachineOperand lhs = createOperandFromValue(binInst->getOperand(0));
+    MachineOperand lhs = createOperandFromValueAndDeglobalize(binInst->getOperand(0));
     if(lhs.isMemory())
     {
         int            lhsrReg = getOrCreateVirtualRegister(binInst->getOperand(0));
@@ -472,7 +472,7 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
         }
         lhs=lhsr;
     }
-    MachineOperand rhs = createOperandFromValue(binInst->getOperand(1));
+    MachineOperand rhs = createOperandFromValueAndDeglobalize(binInst->getOperand(1));
     if(rhs.isMemory())
     {
         int            rhsrReg = getOrCreateVirtualRegister(binInst->getOperand(1));
@@ -596,14 +596,7 @@ void MIRBuilder::lowerLoadInst(sysy::LoadInst *loadInst)
     // 根据实际IR系统，LoadInst的第一个操作数是地址
     auto operand1=loadInst->getOperand(0);
     MachineOperand addr;
-    if(sysy::dyncast<sysy::GlobalValue>(operand1))
-    {
-        addr = MachineOperand::createSymbol(operand1->getName());
-    }
-    else
-    {
-        addr = createOperandFromValue(operand1);
-    }
+    addr = createOperandFromValue(operand1);
     int            resultReg = getOrCreateVirtualRegister(loadInst);
     VRegType       regType = TypeConverter::convertIRTypeToVRegType(loadInst->getType());
     MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
@@ -621,14 +614,7 @@ void MIRBuilder::lowerStoreInst(sysy::StoreInst *storeInst)
     MachineOperand value = createOperandFromValue(storeInst->getOperand(0));
     auto operand2=storeInst->getOperand(1);
     MachineOperand addr;
-    if(sysy::dyncast<sysy::GlobalValue>(operand2))
-    {
-        addr = MachineOperand::createSymbol(operand2->getName());
-    }
-    else
-    {
-        addr = createOperandFromValue(operand2);
-    }
+    addr = createOperandFromValue(operand2);
 
     auto storeMachineInst = InstructionFactory::createStore(value, addr);
     storeMachineInst->setComment("Store to memory");
@@ -935,7 +921,7 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting GetElementPtr instruction");
 
     // 根据实际IR系统，第一个操作数是基址指针
-    MachineOperand basePtr = createOperandFromValue(gepInst->getOperand(0));
+    MachineOperand basePtr = createOperandFromValueAndDeglobalize(gepInst->getOperand(0));
     int            resultReg = getOrCreateVirtualRegister(gepInst);
     VRegType       regType = VRegType::Pointer;
     MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
@@ -1051,6 +1037,11 @@ MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val)
         return OperandFactory::createImmediate(0);
     }
 
+    if(sysy::dyncast<sysy::GlobalValue>(val))
+    {
+        return MachineOperand::createSymbol(val->getName());
+    }
+
     // 检查是否是常量
     if (isConstant(val))
     {
@@ -1107,6 +1098,26 @@ MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val)
 
     DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Failed to create operand for value, using immediate 0");
     return OperandFactory::createImmediate(0);
+}
+
+MachineOperand MIRBuilder::createOperandFromValueAndDeglobalize(sysy::Value *val)
+{
+    MachineOperand mchOprd=createOperandFromValue(val);
+    if(mchOprd.isGlobal())
+    {
+        int vreg = getOrCreateVirtualRegister(val);
+        VRegType type = TypeConverter::convertIRTypeToVRegType(val->getType());
+        auto VirReg=OperandFactory::createVirtualReg(vreg, type);
+        auto AdrpInst=InstructionFactory::createAdrp(VirReg,mchOprd);
+        currentMBB->addInstruction(std::move(AdrpInst));
+        auto AdrplInst=InstructionFactory::createAdrpl(VirReg,mchOprd);
+        currentMBB->addInstruction(std::move(AdrplInst));
+        return OperandFactory::createMemoryOperand(vreg);
+    }
+    else
+    {
+        return mchOprd;
+    }
 }
 
 MIR::MachineBasicBlock *MIRBuilder::getOrCreateBasicBlock(sysy::BasicBlock *irBB)

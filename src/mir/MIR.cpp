@@ -861,6 +861,10 @@ std::string opcodeToString(MachineOpcode opcode)
         return "bgt";
     case MachineOpcode::BRANCH_GE:
         return "bge";
+    case MachineOpcode::ADRP:
+        return "adrp";
+    case MachineOpcode::ADRPL:
+        return "add.low";
     default:
         return "unknown_opcode";
     }

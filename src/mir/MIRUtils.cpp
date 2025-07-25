@@ -456,6 +456,25 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createStore(const Machin
     return instr;
 }
 
+std::unique_ptr<MachineInstruction> InstructionFactory::createAdrp(const MachineOperand &dst, const MachineOperand &glb)
+{
+    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::ADRP);
+    instr->addOperand(dst);
+    instr->addOperand(glb);
+    DEBUG_VERBOSE("InstructionFactory: created ADRP instruction");
+    return instr;
+}
+
+std::unique_ptr<MachineInstruction> InstructionFactory::createAdrpl(const MachineOperand &dst, const MachineOperand &glb)
+{
+    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::ADRPL);
+    instr->addOperand(dst);
+    instr->addOperand(dst);
+    instr->addOperand(glb);
+    DEBUG_VERBOSE("InstructionFactory: created ADRPL instruction");
+    return instr;
+}
+
 std::unique_ptr<MachineInstruction> InstructionFactory::createCompare(const MachineOperand &src1, const MachineOperand &src2)
 {
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::CMP);
