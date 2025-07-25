@@ -208,6 +208,12 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
         }
     }
 
+    // 处理所有延迟的phi指令
+    processPendingPhis();
+
+    // 清理phi指令列表，为下一个函数做准备
+    clearPendingPhis();
+
     // 添加控制流信息
     buildControlFlowGraph(irFunc);
     
@@ -989,16 +995,46 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
 void MIRBuilder::lowerPhiInst(sysy::PhiInst *phiInst)
 {
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting phi instruction");
+
+    // 首先为phi指令本身创建虚拟寄存器
     auto result = getOrCreateVirtualRegister(phiInst);
-    for(unsigned i=0;i<phiInst->getNumIncomings();i++){
-        auto value = phiInst->getIncomingValue(i);
-        auto block = phiInst->getIncomingBlock(i);
-        auto mirBlock=getOrCreateBasicBlock(block);
-        auto operand =createOperandFromValue(value);
-        auto destReg = OperandFactory::createVirtualReg(result,TypeConverter::convertIRTypeToVRegType(phiInst->getType()));
-        auto moveInst = InstructionFactory::createMove(destReg, operand);
-        mirBlock->addInstructionBeforeTerminator(std::move(moveInst));
+
+    // 将phi指令的处理延迟到所有基本指令都处理完毕后
+    // 这样可以避免前向引用问题
+    PhiInfo phiInfo;
+    phiInfo.phiInst = phiInst;
+    phiInfo.resultReg = result;
+
+    for(unsigned i = 0; i < phiInst->getNumIncomings(); i++){
+        PhiIncoming incoming;
+        incoming.value = phiInst->getIncomingValue(i);
+        incoming.block = phiInst->getIncomingBlock(i);
+        phiInfo.incomings.push_back(incoming);
     }
+
+    // 将phi信息保存到待处理列表中
+    pendingPhis.push_back(phiInfo);
+}
+
+void MIRBuilder::processPendingPhis()
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Processing " + std::to_string(pendingPhis.size()) + " pending phi instructions");
+
+    for (const auto& phiInfo : pendingPhis) {
+        for (const auto& incoming : phiInfo.incomings) {
+            auto mirBlock = getOrCreateBasicBlock(incoming.block);
+            auto operand = createOperandFromValue(incoming.value);
+            auto destReg = OperandFactory::createVirtualReg(phiInfo.resultReg,
+                                                          TypeConverter::convertIRTypeToVRegType(phiInfo.phiInst->getType()));
+            auto moveInst = InstructionFactory::createMove(destReg, operand);
+            mirBlock->addInstructionBeforeTerminator(std::move(moveInst));
+        }
+    }
+}
+
+void MIRBuilder::clearPendingPhis()
+{
+    pendingPhis.clear();
 }
 
 // ============================================================================
@@ -1385,6 +1421,9 @@ void MIRBuilder::reset()
     valueToVReg.clear();
     blockMapping.clear();
     functionMapping.clear();
+
+    // 清理延迟的phi指令
+    pendingPhis.clear();
 
     currentMF = nullptr;
     currentMBB = nullptr;

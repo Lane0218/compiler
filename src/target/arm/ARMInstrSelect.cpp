@@ -507,14 +507,41 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
         case MIR::MachineOpcode::MUL: {
             // 创建MUL指令
             auto mulInst = std::make_unique<ARMInstruction>(ARMInstrType::MUL);
-            
+
             // 添加操作数
             if (mirInst->getNumOperands() >= 3) {
-                mulInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
-                mulInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器1
-                mulInst->addOperand(convertOperand(mirInst->getOperand(2),func)); // 源寄存器2
+                auto dst = convertOperand(mirInst->getOperand(0),func); // 目标寄存器
+                auto src1 = convertOperand(mirInst->getOperand(1),func); // 源寄存器1
+                const auto& op2 = mirInst->getOperand(2); // 源寄存器2或立即数
+
+                mulInst->addOperand(dst);
+                mulInst->addOperand(src1);
+
+                // 检查第三个操作数是否为立即数
+                if (op2.isImmediate()) {
+                    // ARM64 MUL指令不支持立即数，需要先加载到寄存器
+                    int tempReg = 11; // 使用w11作为临时寄存器
+                    int64_t immValue = op2.getImmediate();
+
+                    Utils::Debug::info("[MUL指令修复] 检测到立即数操作数: " + std::to_string(immValue) + ", 将加载到临时寄存器w11");
+
+                    // 使用loadImmediate函数加载立即数到临时寄存器
+                    auto loadSeq = loadImmediate(immValue, tempReg);
+                    for (auto& inst : loadSeq) {
+                        armInsts.push_back(std::move(inst));
+                    }
+
+                    // 使用临时寄存器作为第三个操作数
+                    auto tempRegOp = ARMOperand::createRegister(tempReg, false, ARMRegType::INT);
+                    mulInst->addOperand(tempRegOp);
+
+                    Utils::Debug::info("[MUL指令修复] 生成修复后的MUL指令: " + mulInst->toString());
+                } else {
+                    // 第三个操作数是寄存器，直接使用
+                    mulInst->addOperand(convertOperand(op2, func));
+                }
             }
-            
+
             armInsts.push_back(std::move(mulInst));
             break;
         }

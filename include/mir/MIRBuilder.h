@@ -11,6 +11,18 @@
 namespace MIR
 {
 
+// Phi指令处理相关的数据结构
+struct PhiIncoming {
+    sysy::Value* value;
+    sysy::BasicBlock* block;
+};
+
+struct PhiInfo {
+    sysy::PhiInst* phiInst;
+    int resultReg;
+    std::vector<PhiIncoming> incomings;
+};
+
 class MIRBuilder
 {
 private:
@@ -26,6 +38,9 @@ private:
     MachineBasicBlock                                          *currentMBB = nullptr;
     std::unordered_map<sysy::BasicBlock *, MachineBasicBlock *> basicBlockMap;
     std::unordered_map<sysy::Value *, MIR::MachineOperand>      valueMap;
+
+    // Phi指令延迟处理
+    std::vector<PhiInfo> pendingPhis;
 
     // 统计信息
     int totalInstructionsGenerated;
@@ -102,6 +117,10 @@ private:
     // 控制流处理
     void addControlFlowEdge(MachineBasicBlock *from, MachineBasicBlock *to);
     void finalizeControlFlowGraph();
+
+    // Phi指令延迟处理
+    void processPendingPhis();
+    void clearPendingPhis();
 
     // 函数调用处理
     void setupFunctionParameters(sysy::Function *irFunc, MachineFunction *machineFunc);
