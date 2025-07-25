@@ -6,7 +6,13 @@
 mkdir -p temp_file/test_results
 
 # 编译汇编文件为可执行文件
-aarch64-linux-gnu-gcc -static -o "temp_file/test_results/test_output" "temp_file/test_results/test_output.s" 2>/dev/null
+aarch64-linux-gnu-gcc \
+    -static \
+    -march=armv8-a \
+    -I./sylib \
+    -o "temp_file/test_results/test_output" \
+    "temp_file/test_results/test_output.s" \
+    ./sylib/sylib.c 2>/dev/null
 
 # 检查编译是否成功
 if [ $? -ne 0 ]; then
