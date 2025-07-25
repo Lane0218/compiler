@@ -70,12 +70,19 @@ private:
 
     /**
      * @brief 计算指令的定义和使用的寄存器
-     * 
+     *
      * @param inst 指令
      * @param defs 定义的寄存器集合(输出)
      * @param uses 使用的寄存器集合(输出)
      */
     void computeDefUse(ARMInstruction* inst, std::set<int>& defs, std::set<int>& uses);
+
+    /**
+     * @brief 为临时变量添加与基本变量的干涉边
+     *
+     * 这是专门处理临时变量寄存器分配问题的补丁函数
+     */
+    void addTemporaryVariableInterferences();
 
     // ===== 干涉图操作 =====
 

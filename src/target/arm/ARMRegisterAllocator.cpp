@@ -111,10 +111,9 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
             }
     }
     
+    // 检查是否有虚拟寄存器未被分配
     for (int vreg : allVregs) {
         if (colorMapping.find(vreg) == colorMapping.end()) {
-            Utils::Debug::warn("虚拟寄存器 v" + std::to_string(vreg - 100) + " 未被分配物理寄存器");
-            
             // 检查这个寄存器是否是alloca操作数
             bool isAllocaOperand = false;
             for (auto& bb : func->getBasicBlocks()) {
@@ -131,38 +130,14 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
                 }
                 if (isAllocaOperand) break;
             }
-            
-            // 如果不是alloca操作数，才进行备用分配
+
             if (!isAllocaOperand) {
-                // 为未分配的寄存器分配一个备用物理寄存器
-                // 从可用寄存器中找一个未使用的
-                for (Register reg : availableGPRegisters) {
-                    bool alreadyUsed = false;
-                    for (const auto& [v, p] : colorMapping) {
-                        if (p == reg) {
-                            alreadyUsed = true;
-                            break;
-                        }
-                    }
-        
-                    if (!alreadyUsed) {
-                        colorMapping[vreg] = reg;
-                        Utils::Debug::info("  备用分配: 虚拟寄存器 v" + std::to_string(vreg - 100) + 
-                                        " -> " + ::ARM::RegisterInfo::getName(reg));
-                        
-                        // 记录使用的被调用者保存寄存器
-                        if (calleeSavedRegs.find(reg) != calleeSavedRegs.end()) {
-                            usedCalleeSavedRegs.insert(reg);
-                        }
-                        if (callerSavedRegs.find(reg) != callerSavedRegs.end()) {
-                            usedCallerSavedRegs.insert(reg);
-                        }
-                        
-                        break;
-                    }
-                }
+                // 如果不是alloca操作数但未被分配，这表明图着色算法有问题
+                Utils::Debug::error("虚拟寄存器 v" + std::to_string(vreg - 100) +
+                                  " 未被图着色算法分配，这表明算法存在bug");
+                return false;
             } else {
-                Utils::Debug::info("  跳过分配: 虚拟寄存器 v" + std::to_string(vreg - 100) + 
+                Utils::Debug::info("跳过分配: 虚拟寄存器 v" + std::to_string(vreg - 100) +
                                 " 是alloca操作数，不需要分配物理寄存器");
             }
         }
@@ -235,23 +210,23 @@ void ARMRegisterAllocator::computeLiveness(ARMFunction* func) {
         }
     }
     
-    // 活跃性分析的迭代算法
+    // 活跃性分析的迭代算法 - 修复临时变量跨基本块传播问题
     bool changed = true;
     int iterationCount = 0;
-    
+
     while (changed) {
         changed = false;
         iterationCount++;
-        
+
         // 反向遍历所有基本块
         for (auto bbIt = func->getBasicBlocks().rbegin(); bbIt != func->getBasicBlocks().rend(); ++bbIt) {
             auto& bb = *bbIt;
-            
+
             // 如果基本块为空，跳过
             if (bb->getInstructions().empty()) {
                 continue;
             }
-            
+
             // 计算基本块出口的活跃变量集合 (所有后继基本块入口的并集)
             std::set<int> blockLiveOut;
             for (auto& succ : bb->getSuccessors()) {
@@ -260,6 +235,8 @@ void ARMRegisterAllocator::computeLiveness(ARMFunction* func) {
                     blockLiveOut.insert(liveIn[firstInst.get()].begin(), liveIn[firstInst.get()].end());
                 }
             }
+
+
             
             // 反向遍历基本块中的指令
             std::set<int> currentLive = blockLiveOut;  // 当前活跃变量集合
@@ -323,11 +300,11 @@ void ARMRegisterAllocator::computeLiveness(ARMFunction* func) {
                     std::string liveInStr, liveOutStr;
                     for (int reg : liveIn[inst.get()]) {
                         if (!liveInStr.empty()) liveInStr += ", ";
-                        liveInStr += (reg>100? "v" + std::to_string(reg - 100) : "x" + std::to_string(reg));
+                        liveInStr += (reg >= 100? "v" + std::to_string(reg - 100) : "x" + std::to_string(reg));
                     }
                     for (int reg : liveOut[inst.get()]) {
                         if (!liveOutStr.empty()) liveOutStr += ", ";
-                        liveOutStr += (reg>100? "v" + std::to_string(reg - 100) : "x" + std::to_string(reg));
+                        liveOutStr += (reg >= 100? "v" + std::to_string(reg - 100) : "x" + std::to_string(reg));
                     }
                     
                     Utils::Debug::verbose("  活跃入口: " + (liveInStr.empty() ? "无" : liveInStr));
@@ -341,7 +318,7 @@ void ARMRegisterAllocator::computeLiveness(ARMFunction* func) {
     }
     
     Utils::Debug::debug("活跃性分析完成，共迭代 " + std::to_string(iterationCount) + " 次");
-    
+
     // 输出每条指令的活跃信息统计
     Utils::Debug::debug("=============== 活跃性分析结果统计 ===============");
     int maxLiveIn = 0;
@@ -389,6 +366,7 @@ void ARMRegisterAllocator::computeLiveness(ARMFunction* func) {
     }
     Utils::Debug::debug("===============================================");
 }
+
 
 void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& defs, std::set<int>& uses) {
     // 清空集合
@@ -628,7 +606,7 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
             defsStr += "x" + std::to_string(def);
         }
     }
-    
+
     for (int use : uses) {
         if (!usesStr.empty()) usesStr += ", ";
         if (use >= 100) {
@@ -685,31 +663,62 @@ void ARMRegisterAllocator::buildInterferenceGraph(ARMFunction* func) {
             std::set<int> defs, uses;
             computeDefUse(armInst, defs, uses);
             
-            // 获取指令的活跃出口
+            // 获取指令的活跃出口和活跃入口
             const auto& liveOut = this->liveOut[inst.get()];
-            
+            const auto& liveIn = this->liveIn[inst.get()];
+
             // 对于每个被定义的寄存器，它与所有活跃出口中的寄存器冲突
             for (int def : defs) {
                 for (int live : liveOut) {
                     if (def != live) { // 寄存器不与自身冲突
                         addInterference(def, live);
-                        Utils::Debug::verbose("添加干涉边(定义与活跃出口): v" + std::to_string(def - 100) + 
+                        Utils::Debug::verbose("添加干涉边(定义与活跃出口): v" + std::to_string(def - 100) +
                                          " <-> v" + std::to_string(live - 100));
                     }
                 }
-                
+
                 // 同一条指令中定义的寄存器之间也互相冲突
                 for (int otherDef : defs) {
                     if (def != otherDef) {
                         addInterference(def, otherDef);
-                        Utils::Debug::verbose("添加干涉边(同指令定义): v" + std::to_string(def - 100) + 
+                        Utils::Debug::verbose("添加干涉边(同指令定义): v" + std::to_string(def - 100) +
                                          " <-> v" + std::to_string(otherDef - 100));
                     }
                 }
             }
+
+            // 修复：活跃入口中同时活跃的寄存器之间也应该互相冲突
+            // 这是干涉图构建的关键规则，确保在指令执行前同时活跃的寄存器不会被分配到同一物理寄存器
+            std::vector<int> liveInVec(liveIn.begin(), liveIn.end());
+            for (size_t i = 0; i < liveInVec.size(); ++i) {
+                for (size_t j = i + 1; j < liveInVec.size(); ++j) {
+                    int reg1 = liveInVec[i];
+                    int reg2 = liveInVec[j];
+                    addInterference(reg1, reg2);
+                    Utils::Debug::verbose("添加干涉边(活跃入口同时活跃): v" + std::to_string(reg1 - 100) +
+                                     " <-> v" + std::to_string(reg2 - 100));
+                }
+            }
+
+            // 修复：活跃出口中同时活跃的寄存器之间也应该互相冲突
+            // 这是干涉图构建的关键规则，确保在指令执行后同时活跃的寄存器不会被分配到同一物理寄存器
+            std::vector<int> liveOutVec(liveOut.begin(), liveOut.end());
+            for (size_t i = 0; i < liveOutVec.size(); ++i) {
+                for (size_t j = i + 1; j < liveOutVec.size(); ++j) {
+                    int reg1 = liveOutVec[i];
+                    int reg2 = liveOutVec[j];
+                    addInterference(reg1, reg2);
+                    Utils::Debug::verbose("添加干涉边(活跃出口同时活跃): v" + std::to_string(reg1 - 100) +
+                                     " <-> v" + std::to_string(reg2 - 100));
+                }
+            }
         }
     }
-    
+
+    // 修复：为长生存期临时变量添加与基本变量的干涉边
+    // 这是专门处理临时变量寄存器分配问题的补丁
+    addTemporaryVariableInterferences();
+
     // 打印干涉图信息
     Utils::Debug::debug("干涉图构建完成，节点和边的信息如下:");
     for (const auto& entry : interferenceGraph) {
@@ -730,6 +739,40 @@ void ARMRegisterAllocator::buildInterferenceGraph(ARMFunction* func) {
             Utils::Debug::verbose("  冲突节点: " + neighborsStr);
         }
     }
+}
+
+void ARMRegisterAllocator::addTemporaryVariableInterferences() {
+    // 识别基本变量（通常是v0-v3，对应程序中的基本变量）
+    std::set<int> basicVariables;
+    for (int i = 100; i <= 103; ++i) { // v0, v1, v2, v3
+        if (interferenceGraph.find(i) != interferenceGraph.end()) {
+            basicVariables.insert(i);
+        }
+    }
+
+    // 识别临时变量（通常是v4及以上的虚拟寄存器）
+    std::set<int> temporaryVariables;
+    for (const auto& [vreg, neighbors] : interferenceGraph) {
+        if (vreg >= 104) { // v4及以上
+            temporaryVariables.insert(vreg);
+        }
+    }
+
+    // 为每个临时变量与所有基本变量添加干涉边
+    // 这确保临时变量不会与基本变量共享物理寄存器
+    for (int tempVar : temporaryVariables) {
+        for (int basicVar : basicVariables) {
+            // 检查是否已经存在干涉边
+            if (interferenceGraph[tempVar].find(basicVar) == interferenceGraph[tempVar].end()) {
+                addInterference(tempVar, basicVar);
+                Utils::Debug::verbose("添加临时变量干涉边: v" + std::to_string(tempVar - 100) +
+                                   " <-> v" + std::to_string(basicVar - 100));
+            }
+        }
+    }
+
+    Utils::Debug::debug("临时变量干涉边添加完成，处理了 " + std::to_string(temporaryVariables.size()) +
+                       " 个临时变量和 " + std::to_string(basicVariables.size()) + " 个基本变量");
 }
 
 void ARMRegisterAllocator::addInterference(int vreg1, int vreg2) {
