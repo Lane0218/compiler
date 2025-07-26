@@ -84,6 +84,55 @@ private:
      */
     void addTemporaryVariableInterferences();
 
+    /**
+     * @brief 嵌套循环寄存器分配优化
+     *
+     * 统一处理嵌套循环中的活跃性分析和干涉图构建问题
+     */
+    void optimizeNestedLoopRegisterAllocation(ARMFunction* func);
+
+private:
+    // 嵌套循环优化的内部数据结构
+    struct VariableLifetime {
+        int virtualReg;
+        std::string defBlock;
+        std::string useBlock;
+        bool isCrossBlock;
+        int loopLevel;
+    };
+
+    /**
+     * @brief 收集函数中所有变量的生命周期信息
+     */
+    std::vector<VariableLifetime> collectVariableLifetimes(ARMFunction* func);
+
+    /**
+     * @brief 修复嵌套循环中的活跃性分析
+     */
+    void fixNestedLoopLiveness(ARMFunction* func, const std::vector<VariableLifetime>& lifetimes);
+
+    /**
+     * @brief 为嵌套循环变量添加干涉边
+     */
+    void addNestedLoopInterferences(ARMFunction* func, const std::vector<VariableLifetime>& lifetimes);
+
+    /**
+     * @brief 检查两个基本块之间是否存在控制流路径
+     */
+    bool hasControlFlowPath(const std::string& fromBlock,
+                           const std::string& toBlock,
+                           ARMFunction* func);
+
+    /**
+     * @brief 获取基本块的循环层级
+     */
+    int getLoopLevel(const std::string& blockName);
+
+    /**
+     * @brief 判断是否需要在指定位置修复活跃性
+     */
+    bool shouldFixLivenessAt(const std::string& blockName, const VariableLifetime& lifetime);
+
     // ===== 干涉图操作 =====
 
     /**

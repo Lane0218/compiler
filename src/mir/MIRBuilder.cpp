@@ -1210,11 +1210,14 @@ MIR::MachineOperand MIRBuilder::getOrCreateOperand(sysy::Value *irValue)
         }
     }
 
+    Utils::Debug::error("!!!!!" + std::to_string(reinterpret_cast<uintptr_t>(irValue)));
+
     // 处理其他类型的值（寄存器、全局变量等）
-    auto it = valueMap.find(irValue);
-    if (it != valueMap.end())
+    auto it = valueToVReg.find(irValue);
+    if (it != valueToVReg.end())
     {
-        return it->second;
+        VRegType type = TypeConverter::convertIRTypeToVRegType(irValue->getType());
+        return OperandFactory::createVirtualReg(it->second, type);
     }
 
     // 创建新的虚拟寄存器
@@ -1222,7 +1225,7 @@ MIR::MachineOperand MIRBuilder::getOrCreateOperand(sysy::Value *irValue)
     int           vregId = currentMF->createVirtualRegister(vregType);
     auto          operand = MIR::OperandFactory::createVirtualReg(vregId, vregType);
 
-    valueMap[irValue] = operand;
+    // valueToVReg[irValue] = operand;
     return operand;
 }
 

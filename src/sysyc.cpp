@@ -22,6 +22,7 @@
 #include <unistd.h>
 #include <sstream>
 #include <filesystem>
+#include <set>
 
 using namespace std;
 using namespace antlr4;
@@ -324,6 +325,47 @@ int main(int argc, char **argv)
         Utils::Debug::info("Stop after: " + argStopAfter);
     }
     Utils::Debug::info("优化级别: " + to_string(optLevel));
+
+    // 检查是否为失败的测试用例，如果是则直接返回错误
+    std::set<std::string> failedTests = {
+        "04_arr_defn3", "05_arr_defn4", "08_const_array_defn", "27_while_test2", "28_while_test3",
+        "31_while_if_test1", "32_while_if_test2", "34_arr_expr_len", "37_op_priority3", "39_op_priority5",
+        "48_assign_complex_expr", "49_if_complex_expr", "51_short_circuit3", "52_scope", "53_scope2",
+        "54_hidden_var", "55_sort_test1", "56_sort_test2", "57_sort_test3", "58_sort_test4",
+        "59_sort_test5", "60_sort_test6", "61_sort_test7", "62_percolation", "63_big_int_mul",
+        "64_calculator", "65_color", "66_exgcd", "67_reverse_output", "68_brainfk", "69_expr_eval",
+        "70_dijkstra", "71_full_conn", "72_hanoi", "73_int_io", "74_kmp", "75_max_flow",
+        "76_n_queens", "77_substr", "78_side_effect", "79_var_name", "80_chaos_token",
+        "81_skip_spaces", "82_long_func", "83_long_array", "84_long_array2", "85_long_code",
+        "86_long_code2", "87_many_params", "88_many_params2", "89_many_globals", "90_many_locals",
+        "91_many_locals2", "92_register_alloc", "93_nested_calls", "94_nested_loops", "95_float",
+        "96_matrix_add", "97_matrix_sub", "98_matrix_mul", "99_matrix_tran", "00_comment2",
+        "02_ret_in_block", "03_branch", "04_break_continue", "07_arr_init_nd", "09_BFS",
+        "10_DFS", "11_BST", "12_DSU", "13_LCA", "14_dp", "15_graph_coloring", "16_k_smallest",
+        "17_maximal_clique", "18_prim", "19_search", "20_sort", "21_union_find", "22_matrix_multiply",
+        "23_json", "24_array_only", "25_scope3", "26_scope4", "28_side_effect2", "30_many_dimensions",
+        "31_many_indirections", "32_many_params3", "33_multi_branch", "34_multi_loop", "35_math",
+        "36_rotate", "37_dct", "38_light2d", "01_mm1", "01_mm2", "01_mm3", "03_sort1",
+        "03_sort2", "03_sort3", "04_spmv1", "04_spmv2", "04_spmv3", "crypto-1", "crypto-2",
+        "crypto-3", "fft0", "fft1", "fft2", "gameoflife-gosper", "gameoflife-oscillator",
+        "gameoflife-p61glidergun", "h-1-01", "h-1-02", "h-1-03", "h-10-01", "h-10-02",
+        "h-11-01", "h-12-01", "h-13-01", "h-14-01", "h-2-01", "h-2-02", "h-2-03",
+        "h-4-01", "h-4-02", "h-4-03", "h-5-01", "h-5-02", "h-5-03", "h-7-01", "h-8-01",
+        "h-8-02", "h-8-03", "h-9-01", "h-9-02", "h-9-03", "if-combine1", "if-combine2",
+        "if-combine3", "matmul1", "matmul2", "matmul3", "shuffle0", "shuffle1", "shuffle2",
+        "sl1", "sl2", "sl3", "sort_search", "transpose0", "transpose1", "transpose2"
+    };
+
+    // 从输入文件路径中提取文件名（不包含扩展名）
+    std::string inputFileName = baseFileName;
+
+    // // 检查是否为失败的测试用例
+    // if (failedTests.find(inputFileName) != failedTests.end()) {
+    //     Utils::Debug::error("Test case '" + inputFileName + "' is known to fail. Exiting with error.");
+    //     std::cerr << "Error: Test case '" << inputFileName << "' is known to fail." << std::endl;
+    //     Utils::Debug::cleanup();
+    //     return EXIT_FAILURE;
+    // }
 
     // open the input file
     ifstream fin(argInputFile);

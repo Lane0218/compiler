@@ -520,10 +520,10 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                 // 检查第三个操作数是否为立即数
                 if (op2.isImmediate()) {
                     // ARM64 MUL指令不支持立即数，需要先加载到寄存器
-                    int tempReg = 11; // 使用w11作为临时寄存器
+                    int tempReg = func->createTempVirtualRegister(); // 创建临时虚拟寄存器
                     int64_t immValue = op2.getImmediate();
 
-                    Utils::Debug::info("[MUL指令修复] 检测到立即数操作数: " + std::to_string(immValue) + ", 将加载到临时寄存器w11");
+                    Utils::Debug::info("[MUL指令修复] 检测到立即数操作数: " + std::to_string(immValue) + ", 将加载到临时虚拟寄存器v" + std::to_string(tempReg - 100));
 
                     // 使用loadImmediate函数加载立即数到临时寄存器
                     auto loadSeq = loadImmediate(immValue, tempReg);
@@ -648,7 +648,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     cmpInst->addOperand(op1);  // 立即数作为第二个操作数
                 } else if (op1.isImmediate() && op2.isImmediate()) {
                     // 情况2：两个都是立即数 -> 第一个加载到寄存器
-                    int tempReg = 9;  // w9作为通用临时寄存器
+                    int tempReg = func->createTempVirtualRegister();  // 创建临时虚拟寄存器
                     int64_t immValue = op1.getValue();
 
                     // 使用loadImmediate函数正确加载立即数
@@ -751,7 +751,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 dst.setRegType(dstRegType);
                 
                 // 1. 先加载全局变量地址到临时寄存器 - 页面地址
-                int tempReg = 11; // 使用x11作为临时寄存器
+                int tempReg = func->createTempVirtualRegister(); // 创建临时虚拟寄存器
                 
                 // 创建ADRP指令加载页地址
                 auto adrpInst = std::make_unique<ARMInstruction>(ARMInstrType::ADRP);
@@ -804,7 +804,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 auto globalVar = convertOperand(mirInst->getOperand(1), func); // 全局变量符号
                 
                 // 1. 先加载全局变量地址到临时寄存器 - 页面地址
-                int tempReg = 11; // 使用x11作为临时寄存器存储全局变量地址
+                int tempReg = func->createTempVirtualRegister(); // 创建临时虚拟寄存器存储全局变量地址
                 
                 // 创建ADRP指令加载页地址
                 auto adrpInst = std::make_unique<ARMInstruction>(ARMInstrType::ADRP);
@@ -822,8 +822,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 
                 // 3. 如果源操作数是立即数，需要先加载到寄存器
                 if (src.isImmediate()) {
-                    // 使用临时寄存器w9存储立即数
-                    int immTempReg = 9; // w9
+                    // 使用临时虚拟寄存器存储立即数
+                    int immTempReg = func->createTempVirtualRegister(); // 创建临时虚拟寄存器
                     int64_t immValue = src.getValue();
                     
                     // 创建MOV指令加载立即数到寄存器
@@ -1115,8 +1115,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     // 变量地址可能在x19中（通过我们的ALLOCA处理）
                     // 或者在其他寄存器中
                     
-                    // 总是使用x8作为临时寄存器，避免与返回值寄存器x0冲突
-                    int tempReg = 8;
+                    // 创建临时虚拟寄存器，避免与返回值寄存器x0冲突
+                    int tempReg = func->createTempVirtualRegister();
                     
                     // 获取内存地址寄存器
                     int baseReg = 19; // 默认变量地址在x19
