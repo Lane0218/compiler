@@ -82,7 +82,7 @@ public:
     static MachineOperand createDoubleImmediate(double value);
 
     // 内存操作数创建
-    static MachineOperand createMemoryOperand(int baseReg, int offset = 0);
+    static MachineOperand createMemoryOperand(int baseReg, int offset = 0,int isVir=0);
     static MachineOperand createStackSlot(int offset);
     static MachineOperand createGlobalAddress(const std::string &name);
 

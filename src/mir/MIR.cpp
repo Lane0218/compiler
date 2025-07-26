@@ -216,7 +216,7 @@ std::string MachineOperand::toString() const
     case OperandType::BasicBlockLabel:
         return "bb." + (value.basicBlock ? value.basicBlock->getName() : "null");
     case OperandType::MemoryAddress:
-        return "["+(value.memory.baseReg>100?("v"+std::to_string(value.memory.baseReg-100)):"x"+std::to_string(value.memory.baseReg))+",#" + std::to_string(value.memory.Offset) + "]";
+        return "["+(value.memory.baseReg>=100?("%"+std::to_string(value.memory.baseReg-100)):"x"+std::to_string(value.memory.baseReg))+",#" + std::to_string(value.memory.Offset) + "]";
     case OperandType::GlobalSymbol:
         return ("@"+symbolName);
     default:

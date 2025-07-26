@@ -467,7 +467,7 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
     MachineOperand lhs = createOperandFromValueAndDeglobalize(binInst->getOperand(0));
     if(lhs.isMemory())
     {
-        int            lhsrReg = getOrCreateVirtualRegister(binInst->getOperand(0));
+        int            lhsrReg = getOrCreateVirtualRegister(binInst->getOperand(0))+8000;
         VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(0)->getType());
         MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, lhsType);
         std::unique_ptr<MachineInstruction> machineInst;
@@ -481,7 +481,7 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
     MachineOperand rhs = createOperandFromValueAndDeglobalize(binInst->getOperand(1));
     if(rhs.isMemory())
     {
-        int            rhsrReg = getOrCreateVirtualRegister(binInst->getOperand(1));
+        int            rhsrReg = getOrCreateVirtualRegister(binInst->getOperand(1))+8000;
         VRegType       rhsType = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(1)->getType());
         MachineOperand rhsr = OperandFactory::createVirtualReg(rhsrReg, rhsType);
         std::unique_ptr<MachineInstruction> machineInst;
@@ -603,6 +603,23 @@ void MIRBuilder::lowerLoadInst(sysy::LoadInst *loadInst)
     auto operand1=loadInst->getOperand(0);
     MachineOperand addr;
     addr = createOperandFromValue(operand1);
+    if(!addr.isMemory())
+    {
+        if(addr.isVirtualRegister())
+        {
+            int baseReg=addr.getVirtualReg();
+            addr=OperandFactory::createMemoryOperand(baseReg,0,1);
+        }
+        else if(addr.isPhysicalRegister())
+        {
+            int baseReg=addr.getPhysicalReg();
+            addr=OperandFactory::createMemoryOperand(baseReg,0);
+        }
+        else
+        {
+            DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Invalid operation type!");
+        }
+    }
     int            resultReg = getOrCreateVirtualRegister(loadInst);
     VRegType       regType = TypeConverter::convertIRTypeToVRegType(loadInst->getType());
     MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
@@ -621,7 +638,23 @@ void MIRBuilder::lowerStoreInst(sysy::StoreInst *storeInst)
     auto operand2=storeInst->getOperand(1);
     MachineOperand addr;
     addr = createOperandFromValue(operand2);
-
+    if(!addr.isMemory())
+    {
+        if(addr.isVirtualRegister())
+        {
+            int baseReg=addr.getVirtualReg();
+            addr=OperandFactory::createMemoryOperand(baseReg,0,1);
+        }
+        else if(addr.isPhysicalRegister())
+        {
+            int baseReg=addr.getPhysicalReg();
+            addr=OperandFactory::createMemoryOperand(baseReg,0);
+        }
+        else
+        {
+            DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Invalid operation type!");
+        }
+    }
     auto storeMachineInst = InstructionFactory::createStore(value, addr);
     storeMachineInst->setComment("Store to memory");
     currentMBB->addInstruction(std::move(storeMachineInst));
@@ -928,6 +961,13 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
 
     // 根据实际IR系统，第一个操作数是基址指针
     MachineOperand basePtr = createOperandFromValueAndDeglobalize(gepInst->getOperand(0));
+    if(basePtr.isMemory())
+    {
+        int            lhsrReg = getOrCreateVirtualRegister(gepInst->getOperand(0));//创建一个对应的虚拟寄存器
+        VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(gepInst->getOperand(0)->getType());
+        MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, lhsType);
+        basePtr=lhsr;
+    }
     int            resultReg = getOrCreateVirtualRegister(gepInst);
     VRegType       regType = VRegType::Pointer;
     MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
@@ -1148,7 +1188,7 @@ MachineOperand MIRBuilder::createOperandFromValueAndDeglobalize(sysy::Value *val
         currentMBB->addInstruction(std::move(AdrpInst));
         auto AdrplInst=InstructionFactory::createAdrpl(VirReg,mchOprd);
         currentMBB->addInstruction(std::move(AdrplInst));
-        return OperandFactory::createMemoryOperand(vreg);
+        return OperandFactory::createMemoryOperand(vreg,0,1);
     }
     else
     {
@@ -1211,10 +1251,11 @@ MIR::MachineOperand MIRBuilder::getOrCreateOperand(sysy::Value *irValue)
     }
 
     // 处理其他类型的值（寄存器、全局变量等）
-    auto it = valueMap.find(irValue);
-    if (it != valueMap.end())
+    auto it = valueToVReg.find(irValue);
+    if (it != valueToVReg.end())
     {
-        return it->second;
+        VRegType type = TypeConverter::convertIRTypeToVRegType(irValue->getType());
+        return OperandFactory::createVirtualReg(it->second, type);
     }
 
     // 创建新的虚拟寄存器
@@ -1222,7 +1263,6 @@ MIR::MachineOperand MIRBuilder::getOrCreateOperand(sysy::Value *irValue)
     int           vregId = currentMF->createVirtualRegister(vregType);
     auto          operand = MIR::OperandFactory::createVirtualReg(vregId, vregType);
 
-    valueMap[irValue] = operand;
     return operand;
 }
 
