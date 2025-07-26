@@ -37,7 +37,7 @@ private:
     MachineFunction                                            *currentMF = nullptr;
     MachineBasicBlock                                          *currentMBB = nullptr;
     std::unordered_map<sysy::BasicBlock *, MachineBasicBlock *> basicBlockMap;
-    std::unordered_map<sysy::Value *, MIR::MachineOperand>      valueMap;
+    // std::unordered_map<sysy::Value *, MIR::MachineOperand>      valueMap;
 
     // Phi指令延迟处理
     std::vector<PhiInfo> pendingPhis;

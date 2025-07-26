@@ -113,8 +113,10 @@ private:
     // Stack frame information
     int stackFrameSize;
     std::unordered_map<int, int> spillSlots; // Virtual register to stack slot mapping
-    
-    
+
+    // Virtual register management for temporary registers
+    int nextTempVirtualRegId;
+
 public:
     int currentStackSize;
     int argsNum;
@@ -147,6 +149,7 @@ public:
     
     // 虚拟寄存器管理
     int getNextVirtualRegister() const { return 200; } // 暂时固定值，后续扩展
+    int createTempVirtualRegister(); // 创建临时虚拟寄存器
     
     // Statistics
     size_t getInstructionCount() const;
