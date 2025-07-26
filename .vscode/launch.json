@@ -6,7 +6,7 @@
             "type": "cppdbg",
             "request": "launch",
             "program": "${workspaceFolder}/build/bin/compiler",  // 可执行文件路径
-            "args": ["${workspaceFolder}/testdata/functional/08_const_array_defn.sy", "-v"],        // 运行参数
+            "args": ["${workspaceFolder}/testdata/functional/04_arr_defn3.sy", "-v"],        // 运行参数
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",                      // 工作目录
             "environment": [],

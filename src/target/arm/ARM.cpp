@@ -572,7 +572,7 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
         {
             ARMInstruction* armInst=inst->get();
             auto insertInst = std::make_unique<ARMInstruction>(armInst->getType());
-            if(!(armInst->getType()== Target::ARM::ARMInstrType::ADD))
+            if(!(armInst->getType()== Target::ARM::ARMInstrType::ADD||armInst->getType()== Target::ARM::ARMInstrType::MOV))
             {
                 for(int i=0;i<armInst->getNumOperands();++i)
                 {
@@ -587,7 +587,7 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                 insertInst->setCondition(armInst->getCondition());
                 newInstructions.push_back(std::move(insertInst));
             }
-            else
+            else if(armInst->getType()== Target::ARM::ARMInstrType::ADD)
             {
                 int haveAllocas=-1;
                 for(int i=0;i<3;++i)
@@ -637,6 +637,52 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                         insertInst->addOperand(op0);
                         insertInst->addOperand(tempReg);
                         insertInst->addOperand(op2);
+                        newInstructions.push_back(std::move(insertInst));
+                    }
+                }
+            }
+            else
+            {
+                int haveAllocas=-1;
+                for(int i=0;i<2;++i)
+                {
+                    auto op=armInst->getOperand(i);
+                    if (op.isRegister()&&op.getValue() >= 100&&op.isAlloca()) {
+                        haveAllocas=i;
+                    }
+                }
+                if(haveAllocas<0)
+                {
+                    for(int i=0;i<armInst->getNumOperands();++i)
+                    {
+                        auto op=armInst->getOperand(i);
+                        insertInst->addOperand(op);
+                    }
+                    insertInst->setCondition(armInst->getCondition());
+                    newInstructions.push_back(std::move(insertInst));
+                }
+                else
+                {
+                    if(!haveAllocas==1)
+                        abort();
+                    auto op0=armInst->getOperand(0);
+                    auto op1_org=armInst->getOperand(1);
+                    int offset=getVarOffset(func,op1_org.getValue());
+                    if(offset==0)
+                    {
+                        auto op1=ARMOperand::createRegister(29,0,ARMRegType::ADDR);
+                        insertInst->addOperand(op0);
+                        insertInst->addOperand(op1);
+                        newInstructions.push_back(std::move(insertInst));
+                    }
+                    else
+                    {
+                        auto insertInst=std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::SUB);
+                        auto x29Reg=ARMOperand::createRegister(29,0,ARMRegType::ADDR);
+                        auto immOprd=ARMOperand::createImmediate(offset*(-1));
+                        insertInst->addOperand(op0);
+                        insertInst->addOperand(x29Reg);
+                        insertInst->addOperand(immOprd);
                         newInstructions.push_back(std::move(insertInst));
                     }
                 }
