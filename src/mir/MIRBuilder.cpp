@@ -1255,11 +1255,7 @@ MIR::MachineOperand MIRBuilder::getOrCreateOperand(sysy::Value *irValue)
     // 处理其他类型的值（寄存器、全局变量等）
     auto it = valueToVReg.find(irValue);
     if (it != valueToVReg.end())
-    auto it = valueToVReg.find(irValue);
-    if (it != valueToVReg.end())
     {
-        VRegType type = TypeConverter::convertIRTypeToVRegType(irValue->getType());
-        return OperandFactory::createVirtualReg(it->second, type);
         VRegType type = TypeConverter::convertIRTypeToVRegType(irValue->getType());
         return OperandFactory::createVirtualReg(it->second, type);
     }
