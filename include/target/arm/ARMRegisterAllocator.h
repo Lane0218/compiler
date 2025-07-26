@@ -101,20 +101,51 @@ private:
         int loopLevel;
     };
 
-    /**
-     * @brief 收集函数中所有变量的生命周期信息
-     */
-    std::vector<VariableLifetime> collectVariableLifetimes(ARMFunction* func);
+    // 控制流图节点，用于精确的活跃性分析
+    struct CFGNode {
+        std::string blockName;
+        int executionOrder;  // 执行顺序，用于生命周期重叠检测
+        std::vector<std::string> successors;
+        std::vector<std::string> predecessors;
+        int nestingLevel;    // 嵌套层级深度
+    };
+
+    // 变量的精确生命周期信息
+    struct PreciseLifetime {
+        int virtualReg;
+        int defOrder;        // 定义时的执行顺序
+        int useOrder;        // 使用时的执行顺序
+        std::vector<std::string> livePath;  // 从定义到使用的路径
+        bool isNestedLoopVar; // 是否为嵌套循环变量
+    };
 
     /**
-     * @brief 修复嵌套循环中的活跃性分析
+     * @brief 构建控制流图，用于精确的活跃性分析
      */
-    void fixNestedLoopLiveness(ARMFunction* func, const std::vector<VariableLifetime>& lifetimes);
+    std::map<std::string, CFGNode> buildControlFlowGraph(ARMFunction* func);
 
     /**
-     * @brief 为嵌套循环变量添加干涉边
+     * @brief 计算基本块的执行顺序，用于生命周期重叠检测
      */
-    void addNestedLoopInterferences(ARMFunction* func, const std::vector<VariableLifetime>& lifetimes);
+    void computeExecutionOrder(std::map<std::string, CFGNode>& cfg);
+
+    /**
+     * @brief 收集所有变量的精确生命周期信息
+     */
+    std::vector<PreciseLifetime> collectPreciseLifetimes(ARMFunction* func,
+                                                        const std::map<std::string, CFGNode>& cfg);
+
+    /**
+     * @brief 系统性的嵌套循环活跃性分析修复
+     */
+    void systematicNestedLoopLivenessFix(ARMFunction* func,
+                                        const std::vector<PreciseLifetime>& lifetimes,
+                                        const std::map<std::string, CFGNode>& cfg);
+
+    /**
+     * @brief 基于生命周期重叠的系统性干涉边构建
+     */
+    void buildSystematicInterferences(const std::vector<PreciseLifetime>& lifetimes);
 
     /**
      * @brief 检查两个基本块之间是否存在控制流路径
@@ -129,9 +160,31 @@ private:
     int getLoopLevel(const std::string& blockName);
 
     /**
-     * @brief 判断是否需要在指定位置修复活跃性
+     * @brief 计算基本块的嵌套层级深度
      */
-    bool shouldFixLivenessAt(const std::string& blockName, const VariableLifetime& lifetime);
+    int calculateNestingLevel(const std::string& blockName);
+
+    /**
+     * @brief 计算变量的生命周期路径
+     */
+    void computeLifetimePath(PreciseLifetime& lifetime, const std::map<std::string, CFGNode>& cfg);
+
+    /**
+     * @brief 检查两个变量的生命周期是否重叠
+     */
+    bool hasLifetimeOverlap(const PreciseLifetime& var1, const PreciseLifetime& var2);
+
+    /**
+     * @brief 从基本块名称中提取循环层级编号
+     */
+    int extractLoopLevel(const std::string& blockName);
+
+    /**
+     * @brief 为匹配指定模式的基本块分配执行顺序
+     */
+    void assignOrderToMatchingBlocks(std::map<std::string, CFGNode>& cfg,
+                                   const std::string& pattern,
+                                   int& order);
 
     // ===== 干涉图操作 =====
 

@@ -813,29 +813,157 @@ void ARMRegisterAllocator::addTemporaryVariableInterferences() {
 }
 
 void ARMRegisterAllocator::optimizeNestedLoopRegisterAllocation(ARMFunction* func) {
-    Utils::Debug::debug("开始嵌套循环寄存器分配优化");
+    Utils::Debug::debug("开始系统性嵌套循环寄存器分配优化");
 
-    // 1. 收集所有变量的生命周期信息
-    auto lifetimes = collectVariableLifetimes(func);
+    // 1. 构建精确的控制流图
+    auto cfg = buildControlFlowGraph(func);
 
-    // 2. 修复活跃性分析
-    fixNestedLoopLiveness(func, lifetimes);
+    // 2. 计算基本块执行顺序
+    computeExecutionOrder(cfg);
 
-    // 3. 添加必要的干涉边
-    addNestedLoopInterferences(func, lifetimes);
+    // 3. 收集所有变量的精确生命周期信息
+    auto preciseLifetimes = collectPreciseLifetimes(func, cfg);
 
-    Utils::Debug::debug("嵌套循环寄存器分配优化完成");
+    // 4. 系统性修复嵌套循环活跃性分析
+    systematicNestedLoopLivenessFix(func, preciseLifetimes, cfg);
+
+    // 5. 基于生命周期重叠构建系统性干涉边
+    buildSystematicInterferences(preciseLifetimes);
+
+    Utils::Debug::debug("系统性嵌套循环寄存器分配优化完成");
 }
 
-std::vector<ARMRegisterAllocator::VariableLifetime>
-ARMRegisterAllocator::collectVariableLifetimes(ARMFunction* func) {
-    std::vector<VariableLifetime> lifetimes;
-    std::map<int, VariableLifetime> varMap;
+std::map<std::string, ARMRegisterAllocator::CFGNode>
+ARMRegisterAllocator::buildControlFlowGraph(ARMFunction* func) {
+    std::map<std::string, CFGNode> cfg;
+
+    // 1. 初始化所有基本块节点
+    for (auto& bb : func->getBasicBlocks()) {
+        std::string bbName = bb->getName();
+        CFGNode node;
+        node.blockName = bbName;
+        node.executionOrder = -1; // 待计算
+        node.nestingLevel = calculateNestingLevel(bbName);
+
+        // 2. 构建后继关系
+        for (auto& succ : bb->getSuccessors()) {
+            node.successors.push_back(succ->getName());
+        }
+
+        cfg[bbName] = node;
+    }
+
+    // 3. 构建前驱关系
+    for (auto& [blockName, node] : cfg) {
+        for (const std::string& succName : node.successors) {
+            if (cfg.find(succName) != cfg.end()) {
+                cfg[succName].predecessors.push_back(blockName);
+            }
+        }
+    }
+
+    Utils::Debug::verbose("构建控制流图完成，包含 " + std::to_string(cfg.size()) + " 个基本块");
+    return cfg;
+}
+
+void ARMRegisterAllocator::computeExecutionOrder(std::map<std::string, CFGNode>& cfg) {
+    Utils::Debug::verbose("开始动态计算执行顺序");
+
+    // 1. 收集所有循环层级
+    std::set<int> loopLevels;
+    for (const auto& [blockName, node] : cfg) {
+        int level = extractLoopLevel(blockName);
+        if (level >= 0) {
+            loopLevels.insert(level);
+        }
+    }
+
+    // 2. 动态构建执行顺序
+    int order = 0;
+
+    // 首先处理入口块
+    assignOrderToMatchingBlocks(cfg, "entry", order);
+
+    // 然后按层级处理嵌套循环
+    for (int level : loopLevels) {
+        // 条件块
+        assignOrderToMatchingBlocks(cfg, "while.cond." + std::to_string(level), order);
+        // 循环体块
+        assignOrderToMatchingBlocks(cfg, "while.body." + std::to_string(level), order);
+    }
+
+    // 最后按逆序处理退出块（从最内层到最外层）
+    std::vector<int> reversedLevels(loopLevels.rbegin(), loopLevels.rend());
+    for (int level : reversedLevels) {
+        assignOrderToMatchingBlocks(cfg, "while.exit." + std::to_string(level), order);
+    }
+
+    // 处理其他未分配的块
+    for (auto& [blockName, node] : cfg) {
+        if (node.executionOrder == -1) {
+            node.executionOrder = order++;
+            Utils::Debug::verbose("基本块 " + blockName + " 执行顺序: " + std::to_string(node.executionOrder));
+        }
+    }
+
+    Utils::Debug::verbose("动态计算执行顺序完成，支持 " + std::to_string(loopLevels.size()) + " 层嵌套循环");
+}
+
+int ARMRegisterAllocator::calculateNestingLevel(const std::string& blockName) {
+    // 动态计算基本块的嵌套层级深度
+    int level = extractLoopLevel(blockName);
+    return (level >= 0) ? level + 1 : 0; // 转换为嵌套深度（0表示非循环块）
+}
+
+int ARMRegisterAllocator::extractLoopLevel(const std::string& blockName) {
+    // 从基本块名称中提取循环层级编号
+    // 支持格式：while.cond.N, while.body.N, while.exit.N
+
+    if (blockName.find("while.") == std::string::npos) {
+        return -1; // 非循环块
+    }
+
+    // 查找最后一个点后的数字
+    size_t lastDot = blockName.find_last_of('.');
+    if (lastDot != std::string::npos && lastDot + 1 < blockName.length()) {
+        try {
+            std::string levelStr = blockName.substr(lastDot + 1);
+            return std::stoi(levelStr);
+        } catch (const std::exception&) {
+            // 解析失败，可能是非标准格式
+        }
+    }
+
+    return -1;
+}
+
+void ARMRegisterAllocator::assignOrderToMatchingBlocks(std::map<std::string, CFGNode>& cfg,
+                                                      const std::string& pattern,
+                                                      int& order) {
+    // 为匹配指定模式的基本块分配执行顺序
+    for (auto& [blockName, node] : cfg) {
+        if (blockName.find(pattern) != std::string::npos && node.executionOrder == -1) {
+            node.executionOrder = order++;
+            Utils::Debug::verbose("基本块 " + blockName + " 执行顺序: " + std::to_string(node.executionOrder) +
+                               " (模式: " + pattern + ")");
+        }
+    }
+}
+
+std::vector<ARMRegisterAllocator::PreciseLifetime>
+ARMRegisterAllocator::collectPreciseLifetimes(ARMFunction* func,
+                                             const std::map<std::string, CFGNode>& cfg) {
+    std::vector<PreciseLifetime> preciseLifetimes;
+    std::map<int, PreciseLifetime> varMap;
 
     // 收集所有变量的定义和使用信息
     for (auto& bb : func->getBasicBlocks()) {
         std::string bbName = bb->getName();
-        int loopLevel = getLoopLevel(bbName);
+        auto cfgIt = cfg.find(bbName);
+        if (cfgIt == cfg.end()) continue;
+
+        int blockOrder = cfgIt->second.executionOrder;
+        int nestingLevel = cfgIt->second.nestingLevel;
 
         for (auto& inst : bb->getInstructions()) {
             auto armInst = static_cast<ARMInstruction*>(inst.get());
@@ -846,126 +974,133 @@ ARMRegisterAllocator::collectVariableLifetimes(ARMFunction* func) {
             for (int def : defs) {
                 if (def >= 100) { // 只处理虚拟寄存器
                     if (varMap.find(def) == varMap.end()) {
-                        varMap[def] = {def, bbName, "", false, loopLevel};
+                        varMap[def] = {def, blockOrder, -1, {}, nestingLevel >= 2};
                     }
-                    varMap[def].defBlock = bbName;
-                    varMap[def].loopLevel = loopLevel;
+                    varMap[def].defOrder = blockOrder;
+                    varMap[def].isNestedLoopVar = (nestingLevel >= 2);
+
+                    Utils::Debug::verbose("变量 v" + std::to_string(def - 100) +
+                                       " 定义在 " + bbName + " (顺序:" + std::to_string(blockOrder) +
+                                       ", 层级:" + std::to_string(nestingLevel) + ")");
                 }
             }
 
             // 处理使用
             for (int use : uses) {
-                if (use >= 100) { // 只处理虚拟寄存器
-                    if (varMap.find(use) != varMap.end()) {
-                        varMap[use].useBlock = bbName;
-                        // 如果定义和使用在不同基本块，标记为跨基本块
-                        if (varMap[use].defBlock != bbName) {
-                            varMap[use].isCrossBlock = true;
-                        }
-                    }
+                if (use >= 100 && varMap.find(use) != varMap.end()) {
+                    varMap[use].useOrder = blockOrder;
+
+                    Utils::Debug::verbose("变量 v" + std::to_string(use - 100) +
+                                       " 使用在 " + bbName + " (顺序:" + std::to_string(blockOrder) + ")");
                 }
             }
         }
     }
 
-    // 转换为vector
+    // 转换为vector并计算生命周期路径
     for (auto& [var, lifetime] : varMap) {
-        lifetimes.push_back(lifetime);
+        if (lifetime.useOrder != -1) { // 只处理有使用的变量
+            // 计算从定义到使用的路径
+            computeLifetimePath(lifetime, cfg);
+            preciseLifetimes.push_back(lifetime);
+        }
     }
 
-    Utils::Debug::verbose("收集到 " + std::to_string(lifetimes.size()) + " 个变量的生命周期信息");
-    return lifetimes;
+    Utils::Debug::verbose("收集到 " + std::to_string(preciseLifetimes.size()) + " 个变量的精确生命周期信息");
+    return preciseLifetimes;
 }
 
-void ARMRegisterAllocator::fixNestedLoopLiveness(ARMFunction* func,
-                                                const std::vector<VariableLifetime>& lifetimes) {
-    Utils::Debug::debug("修复嵌套循环活跃性分析");
+void ARMRegisterAllocator::computeLifetimePath(PreciseLifetime& lifetime,
+                                              const std::map<std::string, CFGNode>& cfg) {
+    // 保守方案：如果定义和使用的执行顺序跨越多个基本块，
+    // 则认为变量在中间的所有基本块中都是活跃的
 
-    // 专门处理跨循环层级的变量活跃性问题
-    for (const auto& lifetime : lifetimes) {
-        if (!lifetime.isCrossBlock) continue;
-
-        // 查找需要修复活跃性的关键程序点
-        for (auto& bb : func->getBasicBlocks()) {
-            std::string bbName = bb->getName();
-
-            // 如果是内层循环的退出块，检查是否需要为外层循环变量添加活跃性
-            if (shouldFixLivenessAt(bbName, lifetime)) {
-                Utils::Debug::verbose("在 " + bbName + " 中为 v" + std::to_string(lifetime.virtualReg - 100) + " 添加活跃性");
-
-                // 在关键指令处添加活跃性
-                for (auto& inst : bb->getInstructions()) {
-                    auto armInst = static_cast<ARMInstruction*>(inst.get());
-                    std::set<int> defs, uses;
-                    computeDefUse(armInst, defs, uses);
-
-                    // 如果这条指令定义了其他变量，可能需要添加活跃性
-                    if (!defs.empty()) {
-                        liveIn[inst.get()].insert(lifetime.virtualReg);
-                        liveOut[inst.get()].insert(lifetime.virtualReg);
-                    }
-                }
+    if (lifetime.defOrder < lifetime.useOrder) {
+        for (const auto& [blockName, node] : cfg) {
+            if (node.executionOrder > lifetime.defOrder &&
+                node.executionOrder < lifetime.useOrder) {
+                lifetime.livePath.push_back(blockName);
             }
         }
     }
 
-    Utils::Debug::debug("嵌套循环活跃性分析修复完成");
+    Utils::Debug::verbose("变量 v" + std::to_string(lifetime.virtualReg - 100) +
+                       " 生命周期路径包含 " + std::to_string(lifetime.livePath.size()) + " 个基本块");
 }
 
-bool ARMRegisterAllocator::shouldFixLivenessAt(const std::string& blockName,
-                                              const VariableLifetime& lifetime) {
-    // 专门处理已知的问题模式：
-    // 变量在while.body.0中定义，在while.exit.1中使用，需要在while.exit.2中保持活跃
+void ARMRegisterAllocator::systematicNestedLoopLivenessFix(ARMFunction* func,
+                                                          const std::vector<PreciseLifetime>& lifetimes,
+                                                          const std::map<std::string, CFGNode>& cfg) {
+    Utils::Debug::debug("开始系统性嵌套循环活跃性修复");
 
-    if (blockName.find("while.exit.2") != std::string::npos &&
-        lifetime.defBlock.find("while.body.0") != std::string::npos &&
-        lifetime.useBlock.find("while.exit.1") != std::string::npos) {
-        return true;
+    // 为所有跨基本块的嵌套循环变量修复活跃性
+    for (const auto& lifetime : lifetimes) {
+        if (lifetime.livePath.empty()) continue; // 跳过同基本块内的变量
+
+        Utils::Debug::verbose("修复变量 v" + std::to_string(lifetime.virtualReg - 100) + " 的活跃性");
+
+        // 在生命周期路径上的所有基本块中添加活跃性
+        for (const std::string& pathBlock : lifetime.livePath) {
+            auto bbIt = std::find_if(func->getBasicBlocks().begin(), func->getBasicBlocks().end(),
+                                   [&pathBlock](const std::unique_ptr<ARMBasicBlock>& bb) {
+                                       return bb->getName() == pathBlock;
+                                   });
+
+            if (bbIt != func->getBasicBlocks().end()) {
+                auto& bb = *bbIt;
+
+                // 在该基本块的所有指令中添加变量的活跃性
+                for (auto& inst : bb->getInstructions()) {
+                    liveIn[inst.get()].insert(lifetime.virtualReg);
+                    liveOut[inst.get()].insert(lifetime.virtualReg);
+                }
+
+                Utils::Debug::verbose("  在基本块 " + pathBlock + " 中添加活跃性");
+            }
+        }
     }
 
-    // 可以扩展其他需要修复的模式
-
-    return false;
+    Utils::Debug::debug("系统性嵌套循环活跃性修复完成");
 }
 
+void ARMRegisterAllocator::buildSystematicInterferences(const std::vector<PreciseLifetime>& lifetimes) {
+    Utils::Debug::debug("开始构建系统性干涉边");
 
-
-void ARMRegisterAllocator::addNestedLoopInterferences(ARMFunction* /* func */,
-                                                     const std::vector<VariableLifetime>& lifetimes) {
-    Utils::Debug::debug("添加嵌套循环干涉边");
-
-    // 为不同循环层级的变量添加干涉边
+    // 为所有生命周期重叠的变量对添加干涉边
     for (size_t i = 0; i < lifetimes.size(); ++i) {
         for (size_t j = i + 1; j < lifetimes.size(); ++j) {
             const auto& var1 = lifetimes[i];
             const auto& var2 = lifetimes[j];
 
-            // 如果两个变量在不同循环层级且都是跨基本块的，添加干涉边
-            if (var1.loopLevel != var2.loopLevel &&
-                var1.isCrossBlock && var2.isCrossBlock) {
-
+            // 检查生命周期是否重叠
+            if (hasLifetimeOverlap(var1, var2)) {
                 addInterference(var1.virtualReg, var2.virtualReg);
-                Utils::Debug::verbose("添加跨循环干涉边: v" + std::to_string(var1.virtualReg - 100) +
+
+                Utils::Debug::verbose("添加系统性干涉边: v" + std::to_string(var1.virtualReg - 100) +
                                    " <-> v" + std::to_string(var2.virtualReg - 100) +
-                                   " (层级 " + std::to_string(var1.loopLevel) + " vs " + std::to_string(var2.loopLevel) + ")");
+                                   " (生命周期重叠)");
             }
         }
     }
 
-    Utils::Debug::debug("嵌套循环干涉边添加完成");
+    Utils::Debug::debug("系统性干涉边构建完成");
 }
 
-int ARMRegisterAllocator::getLoopLevel(const std::string& blockName) {
-    // 从基本块名称中提取循环层级
-    size_t dotPos = blockName.find_last_of('.');
-    if (dotPos != std::string::npos) {
-        try {
-            return std::stoi(blockName.substr(dotPos + 1));
-        } catch (...) {
-            return -1;
-        }
+bool ARMRegisterAllocator::hasLifetimeOverlap(const PreciseLifetime& var1, const PreciseLifetime& var2) {
+    // 检查两个变量的生命周期是否重叠
+    // 生命周期重叠的条件：
+    // 1. var1的定义在var2的使用之前，且var1的使用在var2的定义之后
+    // 2. 或者反之
+
+    bool overlap1 = (var1.defOrder <= var2.useOrder && var1.useOrder >= var2.defOrder);
+    bool overlap2 = (var2.defOrder <= var1.useOrder && var2.useOrder >= var1.defOrder);
+
+    // 特别处理嵌套循环变量：如果都是嵌套循环变量，更保守地认为它们可能重叠
+    if (var1.isNestedLoopVar && var2.isNestedLoopVar) {
+        return true;
     }
-    return -1;
+
+    return overlap1 || overlap2;
 }
 
 bool ARMRegisterAllocator::hasControlFlowPath(const std::string& fromBlock,
