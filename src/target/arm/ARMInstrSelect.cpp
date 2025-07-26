@@ -237,7 +237,7 @@ ARMOperand ARMInstrSelect::convertOperand(const MIR::MachineOperand& mirOp,ARMFu
         case MIR::OperandType::Immediate:
             return ARMOperand::createImmediate(mirOp.getImmediate());
         case MIR::OperandType::MemoryAddress: {
-            return ARMOperand::createMemory(mirOp.getMemoryBaseReg()+100, mirOp.getMemoryOffset());
+            return ARMOperand::createMemory(mirOp.getMemoryBaseReg(), mirOp.getMemoryOffset());
         }
         case MIR::OperandType::BasicBlockLabel:
         case MIR::OperandType::BasicBlock: {

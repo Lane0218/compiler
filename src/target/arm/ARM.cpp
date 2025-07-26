@@ -564,6 +564,134 @@ void ARMModule::calculateLocalVarLayout(ARMFunction* func)
     func->currentStackSize=stackSize;
 }
 
+void ARMModule::ReplaceAllocas(ARMFunction* func)
+{
+    for (auto& bb : func->getBasicBlocks()) {
+        std::vector<std::unique_ptr<ARMInstruction>> newInstructions;
+        for (auto inst = bb->getInstructions().begin(); inst != bb->getInstructions().end();inst++)
+        {
+            ARMInstruction* armInst=inst->get();
+            auto insertInst = std::make_unique<ARMInstruction>(armInst->getType());
+            if(!(armInst->getType()== Target::ARM::ARMInstrType::ADD||armInst->getType()== Target::ARM::ARMInstrType::MOV))
+            {
+                for(int i=0;i<armInst->getNumOperands();++i)
+                {
+                    auto op=armInst->getOperand(i);
+                    if (op.isRegister()&&op.getValue() >= 100&&op.isAlloca()) {
+                        int offset=getVarOffset(func,op.getValue());
+                        ARMOperand newOp=ARMOperand::createMemory(29,offset);
+                        op=newOp;
+                    }
+                    insertInst->addOperand(op);
+                }
+                insertInst->setCondition(armInst->getCondition());
+                newInstructions.push_back(std::move(insertInst));
+            }
+            else if(armInst->getType()== Target::ARM::ARMInstrType::ADD)
+            {
+                int haveAllocas=-1;
+                for(int i=0;i<3;++i)
+                {
+                    auto op=armInst->getOperand(i);
+                    if (op.isRegister()&&op.getValue() >= 100&&op.isAlloca()) {
+                        haveAllocas=i;
+                    }
+                }
+                if(haveAllocas<0)
+                {
+                    for(int i=0;i<armInst->getNumOperands();++i)
+                    {
+                        auto op=armInst->getOperand(i);
+                        insertInst->addOperand(op);
+                    }
+                    insertInst->setCondition(armInst->getCondition());
+                    newInstructions.push_back(std::move(insertInst));
+                }
+                else
+                {
+                    if(!haveAllocas==1)
+                        abort();
+                    auto op0=armInst->getOperand(0);
+                    auto op2=armInst->getOperand(2);
+                    auto op1_org=armInst->getOperand(1);
+                    int offset=getVarOffset(func,op1_org.getValue());
+                    if(offset==0)
+                    {
+                        auto op1=ARMOperand::createRegister(29,0,ARMRegType::ADDR);
+                        insertInst->addOperand(op0);
+                        insertInst->addOperand(op1);
+                        insertInst->addOperand(op2);
+                        newInstructions.push_back(std::move(insertInst));
+                    }
+                    else
+                    {
+                        auto x29Reg=ARMOperand::createRegister(29,0,ARMRegType::ADDR);
+                        auto insertAddInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::SUB);
+                        int tempRegNum= func->createTempVirtualRegister();
+                        auto tempReg=ARMOperand::createRegister(tempRegNum, false, ARMRegType::ADDR);
+                        auto immOprd=ARMOperand::createImmediate(offset*(-1));
+                        insertAddInst->addOperand(tempReg);
+                        insertAddInst->addOperand(x29Reg);
+                        insertAddInst->addOperand(immOprd);
+                        newInstructions.push_back(std::move(insertAddInst));
+                        insertInst->addOperand(op0);
+                        insertInst->addOperand(tempReg);
+                        insertInst->addOperand(op2);
+                        newInstructions.push_back(std::move(insertInst));
+                    }
+                }
+            }
+            else
+            {
+                int haveAllocas=-1;
+                for(int i=0;i<2;++i)
+                {
+                    auto op=armInst->getOperand(i);
+                    if (op.isRegister()&&op.getValue() >= 100&&op.isAlloca()) {
+                        haveAllocas=i;
+                    }
+                }
+                if(haveAllocas<0)
+                {
+                    for(int i=0;i<armInst->getNumOperands();++i)
+                    {
+                        auto op=armInst->getOperand(i);
+                        insertInst->addOperand(op);
+                    }
+                    insertInst->setCondition(armInst->getCondition());
+                    newInstructions.push_back(std::move(insertInst));
+                }
+                else
+                {
+                    if(!haveAllocas==1)
+                        abort();
+                    auto op0=armInst->getOperand(0);
+                    auto op1_org=armInst->getOperand(1);
+                    int offset=getVarOffset(func,op1_org.getValue());
+                    if(offset==0)
+                    {
+                        auto op1=ARMOperand::createRegister(29,0,ARMRegType::ADDR);
+                        insertInst->addOperand(op0);
+                        insertInst->addOperand(op1);
+                        newInstructions.push_back(std::move(insertInst));
+                    }
+                    else
+                    {
+                        auto insertInst=std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::SUB);
+                        auto x29Reg=ARMOperand::createRegister(29,0,ARMRegType::ADDR);
+                        auto immOprd=ARMOperand::createImmediate(offset*(-1));
+                        insertInst->addOperand(op0);
+                        insertInst->addOperand(x29Reg);
+                        insertInst->addOperand(immOprd);
+                        newInstructions.push_back(std::move(insertInst));
+                    }
+                }
+            }
+        }
+        bb->instructions.swap(newInstructions);
+    }
+}
+
 // 计算栈布局：为所有变量和溢出寄存器在栈上分配空间
 void ARMModule::calculateStackLayout(ARMFunction* func) {
     if (!func) return;
