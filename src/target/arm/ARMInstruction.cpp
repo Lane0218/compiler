@@ -227,9 +227,25 @@ void ARMInstruction::replaceVirtualRegisters(const std::map<int, ::ARM::Register
                 // 保留原始寄存器类型
                 ARMRegType originalType = op.getRegType();
                 op = ARMOperand::createRegister(regNum, false, originalType);
-                Utils::Debug::info("[寄存器映射] 虚拟寄存器 v" + std::to_string(vregNum - 100) + 
-                                " -> 物理寄存器 " + std::to_string(regNum) + 
+                Utils::Debug::info("[寄存器映射] 虚拟寄存器 v" + std::to_string(vregNum - 100) +
+                                " -> 物理寄存器 " + std::to_string(regNum) +
                                 ", 类型: " + op.getRegTypeName());
+            }
+        }
+        // 处理内存操作数中的基址寄存器
+        else if (op.isMemory()) {
+            int baseReg = op.getValue();
+            if (baseReg >= 100) { // 虚拟寄存器作为基址寄存器
+                auto it = regMapping.find(baseReg);
+                if (it != regMapping.end()) {
+                    ::ARM::Register physReg = it->second;
+                    int regNum = static_cast<int>(physReg);
+                    // 创建新的内存操作数，使用物理寄存器作为基址
+                    op = ARMOperand::createMemory(regNum, op.getOffset());
+                    Utils::Debug::info("[内存基址映射] 虚拟寄存器 v" + std::to_string(baseReg - 100) +
+                                    " -> 物理寄存器 x" + std::to_string(regNum) +
+                                    " (内存操作数基址)");
+                }
             }
         }
     }
