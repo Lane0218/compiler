@@ -237,7 +237,7 @@ ARMOperand ARMInstrSelect::convertOperand(const MIR::MachineOperand& mirOp,ARMFu
         case MIR::OperandType::Immediate:
             return ARMOperand::createImmediate(mirOp.getImmediate());
         case MIR::OperandType::MemoryAddress: {
-            return ARMOperand::createMemory(mirOp.getMemoryBaseReg(), mirOp.getMemoryOffset());
+            return ARMOperand::createMemory(mirOp.getMemoryBaseReg()+100, mirOp.getMemoryOffset());
         }
         case MIR::OperandType::BasicBlockLabel:
         case MIR::OperandType::BasicBlock: {
@@ -293,6 +293,8 @@ ARMInstrSelect::InstructionCategory ARMInstrSelect::getInstructionCategory(MIR::
         case MIR::MachineOpcode::LOAD:
         case MIR::MachineOpcode::STORE:
         case MIR::MachineOpcode::ALLOCA:
+        case MIR::MachineOpcode::ADRP:
+        case MIR::MachineOpcode::ADRPL:
             return InstructionCategory::Memory;
 
         case MIR::MachineOpcode::JUMP:
@@ -868,6 +870,25 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 
                 armInsts.push_back(std::move(strInst));
             }
+            break;
+        }
+        case MIR::MachineOpcode::ADRP: {
+            auto src = convertOperand(mirInst->getOperand(0), func); // 源操作数
+            auto globalVar = convertOperand(mirInst->getOperand(1), func); // 全局变量符号
+            auto adrpInst = std::make_unique<ARMInstruction>(ARMInstrType::ADRP);
+            adrpInst->addOperand(src);
+            adrpInst->addOperand(ARMOperand::createSymbol(globalVar.getSymbolName()));
+            armInsts.push_back(std::move(adrpInst));
+            break;
+        }
+        case MIR::MachineOpcode::ADRPL: {
+            auto src = convertOperand(mirInst->getOperand(0), func); // 源操作数
+            auto globalVar = convertOperand(mirInst->getOperand(2), func); // 全局变量符号
+            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+            addInst->addOperand(src); // 目标寄存器与源寄存器相同
+            addInst->addOperand(src); // 源寄存器
+            addInst->addOperand(ARMOperand::createLo12Symbol(globalVar.getSymbolName())); // 页内偏移
+            armInsts.push_back(std::move(addInst));
             break;
         }
         default:

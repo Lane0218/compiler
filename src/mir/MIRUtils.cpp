@@ -224,10 +224,12 @@ MachineOperand OperandFactory::createDoubleImmediate(double value)
     return MachineOperand::createImmediate(converter.i);
 }
 
-MachineOperand OperandFactory::createMemoryOperand(int baseReg, int offset)
+MachineOperand OperandFactory::createMemoryOperand(int baseReg, int offset,int isVir)
 {
     DEBUG_VERBOSE("OperandFactory: creating memory operand [r" + std::to_string(baseReg) + " + " + std::to_string(offset) + "]");
-    return MachineOperand::createMemory(offset,baseReg);
+    if(!isVir)
+        return MachineOperand::createMemory(offset,baseReg);
+    return MachineOperand::createMemory(offset,baseReg+100);
 }
 
 MachineOperand OperandFactory::createStackSlot(int offset)
