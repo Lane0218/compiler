@@ -534,6 +534,7 @@ int main(int argc, char **argv)
             if (!func->getExternal()) {
                 // 调用ARMModule的栈布局计算方法
                 armModule->calculateLocalVarLayout(func.get());
+                armModule->ReplaceAllocas(func.get());
             }
         }
         Utils::Debug::info("Local variables stack layout calculation completed");
