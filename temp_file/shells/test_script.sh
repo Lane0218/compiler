@@ -195,3 +195,17 @@ fi
 echo "=============================================" >> "$SUMMARY_LOG"
 echo "" >> "$SUMMARY_LOG"
 echo "测试完成时间: $(date)" >> "$SUMMARY_LOG"
+
+# 保存测试统计信息到CSV文件
+CSV_FILE="test_statistics.csv"
+CURRENT_TIME=$(date '+%Y-%m-%d %H:%M:%S')
+
+# 如果CSV文件不存在，创建并添加表头
+if [ ! -f "$CSV_FILE" ]; then
+    echo "测试时间,总共测试,通过,失败,跳过,超时" > "$CSV_FILE"
+fi
+
+# 添加当前测试结果到CSV文件
+echo "$CURRENT_TIME,$total,$passed,$failed,$skipped,$timeout_count" >> "$CSV_FILE"
+
+log_echo "${BLUE}测试统计已保存到: $CSV_FILE${NC}"
