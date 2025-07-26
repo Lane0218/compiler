@@ -65,6 +65,7 @@ temp_file/testLOG/
 # 其他
 .cache
 doxygen
+test_statistics.csv
 
 # 例外规则
 !/.vscode*
