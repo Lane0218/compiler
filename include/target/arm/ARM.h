@@ -260,6 +260,7 @@ public:
     void recordVarAllocation(ARMFunction* func, int regNum, int size);
     void recordSpilledReg(ARMFunction* func, int vreg, int size);
     void calculateLocalVarLayout(ARMFunction* func);
+    void ReplaceAllocas(ARMFunction* func);
     void calculateStackLayout(ARMFunction* func);
     int getVarOffset(ARMFunction* func, int regNum);
     void addCallerSaved_and_adjustLocalVariable(ARMFunction* func);

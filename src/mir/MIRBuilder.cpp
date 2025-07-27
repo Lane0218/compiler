@@ -510,12 +510,66 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
         machineInst = InstructionFactory::createAdd(result, lhs, rhs);
         break;
     case MachineOpcode::SUB:
+        if(lhs.getType()!=rhs.getType())
+        {
+            auto moveInst=std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
+            if(lhs.getType()==OperandType::Immediate)
+            {
+                long limm=lhs.getImmediate();
+                auto mov_value=MachineOperand::createImmediate(limm);
+                auto tempReg=getOrCreateVirtualRegister(binInst->getOperand(0))+8000;
+                VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(0)->getType());
+                MachineOperand lhsr = OperandFactory::createVirtualReg(tempReg, lhsType);
+                moveInst->addOperand(lhsr);
+                moveInst->addOperand(mov_value);
+                lhs=lhsr;
+            }
+            if(rhs.getType()==OperandType::Immediate)
+            {
+                long rimm=rhs.getImmediate();
+                auto mov_value=MachineOperand::createImmediate(rimm);
+                auto tempReg=getOrCreateVirtualRegister(binInst->getOperand(1))+8000;
+                VRegType       rhsType = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(1)->getType());
+                MachineOperand rhsr = OperandFactory::createVirtualReg(tempReg, rhsType);
+                moveInst->addOperand(rhsr);
+                moveInst->addOperand(mov_value);
+                rhs=rhsr;
+            }
+            currentMBB->addInstruction(std::move(moveInst));
+        }
         machineInst = InstructionFactory::createSub(result, lhs, rhs);
         break;
     case MachineOpcode::MUL:
         machineInst = InstructionFactory::createMul(result, lhs, rhs);
         break;
     case MachineOpcode::DIV:
+        if(lhs.getType()!=rhs.getType())
+        {
+            auto moveInst=std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
+            if(lhs.getType()==OperandType::Immediate)
+            {
+                long limm=lhs.getImmediate();
+                auto mov_value=MachineOperand::createImmediate(limm);
+                auto tempReg=getOrCreateVirtualRegister(binInst->getOperand(0))+8000;
+                VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(0)->getType());
+                MachineOperand lhsr = OperandFactory::createVirtualReg(tempReg, lhsType);
+                moveInst->addOperand(lhsr);
+                moveInst->addOperand(mov_value);
+                lhs=lhsr;
+            }
+            if(rhs.getType()==OperandType::Immediate)
+            {
+                long rimm=rhs.getImmediate();
+                auto mov_value=MachineOperand::createImmediate(rimm);
+                auto tempReg=getOrCreateVirtualRegister(binInst->getOperand(1))+8000;
+                VRegType       rhsType = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(1)->getType());
+                MachineOperand rhsr = OperandFactory::createVirtualReg(tempReg, rhsType);
+                moveInst->addOperand(rhsr);
+                moveInst->addOperand(mov_value);
+                rhs=rhsr;
+            }
+            currentMBB->addInstruction(std::move(moveInst));
+        }
         machineInst = InstructionFactory::createDiv(result, lhs, rhs);
         break;
    case MachineOpcode::MOD: {
@@ -1048,7 +1102,7 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
         auto mulInst = InstructionFactory::createMul(offind, offval, offind);
         mulInst->setComment("GEP address calculation");
         currentMBB->addInstruction(std::move(mulInst));
-        auto addInst = InstructionFactory::createAdd(result, result, offval);
+        auto addInst = InstructionFactory::createAdd(result, result, offind);
         addInst->setComment("GEP address calculation");
         currentMBB->addInstruction(std::move(addInst));
     }

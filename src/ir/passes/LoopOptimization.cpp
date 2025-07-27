@@ -1,7 +1,8 @@
 #include "LoopOptimization.h"
-#include "LICM.h"
-#include "StrengthReduction.h"
+#include "LoopLICM.h"
+#include "LoopStrengthReduction.h"
 #include "LoopPeeling.h"
+#include "LoopUnrolling.h"
 #include "analysis/LoopAnalysis.h"
 #include "analysis/DominatorTree.h"
 #include "IRPassInfo.h"
@@ -36,14 +37,11 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
     
     // 运行强度削弱优化
     StrengthReduction(function, loopObjs);
+
     
-    // 运行循环剥离Pass
-    /*peelingPass;
-    peelingPass.setPassInfoManager(passInfo);
-    peelingPass.setTarget(function);
-    if (peelingPass.run()) {
-        changed = true;
-    }*/
+    // 运行循环展开Pass
+    //runLoopUnroll(function, passInfo);
+    passInfo->refresh(function);
     
     changed = true; 
     DEBUG_INFO("Loop optimization completed for function: " + function->getName());

@@ -1,17 +1,10 @@
-const int INF = 1073741824;
-int a[30][30];
-int step[4][2] = { {1,0},{-1,0},{0,1},{0,-1} };
-int w, h, x_0, y_0, x_1, y_1;
-
-int search(int x, int y, int n)
-{
-	if (n > 10)
-		return INF;
-	int num = INF;
-	int i = 0;
-	while (i < 4) {
-		int coun = 0;
-		int x2 = x, y2 = y;
-		if (x2 == x_1 && y2 == y_1) break;
-    }
+int main() {
+  int a;
+  a = 5;
+  int b;
+  b = 10;
+  if((a == 6 && b == 0xb) || (a != 0 && b > 0)) {
+    return a;
+  }
+  return 0;
 }

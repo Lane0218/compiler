@@ -352,12 +352,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createSub(const MachineO
         instr->addOperand(dst);
         instr->addOperand(mov_value);
     }
-    else if(type1==OperandType::Immediate){
-        instr = std::make_unique<MachineInstruction>(MachineOpcode::SUB);
-        instr->addOperand(dst);
-        instr->addOperand(src2);
-        instr->addOperand(src1);
-    }
     else 
     {
         instr = std::make_unique<MachineInstruction>(MachineOpcode::SUB);
@@ -413,12 +407,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createDiv(const MachineO
         auto mov_value=MachineOperand::createImmediate(limm/rimm);
         instr->addOperand(dst);
         instr->addOperand(mov_value);
-    }
-    else if(type1==OperandType::Immediate){
-        instr = std::make_unique<MachineInstruction>(MachineOpcode::DIV);
-        instr->addOperand(dst);
-        instr->addOperand(src2);
-        instr->addOperand(src1);
     }
     else 
     {
