@@ -123,6 +123,26 @@ private:
                                          const Analysis::ARMLivenessInfo& livenessInfo);
 
     /**
+     * @brief 标记跨函数调用存活的虚拟寄存器
+     *
+     * 在函数调用指令处标记那些在调用前后都活跃的虚拟寄存器，
+     * 这些寄存器应该优先分配给callee-saved寄存器
+     *
+     * @param callInst 函数调用指令
+     * @param liveVRegs 在函数调用时活跃的虚拟寄存器集合
+     */
+    void markCrossCallLiveRegisters(ARMInstruction* callInst,
+                                   const std::set<int>& liveVRegs);
+
+    /**
+     * @brief 检查虚拟寄存器是否跨函数调用存活
+     *
+     * @param vreg 虚拟寄存器编号
+     * @return true 如果该寄存器跨函数调用存活，false 否则
+     */
+    bool isCrossCallLive(int vreg) const;
+
+    /**
      * @brief 计算指令级别的活跃变量
      *
      * 为基本块中的每条指令计算精确的活跃变量集合
@@ -303,7 +323,10 @@ private:
     // 溢出相关
     std::set<int> spilledVRegs;
     int spillSlotOffset;
-    
+
+    // 跨函数调用存活的虚拟寄存器集合
+    std::set<int> crossCallLiveVRegs;
+
     // 统计信息
     int totalVirtualRegs;
     int successfullyAllocated;
