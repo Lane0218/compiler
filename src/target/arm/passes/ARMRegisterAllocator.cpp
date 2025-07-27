@@ -1048,10 +1048,32 @@ void ARMRegisterAllocator::insertSpillInstructions(ARMFunction* func, int vreg, 
                         addInst->addOperand(offsetOp);
                         newInstructions.push_back(std::move(addInst));
                     } else {
-                        // 偏移超出ADD/SUB立即数范围，需要使用MOV+ADD/SUB
-                        // 这种情况很少见，暂时使用简化处理
-                        Utils::Debug::error("栈偏移超出处理范围: " + std::to_string(stackOffset));
-                        continue; // 跳过这个溢出寄存器
+                        auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+                        addInst->addOperand(ARMOperand::createRegister(31,true));
+                        addInst->addOperand(ARMOperand::createRegister(31,true));
+                        if(stackOffset>0&&stackOffset<=0x0FFFF)
+                        {
+                            auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
+                            auto immOprd=ARMOperand::createImmediate(stackOffset);
+                            int tempRegNum2= func->createTempVirtualRegister();
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            insertMovInst->addOperand(tempReg2);
+                            insertMovInst->addOperand(immOprd);
+                            newInstructions.push_back(std::move(insertMovInst));
+                            addInst->addOperand(tempReg2);
+                        }
+                        else
+                        {
+                            auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
+                            auto immOprd=ARMOperand::createLargeImmediate(stackOffset);
+                            int tempRegNum2= func->createTempVirtualRegister();
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            insertLdrInst->addOperand(tempReg2);
+                            insertLdrInst->addOperand(immOprd);
+                            newInstructions.push_back(std::move(insertLdrInst));
+                            addInst->addOperand(tempReg2);
+                        }
+                        newInstructions.push_back(std::move(addInst));
                     }
 
                     auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
