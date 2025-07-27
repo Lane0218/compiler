@@ -99,7 +99,7 @@ std::unique_ptr<ARMFunction> ARMInstrSelect::selectFunction(
     // 处理每个基本块的指令
     for (const auto& mirBB : mirFunc->getBasicBlocks()) {
         auto armBB = basicBlockMap[mirBB.get()];
-        
+        curBasicBlock=armBB;
         // 处理所有指令
         for (const auto& mirInst : mirBB->getInstructions()) {
             auto armInsts = selectInstruction(mirInst.get(),armFunc.get());
@@ -138,7 +138,7 @@ std::unique_ptr<ARMBasicBlock> ARMInstrSelect::selectBasicBlock(
     
     auto armBB = std::make_unique<ARMBasicBlock>(mirBB->getName());
     armBB->setParent(function);
-    
+    curBasicBlock=armBB.get();
     // 将所有指令转换为ARM指令
     for (const auto& mirInst : mirBB->getInstructions()) {
         auto armInsts = selectInstruction(mirInst.get(),function);
@@ -235,7 +235,33 @@ ARMOperand ARMInstrSelect::convertOperand(const MIR::MachineOperand& mirOp,ARMFu
             return ARMOperand::createRegister(regNum, false, regType);
         }
         case MIR::OperandType::Immediate:
-            return ARMOperand::createImmediate(mirOp.getImmediate());
+        {
+            long imm=mirOp.getImmediate();
+            if(imm>=0&&imm<0x0FFF)
+                return ARMOperand::createImmediate(imm);
+            else if(imm>0&&imm>0x0FFFF)
+            {
+                auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
+                auto immOprd=ARMOperand::createImmediate(imm);
+                int tempRegNum2= func->createTempVirtualRegister();
+                auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                insertMovInst->addOperand(tempReg2);
+                insertMovInst->addOperand(immOprd);
+                curBasicBlock->addInstruction(std::move(insertMovInst));
+                return tempReg2;
+            }
+            else
+            {
+                auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
+                auto immOprd=ARMOperand::createImmediate(imm);
+                int tempRegNum2= func->createTempVirtualRegister();
+                auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                insertLdrInst->addOperand(tempReg2);
+                insertLdrInst->addOperand(immOprd);
+                curBasicBlock->addInstruction(std::move(insertLdrInst));
+                return tempReg2;
+            }
+        }
         case MIR::OperandType::MemoryAddress: {
             int regNum=mirOp.getMemoryBaseReg();
             auto armOpr= ARMOperand::createMemory(regNum, mirOp.getMemoryOffset());

@@ -57,6 +57,7 @@ enum class ARMOperandType {
     LABEL,          // 标签操作数
     CONDITION,      // 条件码操作数
     SHIFT,          // 移位操作数
+    LARGEIMM,       // 大立即数
     NONE            // 无操作数
 };
 
@@ -113,6 +114,13 @@ public:
         ARMOperand op;
         op.type = ARMOperandType::IMMEDIATE;
         op.value = imm;
+        return op;
+    }
+
+    static ARMOperand createLargeImmediate(int64_t imm) {
+        ARMOperand op;
+        op.type = ARMOperandType::LARGEIMM;
+        op.label="="+std::to_string(imm);
         return op;
     }
     
@@ -245,6 +253,8 @@ public:
     
     // 判断是否为立即数操作数
     bool isImmediate() const { return type == ARMOperandType::IMMEDIATE; }
+
+    bool isLargeImmediate() const { return type == ARMOperandType::LARGEIMM; }
     
     // 判断是否为内存操作数
     bool isMemory() const { return type == ARMOperandType::MEMORY; }
