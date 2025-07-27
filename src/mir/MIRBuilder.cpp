@@ -518,6 +518,28 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
     case MachineOpcode::DIV:
         machineInst = InstructionFactory::createDiv(result, lhs, rhs);
         break;
+   case MachineOpcode::MOD: {
+        // srem a, b -> r = a - (a / b) * b
+
+        // 创建两个临时虚拟寄存器（自动分配 id）
+        MachineOperand tmpDiv = OperandFactory::createTempVirtualReg(regType);
+        MachineOperand tmpMul = OperandFactory::createTempVirtualReg(regType);
+
+        // 1. tmpDiv = a / b
+        auto divInst = InstructionFactory::createDiv(tmpDiv, lhs, rhs);
+        currentMBB->addInstruction(std::move(divInst));
+
+        // 2. tmpMul = tmpDiv * b
+        auto mulInst = InstructionFactory::createMul(tmpMul, tmpDiv, rhs);
+        currentMBB->addInstruction(std::move(mulInst));
+
+        // 3. result = a - tmpMul
+        auto subInst = InstructionFactory::createSub(result, lhs, tmpMul);
+        currentMBB->addInstruction(std::move(subInst));
+
+        return;
+    }
+
     case MachineOpcode::CMP:
     case MachineOpcode::FCMP:
         machineInst = InstructionFactory::createCompare(lhs, rhs);
