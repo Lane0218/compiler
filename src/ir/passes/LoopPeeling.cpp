@@ -2,7 +2,7 @@
 #include "analysis/LoopAnalysis.h"
 #include "analysis/DominatorTree.h"
 #include "IRPassInfo.h"
-#include "utils/Debug.h"
+#include "Debug.h"
 #include "IRBuilder.h"
 #include <iostream>
 #include <set>

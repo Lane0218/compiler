@@ -156,7 +156,7 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
         }
         
         // 打印函数尾声
-        Utils::Debug::verbose("生成函数尾声");
+        Utils::Debug::verbose("生成函数尾声 (最后一个基本块)");
         printARMFunctionEpilogue(func);
         
         // 最后打印返回指令
@@ -225,6 +225,12 @@ void ARMAsmPrinter::printARMBasicBlockWithStackCheck(const ARMBasicBlock *block,
         
         if (!skipInstruction)
         {
+            // 检查是否为RET指令，如果是则先生成函数尾声
+            if (armInst->getType() == ::ARM::Opcode::RET) {
+                Utils::Debug::info("在基本块 " + block->getName() + " 中发现RET指令，生成函数尾声");
+                printARMFunctionEpilogue(block->getParent());
+            }
+            
             printARMInstruction(armInst.get());
         }
     }
@@ -254,11 +260,19 @@ void ARMAsmPrinter::printARMBasicBlock(const ARMBasicBlock *block)
     
     // 遍历基本块中的所有ARM指令
     const auto& instructions = block->getInstructions();
-    for (const auto& armInst : instructions)
+    for (size_t i = 0; i < instructions.size(); ++i)
     {
-        if (armInst) {
-            printARMInstruction(armInst.get());
+        const auto& armInst = instructions[i];
+        if (!armInst) continue;
+        
+        // 检查是否为RET指令，如果是则先生成函数尾声
+        if (armInst->getType() == ::ARM::Opcode::RET) {
+            Utils::Debug::info("在基本块 " + block->getName() + " 中发现RET指令，生成函数尾声");
+            printARMFunctionEpilogue(block->getParent());
         }
+        
+        // 打印当前指令
+        printARMInstruction(armInst.get());
     }
     
     indentLevel--;
@@ -282,30 +296,27 @@ void ARMAsmPrinter::printARMInstruction(const ARMInstruction *inst)
 void ARMAsmPrinter::printARMGlobalVariable(const ARMGlobalVariable *globalVar) {
     if (!globalVar) return;
 
-    // 输出 .type
-    os << ".type\t" << globalVar->getName() << ",@object\n";
-
     // 判断是否有初值
     const auto &data = globalVar->getInitialData();
     bool hasInit = !data.empty();
-    bool isConst= globalVar->getConstant();
+    bool isConst = globalVar->getConstant();
 
-    // 有初值用 .data，无初值用 .bss
+    // 有初值用 .data，无初值用 .bss，常量用 .rodata
     if (isConst) {
-        os << ".section\t.rodata,\"a\",@progbits\n";
+        os << ".section .rodata\n";
     } 
     else if (hasInit) {
-        os << ".data\n";
+        os << ".section .data\n";
     } else {
-        os << ".bss\n";
+        os << ".section .bss\n";
     }
 
-    // .globl
-    os << ".globl\t" << globalVar->getName() << "\n";
-    // .p2align 2
-    os << ".p2align\t2\n";
-    // 符号名
-    os << globalVar->getName() << ":\n";
+    // 添加全局声明
+    os << ".global " << globalVar->getName() << "\n";
+    // 对齐数据
+    os << ".align 2\n";
+    // 符号名 - 确保标签和指令在同一行
+    os << globalVar->getName() << ": ";
 
     // 数据内容
     if (hasInit) {
@@ -316,12 +327,20 @@ void ARMAsmPrinter::printARMGlobalVariable(const ARMGlobalVariable *globalVar) {
             for (size_t j = 0; j < 4; ++j) {
                 val |= (static_cast<uint32_t>(data[i*4+j]) << (j*8));
             }
-            os << "\t.word\t" << val << "\n";
+            if (i == 0) {
+                os << ".word\t" << val << "\n";
+            } else {
+                os << "\t.word\t" << val << "\n";
+            }
         }
         // 剩余不足4字节的用 .byte
         size_t rem = data.size() % 4;
         if (rem) {
-            os << "\t.byte\t";
+            if (n == 0) {
+                os << ".byte\t";
+            } else {
+                os << "\t.byte\t";
+            }
             for (size_t j = 0; j < rem; ++j) {
                 os << static_cast<int>(data[n*4+j]);
                 if (j < rem-1) os << ", ";
@@ -329,21 +348,14 @@ void ARMAsmPrinter::printARMGlobalVariable(const ARMGlobalVariable *globalVar) {
             os << "\n";
         }
     } else if (globalVar->getSize() > 0) {
-        // 未初始化变量用 .word 0 或 .zero/.space
-        // 这里用 .word 0 填充，和 llc 输出一致
-        size_t sz = globalVar->getSize();
-        size_t n = sz / 4;
-        for (size_t i = 0; i < n; ++i) {
-            os << "\t.word\t0\n";
-        }
-        size_t rem = sz % 4;
-        if (rem) {
-            os << "\t.zero\t" << rem << "\n";
-        }
+        // 未初始化变量使用.space而不是.word 0
+        os << ".space\t" << globalVar->getSize() << "\n";
     }
 
-    // .size
-    os << ".size\t" << globalVar->getName() << ", " << globalVar->getSize() << "\n\n";
+    // 不再使用.type和.size指令，它们在某些版本的GNU汇编器中可能不兼容
+    
+    // 添加.text段落声明
+    os << ".section .text\n";
 }
 
 // 打印全局数据部分 - 改进版本
@@ -351,6 +363,9 @@ void ARMAsmPrinter::printARMGlobalData(const ARMModule *module) {
     if (!module || module->getGlobalVariableCount() == 0) {
         return;
     }
+    
+    // 明确指定ARM架构，只需在模块开头指定一次
+    os << ".arch armv8-a\n\n";
 
     for (size_t i = 0; i < module->getGlobalVariableCount(); ++i) {
         const auto& globalVar = module->getGlobalVariables()[i];

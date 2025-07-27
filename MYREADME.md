@@ -240,3 +240,6 @@ e.g. bash ./temp_file/shells/opt_to_s.sh -d functional -f 00_main
 3. 执行汇编文件 bash ./temp_file/shells/to_cmp.sh -d 文件夹名(无前缀，仅func/h_func/perf) -f 文件名(无前缀后缀，例:00_main)
 e.g. bash ./temp_file/shells/to_cmp.sh -d performance -f h-9-02
 <第三步优化了功能，对于单个文件也有cmp.sh的添加错误功能；当错误被修改，cmp_log下的文件夹会自动删除>
+
+使用clang生成汇编码以供参考
+clang-14  -x c -target aarch64-linux-gnu -march=armv8-a -fno-addrsig -S testdata/functional/09_func_defn.sy -o ./09_func_defn.s

@@ -209,6 +209,8 @@ enum class MachineOpcode
     PHI,
     SELECT,
     ALLOCA,
+    ADRP, //加载 页表值
+    ADRPL, //add a,a,lo12:XXX（加载页内偏移量）
 
     // 分支指令
     BRANCH_COND, // 条件分支

@@ -44,15 +44,16 @@ rm -f "$LOG_FILE" "$OUTPUT_BIN" > /dev/null 2>&1
 echo -e "  ✅ 已清理历史文件"
 
 # =============================================
-# 编译阶段（启用IR优化）
+# 编译阶段（启用优化）
 # =============================================
+# 注释掉编译阶段，以便我们可以直接测试修改后的汇编代码
 echo -e "\n${COLOR_INFO}🔧 编译测试文件 ($TEST_FILE)...${COLOR_RESET}"
 if ./build/bin/compiler --enable-all-opt "$TEST_FILE" -v > "$LOG_FILE" 2>&1
 then
-    echo -e "  ✅ ${COLOR_SUCCESS}编译成功${COLOR_RESET}"
+   echo -e "  ✅ ${COLOR_SUCCESS}编译成功${COLOR_RESET}"
 else
-    echo -e "  ❌ ${COLOR_ERROR}编译失败！请检查日志: $LOG_FILE${COLOR_RESET}"
-    exit 1
+   echo -e "  ❌ ${COLOR_ERROR}编译失败！请检查日志: $LOG_FILE${COLOR_RESET}"
+   exit 1
 fi
 
 # =============================================
@@ -61,9 +62,11 @@ fi
 echo -e "\n${COLOR_INFO}🔗 交叉编译汇编文件...${COLOR_RESET}"
 if aarch64-linux-gnu-gcc \
     -static \
+    -march=armv8-a \
+    -I./sylib \
     -o "$OUTPUT_BIN" \
     "$OUTPUT_ASM" \
-    > /dev/null 2>&1
+    ./sylib/sylib.c
 then
     echo -e "  ✅ ${COLOR_SUCCESS}链接成功${COLOR_RESET}"
 else
@@ -78,7 +81,7 @@ echo -e "\n${COLOR_INFO}🚀 执行测试程序...${COLOR_RESET}"
 qemu-aarch64 "$OUTPUT_BIN"
 RETURN_CODE=$?
 
-echo -e "  退出代码: ${RETURN_CODE}"
+echo -e "${RETURN_CODE}"
 
 # =============================================
 # 清理资源

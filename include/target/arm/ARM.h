@@ -20,7 +20,7 @@
 #include "ARMInstructionSet.h"
 #include "ARMRegisterInfo.h"
 #include "ARMInstruction.h"
-#include "utils/Debug.h" // 添加Debug头文件
+#include "Debug.h" // 添加Debug头文件
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -113,8 +113,10 @@ private:
     // Stack frame information
     int stackFrameSize;
     std::unordered_map<int, int> spillSlots; // Virtual register to stack slot mapping
-    
-    
+
+    // Virtual register management for temporary registers
+    int nextTempVirtualRegId;
+
 public:
     int currentStackSize;
     int argsNum;
@@ -147,6 +149,7 @@ public:
     
     // 虚拟寄存器管理
     int getNextVirtualRegister() const { return 200; } // 暂时固定值，后续扩展
+    int createTempVirtualRegister(); // 创建临时虚拟寄存器
     
     // Statistics
     size_t getInstructionCount() const;
@@ -257,6 +260,7 @@ public:
     void recordVarAllocation(ARMFunction* func, int regNum, int size);
     void recordSpilledReg(ARMFunction* func, int vreg, int size);
     void calculateLocalVarLayout(ARMFunction* func);
+    void ReplaceAllocas(ARMFunction* func);
     void calculateStackLayout(ARMFunction* func);
     int getVarOffset(ARMFunction* func, int regNum);
     void addCallerSaved_and_adjustLocalVariable(ARMFunction* func);

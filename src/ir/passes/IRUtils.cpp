@@ -3,7 +3,7 @@
 #include <string>
 #include <unordered_set>
 
-#include "ir/IRBuilder.h"
+#include "IRBuilder.h"
 
 namespace IRpass {
 

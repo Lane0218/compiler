@@ -1,10 +1,10 @@
 #ifndef IR_PASSES_SCCP_H
 #define IR_PASSES_SCCP_H
 
-#include "ir/IR.h"
-#include "utils/Debug.h"
-#include "ir/IRBuilder.h"
-#include "ir/IRPassManager.h"
+#include "IR.h"
+#include "Debug.h"
+#include "IRBuilder.h"
+#include "IRPassManager.h"
 #include <cmath>
 #include <map>
 #include <vector>
@@ -18,7 +18,7 @@
 #include <queue>
 #include <unordered_set>
 #include <unordered_map>
-#include "ir/analysis/IRLivenessAnalysis.h"
+#include "analysis/IRLivenessAnalysis.h"
 
 namespace sysy {
     class Function;

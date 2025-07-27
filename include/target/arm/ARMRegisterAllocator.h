@@ -70,14 +70,26 @@ private:
 
     /**
      * @brief 计算指令的定义和使用的寄存器
-     * 
+     *
      * @param inst 指令
      * @param defs 定义的寄存器集合(输出)
      * @param uses 使用的寄存器集合(输出)
      */
     void computeDefUse(ARMInstruction* inst, std::set<int>& defs, std::set<int>& uses);
 
+private:
+
     // ===== 干涉图操作 =====
+
+    /**
+     * @brief 使用标准算法为指令添加干涉边
+     */
+    void addStandardInterferences(ARMInstruction* inst);
+
+    /**
+     * @brief 检查Move指令是否可以合并（源和目标共享寄存器）
+     */
+    bool isCoalescableMove(ARMInstruction* inst, int def, int use);
 
     /**
      * @brief 添加干涉边(表示两个寄存器不能分配到同一物理寄存器)

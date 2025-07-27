@@ -72,6 +72,39 @@ private:
      * @return 合并后的指令，或nullptr如果不能合并
      */
     std::unique_ptr<ARMInstruction> tryCombineMemoryInstructions(ARMInstruction* inst1, ARMInstruction* inst2);
+
+    /**
+     * @brief 检测并移除冗余的自我赋值MOV指令
+     * 
+     * @param bb ARM基本块
+     * @return true 如果移除了任何指令
+     * @return false 如果没有移除指令
+     */
+    bool removeRedundantSelfMoves(ARMBasicBlock* bb);
+    
+    /**
+     * @brief 优化被其他指令分隔的相关MOV指令
+     * 
+     * 该方法处理模式如：MOV X, Y; [非影响指令]; MOV Y, X
+     * 这种模式中，值被临时存入一个寄存器，然后在几条指令后又被移回原始寄存器
+     * 
+     * @param bb ARM基本块
+     * @return true 如果移除了任何指令
+     * @return false 如果没有移除指令
+     */
+    bool optimizeNonAdjacentMoves(ARMBasicBlock* bb);
+    
+    /**
+     * @brief 优化在栈操作指令周围的寄存器传输
+     * 
+     * 专门处理这种模式：MOV X, Y; ADD SP, SP, #imm; MOV Y, X
+     * 这种模式通常出现在函数返回值处理时，值被临时存储在寄存器中，然后栈调整后又被移回
+     * 
+     * @param bb ARM基本块
+     * @return true 如果优化了任何指令
+     * @return false 如果没有优化指令
+     */
+    bool optimizeRegisterTransferAroundStackOps(ARMBasicBlock* bb);
 };
 
 } // namespace ARM

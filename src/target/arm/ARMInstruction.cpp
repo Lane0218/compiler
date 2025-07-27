@@ -16,7 +16,7 @@
 #include "ARM.h"
 #include "ARMInstructionSet.h"
 #include "ARMRegisterInfo.h"
-#include "utils/Debug.h"
+#include "Debug.h"
 #include <sstream>
 #include <cassert>
 #include <algorithm> // 用于std::transform
@@ -32,6 +32,73 @@ ARMFunction* ARMInstruction::getParentFunction() const {
 }
 
 ARMInstruction::ARMInstruction(ARMInstrType type) : type(type), condition(ARMCondition::AL), shift(0), parent(nullptr) {
+}
+
+/**
+ * @brief 检查指令是否修改指定寄存器
+ * 
+ * @param regNum 要检查的寄存器编号
+ * @return true 如果指令修改了该寄存器，否则为false
+ */
+bool ARMInstruction::modifiesRegister(int regNum) const {
+    // 大多数ARM指令在第一个操作数修改寄存器值
+    if (operands.empty()) {
+        return false;
+    }
+    
+    // 检查指令类型，决定哪些操作数是目标操作数（被修改的）
+    switch (type) {
+        case ARMInstrType::MOV:
+        case ARMInstrType::ADD:
+        case ARMInstrType::SUB:
+        case ARMInstrType::MUL:
+        case ARMInstrType::SDIV:
+        case ARMInstrType::LDR:
+        case ARMInstrType::FMOV:
+        case ARMInstrType::FCVT:
+        case ARMInstrType::FCVTZS:
+            // 这些指令修改第一个操作数
+            if (operands[0].isRegister() && operands[0].getValue() == regNum) {
+                return true;
+            }
+            break;
+            
+        case ARMInstrType::LDP:
+            // LDP修改前两个操作数
+            if ((operands.size() > 0 && operands[0].isRegister() && operands[0].getValue() == regNum) ||
+                (operands.size() > 1 && operands[1].isRegister() && operands[1].getValue() == regNum)) {
+                return true;
+            }
+            break;
+            
+        case ARMInstrType::BL:
+            // 函数调用可能修改r0-r7和r12
+            if (regNum >= 0 && regNum <= 7) {
+                return true; // 假设可能修改所有参数寄存器和返回值寄存器
+            }
+            if (regNum == 12) {
+                return true; // IP寄存器
+            }
+            break;
+            
+        case ARMInstrType::STR:
+        case ARMInstrType::STP:
+        case ARMInstrType::B:
+        case ARMInstrType::CBZ:
+        case ARMInstrType::CBNZ:
+        case ARMInstrType::CMP:
+            // 这些指令不修改任何寄存器
+            return false;
+            
+        default:
+            // 对于其他指令，保守地假设它们可能修改第一个操作数
+            if (!operands.empty() && operands[0].isRegister() && operands[0].getValue() == regNum) {
+                return true;
+            }
+            break;
+    }
+    
+    return false;
 }
 
 std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
@@ -160,9 +227,25 @@ void ARMInstruction::replaceVirtualRegisters(const std::map<int, ::ARM::Register
                 // 保留原始寄存器类型
                 ARMRegType originalType = op.getRegType();
                 op = ARMOperand::createRegister(regNum, false, originalType);
-                Utils::Debug::info("[寄存器映射] 虚拟寄存器 v" + std::to_string(vregNum - 100) + 
-                                " -> 物理寄存器 " + std::to_string(regNum) + 
+                Utils::Debug::info("[寄存器映射] 虚拟寄存器 v" + std::to_string(vregNum - 100) +
+                                " -> 物理寄存器 " + std::to_string(regNum) +
                                 ", 类型: " + op.getRegTypeName());
+            }
+        }
+        // 处理内存操作数中的基址寄存器
+        else if (op.isMemory()) {
+            int baseReg = op.getValue();
+            if (baseReg >= 100) { // 虚拟寄存器作为基址寄存器
+                auto it = regMapping.find(baseReg);
+                if (it != regMapping.end()) {
+                    ::ARM::Register physReg = it->second;
+                    int regNum = static_cast<int>(physReg);
+                    // 创建新的内存操作数，使用物理寄存器作为基址
+                    op = ARMOperand::createMemory(regNum, op.getOffset());
+                    Utils::Debug::info("[内存基址映射] 虚拟寄存器 v" + std::to_string(baseReg - 100) +
+                                    " -> 物理寄存器 x" + std::to_string(regNum) +
+                                    " (内存操作数基址)");
+                }
             }
         }
     }
@@ -335,6 +418,8 @@ std::string ARMInstruction::toStringR(ARMModule* module,ARMFunction* funct) cons
     }
     
     // 添加操作数
+    bool have_4=0;
+    bool have_8=0;
     for (size_t i = 0; i < operands.size(); ++i) {
         if (i == 0) {
             oss << " ";
@@ -342,7 +427,20 @@ std::string ARMInstruction::toStringR(ARMModule* module,ARMFunction* funct) cons
             oss << ", ";
         }
         oss << operands[i].toStringR(module,funct);
-        
+        if(operands[i].isRegister())
+        {
+            switch(operands[i].getRegType())
+            {
+                case ARMRegType::INT:
+                case ARMRegType::FLOAT:
+                    have_4=1;
+                    break;
+                case ARMRegType::ADDR:
+                default:
+                    have_8=1;
+                    break;
+            }
+        }
         // 特殊处理MOVZ和MOVK指令的移位参数
         if ((type == ARMInstrType::MOVZ || type == ARMInstrType::MOVK) && i == 1 && i + 1 < operands.size()) {
             // 第三个操作数是移位值
@@ -350,7 +448,8 @@ std::string ARMInstruction::toStringR(ARMModule* module,ARMFunction* funct) cons
             i++; // 跳过下一个操作数，因为已经处理过了
         }
     }
-    
+    if(have_4&&have_8)
+        oss<<", UXTW";
     return oss.str();
 }
 

@@ -82,7 +82,7 @@ public:
     static MachineOperand createDoubleImmediate(double value);
 
     // 内存操作数创建
-    static MachineOperand createMemoryOperand(int baseReg, int offset = 0);
+    static MachineOperand createMemoryOperand(int baseReg, int offset = 0,int isVir=0);
     static MachineOperand createStackSlot(int offset);
     static MachineOperand createGlobalAddress(const std::string &name);
 
@@ -117,6 +117,9 @@ public:
     static std::unique_ptr<MachineInstruction> createMove(const MachineOperand &dst, const MachineOperand &src);
     static std::unique_ptr<MachineInstruction> createLoad(const MachineOperand &dst, const MachineOperand &addr);
     static std::unique_ptr<MachineInstruction> createStore(const MachineOperand &src, const MachineOperand &addr);
+    static std::unique_ptr<MachineInstruction> createAdrp(const MachineOperand &dst, const MachineOperand &glb);
+    static std::unique_ptr<MachineInstruction> createAdrpl(const MachineOperand &dst, const MachineOperand &glb);
+
 
     // 比较指令创建
     static std::unique_ptr<MachineInstruction> createCompare(const MachineOperand &src1, const MachineOperand &src2);

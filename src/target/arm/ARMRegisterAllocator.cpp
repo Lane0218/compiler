@@ -111,10 +111,9 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
             }
     }
     
+    // 检查是否有虚拟寄存器未被分配
     for (int vreg : allVregs) {
         if (colorMapping.find(vreg) == colorMapping.end()) {
-            Utils::Debug::warn("虚拟寄存器 v" + std::to_string(vreg - 100) + " 未被分配物理寄存器");
-            
             // 检查这个寄存器是否是alloca操作数
             bool isAllocaOperand = false;
             for (auto& bb : func->getBasicBlocks()) {
@@ -131,38 +130,14 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
                 }
                 if (isAllocaOperand) break;
             }
-            
-            // 如果不是alloca操作数，才进行备用分配
+
             if (!isAllocaOperand) {
-                // 为未分配的寄存器分配一个备用物理寄存器
-                // 从可用寄存器中找一个未使用的
-                for (Register reg : availableGPRegisters) {
-                    bool alreadyUsed = false;
-                    for (const auto& [v, p] : colorMapping) {
-                        if (p == reg) {
-                            alreadyUsed = true;
-                            break;
-                        }
-                    }
-        
-                    if (!alreadyUsed) {
-                        colorMapping[vreg] = reg;
-                        Utils::Debug::info("  备用分配: 虚拟寄存器 v" + std::to_string(vreg - 100) + 
-                                        " -> " + ::ARM::RegisterInfo::getName(reg));
-                        
-                        // 记录使用的被调用者保存寄存器
-                        if (calleeSavedRegs.find(reg) != calleeSavedRegs.end()) {
-                            usedCalleeSavedRegs.insert(reg);
-                        }
-                        if (callerSavedRegs.find(reg) != callerSavedRegs.end()) {
-                            usedCallerSavedRegs.insert(reg);
-                        }
-                        
-                        break;
-                    }
-                }
+                // 如果不是alloca操作数但未被分配，这表明图着色算法有问题
+                Utils::Debug::error("虚拟寄存器 v" + std::to_string(vreg - 100) +
+                                  " 未被图着色算法分配，这表明算法存在bug");
+                return false;
             } else {
-                Utils::Debug::info("  跳过分配: 虚拟寄存器 v" + std::to_string(vreg - 100) + 
+                Utils::Debug::info("跳过分配: 虚拟寄存器 v" + std::to_string(vreg - 100) +
                                 " 是alloca操作数，不需要分配物理寄存器");
             }
         }
@@ -220,175 +195,139 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
 }
 
 void ARMRegisterAllocator::computeLiveness(ARMFunction* func) {
-    Utils::Debug::debug("Computing liveness information");
-    
+    Utils::Debug::debug("Computing liveness information using standard basic block level analysis");
+
     // 清空先前的活跃分析数据
     liveIn.clear();
     liveOut.clear();
-    std::set<int> specialPhysicalRegs = {19, 20, 29};
 
-    // 初始化活跃信息
+    // 基本块级别的活跃性信息
+    std::map<ARMBasicBlock*, std::set<int>> bbLiveIn;
+    std::map<ARMBasicBlock*, std::set<int>> bbLiveOut;
+    std::map<ARMBasicBlock*, std::set<int>> bbUse;
+    std::map<ARMBasicBlock*, std::set<int>> bbDef;
+
+    // 第一步：计算每个基本块的Use和Def集合
     for (auto& bb : func->getBasicBlocks()) {
+        std::set<int> use, def;
+
+        // 正向遍历指令计算Use/Def
         for (auto& inst : bb->getInstructions()) {
-            liveIn[inst.get()] = std::set<int>();
-            liveOut[inst.get()] = std::set<int>();
+            auto armInst = static_cast<ARMInstruction*>(inst.get());
+            std::set<int> instDefs, instUses;
+            computeDefUse(armInst, instDefs, instUses);
+
+            // Use: 在本基本块中被使用但之前未被定义的变量
+            for (int reg : instUses) {
+                if (def.find(reg) == def.end()) {
+                    use.insert(reg);
+                }
+            }
+
+            // Def: 在本基本块中被定义的变量
+            def.insert(instDefs.begin(), instDefs.end());
         }
+
+        bbUse[bb.get()] = use;
+        bbDef[bb.get()] = def;
+        bbLiveIn[bb.get()] = std::set<int>();
+        bbLiveOut[bb.get()] = std::set<int>();
+
+        Utils::Debug::verbose("基本块 " + bb->getName() +
+                           " Use: " + std::to_string(use.size()) +
+                           " Def: " + std::to_string(def.size()));
     }
-    
-    // 活跃性分析的迭代算法
-    bool changed = true;
+
+    // 第二步：使用工作列表算法计算LiveIn和LiveOut
+    std::queue<ARMBasicBlock*> worklist;
+    std::set<ARMBasicBlock*> inWorklist;
+
+    // 初始化工作列表（所有基本块）
+    for (auto& bb : func->getBasicBlocks()) {
+        worklist.push(bb.get());
+        inWorklist.insert(bb.get());
+    }
+
     int iterationCount = 0;
-    
-    while (changed) {
-        changed = false;
+    const int MAX_ITERATIONS = 50; // 标准算法通常很快收敛
+
+    while (!worklist.empty() && iterationCount < MAX_ITERATIONS) {
         iterationCount++;
-        
-        // 反向遍历所有基本块
-        for (auto bbIt = func->getBasicBlocks().rbegin(); bbIt != func->getBasicBlocks().rend(); ++bbIt) {
-            auto& bb = *bbIt;
-            
-            // 如果基本块为空，跳过
-            if (bb->getInstructions().empty()) {
-                continue;
-            }
-            
-            // 计算基本块出口的活跃变量集合 (所有后继基本块入口的并集)
-            std::set<int> blockLiveOut;
-            for (auto& succ : bb->getSuccessors()) {
-                if (!succ->getInstructions().empty()) {
-                    auto& firstInst = succ->getInstructions().front();
-                    blockLiveOut.insert(liveIn[firstInst.get()].begin(), liveIn[firstInst.get()].end());
-                }
-            }
-            
-            // 反向遍历基本块中的指令
-            std::set<int> currentLive = blockLiveOut;  // 当前活跃变量集合
-            
-            for (auto instIt = bb->getInstructions().rbegin(); instIt != bb->getInstructions().rend(); ++instIt) {
-                auto& inst = *instIt;
-                auto armInst = static_cast<ARMInstruction*>(inst.get());
-                
-                // 获取指令的定义和使用集合
-                std::set<int> defs, uses;
-                computeDefUse(armInst, defs, uses);
-                
-                // 保存旧的活跃出口，用于检测变化
-                std::set<int> oldLiveOut = liveOut[inst.get()];
-                liveOut[inst.get()] = currentLive;
-                
-                // 如果活跃出口有变化，标记为需要继续迭代
-                if (oldLiveOut != liveOut[inst.get()]) {
-                    changed = true;
-                }
-                
-                // 计算活跃入口: (liveOut - def) U use
-                std::set<int> newLiveIn = liveOut[inst.get()];
-                for (int def : defs) {
-                    newLiveIn.erase(def);
-                }
-                newLiveIn.insert(uses.begin(), uses.end());
-                
-                // 保存旧的活跃入口，用于检测变化
-                std::set<int> oldLiveIn = liveIn[inst.get()];
-                liveIn[inst.get()] = newLiveIn;
-                
-                // 如果活跃入口有变化，标记为需要继续迭代
-                if (oldLiveIn != liveIn[inst.get()]) {
-                    changed = true;
-                }
-                
-                // 更新当前活跃变量集合，用于下一条指令
-                currentLive = newLiveIn;
-                
-                // 调试输出
-                if (Utils::Debug::getDebugLevel() >= Utils::DebugLevel::VERBOSE) {
-                    // 输出指令信息
-                    Utils::Debug::verbose("  指令类型: " + std::to_string(static_cast<int>(armInst->getType())));
-                    
-                    // 输出def和use
-                    std::string defStr, useStr;
-                    for (int def : defs) {
-                        if (!defStr.empty()) defStr += ", ";
-                        defStr += "v" + std::to_string(def - 100);
-                    }
-                    for (int use : uses) {
-                        if (!useStr.empty()) useStr += ", ";
-                        useStr += "v" + std::to_string(use - 100);
-                    }
-                    
-                    Utils::Debug::verbose("  定义: " + (defStr.empty() ? "无" : defStr));
-                    Utils::Debug::verbose("  使用: " + (useStr.empty() ? "无" : useStr));
-                    
-                    // 输出活跃入口和出口
-                    std::string liveInStr, liveOutStr;
-                    for (int reg : liveIn[inst.get()]) {
-                        if (!liveInStr.empty()) liveInStr += ", ";
-                        liveInStr += (reg>100? "v" + std::to_string(reg - 100) : "x" + std::to_string(reg));
-                    }
-                    for (int reg : liveOut[inst.get()]) {
-                        if (!liveOutStr.empty()) liveOutStr += ", ";
-                        liveOutStr += (reg>100? "v" + std::to_string(reg - 100) : "x" + std::to_string(reg));
-                    }
-                    
-                    Utils::Debug::verbose("  活跃入口: " + (liveInStr.empty() ? "无" : liveInStr));
-                    Utils::Debug::verbose("  活跃出口: " + (liveOutStr.empty() ? "无" : liveOutStr));
+        ARMBasicBlock* bb = worklist.front();
+        worklist.pop();
+        inWorklist.erase(bb);
+
+        // 计算LiveOut[B] = ∪(s∈succ[B]) LiveIn[s]
+        std::set<int> newLiveOut;
+        for (auto& succ : bb->getSuccessors()) {
+            const auto& succLiveIn = bbLiveIn[succ];
+            newLiveOut.insert(succLiveIn.begin(), succLiveIn.end());
+        }
+
+        // 计算LiveIn[B] = Use[B] ∪ (LiveOut[B] - Def[B])
+        std::set<int> newLiveIn = bbUse[bb];
+        std::set<int> temp;
+        std::set_difference(newLiveOut.begin(), newLiveOut.end(),
+                           bbDef[bb].begin(), bbDef[bb].end(),
+                           std::inserter(temp, temp.begin()));
+        newLiveIn.insert(temp.begin(), temp.end());
+
+        // 如果LiveIn发生变化，将前驱加入工作列表
+        if (newLiveIn != bbLiveIn[bb]) {
+            bbLiveIn[bb] = newLiveIn;
+
+            // 将前驱基本块加入工作列表
+            for (auto& pred : bb->getPredecessors()) {
+                if (inWorklist.find(pred) == inWorklist.end()) {
+                    worklist.push(pred);
+                    inWorklist.insert(pred);
                 }
             }
         }
-        
-        Utils::Debug::verbose("活跃性分析迭代 #" + std::to_string(iterationCount) + " 完成，状态: " + 
-                           (changed ? "有变化" : "无变化"));
+
+        bbLiveOut[bb] = newLiveOut;
     }
-    
-    Utils::Debug::debug("活跃性分析完成，共迭代 " + std::to_string(iterationCount) + " 次");
-    
-    // 输出每条指令的活跃信息统计
-    Utils::Debug::debug("=============== 活跃性分析结果统计 ===============");
-    int maxLiveIn = 0;
-    int maxLiveOut = 0;
-    ARMInstruction* maxLiveInInst = nullptr;
-    ARMInstruction* maxLiveOutInst = nullptr;
-    
+
+    Utils::Debug::debug("活跃性分析收敛，迭代次数: " + std::to_string(iterationCount));
+
+    // 第三步：将基本块级别的活跃性信息传播到指令级别（用于干涉图构建）
     for (auto& bb : func->getBasicBlocks()) {
-        for (auto& inst : bb->getInstructions()) {
-            int liveInSize = liveIn[inst.get()].size();
-            int liveOutSize = liveOut[inst.get()].size();
-            
-            if (liveInSize > maxLiveIn) {
-                maxLiveIn = liveInSize;
-                maxLiveInInst = static_cast<ARMInstruction*>(inst.get());
+        if (bb->getInstructions().empty()) continue;
+
+        std::set<int> currentLive = bbLiveOut[bb.get()];
+
+        // 反向遍历指令，计算每条指令的LiveIn和LiveOut
+        for (auto instIt = bb->getInstructions().rbegin(); instIt != bb->getInstructions().rend(); ++instIt) {
+            auto& inst = *instIt;
+            auto armInst = static_cast<ARMInstruction*>(inst.get());
+
+            // 设置指令的LiveOut
+            liveOut[inst.get()] = currentLive;
+
+            // 计算指令的LiveIn
+            std::set<int> defs, uses;
+            computeDefUse(armInst, defs, uses);
+
+            std::set<int> instLiveIn = currentLive;
+            for (int def : defs) {
+                instLiveIn.erase(def);
             }
-            
-            if (liveOutSize > maxLiveOut) {
-                maxLiveOut = liveOutSize;
-                maxLiveOutInst = static_cast<ARMInstruction*>(inst.get());
-            }
+            instLiveIn.insert(uses.begin(), uses.end());
+
+            liveIn[inst.get()] = instLiveIn;
+            currentLive = instLiveIn;
         }
     }
-    
-    Utils::Debug::debug("最大活跃入口变量数: " + std::to_string(maxLiveIn));
-    if (maxLiveInInst) {
-        std::string liveInStr = "";
-        for (int reg : liveIn[maxLiveInInst]) {
-            if (!liveInStr.empty()) liveInStr += ", ";
-            liveInStr += "v" + std::to_string(reg - 100);
-        }
-        Utils::Debug::debug("最大活跃入口指令类型: " + std::to_string(static_cast<int>(maxLiveInInst->getType())));
-        Utils::Debug::debug("活跃入口变量: " + liveInStr);
+
+    // 输出活跃性分析统计信息
+    Utils::Debug::debug("=============== 活跃性分析结果统计 ===============");
+    for (auto& bb : func->getBasicBlocks()) {
+        Utils::Debug::verbose("基本块 " + bb->getName() +
+                           " LiveIn: " + std::to_string(bbLiveIn[bb.get()].size()) +
+                           " LiveOut: " + std::to_string(bbLiveOut[bb.get()].size()));
     }
-    
-    Utils::Debug::debug("最大活跃出口变量数: " + std::to_string(maxLiveOut));
-    if (maxLiveOutInst) {
-        std::string liveOutStr = "";
-        for (int reg : liveOut[maxLiveOutInst]) {
-            if (!liveOutStr.empty()) liveOutStr += ", ";
-            liveOutStr += "v" + std::to_string(reg - 100);
-        }
-        Utils::Debug::debug("最大活跃出口指令类型: " + std::to_string(static_cast<int>(maxLiveOutInst->getType())));
-        Utils::Debug::debug("活跃出口变量: " + liveOutStr);
-    }
-    Utils::Debug::debug("===============================================");
 }
+
 
 void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& defs, std::set<int>& uses) {
     // 清空集合
@@ -628,7 +567,7 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
             defsStr += "x" + std::to_string(def);
         }
     }
-    
+
     for (int use : uses) {
         if (!usesStr.empty()) usesStr += ", ";
         if (use >= 100) {
@@ -648,94 +587,92 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
 }
 
 void ARMRegisterAllocator::buildInterferenceGraph(ARMFunction* func) {
-    Utils::Debug::debug("Building interference graph");
-    
-    // 清空上次构建的图
+    Utils::Debug::debug("Building interference graph using standard algorithm");
+
+    // 清空干涉图
     interferenceGraph.clear();
-    
-    // 收集所有虚拟寄存器
+
+    // 收集所有虚拟寄存器并初始化干涉图节点
     std::set<int> allVirtualRegs;
     for (auto& bb : func->getBasicBlocks()) {
         for (auto& inst : bb->getInstructions()) {
             auto armInst = static_cast<ARMInstruction*>(inst.get());
-            
-            // 获取指令的定义和使用集合
             std::set<int> defs, uses;
             computeDefUse(armInst, defs, uses);
-            
-            // 添加所有虚拟寄存器
             allVirtualRegs.insert(defs.begin(), defs.end());
             allVirtualRegs.insert(uses.begin(), uses.end());
         }
     }
-    
-    // 为所有虚拟寄存器创建节点
+
     for (int vreg : allVirtualRegs) {
         interferenceGraph[vreg] = std::set<int>();
     }
-    
-    // 基于活跃性分析结果构建干涉图
+
+    // 标准干涉图构建：遍历所有指令，应用标准规则
     for (auto& bb : func->getBasicBlocks()) {
-        // 反向遍历基本块中的指令
-        for (auto instIt = bb->getInstructions().rbegin(); instIt != bb->getInstructions().rend(); ++instIt) {
-            auto& inst = *instIt;
+        for (auto& inst : bb->getInstructions()) {
             auto armInst = static_cast<ARMInstruction*>(inst.get());
-            
-            // 获取指令的定义和使用集合
-            std::set<int> defs, uses;
-            computeDefUse(armInst, defs, uses);
-            
-            // 获取指令的活跃出口
-            const auto& liveOut = this->liveOut[inst.get()];
-            
-            // 对于每个被定义的寄存器，它与所有活跃出口中的寄存器冲突
-            for (int def : defs) {
-                for (int live : liveOut) {
-                    if (def != live) { // 寄存器不与自身冲突
-                        addInterference(def, live);
-                        Utils::Debug::verbose("添加干涉边(定义与活跃出口): v" + std::to_string(def - 100) + 
-                                         " <-> v" + std::to_string(live - 100));
-                    }
-                }
-                
-                // 同一条指令中定义的寄存器之间也互相冲突
-                for (int otherDef : defs) {
-                    if (def != otherDef) {
-                        addInterference(def, otherDef);
-                        Utils::Debug::verbose("添加干涉边(同指令定义): v" + std::to_string(def - 100) + 
-                                         " <-> v" + std::to_string(otherDef - 100));
-                    }
-                }
-            }
+            addStandardInterferences(armInst);
         }
     }
-    
-    // 打印干涉图信息
-    Utils::Debug::debug("干涉图构建完成，节点和边的信息如下:");
-    for (const auto& entry : interferenceGraph) {
-        int vreg = entry.first;
-        const auto& neighbors = entry.second;
-        
-        Utils::Debug::verbose("虚拟寄存器 v" + std::to_string(vreg - 100) + 
-                           " 有 " + std::to_string(neighbors.size()) + 
-                           " 个冲突节点");
-        
-        std::string neighborsStr = "";
-        for (int neighbor : neighbors) {
-            if (!neighborsStr.empty()) neighborsStr += ", ";
-            neighborsStr += "v" + std::to_string(neighbor - 100);
-        }
-        
-        if (!neighborsStr.empty()) {
-            Utils::Debug::verbose("  冲突节点: " + neighborsStr);
+
+    // 打印干涉图统计信息
+    Utils::Debug::debug("干涉图构建完成，共 " + std::to_string(interferenceGraph.size()) + " 个节点");
+    for (const auto& [vreg, neighbors] : interferenceGraph) {
+        if (!neighbors.empty()) {
+            Utils::Debug::verbose("v" + std::to_string(vreg - 100) + " 冲突: " +
+                               std::to_string(neighbors.size()) + " 个节点");
         }
     }
 }
 
+void ARMRegisterAllocator::addStandardInterferences(ARMInstruction* inst) {
+    std::set<int> defs, uses;
+    computeDefUse(inst, defs, uses);
+
+    // 获取指令的活跃性信息
+    const auto& liveOut = this->liveOut[inst];
+
+    // 标准规则：每个被定义的变量与LiveOut中的所有变量冲突
+    for (int def : defs) {
+        for (int live : liveOut) {
+            if (def != live) {
+                // Move指令优化：源和目标可以共享寄存器
+                if (isCoalescableMove(inst, def, live)) {
+                    continue;
+                }
+                addInterference(def, live);
+            }
+        }
+
+        // 同一指令中定义的变量互相冲突
+        for (int otherDef : defs) {
+            if (def != otherDef) {
+                addInterference(def, otherDef);
+            }
+        }
+    }
+}
+
+bool ARMRegisterAllocator::isCoalescableMove(ARMInstruction* inst, int def, int use) {
+    // 检查是否为可合并的Move指令
+    if (inst->getType() != ::ARM::Opcode::MOV) {
+        return false;
+    }
+
+    std::set<int> defs, uses;
+    computeDefUse(inst, defs, uses);
+
+    // 简单的Move指令：一个定义，一个使用
+    return (defs.size() == 1 && uses.size() == 1 &&
+            defs.count(def) && uses.count(use));
+}
+
 void ARMRegisterAllocator::addInterference(int vreg1, int vreg2) {
-    // 添加双向边
-    interferenceGraph[vreg1].insert(vreg2);
-    interferenceGraph[vreg2].insert(vreg1);
+    if (vreg1 >= 100 && vreg2 >= 100) { // 只处理虚拟寄存器
+        interferenceGraph[vreg1].insert(vreg2);
+        interferenceGraph[vreg2].insert(vreg1);
+    }
 }
 
 bool ARMRegisterAllocator::colorGraph(ARMFunction* func) {
@@ -985,6 +922,8 @@ void ARMRegisterAllocator::initAvailableRegisters() {
         callerSavedRegs.insert(static_cast<::ARM::Register>(i));
     }
 }
+
+
 
 int ARMRegisterAllocator::getNumColors() const {
     // 返回可用物理寄存器的数量（颜色数）

@@ -208,6 +208,12 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
         }
     }
 
+    // 处理所有延迟的phi指令
+    processPendingPhis();
+
+    // 清理phi指令列表，为下一个函数做准备
+    clearPendingPhis();
+
     // 添加控制流信息
     buildControlFlowGraph(irFunc);
     
@@ -458,10 +464,10 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
 {
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting binary instruction");
     // 获取操作数
-    MachineOperand lhs = createOperandFromValue(binInst->getOperand(0));
+    MachineOperand lhs = createOperandFromValueAndDeglobalize(binInst->getOperand(0));
     if(lhs.isMemory())
     {
-        int            lhsrReg = getOrCreateVirtualRegister(binInst->getOperand(0));
+        int            lhsrReg = getOrCreateVirtualRegister(binInst->getOperand(0))+8000;
         VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(0)->getType());
         MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, lhsType);
         std::unique_ptr<MachineInstruction> machineInst;
@@ -472,10 +478,10 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
         }
         lhs=lhsr;
     }
-    MachineOperand rhs = createOperandFromValue(binInst->getOperand(1));
+    MachineOperand rhs = createOperandFromValueAndDeglobalize(binInst->getOperand(1));
     if(rhs.isMemory())
     {
-        int            rhsrReg = getOrCreateVirtualRegister(binInst->getOperand(1));
+        int            rhsrReg = getOrCreateVirtualRegister(binInst->getOperand(1))+8000;
         VRegType       rhsType = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(1)->getType());
         MachineOperand rhsr = OperandFactory::createVirtualReg(rhsrReg, rhsType);
         std::unique_ptr<MachineInstruction> machineInst;
@@ -596,13 +602,23 @@ void MIRBuilder::lowerLoadInst(sysy::LoadInst *loadInst)
     // 根据实际IR系统，LoadInst的第一个操作数是地址
     auto operand1=loadInst->getOperand(0);
     MachineOperand addr;
-    if(sysy::dyncast<sysy::GlobalValue>(operand1))
+    addr = createOperandFromValue(operand1);
+    if(!addr.isMemory())
     {
-        addr = MachineOperand::createSymbol(operand1->getName());
-    }
-    else
-    {
-        addr = createOperandFromValue(operand1);
+        if(addr.isVirtualRegister())
+        {
+            int baseReg=addr.getVirtualReg();
+            addr=OperandFactory::createMemoryOperand(baseReg,0,1);
+        }
+        else if(addr.isPhysicalRegister())
+        {
+            int baseReg=addr.getPhysicalReg();
+            addr=OperandFactory::createMemoryOperand(baseReg,0);
+        }
+        else
+        {
+            DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Invalid operation type!");
+        }
     }
     int            resultReg = getOrCreateVirtualRegister(loadInst);
     VRegType       regType = TypeConverter::convertIRTypeToVRegType(loadInst->getType());
@@ -621,15 +637,24 @@ void MIRBuilder::lowerStoreInst(sysy::StoreInst *storeInst)
     MachineOperand value = createOperandFromValue(storeInst->getOperand(0));
     auto operand2=storeInst->getOperand(1);
     MachineOperand addr;
-    if(sysy::dyncast<sysy::GlobalValue>(operand2))
+    addr = createOperandFromValue(operand2);
+    if(!addr.isMemory())
     {
-        addr = MachineOperand::createSymbol(operand2->getName());
+        if(addr.isVirtualRegister())
+        {
+            int baseReg=addr.getVirtualReg();
+            addr=OperandFactory::createMemoryOperand(baseReg,0,1);
+        }
+        else if(addr.isPhysicalRegister())
+        {
+            int baseReg=addr.getPhysicalReg();
+            addr=OperandFactory::createMemoryOperand(baseReg,0);
+        }
+        else
+        {
+            DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Invalid operation type!");
+        }
     }
-    else
-    {
-        addr = createOperandFromValue(operand2);
-    }
-
     auto storeMachineInst = InstructionFactory::createStore(value, addr);
     storeMachineInst->setComment("Store to memory");
     currentMBB->addInstruction(std::move(storeMachineInst));
@@ -713,7 +738,9 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
             currentMBB->addInstruction(std::move(storeMachineInst));
         }
     }
-    auto callMachineInst = InstructionFactory::createCall(calledFunc->getName(), args);
+    // 使用空参数列表创建CALL指令，因为参数已经通过单独的MOVE指令设置好了
+    std::vector<MachineOperand> emptyArgs;
+    auto callMachineInst = InstructionFactory::createCall(calledFunc->getName(), emptyArgs);
     currentMBB->addInstruction(std::move(callMachineInst));
         // 如果函数有返回值，创建结果寄存器
     if(args.size()>=8)
@@ -834,6 +861,50 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
                 return;
             }
 
+            // 新增：从条件操作数中提取比较类型
+            int condType = 1; // 默认为NE (不等于)
+            
+            // 分析比较指令类型
+            if (auto* condVal = irInst->getOperand(0)) {
+                // 判断条件是否来自比较指令
+                if (auto* icmpInst = dynamic_cast<sysy::BinaryInst*>(condVal)) {
+                    if (icmpInst->isCmp()) {
+                        auto cmpKind = icmpInst->getKind();
+                        DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "条件分支比较类型: " + std::to_string(static_cast<int>(cmpKind)));
+                        
+                        switch (cmpKind) {
+                            case sysy::Value::kICmpEQ:
+                            case sysy::Value::kFCmpEQ:
+                                condType = 0; // 等于
+                                break;
+                            case sysy::Value::kICmpNE:
+                            case sysy::Value::kFCmpNE:
+                                condType = 1; // 不等于
+                                break;
+                            case sysy::Value::kICmpGT:
+                            case sysy::Value::kFCmpGT:
+                                condType = 2; // 大于
+                                break;
+                            case sysy::Value::kICmpGE:
+                            case sysy::Value::kFCmpGE:
+                                condType = 3; // 大于等于
+                                break;
+                            case sysy::Value::kICmpLT:
+                            case sysy::Value::kFCmpLT:
+                                condType = 4; // 小于
+                                break;
+                            case sysy::Value::kICmpLE:
+                            case sysy::Value::kFCmpLE:
+                                condType = 5; // 小于等于
+                                break;
+                            default:
+                                DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "未知的比较类型: " + std::to_string(static_cast<int>(cmpKind)));
+                                break;
+                        }
+                    }
+                }
+            }
+
             // ✅ 获取目标基本块
             auto trueBB = irInst->getTrueBlock();
             auto falseBB = irInst->getFalseBlock();
@@ -858,13 +929,16 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
 
             // ✅ 创建条件分支指令
             auto branchInstr = std::make_unique<MIR::MachineInstruction>(MIR::MachineOpcode::BRANCH_COND);
+            // 先添加比较类型作为立即数
+            branchInstr->addOperand(MIR::MachineOperand::createImmediate(condType));
+            // 再添加条件值和目标基本块
             branchInstr->addOperand(condition);
             branchInstr->addOperand(MIR::MachineOperand::createBasicBlock(trueMBB));
             branchInstr->addOperand(MIR::MachineOperand::createBasicBlock(falseMBB));
-            branchInstr->setComment("conditional branch");
+            branchInstr->setComment("conditional branch type=" + std::to_string(condType));
 
             currentMBB->addInstruction(std::move(branchInstr));
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Added conditional branch instruction");
+            DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "添加条件分支指令，比较类型=" + std::to_string(condType));
         }
         else
         {
@@ -886,7 +960,14 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting GetElementPtr instruction");
 
     // 根据实际IR系统，第一个操作数是基址指针
-    MachineOperand basePtr = createOperandFromValue(gepInst->getOperand(0));
+    MachineOperand basePtr = createOperandFromValueAndDeglobalize(gepInst->getOperand(0));
+    if(basePtr.isMemory())
+    {
+        int            lhsrReg = getOrCreateVirtualRegister(gepInst->getOperand(0));//创建一个对应的虚拟寄存器
+        VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(gepInst->getOperand(0)->getType());
+        MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, lhsType);
+        basePtr=lhsr;
+    }
     int            resultReg = getOrCreateVirtualRegister(gepInst);
     VRegType       regType = VRegType::Pointer;
     MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
@@ -945,7 +1026,7 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
         auto mulInst = InstructionFactory::createMul(offind, offval, offind);
         mulInst->setComment("GEP address calculation");
         currentMBB->addInstruction(std::move(mulInst));
-        auto addInst = InstructionFactory::createAdd(result, result, offval);
+        auto addInst = InstructionFactory::createAdd(result, result, offind);
         addInst->setComment("GEP address calculation");
         currentMBB->addInstruction(std::move(addInst));
     }
@@ -954,16 +1035,46 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
 void MIRBuilder::lowerPhiInst(sysy::PhiInst *phiInst)
 {
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting phi instruction");
+
+    // 首先为phi指令本身创建虚拟寄存器
     auto result = getOrCreateVirtualRegister(phiInst);
-    for(unsigned i=0;i<phiInst->getNumIncomings();i++){
-        auto value = phiInst->getIncomingValue(i);
-        auto block = phiInst->getIncomingBlock(i);
-        auto mirBlock=getOrCreateBasicBlock(block);
-        auto operand =createOperandFromValue(value);
-        auto destReg = OperandFactory::createVirtualReg(result,TypeConverter::convertIRTypeToVRegType(phiInst->getType()));
-        auto moveInst = InstructionFactory::createMove(destReg, operand);
-        mirBlock->addInstructionBeforeTerminator(std::move(moveInst));
+
+    // 将phi指令的处理延迟到所有基本指令都处理完毕后
+    // 这样可以避免前向引用问题
+    PhiInfo phiInfo;
+    phiInfo.phiInst = phiInst;
+    phiInfo.resultReg = result;
+
+    for(unsigned i = 0; i < phiInst->getNumIncomings(); i++){
+        PhiIncoming incoming;
+        incoming.value = phiInst->getIncomingValue(i);
+        incoming.block = phiInst->getIncomingBlock(i);
+        phiInfo.incomings.push_back(incoming);
     }
+
+    // 将phi信息保存到待处理列表中
+    pendingPhis.push_back(phiInfo);
+}
+
+void MIRBuilder::processPendingPhis()
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Processing " + std::to_string(pendingPhis.size()) + " pending phi instructions");
+
+    for (const auto& phiInfo : pendingPhis) {
+        for (const auto& incoming : phiInfo.incomings) {
+            auto mirBlock = getOrCreateBasicBlock(incoming.block);
+            auto operand = createOperandFromValue(incoming.value);
+            auto destReg = OperandFactory::createVirtualReg(phiInfo.resultReg,
+                                                          TypeConverter::convertIRTypeToVRegType(phiInfo.phiInst->getType()));
+            auto moveInst = InstructionFactory::createMove(destReg, operand);
+            mirBlock->addInstructionBeforeTerminator(std::move(moveInst));
+        }
+    }
+}
+
+void MIRBuilder::clearPendingPhis()
+{
+    pendingPhis.clear();
 }
 
 // ============================================================================
@@ -1000,6 +1111,11 @@ MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val)
     {
         DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Null value in createOperandFromValue");
         return OperandFactory::createImmediate(0);
+    }
+
+    if(sysy::dyncast<sysy::GlobalValue>(val))
+    {
+        return MachineOperand::createSymbol(val->getName());
     }
 
     // 检查是否是常量
@@ -1060,6 +1176,26 @@ MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val)
     return OperandFactory::createImmediate(0);
 }
 
+MachineOperand MIRBuilder::createOperandFromValueAndDeglobalize(sysy::Value *val)
+{
+    MachineOperand mchOprd=createOperandFromValue(val);
+    if(mchOprd.isGlobal())
+    {
+        int vreg = getOrCreateVirtualRegister(val);
+        VRegType type = TypeConverter::convertIRTypeToVRegType(val->getType());
+        auto VirReg=OperandFactory::createVirtualReg(vreg, type);
+        auto AdrpInst=InstructionFactory::createAdrp(VirReg,mchOprd);
+        currentMBB->addInstruction(std::move(AdrpInst));
+        auto AdrplInst=InstructionFactory::createAdrpl(VirReg,mchOprd);
+        currentMBB->addInstruction(std::move(AdrplInst));
+        return OperandFactory::createMemoryOperand(vreg,0,1);
+    }
+    else
+    {
+        return mchOprd;
+    }
+}
+
 MIR::MachineBasicBlock *MIRBuilder::getOrCreateBasicBlock(sysy::BasicBlock *irBB)
 {
     if (!irBB)
@@ -1114,11 +1250,14 @@ MIR::MachineOperand MIRBuilder::getOrCreateOperand(sysy::Value *irValue)
         }
     }
 
+    Utils::Debug::error("!!!!!" + std::to_string(reinterpret_cast<uintptr_t>(irValue)));
+
     // 处理其他类型的值（寄存器、全局变量等）
-    auto it = valueMap.find(irValue);
-    if (it != valueMap.end())
+    auto it = valueToVReg.find(irValue);
+    if (it != valueToVReg.end())
     {
-        return it->second;
+        VRegType type = TypeConverter::convertIRTypeToVRegType(irValue->getType());
+        return OperandFactory::createVirtualReg(it->second, type);
     }
 
     // 创建新的虚拟寄存器
@@ -1126,7 +1265,6 @@ MIR::MachineOperand MIRBuilder::getOrCreateOperand(sysy::Value *irValue)
     int           vregId = currentMF->createVirtualRegister(vregType);
     auto          operand = MIR::OperandFactory::createVirtualReg(vregId, vregType);
 
-    valueMap[irValue] = operand;
     return operand;
 }
 
@@ -1325,6 +1463,9 @@ void MIRBuilder::reset()
     valueToVReg.clear();
     blockMapping.clear();
     functionMapping.clear();
+
+    // 清理延迟的phi指令
+    pendingPhis.clear();
 
     currentMF = nullptr;
     currentMBB = nullptr;

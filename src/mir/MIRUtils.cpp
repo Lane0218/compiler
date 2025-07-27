@@ -224,10 +224,12 @@ MachineOperand OperandFactory::createDoubleImmediate(double value)
     return MachineOperand::createImmediate(converter.i);
 }
 
-MachineOperand OperandFactory::createMemoryOperand(int baseReg, int offset)
+MachineOperand OperandFactory::createMemoryOperand(int baseReg, int offset,int isVir)
 {
     DEBUG_VERBOSE("OperandFactory: creating memory operand [r" + std::to_string(baseReg) + " + " + std::to_string(offset) + "]");
-    return MachineOperand::createMemory(offset,baseReg);
+    if(!isVir)
+        return MachineOperand::createMemory(offset,baseReg);
+    return MachineOperand::createMemory(offset,baseReg+100);
 }
 
 MachineOperand OperandFactory::createStackSlot(int offset)
@@ -453,6 +455,25 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createStore(const Machin
     instr->addOperand(src);
     instr->addOperand(addr);
     DEBUG_VERBOSE("InstructionFactory: created STORE instruction");
+    return instr;
+}
+
+std::unique_ptr<MachineInstruction> InstructionFactory::createAdrp(const MachineOperand &dst, const MachineOperand &glb)
+{
+    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::ADRP);
+    instr->addOperand(dst);
+    instr->addOperand(glb);
+    DEBUG_VERBOSE("InstructionFactory: created ADRP instruction");
+    return instr;
+}
+
+std::unique_ptr<MachineInstruction> InstructionFactory::createAdrpl(const MachineOperand &dst, const MachineOperand &glb)
+{
+    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::ADRPL);
+    instr->addOperand(dst);
+    instr->addOperand(dst);
+    instr->addOperand(glb);
+    DEBUG_VERBOSE("InstructionFactory: created ADRPL instruction");
     return instr;
 }
 

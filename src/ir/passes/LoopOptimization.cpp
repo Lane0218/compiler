@@ -6,7 +6,7 @@
 #include "analysis/LoopAnalysis.h"
 #include "analysis/DominatorTree.h"
 #include "IRPassInfo.h"
-#include "utils/Debug.h"
+#include "Debug.h"
 
 namespace IRpass
 {
