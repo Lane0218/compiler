@@ -145,7 +145,7 @@ public:
     int getStackFrameSize() const { return stackFrameSize; }
     void setSpillSlot(int vreg, int slot) { spillSlots[vreg] = slot; }
     int getSpillSlot(int vreg) const;
-    void insertSpillInst(int vreg,int size=8);
+
     
     // 虚拟寄存器管理
     int getNextVirtualRegister() const { return 200; } // 暂时固定值，后续扩展

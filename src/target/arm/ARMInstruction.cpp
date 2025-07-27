@@ -121,8 +121,8 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
             }
             
             if (value >= 100) { // 虚拟寄存器
-                Utils::Debug::warn("在toString中发现未分配的虚拟寄存器: v" + std::to_string(value - 100));
-                oss << "v" << (value - 100);
+                Utils::Debug::warn("在toString中发现未分配的虚拟寄存器: vreg" + std::to_string(value - 100));
+                oss << "vreg" << (value - 100);
             } 
             else if (value == 31) {
                 if (isSP) {
@@ -162,8 +162,8 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
                     oss << "xzr";
                 }
             } else if (value >= 100) { // 虚拟寄存器
-                Utils::Debug::warn("在内存操作数中发现未分配的虚拟寄存器: v" + std::to_string(value - 100));
-                oss << "v" << (value - 100);
+                Utils::Debug::warn("在内存操作数中发现未分配的虚拟寄存器: vreg" + std::to_string(value - 100));
+                oss << "vreg" << (value - 100);
             } else {
                 // 内存地址必须使用x寄存器，不管寄存器类型是什么
                 oss << "x" << value;
