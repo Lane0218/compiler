@@ -136,7 +136,7 @@ void ARMBasicBlock::insertInstAfter(std::vector<std::unique_ptr<ARMInstruction>>
 // ARMFunction实现
 
 ARMFunction::ARMFunction(const std::string& name)
-    : name(name), parent(nullptr), isExternal(false), stackFrameSize(0), nextTempVirtualRegId(1000), argsNum(0)
+    : name(name), parent(nullptr), isExternal(false), stackFrameSize(0), nextTempVirtualRegId(2000), argsNum(0)
 {
     allocas=std::unordered_map<int,int>();
 }

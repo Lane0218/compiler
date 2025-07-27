@@ -123,12 +123,12 @@ bool ARMRegisterAllocator::performRegisterAllocation(ARMFunction* func,
                                                     const Analysis::ARMLivenessInfo& livenessInfo,
                                                     const Analysis::ARMControlFlowInfo& cfInfo) {
     Utils::Debug::debug("执行寄存器分配");
-    
+
     // 1. 构建干涉图
     buildInterferenceGraph(func, livenessInfo, cfInfo);
-    
-    // 2. 获取所有需要分配的虚拟寄存器（排除已溢出的）
-    std::set<int> allVirtualRegs = livenessInfo.getAllVirtualRegisters();
+
+    // 2. 获取所有需要分配的虚拟寄存器（包括临时寄存器）
+    std::set<int> allVirtualRegs = collectAllVirtualRegisters(func);
     std::set<int> virtualRegs;
 
     // 排除已经溢出的寄存器
@@ -149,35 +149,79 @@ bool ARMRegisterAllocator::performRegisterAllocation(ARMFunction* func,
         successfullyAllocated = colorMapping.size();
         return true;
     }
-    
+
     return false;
 }
 
-void ARMRegisterAllocator::buildInterferenceGraph(ARMFunction* func, 
+std::set<int> ARMRegisterAllocator::collectAllVirtualRegisters(ARMFunction* func) {
+    std::set<int> allVirtualRegs;
+
+    Utils::Debug::debug("收集所有虚拟寄存器（包括临时寄存器）");
+
+    // 遍历所有基本块和指令，收集虚拟寄存器
+    for (auto& bb : func->getBasicBlocks()) {
+        for (auto& inst : bb->getInstructions()) {
+            ARMInstruction* armInst = static_cast<ARMInstruction*>(inst.get());
+
+            // 检查所有操作数
+            for (const auto& operand : armInst->getOperands()) {
+                if (operand.isVirtualRegister()) {
+                    int vreg = operand.getValue();
+                    if (vreg >= 100) { // 只处理虚拟寄存器
+                        allVirtualRegs.insert(vreg);
+                    }
+                } else if (operand.isMemory()) {
+                    int baseReg = operand.getValue();
+                    if (baseReg >= 100) { // 虚拟寄存器作为基址寄存器
+                        allVirtualRegs.insert(baseReg);
+                    }
+                }
+            }
+        }
+    }
+
+    Utils::Debug::debug("收集到 " + std::to_string(allVirtualRegs.size()) + " 个虚拟寄存器");
+
+    // 调试：打印所有收集到的虚拟寄存器
+    if (Utils::Debug::shouldPrint(Utils::DebugLevel::VERBOSE)) {
+        std::string regList = "";
+        for (int vreg : allVirtualRegs) {
+            regList += "vreg" + std::to_string(vreg) + " ";
+        }
+        Utils::Debug::verbose("收集到的虚拟寄存器: " + regList);
+    }
+
+    return allVirtualRegs;
+}
+
+void ARMRegisterAllocator::buildInterferenceGraph(ARMFunction* func,
                                                  const Analysis::ARMLivenessInfo& livenessInfo,
                                                  const Analysis::ARMControlFlowInfo& cfInfo) {
     Utils::Debug::debug("构建干涉图");
-    
+
     interferenceGraph.clear();
-    
+
     // 1. 基于活跃性分析添加标准干涉边
     for (auto& bb : func->getBasicBlocks()) {
         ARMBasicBlock* block = bb.get();
         const auto& blockInfo = livenessInfo.getBlockInfo(block);
         addStandardInterferences(block, blockInfo);
     }
-    
-    // 2. 添加循环相关的干涉边
+
+    // 2. 添加临时寄存器的干涉边
+    addTemporaryRegisterInterferences(func, livenessInfo);
+
+    // 3. 添加循环相关的干涉边
     addLoopInterferences(cfInfo, livenessInfo);
-    
+
     // 统计干涉图信息
     int totalEdges = 0;
     for (const auto& [vreg, neighbors] : interferenceGraph) {
         totalEdges += neighbors.size();
     }
     totalEdges /= 2; // 每条边被计算了两次
-    
-    Utils::Debug::debug("干涉图构建完成: " + std::to_string(interferenceGraph.size()) + 
+
+    Utils::Debug::debug("干涉图构建完成: " + std::to_string(interferenceGraph.size()) +
                       " 个节点, " + std::to_string(totalEdges) + " 条边");
 }
 
@@ -212,6 +256,131 @@ void ARMRegisterAllocator::addStandardInterferences(ARMBasicBlock* block,
             }
         }
     }
+}
+
+void ARMRegisterAllocator::addTemporaryRegisterInterferences(ARMFunction* func,
+                                                           const Analysis::ARMLivenessInfo& livenessInfo) {
+    Utils::Debug::debug("添加临时寄存器干涉边（指令级别分析）");
+
+    // 遍历所有基本块，进行指令级别的生命周期分析
+    for (auto& bb : func->getBasicBlocks()) {
+        ARMBasicBlock* block = bb.get();
+        const auto& blockInfo = livenessInfo.getBlockInfo(block);
+
+        // 计算指令级别的活跃变量
+        std::vector<std::set<int>> instructionLiveIn, instructionLiveOut;
+        computeInstructionLevelLiveness(block, blockInfo, instructionLiveIn, instructionLiveOut);
+
+        // 遍历基本块中的所有指令
+        auto& instructions = block->getInstructions();
+        for (size_t i = 0; i < instructions.size(); ++i) {
+            ARMInstruction* armInst = static_cast<ARMInstruction*>(instructions[i].get());
+
+            std::set<int> defs, uses;
+            // 使用活跃性分析器计算def/use
+            livenessAnalyzer->computeDefUse(armInst, defs, uses);
+
+            // 为临时寄存器添加精确的干涉边
+            for (int def : defs) {
+                if (def >= 2000) { // 临时寄存器（从2000开始）
+                    Utils::Debug::verbose("处理临时寄存器 vreg" + std::to_string(def) +
+                                        " 在指令 " + std::to_string(i) + " 的干涉边");
+
+                    // 临时寄存器与指令执行前活跃的变量冲突
+                    for (int liveVar : instructionLiveIn[i]) {
+                        if (liveVar != def && liveVar >= 100) {
+                            addInterference(def, liveVar);
+                            Utils::Debug::verbose("添加干涉边: vreg" + std::to_string(def) +
+                                                " <-> vreg" + std::to_string(liveVar) + " (指令前活跃)");
+                        }
+                    }
+
+                    // 临时寄存器与指令执行后活跃的变量冲突
+                    for (int liveVar : instructionLiveOut[i]) {
+                        if (liveVar != def && liveVar >= 100) {
+                            addInterference(def, liveVar);
+                            Utils::Debug::verbose("添加干涉边: vreg" + std::to_string(def) +
+                                                " <-> vreg" + std::to_string(liveVar) + " (指令后活跃)");
+                        }
+                    }
+
+                    // 临时寄存器与同一指令中的其他def/use冲突
+                    for (int otherReg : defs) {
+                        if (otherReg != def && otherReg >= 100) {
+                            addInterference(def, otherReg);
+                            Utils::Debug::verbose("添加干涉边: vreg" + std::to_string(def) +
+                                                " <-> vreg" + std::to_string(otherReg) + " (同指令def)");
+                        }
+                    }
+
+                    for (int otherReg : uses) {
+                        if (otherReg != def && otherReg >= 100) {
+                            addInterference(def, otherReg);
+                            Utils::Debug::verbose("添加干涉边: vreg" + std::to_string(def) +
+                                                " <-> vreg" + std::to_string(otherReg) + " (同指令use)");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+void ARMRegisterAllocator::computeInstructionLevelLiveness(ARMBasicBlock* block,
+                                                         const Analysis::BlockLivenessInfo& blockInfo,
+                                                         std::vector<std::set<int>>& instructionLiveIn,
+                                                         std::vector<std::set<int>>& instructionLiveOut) {
+    auto& instructions = block->getInstructions();
+    size_t numInstructions = instructions.size();
+
+    instructionLiveIn.resize(numInstructions);
+    instructionLiveOut.resize(numInstructions);
+
+    // 从后往前计算每条指令的活跃变量
+    std::set<int> currentLive = blockInfo.liveOut;
+
+    for (int i = numInstructions - 1; i >= 0; --i) {
+        ARMInstruction* armInst = static_cast<ARMInstruction*>(instructions[i].get());
+
+        // 指令执行后的活跃变量
+        instructionLiveOut[i] = currentLive;
+
+        std::set<int> defs, uses;
+        livenessAnalyzer->computeDefUse(armInst, defs, uses);
+
+        // 计算指令执行前的活跃变量：(liveOut - defs) ∪ uses
+        std::set<int> newLive = currentLive;
+
+        // 移除被定义的变量
+        for (int def : defs) {
+            if (def >= 100) {
+                newLive.erase(def);
+            }
+        }
+
+        // 添加被使用的变量
+        for (int use : uses) {
+            if (use >= 100) {
+                newLive.insert(use);
+            }
+        }
+
+        instructionLiveIn[i] = newLive;
+        currentLive = newLive;
+
+        Utils::Debug::verbose("指令 " + std::to_string(i) + " liveIn: " +
+                            setToString(instructionLiveIn[i]) +
+                            ", liveOut: " + setToString(instructionLiveOut[i]));
+    }
+}
+
+std::string ARMRegisterAllocator::setToString(const std::set<int>& regSet) {
+    std::string result = "";
+    for (int reg : regSet) {
+        if (!result.empty()) result += " ";
+        result += "vreg" + std::to_string(reg);
+    }
+    return result;
 }
 
 void ARMRegisterAllocator::addLoopInterferences(const Analysis::ARMControlFlowInfo& cfInfo,
@@ -618,7 +787,7 @@ void ARMRegisterAllocator::analyzeDefUse(ARMInstruction* inst, std::map<int,int>
 }
 
 void ARMRegisterAllocator::insertSpillInstructions(ARMFunction* func, int vreg, int stackOffset) {
-    Utils::Debug::debug("为虚拟寄存器 v" + std::to_string(vreg - 100) +
+    Utils::Debug::debug("为虚拟寄存器 vreg" + std::to_string(vreg) +
                        " 插入溢出指令，栈偏移: " + std::to_string(stackOffset));
 
     // 选择临时寄存器用于溢出操作
@@ -713,7 +882,7 @@ void ARMRegisterAllocator::insertSpillInstructions(ARMFunction* func, int vreg, 
                 // 修改原始指令中的操作数，使用临时寄存器
                 inst->getOperand(uses[vreg]) = tempRegOp;
 
-                Utils::Debug::verbose("修改原始指令中的使用操作数：vreg" + std::to_string(vreg - 100) +
+                Utils::Debug::verbose("修改原始指令中的使用操作数：vreg" + std::to_string(vreg) +
                                     " -> " + std::string(regType == ARMRegType::INT ? "w" : "x") +
                                     std::to_string(TEMP_REG));
             }
@@ -729,7 +898,7 @@ void ARMRegisterAllocator::insertSpillInstructions(ARMFunction* func, int vreg, 
                 // 修改原始指令中的操作数，使用临时寄存器
                 inst->getOperand(defs[vreg]) = tempRegOp;
 
-                Utils::Debug::verbose("修改原始指令中的定义操作数：vreg" + std::to_string(vreg - 100) +
+                Utils::Debug::verbose("修改原始指令中的定义操作数：vreg" + std::to_string(vreg) +
                                     " -> " + std::string(regType == ARMRegType::INT ? "w" : "x") +
                                     std::to_string(TEMP_REG));
             }
@@ -823,7 +992,7 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
     for (const auto& mapping : colorMapping) {
         int vreg = mapping.first;
         ::ARM::Register physReg = mapping.second;
-        Utils::Debug::debug("映射: vreg" + std::to_string(vreg - 100) + " -> " +
+        Utils::Debug::debug("映射: vreg" + std::to_string(vreg) + " -> " +
                            std::to_string(static_cast<int>(physReg)) + " (枚举值)");
     }
 
@@ -881,17 +1050,17 @@ void ARMRegisterAllocator::rewriteInstruction(ARMInstruction* inst) {
                     operand = ARMOperand::createRegister(physReg, false, ARMRegType::ADDR);
                 }
 
-                Utils::Debug::verbose("重写: vreg" + std::to_string(vreg - 100) +
+                Utils::Debug::verbose("重写: vreg" + std::to_string(vreg) +
                                     " -> " + (regType == ARMRegType::INT ? "w" : "x") +
                                     std::to_string(physReg));
                 hasRewrite = true;
             } else if (currentFunc->spilledRegs.count(vreg) > 0) {
                 // 已溢出的寄存器：这种情况不应该出现，因为溢出指令应该使用物理寄存器
-                Utils::Debug::error("发现未处理的溢出寄存器 vreg" + std::to_string(vreg - 100) +
+                Utils::Debug::error("发现未处理的溢出寄存器 vreg" + std::to_string(vreg) +
                                    " 在指令中，这表明溢出处理有问题");
             } else {
                 // 既未分配也未溢出的寄存器：这是一个严重错误
-                Utils::Debug::error("虚拟寄存器 vreg" + std::to_string(vreg - 100) +
+                Utils::Debug::error("虚拟寄存器 vreg" + std::to_string(vreg) +
                                    " 既未分配也未溢出，这是一个严重的寄存器分配错误");
             }
         }

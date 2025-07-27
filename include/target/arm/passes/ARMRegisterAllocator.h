@@ -76,7 +76,17 @@ private:
     bool performRegisterAllocation(ARMFunction* func,
                                  const Analysis::ARMLivenessInfo& livenessInfo,
                                  const Analysis::ARMControlFlowInfo& cfInfo);
-    
+
+    /**
+     * @brief 收集所有虚拟寄存器（包括临时寄存器）
+     *
+     * 通过扫描所有指令来收集虚拟寄存器，确保包含指令选择阶段创建的临时寄存器
+     *
+     * @param func ARM函数
+     * @return 所有虚拟寄存器的集合
+     */
+    std::set<int> collectAllVirtualRegisters(ARMFunction* func);
+
     // ===== 干涉图构建 =====
     
     /**
@@ -98,9 +108,43 @@ private:
      * @param block 基本块
      * @param blockInfo 基本块活跃性信息
      */
-    void addStandardInterferences(ARMBasicBlock* block, 
+    void addStandardInterferences(ARMBasicBlock* block,
                                 const Analysis::BlockLivenessInfo& blockInfo);
-    
+
+    /**
+     * @brief 添加临时寄存器的干涉边
+     *
+     * 为指令选择阶段创建的临时寄存器添加适当的干涉边
+     *
+     * @param func ARM函数
+     * @param livenessInfo 活跃性分析结果
+     */
+    void addTemporaryRegisterInterferences(ARMFunction* func,
+                                         const Analysis::ARMLivenessInfo& livenessInfo);
+
+    /**
+     * @brief 计算指令级别的活跃变量
+     *
+     * 为基本块中的每条指令计算精确的活跃变量集合
+     *
+     * @param block 基本块
+     * @param blockInfo 基本块活跃性信息
+     * @param instructionLiveIn 输出：每条指令执行前的活跃变量
+     * @param instructionLiveOut 输出：每条指令执行后的活跃变量
+     */
+    void computeInstructionLevelLiveness(ARMBasicBlock* block,
+                                       const Analysis::BlockLivenessInfo& blockInfo,
+                                       std::vector<std::set<int>>& instructionLiveIn,
+                                       std::vector<std::set<int>>& instructionLiveOut);
+
+    /**
+     * @brief 将寄存器集合转换为字符串（用于调试）
+     *
+     * @param regSet 寄存器集合
+     * @return 字符串表示
+     */
+    std::string setToString(const std::set<int>& regSet);
+
     /**
      * @brief 添加循环相关的干涉边
      * 
