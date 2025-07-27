@@ -1026,7 +1026,7 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
         auto mulInst = InstructionFactory::createMul(offind, offval, offind);
         mulInst->setComment("GEP address calculation");
         currentMBB->addInstruction(std::move(mulInst));
-        auto addInst = InstructionFactory::createAdd(result, result, offval);
+        auto addInst = InstructionFactory::createAdd(result, result, offind);
         addInst->setComment("GEP address calculation");
         currentMBB->addInstruction(std::move(addInst));
     }
