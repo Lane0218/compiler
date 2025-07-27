@@ -285,8 +285,8 @@ void ARMModule::calculateLocalVarLayout(ARMFunction* func)
             int alignedSize = (var->size + 7) & ~7;  // 8字节对齐
             variableSpace += alignedSize;
             // 设置变量相对于FP的偏移量
-            var->offset = -1*stackSize;
             stackSize += alignedSize;
+            var->offset = -1*stackSize;
             allocOrder.pop();
         }
     }
