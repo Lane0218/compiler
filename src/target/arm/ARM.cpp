@@ -582,6 +582,12 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                         ARMOperand newOp=ARMOperand::createMemory(29,offset);
                         op=newOp;
                     }
+                    else if(op.isMemory()&&op.getValue() >= 100&&op.isAlloca())
+                    {
+                        int offset=getVarOffset(func,op.getValue());
+                        ARMOperand newOp=ARMOperand::createMemory(29,offset);
+                        op=newOp;
+                    }
                     insertInst->addOperand(op);
                 }
                 insertInst->setCondition(armInst->getCondition());
