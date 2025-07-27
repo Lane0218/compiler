@@ -1211,11 +1211,12 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
     {
         int j=vars[p];
         offind=createOperandFromValue(inds[j]);
+        auto tempReg=OperandFactory::createTempVirtualReg(offind.getRegType());
         offval=createOperandFromValue(&offbases[j]);
-        auto mulInst = InstructionFactory::createMul(offind, offval, offind);
+        auto mulInst = InstructionFactory::createMul(tempReg, offval, offind);
         mulInst->setComment("GEP address calculation");
         currentMBB->addInstruction(std::move(mulInst));
-        auto addInst = InstructionFactory::createAdd(result, result, offind);
+        auto addInst = InstructionFactory::createAdd(result, result, tempReg);
         addInst->setComment("GEP address calculation");
         currentMBB->addInstruction(std::move(addInst));
     }
