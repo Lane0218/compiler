@@ -418,6 +418,8 @@ std::string ARMInstruction::toStringR(ARMModule* module,ARMFunction* funct) cons
     }
     
     // 添加操作数
+    bool have_4=0;
+    bool have_8=0;
     for (size_t i = 0; i < operands.size(); ++i) {
         if (i == 0) {
             oss << " ";
@@ -425,7 +427,20 @@ std::string ARMInstruction::toStringR(ARMModule* module,ARMFunction* funct) cons
             oss << ", ";
         }
         oss << operands[i].toStringR(module,funct);
-        
+        if(operands[i].isRegister())
+        {
+            switch(operands[i].getRegType())
+            {
+                case ARMRegType::INT:
+                case ARMRegType::FLOAT:
+                    have_4=1;
+                    break;
+                case ARMRegType::ADDR:
+                default:
+                    have_8=1;
+                    break;
+            }
+        }
         // 特殊处理MOVZ和MOVK指令的移位参数
         if ((type == ARMInstrType::MOVZ || type == ARMInstrType::MOVK) && i == 1 && i + 1 < operands.size()) {
             // 第三个操作数是移位值
@@ -433,7 +448,8 @@ std::string ARMInstruction::toStringR(ARMModule* module,ARMFunction* funct) cons
             i++; // 跳过下一个操作数，因为已经处理过了
         }
     }
-    
+    if(have_4&&have_8)
+        oss<<", UXTW";
     return oss.str();
 }
 

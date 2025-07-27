@@ -847,6 +847,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 } else {
                     // 源操作数是寄存器，直接存储
                     auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
+                    
                     strInst->addOperand(src);
                     
                     // 创建内存操作数 [tempReg]
@@ -863,8 +864,23 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 if (mirInst->getNumOperands() >= 2) {
                     auto src = convertOperand(mirInst->getOperand(0),func); // 源寄存器
                     auto dst = convertOperand(mirInst->getOperand(1),func); // 目标内存地址
+                    if(src.isImmediate())
+                    {
+                        int immTempReg = func->createTempVirtualRegister(); // 创建临时虚拟寄存器
+                        int64_t immValue = src.getValue();
                     
-                    strInst->addOperand(src);
+                        // 创建MOV指令加载立即数到寄存器
+                        auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                        auto immDestRegOp = ARMOperand::createRegister(immTempReg, false, ARMRegType::INT);
+                        movInst->addOperand(immDestRegOp);
+                        movInst->addOperand(ARMOperand::createImmediate(immValue));
+                        armInsts.push_back(std::move(movInst));
+                        strInst->addOperand(immDestRegOp);
+                    }
+                    else
+                    {
+                        strInst->addOperand(src);
+                    }
                     strInst->addOperand(dst);
                 }
                 

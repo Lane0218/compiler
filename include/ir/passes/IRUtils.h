@@ -1,5 +1,6 @@
 #pragma once
 #include "IR.h"
+#include "IRBuilder.h"
 #include <vector>
 #include <ostream>
 
@@ -13,5 +14,7 @@ void printCFG(sysy::Function* func, std::ostream& os);
 void renameSSA(sysy::Function* func);
 // 新增：批量安全删除指令
 void removeDeadInstructions(sysy::Function* func, const std::vector<sysy::Instruction*>& toRemove);
+// 克隆单条指令（无虚clone，需类型分发）
+std::unique_ptr<sysy::Instruction> cloneInstruction(const sysy::Instruction* inst, sysy::IRBuilder& builder);
 void cloneInstructions(sysy::BasicBlock* src, sysy::BasicBlock* dst, std::map<sysy::Value*, sysy::Value*>& valueMap);
 }
