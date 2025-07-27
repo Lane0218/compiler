@@ -206,12 +206,20 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
         }
 
         case ARMInstrType::STR: {
-            // STR rd, [rn]: rd和rn都是use
+            // STR rd, [rn, #offset]: rd和rn都是use
             if (operands.size() >= 2) {
+                // 源寄存器是use
                 if (operands[0].isVirtualRegister()) {
                     uses.insert(operands[0].getValue());
                 }
-                if (operands[1].isVirtualRegister()) {
+                // 内存操作数中的基址寄存器也是use
+                if (operands[1].isMemory()) {
+                    int baseReg = operands[1].getValue(); // 基址寄存器
+                    if (baseReg >= 100) { // 虚拟寄存器
+                        uses.insert(baseReg);
+                    }
+                } else if (operands[1].isVirtualRegister()) {
+                    // 兼容旧的处理方式
                     uses.insert(operands[1].getValue());
                 }
             }
@@ -277,9 +285,44 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
             break;
         }
 
+        case ARMInstrType::ADRP: {
+            // ADRP rd, symbol: rd是def，没有use
+            if (operands.size() >= 1 && operands[0].isVirtualRegister()) {
+                defs.insert(operands[0].getValue());
+            }
+            break;
+        }
+
+        case ARMInstrType::MOVZ: {
+            // MOVZ rd, #imm: rd是def，没有use
+            if (operands.size() >= 1 && operands[0].isVirtualRegister()) {
+                defs.insert(operands[0].getValue());
+            }
+            break;
+        }
+
+        case ARMInstrType::BL: {
+            // BL指令：
+            // - 隐式使用参数寄存器（但这些是物理寄存器，不处理）
+            // - 隐式定义返回值寄存器（但这些是物理寄存器，不处理）
+            // - 可能破坏caller-saved寄存器（但这些是物理寄存器，不处理）
+            // 对于虚拟寄存器，BL指令通常没有直接的def/use
+            break;
+        }
+
+        case ARMInstrType::RET: {
+            // RET指令：
+            // - 隐式使用返回值寄存器（但这些是物理寄存器，不处理）
+            // 对于虚拟寄存器，RET指令通常没有直接的def/use
+            break;
+        }
+
         default: {
             // 对于其他指令，采用保守但准确的策略
             // 第一个虚拟寄存器操作数通常是def，其他的是use
+            Utils::Debug::verbose("使用默认def/use分析处理指令类型: " +
+                                std::to_string(static_cast<int>(inst->getType())));
+
             for (size_t i = 0; i < operands.size(); ++i) {
                 if (operands[i].isVirtualRegister()) {
                     int vreg = operands[i].getValue();
