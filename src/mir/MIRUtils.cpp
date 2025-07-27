@@ -167,6 +167,7 @@ std::string TypeConverter::getIRTypeName(sysy::Type *irType)
 
 int OperandFactory::nextTempRegId = 10000; // 从10000开始，避免与正常虚拟寄存器冲突
 
+
 MachineOperand OperandFactory::createVirtualReg(int regId, VRegType type)
 {
     DEBUG_VERBOSE("OperandFactory: creating virtual register v" + std::to_string(regId) + " (" + TypeConverter::getTypeName(type) + ")");

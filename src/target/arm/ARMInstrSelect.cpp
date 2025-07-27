@@ -237,7 +237,11 @@ ARMOperand ARMInstrSelect::convertOperand(const MIR::MachineOperand& mirOp,ARMFu
         case MIR::OperandType::Immediate:
             return ARMOperand::createImmediate(mirOp.getImmediate());
         case MIR::OperandType::MemoryAddress: {
-            return ARMOperand::createMemory(mirOp.getMemoryBaseReg(), mirOp.getMemoryOffset());
+            int regNum=mirOp.getMemoryBaseReg();
+            auto armOpr= ARMOperand::createMemory(regNum, mirOp.getMemoryOffset());
+            if(func->allocas.find(regNum)!=func->allocas.end())
+                armOpr.setAlloca(true);
+            return armOpr;
         }
         case MIR::OperandType::BasicBlockLabel:
         case MIR::OperandType::BasicBlock: {

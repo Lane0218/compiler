@@ -459,7 +459,118 @@ void MIRBuilder::lowerInstruction(sysy::Instruction *irInst)
 // ============================================================================
 // 具体指令转换实现
 // ============================================================================
+// 提取公共逻辑：物化立即数
+MachineOperand MIRBuilder::materializeImmediateIfNeeded(const MachineOperand &op, sysy::Value *origin) {
+    if (op.getType() != OperandType::Immediate)
+        return op;
 
+    VRegType regType = TypeConverter::convertIRTypeToVRegType(origin->getType());
+    MachineOperand vreg = OperandFactory::createTempVirtualReg(regType);
+
+    auto movInst = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
+    movInst->addOperand(vreg);
+    movInst->addOperand(op);
+    currentMBB->addInstruction(std::move(movInst));
+
+    return vreg;
+}
+
+void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting binary instruction");
+
+    // 统一处理 lhs
+    MachineOperand lhs = createOperandFromValueAndDeglobalize(binInst->getOperand(0));
+    if (lhs.isMemory()) {
+        int vreg = getOrCreateVirtualRegister(binInst->getOperand(0)) + 8000;
+        VRegType type = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(0)->getType());
+        MachineOperand loaded = OperandFactory::createVirtualReg(vreg, type);
+        auto load = InstructionFactory::createLoad(loaded, lhs);
+        currentMBB->addInstruction(std::move(load));
+        lhs = loaded;
+    }
+
+    // 统一处理 rhs
+    MachineOperand rhs = createOperandFromValueAndDeglobalize(binInst->getOperand(1));
+    if (rhs.isMemory()) {
+        int vreg = getOrCreateVirtualRegister(binInst->getOperand(1)) + 8000;
+        VRegType type = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(1)->getType());
+        MachineOperand loaded = OperandFactory::createVirtualReg(vreg, type);
+        auto load = InstructionFactory::createLoad(loaded, rhs);
+        currentMBB->addInstruction(std::move(load));
+        rhs = loaded;
+    }
+
+    // 创建目标寄存器
+    int resultReg = getOrCreateVirtualRegister(binInst);
+    VRegType regType = TypeConverter::convertIRTypeToVRegType(binInst->getType());
+    MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
+
+    // 获取 MIR 操作码
+    MachineOpcode opcode = InstructionMapper::mapIRInstructionToMIROpcode(binInst->getKind());
+
+    // 创建机器指令
+    std::unique_ptr<MachineInstruction> machineInst;
+
+    switch (opcode)
+    {
+    case MachineOpcode::ADD:
+        machineInst = InstructionFactory::createAdd(result, lhs, rhs);
+        break;
+
+    case MachineOpcode::SUB:
+    case MachineOpcode::DIV:
+        lhs = materializeImmediateIfNeeded(lhs, binInst->getOperand(0));
+        rhs = materializeImmediateIfNeeded(rhs, binInst->getOperand(1));
+        if (opcode == MachineOpcode::SUB)
+            machineInst = InstructionFactory::createSub(result, lhs, rhs);
+        else
+            machineInst = InstructionFactory::createDiv(result, lhs, rhs);
+        break;
+
+    case MachineOpcode::MUL:
+        machineInst = InstructionFactory::createMul(result, lhs, rhs);
+        break;
+
+    case MachineOpcode::MOD: {
+        // srem a, b -> a - (a / b) * b
+        lhs = materializeImmediateIfNeeded(lhs, binInst->getOperand(0));
+        rhs = materializeImmediateIfNeeded(rhs, binInst->getOperand(1));
+
+        MachineOperand tmpDiv = OperandFactory::createTempVirtualReg(regType);
+        MachineOperand tmpMul = OperandFactory::createTempVirtualReg(regType);
+
+        currentMBB->addInstruction(InstructionFactory::createDiv(tmpDiv, lhs, rhs));
+        currentMBB->addInstruction(InstructionFactory::createMul(tmpMul, tmpDiv, rhs));
+        currentMBB->addInstruction(InstructionFactory::createSub(result, lhs, tmpMul));
+
+        return;
+    }
+
+    case MachineOpcode::CMP:
+    case MachineOpcode::FCMP:
+        machineInst = InstructionFactory::createCompare(lhs, rhs);
+        machineInst->addOperand(result);
+        break;
+
+    case MachineOpcode::FADD:
+    case MachineOpcode::FSUB:
+    case MachineOpcode::FMUL:
+    case MachineOpcode::FDIV:
+        machineInst = InstructionFactory::createWithComment(opcode, { result, lhs, rhs }, "Float operation");
+        break;
+
+    default:
+        DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Unsupported binary operation");
+        return;
+    }
+
+    if (machineInst)
+        currentMBB->addInstruction(std::move(machineInst));
+}
+
+
+/*
 void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
 {
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting binary instruction");
@@ -616,6 +727,8 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
         currentMBB->addInstruction(std::move(machineInst));
     }
 }
+
+*/
 
 void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
 {
