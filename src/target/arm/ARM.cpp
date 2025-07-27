@@ -365,7 +365,7 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                     auto op0=armInst->getOperand(0);
                     auto op2=armInst->getOperand(2);
                     auto op1_org=armInst->getOperand(1);
-                    int offset=getVarOffset(func,op1_org.getValue());
+                    long offset=getVarOffset(func,op1_org.getValue());
                     if(offset==0)
                     {
                         auto op1=ARMOperand::createRegister(29,0,ARMRegType::ADDR);
@@ -380,10 +380,40 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                         auto insertAddInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::SUB);
                         int tempRegNum= func->createTempVirtualRegister();
                         auto tempReg=ARMOperand::createRegister(tempRegNum, false, ARMRegType::ADDR);
-                        auto immOprd=ARMOperand::createImmediate(offset*(-1));
-                        insertAddInst->addOperand(tempReg);
-                        insertAddInst->addOperand(x29Reg);
-                        insertAddInst->addOperand(immOprd);
+                        long imm=offset*-1;
+                        if(imm>=0&&imm<0x0FFF)
+                        {
+                            auto immOprd=ARMOperand::createImmediate(imm);
+                            insertAddInst->addOperand(tempReg);
+                            insertAddInst->addOperand(x29Reg);
+                            insertAddInst->addOperand(immOprd);
+                        }
+                        else if(imm>0&&imm<0x0FFFF)
+                        {
+                            auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
+                            auto immOprd=ARMOperand::createImmediate(imm);
+                            int tempRegNum2= func->createTempVirtualRegister();
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            insertMovInst->addOperand(tempReg2);
+                            insertMovInst->addOperand(immOprd);
+                            newInstructions.push_back(std::move(insertMovInst));
+                            insertAddInst->addOperand(tempReg);
+                            insertAddInst->addOperand(x29Reg);
+                            insertAddInst->addOperand(tempReg2);
+                        }
+                        else
+                        {
+                            auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
+                            auto immOprd=ARMOperand::createLargeImmediate(imm);
+                            int tempRegNum2= func->createTempVirtualRegister();
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            insertLdrInst->addOperand(tempReg2);
+                            insertLdrInst->addOperand(immOprd);
+                            newInstructions.push_back(std::move(insertLdrInst));
+                            insertAddInst->addOperand(tempReg);
+                            insertAddInst->addOperand(x29Reg);
+                            insertAddInst->addOperand(tempReg2);
+                        }
                         newInstructions.push_back(std::move(insertAddInst));
                         insertInst->addOperand(op0);
                         insertInst->addOperand(tempReg);
@@ -430,10 +460,40 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                     {
                         auto insertInst=std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::SUB);
                         auto x29Reg=ARMOperand::createRegister(29,0,ARMRegType::ADDR);
-                        auto immOprd=ARMOperand::createImmediate(offset*(-1));
-                        insertInst->addOperand(op0);
-                        insertInst->addOperand(x29Reg);
-                        insertInst->addOperand(immOprd);
+                        long imm=offset*(-1);
+                        if(imm>=0&&imm<0x0FFF)
+                        {
+                            auto immOprd=ARMOperand::createImmediate(imm);
+                            insertInst->addOperand(op0);
+                            insertInst->addOperand(x29Reg);
+                            insertInst->addOperand(immOprd);
+                        }
+                        else if(imm>0&&imm<0x0FFFF)
+                        {
+                            auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
+                            auto immOprd=ARMOperand::createImmediate(imm);
+                            int tempRegNum2= func->createTempVirtualRegister();
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            insertMovInst->addOperand(tempReg2);
+                            insertMovInst->addOperand(immOprd);
+                            newInstructions.push_back(std::move(insertMovInst));
+                            insertInst->addOperand(op0);
+                            insertInst->addOperand(x29Reg);
+                            insertInst->addOperand(tempReg2);
+                        }
+                        else
+                        {
+                            auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
+                            auto immOprd=ARMOperand::createLargeImmediate(imm);
+                            int tempRegNum2= func->createTempVirtualRegister();
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            insertLdrInst->addOperand(tempReg2);
+                            insertLdrInst->addOperand(immOprd);
+                            newInstructions.push_back(std::move(insertLdrInst));
+                            insertInst->addOperand(op0);
+                            insertInst->addOperand(x29Reg);
+                            insertInst->addOperand(tempReg2);
+                        }
                         newInstructions.push_back(std::move(insertInst));
                     }
                 }
@@ -645,7 +705,33 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                         auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
                         addInst->addOperand(ARMOperand::createRegister(31,true));
                         addInst->addOperand(ARMOperand::createRegister(31,true));
-                        addInst->addOperand(ARMOperand::createImmediate(additionalStackSize));
+                        if(additionalStackSize>=0&&additionalStackSize<=0x0FFF)
+                        {
+                            auto oprd3=ARMOperand::createImmediate(additionalStackSize);
+                            addInst->addOperand(oprd3);
+                        }
+                        else if(additionalStackSize>0&&additionalStackSize<=0x0FFFF)
+                        {
+                            auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
+                            auto immOprd=ARMOperand::createImmediate(additionalStackSize);
+                            int tempRegNum2= func->createTempVirtualRegister();
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            insertMovInst->addOperand(tempReg2);
+                            insertMovInst->addOperand(immOprd);
+                            newInstructions.push_back(std::move(insertMovInst));
+                            addInst->addOperand(tempReg2);
+                        }
+                        else
+                        {
+                            auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
+                            auto immOprd=ARMOperand::createLargeImmediate(additionalStackSize);
+                            int tempRegNum2= func->createTempVirtualRegister();
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            insertLdrInst->addOperand(tempReg2);
+                            insertLdrInst->addOperand(immOprd);
+                            newInstructions.push_back(std::move(insertLdrInst));
+                            addInst->addOperand(tempReg2);
+                        }
                         newInstructions.push_back(std::move(addInst));
                         ready_to_end=0;
                     }
@@ -659,7 +745,33 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                     auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
                     subInst->addOperand(ARMOperand::createRegister(31,true));
                     subInst->addOperand(ARMOperand::createRegister(31,true));
-                    subInst->addOperand(ARMOperand::createImmediate(additionalStackSize));
+                    if(additionalStackSize>=0&&additionalStackSize<=0x0FFF)
+                    {
+                        auto oprd3=ARMOperand::createImmediate(additionalStackSize);
+                        subInst->addOperand(oprd3);
+                    }
+                    else if(additionalStackSize>0&&additionalStackSize<=0x0FFFF)
+                    {
+                        auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
+                        auto immOprd=ARMOperand::createImmediate(additionalStackSize);
+                        int tempRegNum2= func->createTempVirtualRegister();
+                        auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                        insertMovInst->addOperand(tempReg2);
+                        insertMovInst->addOperand(immOprd);
+                        newInstructions.push_back(std::move(insertMovInst));
+                        subInst->addOperand(tempReg2);
+                    }
+                    else
+                    {
+                        auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
+                        auto immOprd=ARMOperand::createLargeImmediate(additionalStackSize);
+                        int tempRegNum2= func->createTempVirtualRegister();
+                        auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                        insertLdrInst->addOperand(tempReg2);
+                        insertLdrInst->addOperand(immOprd);
+                        newInstructions.push_back(std::move(insertLdrInst));
+                        subInst->addOperand(tempReg2);
+                    }
                     newInstructions.push_back(std::move(subInst));
                     for(int i=0;i<8&&i<func->argsNum;++i)
                     {
@@ -721,7 +833,33 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
             auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
             addInst->addOperand(ARMOperand::createRegister(31,true));
             addInst->addOperand(ARMOperand::createRegister(31,true));
-            addInst->addOperand(ARMOperand::createImmediate(additionalStackSize));
+            if(additionalStackSize>=0&&additionalStackSize<=0x0FFF)
+            {
+                auto oprd3=ARMOperand::createImmediate(additionalStackSize);
+                addInst->addOperand(oprd3);
+            }
+            else if(additionalStackSize>0&&additionalStackSize<=0x0FFFF)
+            {
+                auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
+                auto immOprd=ARMOperand::createImmediate(additionalStackSize);
+                int tempRegNum2= func->createTempVirtualRegister();
+                auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                insertMovInst->addOperand(tempReg2);
+                insertMovInst->addOperand(immOprd);
+                newInstructions.push_back(std::move(insertMovInst));
+                addInst->addOperand(tempReg2);
+            }
+            else
+            {
+                auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
+                auto immOprd=ARMOperand::createLargeImmediate(additionalStackSize);
+                int tempRegNum2= func->createTempVirtualRegister();
+                auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                insertLdrInst->addOperand(tempReg2);
+                insertLdrInst->addOperand(immOprd);
+                newInstructions.push_back(std::move(insertLdrInst));
+                addInst->addOperand(tempReg2);
+            }
             newInstructions.push_back(std::move(addInst));
             ready_to_end=0;
         }

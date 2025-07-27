@@ -39,7 +39,7 @@ class ARMInstrSelect {
 public:
     ARMInstrSelect();
     ~ARMInstrSelect() = default;
-
+    ARMBasicBlock* curBasicBlock;
     /**
      * @brief 对MIR模块执行指令选择，生成ARM模块
      * 
@@ -47,6 +47,7 @@ public:
      * @return 生成的ARM模块
      */
     std::unique_ptr<ARMModule> select(const MIR::MachineModule* module);
+
 
 private:
     /// 指令类别枚举
