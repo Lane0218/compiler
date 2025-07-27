@@ -223,34 +223,102 @@ void ARMRegisterAllocator::buildInterferenceGraph(ARMFunction* func,
 
     Utils::Debug::debug("干涉图构建完成: " + std::to_string(interferenceGraph.size()) +
                       " 个节点, " + std::to_string(totalEdges) + " 条边");
+
+    // 调试：打印干涉图的详细信息
+    Utils::Debug::verbose("=== 干涉图详细信息 ===");
+    for (const auto& [vreg, neighbors] : interferenceGraph) {
+        if (!neighbors.empty()) {
+            std::string neighborsStr = "";
+            for (int neighbor : neighbors) {
+                neighborsStr += "vreg" + std::to_string(neighbor) + " ";
+            }
+            Utils::Debug::verbose("vreg" + std::to_string(vreg) + " -> [" + neighborsStr + "]");
+        }
+    }
 }
 
-void ARMRegisterAllocator::addStandardInterferences(ARMBasicBlock* block, 
+void ARMRegisterAllocator::addStandardInterferences(ARMBasicBlock* block,
                                                    const Analysis::BlockLivenessInfo& blockInfo) {
     // 在基本块出口处同时活跃的变量之间添加干涉边
     const auto& liveOut = blockInfo.liveOut;
-    
+
     for (auto it1 = liveOut.begin(); it1 != liveOut.end(); ++it1) {
         for (auto it2 = std::next(it1); it2 != liveOut.end(); ++it2) {
             addInterference(*it1, *it2);
         }
     }
-    
-    // 处理基本块内的指令级干涉
-    for (auto& inst : block->getInstructions()) {
-        ARMInstruction* armInst = static_cast<ARMInstruction*>(inst.get());
-        
+
+    // 增强的指令级干涉边构建：计算每条指令的精确活跃性
+    const auto& instructions = block->getInstructions();
+    int numInstructions = instructions.size();
+
+    if (numInstructions == 0) return;
+
+    // 计算每条指令的活跃性信息
+    std::vector<std::set<int>> instructionLiveIn(numInstructions);
+    std::vector<std::set<int>> instructionLiveOut(numInstructions);
+
+    // 从基本块出口开始，反向计算每条指令的活跃性
+    std::set<int> currentLive = blockInfo.liveOut;
+
+    for (int i = numInstructions - 1; i >= 0; --i) {
+        ARMInstruction* armInst = static_cast<ARMInstruction*>(instructions[i].get());
+
+        // 指令执行后的活跃变量
+        instructionLiveOut[i] = currentLive;
+
         std::set<int> defs, uses;
-        // 调用活跃性分析器计算def/use
         livenessAnalyzer->computeDefUse(armInst, defs, uses);
-        
-        // def与指令执行后活跃的变量冲突
+
+        // 计算指令执行前的活跃变量：(liveOut - defs) ∪ uses
+        std::set<int> newLive = currentLive;
+
+        // 移除被定义的变量
         for (int def : defs) {
             if (def >= 100) {
-                // def与liveOut中的变量冲突（除了它自己）
-                for (int liveVar : blockInfo.liveOut) {
+                newLive.erase(def);
+            }
+        }
+
+        // 添加被使用的变量
+        for (int use : uses) {
+            if (use >= 100) {
+                newLive.insert(use);
+            }
+        }
+
+        instructionLiveIn[i] = newLive;
+        currentLive = newLive;
+    }
+
+    // 为每条指令添加干涉边
+    for (int i = 0; i < numInstructions; ++i) {
+        ARMInstruction* armInst = static_cast<ARMInstruction*>(instructions[i].get());
+
+        std::set<int> defs, uses;
+        livenessAnalyzer->computeDefUse(armInst, defs, uses);
+
+        // 为每个被定义的变量添加干涉边
+        for (int def : defs) {
+            if (def >= 100) {
+                // def与指令执行前活跃的变量冲突（除了它自己）
+                for (int liveVar : instructionLiveIn[i]) {
                     if (liveVar != def) {
                         addInterference(def, liveVar);
+                    }
+                }
+
+                // def与指令执行后活跃的变量冲突（除了它自己）
+                for (int liveVar : instructionLiveOut[i]) {
+                    if (liveVar != def) {
+                        addInterference(def, liveVar);
+                    }
+                }
+
+                // 同一指令中定义的变量互相冲突
+                for (int otherDef : defs) {
+                    if (otherDef != def && otherDef >= 100) {
+                        addInterference(def, otherDef);
                     }
                 }
             }
@@ -430,6 +498,12 @@ void ARMRegisterAllocator::addInterference(int vreg1, int vreg2) {
 
     interferenceGraph[vreg1].insert(vreg2);
     interferenceGraph[vreg2].insert(vreg1);
+
+    // 调试：验证干涉边是否真的被添加
+    Utils::Debug::verbose("干涉边已添加到图中: vreg" + std::to_string(vreg1) +
+                         " <-> vreg" + std::to_string(vreg2) +
+                         " (图中度数: " + std::to_string(interferenceGraph[vreg1].size()) +
+                         ", " + std::to_string(interferenceGraph[vreg2].size()) + ")");
 }
 
 void ARMRegisterAllocator::initializeAvailableRegisters() {
@@ -493,12 +567,16 @@ std::set<int> ARMRegisterAllocator::simplify(const std::set<int>& virtualRegs, s
 
             // 计算当前度数（只考虑剩余节点中的邻居）
             int currentDegree = 0;
-            const auto& neighbors = interferenceGraph[vreg];
-            for (int neighbor : neighbors) {
-                if (remaining.find(neighbor) != remaining.end()) {
-                    currentDegree++;
+            auto graphIt = interferenceGraph.find(vreg);
+            if (graphIt != interferenceGraph.end()) {
+                const auto& neighbors = graphIt->second;
+                for (int neighbor : neighbors) {
+                    if (remaining.find(neighbor) != remaining.end()) {
+                        currentDegree++;
+                    }
                 }
             }
+            // 如果寄存器不在干涉图中，度数为0，可以直接分配
 
             if (currentDegree < getNumColors()) {
                 // 度数小于K，可以安全移除
