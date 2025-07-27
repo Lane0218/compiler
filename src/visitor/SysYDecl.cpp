@@ -306,10 +306,9 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                 auto result = std::any_cast<ArrayInitResult>(processArrayInit(initVal, baseType, this, dimensions));
                 auto& elem = result.elements;
                 bool isAllZero = result.isAllZero;
-                if (isAllZero) {
-                    // 生成循环IR
-                    size_t total = 1;
-                    for (auto d : dimensions) total *= d;
+                size_t total = 1;
+                for (auto d : dimensions) total *= d;
+                if (isAllZero && total > 100) {
                     auto *func = builder.getBasicBlock()->getParent();
                     auto loopCondBlock = std::make_unique<BasicBlock>(name + ".zero.loop.cond");
                     auto loopBodyBlock = std::make_unique<BasicBlock>(name + ".zero.loop.body");
@@ -389,27 +388,46 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                     return static_cast<Value*>(alloca);
                 } else {
                     // 原有展开store逻辑
-                    size_t index = 0;
+                    
                     std::vector<size_t> strides(dimensions.size(), 1);
                     for (int i = dimensions.size()-2; i >=0; --i)
                         strides[i] = strides[i+1] * dimensions[i+1];
                     mTables.insert(name, alloca, arrayType);
                     std::string symName = mTables.getUniqueName(name);
-                    for (auto *e : elem) {
-                        if (e) {
-                            Value *indexValue = ConstantValue::get(static_cast<int>(index));
-                            std::string elemName = symName + "_" + std::to_string(index);
-                            std::vector<Value*> indices;
-                            size_t remaining = index;
-                            indices.push_back(ConstantValue::get(0));
-                            for (size_t dimSize : strides) {
-                                indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
-                                remaining %= dimSize;
-                            }
-                            GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
-                            builder.createStoreInst(e, static_cast<Value*>(addr));                 
+                    if(isAllZero){
+                        for(int index = 0; index < total; index++){
+                        Value *indexValue = ConstantValue::get(static_cast<int>(index));
+                        std::string elemName = symName + "_" + std::to_string(index);
+                        std::vector<Value*> indices;
+                        size_t remaining = index;
+                        indices.push_back(ConstantValue::get(0));
+                        for (size_t dimSize : strides) {
+                            indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
+                            remaining %= dimSize;
                         }
-                        index++;
+                        Value *zeroVal = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
+                        GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
+                        builder.createStoreInst(zeroVal, static_cast<Value*>(addr)); 
+                        }
+                    }
+                    else{
+                        size_t index = 0;
+                        for (auto *e : elem) {
+                            if (e) {
+                                Value *indexValue = ConstantValue::get(static_cast<int>(index));
+                                std::string elemName = symName + "_" + std::to_string(index);
+                                std::vector<Value*> indices;
+                                size_t remaining = index;
+                                indices.push_back(ConstantValue::get(0));
+                                for (size_t dimSize : strides) {
+                                    indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
+                                    remaining %= dimSize;
+                                }
+                                GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
+                                builder.createStoreInst(e, static_cast<Value*>(addr));                 
+                            }
+                            index++;
+                        }
                     }
                     return static_cast<Value*>(alloca);
                 }
@@ -645,10 +663,11 @@ std::any SysYIRGenerator::processConstDef(
                 auto result = std::any_cast<ArrayInitResult>(processConstArrayInit(initVal, baseType, this, dimensions));
                 auto& elem = result.elements;
                 bool isAllZero = result.isAllZero;
-                if (isAllZero) {
+                size_t total = 1;
+                for (auto d : dimensions) total *= d;
+                if (isAllZero && total > 100) {
                     // 生成循环IR
-                    size_t total = 1;
-                    for (auto d : dimensions) total *= d;
+                    
                     auto *func = builder.getBasicBlock()->getParent();
                     auto loopCondBlock = std::make_unique<BasicBlock>(name + ".zero.loop.cond");
                     auto loopBodyBlock = std::make_unique<BasicBlock>(name + ".zero.loop.body");
@@ -734,6 +753,24 @@ std::any SysYIRGenerator::processConstDef(
                         strides[i] = strides[i+1] * dimensions[i+1];
                     mTables.insert(name, alloca, arrayType);
                     std::string symName = mTables.getUniqueName(name);
+                    if(isAllZero){
+                        for(int index = 0; index < total; index++){
+                            Value *indexValue = ConstantValue::get(static_cast<int>(index));
+                            std::string elemName = symName + "_" + std::to_string(index);
+                            std::vector<Value*> indices;
+                            size_t remaining = index;
+                            indices.push_back(ConstantValue::get(0));
+                            for (size_t dimSize : strides) {
+                                indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
+                                remaining %= dimSize;
+                            }
+                            Value *zeroVal = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
+                            GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
+                            builder.createStoreInst(zeroVal, static_cast<Value*>(addr)); 
+                     }
+                    }
+                    else{
+                    size_t index = 0;
                     for (auto *e : elem) {
                         if (e) {
                             Value *indexValue = ConstantValue::get(static_cast<int>(index));
@@ -749,6 +786,7 @@ std::any SysYIRGenerator::processConstDef(
                             builder.createStoreInst(e, static_cast<Value*>(addr));                 
                         }
                         index++;
+                    }
                     }
                     return static_cast<Value*>(alloca);
                 }

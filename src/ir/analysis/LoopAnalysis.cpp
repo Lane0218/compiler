@@ -35,6 +35,30 @@ void LoopAnalysis::analyze(sysy::Function* func, DomTreeInfo* domTreeInfo, LoopI
         loopGetExits(loop, func);
     }
     
+    std::vector<Loop*>& allLoops = loopInfo->getLoops();
+    for (auto* outer : allLoops) {
+        for (auto* inner : allLoops) {
+            if (outer == inner) continue;
+            // inner 的所有块都在 outer 里，且 outer 块数大于 inner
+            bool isSub = true;
+            for (auto* bb : inner->getBlocks()) {
+                if (!outer->getBlocks().count(bb)) {
+                    isSub = false;
+                    break;
+                }
+            }
+            if (isSub && outer->getBlocks().size() > inner->getBlocks().size()) {
+                // 只挂直接父子关系
+                if (inner->getParent() == nullptr || outer->getBlocks().size() < inner->getParent()->getBlocks().size()) {
+                    if (inner->getParent()) {
+                        inner->getParent()->getSubLoops().erase(inner);
+                    }
+                    inner->setParent(outer);
+                    outer->getSubLoops().insert(inner);
+                }
+            }
+        }
+    }
 
 }
 
