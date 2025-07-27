@@ -304,6 +304,14 @@ UnreachableInst* createUnreachableInst() {
   return inst;
 }
 
+  // Add this function for creating PhiInst
+  PhiInst* createPhiInst(Type* type, const std::string& name = "") {
+    auto inst = new PhiInst(type, block, name);
+    assert(inst);
+    block->getInstructions().emplace(position, inst);
+    return inst;
+  }
+
 };
 
 } // namespace sysy

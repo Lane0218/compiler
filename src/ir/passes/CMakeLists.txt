@@ -13,9 +13,10 @@ set(IR_PASSES_SOURCES
     SimplifyCFG.cpp
     # 添加原本在loop目录下的文件
     LoopLICM.cpp
-    StrengthReduction.cpp
+    LoopStrengthReduction.cpp
     LoopOptimization.cpp
     LoopPeeling.cpp
+    LoopUnrolling.cpp
 )
 
 set(IR_PASSES_HEADERS
@@ -29,8 +30,8 @@ set(IR_PASSES_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/passes/SimplifyInstructions.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/SimplifyCFG.h
     # 添加原本在loop目录下的头文件
-    ${CMAKE_SOURCE_DIR}/include/ir/passes/LICM.h
-    ${CMAKE_SOURCE_DIR}/include/ir/passes/StrengthReduction.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopLICM.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopStrengthReduction.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopOptimization.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopPeeling.h
 )

@@ -112,6 +112,126 @@ void removeDeadInstructions(sysy::Function* func, const std::vector<sysy::Instru
     }
 }
 
+std::unique_ptr<sysy::Instruction> cloneInstruction(const sysy::Instruction* inst) {
+    
+    if (!inst) return nullptr;
+
+    // Create a temporary block and IRBuilder to clone instructions
+    auto tempBlock = std::make_unique<sysy::BasicBlock>("temp");
+    sysy::IRBuilder builder(tempBlock.get());
+    
+    switch (inst->getKind()) {
+        case sysy::Value::kAdd:
+        case sysy::Value::kSub:
+        case sysy::Value::kMul:
+        case sysy::Value::kDiv:
+        case sysy::Value::kRem: {
+            sysy::Value* lhs = inst->getOperand(0);
+            sysy::Value* rhs = inst->getOperand(1);
+            auto newInst = builder.createBinaryInst(inst->getKind(), inst->getType(), lhs, rhs);
+            tempBlock->getInstructions().pop_back();
+            newInst->setParent(nullptr);
+            return std::unique_ptr<sysy::Instruction>(newInst);
+        }
+        case sysy::Value::kICmpEQ:
+        case sysy::Value::kICmpNE:
+        case sysy::Value::kICmpLT:
+        case sysy::Value::kICmpGT:
+        case sysy::Value::kICmpLE:
+        case sysy::Value::kICmpGE: {
+            sysy::Value* lhs = inst->getOperand(0);
+            sysy::Value* rhs = inst->getOperand(1);
+            auto newInst = builder.createBinaryInst(inst->getKind(), inst->getType(), lhs, rhs);
+            tempBlock->getInstructions().pop_back();
+            newInst->setParent(nullptr);
+            return std::unique_ptr<sysy::Instruction>(newInst);
+        }
+        case sysy::Value::kFAdd:
+        case sysy::Value::kFSub:
+        case sysy::Value::kFMul:
+        case sysy::Value::kFDiv:
+        case sysy::Value::kFRem: {
+            sysy::Value* lhs = inst->getOperand(0);
+            sysy::Value* rhs = inst->getOperand(1);
+            auto newInst = builder.createBinaryInst(inst->getKind(), inst->getType(), lhs, rhs);
+            tempBlock->getInstructions().pop_back();
+            newInst->setParent(nullptr);
+            return std::unique_ptr<sysy::Instruction>(newInst);
+        }
+        case sysy::Value::kFCmpEQ:
+        case sysy::Value::kFCmpNE:
+        case sysy::Value::kFCmpLT:
+        case sysy::Value::kFCmpGT:
+        case sysy::Value::kFCmpLE:
+        case sysy::Value::kFCmpGE: {
+            sysy::Value* lhs = inst->getOperand(0);
+            sysy::Value* rhs = inst->getOperand(1);
+            auto newInst = builder.createBinaryInst(inst->getKind(), inst->getType(), lhs, rhs);
+            tempBlock->getInstructions().pop_back();
+            newInst->setParent(nullptr);
+            return std::unique_ptr<sysy::Instruction>(newInst);
+        }
+        case sysy::Value::kNeg:
+        case sysy::Value::kNot:
+        case sysy::Value::kFNeg:
+        case sysy::Value::kFtoI:
+        case sysy::Value::kIToF:
+        case sysy::Value::kZext: {
+            sysy::Value* operand = inst->getOperand(0);
+            auto newInst = builder.createUnaryInst(inst->getKind(), inst->getType(), operand);
+            tempBlock->getInstructions().pop_back();
+            newInst->setParent(nullptr);
+            return std::unique_ptr<sysy::Instruction>(newInst);
+        }
+        case sysy::Value::kLoad: {
+            sysy::Value* ptr = inst->getOperand(0);
+            auto newInst = builder.createLoadInst(ptr);
+            tempBlock->getInstructions().pop_back();
+            newInst->setParent(nullptr);
+            return std::unique_ptr<sysy::Instruction>(newInst);
+        }
+        case sysy::Value::kStore: {
+            sysy::Value* val = inst->getOperand(0);
+            sysy::Value* ptr = inst->getOperand(1);
+            auto newInst = builder.createStoreInst(val, ptr);
+            tempBlock->getInstructions().pop_back();
+            newInst->setParent(nullptr);
+            return std::unique_ptr<sysy::Instruction>(newInst);
+        }
+        case sysy::Value::kAlloca: {
+            auto newInst = builder.createAllocaInst(inst->getType());
+            tempBlock->getInstructions().pop_back();
+            newInst->setParent(nullptr);
+            return std::unique_ptr<sysy::Instruction>(newInst);
+        }
+        case sysy::Value::kGetElementPtr: {
+            std::vector<sysy::Value*> indices;
+            for (size_t i = 1; i < inst->getNumOperands(); ++i) {
+                indices.push_back(inst->getOperand(i));
+            }
+            auto newInst = builder.createGetElementPtrInst(inst->getType(), inst->getOperand(0), indices);
+            tempBlock->getInstructions().pop_back();
+            newInst->setParent(nullptr);
+            return std::unique_ptr<sysy::Instruction>(newInst);
+        }
+        case sysy::Value::kCall: {
+            sysy::Function* callee = dynamic_cast<sysy::Function*>(inst->getOperand(0));
+            if (!callee) break;
+            std::vector<sysy::Value*> args;
+            for (size_t i = 1; i < inst->getNumOperands(); ++i) {
+                args.push_back(inst->getOperand(i));
+            }
+            auto newInst = builder.createCallInst(callee, args);
+            tempBlock->getInstructions().pop_back();
+            newInst->setParent(nullptr);
+            return std::unique_ptr<sysy::Instruction>(newInst);
+        }
+        default:
+            break;
+    }
+    return nullptr;
+}
+
 void cloneInstructions(sysy::BasicBlock* src, sysy::BasicBlock* dst, std::map<sysy::Value*, sysy::Value*>& valueMap) {
     if (!src || !dst) return;
     for (auto& inst : src->getInstructions()) {

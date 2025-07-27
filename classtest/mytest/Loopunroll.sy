@@ -1,0 +1,19 @@
+int main() {
+    const int N = 64;  // 矩阵大小
+    int A[N][N], B[N][N], C[N][N];
+    int i = 0, j = 0, k = 0;
+
+    // 初始化矩阵A和B（使用while循环）
+    while (i < N) {
+        j = 0;
+        while (j < N) {
+            A[i][j] = i + j;
+            B[i][j] = i - j;
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+
+   
+    return 0;
+}

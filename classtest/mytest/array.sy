@@ -2,7 +2,8 @@ const int a1[2][3] = {0};
 int a2[2][3] = {0};
 int main()
 {
-    const int a[2][3] = {0};
+    const int a[2][3] = {1,1};
+    int c[15][2] = {0};
     int b = 0;
     return 0;
 }
