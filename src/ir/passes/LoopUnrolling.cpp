@@ -222,6 +222,10 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     
     // 为每个展开迭代创建指令
     std::cout << "[LoopUnroll][Debug] ===== 开始循环展开，展开因子: " << unrollFactor << " =====" << std::endl;
+    
+    // 为每个迭代创建独立的 valueMap
+    std::vector<std::map<sysy::Value*, sysy::Value*>> iterationValueMaps(unrollFactor);
+    
     for (int i = 0; i < unrollFactor; i++) {
         std::cout << "[LoopUnroll][Debug] ===== 展开第 " << i << " 次 =====" << std::endl;
         std::cout << "[LoopUnroll][Debug] unrolledIV = " << unrolledIV << ", stride = " << stride << std::endl;
@@ -235,7 +239,7 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         std::cout << "[LoopUnroll][Debug] iterIV = " << iterIV << " (i = " << i << ", iv = " << unrolledIV << ", offset = " << (i * stride) << ")" << std::endl;
         
         // 为当前迭代创建值映射
-        std::map<sysy::Value*, sysy::Value*> valueMap;
+        std::map<sysy::Value*, sysy::Value*>& valueMap = iterationValueMaps[i];
         valueMap[iv] = iterIV;
         
         // 克隆循环体中的每个基本块
@@ -254,12 +258,22 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
                 }
                 
                 std::cout << "[LoopUnroll][Debug] 处理指令 " << instCount << ": " << instPtr.get() << " (类型: " << instPtr->getKind() << ")" << std::endl;
-                std::unique_ptr<sysy::Instruction> newInst = IRpass::cloneInstruction(instPtr.get(), bodyBuilder);
+                std::unique_ptr<sysy::Instruction> newInst = IRpass::cloneInstruction(instPtr.get());
+                if (!newInst) {
+                    std::cout << "[LoopUnroll][Debug] 警告：克隆指令失败，跳过" << std::endl;
+                    continue;
+                }
                 sysy::Instruction* newInstRaw = newInst.get();
                 std::cout << "[LoopUnroll][Debug] 克隆指令: " << instPtr.get() << " -> " << newInstRaw << " (迭代 " << i << ", 指令 " << instCount << ")" << std::endl;
+                
+                // 先插入指令到unrolledBody，然后再存储指针
+                unrolledBody->getInstructions().push_back(std::move(newInst));
+                // 设置指令的父块
+                newInstRaw->setParent(unrolledBody);
+                
+                // 现在可以安全地存储指针，因为指令已经在unrolledBody中了
                 tempPairs.emplace_back(instPtr.get(), newInstRaw);
                 std::cout << "[LoopUnroll][Debug] 插入指令到unrolledBody: " << newInstRaw << std::endl;
-                unrolledBody->getInstructions().push_back(std::move(newInst));
                 std::cout << "[LoopUnroll][Debug] unrolledBody指令数量: " << unrolledBody->getInstructions().size() << std::endl;
                 instCount++;
             }
@@ -370,11 +384,17 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
                 std::vector<std::pair<sysy::Instruction*, sysy::Instruction*>> epiTempPairs;
                 for (auto& instPtr : bb->getInstructions()) {
                     if (dynamic_cast<sysy::PhiInst*>(instPtr.get()) || instPtr->isTerminator()) continue;
-                    std::unique_ptr<sysy::Instruction> newInst = IRpass::cloneInstruction(instPtr.get(), epiBodyBuilder);
+                    std::unique_ptr<sysy::Instruction> newInst = IRpass::cloneInstruction(instPtr.get());
                     if (newInst) {
                         sysy::Instruction* newInstRaw = newInst.get();
-                        epiTempPairs.emplace_back(instPtr.get(), newInstRaw);
+                        
+                        // 先插入指令到epilogueBody，然后再存储指针
                         epilogueBody->getInstructions().push_back(std::move(newInst));
+                        // 设置指令的父块
+                        newInstRaw->setParent(epilogueBody);
+                        
+                        // 现在可以安全地存储指针，因为指令已经在epilogueBody中了
+                        epiTempPairs.emplace_back(instPtr.get(), newInstRaw);
                     }
                 }
                 // 替换操作数
@@ -468,7 +488,7 @@ void LoopUnrollContext::dynamicUnroll(Loop* loop, sysy::Function* func) {
         if (!dynamic_cast<sysy::PhiInst*>(instPtr.get())) {
             // 用工具函数克隆单条指令
             IRBuilder builder(unrolledBody);
-            auto newInst = IRpass::cloneInstruction(instPtr.get(), builder);
+            auto newInst = IRpass::cloneInstruction(instPtr.get());
         }
     }
     // 重写控制流
