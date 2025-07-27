@@ -380,38 +380,59 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
     // 打印函数序言注释
     printIndent();
     os << "// 函数序言\n";
-    
-    // 保存帧指针和链接寄存器
+
+    // 计算需要保存的callee-saved寄存器数量
+    const auto& usedCalleeSaved = func->usedCalleesaved;
+    int calleeSavedCount = usedCalleeSaved.size();
+
+    // 计算总的栈帧大小：基础16字节 + callee-saved寄存器空间
+    int calleeSavedSpace = ((calleeSavedCount + 1) / 2) * 16; // 每对寄存器16字节，向上取整
+    int totalStackSize = 16 + calleeSavedSpace;
+
+    // 保存帧指针和链接寄存器，同时分配足够的栈空间
     printIndent();
-    os << "stp x29, x30, [sp, #-16]!\n";
-    
+    os << "stp x29, x30, [sp, #-" << totalStackSize << "]!\n";
+
     // 设置帧指针
     printIndent();
     os << "mov x29, sp\n";
-    
-    // 如果有栈帧大小，分配栈空间
-    int stackSize = func->getStackFrameSize();
-    if (stackSize > 0) {
-        // 记录原始栈大小
-        int originalStackSize = stackSize;
-        
-        // 确保栈对齐到16字节 - ARM64 ABI要求
-        if (stackSize % 16 != 0) {
-            int paddingNeeded = 16 - (stackSize % 16);
-            stackSize = (stackSize + 15) & ~15;  // 向上取整到16的倍数
-            
-            // 添加调试注释说明栈对齐调整
-            printIndent();
-            os << "// 栈大小 " << originalStackSize << " 字节已调整为 " << stackSize << " 字节以满足16字节对齐要求\n";
-        }
-        
+
+    // 保存使用的callee-saved寄存器
+    if (!usedCalleeSaved.empty()) {
         printIndent();
-        os << "sub sp, sp, #" << stackSize << "\n";
+        os << "// 保存被调用者保存的寄存器\n";
+
+        std::vector<ARM::Register> regsToSave(usedCalleeSaved.begin(), usedCalleeSaved.end());
+        std::sort(regsToSave.begin(), regsToSave.end());
+
+        int offset = 16; // 从x29, x30之后开始
+        for (size_t i = 0; i < regsToSave.size(); i += 2) {
+            printIndent();
+            if (i + 1 < regsToSave.size()) {
+                // 成对保存
+                os << "stp x" << static_cast<int>(regsToSave[i])
+                   << ", x" << static_cast<int>(regsToSave[i + 1])
+                   << ", [sp, #" << offset << "]\n";
+            } else {
+                // 单个保存
+                os << "str x" << static_cast<int>(regsToSave[i])
+                   << ", [sp, #" << offset << "]\n";
+            }
+            offset += 16;
+        }
     }
-    
-    // 添加被调用者保存寄存器注释
-    printIndent();
-    os << "// 保存被调用者保存的寄存器\n";
+
+    // 如果有额外的栈帧大小，分配栈空间
+    int additionalStackSize = func->getStackFrameSize();
+    if (additionalStackSize > 0) {
+        // 确保栈对齐到16字节 - ARM64 ABI要求
+        if (additionalStackSize % 16 != 0) {
+            additionalStackSize = (additionalStackSize + 15) & ~15;
+        }
+
+        printIndent();
+        os << "sub sp, sp, #" << additionalStackSize << "\n";
+    }
 }
 
 // ARM函数尾声
@@ -420,28 +441,53 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
     // 打印函数尾声注释
     printIndent();
     os << "// 函数尾声\n";
-    
-    // 如果有栈帧大小，释放栈空间
-    int stackSize = func->getStackFrameSize();
-    if (stackSize > 0) {
+
+    // 如果有额外的栈帧大小，释放栈空间
+    int additionalStackSize = func->getStackFrameSize();
+    if (additionalStackSize > 0) {
         // 确保栈对齐到16字节 - ARM64 ABI要求
-        if (stackSize % 16 != 0) {
-            int paddingNeeded = 16 - (stackSize % 16);
-            stackSize = (stackSize + 15) & ~15;  // 向上取整到16的倍数
-            
-            // 添加调试注释说明栈对齐调整
-            printIndent();
-            os << "// 恢复栈指针，使用对齐后的栈大小 " << stackSize << " 字节\n";
+        if (additionalStackSize % 16 != 0) {
+            additionalStackSize = (additionalStackSize + 15) & ~15;
         }
-        
+
         printIndent();
-        os << "add sp, sp, #" << stackSize << "\n";
+        os << "add sp, sp, #" << additionalStackSize << "\n";
     }
-    
-    // 恢复帧指针和链接寄存器
+
+    // 恢复使用的callee-saved寄存器
+    const auto& usedCalleeSaved = func->usedCalleesaved;
+    if (!usedCalleeSaved.empty()) {
+        printIndent();
+        os << "// 恢复被调用者保存的寄存器\n";
+
+        std::vector<ARM::Register> regsToRestore(usedCalleeSaved.begin(), usedCalleeSaved.end());
+        std::sort(regsToRestore.begin(), regsToRestore.end());
+
+        int offset = 16; // 从x29, x30之后开始
+        for (size_t i = 0; i < regsToRestore.size(); i += 2) {
+            printIndent();
+            if (i + 1 < regsToRestore.size()) {
+                // 成对恢复
+                os << "ldp x" << static_cast<int>(regsToRestore[i])
+                   << ", x" << static_cast<int>(regsToRestore[i + 1])
+                   << ", [sp, #" << offset << "]\n";
+            } else {
+                // 单个恢复
+                os << "ldr x" << static_cast<int>(regsToRestore[i])
+                   << ", [sp, #" << offset << "]\n";
+            }
+            offset += 16;
+        }
+    }
+
+    // 计算总的栈帧大小并恢复帧指针和链接寄存器
+    int calleeSavedCount = usedCalleeSaved.size();
+    int calleeSavedSpace = ((calleeSavedCount + 1) / 2) * 16;
+    int totalStackSize = 16 + calleeSavedSpace;
+
     printIndent();
-    os << "ldp x29, x30, [sp], #16\n";
-    
+    os << "ldp x29, x30, [sp], #" << totalStackSize << "\n";
+
     // 注意：不再在这里添加ret指令，它会在返回指令的位置单独处理
 }
 

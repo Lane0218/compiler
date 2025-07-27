@@ -102,6 +102,9 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
     // 分配成功
     rewriteFunction(func);
 
+    // 收集使用的callee-saved寄存器信息
+    collectUsedCalleeSavedRegisters(func);
+
     Utils::Debug::debug("函数 " + func->getName() + " 寄存器分配成功");
     Utils::Debug::debug("统计: 总虚拟寄存器=" + std::to_string(totalVirtualRegs) +
                       ", 成功分配=" + std::to_string(successfullyAllocated) +
@@ -352,6 +355,30 @@ void ARMRegisterAllocator::markCrossCallLiveRegisters(ARMInstruction* callInst,
 
 bool ARMRegisterAllocator::isCrossCallLive(int vreg) const {
     return crossCallLiveVRegs.find(vreg) != crossCallLiveVRegs.end();
+}
+
+void ARMRegisterAllocator::collectUsedCalleeSavedRegisters(ARMFunction* func) {
+    if (!func) return;
+
+    Utils::Debug::debug("收集函数 " + func->getName() + " 使用的callee-saved寄存器");
+
+    // 清空之前的记录
+    func->usedCalleesaved.clear();
+
+    // 遍历colorMapping，找出使用的callee-saved寄存器
+    for (const auto& [vreg, physReg] : colorMapping) {
+        int regNum = static_cast<int>(physReg);
+
+        // 检查是否为callee-saved寄存器 (X19-X28对应19-28)
+        if (regNum >= 19 && regNum <= 28) {
+            func->usedCalleesaved.insert(physReg);
+            Utils::Debug::verbose("发现使用的callee-saved寄存器: vreg" + std::to_string(vreg) +
+                                " -> x" + std::to_string(regNum));
+        }
+    }
+
+    Utils::Debug::debug("函数 " + func->getName() + " 使用了 " +
+                       std::to_string(func->usedCalleesaved.size()) + " 个callee-saved寄存器");
 }
 
 void ARMRegisterAllocator::addTemporaryRegisterInterferences(ARMFunction* func,
