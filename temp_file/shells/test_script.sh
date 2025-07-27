@@ -64,12 +64,16 @@ echo "" >> "$SUMMARY_LOG"
 
 log_echo "${BLUE}====== 开始测试 testdata 中的所有 .sy 文件 ======${NC}"
 
+# 记录开始时间
+start_time=$(date +%s)
+
 # 统计变量
 total=0
 passed=0
 failed=0
 skipped=0
 timeout_count=0
+total_expected=199  # 预期的总测试用例数
 
 # 超时设置（秒）
 TIMEOUT_SECONDS=10
@@ -93,12 +97,17 @@ find_and_test_syfiles() {
         
         # 检查对应的.out文件是否存在
         if [ ! -f "$outfile" ]; then
-            log_echo "${YELLOW}${CROSS_MARK} 跳过: $basename (找不到输出文件)${NC}"
+            total=$((total + 1))
+            progress="[$total/$total_expected]"
+            log_echo "${YELLOW}${CROSS_MARK} $progress $basename\t\t\t(找不到输出文件)${NC}"
             skipped=$((skipped + 1))
             continue
         fi
-        
+
         total=$((total + 1))
+
+        # 显示进度
+        progress="[$total/$total_expected]"
 
         # 编译.sy文件，使用timeout命令限制时间，输出重定向到log文件
         timeout $TIMEOUT_SECONDS ./build/bin/compiler "$syfile" --enable-ir-opt --no-output-dir -o temp_file/test_results/test_output.s > "$logfile" 2>&1
@@ -106,14 +115,19 @@ find_and_test_syfiles() {
 
         if [ $compile_exit_code -eq 124 ]; then
             # timeout命令返回124表示超时
-            log_echo "${YELLOW}${CROSS_MARK} $basename (编译超时 > ${TIMEOUT_SECONDS}s)${NC}"
+            log_echo "${YELLOW}${CROSS_MARK} $progress $basename\t\t\t(编译超时 > ${TIMEOUT_SECONDS}s)${NC}"
             echo "编译超时: 超过 ${TIMEOUT_SECONDS} 秒" >> "$logfile"
             timeout_count=$((timeout_count + 1))
             failed=$((failed + 1))
             continue
+        elif [ $compile_exit_code -eq 139 ]; then
+            log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(编译段错误)${NC}"
+            echo "编译段错误: 编译器发生段错误" >> "$logfile"
+            failed=$((failed + 1))
+            continue
         elif [ $compile_exit_code -ne 0 ]; then
-            log_echo "${RED}${CROSS_MARK} $basename (编译失败)${NC}"
-            # log_echo "详细信息请查看: $logfile"
+            log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(编译失败)${NC}"
+            echo "编译失败: 退出码 $compile_exit_code" >> "$logfile"
             failed=$((failed + 1))
             continue
         fi
@@ -129,27 +143,63 @@ find_and_test_syfiles() {
             run_exit_code=$?
         fi
 
-        # 检查运行是否超时
+        # 检查运行结果并提供详细错误信息
+        case "$result" in
+            "LINK_TIMEOUT")
+                log_echo "${YELLOW}${CROSS_MARK} $progress $basename\t\t\t(链接超时 > ${TIMEOUT_SECONDS}s)${NC}"
+                echo "链接超时: 链接过程超过 ${TIMEOUT_SECONDS} 秒" >> "$logfile"
+                timeout_count=$((timeout_count + 1))
+                failed=$((failed + 1))
+                continue
+                ;;
+            "LINK_SEGFAULT")
+                log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(链接段错误)${NC}"
+                echo "链接段错误: 链接过程发生段错误" >> "$logfile"
+                failed=$((failed + 1))
+                continue
+                ;;
+            "LINK_FAILED")
+                log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(链接失败)${NC}"
+                echo "链接失败: 无法链接生成的汇编代码" >> "$logfile"
+                failed=$((failed + 1))
+                continue
+                ;;
+            "EXEC_TIMEOUT")
+                log_echo "${YELLOW}${CROSS_MARK} $progress $basename\t\t\t(执行超时 > ${TIMEOUT_SECONDS}s)${NC}"
+                echo "执行超时: 程序执行超过 ${TIMEOUT_SECONDS} 秒" >> "$logfile"
+                timeout_count=$((timeout_count + 1))
+                failed=$((failed + 1))
+                continue
+                ;;
+            "EXEC_SEGFAULT")
+                log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(执行段错误)${NC}"
+                echo "执行段错误: 程序执行时发生段错误" >> "$logfile"
+                failed=$((failed + 1))
+                continue
+                ;;
+        esac
+
+        # 检查运行是否超时（兼容旧的超时检测方式）
         if [ $run_exit_code -eq 124 ]; then
-            log_echo "${YELLOW}${CROSS_MARK} $basename (运行超时 > ${TIMEOUT_SECONDS}s)${NC}"
+            log_echo "${YELLOW}${CROSS_MARK} $progress $basename\t\t\t(运行超时 > ${TIMEOUT_SECONDS}s)${NC}"
             echo "运行超时: 超过 ${TIMEOUT_SECONDS} 秒" >> "$logfile"
             timeout_count=$((timeout_count + 1))
             failed=$((failed + 1))
             continue
         fi
-        
+
         # 获取预期输出
         expected=$(cat "$outfile" | tr -d '\r' | tr -d '\n')
-        
+
         # 比较结果
         if [ "$result" = "$expected" ]; then
-            log_echo "${GREEN}${CHECK_MARK} $basename${NC}"
+            log_echo "${GREEN}${CHECK_MARK} $progress $basename${NC}"
             passed=$((passed + 1))
         else
-            log_echo "${RED}${CROSS_MARK} $basename (结果不匹配)${NC}"
+            log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(执行结果不匹配)${NC}"
+            echo "执行结果不匹配:" >> "$logfile"
             echo "  预期: $expected" >> "$logfile"
             echo "  实际: $result" >> "$logfile"
-            # log_echo "详细信息请查看: $logfile"
             failed=$((failed + 1))
         fi
     done
@@ -169,6 +219,12 @@ find_and_test_syfiles "testdata"
 rm -f temp_file/test_results/test_output.s
 rm -f temp_file/test_results/test_output
 
+# 计算总耗时
+end_time=$(date +%s)
+total_duration=$((end_time - start_time))
+minutes=$((total_duration / 60))
+seconds=$((total_duration % 60))
+
 # 输出总结
 log_echo "${BLUE}====== 测试完成 ======${NC}"
 log_echo "总共测试: $total"
@@ -177,6 +233,11 @@ log_echo "${RED}失败: $failed${NC}"
 log_echo "${YELLOW}跳过: $skipped${NC}"
 if [ $timeout_count -gt 0 ]; then
     log_echo "${YELLOW}超时: $timeout_count (超过 ${TIMEOUT_SECONDS}s)${NC}"
+fi
+if [ $minutes -gt 0 ]; then
+    log_echo "${BLUE}总耗时: ${minutes}分${seconds}秒${NC}"
+else
+    log_echo "${BLUE}总耗时: ${seconds}秒${NC}"
 fi
 log_echo "所有测试日志保存在: temp_file/test_results/"
 
@@ -191,6 +252,11 @@ echo "失败:    $failed" >> "$SUMMARY_LOG"
 echo "跳过:    $skipped" >> "$SUMMARY_LOG"
 if [ $timeout_count -gt 0 ]; then
     echo "超时:    $timeout_count (超过 ${TIMEOUT_SECONDS}s)" >> "$SUMMARY_LOG"
+fi
+if [ $minutes -gt 0 ]; then
+    echo "总耗时:  ${minutes}分${seconds}秒" >> "$SUMMARY_LOG"
+else
+    echo "总耗时:  ${seconds}秒" >> "$SUMMARY_LOG"
 fi
 echo "=============================================" >> "$SUMMARY_LOG"
 echo "" >> "$SUMMARY_LOG"

@@ -8,9 +8,14 @@ set(ARM_SRCS
     ARMInstruction.cpp
     ARMRegisterInfo.cpp
     ARMInstructionSet.cpp
-    ARMRegisterAllocator.cpp
+    # ARMRegisterAllocator.cpp  # 旧版本，已被passes/ARMRegisterAllocator.cpp替代
     ARMOptimizer.cpp
     passes/ARMInstructionCombining.cpp
+    # 新的分析和寄存器分配模块
+    passes/analysis/ARMAnalysisInfo.cpp
+    passes/analysis/ARMControlFlowAnalysis.cpp
+    passes/analysis/ARMLivenessAnalysis.cpp
+    passes/ARMRegisterAllocator.cpp
 )
 
 add_library(arm_target STATIC ${ARM_SRCS})

@@ -1,0 +1,316 @@
+/**
+ * @file ARMRegisterAllocator.h
+ * @brief 重构后的ARM寄存器分配器
+ * 
+ * 基于标准控制流分析和活跃性分析的图着色寄存器分配器
+ */
+
+#ifndef ARM_REGISTER_ALLOCATOR_H
+#define ARM_REGISTER_ALLOCATOR_H
+
+#include "passes/analysis/ARMAnalysisInfo.h"
+#include "passes/analysis/ARMControlFlowAnalysis.h"
+#include "passes/analysis/ARMLivenessAnalysis.h"
+#include "ARM.h"
+#include "ARMRegisterInfo.h"
+#include <memory>
+#include <map>
+#include <set>
+#include <vector>
+#include <stack>
+
+namespace Target {
+namespace ARM {
+
+class ARMFunction;
+class ARMBasicBlock;
+class ARMInstruction;
+
+/**
+ * @brief 重构后的ARM寄存器分配器
+ * 
+ * 使用标准的控制流分析和活跃性分析，基于图着色算法进行寄存器分配
+ */
+class ARMRegisterAllocator {
+public:
+    ARMRegisterAllocator();
+    ~ARMRegisterAllocator() = default;
+    
+    /**
+     * @brief 对ARM函数进行寄存器分配
+     * 
+     * @param func ARM函数
+     * @return true 分配成功，false 分配失败
+     */
+    bool runOnFunction(ARMFunction* func);
+    
+private:
+    // ===== 主要流程 =====
+    
+    /**
+     * @brief 执行控制流分析
+     * 
+     * @param func ARM函数
+     * @return 控制流分析结果
+     */
+    std::unique_ptr<Analysis::ARMControlFlowInfo> performControlFlowAnalysis(ARMFunction* func);
+    
+    /**
+     * @brief 执行活跃性分析
+     * 
+     * @param func ARM函数
+     * @param cfInfo 控制流分析结果
+     * @return 活跃性分析结果
+     */
+    std::unique_ptr<Analysis::ARMLivenessInfo> performLivenessAnalysis(
+        ARMFunction* func, const Analysis::ARMControlFlowInfo& cfInfo);
+    
+    /**
+     * @brief 执行寄存器分配
+     * 
+     * @param func ARM函数
+     * @param livenessInfo 活跃性分析结果
+     * @param cfInfo 控制流分析结果
+     * @return true 分配成功，false 需要溢出处理
+     */
+    bool performRegisterAllocation(ARMFunction* func,
+                                 const Analysis::ARMLivenessInfo& livenessInfo,
+                                 const Analysis::ARMControlFlowInfo& cfInfo);
+
+    /**
+     * @brief 收集所有虚拟寄存器（包括临时寄存器）
+     *
+     * 通过扫描所有指令来收集虚拟寄存器，确保包含指令选择阶段创建的临时寄存器
+     *
+     * @param func ARM函数
+     * @return 所有虚拟寄存器的集合
+     */
+    std::set<int> collectAllVirtualRegisters(ARMFunction* func);
+
+    // ===== 干涉图构建 =====
+    
+    /**
+     * @brief 构建干涉图
+     * 
+     * @param func ARM函数
+     * @param livenessInfo 活跃性分析结果
+     * @param cfInfo 控制流分析结果
+     */
+    void buildInterferenceGraph(ARMFunction* func, 
+                               const Analysis::ARMLivenessInfo& livenessInfo,
+                               const Analysis::ARMControlFlowInfo& cfInfo);
+    
+    /**
+     * @brief 添加标准干涉边
+     * 
+     * 基于活跃性分析结果添加干涉边
+     * 
+     * @param block 基本块
+     * @param blockInfo 基本块活跃性信息
+     */
+    void addStandardInterferences(ARMBasicBlock* block,
+                                const Analysis::BlockLivenessInfo& blockInfo);
+
+    /**
+     * @brief 添加临时寄存器的干涉边
+     *
+     * 为指令选择阶段创建的临时寄存器添加适当的干涉边
+     *
+     * @param func ARM函数
+     * @param livenessInfo 活跃性分析结果
+     */
+    void addTemporaryRegisterInterferences(ARMFunction* func,
+                                         const Analysis::ARMLivenessInfo& livenessInfo);
+
+    /**
+     * @brief 计算指令级别的活跃变量
+     *
+     * 为基本块中的每条指令计算精确的活跃变量集合
+     *
+     * @param block 基本块
+     * @param blockInfo 基本块活跃性信息
+     * @param instructionLiveIn 输出：每条指令执行前的活跃变量
+     * @param instructionLiveOut 输出：每条指令执行后的活跃变量
+     */
+    void computeInstructionLevelLiveness(ARMBasicBlock* block,
+                                       const Analysis::BlockLivenessInfo& blockInfo,
+                                       std::vector<std::set<int>>& instructionLiveIn,
+                                       std::vector<std::set<int>>& instructionLiveOut);
+
+    /**
+     * @brief 将寄存器集合转换为字符串（用于调试）
+     *
+     * @param regSet 寄存器集合
+     * @return 字符串表示
+     */
+    std::string setToString(const std::set<int>& regSet);
+
+    /**
+     * @brief 添加循环相关的干涉边
+     * 
+     * 对循环变量进行特殊处理
+     * 
+     * @param cfInfo 控制流分析结果
+     * @param livenessInfo 活跃性分析结果
+     */
+    void addLoopInterferences(const Analysis::ARMControlFlowInfo& cfInfo,
+                            const Analysis::ARMLivenessInfo& livenessInfo);
+    
+    /**
+     * @brief 添加干涉边
+     * 
+     * @param vreg1 虚拟寄存器1
+     * @param vreg2 虚拟寄存器2
+     */
+    void addInterference(int vreg1, int vreg2);
+    
+    // ===== 图着色算法 =====
+    
+    /**
+     * @brief 图着色主算法
+     * 
+     * @param virtualRegs 需要分配的虚拟寄存器集合
+     * @return true 着色成功，false 需要溢出
+     */
+    bool colorGraph(const std::set<int>& virtualRegs);
+    
+    /**
+     * @brief 简化阶段：移除度数小于K的节点
+     * 
+     * @param virtualRegs 虚拟寄存器集合
+     * @param simplifyStack 简化栈(输出)
+     * @return 剩余的高度数节点
+     */
+    std::set<int> simplify(const std::set<int>& virtualRegs, std::stack<int>& simplifyStack);
+    
+    /**
+     * @brief 选择阶段：为节点分配颜色
+     * 
+     * @param simplifyStack 简化栈
+     * @param spillCandidates 溢出候选节点
+     * @return true 着色成功，false 有节点无法着色
+     */
+    bool select(std::stack<int>& simplifyStack, const std::set<int>& spillCandidates);
+    
+    /**
+     * @brief 获取节点的度数
+     * 
+     * @param vreg 虚拟寄存器
+     * @return 度数
+     */
+    int getDegree(int vreg) const;
+    
+    /**
+     * @brief 获取节点的邻居中已着色的颜色集合
+     * 
+     * @param vreg 虚拟寄存器
+     * @return 已使用的颜色集合
+     */
+    std::set<::ARM::Register> getUsedColors(int vreg) const;
+
+    /**
+     * @brief 获取与指定虚拟寄存器冲突的已使用颜色索引
+     *
+     * @param vreg 虚拟寄存器
+     * @return 已使用的颜色索引集合
+     */
+    std::set<int> getUsedColorIndices(int vreg) const;
+
+    // ===== 溢出处理 =====
+    
+    /**
+     * @brief 处理单个寄存器溢出
+     *
+     * @param func ARM函数
+     * @param spilledVReg 需要溢出的虚拟寄存器
+     */
+    void handleSpill(ARMFunction* func, int spilledVReg);
+
+    /**
+     * @brief 为溢出寄存器插入load/store指令
+     *
+     * @param func ARM函数
+     * @param vreg 溢出的虚拟寄存器
+     * @param stackOffset 栈偏移量
+     */
+    void insertSpillInstructions(ARMFunction* func, int vreg, int stackOffset);
+
+    /**
+     * @brief 分析指令的def/use信息
+     *
+     * @param inst ARM指令
+     * @param defs 定义的寄存器及其操作数索引
+     * @param uses 使用的寄存器及其操作数索引
+     */
+    void analyzeDefUse(ARMInstruction* inst, std::map<int,int>& defs, std::map<int,int>& uses);
+    
+    /**
+     * @brief 选择溢出候选
+     * 
+     * @param candidates 候选集合
+     * @return 选择的溢出寄存器
+     */
+    int selectSpillCandidate(const std::set<int>& candidates);
+    
+    // ===== 寄存器池管理 =====
+    
+    /**
+     * @brief 初始化可用寄存器
+     */
+    void initializeAvailableRegisters();
+    
+    /**
+     * @brief 获取可用颜色数量
+     * 
+     * @return 颜色数量
+     */
+    int getNumColors() const;
+    
+    // ===== 代码重写 =====
+    
+    /**
+     * @brief 重写函数中的虚拟寄存器
+     * 
+     * @param func ARM函数
+     */
+    void rewriteFunction(ARMFunction* func);
+    
+    /**
+     * @brief 重写指令中的虚拟寄存器
+     * 
+     * @param inst ARM指令
+     */
+    void rewriteInstruction(ARMInstruction* inst);
+    
+    // ===== 数据成员 =====
+
+    // 当前处理的函数
+    ARMFunction* currentFunc;
+
+    // 分析器
+    std::unique_ptr<Analysis::ARMControlFlowAnalysis> cfAnalyzer;
+    std::unique_ptr<Analysis::ARMLivenessAnalysis> livenessAnalyzer;
+    
+    // 干涉图：虚拟寄存器 -> 冲突的虚拟寄存器集合
+    std::map<int, std::set<int>> interferenceGraph;
+    
+    // 着色结果：虚拟寄存器 -> 物理寄存器
+    std::map<int, ::ARM::Register> colorMapping;
+    
+    // 可用物理寄存器
+    std::vector<::ARM::Register> availableGPRegisters;
+    
+    // 溢出相关
+    std::set<int> spilledVRegs;
+    int spillSlotOffset;
+    
+    // 统计信息
+    int totalVirtualRegs;
+    int successfullyAllocated;
+    int spilledRegs;
+};
+
+} // namespace ARM
+} // namespace Target
+
+#endif // ARM_REGISTER_ALLOCATOR_H

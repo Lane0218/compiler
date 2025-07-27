@@ -136,7 +136,7 @@ void ARMBasicBlock::insertInstAfter(std::vector<std::unique_ptr<ARMInstruction>>
 // ARMFunction实现
 
 ARMFunction::ARMFunction(const std::string& name)
-    : name(name), parent(nullptr), isExternal(false), stackFrameSize(0), nextTempVirtualRegId(1000), argsNum(0)
+    : name(name), parent(nullptr), isExternal(false), stackFrameSize(0), nextTempVirtualRegId(2000), argsNum(0)
 {
     allocas=std::unordered_map<int,int>();
 }
@@ -168,264 +168,9 @@ int ARMFunction::getSpillSlot(int vreg) const
     return -1; // No spill slot for this register
 }
 
-void cmpdefUse(ARMInstruction* inst, std::map<int,int>& defs, std::map<int,int>& uses)
-{
-    defs.clear();
-    uses.clear();
-    
-    std::set<int> specialPhysicalRegs = {19, 20, 29};
 
-    ::ARM::Opcode type = inst->getType();
-    
-    switch (type) {
-        case ::ARM::Opcode::LDR:
-        case ::ARM::Opcode::FMOV:
-        case ::ARM::Opcode::FCVT:
-        case ::ARM::Opcode::FCVTZS:
-            if (inst->getNumOperands() > 0) {
-                const auto& op = inst->getOperand(0);
-                if (op.isRegister() && !op.isAlloca()) {
-                    int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
-                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
-                        defs[regNum]=0;
-                    }
-                }
-            }
 
-            for (size_t i = 1; i < inst->getNumOperands(); ++i) {
-                const auto& op = inst->getOperand(i);
-                // 跳过被标记为alloca的操作数
-                if (op.isRegister() && !op.isAlloca()) {
-                    int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
-                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
-                        uses[regNum]=i;
-                    }
-                }
-                // 检查内存操作数中的基址寄存器
-                else if (op.isMemory()) {
-                    int baseReg = static_cast<int>(op.getValue());
-                    if (baseReg >= 100 || 
-                        (baseReg >= 0 && baseReg < 100 && specialPhysicalRegs.count(baseReg) > 0)) {
-                        uses[baseReg]=i;
-                    }
-                }
-            }
-            break;
-        
-        // 内存存储指令：所有操作数都是使用
-        case ::ARM::Opcode::STR:
-        case ::ARM::Opcode::STP:
-            for (size_t i = 0; i < inst->getNumOperands(); ++i) {
-                const auto& op = inst->getOperand(i);
-                // 跳过被标记为alloca的操作数
-                if (op.isRegister() && !op.isAlloca()) {
-                    int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
-                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
-                        uses[regNum]=i;
-                    }
-                }
-                // 检查内存操作数中的基址寄存器
-                else if (op.isMemory()) {
-                    int baseReg = static_cast<int>(op.getValue());
-                    if (baseReg >= 100 || 
-                        (baseReg >= 0 && baseReg < 100 && specialPhysicalRegs.count(baseReg) > 0)) {
-                        uses[baseReg]=i;
-                    }
-                }
-            }
-            break;
-        
-        // 比较指令：所有操作数都是使用
-        case ::ARM::Opcode::CMP:
-        case ::ARM::Opcode::FCMP:
-            for (size_t i = 0; i < inst->getNumOperands(); ++i) {
-                const auto& op = inst->getOperand(i);
-                // 跳过被标记为alloca的操作数
-                if (op.isRegister() && !op.isAlloca()) {
-                    int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
-                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
-                        uses[regNum]=i;
-                    }
-                }
-            }
-            break;
-        
-        // 分支指令：所有操作数都是使用
-        case ::ARM::Opcode::B:
-        case ::ARM::Opcode::BCOND:
-        case ::ARM::Opcode::BL:
-        case ::ARM::Opcode::CBZ:
-        case ::ARM::Opcode::CBNZ:
-            for (size_t i = 0; i < inst->getNumOperands(); ++i) {
-                const auto& op = inst->getOperand(i);
-                // 跳过被标记为alloca的操作数
-                if (op.isRegister() && !op.isAlloca()) {
-                    int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
-                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
-                        uses[regNum]=i;
-                    }
-                }
-            }
-            break;
-        
-        // 返回指令：可能有一个返回值寄存器作为使用
-        case ::ARM::Opcode::RET:
-            for (size_t i = 0; i < inst->getNumOperands(); ++i) {
-                const auto& op = inst->getOperand(i);
-                // 跳过被标记为alloca的操作数
-                if (op.isRegister() && !op.isAlloca()) {
-                    int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
-                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
-                        uses[regNum]=i;
-                    }
-                }
-            }
-            break;
-        
-        // 算术运算指令和逻辑运算指令：第一个操作数通常是定义，其他是使用
-        case ::ARM::Opcode::ADD:
-        case ::ARM::Opcode::SUB:
-        case ::ARM::Opcode::MUL:
-        case ::ARM::Opcode::SDIV:
-        case ::ARM::Opcode::FADD:
-        case ::ARM::Opcode::FSUB:
-        case ::ARM::Opcode::FMUL:
-        case ::ARM::Opcode::FDIV:
-            if (inst->getNumOperands() > 0) {
-                const auto& op = inst->getOperand(0);
-                // 跳过被标记为alloca的操作数
-                if (op.isRegister() && !op.isAlloca()) {
-                    int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
-                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
-                        defs[regNum]=0;
-                    }
-                }
-            }
-            // 其余操作数都是使用
-            for (size_t i = 1; i < inst->getNumOperands(); ++i) {
-                const auto& op = inst->getOperand(i);
-                // 跳过被标记为alloca的操作数
-                if (op.isRegister() && !op.isAlloca()) {
-                    int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
-                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
-                        uses[regNum]=i;
-                    }
-                }
-            }
-            break;
-        
-        // 移动指令：第一个操作数是定义，第二个是使用
-        case ::ARM::Opcode::MOV:
-        case ::ARM::Opcode::MOVZ:
-        case ::ARM::Opcode::MOVK:
-            if (inst->getNumOperands() > 0) {
-                const auto& op = inst->getOperand(0);
-                // 跳过被标记为alloca的操作数
-                if (op.isRegister() && !op.isAlloca()) {
-                    int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
-                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
-                        defs[regNum]=0;
-                    }
-                }
-            }
-            if (inst->getNumOperands() > 1) {
-                const auto& op = inst->getOperand(1);
-                // 跳过被标记为alloca的操作数
-                if (op.isRegister() && !op.isAlloca()) {
-                    int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
-                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
-                        uses[regNum]=1;
-                    }
-                }
-            }
-            break;
-        
-        // 所有其他指令：默认处理方式
-        default:
-            // 安全的默认处理：假设第一个寄存器操作数是def，其余是use
-            bool foundDef = false;
-            for (size_t i = 0; i < inst->getNumOperands(); ++i) {
-                const auto& op = inst->getOperand(i);
-                // 跳过被标记为alloca的操作数
-                if (op.isRegister() && !op.isAlloca()) {
-                    int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
-                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
-                        if (!foundDef) {
-                            defs[regNum]=i;
-                            foundDef = true;
-                        } else {
-                            uses[regNum]=i;
-                        }
-                    }
-                }
-                // 检查内存操作数中的基址寄存器
-                else if (op.isMemory()) {
-                    int baseReg = static_cast<int>(op.getValue());
-                    if (baseReg >= 100 || 
-                        (baseReg >= 0 && baseReg < 100 && specialPhysicalRegs.count(baseReg) > 0)) {
-                        uses[baseReg]=i;
-                    }
-                }
-            }
-            break;
-        }
-}
 
-void ARMFunction::insertSpillInst(int vreg,int size)
-{
-    int alignedSize = (size + 7) & ~7;
-    spilledRegs.insert(vreg);
-    int offset=-1*currentStackSize;
-    currentStackSize += alignedSize;
-    std::map<int,int> defs, uses;
-    for (auto& bb : getBasicBlocks()) {
-        std::vector<std::unique_ptr<ARMInstruction>> newInstructions;
-        for (auto inst = bb->getInstructions().begin(); inst != bb->getInstructions().end();inst++) {
-            ARMInstruction* armInst=inst->get();
-            cmpdefUse(armInst,defs,uses);
-            if(uses.count(vreg)>0)
-            {
-                ARMOperand op1=armInst->getOperand(uses[vreg]);
-                ARMOperand op2=ARMOperand::createMemory(29,offset,1);
-                auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
-                ldrInst->addOperand(op1);
-                ldrInst->addOperand(op2);
-                //Utils::Debug::warn(ldrInst->toString());
-                newInstructions.push_back(std::move(ldrInst));
-            }
-            auto insertInst = std::make_unique<ARMInstruction>(armInst->getType());
-            for(int i=0;i<armInst->getNumOperands();++i)
-            {
-                auto op=armInst->getOperand(i);
-                insertInst->addOperand(op);
-            }
-            insertInst->setCondition(armInst->getCondition());
-            newInstructions.push_back(std::move(insertInst));
-            if(defs.count(vreg)>0)
-            {
-                ARMOperand op1=armInst->getOperand(defs[vreg]);
-                ARMOperand op2=ARMOperand::createMemory(29,offset,1);
-                auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
-                strInst->addOperand(op1);
-                strInst->addOperand(op2);
-                newInstructions.push_back(std::move(strInst));
-                //Utils::Debug::warn(inst->get()->toString());
-            }
-        }
-        bb->instructions.swap(newInstructions);
-    }
-}
 
 int ARMFunction::createTempVirtualRegister()
 {
@@ -540,8 +285,8 @@ void ARMModule::calculateLocalVarLayout(ARMFunction* func)
             int alignedSize = (var->size + 7) & ~7;  // 8字节对齐
             variableSpace += alignedSize;
             // 设置变量相对于FP的偏移量
-            var->offset = -1*stackSize;
             stackSize += alignedSize;
+            var->offset = -1*stackSize;
             allocOrder.pop();
         }
     }
@@ -582,6 +327,12 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                         ARMOperand newOp=ARMOperand::createMemory(29,offset);
                         op=newOp;
                     }
+                    else if(op.isMemory()&&op.getValue() >= 100&&op.isAlloca())
+                    {
+                        int offset=getVarOffset(func,op.getValue());
+                        ARMOperand newOp=ARMOperand::createMemory(29,offset);
+                        op=newOp;
+                    }
                     insertInst->addOperand(op);
                 }
                 insertInst->setCondition(armInst->getCondition());
@@ -614,7 +365,7 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                     auto op0=armInst->getOperand(0);
                     auto op2=armInst->getOperand(2);
                     auto op1_org=armInst->getOperand(1);
-                    int offset=getVarOffset(func,op1_org.getValue());
+                    long offset=getVarOffset(func,op1_org.getValue());
                     if(offset==0)
                     {
                         auto op1=ARMOperand::createRegister(29,0,ARMRegType::ADDR);
@@ -629,10 +380,40 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                         auto insertAddInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::SUB);
                         int tempRegNum= func->createTempVirtualRegister();
                         auto tempReg=ARMOperand::createRegister(tempRegNum, false, ARMRegType::ADDR);
-                        auto immOprd=ARMOperand::createImmediate(offset*(-1));
-                        insertAddInst->addOperand(tempReg);
-                        insertAddInst->addOperand(x29Reg);
-                        insertAddInst->addOperand(immOprd);
+                        long imm=offset*-1;
+                        if(imm>=0&&imm<0x0FFF)
+                        {
+                            auto immOprd=ARMOperand::createImmediate(imm);
+                            insertAddInst->addOperand(tempReg);
+                            insertAddInst->addOperand(x29Reg);
+                            insertAddInst->addOperand(immOprd);
+                        }
+                        else if(imm>0&&imm<0x0FFFF)
+                        {
+                            auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
+                            auto immOprd=ARMOperand::createImmediate(imm);
+                            int tempRegNum2= func->createTempVirtualRegister();
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            insertMovInst->addOperand(tempReg2);
+                            insertMovInst->addOperand(immOprd);
+                            newInstructions.push_back(std::move(insertMovInst));
+                            insertAddInst->addOperand(tempReg);
+                            insertAddInst->addOperand(x29Reg);
+                            insertAddInst->addOperand(tempReg2);
+                        }
+                        else
+                        {
+                            auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
+                            auto immOprd=ARMOperand::createLargeImmediate(imm);
+                            int tempRegNum2= func->createTempVirtualRegister();
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            insertLdrInst->addOperand(tempReg2);
+                            insertLdrInst->addOperand(immOprd);
+                            newInstructions.push_back(std::move(insertLdrInst));
+                            insertAddInst->addOperand(tempReg);
+                            insertAddInst->addOperand(x29Reg);
+                            insertAddInst->addOperand(tempReg2);
+                        }
                         newInstructions.push_back(std::move(insertAddInst));
                         insertInst->addOperand(op0);
                         insertInst->addOperand(tempReg);
@@ -679,10 +460,40 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                     {
                         auto insertInst=std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::SUB);
                         auto x29Reg=ARMOperand::createRegister(29,0,ARMRegType::ADDR);
-                        auto immOprd=ARMOperand::createImmediate(offset*(-1));
-                        insertInst->addOperand(op0);
-                        insertInst->addOperand(x29Reg);
-                        insertInst->addOperand(immOprd);
+                        long imm=offset*(-1);
+                        if(imm>=0&&imm<0x0FFF)
+                        {
+                            auto immOprd=ARMOperand::createImmediate(imm);
+                            insertInst->addOperand(op0);
+                            insertInst->addOperand(x29Reg);
+                            insertInst->addOperand(immOprd);
+                        }
+                        else if(imm>0&&imm<0x0FFFF)
+                        {
+                            auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
+                            auto immOprd=ARMOperand::createImmediate(imm);
+                            int tempRegNum2= func->createTempVirtualRegister();
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            insertMovInst->addOperand(tempReg2);
+                            insertMovInst->addOperand(immOprd);
+                            newInstructions.push_back(std::move(insertMovInst));
+                            insertInst->addOperand(op0);
+                            insertInst->addOperand(x29Reg);
+                            insertInst->addOperand(tempReg2);
+                        }
+                        else
+                        {
+                            auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
+                            auto immOprd=ARMOperand::createLargeImmediate(imm);
+                            int tempRegNum2= func->createTempVirtualRegister();
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            insertLdrInst->addOperand(tempReg2);
+                            insertLdrInst->addOperand(immOprd);
+                            newInstructions.push_back(std::move(insertLdrInst));
+                            insertInst->addOperand(op0);
+                            insertInst->addOperand(x29Reg);
+                            insertInst->addOperand(tempReg2);
+                        }
                         newInstructions.push_back(std::move(insertInst));
                     }
                 }
@@ -894,7 +705,33 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                         auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
                         addInst->addOperand(ARMOperand::createRegister(31,true));
                         addInst->addOperand(ARMOperand::createRegister(31,true));
-                        addInst->addOperand(ARMOperand::createImmediate(additionalStackSize));
+                        if(additionalStackSize>=0&&additionalStackSize<=0x0FFF)
+                        {
+                            auto oprd3=ARMOperand::createImmediate(additionalStackSize);
+                            addInst->addOperand(oprd3);
+                        }
+                        else if(additionalStackSize>0&&additionalStackSize<=0x0FFFF)
+                        {
+                            auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
+                            auto immOprd=ARMOperand::createImmediate(additionalStackSize);
+                            int tempRegNum2= func->createTempVirtualRegister();
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            insertMovInst->addOperand(tempReg2);
+                            insertMovInst->addOperand(immOprd);
+                            newInstructions.push_back(std::move(insertMovInst));
+                            addInst->addOperand(tempReg2);
+                        }
+                        else
+                        {
+                            auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
+                            auto immOprd=ARMOperand::createLargeImmediate(additionalStackSize);
+                            int tempRegNum2= func->createTempVirtualRegister();
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            insertLdrInst->addOperand(tempReg2);
+                            insertLdrInst->addOperand(immOprd);
+                            newInstructions.push_back(std::move(insertLdrInst));
+                            addInst->addOperand(tempReg2);
+                        }
                         newInstructions.push_back(std::move(addInst));
                         ready_to_end=0;
                     }
@@ -908,7 +745,33 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                     auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
                     subInst->addOperand(ARMOperand::createRegister(31,true));
                     subInst->addOperand(ARMOperand::createRegister(31,true));
-                    subInst->addOperand(ARMOperand::createImmediate(additionalStackSize));
+                    if(additionalStackSize>=0&&additionalStackSize<=0x0FFF)
+                    {
+                        auto oprd3=ARMOperand::createImmediate(additionalStackSize);
+                        subInst->addOperand(oprd3);
+                    }
+                    else if(additionalStackSize>0&&additionalStackSize<=0x0FFFF)
+                    {
+                        auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
+                        auto immOprd=ARMOperand::createImmediate(additionalStackSize);
+                        int tempRegNum2= func->createTempVirtualRegister();
+                        auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                        insertMovInst->addOperand(tempReg2);
+                        insertMovInst->addOperand(immOprd);
+                        newInstructions.push_back(std::move(insertMovInst));
+                        subInst->addOperand(tempReg2);
+                    }
+                    else
+                    {
+                        auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
+                        auto immOprd=ARMOperand::createLargeImmediate(additionalStackSize);
+                        int tempRegNum2= func->createTempVirtualRegister();
+                        auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                        insertLdrInst->addOperand(tempReg2);
+                        insertLdrInst->addOperand(immOprd);
+                        newInstructions.push_back(std::move(insertLdrInst));
+                        subInst->addOperand(tempReg2);
+                    }
                     newInstructions.push_back(std::move(subInst));
                     for(int i=0;i<8&&i<func->argsNum;++i)
                     {
@@ -970,7 +833,33 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
             auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
             addInst->addOperand(ARMOperand::createRegister(31,true));
             addInst->addOperand(ARMOperand::createRegister(31,true));
-            addInst->addOperand(ARMOperand::createImmediate(additionalStackSize));
+            if(additionalStackSize>=0&&additionalStackSize<=0x0FFF)
+            {
+                auto oprd3=ARMOperand::createImmediate(additionalStackSize);
+                addInst->addOperand(oprd3);
+            }
+            else if(additionalStackSize>0&&additionalStackSize<=0x0FFFF)
+            {
+                auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
+                auto immOprd=ARMOperand::createImmediate(additionalStackSize);
+                int tempRegNum2= func->createTempVirtualRegister();
+                auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                insertMovInst->addOperand(tempReg2);
+                insertMovInst->addOperand(immOprd);
+                newInstructions.push_back(std::move(insertMovInst));
+                addInst->addOperand(tempReg2);
+            }
+            else
+            {
+                auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
+                auto immOprd=ARMOperand::createLargeImmediate(additionalStackSize);
+                int tempRegNum2= func->createTempVirtualRegister();
+                auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                insertLdrInst->addOperand(tempReg2);
+                insertLdrInst->addOperand(immOprd);
+                newInstructions.push_back(std::move(insertLdrInst));
+                addInst->addOperand(tempReg2);
+            }
             newInstructions.push_back(std::move(addInst));
             ready_to_end=0;
         }

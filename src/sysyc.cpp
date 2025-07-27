@@ -11,7 +11,7 @@
 #include "ARMInstruction.h"
 #include "ARMInstrSelect.h"
 #include "ARMAsmPrinter.h"
-#include "ARMRegisterAllocator.h"
+#include "passes/ARMRegisterAllocator.h"
 #include "ARMOptimizer.h"
 #include "Debug.h"
 #include "SysYIRGenerator.h"

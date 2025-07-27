@@ -89,6 +89,7 @@ private:
     void lowerInstruction(sysy::Instruction *irInst);
 
     // 具体指令转换方法 - 修正为实际存在的类
+    MachineOperand materializeImmediateIfNeeded(const MachineOperand &op, sysy::Value *origin);
     void lowerBinaryInst(sysy::Instruction *binInst);
     void lowerUnaryInst(sysy::Instruction *unInst);
     void lowerLoadInst(sysy::LoadInst *loadInst);

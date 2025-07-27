@@ -167,6 +167,7 @@ std::string TypeConverter::getIRTypeName(sysy::Type *irType)
 
 int OperandFactory::nextTempRegId = 10000; // 从10000开始，避免与正常虚拟寄存器冲突
 
+
 MachineOperand OperandFactory::createVirtualReg(int regId, VRegType type)
 {
     DEBUG_VERBOSE("OperandFactory: creating virtual register v" + std::to_string(regId) + " (" + TypeConverter::getTypeName(type) + ")");
@@ -352,12 +353,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createSub(const MachineO
         instr->addOperand(dst);
         instr->addOperand(mov_value);
     }
-    else if(type1==OperandType::Immediate){
-        instr = std::make_unique<MachineInstruction>(MachineOpcode::SUB);
-        instr->addOperand(dst);
-        instr->addOperand(src2);
-        instr->addOperand(src1);
-    }
     else 
     {
         instr = std::make_unique<MachineInstruction>(MachineOpcode::SUB);
@@ -413,12 +408,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createDiv(const MachineO
         auto mov_value=MachineOperand::createImmediate(limm/rimm);
         instr->addOperand(dst);
         instr->addOperand(mov_value);
-    }
-    else if(type1==OperandType::Immediate){
-        instr = std::make_unique<MachineInstruction>(MachineOpcode::DIV);
-        instr->addOperand(dst);
-        instr->addOperand(src2);
-        instr->addOperand(src1);
     }
     else 
     {
