@@ -112,7 +112,7 @@ public:
     static std::unique_ptr<MachineInstruction> createSub(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
     static std::unique_ptr<MachineInstruction> createMul(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
     static std::unique_ptr<MachineInstruction> createDiv(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
-    static std::unique_ptr<MachineInstruction> createRem(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
+    static std::unique_ptr<MachineInstruction> createNeg(const MachineOperand &dst, const MachineOperand &src);
     // 数据移动指令创建
     static std::unique_ptr<MachineInstruction> createMove(const MachineOperand &dst, const MachineOperand &src);
     static std::unique_ptr<MachineInstruction> createLoad(const MachineOperand &dst, const MachineOperand &addr);
