@@ -428,6 +428,14 @@ public:
      */
     std::string toString() const;
     std::string toStringR(ARMModule* module,ARMFunction* funct) const;
+
+    /**
+     * @brief 判断指令是否支持扩展操作符(UXTW/SXTW等)
+     *
+     * 基于ARM64官方文档，不同指令对扩展操作符的支持不同。
+     * 例如：ADD/CMP支持扩展操作符，但SUB/MUL等不支持。
+     */
+    static bool supportsExtension(ARMInstrType instrType);
 };
 
 } // namespace ARM

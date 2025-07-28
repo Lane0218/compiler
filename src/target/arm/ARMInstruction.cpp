@@ -450,7 +450,8 @@ std::string ARMInstruction::toStringR(ARMModule* module,ARMFunction* funct) cons
             i++; // 跳过下一个操作数，因为已经处理过了
         }
     }
-    if(have_4&&have_8)
+    // 根据指令类型决定是否支持扩展操作符
+    if(have_4&&have_8 && supportsExtension(type))
         oss<<", UXTW";
     return oss.str();
 }
@@ -520,5 +521,52 @@ ARMRegType ARMInstruction::determineRegisterType(size_t opIndex) const {
     return ARMRegType::ADDR;
 }
 
+bool ARMInstruction::supportsExtension(ARMInstrType instrType) {
+    // 基于ARM64官方文档的指令扩展支持映射表
+    // 参考：ARM Architecture Reference Manual ARMv8, for ARMv8-A architecture profile
+    switch (instrType) {
+        // 支持扩展操作符的指令
+        case ARMInstrType::ADD:    // ADD (extended register)
+        case ARMInstrType::CMP:    // CMP (extended register)
+        case ARMInstrType::LDR:    // LDR支持扩展寻址
+        case ARMInstrType::STR:    // STR支持扩展寻址
+            return true;
+
+        // 不支持扩展操作符的指令
+        case ARMInstrType::SUB:    // SUB没有extended register形式
+        case ARMInstrType::MUL:    // MUL不支持扩展操作符
+        case ARMInstrType::SDIV:   // SDIV不支持扩展操作符
+        case ARMInstrType::NEG:    // NEG不支持扩展操作符
+        case ARMInstrType::MOV:    // MOV不支持扩展操作符
+        case ARMInstrType::MOVZ:   // MOVZ不支持扩展操作符
+        case ARMInstrType::MOVK:   // MOVK不支持扩展操作符
+        case ARMInstrType::MOVN:   // MOVN不支持扩展操作符
+            return false;
+
+        // 浮点指令通常不使用整数扩展操作符
+        case ARMInstrType::FADD:
+        case ARMInstrType::FSUB:
+        case ARMInstrType::FMUL:
+        case ARMInstrType::FDIV:
+        case ARMInstrType::FABS:
+        case ARMInstrType::FNEG:
+        case ARMInstrType::FMOV:
+        case ARMInstrType::FCMP:
+        case ARMInstrType::FCVT:
+        case ARMInstrType::FCVTZS:
+            return false;
+
+        // 控制流指令不使用扩展操作符
+        case ARMInstrType::B:
+        case ARMInstrType::BL:
+        case ARMInstrType::RET:
+            return false;
+
+        // 默认情况：保守起见，不支持扩展操作符
+        default:
+            return false;
+    }
+}
+
 } // namespace ARM
-} // namespace Target 
+} // namespace Target
