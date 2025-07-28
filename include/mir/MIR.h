@@ -179,6 +179,7 @@ enum class MachineOpcode
     FSUB,
     FMUL,
     FDIV,
+    NEG, 
 
     // 比较运算
     CMP,
@@ -338,6 +339,7 @@ public:
                 case MachineOpcode::MUL:
                 case MachineOpcode::DIV:
                 case MachineOpcode::MOD:
+                case MachineOpcode::NEG:
                 
                 // 浮点算术运算指令
                 case MachineOpcode::FADD:

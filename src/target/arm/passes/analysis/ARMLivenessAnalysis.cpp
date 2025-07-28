@@ -160,6 +160,8 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
 
     // 根据指令类型进行精确的def/use分析
     switch (inst->getType()) {
+        case ARMInstrType::NEG:
+        case ARMInstrType::FNEG: 
         case ARMInstrType::MOV: {
             // MOV rd, rm: rd是def，rm是use
             if (operands.size() >= 2) {

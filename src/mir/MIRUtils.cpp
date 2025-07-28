@@ -307,6 +307,30 @@ MachineOperand OperandFactory::createFromIRValue(sysy::Value *irValue, const std
 // ============================================================================
 // InstructionFactory 实现
 // ============================================================================
+std::unique_ptr<MachineInstruction> InstructionFactory::createNeg(const MachineOperand &dst, const MachineOperand &src1) {
+    
+    OperandType type = src1.getType();
+    std::unique_ptr<MIR::MachineInstruction> instr;
+    if(type==OperandType::Immediate) {
+        // 如果是立即数，直接使用 MOVE 指令
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
+        long immValue = src1.getImmediate();
+        auto negValue = MachineOperand::createImmediate(-immValue);
+        instr->addOperand(dst);   // 第一个操作数是目标寄存器
+        instr->addOperand(negValue);  // 第二个操作数是取负后的值
+    }
+    else 
+    {
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::NEG);
+        // 如果是寄存器或其他类型，使用 NEG 指令
+        instr->addOperand(dst);   // 第一个操作数是目标寄存器
+        instr->addOperand(src1);  // 第二个操作数是要取负的源操作数
+    }
+    DEBUG_VERBOSE("InstructionFactory: created SUB instruction");
+    return instr;
+    
+    return instr;
+}
 
 std::unique_ptr<MachineInstruction> InstructionFactory::createAdd(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
 {
@@ -620,8 +644,9 @@ MachineOpcode InstructionMapper::mapIRInstructionToMIROpcode(sysy::Value::Kind i
 
     // 一元运算
     case sysy::Value::kNeg:
+        return MachineOpcode::NEG; // 可以用SUB 0, x实现
     case sysy::Value::kFNeg:
-        return MachineOpcode::SUB; // 可以用SUB 0, x实现
+        return MachineOpcode::FNEG; // 可以用SUB 0, x实现
     case sysy::Value::kNot:
         return MachineOpcode::CMP; // 修改为使用CMP和条件分支实现
 

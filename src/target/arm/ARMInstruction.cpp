@@ -57,6 +57,8 @@ bool ARMInstruction::modifiesRegister(int regNum) const {
         case ARMInstrType::FMOV:
         case ARMInstrType::FCVT:
         case ARMInstrType::FCVTZS:
+         case ARMInstrType::NEG:       
+        case ARMInstrType::FNEG:      
             // 这些指令修改第一个操作数
             if (operands[0].isRegister() && operands[0].getValue() == regNum) {
                 return true;
@@ -502,14 +504,15 @@ ARMRegType ARMInstruction::determineRegisterType(size_t opIndex) const {
     
     // 5. 算术指令默认使用INT寄存器
     if (type == ARMInstrType::ADD || type == ARMInstrType::SUB || 
-        type == ARMInstrType::MUL || type == ARMInstrType::SDIV) {
+        type == ARMInstrType::MUL || type == ARMInstrType::SDIV||
+        type == ARMInstrType::NEG) {
         return ARMRegType::INT;
     }
     
     // 6. 浮点指令使用FLOAT寄存器
     if (type == ARMInstrType::FADD || type == ARMInstrType::FSUB || 
         type == ARMInstrType::FMUL || type == ARMInstrType::FDIV ||
-        type == ARMInstrType::FCVT) {
+        type == ARMInstrType::FNEG ||type == ARMInstrType::FCVT) {
         return ARMRegType::FLOAT;
     }
     

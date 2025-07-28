@@ -745,9 +745,8 @@ void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
     {
     case sysy::Value::kNeg:
     case sysy::Value::kFNeg:
-        // 负号：用 SUB 0, operand 实现
-        machineInst = InstructionFactory::createSub(result, OperandFactory::createImmediate(0), operand);
-        machineInst->setComment("Negate operation");
+        // 负号：用NEG指令 实现
+        machineInst = InstructionFactory::createNeg(result, operand);
         break;
     case sysy::Value::kNot:
         // 逻辑非：SysY语言中，NOT操作等价于 (x == 0)

@@ -803,6 +803,8 @@ std::string opcodeToString(MachineOpcode opcode)
         return "div";
     case MachineOpcode::MOD:
         return "mod";
+    case MachineOpcode::NEG:
+        return "neg";
     case MachineOpcode::FADD:
         return "fadd";
     case MachineOpcode::FSUB:
