@@ -237,29 +237,32 @@ ARMOperand ARMInstrSelect::convertOperand(const MIR::MachineOperand& mirOp,ARMFu
         case MIR::OperandType::Immediate:
         {
             long imm=mirOp.getImmediate();
-            if(imm>=0&&imm<0x0FFF)
+            if(imm>=0&&imm<=0x0FFF)
                 return ARMOperand::createImmediate(imm);
-            else if(imm>0&&imm>0x0FFFF)
+            else if(imm>0x0FFF&&imm<=0x0FFFF)
             {
-                auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
-                auto immOprd=ARMOperand::createImmediate(imm);
-                int tempRegNum2= func->createTempVirtualRegister();
-                auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
-                insertMovInst->addOperand(tempReg2);
-                insertMovInst->addOperand(immOprd);
-                curBasicBlock->addInstruction(std::move(insertMovInst));
-                return tempReg2;
+                // 处理中等大小的立即数 (4095 < imm <= 65535)
+                // 使用loadImmediate函数生成正确的MOVZ指令
+                int tempRegNum = func->createTempVirtualRegister();
+                auto tempReg = ARMOperand::createRegister(tempRegNum, false, ARMRegType::INT);
+
+                auto loadSeq = loadImmediate(imm, tempRegNum);
+                for (auto& inst : loadSeq) {
+                    curBasicBlock->addInstruction(std::move(inst));
+                }
+                return tempReg;
             }
             else
             {
-                auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
-                auto immOprd=ARMOperand::createImmediate(imm);
-                int tempRegNum2= func->createTempVirtualRegister();
-                auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
-                insertLdrInst->addOperand(tempReg2);
-                insertLdrInst->addOperand(immOprd);
-                curBasicBlock->addInstruction(std::move(insertLdrInst));
-                return tempReg2;
+                // 处理大立即数或负数
+                int tempRegNum = func->createTempVirtualRegister();
+                auto tempReg = ARMOperand::createRegister(tempRegNum, false, ARMRegType::INT);
+
+                auto loadSeq = loadImmediate(imm, tempRegNum);
+                for (auto& inst : loadSeq) {
+                    curBasicBlock->addInstruction(std::move(inst));
+                }
+                return tempReg;
             }
         }
         case MIR::OperandType::MemoryAddress: {
