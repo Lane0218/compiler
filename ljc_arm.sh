@@ -31,6 +31,37 @@ OUTPUT_DIR="./${BASE_NAME}"
 mkdir -p "$OUTPUT_DIR"
 
 # =============================================
+# 复制源文件和预期输出文件到输出目录
+# =============================================
+echo -e "\n${COLOR_INFO}📁 复制相关文件到输出目录...${COLOR_RESET}"
+
+# 复制源文件
+if [ -f "$TEST_FILE" ]; then
+    cp "$TEST_FILE" "$OUTPUT_DIR/"
+    echo -e "  ✅ ${COLOR_SUCCESS}已复制源文件: ${BASE_NAME}.sy${COLOR_RESET}"
+else
+    echo -e "  ❌ ${COLOR_ERROR}源文件不存在: $TEST_FILE${COLOR_RESET}"
+fi
+
+# 复制预期输出文件（如果存在）
+EXPECTED_OUTPUT="${DIR_NAME}/${BASE_NAME}.out"
+if [ -f "$EXPECTED_OUTPUT" ]; then
+    cp "$EXPECTED_OUTPUT" "$OUTPUT_DIR/"
+    echo -e "  ✅ ${COLOR_SUCCESS}已复制预期输出: ${BASE_NAME}.out${COLOR_RESET}"
+else
+    echo -e "  ℹ️  ${COLOR_INFO}预期输出文件不存在: ${BASE_NAME}.out${COLOR_RESET}"
+fi
+
+# 复制输入文件（如果存在）
+EXPECTED_INPUT="${DIR_NAME}/${BASE_NAME}.in"
+if [ -f "$EXPECTED_INPUT" ]; then
+    cp "$EXPECTED_INPUT" "$OUTPUT_DIR/"
+    echo -e "  ✅ ${COLOR_SUCCESS}已复制输入文件: ${BASE_NAME}.in${COLOR_RESET}"
+else
+    echo -e "  ℹ️  ${COLOR_INFO}输入文件不存在: ${BASE_NAME}.in${COLOR_RESET}"
+fi
+
+# =============================================
 # 配置项（可自定义颜色）
 # =============================================
 LOG_FILE="${OUTPUT_DIR}/${BASE_NAME}.log"
