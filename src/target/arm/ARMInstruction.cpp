@@ -49,16 +49,25 @@ bool ARMInstruction::modifiesRegister(int regNum) const {
     // 检查指令类型，决定哪些操作数是目标操作数（被修改的）
     switch (type) {
         case ARMInstrType::MOV:
+        case ARMInstrType::MOVZ:
+        case ARMInstrType::MOVK:
+        case ARMInstrType::MOVN:
         case ARMInstrType::ADD:
         case ARMInstrType::SUB:
         case ARMInstrType::MUL:
         case ARMInstrType::SDIV:
         case ARMInstrType::LDR:
+        case ARMInstrType::ADRP:
+        case ARMInstrType::FADD:
+        case ARMInstrType::FSUB:
+        case ARMInstrType::FMUL:
+        case ARMInstrType::FDIV:
+        case ARMInstrType::FABS:
         case ARMInstrType::FMOV:
         case ARMInstrType::FCVT:
         case ARMInstrType::FCVTZS:
-         case ARMInstrType::NEG:       
-        case ARMInstrType::FNEG:      
+        case ARMInstrType::NEG:
+        case ARMInstrType::FNEG:
             // 这些指令修改第一个操作数
             if (operands[0].isRegister() && operands[0].getValue() == regNum) {
                 return true;
@@ -86,14 +95,20 @@ bool ARMInstruction::modifiesRegister(int regNum) const {
         case ARMInstrType::STR:
         case ARMInstrType::STP:
         case ARMInstrType::B:
+        case ARMInstrType::BCOND:
         case ARMInstrType::CBZ:
         case ARMInstrType::CBNZ:
         case ARMInstrType::CMP:
+        case ARMInstrType::FCMP:
+        case ARMInstrType::RET:
             // 这些指令不修改任何寄存器
             return false;
             
         default:
             // 对于其他指令，保守地假设它们可能修改第一个操作数
+            Utils::Debug::error("ARMInstruction::modifiesRegister中未处理的指令类型: " +
+                               std::to_string(static_cast<int>(type)) +
+                               " (需要在modifiesRegister方法中添加具体的处理逻辑)");
             if (!operands.empty() && operands[0].isRegister() && operands[0].getValue() == regNum) {
                 return true;
             }

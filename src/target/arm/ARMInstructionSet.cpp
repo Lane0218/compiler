@@ -95,6 +95,8 @@ bool InstructionSet::isFloatingPoint(Opcode op)
     case Opcode::FCVTZS:
         return true;
     default:
+        Utils::Debug::verbose("InstructionSet::isFloatingPoint中未分类的指令: " +
+                             std::to_string(static_cast<int>(op)));
         return false;
     }
 }
@@ -111,6 +113,8 @@ bool InstructionSet::isVector(Opcode op)
     case Opcode::VFDIV:
         return true;
     default:
+        Utils::Debug::verbose("InstructionSet::isVector中未分类的指令: " +
+                             std::to_string(static_cast<int>(op)));
         return false;
     }
 }
@@ -127,6 +131,8 @@ bool InstructionSet::isControlFlow(Opcode op)
     case Opcode::RET:
         return true;
     default:
+        Utils::Debug::verbose("InstructionSet::isControlFlow中未分类的指令: " +
+                             std::to_string(static_cast<int>(op)));
         return false;
     }
 }
@@ -144,6 +150,8 @@ bool InstructionSet::isMemoryOperation(Opcode op)
     case Opcode::ADRP:
         return true;
     default:
+        Utils::Debug::verbose("InstructionSet::isMemoryOperation中未分类的指令: " +
+                             std::to_string(static_cast<int>(op)));
         return false;
     }
 }
@@ -155,18 +163,30 @@ bool InstructionSet::isArithmetic(Opcode op)
     case Opcode::SUB:
     case Opcode::MUL:
     case Opcode::SDIV:
-    case Opcode::NEG:        
+    case Opcode::NEG:
+    case Opcode::MOV:
+    case Opcode::MOVZ:
+    case Opcode::MOVK:
+    case Opcode::MOVN:
+    case Opcode::CMP:
     case Opcode::FADD:
     case Opcode::FSUB:
     case Opcode::FMUL:
     case Opcode::FDIV:
-    case Opcode::FNEG:      
+    case Opcode::FABS:
+    case Opcode::FNEG:
+    case Opcode::FMOV:
+    case Opcode::FCMP:
+    case Opcode::FCVT:
+    case Opcode::FCVTZS:
     case Opcode::VFADD:
     case Opcode::VFSUB:
     case Opcode::VFMUL:
     case Opcode::VFDIV:
         return true;
     default:
+        Utils::Debug::verbose("InstructionSet::isArithmetic中未分类的指令: " +
+                             std::to_string(static_cast<int>(op)));
         return false;
     }
 }
