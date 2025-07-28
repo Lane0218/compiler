@@ -26,7 +26,8 @@ namespace ARM
 // 操作码名称映射
 const std::unordered_map<Opcode, std::string> InstructionSet::opcodeNames = {
     // 1. 核心整数指令
-    { Opcode::ADD, "ADD" }, { Opcode::SUB, "SUB" }, { Opcode::MUL, "MUL" }, { Opcode::SDIV, "SDIV" }, { Opcode::MOV, "MOV" }, 
+    { Opcode::ADD, "ADD" }, { Opcode::SUB, "SUB" }, { Opcode::MUL, "MUL" }, { Opcode::SDIV, "SDIV" },
+    { Opcode::MOV, "MOV" }, {Opcode::NEG, "NEG" },
     { Opcode::MOVZ, "MOVZ" }, { Opcode::MOVK, "MOVK" }, { Opcode::MOVN, "MOVN" },
     { Opcode::LDR, "LDR" },
     { Opcode::STR, "STR" }, { Opcode::CMP, "CMP" },
@@ -146,7 +147,6 @@ bool InstructionSet::isMemoryOperation(Opcode op)
         return false;
     }
 }
-
 bool InstructionSet::isArithmetic(Opcode op)
 {
     switch (op)
@@ -155,10 +155,12 @@ bool InstructionSet::isArithmetic(Opcode op)
     case Opcode::SUB:
     case Opcode::MUL:
     case Opcode::SDIV:
+    case Opcode::NEG:        
     case Opcode::FADD:
     case Opcode::FSUB:
     case Opcode::FMUL:
     case Opcode::FDIV:
+    case Opcode::FNEG:      
     case Opcode::VFADD:
     case Opcode::VFSUB:
     case Opcode::VFMUL:
@@ -227,6 +229,7 @@ int InstructionSet::getDefaultOperandCount(Opcode op)
     case Opcode::FCVT:
     case Opcode::FCVTZS:
     case Opcode::FABS:
+    case Opcode::NEG:
     case Opcode::FNEG:
     case Opcode::CBZ:
     case Opcode::CBNZ:

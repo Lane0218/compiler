@@ -160,6 +160,8 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
 
     // 根据指令类型进行精确的def/use分析
     switch (inst->getType()) {
+        case ARMInstrType::NEG:
+        case ARMInstrType::FNEG: 
         case ARMInstrType::MOV: {
             // MOV rd, rm: rd是def，rm是use
             if (operands.size() >= 2) {
@@ -195,10 +197,19 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
         case ARMInstrType::LDR: {
             // LDR rd, [rn]: rd是def，rn是use
             if (operands.size() >= 2) {
+                // 第一个操作数是目标寄存器（def）
                 if (operands[0].isVirtualRegister()) {
                     defs.insert(operands[0].getValue());
                 }
-                if (operands[1].isVirtualRegister()) {
+
+                // 第二个操作数是内存操作数，需要提取基址寄存器
+                if (operands[1].isMemory()) {
+                    int baseReg = operands[1].getValue();
+                    if (baseReg >= 100) { // 虚拟寄存器
+                        uses.insert(baseReg);
+                    }
+                } else if (operands[1].isVirtualRegister()) {
+                    // 兼容性处理：如果第二个操作数直接是寄存器
                     uses.insert(operands[1].getValue());
                 }
             }
@@ -489,6 +500,67 @@ void ARMLivenessAnalysis::dumpAnalysisProcess(ARMFunction* func, const ARMLivene
         Utils::Debug::debug("  Uses: " + std::to_string(blockInfo.uses.size()) + " 个变量");
         Utils::Debug::debug("  LiveIn: " + std::to_string(blockInfo.liveIn.size()) + " 个变量");
         Utils::Debug::debug("  LiveOut: " + std::to_string(blockInfo.liveOut.size()) + " 个变量");
+    }
+}
+
+void ARMLivenessAnalysis::computeInstructionLevelLiveness(ARMBasicBlock* block,
+                                                        const Analysis::BlockLivenessInfo& blockInfo,
+                                                        std::vector<std::set<int>>& instructionLiveIn,
+                                                        std::vector<std::set<int>>& instructionLiveOut) {
+    auto& instructions = block->getInstructions();
+    size_t numInstructions = instructions.size();
+
+    instructionLiveIn.resize(numInstructions);
+    instructionLiveOut.resize(numInstructions);
+
+    // 从后往前计算每条指令的活跃变量
+    std::set<int> currentLive = blockInfo.liveOut;
+
+    for (int i = numInstructions - 1; i >= 0; --i) {
+        ARMInstruction* armInst = static_cast<ARMInstruction*>(instructions[i].get());
+
+        // 指令执行后的活跃变量
+        instructionLiveOut[i] = currentLive;
+
+        std::set<int> defs, uses;
+        computeDefUse(armInst, defs, uses);
+
+        // 计算指令执行前的活跃变量：(liveOut - defs) ∪ uses
+        std::set<int> newLive = currentLive;
+
+        // 移除被定义的变量
+        for (int def : defs) {
+            if (def >= 100) {
+                newLive.erase(def);
+            }
+        }
+
+        // 添加被使用的变量
+        for (int use : uses) {
+            if (use >= 100) {
+                newLive.insert(use);
+            }
+        }
+
+        instructionLiveIn[i] = newLive;
+        currentLive = newLive;
+
+        // 调试输出
+        std::string liveInStr = "{";
+        for (auto it = instructionLiveIn[i].begin(); it != instructionLiveIn[i].end(); ++it) {
+            if (it != instructionLiveIn[i].begin()) liveInStr += " ";
+            liveInStr += "vreg" + std::to_string(*it);
+        }
+        liveInStr += "}";
+
+        std::string liveOutStr = "{";
+        for (auto it = instructionLiveOut[i].begin(); it != instructionLiveOut[i].end(); ++it) {
+            if (it != instructionLiveOut[i].begin()) liveOutStr += " ";
+            liveOutStr += "vreg" + std::to_string(*it);
+        }
+        liveOutStr += "}";
+
+        Utils::Debug::verbose("指令 " + std::to_string(i) + " liveIn: " + liveInStr + ", liveOut: " + liveOutStr);
     }
 }
 

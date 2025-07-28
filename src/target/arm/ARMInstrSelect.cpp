@@ -629,6 +629,19 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             }
             break;
         }
+        case MIR::MachineOpcode::NEG: {
+            // 创建NEG指令
+            auto negInst = std::make_unique<ARMInstruction>(ARMInstrType::NEG);
+            
+            // 添加操作数
+            if (mirInst->getNumOperands() >= 2) {
+                negInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
+                negInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器或立即数
+            }
+            
+            armInsts.push_back(std::move(negInst));
+            break;
+        }
         case MIR::MachineOpcode::MOVE: {
             // 创建MOV指令
             auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
