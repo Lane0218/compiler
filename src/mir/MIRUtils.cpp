@@ -59,14 +59,37 @@ size_t TypeConverter::getTypeSize(VRegType type)
 size_t TypeConverter::getTypeSize(sysy::Type *irType)
 {
     if (!irType) return 0;
+
+    // 调试信息：打印类型信息
+    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "getTypeSize called with type kind: " +
+                  std::to_string(irType->getKind()) +
+                  ", isArray: " + (irType->isArray() ? "true" : "false") +
+                  ", isPointer: " + (irType->isPointer() ? "true" : "false"));
+
     switch (irType->getKind()) {
     case sysy::Type::kArray: {
         // 数组类型：元素类型大小 × 所有维度乘积
         auto arrType = static_cast<const sysy::ArrayType*>(irType);
         size_t elemSize = getTypeSize(arrType->getBaseElementType());
         size_t total = 1;
-        for (auto d : arrType->getDimensions()) total *= d;
-        return elemSize * total;
+        auto dims = arrType->getDimensions();
+
+        // 调试信息：打印数组维度信息
+        std::string dimStr = "[";
+        for (size_t i = 0; i < dims.size(); ++i) {
+            if (i > 0) dimStr += ", ";
+            dimStr += std::to_string(dims[i]);
+            total *= dims[i];
+        }
+        dimStr += "]";
+
+        size_t totalSize = elemSize * total;
+        DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "Array type size calculation: elemSize=" +
+                      std::to_string(elemSize) + ", dims=" + dimStr +
+                      ", total_elements=" + std::to_string(total) +
+                      ", total_size=" + std::to_string(totalSize));
+
+        return totalSize;
     }
     // 如有结构体类型可在此补充
     default:

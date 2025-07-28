@@ -84,7 +84,20 @@ void MIRBuilder::lowerGlobalVariables(sysy::Module *irModule)
         if (auto *globalVar = sysy::dyncast<sysy::GlobalValue>(globalVal))
         {
             VRegType type = TypeConverter::convertIRTypeToVRegType(globalVar->getType());
-            size_t   size = TypeConverter::getTypeSize(globalVar->getType());
+
+            // 获取全局变量的实际类型（去掉指针层）
+            sysy::Type* actualType = globalVar->getType();
+            if (actualType->isPointer()) {
+                auto ptrType = static_cast<sysy::PointerType*>(actualType);
+                actualType = ptrType->getBaseType();
+            }
+
+            size_t size = TypeConverter::getTypeSize(actualType);
+
+            // 调试信息：打印全局变量的类型和大小
+            DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "Global variable: " + globalVar->getName() +
+                          ", IR type kind: " + std::to_string(globalVar->getType()->getKind()) +
+                          ", calculated size: " + std::to_string(size));
 
             auto machineGlobal = std::make_unique<MachineGlobalVariable>(globalVar->getName(), type, size);
 
