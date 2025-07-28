@@ -316,6 +316,7 @@ ARMInstrSelect::InstructionCategory ARMInstrSelect::getInstructionCategory(MIR::
     switch (opcode) {
         case MIR::MachineOpcode::ADD:
         case MIR::MachineOpcode::SUB:
+        case MIR::MachineOpcode::NEG:
         case MIR::MachineOpcode::MUL:
         case MIR::MachineOpcode::DIV:
         case MIR::MachineOpcode::MOD:
@@ -460,19 +461,25 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                 if (op1.isImmediate() && op1.getImmediate() == 0) {
                     auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
                     subInst->addOperand(dst);
-                    subInst->addOperand(ARMOperand::createZeroRegister());
-                    
-                    // 如果是整数操作，确保第三个操作数也是INT类型
+
+                    // 根据操作类型创建正确的零寄存器
                     if (isIntegerOp) {
+                        // 创建INT类型的零寄存器(wzr)
+                        ARMOperand wzrOp = ARMOperand::createRegister(31, false, ARMRegType::INT);
+                        subInst->addOperand(wzrOp);
+
+                        // 确保第三个操作数也是INT类型
                         auto src2 = convertOperand(op2, func);
                         if (src2.getRegType() != ARMRegType::INT) {
                             src2 = ARMOperand::createRegister(src2.getValue(), src2.isStackPointer(), ARMRegType::INT);
                         }
                         subInst->addOperand(src2);
                     } else {
+                        // 创建ADDR类型的零寄存器(xzr)
+                        subInst->addOperand(ARMOperand::createZeroRegister());
                         subInst->addOperand(convertOperand(op2,func));
                     }
-                    
+
                     Utils::Debug::info("[SUB指令] 生成负数形式: " + subInst->toString());
                     armInsts.push_back(std::move(subInst));
                 }
@@ -504,10 +511,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     if (isIntegerOp) {
                         // 检查第二操作数是否为立即数0，如果是则用wzr
                         if (op1.isImmediate() && op1.getImmediate() == 0) {
-                            // 使用wzr而不是xzr
-                            ARMOperand wzrOp = ARMOperand::createZeroRegister();
-                            // 将类型设为INT
-                            wzrOp = ARMOperand::createRegister(wzrOp.getValue(), wzrOp.isStackPointer(), ARMRegType::INT);
+                            // 直接创建INT类型的零寄存器(wzr)
+                            ARMOperand wzrOp = ARMOperand::createRegister(31, false, ARMRegType::INT);
                             subInst->addOperand(wzrOp);
                         } else {
                             auto src1 = convertOperand(op1, func);
@@ -526,6 +531,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     } else {
                         // 检查第二操作数是否为立即数0，如果是则用xzr
                         if (op1.isImmediate() && op1.getImmediate() == 0) {
+                            // 创建ADDR类型的零寄存器(xzr)
                             subInst->addOperand(ARMOperand::createZeroRegister());
                         } else {
                             subInst->addOperand(convertOperand(op1,func));
