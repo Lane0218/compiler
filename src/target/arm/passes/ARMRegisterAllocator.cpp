@@ -1198,10 +1198,15 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
             totalInstructions++;
             ARMInstruction* armInst = static_cast<ARMInstruction*>(inst.get());
 
-            // 检查指令是否包含虚拟寄存器
+            // 检查指令是否包含虚拟寄存器（包括内存操作数中的基址寄存器）
             bool hasVirtualReg = false;
             for (const auto& op : armInst->getOperands()) {
                 if (op.isVirtualRegister()) {
+                    hasVirtualReg = true;
+                    break;
+                }
+                // 检查内存操作数中的虚拟寄存器基址
+                else if (op.isMemory() && op.getValue() >= 100) {
                     hasVirtualReg = true;
                     break;
                 }
@@ -1268,15 +1273,15 @@ void ARMRegisterAllocator::rewriteInstruction(ARMInstruction* inst) {
                     // 创建新的内存操作数，使用物理寄存器作为基址
                     operand = ARMOperand::createMemory(physReg, operand.getOffset());
 
-                    Utils::Debug::verbose("重写内存基址: vreg" + std::to_string(baseReg - 100) +
+                    Utils::Debug::verbose("重写内存基址: vreg" + std::to_string(baseReg) +
                                         " -> x" + std::to_string(physReg) + " (内存操作数基址)");
                     hasRewrite = true;
                 } else if (currentFunc->spilledRegs.count(baseReg) > 0) {
                     // 已溢出的寄存器：这种情况不应该出现
-                    Utils::Debug::error("内存操作数中发现未处理的溢出寄存器 vreg" + std::to_string(baseReg - 100));
+                    Utils::Debug::error("内存操作数中发现未处理的溢出寄存器 vreg" + std::to_string(baseReg));
                 } else {
                     // 既未分配也未溢出的寄存器：这是一个严重错误
-                    Utils::Debug::error("内存操作数中的虚拟寄存器 vreg" + std::to_string(baseReg - 100) +
+                    Utils::Debug::error("内存操作数中的虚拟寄存器 vreg" + std::to_string(baseReg) +
                                        " 既未分配也未溢出");
                 }
             }

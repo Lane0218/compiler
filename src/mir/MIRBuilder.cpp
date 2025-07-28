@@ -1289,7 +1289,7 @@ int MIRBuilder::getOrCreateVirtualRegister(sysy::Value *val)
     valueToVReg[val] = vreg;
     DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, std::to_string((long)(void*)val) +" "+ val->getName());
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Created virtual register v" + std::to_string(vreg) + " for value: " + val->getName());
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Created virtual register r" + std::to_string(vreg) + " for value: " + val->getName());
 
     return vreg;
 }

@@ -48,7 +48,7 @@ MachineOperand MachineOperand::createVReg(int regId, VRegType regType)
     operand.regType = regType;
     operand.value.virtualRegId = regId;
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建虚拟寄存器操作数: v" + std::to_string(regId) + " (" + vregTypeToString(regType) + ")");
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建虚拟寄存器操作数: r" + std::to_string(regId) + " (" + vregTypeToString(regType) + ")");
     return operand;
 }
 
@@ -216,7 +216,7 @@ std::string MachineOperand::toString() const
     case OperandType::BasicBlockLabel:
         return "bb." + (value.basicBlock ? value.basicBlock->getName() : "null");
     case OperandType::MemoryAddress:
-        return "["+(value.memory.baseReg>=100?("%"+std::to_string(value.memory.baseReg-100)):"x"+std::to_string(value.memory.baseReg))+",#" + std::to_string(value.memory.Offset) + "]";
+        return "["+(value.memory.baseReg>=100?("%"+std::to_string(value.memory.baseReg)):"x"+std::to_string(value.memory.baseReg))+",#" + std::to_string(value.memory.Offset) + "]";
     case OperandType::GlobalSymbol:
         return ("@"+symbolName);
     default:
@@ -485,7 +485,7 @@ int MachineFunction::createVirtualRegister(VRegType type)
     int regId = nextVirtualRegId++;
     virtualRegTypes[regId] = type;
     DEBUG_INFO_CAT(
-        Utils::DebugCategory::MIR_GEN, "创建虚拟寄存器: v" + std::to_string(regId) + " (" + vregTypeToString(type) + ") 在函数 " + name);
+        Utils::DebugCategory::MIR_GEN, "创建虚拟寄存器: r" + std::to_string(regId) + " (" + vregTypeToString(type) + ") 在函数 " + name);
     return regId;
 }
 
@@ -545,7 +545,7 @@ std::string MachineFunction::toString() const
         oss << "  ; Virtual registers: " << virtualRegTypes.size() << "\n";
         for (const auto &pair : virtualRegTypes)
         {
-            oss << "  ; v" << pair.first << " : " << vregTypeToString(pair.second) << "\n";
+            oss << "  ; r" << pair.first << " : " << vregTypeToString(pair.second) << "\n";
         }
         oss << "\n";
     }

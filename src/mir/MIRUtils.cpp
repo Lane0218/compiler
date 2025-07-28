@@ -170,7 +170,7 @@ int OperandFactory::nextTempRegId = 10000; // 从10000开始，避免与正常�
 
 MachineOperand OperandFactory::createVirtualReg(int regId, VRegType type)
 {
-    DEBUG_VERBOSE("OperandFactory: creating virtual register v" + std::to_string(regId) + " (" + TypeConverter::getTypeName(type) + ")");
+    DEBUG_VERBOSE("OperandFactory: creating virtual register r" + std::to_string(regId) + " (" + TypeConverter::getTypeName(type) + ")");
     return MachineOperand::createVReg(regId, type);
 }
 
