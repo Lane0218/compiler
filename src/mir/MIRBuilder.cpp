@@ -476,6 +476,9 @@ void MIRBuilder::lowerInstruction(sysy::Instruction *irInst)
     case sysy::Value::kIToF:
         lowerUnaryInst(irInst); // 类型转换作为一元运算处理
         break;
+    case sysy::Value::kZext:
+        lowerZextInst(static_cast<sysy::ZextInst *>(irInst));
+        break;
 
     // GetElementPtr指令
     case sysy::Value::kGetElementPtr:
@@ -584,8 +587,62 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
 
     case MachineOpcode::CMP:
     case MachineOpcode::FCMP:
-        machineInst = InstructionFactory::createCompare(lhs, rhs);
-        machineInst->addOperand(result);
+        // 检查比较指令的使用情况
+        // 如果比较结果只用于条件分支，不添加结果寄存器
+        {
+            bool onlyUsedForBranch = true;
+
+            // 检查这个比较指令的所有使用
+            for (auto use : binInst->getUses()) {
+                sysy::User* user = use->getUser();
+                if (auto condBrInst = dynamic_cast<sysy::CondBrInst*>(user)) {
+                    // 用于条件分支，这是正常的
+                    continue;
+                } else if (auto uncondBrInst = dynamic_cast<sysy::UncondBrInst*>(user)) {
+                    // 用于无条件分支，这是正常的
+                    continue;
+                } else if (auto zextInst = dynamic_cast<sysy::ZextInst*>(user)) {
+                    // 用于零扩展，说明需要存储结果
+                    onlyUsedForBranch = false;
+                    break;
+                } else {
+                    // 其他使用，需要存储结果
+                    onlyUsedForBranch = false;
+                    break;
+                }
+            }
+
+            machineInst = InstructionFactory::createCompare(lhs, rhs);
+
+            // 只有在需要存储结果时才添加结果寄存器
+            if (!onlyUsedForBranch) {
+                machineInst->addOperand(result);
+            }
+
+            // 添加比较类型信息到注释中
+            std::string cmpTypeStr = "unknown";
+            switch (binInst->getKind()) {
+                case sysy::Value::kICmpEQ: cmpTypeStr = "eq"; break;
+                case sysy::Value::kICmpNE: cmpTypeStr = "ne"; break;
+                case sysy::Value::kICmpLT: cmpTypeStr = "lt"; break;
+                case sysy::Value::kICmpGT: cmpTypeStr = "gt"; break;
+                case sysy::Value::kICmpLE: cmpTypeStr = "le"; break;
+                case sysy::Value::kICmpGE: cmpTypeStr = "ge"; break;
+                case sysy::Value::kFCmpEQ: cmpTypeStr = "feq"; break;
+                case sysy::Value::kFCmpNE: cmpTypeStr = "fne"; break;
+                case sysy::Value::kFCmpLT: cmpTypeStr = "flt"; break;
+                case sysy::Value::kFCmpGT: cmpTypeStr = "fgt"; break;
+                case sysy::Value::kFCmpLE: cmpTypeStr = "fle"; break;
+                case sysy::Value::kFCmpGE: cmpTypeStr = "fge"; break;
+                default: break;
+            }
+
+            std::string comment = "Compare type: " + cmpTypeStr;
+            if (onlyUsedForBranch) {
+                comment += " (branch-only)";
+            }
+            machineInst->setComment(comment);
+        }
         break;
 
     case MachineOpcode::FADD:
@@ -816,6 +873,42 @@ void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
     {
         currentMBB->addInstruction(std::move(machineInst));
     }
+}
+
+void MIRBuilder::lowerZextInst(sysy::ZextInst *zextInst)
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting zext instruction");
+
+    // 获取源操作数
+    MachineOperand source = createOperandFromValue(zextInst->getValue());
+
+    // 创建目标寄存器
+    int resultReg = getOrCreateVirtualRegister(zextInst);
+    VRegType regType = TypeConverter::convertIRTypeToVRegType(zextInst->getType());
+    MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
+
+    // 检查源操作数是否来自比较指令
+    sysy::Value* sourceValue = zextInst->getValue();
+    if (sourceValue && (sourceValue->getKind() >= sysy::Value::kICmpEQ &&
+                       sourceValue->getKind() <= sysy::Value::kFCmpGE)) {
+        // 源操作数是比较指令的结果，需要特殊处理
+        // 在ARM中，比较结果需要通过CSET指令从标志位获取
+        auto csetInst = InstructionFactory::createMove(result, source);
+        csetInst->setComment("Zero extension from comparison result (needs CSET in ARM)");
+        currentMBB->addInstruction(std::move(csetInst));
+    } else {
+        // 普通的零扩展，使用move指令
+        auto moveInst = InstructionFactory::createMove(result, source);
+        moveInst->setComment("Zero extension from " +
+                            TypeConverter::getIRTypeName(zextInst->getSourceType()) +
+                            " to " +
+                            TypeConverter::getIRTypeName(zextInst->getTargetType()));
+        currentMBB->addInstruction(std::move(moveInst));
+    }
+
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
+        "Generated zext: " + zextInst->getValue()->getName() +
+        " -> " + zextInst->getName());
 }
 
 void MIRBuilder::lowerLoadInst(sysy::LoadInst *loadInst)

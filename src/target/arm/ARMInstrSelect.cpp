@@ -659,18 +659,26 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
         }
         case MIR::MachineOpcode::MOVE:
         case MIR::MachineOpcode::COPY: {
-            // 创建MOV指令
+            // 检查是否是来自比较结果的零扩展
+            std::string comment = mirInst->getComment();
+            if (comment.find("needs CSET in ARM") != std::string::npos) {
+                // 这是一个需要CSET指令的零扩展
+                // 但是CSET指令已经在比较指令中生成了，这里只需要普通的MOV
+                // 继续执行普通的MOV指令处理
+            }
+
+            // 普通的MOV指令处理
             auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-            
+
             // 添加操作数
             if (mirInst->getNumOperands() >= 2) {
                 auto dst = convertOperand(mirInst->getOperand(0),func); // 目标寄存器
-                
+
                 // 检查第二个操作数，如果是立即数，可能需要特殊处理
                 const auto& srcOp = mirInst->getOperand(1);
                 if (srcOp.isImmediate()) {
                     int64_t imm = srcOp.getImmediate();
-                    
+
                     // 检查立即数是否合法
                     if (isLegalImmediate(imm, 0)) {
                         movInst->addOperand(dst);
@@ -680,7 +688,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                         // 立即数不合法，需要使用加载序列
                         // 注意：使用dst中的寄存器值作为目标寄存器
                         auto loadSeq = loadImmediate(imm, dst.getValue());
-                        
+
                         for (auto& inst : loadSeq) {
                             armInsts.push_back(std::move(inst));
                         }
@@ -695,7 +703,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             break;
         }
         case MIR::MachineOpcode::CMP: {
-            // 比较指令
+            // 比较指令处理
             auto cmpInst = std::make_unique<ARMInstruction>(ARMInstrType::CMP);
 
             // 添加操作数
@@ -732,6 +740,35 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             }
 
             armInsts.push_back(std::move(cmpInst));
+
+            // 检查是否需要生成CSET指令（有结果寄存器的情况）
+            if (mirInst->getNumOperands() >= 3) {
+                auto resultReg = convertOperand(mirInst->getOperand(2), func);
+
+                // 从注释中提取比较类型
+                ARMCondition condCode = ARMCondition::LT; // 默认为小于
+                std::string comment = mirInst->getComment();
+                if (comment.find("Compare type: ") != std::string::npos) {
+                    if (comment.find("eq") != std::string::npos) {
+                        condCode = ARMCondition::EQ;
+                    } else if (comment.find("ne") != std::string::npos) {
+                        condCode = ARMCondition::NE;
+                    } else if (comment.find("gt") != std::string::npos) {
+                        condCode = ARMCondition::GT;
+                    } else if (comment.find("ge") != std::string::npos) {
+                        condCode = ARMCondition::GE;
+                    } else if (comment.find("lt") != std::string::npos) {
+                        condCode = ARMCondition::LT;
+                    } else if (comment.find("le") != std::string::npos) {
+                        condCode = ARMCondition::LE;
+                    }
+                }
+
+                auto csetInst = std::make_unique<ARMInstruction>(ARMInstrType::CSET);
+                csetInst->addOperand(resultReg);
+                csetInst->addOperand(ARMOperand::createCondition(condCode));
+                armInsts.push_back(std::move(csetInst));
+            }
             break;
         }
         default:
@@ -1061,15 +1098,15 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     // 逻辑或运算符(||)的控制流:
                     // - 如果左侧条件为真，跳转到trueTarget (if.then)
                     // - 如果左侧条件为假，跳转到falseTarget (lor.rhs)
-                    
+
                     Utils::Debug::info("生成逻辑或(||)分支，条件：" + std::to_string(static_cast<int>(armCond)));
-                    
+
                     // 条件判断 - 条件成立时跳到真分支(if.then)
                     auto condBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::BCOND);
                     condBranchInst->addOperand(armTrueTarget);
                     condBranchInst->setCondition(armCond);
                     armInsts.push_back(std::move(condBranchInst));
-                    
+
                     // 无条件跳转到假分支(lor.rhs)
                     auto uncondBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::B);
                     uncondBranchInst->addOperand(armFalseTarget);
@@ -1078,25 +1115,25 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     // 逻辑与运算符(&&)的控制流:
                     // - 如果左侧条件为真，跳转到trueTarget (land.rhs)继续检查右侧
                     // - 如果左侧条件为假，跳转到falseTarget (if.else)直接结束
-                    
+
                     Utils::Debug::info("生成逻辑与(&&)分支，条件：" + std::to_string(static_cast<int>(armCond)));
-                    
+
                     // 条件判断 - 条件成立时跳到真分支(land.rhs)
                     auto condBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::BCOND);
                     condBranchInst->addOperand(armTrueTarget);
                     condBranchInst->setCondition(armCond);
                     armInsts.push_back(std::move(condBranchInst));
-                    
+
                     // 无条件跳转到假分支(if.else)
                     auto uncondBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::B);
-                    uncondBranchInst->addOperand(armFalseTarget); 
+                    uncondBranchInst->addOperand(armFalseTarget);
                     armInsts.push_back(std::move(uncondBranchInst));
                 } else {
                     // 普通条件分支处理
                     auto condBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::BCOND);
                     condBranchInst->addOperand(armTrueTarget);  // 条件满足时跳转到真分支
                     condBranchInst->setCondition(armCond);
-                    
+
                     // 添加详细的注释，包括条件类型
                     std::string condName;
                     switch (armCond) {
@@ -1110,9 +1147,9 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     }
                     // Utils::Debug::info可以用来输出调试信息，而不是使用setComment
                     Utils::Debug::info("生成条件分支指令，条件: " + condName);
-                    
+
                     armInsts.push_back(std::move(condBranchInst));
-                    
+
                     // 创建无条件分支到假分支
                     auto uncondBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::B);
                     uncondBranchInst->addOperand(armFalseTarget);

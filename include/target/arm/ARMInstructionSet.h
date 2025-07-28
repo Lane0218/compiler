@@ -62,6 +62,7 @@ enum class Opcode
     LDR, // 加载
     STR, // 存储
     CMP, // 比较
+    CSET, // 条件设置
 
     // 2. 控制流指令
     B, // 无条件跳转
