@@ -2,6 +2,15 @@
 
 int f(int a,int b,int c,int d,int e,int f,int g,int h,int i)
 {
+    a=a+b+c+d+e+f+g+h+i;
+    b=a+b+c+d+e+f+g+h+i;
+    c=a+b+c+d+e+f+g+h+i;
+    d=a+b+c+d+e+f+g+h+i;
+    e=a+b+c+d+e+f+g+h+i;
+    f=a+b+c+d+e+f+g+h+i;
+    g=a+b+c+d+e+f+g+h+i;
+    h=a+b+c+d+e+f+g+h+i;
+    i=a+b+c+d+e+f+g+h+i;
     return a+b+c+d+e+f+g+h+i;
 }
 

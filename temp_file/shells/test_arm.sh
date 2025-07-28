@@ -39,14 +39,16 @@ fi
 
 rm -f "$link_error_file"
 
-# 执行程序，将标准输入传递给程序（如果有），捕获执行错误
+# 执行程序，将标准输入传递给程序（如果有），分别捕获stdout和stderr
 exec_error_file=$(mktemp)
+exec_output_file=$(mktemp)
+
 if [ -t 0 ]; then
     # 没有输入数据
-    timeout $EXEC_TIMEOUT qemu-aarch64 "temp_file/test_results/test_output" 2>"$exec_error_file"
+    timeout $EXEC_TIMEOUT qemu-aarch64 "temp_file/test_results/test_output" >"$exec_output_file" 2>"$exec_error_file"
 else
     # 有输入数据
-    timeout $EXEC_TIMEOUT qemu-aarch64 "temp_file/test_results/test_output" 2>"$exec_error_file"
+    timeout $EXEC_TIMEOUT qemu-aarch64 "temp_file/test_results/test_output" >"$exec_output_file" 2>"$exec_error_file"
 fi
 
 exec_exit_code=$?
@@ -54,18 +56,24 @@ exec_exit_code=$?
 # 检查执行结果
 if [ $exec_exit_code -eq 124 ]; then
     echo "EXEC_TIMEOUT"
-    rm -f "$exec_error_file" "temp_file/test_results/test_output"
+    rm -f "$exec_error_file" "$exec_output_file" "temp_file/test_results/test_output"
     exit 1
 elif [ $exec_exit_code -eq 139 ] || grep -q "Segmentation fault\|segmentation fault\|SIGSEGV" "$exec_error_file"; then
     echo "EXEC_SEGFAULT"
-    rm -f "$exec_error_file" "temp_file/test_results/test_output"
+    rm -f "$exec_error_file" "$exec_output_file" "temp_file/test_results/test_output"
     exit 1
 fi
 
+# 将stderr内容（排除时间统计信息）输出到stderr，供test_script.sh记录到日志
+grep -v "^TOTAL:" "$exec_error_file" >&2
 rm -f "$exec_error_file"
 
-# 正常执行完成，输出程序的退出码（这是程序的正常输出）
-echo -e "${exec_exit_code}"
+# 输出程序的stdout内容 + 退出码，合并为一行用于比较
+{
+    cat "$exec_output_file"
+    echo "$exec_exit_code"
+} | tr -d '\r' | tr -d '\n'
+rm -f "$exec_output_file"
 
 # 清理临时文件
 rm -f "temp_file/test_results/test_output"

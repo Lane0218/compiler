@@ -37,6 +37,7 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
     interferenceGraph.clear();
     colorMapping.clear();
     spilledVRegs.clear();
+    crossCallLiveVRegs.clear();
     spillSlotOffset = 0;
     totalVirtualRegs = 0;
     successfullyAllocated = 0;
@@ -100,6 +101,9 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
 
     // 分配成功
     rewriteFunction(func);
+
+    // 收集使用的callee-saved寄存器信息
+    collectUsedCalleeSavedRegisters(func);
 
     Utils::Debug::debug("函数 " + func->getName() + " 寄存器分配成功");
     Utils::Debug::debug("统计: 总虚拟寄存器=" + std::to_string(totalVirtualRegs) +
@@ -273,6 +277,12 @@ void ARMRegisterAllocator::addStandardInterferences(ARMBasicBlock* block,
         // 计算指令执行前的活跃变量：(liveOut - defs) ∪ uses
         std::set<int> newLive = currentLive;
 
+        // 处理函数调用指令
+        if (armInst->getType() == ARMInstrType::BL) {
+            // 标记跨函数调用存活的虚拟寄存器
+            markCrossCallLiveRegisters(armInst, currentLive);
+        }
+
         // 移除被定义的变量
         for (int def : defs) {
             if (def >= 100) {
@@ -324,6 +334,51 @@ void ARMRegisterAllocator::addStandardInterferences(ARMBasicBlock* block,
             }
         }
     }
+}
+
+void ARMRegisterAllocator::markCrossCallLiveRegisters(ARMInstruction* callInst,
+                                                     const std::set<int>& liveVRegs) {
+    if (!callInst || callInst->getType() != ARMInstrType::BL) {
+        return;
+    }
+
+    Utils::Debug::verbose("标记跨函数调用存活寄存器: " + std::to_string(liveVRegs.size()) + " 个活跃虚拟寄存器");
+
+    // 将所有在函数调用时活跃的虚拟寄存器标记为跨函数调用存活
+    for (int vreg : liveVRegs) {
+        if (vreg >= 100) { // 只处理正常的虚拟寄存器
+            crossCallLiveVRegs.insert(vreg);
+            Utils::Debug::verbose("标记跨函数调用存活: vreg" + std::to_string(vreg));
+        }
+    }
+}
+
+bool ARMRegisterAllocator::isCrossCallLive(int vreg) const {
+    return crossCallLiveVRegs.find(vreg) != crossCallLiveVRegs.end();
+}
+
+void ARMRegisterAllocator::collectUsedCalleeSavedRegisters(ARMFunction* func) {
+    if (!func) return;
+
+    Utils::Debug::debug("收集函数 " + func->getName() + " 使用的callee-saved寄存器");
+
+    // 清空之前的记录
+    func->usedCalleesaved.clear();
+
+    // 遍历colorMapping，找出使用的callee-saved寄存器
+    for (const auto& [vreg, physReg] : colorMapping) {
+        int regNum = static_cast<int>(physReg);
+
+        // 检查是否为callee-saved寄存器 (X19-X28对应19-28)
+        if (regNum >= 19 && regNum <= 28) {
+            func->usedCalleesaved.insert(physReg);
+            Utils::Debug::verbose("发现使用的callee-saved寄存器: vreg" + std::to_string(vreg) +
+                                " -> x" + std::to_string(regNum));
+        }
+    }
+
+    Utils::Debug::debug("函数 " + func->getName() + " 使用了 " +
+                       std::to_string(func->usedCalleesaved.size()) + " 个callee-saved寄存器");
 }
 
 void ARMRegisterAllocator::addTemporaryRegisterInterferences(ARMFunction* func,
@@ -618,12 +673,40 @@ bool ARMRegisterAllocator::select(std::stack<int>& simplifyStack, const std::set
         Utils::Debug::verbose("寄存器 v" + std::to_string(vreg - 100) +
                              " 的冲突颜色索引: [" + usedColorsStr + "]");
 
-        // 查找可用颜色索引
+        // 查找可用颜色索引，优先考虑调用约定
         int assignedColorIndex = -1;
-        for (int colorIndex = 0; colorIndex < static_cast<int>(availableGPRegisters.size()); ++colorIndex) {
-            if (usedColors.find(colorIndex) == usedColors.end()) {
-                assignedColorIndex = colorIndex;
-                break;
+
+        // 检查是否为跨函数调用存活的寄存器
+        bool isCrossCall = isCrossCallLive(vreg);
+
+        if (isCrossCall) {
+            // 优先分配callee-saved寄存器 (索引7-13对应X19-X28)
+            for (int colorIndex = 7; colorIndex < static_cast<int>(availableGPRegisters.size()); ++colorIndex) {
+                if (usedColors.find(colorIndex) == usedColors.end()) {
+                    assignedColorIndex = colorIndex;
+                    Utils::Debug::verbose("为跨函数调用存活的寄存器 v" + std::to_string(vreg - 100) +
+                                        " 分配callee-saved寄存器 (颜色" + std::to_string(colorIndex) + ")");
+                    break;
+                }
+            }
+            // 如果callee-saved寄存器不够，再考虑caller-saved寄存器
+            if (assignedColorIndex == -1) {
+                for (int colorIndex = 0; colorIndex < 7; ++colorIndex) {
+                    if (usedColors.find(colorIndex) == usedColors.end()) {
+                        assignedColorIndex = colorIndex;
+                        Utils::Debug::warn("跨函数调用存活的寄存器 v" + std::to_string(vreg - 100) +
+                                         " 被迫分配caller-saved寄存器 (颜色" + std::to_string(colorIndex) + ")");
+                        break;
+                    }
+                }
+            }
+        } else {
+            // 正常分配，优先使用caller-saved寄存器
+            for (int colorIndex = 0; colorIndex < static_cast<int>(availableGPRegisters.size()); ++colorIndex) {
+                if (usedColors.find(colorIndex) == usedColors.end()) {
+                    assignedColorIndex = colorIndex;
+                    break;
+                }
             }
         }
 
@@ -658,12 +741,40 @@ bool ARMRegisterAllocator::select(std::stack<int>& simplifyStack, const std::set
         Utils::Debug::verbose("溢出候选 v" + std::to_string(vreg - 100) +
                              " 的冲突颜色索引: [" + usedColorsStr + "]");
 
-        // 查找可用颜色索引
+        // 查找可用颜色索引，优先考虑调用约定
         int assignedColorIndex = -1;
-        for (int colorIndex = 0; colorIndex < static_cast<int>(availableGPRegisters.size()); ++colorIndex) {
-            if (usedColors.find(colorIndex) == usedColors.end()) {
-                assignedColorIndex = colorIndex;
-                break;
+
+        // 检查是否为跨函数调用存活的寄存器
+        bool isCrossCall = isCrossCallLive(vreg);
+
+        if (isCrossCall) {
+            // 优先分配callee-saved寄存器 (索引7-13对应X19-X28)
+            for (int colorIndex = 7; colorIndex < static_cast<int>(availableGPRegisters.size()); ++colorIndex) {
+                if (usedColors.find(colorIndex) == usedColors.end()) {
+                    assignedColorIndex = colorIndex;
+                    Utils::Debug::verbose("为跨函数调用存活的溢出候选 v" + std::to_string(vreg - 100) +
+                                        " 分配callee-saved寄存器 (颜色" + std::to_string(colorIndex) + ")");
+                    break;
+                }
+            }
+            // 如果callee-saved寄存器不够，再考虑caller-saved寄存器
+            if (assignedColorIndex == -1) {
+                for (int colorIndex = 0; colorIndex < 7; ++colorIndex) {
+                    if (usedColors.find(colorIndex) == usedColors.end()) {
+                        assignedColorIndex = colorIndex;
+                        Utils::Debug::warn("跨函数调用存活的溢出候选 v" + std::to_string(vreg - 100) +
+                                         " 被迫分配caller-saved寄存器 (颜色" + std::to_string(colorIndex) + ")");
+                        break;
+                    }
+                }
+            }
+        } else {
+            // 正常分配，优先使用caller-saved寄存器
+            for (int colorIndex = 0; colorIndex < static_cast<int>(availableGPRegisters.size()); ++colorIndex) {
+                if (usedColors.find(colorIndex) == usedColors.end()) {
+                    assignedColorIndex = colorIndex;
+                    break;
+                }
             }
         }
 
@@ -1048,10 +1159,32 @@ void ARMRegisterAllocator::insertSpillInstructions(ARMFunction* func, int vreg, 
                         addInst->addOperand(offsetOp);
                         newInstructions.push_back(std::move(addInst));
                     } else {
-                        // 偏移超出ADD/SUB立即数范围，需要使用MOV+ADD/SUB
-                        // 这种情况很少见，暂时使用简化处理
-                        Utils::Debug::error("栈偏移超出处理范围: " + std::to_string(stackOffset));
-                        continue; // 跳过这个溢出寄存器
+                        auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+                        addInst->addOperand(ARMOperand::createRegister(31,true));
+                        addInst->addOperand(ARMOperand::createRegister(31,true));
+                        if(stackOffset>0&&stackOffset<=0x0FFFF)
+                        {
+                            auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
+                            auto immOprd=ARMOperand::createImmediate(stackOffset);
+                            int tempRegNum2= func->createTempVirtualRegister();
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            insertMovInst->addOperand(tempReg2);
+                            insertMovInst->addOperand(immOprd);
+                            newInstructions.push_back(std::move(insertMovInst));
+                            addInst->addOperand(tempReg2);
+                        }
+                        else
+                        {
+                            auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
+                            auto immOprd=ARMOperand::createLargeImmediate(stackOffset);
+                            int tempRegNum2= func->createTempVirtualRegister();
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            insertLdrInst->addOperand(tempReg2);
+                            insertLdrInst->addOperand(immOprd);
+                            newInstructions.push_back(std::move(insertLdrInst));
+                            addInst->addOperand(tempReg2);
+                        }
+                        newInstructions.push_back(std::move(addInst));
                     }
 
                     auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);

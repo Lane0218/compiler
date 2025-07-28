@@ -302,11 +302,17 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
         }
 
         case ARMInstrType::BL: {
-            // BL指令：
-            // - 隐式使用参数寄存器（但这些是物理寄存器，不处理）
-            // - 隐式定义返回值寄存器（但这些是物理寄存器，不处理）
-            // - 可能破坏caller-saved寄存器（但这些是物理寄存器，不处理）
-            // 对于虚拟寄存器，BL指令通常没有直接的def/use
+            // BL指令会破坏所有caller-saved寄存器
+            // 跨函数调用存活的虚拟寄存器的处理将在寄存器分配阶段进行
+
+            // 处理显式的参数传递（如果有虚拟寄存器作为参数）
+            for (const auto& operand : operands) {
+                if (operand.isVirtualRegister()) {
+                    uses.insert(operand.getValue());
+                }
+            }
+
+            Utils::Debug::verbose("BL指令: 处理函数调用，参数数量=" + std::to_string(operands.size()));
             break;
         }
 

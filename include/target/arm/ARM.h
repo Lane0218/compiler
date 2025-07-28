@@ -122,6 +122,7 @@ public:
     int argsNum;
     std::set<int> spilledRegs;
     std::set<ARM::Register> usedCallersaved;
+    std::set<ARM::Register> usedCalleesaved;
     ARMFunction(const std::string& name);
     ~ARMFunction() = default;
     
