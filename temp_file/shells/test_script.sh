@@ -1,5 +1,42 @@
 #!/bin/bash
 
+# 显示帮助信息
+show_help() {
+    echo "用法: $0 [选项]"
+    echo ""
+    echo "选项:"
+    echo "  -f, --functional-only    只测试功能测试用例 (testdata/functional 和 testdata/h_functional)"
+    echo "  -h, --help              显示此帮助信息"
+    echo ""
+    echo "如果不指定任何选项，将测试所有测试用例。"
+    echo ""
+    echo "示例:"
+    echo "  $0                      # 测试所有用例"
+    echo "  $0 -f                   # 只测试功能用例"
+    echo "  $0 --functional-only    # 只测试功能用例"
+}
+
+# 解析命令行参数
+FUNCTIONAL_ONLY=false
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        -f|--functional-only)
+            FUNCTIONAL_ONLY=true
+            shift
+            ;;
+        -h|--help)
+            show_help
+            exit 0
+            ;;
+        *)
+            echo "未知选项: $1"
+            echo "使用 -h 或 --help 查看帮助信息"
+            exit 1
+            ;;
+    esac
+done
+
 # 颜色定义
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -59,10 +96,19 @@ echo "=============================================" >> "$SUMMARY_LOG"
 echo "          SysY编译器测试结果摘要" >> "$SUMMARY_LOG"
 echo "=============================================" >> "$SUMMARY_LOG"
 echo "运行日期: $(date)" >> "$SUMMARY_LOG"
+if [ "$FUNCTIONAL_ONLY" = true ]; then
+    echo "测试模式: 仅功能测试用例" >> "$SUMMARY_LOG"
+else
+    echo "测试模式: 全部测试用例" >> "$SUMMARY_LOG"
+fi
 echo "=============================================" >> "$SUMMARY_LOG"
 echo "" >> "$SUMMARY_LOG"
 
-log_echo "${BLUE}====== 开始测试 testdata 中的所有 .sy 文件 ======${NC}"
+if [ "$FUNCTIONAL_ONLY" = true ]; then
+    log_echo "${BLUE}====== 开始测试功能测试用例 (functional & h_functional) ======${NC}"
+else
+    log_echo "${BLUE}====== 开始测试 testdata 中的所有 .sy 文件 ======${NC}"
+fi
 
 # 记录开始时间
 start_time=$(date +%s)
@@ -73,14 +119,51 @@ passed=0
 failed=0
 skipped=0
 timeout_count=0
-total_expected=199  # 预期的总测试用例数
+# 根据测试模式设置预期的总测试用例数
+if [ "$FUNCTIONAL_ONLY" = true ]; then
+    total_expected=140  # 功能测试用例的预期数量 (functional + h_functional)
+else
+    total_expected=199  # 全部测试用例的预期数量
+fi
 
 # 超时设置（秒）
 TIMEOUT_SECONDS=10
 
+# 检查目录是否应该被测试（仅在功能测试模式下使用）
+should_test_directory() {
+    local dir="$1"
+
+    if [ "$FUNCTIONAL_ONLY" = false ]; then
+        # 如果不是仅功能测试模式，测试所有目录
+        return 0
+    fi
+
+    # 仅功能测试模式：只测试 functional 和 h_functional 目录
+    case "$dir" in
+        *"/functional"* | *"/h_functional"*)
+            return 0
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
 # 递归查找所有.sy文件的函数
 find_and_test_syfiles() {
     local dir="$1"
+
+    # 检查当前目录是否应该被测试
+    if ! should_test_directory "$dir"; then
+        # 仍然需要递归检查子目录，因为子目录可能包含functional或h_functional
+        for subdir in "$dir"/*/; do
+            if [ -d "$subdir" ]; then
+                find_and_test_syfiles "$subdir"
+            fi
+        done
+        return
+    fi
+
     # 遍历目录下的所有.sy文件
     for syfile in "$dir"/*.sy; do
         # 确保文件存在（防止通配符未匹配任何文件）
@@ -225,6 +308,12 @@ total_duration=$((end_time - start_time))
 minutes=$((total_duration / 60))
 seconds=$((total_duration % 60))
 
+# 计算分数（仅在功能测试模式下）
+if [ "$FUNCTIONAL_ONLY" = true ]; then
+    # 功能测试分数计算：通过数量/140*100，取整数
+    score=$((passed * 100 / 140))
+fi
+
 # 输出总结
 log_echo "${BLUE}====== 测试完成 ======${NC}"
 log_echo "总共测试: $total"
@@ -234,6 +323,12 @@ log_echo "${YELLOW}跳过: $skipped${NC}"
 if [ $timeout_count -gt 0 ]; then
     log_echo "${YELLOW}超时: $timeout_count (超过 ${TIMEOUT_SECONDS}s)${NC}"
 fi
+
+# 显示分数（仅在功能测试模式下）
+if [ "$FUNCTIONAL_ONLY" = true ]; then
+    log_echo "${GREEN}功能测试得分: $score/100 分${NC}"
+fi
+
 if [ $minutes -gt 0 ]; then
     log_echo "${BLUE}总耗时: ${minutes}分${seconds}秒${NC}"
 else
@@ -253,6 +348,11 @@ echo "跳过:    $skipped" >> "$SUMMARY_LOG"
 if [ $timeout_count -gt 0 ]; then
     echo "超时:    $timeout_count (超过 ${TIMEOUT_SECONDS}s)" >> "$SUMMARY_LOG"
 fi
+
+# 在日志中记录分数（仅在功能测试模式下）
+if [ "$FUNCTIONAL_ONLY" = true ]; then
+    echo "功能测试得分: $score/100 分" >> "$SUMMARY_LOG"
+fi
 if [ $minutes -gt 0 ]; then
     echo "总耗时:  ${minutes}分${seconds}秒" >> "$SUMMARY_LOG"
 else
@@ -268,10 +368,18 @@ CURRENT_TIME=$(date '+%Y-%m-%d %H:%M:%S')
 
 # 如果CSV文件不存在，创建并添加表头
 if [ ! -f "$CSV_FILE" ]; then
-    echo "测试时间,总共测试,通过,失败,跳过,超时" > "$CSV_FILE"
+    if [ "$FUNCTIONAL_ONLY" = true ]; then
+        echo "测试时间,总共测试,通过,失败,跳过,超时,功能测试得分" > "$CSV_FILE"
+    else
+        echo "测试时间,总共测试,通过,失败,跳过,超时" > "$CSV_FILE"
+    fi
 fi
 
 # 添加当前测试结果到CSV文件
-echo "$CURRENT_TIME,$total,$passed,$failed,$skipped,$timeout_count" >> "$CSV_FILE"
+if [ "$FUNCTIONAL_ONLY" = true ]; then
+    echo "$CURRENT_TIME,$total,$passed,$failed,$skipped,$timeout_count,$score" >> "$CSV_FILE"
+else
+    echo "$CURRENT_TIME,$total,$passed,$failed,$skipped,$timeout_count" >> "$CSV_FILE"
+fi
 
 log_echo "${BLUE}测试统计已保存到: $CSV_FILE${NC}"
