@@ -80,7 +80,7 @@ COLOR_DEBUG="\033[0;36m"    # 青色
 # =============================================
 # 初始化清理
 # =============================================
-echo -e "${COLOR_INFO}⏳ 初始化测试环境...${COLOR_RESET}"
+echo -e "\n${COLOR_INFO}⏳ 初始化测试环境...${COLOR_RESET}"
 rm -f "$LOG_FILE" "$OUTPUT_BIN" > /dev/null 2>&1
 echo -e "  ✅ 已清理历史文件"
 

@@ -53,6 +53,22 @@ public:
      */
     void computeDefUse(ARMInstruction* inst, std::set<int>& defs, std::set<int>& uses);
 
+    /**
+     * @brief 计算基本块内指令级的活跃性信息
+     *
+     * 基于基本块的活跃性信息，计算每条指令执行前后的活跃变量集合。
+     * 这是寄存器分配中构建干涉图所需的核心信息。
+     *
+     * @param block 目标基本块
+     * @param blockInfo 基本块的活跃性信息
+     * @param instructionLiveIn 每条指令执行前的活跃变量集合(输出)
+     * @param instructionLiveOut 每条指令执行后的活跃变量集合(输出)
+     */
+    void computeInstructionLevelLiveness(ARMBasicBlock* block,
+                                       const Analysis::BlockLivenessInfo& blockInfo,
+                                       std::vector<std::set<int>>& instructionLiveIn,
+                                       std::vector<std::set<int>>& instructionLiveOut);
+
 private:
     // ===== 主要分析步骤 =====
     

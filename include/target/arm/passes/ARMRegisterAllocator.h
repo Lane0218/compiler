@@ -152,20 +152,7 @@ private:
      */
     void collectUsedCalleeSavedRegisters(ARMFunction* func);
 
-    /**
-     * @brief 计算指令级别的活跃变量
-     *
-     * 为基本块中的每条指令计算精确的活跃变量集合
-     *
-     * @param block 基本块
-     * @param blockInfo 基本块活跃性信息
-     * @param instructionLiveIn 输出：每条指令执行前的活跃变量
-     * @param instructionLiveOut 输出：每条指令执行后的活跃变量
-     */
-    void computeInstructionLevelLiveness(ARMBasicBlock* block,
-                                       const Analysis::BlockLivenessInfo& blockInfo,
-                                       std::vector<std::set<int>>& instructionLiveIn,
-                                       std::vector<std::set<int>>& instructionLiveOut);
+
 
     /**
      * @brief 将寄存器集合转换为字符串（用于调试）

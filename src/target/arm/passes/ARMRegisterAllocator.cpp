@@ -392,7 +392,7 @@ void ARMRegisterAllocator::addTemporaryRegisterInterferences(ARMFunction* func,
 
         // 计算指令级别的活跃变量
         std::vector<std::set<int>> instructionLiveIn, instructionLiveOut;
-        computeInstructionLevelLiveness(block, blockInfo, instructionLiveIn, instructionLiveOut);
+        livenessAnalyzer->computeInstructionLevelLiveness(block, blockInfo, instructionLiveIn, instructionLiveOut);
 
         // 遍历基本块中的所有指令
         auto& instructions = block->getInstructions();
@@ -449,53 +449,7 @@ void ARMRegisterAllocator::addTemporaryRegisterInterferences(ARMFunction* func,
     }
 }
 
-void ARMRegisterAllocator::computeInstructionLevelLiveness(ARMBasicBlock* block,
-                                                         const Analysis::BlockLivenessInfo& blockInfo,
-                                                         std::vector<std::set<int>>& instructionLiveIn,
-                                                         std::vector<std::set<int>>& instructionLiveOut) {
-    auto& instructions = block->getInstructions();
-    size_t numInstructions = instructions.size();
 
-    instructionLiveIn.resize(numInstructions);
-    instructionLiveOut.resize(numInstructions);
-
-    // 从后往前计算每条指令的活跃变量
-    std::set<int> currentLive = blockInfo.liveOut;
-
-    for (int i = numInstructions - 1; i >= 0; --i) {
-        ARMInstruction* armInst = static_cast<ARMInstruction*>(instructions[i].get());
-
-        // 指令执行后的活跃变量
-        instructionLiveOut[i] = currentLive;
-
-        std::set<int> defs, uses;
-        livenessAnalyzer->computeDefUse(armInst, defs, uses);
-
-        // 计算指令执行前的活跃变量：(liveOut - defs) ∪ uses
-        std::set<int> newLive = currentLive;
-
-        // 移除被定义的变量
-        for (int def : defs) {
-            if (def >= 100) {
-                newLive.erase(def);
-            }
-        }
-
-        // 添加被使用的变量
-        for (int use : uses) {
-            if (use >= 100) {
-                newLive.insert(use);
-            }
-        }
-
-        instructionLiveIn[i] = newLive;
-        currentLive = newLive;
-
-        Utils::Debug::verbose("指令 " + std::to_string(i) + " liveIn: " +
-                            setToString(instructionLiveIn[i]) +
-                            ", liveOut: " + setToString(instructionLiveOut[i]));
-    }
-}
 
 std::string ARMRegisterAllocator::setToString(const std::set<int>& regSet) {
     std::string result = "";
@@ -826,7 +780,9 @@ std::set<int> ARMRegisterAllocator::getUsedColorIndices(int vreg) const {
 
     auto it = interferenceGraph.find(vreg);
     if (it != interferenceGraph.end()) {
+        Utils::Debug::verbose("检查寄存器 v" + std::to_string(vreg - 100) + " 的干涉邻居:");
         for (int neighbor : it->second) {
+            Utils::Debug::verbose("  邻居: v" + std::to_string(neighbor - 100));
             auto colorIt = colorMapping.find(neighbor);
             if (colorIt != colorMapping.end()) {
                 // 找到物理寄存器对应的颜色索引
@@ -834,11 +790,16 @@ std::set<int> ARMRegisterAllocator::getUsedColorIndices(int vreg) const {
                 for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i) {
                     if (availableGPRegisters[i] == physReg) {
                         usedColorIndices.insert(i);
+                        Utils::Debug::verbose("    已分配颜色: " + std::to_string(i));
                         break;
                     }
                 }
+            } else {
+                Utils::Debug::verbose("    未分配颜色");
             }
         }
+    } else {
+        Utils::Debug::verbose("寄存器 v" + std::to_string(vreg - 100) + " 不在干涉图中");
     }
 
     return usedColorIndices;
