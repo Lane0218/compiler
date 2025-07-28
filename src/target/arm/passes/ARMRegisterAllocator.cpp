@@ -1173,49 +1173,34 @@ void ARMRegisterAllocator::insertSpillInstructions(ARMFunction* func, int vreg, 
 }
 
 void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
-    Utils::Debug::debug("重写函数中的虚拟寄存器，映射表大小: " + std::to_string(colorMapping.size()));
-
-    // 调试：打印可用寄存器列表
-    Utils::Debug::debug("可用寄存器列表大小: " + std::to_string(availableGPRegisters.size()));
-    for (size_t i = 0; i < availableGPRegisters.size() && i < 10; ++i) {
-        Utils::Debug::debug("availableGPRegisters[" + std::to_string(i) + "] = " +
-                           std::to_string(static_cast<int>(availableGPRegisters[i])));
-    }
-
-    // 调试：打印映射表内容
-    for (const auto& mapping : colorMapping) {
-        int vreg = mapping.first;
-        ::ARM::Register physReg = mapping.second;
-        Utils::Debug::debug("映射: vreg" + std::to_string(vreg) + " -> " +
-                           std::to_string(static_cast<int>(physReg)) + " (枚举值)");
-    }
-
-    int totalInstructions = 0;
-    int rewrittenInstructions = 0;
-
+    Utils::Debug::debug("开始重写函数中的虚拟寄存器");
+    
     for (auto& bb : func->getBasicBlocks()) {
         for (auto& inst : bb->getInstructions()) {
-            totalInstructions++;
             ARMInstruction* armInst = static_cast<ARMInstruction*>(inst.get());
-
-            // 检查指令是否包含虚拟寄存器
-            bool hasVirtualReg = false;
-            for (const auto& op : armInst->getOperands()) {
-                if (op.isVirtualRegister()) {
-                    hasVirtualReg = true;
-                    break;
-                }
+            
+            // 重写前检查
+            std::string beforeRewrite = armInst->toString();
+            bool hadVreg = beforeRewrite.find("vreg") != std::string::npos;
+            
+            if (hadVreg) {
+                Utils::Debug::debug("重写前: " + beforeRewrite);
             }
-
-            if (hasVirtualReg) {
-                rewriteInstruction(armInst);
-                rewrittenInstructions++;
+            
+            rewriteInstruction(armInst);
+            
+            // 重写后检查
+            std::string afterRewrite = armInst->toString();
+            bool stillHasVreg = afterRewrite.find("vreg") != std::string::npos;
+            
+            if (hadVreg) {
+                Utils::Debug::debug("重写后: " + afterRewrite);
+                if (stillHasVreg) {
+                    Utils::Debug::error("重写失败！指令仍包含虚拟寄存器: " + afterRewrite);
+                }
             }
         }
     }
-
-    Utils::Debug::debug("重写完成: 总指令数=" + std::to_string(totalInstructions) +
-                       ", 重写指令数=" + std::to_string(rewrittenInstructions));
 }
 
 void ARMRegisterAllocator::rewriteInstruction(ARMInstruction* inst) {

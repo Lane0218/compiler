@@ -128,14 +128,62 @@ fi
 # 执行测试
 # =============================================
 echo -e "\n${COLOR_INFO}🚀 执行测试程序...${COLOR_RESET}"
-qemu-aarch64 "$OUTPUT_BIN"
+
+# 捕获程序输出和返回码
+ACTUAL_OUTPUT_FILE="${OUTPUT_DIR}/${BASE_NAME}.actual"
+if [ -f "${OUTPUT_DIR}/${BASE_NAME}.in" ]; then
+    # 如果有输入文件，使用输入文件
+    qemu-aarch64 "$OUTPUT_BIN" < "${OUTPUT_DIR}/${BASE_NAME}.in" > "$ACTUAL_OUTPUT_FILE" 2>/dev/null
+else
+    # 没有输入文件，直接运行
+    qemu-aarch64 "$OUTPUT_BIN" > "$ACTUAL_OUTPUT_FILE" 2>/dev/null
+fi
 RETURN_CODE=$?
 
-echo -e "${RETURN_CODE}"
+# 将返回码追加到输出文件
+echo "$RETURN_CODE" >> "$ACTUAL_OUTPUT_FILE"
+
+echo -e "  程序退出码: ${RETURN_CODE}"
+
+# =============================================
+# 结果对比
+# =============================================
+EXPECTED_OUTPUT_FILE="${OUTPUT_DIR}/${BASE_NAME}.out"
+if [ -f "$EXPECTED_OUTPUT_FILE" ]; then
+    echo -e "\n${COLOR_INFO}📊 对比测试结果...${COLOR_RESET}"
+    
+    # 创建标准化的临时文件进行对比
+    ACTUAL_NORMALIZED="${OUTPUT_DIR}/${BASE_NAME}.actual.norm"
+    EXPECTED_NORMALIZED="${OUTPUT_DIR}/${BASE_NAME}.expected.norm"
+    
+    # 标准化处理：去除行尾空白，统一换行符
+    sed 's/[[:space:]]*$//' "$ACTUAL_OUTPUT_FILE" | tr -d '\r' > "$ACTUAL_NORMALIZED"
+    sed 's/[[:space:]]*$//' "$EXPECTED_OUTPUT_FILE" | tr -d '\r' > "$EXPECTED_NORMALIZED"
+    
+    # 使用项目中的 cmp.py 进行对比（注意：cmp.py返回1表示相同，0表示不同）
+    python3 ./temp_file/shells/cmp.py --f1 "$ACTUAL_NORMALIZED" --f2 "$EXPECTED_NORMALIZED"
+    if [ $? -eq 1 ]; then
+        echo -e "  ✅ ${COLOR_SUCCESS}测试通过！输出结果与预期一致${COLOR_RESET}"
+        rm -f "$ACTUAL_NORMALIZED" "$EXPECTED_NORMALIZED"
+    else
+        echo -e "  ❌ ${COLOR_ERROR}测试失败！输出结果与预期不一致${COLOR_RESET}"
+        echo -e "\n${COLOR_WARNING}📋 详细对比结果:${COLOR_RESET}"
+        echo -e "${COLOR_INFO}预期输出 (${BASE_NAME}.out):${COLOR_RESET}"
+        cat "$EXPECTED_OUTPUT_FILE" | sed 's/^/  /'
+        echo -e "\n${COLOR_INFO}实际输出:${COLOR_RESET}"
+        cat "$ACTUAL_OUTPUT_FILE" | sed 's/^/  /'
+        echo ""
+        rm -f "$ACTUAL_NORMALIZED" "$EXPECTED_NORMALIZED"
+    fi
+else
+    echo -e "\n${COLOR_WARNING}⚠️  无预期输出文件，跳过结果对比${COLOR_RESET}"
+    echo -e "${COLOR_INFO}实际输出:${COLOR_RESET}"
+    cat "$ACTUAL_OUTPUT_FILE" | sed 's/^/  /'
+fi
 
 # =============================================
 # 清理资源
 # =============================================
 echo -e "\n${COLOR_INFO}🧹 清理资源...${COLOR_RESET}"
-rm -f "$OUTPUT_BIN"
+rm -f "$OUTPUT_BIN" "$ACTUAL_OUTPUT_FILE"
 echo -e "  ✅ 清理完成"
