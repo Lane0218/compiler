@@ -875,7 +875,32 @@ void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
         machineInst = InstructionFactory::createIntToFloat(result, operand);
         break;
     case sysy::Value::kFtoI:
-        machineInst = InstructionFactory::createFloatToInt(result, operand);
+        // 如果源操作数是浮点立即数，特殊处理
+        if (operand.isImmediate()) {
+            // 对于浮点常量0.0，直接转换为整数0，避免浮点寄存器分配问题
+            if (operand.getImmediate() == 0) {
+                // 直接创建MOVE指令将0赋值给结果寄存器
+                auto moveInst = InstructionFactory::createMove(result, OperandFactory::createImmediate(0));
+                moveInst->setComment("Convert float constant 0.0 to int 0");
+                machineInst = std::move(moveInst);
+            } else {
+                // 对于非零浮点常量，创建临时浮点寄存器
+                MachineOperand tempFloatReg = OperandFactory::createTempVirtualReg(VRegType::Float);
+
+                // 先用FMOV指令将浮点常量加载到寄存器
+                auto fmovInst = std::make_unique<MachineInstruction>(MachineOpcode::FMOV);
+                fmovInst->addOperand(tempFloatReg);
+                fmovInst->addOperand(operand);
+                fmovInst->setComment("Load float constant for FCVTZS");
+                currentMBB->addInstruction(std::move(fmovInst));
+
+                // 然后使用浮点寄存器作为FCVTZS的源操作数
+                machineInst = InstructionFactory::createFloatToInt(result, tempFloatReg);
+            }
+        } else {
+            // 源操作数已经是寄存器，直接使用
+            machineInst = InstructionFactory::createFloatToInt(result, operand);
+        }
         break;
     default:
         DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Unsupported unary operation");
