@@ -193,11 +193,37 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
     setupFunctionParameters(irFunc, machineFunc.get());
 
     // 遍历并转换每个基本块
+    bool isFirstBlock = true;
     for (auto &bb : irFunc->getBasicBlocks())
     {
         Utils::Debug::debug("IR->MIR: Converting BB: " + bb->getName());
         auto mirBB = getOrCreateBasicBlock(bb.get());
         currentMBB = mirBB;
+
+        // 如果是入口基本块，添加参数初始化指令
+        if (isFirstBlock) {
+            auto irArgList = irFunc->getEntryBlock()->getArguments();
+            int index = 0;
+            for (auto arg = irArgList.begin(); arg != irArgList.end(); ++arg, ++index) {
+                if (index < 8) {
+                    // 前8个参数通过寄存器传递，需要初始化
+                    VRegType type = TypeConverter::convertIRTypeToVRegType((*arg)->getType());
+                    int vreg = getOrCreateVirtualRegister(arg->get());
+
+                    MachineOperand physReg = OperandFactory::createPhysicalReg(index, type);
+                    MachineOperand virtReg = OperandFactory::createVirtualReg(vreg, type);
+                    auto moveInst = InstructionFactory::createMove(virtReg, physReg);
+                    moveInst->setComment("Initialize parameter " + (*arg)->getName() + " from r" + std::to_string(index));
+
+                    currentMBB->addInstruction(std::move(moveInst));
+
+                    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
+                        "Added parameter initialization: " + (*arg)->getName() +
+                        " (r" + std::to_string(index) + " -> vreg" + std::to_string(vreg) + ")");
+                }
+            }
+            isFirstBlock = false;
+        }
 
         // 遍历并转换基本块中的每条指令
         for (auto &inst : bb->getInstructions())
@@ -254,7 +280,16 @@ void MIRBuilder::setupFunctionParameters(sysy::Function *irFunc, MachineFunction
     for(auto arg=irArgList.begin();arg!=irArgList.end();++arg,++index)
     {
         machineFunc->irArgs[arg->get()]=index;
+
+        // 为每个函数参数创建虚拟寄存器
+        VRegType type = TypeConverter::convertIRTypeToVRegType((*arg)->getType());
+        int vreg = getOrCreateVirtualRegister(arg->get());
+
+        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
+            "Parameter " + (*arg)->getName() + " (index=" + std::to_string(index) +
+            ") -> vreg" + std::to_string(vreg));
     }
+
     // 根据实际IR系统，使用getParamTypes()
     for (auto *paramType : irFunc->getParamTypes())
     {
@@ -1326,9 +1361,11 @@ MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val)
         if(args[val]>=8)
             return OperandFactory::createMemoryOperand(29,8+8*(args.size()-args[val]));
         else
-            return OperandFactory::createPhysicalReg(args[val], type);
-        
-            
+        {
+            // 为函数参数创建虚拟寄存器，而不是直接使用物理寄存器
+            int vreg = getOrCreateVirtualRegister(val);
+            return OperandFactory::createVirtualReg(vreg, type);
+        }
     }
 
     // 检查是否已有虚拟寄存器
