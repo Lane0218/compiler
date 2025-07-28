@@ -283,8 +283,10 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
         }
 
         case ARMInstrType::FCVT:
-        case ARMInstrType::FCVTZS: {
-            // 类型转换：第一个是def，第二个是use
+        case ARMInstrType::FCVTZS:
+        case ARMInstrType::FABS:
+        case ARMInstrType::FMOV: {
+            // 类型转换和浮点单操作数指令：第一个是def，第二个是use
             if (operands.size() >= 2) {
                 if (operands[0].isVirtualRegister()) {
                     defs.insert(operands[0].getValue());
@@ -304,8 +306,52 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
             break;
         }
 
-        case ARMInstrType::MOVZ: {
-            // MOVZ rd, #imm: rd是def，没有use
+        case ARMInstrType::LDP: {
+            // LDP rd1, rd2, [rn, #offset]: rd1和rd2是def，rn是use
+            if (operands.size() >= 3) {
+                // 前两个操作数是def
+                if (operands[0].isVirtualRegister()) {
+                    defs.insert(operands[0].getValue());
+                }
+                if (operands[1].isVirtualRegister()) {
+                    defs.insert(operands[1].getValue());
+                }
+                // 第三个操作数是内存操作数，提取基址寄存器
+                if (operands[2].isMemory()) {
+                    int baseReg = operands[2].getValue();
+                    if (baseReg >= 100) {
+                        uses.insert(baseReg);
+                    }
+                }
+            }
+            break;
+        }
+
+        case ARMInstrType::STP: {
+            // STP rd1, rd2, [rn, #offset]: rd1和rd2是use，rn是use
+            if (operands.size() >= 3) {
+                // 前两个操作数是use
+                if (operands[0].isVirtualRegister()) {
+                    uses.insert(operands[0].getValue());
+                }
+                if (operands[1].isVirtualRegister()) {
+                    uses.insert(operands[1].getValue());
+                }
+                // 第三个操作数是内存操作数，提取基址寄存器
+                if (operands[2].isMemory()) {
+                    int baseReg = operands[2].getValue();
+                    if (baseReg >= 100) {
+                        uses.insert(baseReg);
+                    }
+                }
+            }
+            break;
+        }
+
+        case ARMInstrType::MOVZ:
+        case ARMInstrType::MOVK:
+        case ARMInstrType::MOVN: {
+            // MOVZ/MOVK/MOVN rd, #imm: rd是def，没有use
             if (operands.size() >= 1 && operands[0].isVirtualRegister()) {
                 defs.insert(operands[0].getValue());
             }
@@ -334,11 +380,33 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
             break;
         }
 
+        case ARMInstrType::B:
+        case ARMInstrType::BCOND: {
+            // 无条件和条件跳转：通常没有虚拟寄存器操作数
+            // 但如果有，都是use（比如间接跳转）
+            for (const auto& operand : operands) {
+                if (operand.isVirtualRegister()) {
+                    uses.insert(operand.getValue());
+                }
+            }
+            break;
+        }
+
+        case ARMInstrType::CBZ:
+        case ARMInstrType::CBNZ: {
+            // 比较并跳转：第一个操作数是use
+            if (operands.size() >= 1 && operands[0].isVirtualRegister()) {
+                uses.insert(operands[0].getValue());
+            }
+            break;
+        }
+
         default: {
             // 对于其他指令，采用保守但准确的策略
             // 第一个虚拟寄存器操作数通常是def，其他的是use
-            Utils::Debug::verbose("使用默认def/use分析处理指令类型: " +
-                                std::to_string(static_cast<int>(inst->getType())));
+            Utils::Debug::error("活跃性分析中未处理的指令类型: " +
+                               std::to_string(static_cast<int>(inst->getType())) +
+                               " (需要在ARMLivenessAnalysis::computeDefUse中添加具体的处理逻辑)");
 
             for (size_t i = 0; i < operands.size(); ++i) {
                 if (operands[i].isVirtualRegister()) {

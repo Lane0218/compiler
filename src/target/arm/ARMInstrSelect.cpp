@@ -322,6 +322,7 @@ ARMInstrSelect::InstructionCategory ARMInstrSelect::getInstructionCategory(MIR::
         case MIR::MachineOpcode::MOD:
         case MIR::MachineOpcode::CMP:
         case MIR::MachineOpcode::MOVE:
+        case MIR::MachineOpcode::COPY:
             return InstructionCategory::Arithmetic;
 
         case MIR::MachineOpcode::LOAD:
@@ -356,7 +357,14 @@ ARMInstrSelect::InstructionCategory ARMInstrSelect::getInstructionCategory(MIR::
         case MIR::MachineOpcode::FNEG:
             return InstructionCategory::Float;
 
+        // 特殊指令（暂时归类为Other，需要特殊处理）
+        case MIR::MachineOpcode::PHI:
+        case MIR::MachineOpcode::SELECT:
+            return InstructionCategory::Other;
+
         default:
+            Utils::Debug::error("未分类的MIR指令: " + MIR::opcodeToString(opcode) +
+                               " (需要在getInstructionCategory中添加对应的分类)");
             return InstructionCategory::Other;
     }
 }
@@ -376,7 +384,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectInstruction(c
             return selectFloatInst(mirInst,func);
         default:
             // 对于未处理的指令类型，创建一条注释指令
-            Utils::Debug::warn("未处理的指令类型: " + MIR::opcodeToString(mirInst->getOpcode()));
+            Utils::Debug::error("未处理的指令类型: " + MIR::opcodeToString(mirInst->getOpcode()) +
+                               " (指令分类为Other，需要添加具体的处理逻辑)");
             std::vector<std::unique_ptr<ARMInstruction>> result;
             auto commentInst = std::make_unique<ARMInstruction>(ARMInstrType::B);
             // 添加注释
@@ -648,7 +657,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             armInsts.push_back(std::move(negInst));
             break;
         }
-        case MIR::MachineOpcode::MOVE: {
+        case MIR::MachineOpcode::MOVE:
+        case MIR::MachineOpcode::COPY: {
             // 创建MOV指令
             auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
             
@@ -725,7 +735,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             break;
         }
         default:
-            Utils::Debug::warn("未处理的算术指令: " + MIR::opcodeToString(mirInst->getOpcode()));
+            Utils::Debug::error("未处理的算术指令: " + MIR::opcodeToString(mirInst->getOpcode()) +
+                               " (指令应该在getInstructionCategory中被正确分类)");
             // 添加NOP指令作为占位符
             auto nopInst = std::make_unique<ARMInstruction>(ARMInstrType::B);
             armInsts.push_back(std::move(nopInst));
@@ -961,7 +972,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
         }
         default:
             // 对于其他内存相关指令，生成注释指令
-            Utils::Debug::warn("未处理的内存指令类型: " + MIR::opcodeToString(mirInst->getOpcode()));
+            Utils::Debug::error("未处理的内存指令类型: " + MIR::opcodeToString(mirInst->getOpcode()) +
+                               " (指令应该在getInstructionCategory中被正确分类)");
             break;
     }
     
@@ -1287,7 +1299,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             break;
         }
         default:
-            Utils::Debug::warn("未处理的控制流指令: " + MIR::opcodeToString(mirInst->getOpcode()));
+            Utils::Debug::error("未处理的控制流指令: " + MIR::opcodeToString(mirInst->getOpcode()) +
+                               " (指令应该在getInstructionCategory中被正确分类)");
             // 添加NOP指令作为占位符
             auto nopInst = std::make_unique<ARMInstruction>(ARMInstrType::B);
             armInsts.push_back(std::move(nopInst));
@@ -1398,18 +1411,45 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
         case MIR::MachineOpcode::FCVTZS: {
             // 浮点转整数
             auto vcvtInst = std::make_unique<ARMInstruction>(ARMInstrType::FCVTZS);
-            
+
             // 添加操作数
             if (mirInst->getNumOperands() >= 2) {
                 vcvtInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
                 vcvtInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器
             }
-            
+
             armInsts.push_back(std::move(vcvtInst));
             break;
         }
+        case MIR::MachineOpcode::FABS: {
+            // 浮点绝对值
+            auto fabsInst = std::make_unique<ARMInstruction>(ARMInstrType::FABS);
+
+            // 添加操作数
+            if (mirInst->getNumOperands() >= 2) {
+                fabsInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
+                fabsInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器
+            }
+
+            armInsts.push_back(std::move(fabsInst));
+            break;
+        }
+        case MIR::MachineOpcode::FNEG: {
+            // 浮点取负
+            auto fnegInst = std::make_unique<ARMInstruction>(ARMInstrType::FNEG);
+
+            // 添加操作数
+            if (mirInst->getNumOperands() >= 2) {
+                fnegInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
+                fnegInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器
+            }
+
+            armInsts.push_back(std::move(fnegInst));
+            break;
+        }
         default:
-            Utils::Debug::warn("未处理的浮点指令: " + MIR::opcodeToString(mirInst->getOpcode()));
+            Utils::Debug::error("未处理的浮点指令: " + MIR::opcodeToString(mirInst->getOpcode()) +
+                               " (指令应该在getInstructionCategory中被正确分类)");
             // 添加NOP指令作为占位符
             auto nopInst = std::make_unique<ARMInstruction>(ARMInstrType::B);
             armInsts.push_back(std::move(nopInst));
