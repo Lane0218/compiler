@@ -49,6 +49,10 @@
 **/*.rlog
 **/*.mlog
 
+# SysY源文件（但保留classtest目录中的）
+*.sy
+!classtest/**/*.sy
+
 temp_file/log/
 temp_file/my_mid/
 temp_file/testLOG/
