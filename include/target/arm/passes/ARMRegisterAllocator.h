@@ -207,14 +207,26 @@ private:
 
     /**
      * @brief 添加循环相关的干涉边
-     * 
+     *
      * 对循环变量进行特殊处理
-     * 
+     *
      * @param cfInfo 控制流分析结果
      * @param livenessInfo 活跃性分析结果
      */
     void addLoopInterferences(const Analysis::ARMControlFlowInfo& cfInfo,
                             const Analysis::ARMLivenessInfo& livenessInfo);
+
+    /**
+     * @brief 添加函数参数的特殊干涉边
+     *
+     * 确保函数参数与其生命周期内定义的所有变量都有干涉边，
+     * 防止寄存器分配冲突
+     *
+     * @param func ARM函数
+     * @param livenessInfo 活跃性分析结果
+     */
+    void addFunctionParameterInterferences(ARMFunction* func,
+                                         const Analysis::ARMLivenessInfo& livenessInfo);
     
     /**
      * @brief 添加干涉边

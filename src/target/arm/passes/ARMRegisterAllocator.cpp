@@ -376,6 +376,9 @@ void ARMRegisterAllocator::buildInterferenceGraph(ARMFunction* func,
     // 3. 添加循环相关的干涉边
     addLoopInterferences(cfInfo, livenessInfo);
 
+    // 4. 添加函数参数的特殊干涉边
+    addFunctionParameterInterferences(func, livenessInfo);
+
     // 统计干涉图信息
     int totalEdges = 0;
     for (const auto& [vreg, neighbors] : interferenceGraph) {
@@ -1887,6 +1890,80 @@ void ARMRegisterAllocator::rewriteInstruction(ARMInstruction* inst) {
 
     if (!hasRewrite) {
         Utils::Debug::verbose("指令无需重写（无虚拟寄存器）");
+    }
+}
+
+void ARMRegisterAllocator::addFunctionParameterInterferences(ARMFunction* func,
+                                                           const Analysis::ARMLivenessInfo& livenessInfo) {
+    Utils::Debug::verbose("添加函数参数的特殊干涉边");
+
+    // 收集函数参数（通常是mir0, mir1, mir2等）
+    std::set<int> functionParams;
+
+    // 查找函数入口基本块中定义的参数
+    auto& blocks = func->getBasicBlocks();
+    if (!blocks.empty()) {
+        ARMBasicBlock* entryBlock = blocks[0].get();
+        const auto& entryInfo = livenessInfo.getBlockInfo(entryBlock);
+
+        // 函数参数通常是mir0-mir9范围内的寄存器
+        for (int def : entryInfo.defs) {
+            if (def >= 10000 && def < 10010) { // mir0-mir9
+                functionParams.insert(def);
+            }
+        }
+    }
+
+    if (functionParams.empty()) {
+        Utils::Debug::verbose("未找到函数参数");
+        return;
+    }
+
+    // 为每个函数参数找到最后使用的基本块
+    std::map<int, ARMBasicBlock*> paramLastUseBlock;
+
+    for (int param : functionParams) {
+        ARMBasicBlock* lastUseBlock = nullptr;
+
+        // 遍历所有基本块，找到参数的最后使用
+        for (auto& bb : blocks) {
+            ARMBasicBlock* block = bb.get();
+            const auto& blockInfo = livenessInfo.getBlockInfo(block);
+
+            if (blockInfo.uses.count(param) > 0) {
+                lastUseBlock = block;
+            }
+        }
+
+        if (lastUseBlock) {
+            paramLastUseBlock[param] = lastUseBlock;
+        }
+    }
+
+    // 对每个函数参数，添加与其生命周期内定义的所有变量的干涉边
+    for (int param : functionParams) {
+        if (paramLastUseBlock.find(param) == paramLastUseBlock.end()) {
+            continue; // 参数未被使用
+        }
+
+        Utils::Debug::verbose("为参数 " + VRegPrinter::formatVReg(param) + " 添加特殊干涉边");
+
+        // 遍历所有基本块，找到在参数生命周期内定义的变量
+        for (auto& bb : blocks) {
+            ARMBasicBlock* block = bb.get();
+            const auto& blockInfo = livenessInfo.getBlockInfo(block);
+
+            // 检查这个基本块是否在参数的生命周期内
+            // 简化处理：如果基本块定义了任何变量，且参数在某个地方被使用，就添加干涉边
+            for (int def : blockInfo.defs) {
+                if (def >= 100 && def != param) { // 排除物理寄存器和参数自身
+                    // 添加干涉边
+                    addInterference(param, def);
+                    Utils::Debug::verbose("添加函数参数干涉边: " + VRegPrinter::formatVReg(param) +
+                                        " <-> " + VRegPrinter::formatVReg(def));
+                }
+            }
+        }
     }
 }
 
