@@ -1131,7 +1131,33 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     Utils::Debug::error("条件类型不是立即数！使用默认的NE条件码");
                     armCond = ARMCondition::NE;
                 }
-                
+
+                // 检查条件值是否为常量
+                if (condition.isImmediate()) {
+                    int condValue = condition.getImmediate();
+                    Utils::Debug::info("条件值为常量: " + std::to_string(condValue));
+
+                    // 转换为ARM操作数
+                    auto armTrueTarget = convertOperand(trueTarget,func);
+                    auto armFalseTarget = convertOperand(falseTarget,func);
+
+                    // 如果条件值为常量，直接生成无条件跳转
+                    if (condValue != 0) {
+                        // 条件为真，直接跳转到真分支
+                        auto uncondBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::B);
+                        uncondBranchInst->addOperand(armTrueTarget);
+                        armInsts.push_back(std::move(uncondBranchInst));
+                        Utils::Debug::info("生成无条件跳转到真分支（条件值非零）");
+                    } else {
+                        // 条件为假，直接跳转到假分支
+                        auto uncondBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::B);
+                        uncondBranchInst->addOperand(armFalseTarget);
+                        armInsts.push_back(std::move(uncondBranchInst));
+                        Utils::Debug::info("生成无条件跳转到假分支（条件值为零）");
+                    }
+                    break; // 处理完成，退出
+                }
+
                 // 转换为ARM操作数
                 auto armTrueTarget = convertOperand(trueTarget,func);
                 auto armFalseTarget = convertOperand(falseTarget,func);
