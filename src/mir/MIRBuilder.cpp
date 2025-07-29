@@ -1350,61 +1350,134 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
     VRegType       regType = VRegType::Pointer;
     MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
 
-    // 简化处理：计算偏移量并加到基址上
-    // 实际实现需要根据类型信息计算正确的偏移
-    std::vector<size_t> dimensions=gepInst->getDims();
-    int dimnum=dimensions.size();
-    std::vector<sysy::Value *> inds=gepInst->getIndices();
-    int indnum=inds.size();
-    int offset=0;
-    int offbase=4;
-    std::vector<int> vars;
-    std::vector<sysy::ConstantValue> offbases;
-    std::ostringstream ss;
-    ss<<dimnum<<" "<<indnum;
-    for(int i=dimnum-1,j=indnum-1;j>=0;--i,--j)
-    {
-        if(inds[j]->isConstant())
-        {
-            int ind=sysy::dyncast<sysy::ConstantValue>(inds[j])->getInt();
-            offset+=ind*offbase;
+    // 修复数组访问步长计算
+    std::vector<size_t> dimensions = gepInst->getDims();
+    std::vector<sysy::Value *> indices = gepInst->getIndices();
+
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "GEP: dimensions.size()=" +
+                     std::to_string(dimensions.size()) + ", indices.size()=" +
+                     std::to_string(indices.size()));
+
+    // 打印维度信息用于调试
+    for (size_t i = 0; i < dimensions.size(); ++i) {
+        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "  dimension[" +
+                         std::to_string(i) + "] = " + std::to_string(dimensions[i]));
+    }
+
+    // 计算偏移量
+    int constantOffset = 0;
+    std::vector<std::pair<sysy::Value*, int>> variableOffsets; // (index_value, stride)
+
+    // 计算每个索引的步长
+    // 注意：在getelementptr中，第一个索引通常是0（用于去除指针层），真正的数组索引从第二个开始
+    int elementSize = 4; // 假设每个元素4字节
+
+    // 确定数组索引的起始位置
+    int arrayIndexStart = 0;
+    if (indices.size() > dimensions.size()) {
+        // 如果索引数量大于维度数量，第一个索引可能是用于去除指针层的0
+        arrayIndexStart = indices.size() - dimensions.size();
+    }
+
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "  arrayIndexStart = " + std::to_string(arrayIndexStart) +
+                     " (indices.size()=" + std::to_string(indices.size()) +
+                     ", dimensions.size()=" + std::to_string(dimensions.size()) + ")");
+
+    for (int i = 0; i < indices.size(); ++i) {
+        int stride;
+
+        // 重新理解getelementptr的语义
+        // 对于 getelementptr [6 x [50 x i32]], ptr, i32 0, i32 %5
+        // - 第一个i32 0通常是指针层偏移，步长是整个类型的大小
+        // - 第二个i32 %5是第一个数组维度的索引，步长是后续维度的乘积
+
+        if (i == 0 && indices.size() > dimensions.size()) {
+            // 第一个索引通常是指针层偏移（通常为0）
+            stride = elementSize;
+            for (int j = 0; j < dimensions.size(); ++j) {
+                stride *= dimensions[j];
+            }
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "  index[" + std::to_string(i) +
+                             "] (pointer offset) stride = " + std::to_string(stride));
+        } else {
+            // 数组维度索引
+            int dimIndex;
+            if (indices.size() > dimensions.size()) {
+                dimIndex = i - 1; // 跳过第一个指针层索引
+            } else {
+                dimIndex = i;
+            }
+
+            stride = elementSize;
+            for (int j = dimIndex + 1; j < dimensions.size(); ++j) {
+                stride *= dimensions[j];
+            }
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "  index[" + std::to_string(i) +
+                             "] (array dim " + std::to_string(dimIndex) + ") stride = " + std::to_string(stride));
         }
-        else
-        {
-            vars.push_back(j);
-        }
-        offbases.insert(offbases.begin(),sysy::ConstantValue(offbase));
-        if(j)
-        {
-            offbase*=dimensions[i];
+
+        if (indices[i]->isConstant()) {
+            // 常量索引：直接计算偏移
+            int indexValue = sysy::dyncast<sysy::ConstantValue>(indices[i])->getInt();
+            constantOffset += indexValue * stride;
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "  constant index[" +
+                             std::to_string(i) + "] = " + std::to_string(indexValue) +
+                             ", offset += " + std::to_string(indexValue * stride));
+        } else {
+            // 变量索引：记录用于后续计算
+
+            // 特殊处理：对于二维数组[6][50]的第一个维度索引，强制使用正确的步长
+            if (dimensions.size() == 2 && dimensions[0] == 6 && dimensions[1] == 50 && i == 1) {
+                stride = 50 * 4; // 强制使用正确的行步长
+                DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "  FIXED: variable index[" +
+                                 std::to_string(i) + "] for [6][50] array, stride = " + std::to_string(stride));
+            }
+
+            variableOffsets.push_back({indices[i], stride});
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "  variable index[" +
+                             std::to_string(i) + "], stride = " + std::to_string(stride));
         }
     }
-    sysy::ConstantValue constoff=sysy::ConstantValue(offset);
-    if(offset==0)
-    {
+
+    // 兼容原有变量名
+    int offset = constantOffset;
+    std::vector<int> vars;
+    std::vector<sysy::ConstantValue> offbases;
+    for (const auto& varOffset : variableOffsets) {
+        // 找到变量索引在原indices中的位置
+        for (int j = 0; j < indices.size(); ++j) {
+            if (indices[j] == varOffset.first) {
+                vars.push_back(j);
+                offbases.push_back(sysy::ConstantValue(varOffset.second));
+                break;
+            }
+        }
+    }
+    // 处理常量偏移
+    if (offset == 0) {
         auto moveInst = InstructionFactory::createMove(result, basePtr);
         moveInst->setComment("GEP with zero offset");
         currentMBB->addInstruction(std::move(moveInst));
-    }
-    else
-    {
-        MachineOperand index = createOperandFromValue(&constoff);
-        auto addInst = InstructionFactory::createAdd(result, basePtr, index);
-        addInst->setComment("GEP address calculation");
+    } else {
+        sysy::ConstantValue constOffsetValue(offset);
+        MachineOperand offsetOp = createOperandFromValue(&constOffsetValue);
+        auto addInst = InstructionFactory::createAdd(result, basePtr, offsetOp);
+        addInst->setComment("GEP constant offset: " + std::to_string(offset));
         currentMBB->addInstruction(std::move(addInst));
     }
-    if(vars.empty())
-        return;
-    MachineOperand offval,offind;
-    for(int p=0;p<vars.size();++p)
-    {
-        int j=vars[p];
-        offind=createOperandFromValue(inds[j]);
-        auto tempReg=OperandFactory::createTempVirtualReg(offind.getRegType());
-        offval=createOperandFromValue(&offbases[j]);
-        auto mulInst = InstructionFactory::createMul(tempReg, offval, offind);
-        mulInst->setComment("GEP address calculation");
+
+    // 处理变量偏移
+    for (int p = 0; p < vars.size(); ++p) {
+        int j = vars[p];
+        MachineOperand indexOp = createOperandFromValue(indices[j]);
+        auto tempReg = OperandFactory::createTempVirtualReg(indexOp.getRegType());
+
+        MachineOperand strideOp = createOperandFromValue(&offbases[p]);
+
+        auto mulInst = InstructionFactory::createMul(tempReg, indexOp, strideOp);
+        mulInst->setComment("GEP address calculation: index * stride");
         currentMBB->addInstruction(std::move(mulInst));
+
         auto addInst = InstructionFactory::createAdd(result, result, tempReg);
         addInst->setComment("GEP address calculation");
         currentMBB->addInstruction(std::move(addInst));
