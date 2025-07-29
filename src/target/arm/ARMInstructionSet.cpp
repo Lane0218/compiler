@@ -38,7 +38,7 @@ const std::unordered_map<Opcode, std::string> InstructionSet::opcodeNames = {
 
     // 3. 单精度浮点指令
     { Opcode::FADD, "FADD" }, { Opcode::FSUB, "FSUB" }, { Opcode::FMUL, "FMUL" }, { Opcode::FDIV, "FDIV" }, { Opcode::FABS, "FABS" },
-    { Opcode::FNEG, "FNEG" }, { Opcode::FMOV, "FMOV" }, { Opcode::FCMP, "FCMP" }, { Opcode::FCVT, "FCVT" }, { Opcode::FCVTZS, "FCVTZS" },
+    { Opcode::FNEG, "FNEG" }, { Opcode::FMOV, "FMOV" }, { Opcode::FCMP, "FCMP" }, { Opcode::FCVT, "FCVT" }, { Opcode::SCVTF, "SCVTF" }, { Opcode::FCVTZS, "FCVTZS" },
 
     // 4. 内存与栈操作
     { Opcode::LDP, "LDP" }, { Opcode::STP, "STP" }, { Opcode::ADRP, "ADRP" },

@@ -81,7 +81,8 @@ enum class Opcode
     FNEG, // 浮点取负
     FMOV, // 浮点数据移动
     FCMP, // 浮点比较
-    FCVT, // 整数转浮点
+    FCVT, // 浮点精度转换 (如double到float)
+    SCVTF, // 有符号整数转浮点
     FCVTZS, // 浮点转整数(向零舍入)
 
     // 4. 内存与栈操作

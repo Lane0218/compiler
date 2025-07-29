@@ -120,15 +120,15 @@ bool ARMInstruction::modifiesRegister(int regNum) const {
 
 std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
     std::ostringstream oss;
-    
+
     switch (type) {
         case ARMOperandType::REGISTER:
             // 如果是被标记为alloca的操作数，特殊处理
-            if(ifAlloca) {
+            if(ifAlloca && module && funct) {
                 Utils::Debug::warn("Alloca: " + std::to_string(value));
-                
+
                 if (value >= 100) { // 虚拟寄存器
-                    int offset = module ? module->getVarOffset(funct, value) : 0;
+                    int offset = module->getVarOffset(funct, value);
                     if(offset!=0)
                         oss <<"[x29,#"<<offset<<"]";
                     else
@@ -138,9 +138,12 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
             }
             
             if (value >= 100) { // 虚拟寄存器
-                Utils::Debug::warn("在toString中发现未分配的虚拟寄存器: vreg" + std::to_string(value));
+                // 只在有module和funct参数时输出警告（实际汇编生成时）
+                if (module && funct) {
+                    Utils::Debug::warn("在toString中发现未分配的虚拟寄存器: vreg" + std::to_string(value));
+                }
                 oss << "vreg" << value;
-            } 
+            }
             else if (value == 31) {
                 if (isSP) {
                     oss << "sp";  // 栈指针
@@ -155,7 +158,13 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
                         oss << "w" << value;
                         break;
                     case ARMRegType::FLOAT:
-                        oss << "s" << value;
+                        // 浮点寄存器：V0-V31对应枚举值33-64，需要转换为s0-s31
+                        if (value >= 33 && value <= 64) {
+                            oss << "s" << (value - 33);
+                        } else {
+                            // 如果不在预期范围内，直接输出（可能是虚拟寄存器）
+                            oss << "s" << value;
+                        }
                         break;
                     case ARMRegType::ADDR:
                     default:
@@ -387,14 +396,8 @@ std::string ARMInstruction::toString() const {
                 oss << ", ";
             }
             
-            // 特殊处理ADD指令的:lo12:符号
-            if (type == ARMInstrType::ADD && i == 2 && 
-                operands[i].isLabel() && 
-                operands[i].getLabel().find(":lo12:") == 0) {
-                oss << operands[i].toString();
-            } else {
-                oss << operands[i].toString();
-            }
+            // 使用统一的字符串化方法
+            oss << operands[i].toStringR(nullptr, nullptr);
             
             // 特殊处理MOVZ和MOVK指令的移位参数
             if ((type == ARMInstrType::MOVZ || type == ARMInstrType::MOVK) && i == 1 && i + 1 < operands.size()) {
