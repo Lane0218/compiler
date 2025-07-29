@@ -15,7 +15,7 @@
 #include "ARMOptimizer.h"
 #include "Debug.h"
 #include "SysYIRGenerator.h"
-#include "utils/VirtualRegister.h"
+#include "VirtualRegister.h"
 #include <cstdlib>
 #include <fstream>
 #include <getopt.h>

@@ -21,7 +21,7 @@
 #include "ARMRegisterInfo.h"
 #include "ARMInstruction.h"
 #include "Debug.h" // 添加Debug头文件
-#include "utils/VirtualRegister.h"
+#include "VirtualRegister.h"
 #include <iostream>
 #include <memory>
 #include <sstream>
