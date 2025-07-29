@@ -84,7 +84,20 @@ void MIRBuilder::lowerGlobalVariables(sysy::Module *irModule)
         if (auto *globalVar = sysy::dyncast<sysy::GlobalValue>(globalVal))
         {
             VRegType type = TypeConverter::convertIRTypeToVRegType(globalVar->getType());
-            size_t   size = TypeConverter::getTypeSize(globalVar->getType());
+
+            // 获取全局变量的实际类型（去掉指针层）
+            sysy::Type* actualType = globalVar->getType();
+            if (actualType->isPointer()) {
+                auto ptrType = static_cast<sysy::PointerType*>(actualType);
+                actualType = ptrType->getBaseType();
+            }
+
+            size_t size = TypeConverter::getTypeSize(actualType);
+
+            // 调试信息：打印全局变量的类型和大小
+            DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "Global variable: " + globalVar->getName() +
+                          ", IR type kind: " + std::to_string(globalVar->getType()->getKind()) +
+                          ", calculated size: " + std::to_string(size));
 
             auto machineGlobal = std::make_unique<MachineGlobalVariable>(globalVar->getName(), type, size);
 
@@ -193,11 +206,37 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
     setupFunctionParameters(irFunc, machineFunc.get());
 
     // 遍历并转换每个基本块
+    bool isFirstBlock = true;
     for (auto &bb : irFunc->getBasicBlocks())
     {
         Utils::Debug::debug("IR->MIR: Converting BB: " + bb->getName());
         auto mirBB = getOrCreateBasicBlock(bb.get());
         currentMBB = mirBB;
+
+        // 如果是入口基本块，添加参数初始化指令
+        if (isFirstBlock) {
+            auto irArgList = irFunc->getEntryBlock()->getArguments();
+            int index = 0;
+            for (auto arg = irArgList.begin(); arg != irArgList.end(); ++arg, ++index) {
+                if (index < 8) {
+                    // 前8个参数通过寄存器传递，需要初始化
+                    VRegType type = TypeConverter::convertIRTypeToVRegType((*arg)->getType());
+                    int vreg = getOrCreateVirtualRegister(arg->get());
+
+                    MachineOperand physReg = OperandFactory::createPhysicalReg(index, type);
+                    MachineOperand virtReg = OperandFactory::createVirtualReg(vreg, type);
+                    auto moveInst = InstructionFactory::createMove(virtReg, physReg);
+                    moveInst->setComment("Initialize parameter " + (*arg)->getName() + " from r" + std::to_string(index));
+
+                    currentMBB->addInstruction(std::move(moveInst));
+
+                    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
+                        "Added parameter initialization: " + (*arg)->getName() +
+                        " (r" + std::to_string(index) + " -> vreg" + std::to_string(vreg) + ")");
+                }
+            }
+            isFirstBlock = false;
+        }
 
         // 遍历并转换基本块中的每条指令
         for (auto &inst : bb->getInstructions())
@@ -254,7 +293,16 @@ void MIRBuilder::setupFunctionParameters(sysy::Function *irFunc, MachineFunction
     for(auto arg=irArgList.begin();arg!=irArgList.end();++arg,++index)
     {
         machineFunc->irArgs[arg->get()]=index;
+
+        // 为每个函数参数创建虚拟寄存器
+        VRegType type = TypeConverter::convertIRTypeToVRegType((*arg)->getType());
+        int vreg = getOrCreateVirtualRegister(arg->get());
+
+        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
+            "Parameter " + (*arg)->getName() + " (index=" + std::to_string(index) +
+            ") -> vreg" + std::to_string(vreg));
     }
+
     // 根据实际IR系统，使用getParamTypes()
     for (auto *paramType : irFunc->getParamTypes())
     {
@@ -441,6 +489,9 @@ void MIRBuilder::lowerInstruction(sysy::Instruction *irInst)
     case sysy::Value::kIToF:
         lowerUnaryInst(irInst); // 类型转换作为一元运算处理
         break;
+    case sysy::Value::kZext:
+        lowerZextInst(static_cast<sysy::ZextInst *>(irInst));
+        break;
 
     // GetElementPtr指令
     case sysy::Value::kGetElementPtr:
@@ -549,8 +600,62 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
 
     case MachineOpcode::CMP:
     case MachineOpcode::FCMP:
-        machineInst = InstructionFactory::createCompare(lhs, rhs);
-        machineInst->addOperand(result);
+        // 检查比较指令的使用情况
+        // 如果比较结果只用于条件分支，不添加结果寄存器
+        {
+            bool onlyUsedForBranch = true;
+
+            // 检查这个比较指令的所有使用
+            for (auto use : binInst->getUses()) {
+                sysy::User* user = use->getUser();
+                if (auto condBrInst = dynamic_cast<sysy::CondBrInst*>(user)) {
+                    // 用于条件分支，这是正常的
+                    continue;
+                } else if (auto uncondBrInst = dynamic_cast<sysy::UncondBrInst*>(user)) {
+                    // 用于无条件分支，这是正常的
+                    continue;
+                } else if (auto zextInst = dynamic_cast<sysy::ZextInst*>(user)) {
+                    // 用于零扩展，说明需要存储结果
+                    onlyUsedForBranch = false;
+                    break;
+                } else {
+                    // 其他使用，需要存储结果
+                    onlyUsedForBranch = false;
+                    break;
+                }
+            }
+
+            machineInst = InstructionFactory::createCompare(lhs, rhs);
+
+            // 只有在需要存储结果时才添加结果寄存器
+            if (!onlyUsedForBranch) {
+                machineInst->addOperand(result);
+            }
+
+            // 添加比较类型信息到注释中
+            std::string cmpTypeStr = "unknown";
+            switch (binInst->getKind()) {
+                case sysy::Value::kICmpEQ: cmpTypeStr = "eq"; break;
+                case sysy::Value::kICmpNE: cmpTypeStr = "ne"; break;
+                case sysy::Value::kICmpLT: cmpTypeStr = "lt"; break;
+                case sysy::Value::kICmpGT: cmpTypeStr = "gt"; break;
+                case sysy::Value::kICmpLE: cmpTypeStr = "le"; break;
+                case sysy::Value::kICmpGE: cmpTypeStr = "ge"; break;
+                case sysy::Value::kFCmpEQ: cmpTypeStr = "feq"; break;
+                case sysy::Value::kFCmpNE: cmpTypeStr = "fne"; break;
+                case sysy::Value::kFCmpLT: cmpTypeStr = "flt"; break;
+                case sysy::Value::kFCmpGT: cmpTypeStr = "fgt"; break;
+                case sysy::Value::kFCmpLE: cmpTypeStr = "fle"; break;
+                case sysy::Value::kFCmpGE: cmpTypeStr = "fge"; break;
+                default: break;
+            }
+
+            std::string comment = "Compare type: " + cmpTypeStr;
+            if (onlyUsedForBranch) {
+                comment += " (branch-only)";
+            }
+            machineInst->setComment(comment);
+        }
         break;
 
     case MachineOpcode::FADD:
@@ -770,7 +875,32 @@ void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
         machineInst = InstructionFactory::createIntToFloat(result, operand);
         break;
     case sysy::Value::kFtoI:
-        machineInst = InstructionFactory::createFloatToInt(result, operand);
+        // 如果源操作数是浮点立即数，特殊处理
+        if (operand.isImmediate()) {
+            // 对于浮点常量0.0，直接转换为整数0，避免浮点寄存器分配问题
+            if (operand.getImmediate() == 0) {
+                // 直接创建MOVE指令将0赋值给结果寄存器
+                auto moveInst = InstructionFactory::createMove(result, OperandFactory::createImmediate(0));
+                moveInst->setComment("Convert float constant 0.0 to int 0");
+                machineInst = std::move(moveInst);
+            } else {
+                // 对于非零浮点常量，创建临时浮点寄存器
+                MachineOperand tempFloatReg = OperandFactory::createTempVirtualReg(VRegType::Float);
+
+                // 先用FMOV指令将浮点常量加载到寄存器
+                auto fmovInst = std::make_unique<MachineInstruction>(MachineOpcode::FMOV);
+                fmovInst->addOperand(tempFloatReg);
+                fmovInst->addOperand(operand);
+                fmovInst->setComment("Load float constant for FCVTZS");
+                currentMBB->addInstruction(std::move(fmovInst));
+
+                // 然后使用浮点寄存器作为FCVTZS的源操作数
+                machineInst = InstructionFactory::createFloatToInt(result, tempFloatReg);
+            }
+        } else {
+            // 源操作数已经是寄存器，直接使用
+            machineInst = InstructionFactory::createFloatToInt(result, operand);
+        }
         break;
     default:
         DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Unsupported unary operation");
@@ -781,6 +911,42 @@ void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
     {
         currentMBB->addInstruction(std::move(machineInst));
     }
+}
+
+void MIRBuilder::lowerZextInst(sysy::ZextInst *zextInst)
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting zext instruction");
+
+    // 获取源操作数
+    MachineOperand source = createOperandFromValue(zextInst->getValue());
+
+    // 创建目标寄存器
+    int resultReg = getOrCreateVirtualRegister(zextInst);
+    VRegType regType = TypeConverter::convertIRTypeToVRegType(zextInst->getType());
+    MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
+
+    // 检查源操作数是否来自比较指令
+    sysy::Value* sourceValue = zextInst->getValue();
+    if (sourceValue && (sourceValue->getKind() >= sysy::Value::kICmpEQ &&
+                       sourceValue->getKind() <= sysy::Value::kFCmpGE)) {
+        // 源操作数是比较指令的结果，需要特殊处理
+        // 在ARM中，比较结果需要通过CSET指令从标志位获取
+        auto csetInst = InstructionFactory::createMove(result, source);
+        csetInst->setComment("Zero extension from comparison result (needs CSET in ARM)");
+        currentMBB->addInstruction(std::move(csetInst));
+    } else {
+        // 普通的零扩展，使用move指令
+        auto moveInst = InstructionFactory::createMove(result, source);
+        moveInst->setComment("Zero extension from " +
+                            TypeConverter::getIRTypeName(zextInst->getSourceType()) +
+                            " to " +
+                            TypeConverter::getIRTypeName(zextInst->getTargetType()));
+        currentMBB->addInstruction(std::move(moveInst));
+    }
+
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
+        "Generated zext: " + zextInst->getValue()->getName() +
+        " -> " + zextInst->getName());
 }
 
 void MIRBuilder::lowerLoadInst(sysy::LoadInst *loadInst)
@@ -1326,9 +1492,11 @@ MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val)
         if(args[val]>=8)
             return OperandFactory::createMemoryOperand(29,8+8*(args.size()-args[val]));
         else
-            return OperandFactory::createPhysicalReg(args[val], type);
-        
-            
+        {
+            // 为函数参数创建虚拟寄存器，而不是直接使用物理寄存器
+            int vreg = getOrCreateVirtualRegister(val);
+            return OperandFactory::createVirtualReg(vreg, type);
+        }
     }
 
     // 检查是否已有虚拟寄存器

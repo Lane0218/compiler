@@ -30,7 +30,7 @@ const std::unordered_map<Opcode, std::string> InstructionSet::opcodeNames = {
     { Opcode::MOV, "MOV" }, {Opcode::NEG, "NEG" },
     { Opcode::MOVZ, "MOVZ" }, { Opcode::MOVK, "MOVK" }, { Opcode::MOVN, "MOVN" },
     { Opcode::LDR, "LDR" },
-    { Opcode::STR, "STR" }, { Opcode::CMP, "CMP" },
+    { Opcode::STR, "STR" }, { Opcode::CMP, "CMP" }, { Opcode::CSET, "CSET" }, { Opcode::CBNZ, "CBNZ" },
 
     // 2. 控制流指令
     { Opcode::B, "B" }, { Opcode::BCOND, "B.cond" }, // 占位符，实际使用时会被替换

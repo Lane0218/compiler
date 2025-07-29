@@ -14,11 +14,10 @@ type: "always_apply"
 
 **测试运行步骤：**
 ```bash
-./ljc_arm.sh ./testdata/functional/21_if_test2.sy
-```
-其中：
-- `./ljc_arm.sh` 是测试脚本
-- `./testdata/functional/21_if_test2.sy` 是测试用例的源程序路径
+./ljc_arm.sh <测试用例路径>          # 完整编译并测试
+./ljc_arm.sh <测试用例路径> --skip-compile  # 跳过编译，直接测试修改后的汇编
+```  
+**使用逻辑**：若怀疑汇编生成问题，可手动修改`.opt.s`后跳过编译快速验证假设。
 
 **输出说明：**
 运行后会在项目根目录下生成一个以源程序名称命名的目录（即`21_if_test2/`），该目录包含：

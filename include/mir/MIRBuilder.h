@@ -92,6 +92,7 @@ private:
     MachineOperand materializeImmediateIfNeeded(const MachineOperand &op, sysy::Value *origin);
     void lowerBinaryInst(sysy::Instruction *binInst);
     void lowerUnaryInst(sysy::Instruction *unInst);
+    void lowerZextInst(sysy::ZextInst *zextInst);
     void lowerLoadInst(sysy::LoadInst *loadInst);
     void lowerStoreInst(sysy::StoreInst *storeInst);
     void lowerAllocaInst(sysy::AllocaInst *allocaInst);
