@@ -1,5 +1,5 @@
 ---
-type: "always_apply"
+alwaysApply: true
 ---
 
 以下是完整的编译与测试流程，以便验证你修复的编译器bug是否已经解决：
