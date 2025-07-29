@@ -234,6 +234,7 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
                         "Added parameter initialization: " + (*arg)->getName() +
                         " (r" + std::to_string(index) + " -> vreg" + std::to_string(vreg) + ")");
                 }
+                // 注意：第9个及以后的参数不在这里初始化，而是在convertValue中按需处理
             }
             isFirstBlock = false;
         }
@@ -294,13 +295,20 @@ void MIRBuilder::setupFunctionParameters(sysy::Function *irFunc, MachineFunction
     {
         machineFunc->irArgs[arg->get()]=index;
 
-        // 为每个函数参数创建虚拟寄存器
-        VRegType type = TypeConverter::convertIRTypeToVRegType((*arg)->getType());
-        int vreg = getOrCreateVirtualRegister(arg->get());
+        // 只为前8个参数（寄存器参数）创建虚拟寄存器
+        // 栈参数（第9个及以后）将在convertValue中直接创建为内存操作数
+        if (index < 8) {
+            VRegType type = TypeConverter::convertIRTypeToVRegType((*arg)->getType());
+            int vreg = getOrCreateVirtualRegister(arg->get());
 
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
-            "Parameter " + (*arg)->getName() + " (index=" + std::to_string(index) +
-            ") -> vreg" + std::to_string(vreg));
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
+                "Parameter " + (*arg)->getName() + " (index=" + std::to_string(index) +
+                ") -> vreg" + std::to_string(vreg));
+        } else {
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
+                "Stack parameter " + (*arg)->getName() + " (index=" + std::to_string(index) +
+                ") will be handled as memory operand");
+        }
     }
 
     // 根据实际IR系统，使用getParamTypes()
@@ -1309,10 +1317,34 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
     MachineOperand basePtr = createOperandFromValueAndDeglobalize(gepInst->getOperand(0));
     if(basePtr.isMemory())
     {
-        int            lhsrReg = getOrCreateVirtualRegister(gepInst->getOperand(0));//创建一个对应的虚拟寄存器
-        VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(gepInst->getOperand(0)->getType());
-        MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, lhsType);
-        basePtr=lhsr;
+        // 检查是否为栈参数
+        auto args = currentMF->irArgs;
+        sysy::Value* baseValue = gepInst->getOperand(0);
+        bool isStackParam = (args.find(baseValue) != args.end() && args[baseValue] >= 8);
+
+        if (isStackParam) {
+            // 对于栈参数，需要生成加载指令将栈参数值加载到虚拟寄存器
+            int            lhsrReg = getOrCreateVirtualRegister(baseValue);
+            VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(baseValue->getType());
+            MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, lhsType);
+
+            // 生成加载指令：load lhsr, basePtr
+            auto loadInst = InstructionFactory::createLoad(lhsr, basePtr);
+            loadInst->setComment("Load stack parameter " + baseValue->getName() + " for GEP");
+            currentMBB->addInstruction(std::move(loadInst));
+
+            basePtr = lhsr;
+
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
+                "Generated load instruction for stack parameter " + baseValue->getName() +
+                " in GEP: " + basePtr.toString() + " -> " + lhsr.toString());
+        } else {
+            // 对于其他内存操作数，使用原来的逻辑
+            int            lhsrReg = getOrCreateVirtualRegister(baseValue);
+            VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(baseValue->getType());
+            MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, lhsType);
+            basePtr = lhsr;
+        }
     }
     int            resultReg = getOrCreateVirtualRegister(gepInst);
     VRegType       regType = VRegType::Pointer;
@@ -1482,7 +1514,14 @@ MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val)
     {
         VRegType type = TypeConverter::convertIRTypeToVRegType(val->getType());
         if(args[val]>=8)
-            return OperandFactory::createMemoryOperand(29,8+8*(args.size()-args[val]));
+        {
+            // 栈参数的偏移量计算：
+            // 第9个参数(index=8)在调用前存储在[sp]，调用后需要考虑函数栈帧大小
+            // 这里使用一个占位符偏移量，实际偏移量将在ARM指令选择阶段动态计算
+            int paramIndex = args[val];
+            int placeholderOffset = 16 + 8 * (paramIndex - 8); // 基础偏移量16字节 + 参数偏移
+            return OperandFactory::createMemoryOperand(29, placeholderOffset);
+        }
         else
         {
             // 为函数参数创建虚拟寄存器，而不是直接使用物理寄存器
