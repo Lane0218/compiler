@@ -21,6 +21,7 @@
 #include "ARMRegisterInfo.h"
 #include "ARMInstruction.h"
 #include "Debug.h" // 添加Debug头文件
+#include "utils/VirtualRegister.h"
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -115,7 +116,7 @@ private:
     std::unordered_map<int, int> spillSlots; // Virtual register to stack slot mapping
 
     // Virtual register management for temporary registers
-    int nextTempVirtualRegId;
+    // 注意：临时虚拟寄存器现在由VirtualRegisterManager统一管理
 
 public:
     int currentStackSize;

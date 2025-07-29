@@ -136,7 +136,7 @@ void ARMBasicBlock::insertInstAfter(std::vector<std::unique_ptr<ARMInstruction>>
 // ARMFunction实现
 
 ARMFunction::ARMFunction(const std::string& name)
-    : name(name), parent(nullptr), isExternal(false), stackFrameSize(0), nextTempVirtualRegId(2000), argsNum(0)
+    : name(name), parent(nullptr), isExternal(false), stackFrameSize(0), argsNum(0)
 {
     allocas=std::unordered_map<int,int>();
 }
@@ -174,7 +174,9 @@ int ARMFunction::getSpillSlot(int vreg) const
 
 int ARMFunction::createTempVirtualRegister()
 {
-    return nextTempVirtualRegId++;
+    int regId = VirtualRegisterManager::allocateARMTempRegister();
+    DEBUG_INFO("[调试] 创建临时寄存器: " + VRegPrinter::formatVReg(regId));
+    return regId;
 }
 
 size_t ARMFunction::getInstructionCount() const

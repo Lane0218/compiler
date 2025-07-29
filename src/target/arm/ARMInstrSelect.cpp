@@ -18,6 +18,7 @@
 #include "ARMInstructionSet.h"
 #include "ARMRegisterInfo.h"
 #include "Debug.h"
+#include "utils/VirtualRegister.h"
 #include <cassert>
 #include <algorithm>
 
@@ -155,8 +156,8 @@ std::unique_ptr<ARMBasicBlock> ARMInstrSelect::selectBasicBlock(
 ARMOperand ARMInstrSelect::convertOperand(const MIR::MachineOperand& mirOp,ARMFunction* func,bool alloca) {
     switch (mirOp.getType()) {
         case MIR::OperandType::VirtualRegister: {
-            // 虚拟寄存器编号从100开始，以便与物理寄存器区分
-            int regNum = mirOp.getVirtualReg() + 100;
+            // 直接使用虚拟寄存器ID，不需要额外偏移
+            int regNum = mirOp.getVirtualReg();
             
             // 记录原始寄存器类型
             std::string originalType;
@@ -573,7 +574,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     int tempReg = func->createTempVirtualRegister(); // 创建临时虚拟寄存器
                     int64_t immValue = op2.getImmediate();
 
-                    Utils::Debug::info("[MUL指令修复] 检测到立即数操作数: " + std::to_string(immValue) + ", 将加载到临时虚拟寄存器v" + std::to_string(tempReg - 100));
+                    Utils::Debug::info("[MUL指令修复] 检测到立即数操作数: " + std::to_string(immValue) + ", 将加载到临时虚拟寄存器" + VRegPrinter::formatVReg(tempReg));
 
                     // 使用loadImmediate函数加载立即数到临时寄存器
                     auto loadSeq = loadImmediate(immValue, tempReg);
@@ -815,7 +816,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                     ARMModule* module = static_cast<ARMModule*>(armFunc->getParent());
                     if (module) {
                         module->recordVarAllocation(armFunc, VirReg, allocSize);
-                        Utils::Debug::verbose("为变量v" + std::to_string(VirReg - 100) +
+                        Utils::Debug::verbose("为变量" + VRegPrinter::formatVReg(VirReg) +
                                            "分配栈空间，大小: " + std::to_string(allocSize) + "字节");
                     }
                 }
@@ -824,7 +825,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 // 并且我们将直接使用帧指针相对偏移来访问栈变量
                 
                 // 代替addInst方法，我们不生成指令，只记录栈变量信息
-                Utils::Debug::verbose("记录栈变量: v" + std::to_string(VirReg - 100));
+                Utils::Debug::verbose("记录栈变量: " + VRegPrinter::formatVReg(VirReg));
             }
             break;
         }
@@ -1267,10 +1268,11 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                             // 将x0-x7映射到变量寄存器x19/x20
                             baseReg = 19 + (baseReg % 2);
                             Utils::Debug::debug("返回值处理: 将参数寄存器映射到变量寄存器x" + std::to_string(baseReg));
-                        } else if (baseReg >= 100 && baseReg <= 107) {
-                            // 将虚拟寄存器v100-v107映射到x19/x20
-                            baseReg = 19 + ((baseReg - 100) % 2);
-                            Utils::Debug::debug("返回值处理: 将虚拟寄存器映射到变量寄存器x" + std::to_string(baseReg));
+                        } else if (VirtualRegisterManager::isMIRRegister(baseReg)) {
+                            // 对于MIR虚拟寄存器，使用简单的映射策略
+                            int relativeId = baseReg - VRegID::MIR_BASE;
+                            baseReg = 19 + (relativeId % 2);
+                            Utils::Debug::debug("返回值处理: 将虚拟寄存器" + VRegPrinter::formatVReg(baseReg) + "映射到变量寄存器x" + std::to_string(baseReg));
                         }
                     }
                     

@@ -48,7 +48,7 @@ MachineOperand MachineOperand::createVReg(int regId, VRegType regType)
     operand.regType = regType;
     operand.value.virtualRegId = regId;
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建虚拟寄存器操作数: r" + std::to_string(regId) + " (" + vregTypeToString(regType) + ")");
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建虚拟寄存器操作数: " + VRegPrinter::formatVReg(regId) + " (" + vregTypeToString(regType) + ")");
     return operand;
 }
 
@@ -207,7 +207,7 @@ std::string MachineOperand::toString() const
     switch (type)
     {
     case OperandType::VirtualRegister:
-        return "%" + std::to_string(value.virtualRegId);
+        return VRegPrinter::formatVReg(value.virtualRegId);
     case OperandType::PhysicalRegister:
         return "r" + std::to_string(value.physicalRegId);
     case OperandType::Immediate:
@@ -216,7 +216,13 @@ std::string MachineOperand::toString() const
     case OperandType::BasicBlockLabel:
         return "bb." + (value.basicBlock ? value.basicBlock->getName() : "null");
     case OperandType::MemoryAddress:
-        return "["+(value.memory.baseReg>=100?("%"+std::to_string(value.memory.baseReg)):"x"+std::to_string(value.memory.baseReg))+",#" + std::to_string(value.memory.Offset) + "]";
+        if (value.memory.baseReg >= 100) {
+            // 虚拟寄存器，使用新的格式化器
+            return "[" + VRegPrinter::formatVReg(value.memory.baseReg) + ",#" + std::to_string(value.memory.Offset) + "]";
+        } else {
+            // 物理寄存器，使用x前缀
+            return "[x" + std::to_string(value.memory.baseReg) + ",#" + std::to_string(value.memory.Offset) + "]";
+        }
     case OperandType::GlobalSymbol:
         return ("@"+symbolName);
     default:
@@ -443,7 +449,6 @@ std::string MachineBasicBlock::toString() const
 MachineFunction::MachineFunction(const std::string &name)
     : name(name)
     , parent(nullptr)
-    , nextVirtualRegId(0)
     , returnType(VRegType::Integer)
     , isExternal(false)
     , stackFrameSize(0)
@@ -482,10 +487,10 @@ MachineBasicBlock *MachineFunction::getBasicBlock(const std::string &blockName)
 
 int MachineFunction::createVirtualRegister(VRegType type)
 {
-    int regId = nextVirtualRegId++;
+    int regId = VirtualRegisterManager::allocateMIRRegister();
     virtualRegTypes[regId] = type;
     DEBUG_INFO_CAT(
-        Utils::DebugCategory::MIR_GEN, "创建虚拟寄存器: r" + std::to_string(regId) + " (" + vregTypeToString(type) + ") 在函数 " + name);
+        Utils::DebugCategory::MIR_GEN, "创建虚拟寄存器: " + VRegPrinter::formatVReg(regId) + " (" + vregTypeToString(type) + ") 在函数 " + name);
     return regId;
 }
 

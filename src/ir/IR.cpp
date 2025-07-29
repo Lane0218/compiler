@@ -1,5 +1,6 @@
 #include "IR.h"
 #include "range.h"
+#include "utils/VirtualRegister.h"
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
@@ -33,8 +34,20 @@ ostream &interleave(ostream &os, const T &container, const string sep = ", ") {
 }
 
 static inline ostream &printVarName(ostream &os, const Value *var) {
-  return os << (dyncast<GlobalValue>(var) ? '@' : '%')
-            << var->getName();
+  if (dyncast<GlobalValue>(var)) {
+    return os << '@' << var->getName();
+  } else {
+    // 对于IR层的虚拟寄存器，使用新的格式化器
+    try {
+      int regId = std::stoi(var->getName());
+      if (VirtualRegisterManager::isIRRegister(regId)) {
+        return os << VRegPrinter::formatVReg(regId);
+      }
+    } catch (...) {
+      // 如果转换失败，使用原来的格式
+    }
+    return os << '%' << var->getName();
+  }
 }
 static inline ostream &printBlockName(ostream &os, const BasicBlock *block) {
   return os << block->getName();

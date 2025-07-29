@@ -188,19 +188,16 @@ std::string TypeConverter::getIRTypeName(sysy::Type *irType)
 // OperandFactory 实现
 // ============================================================================
 
-int OperandFactory::nextTempRegId = 10000; // 从10000开始，避免与正常虚拟寄存器冲突
-
-
 MachineOperand OperandFactory::createVirtualReg(int regId, VRegType type)
 {
-    DEBUG_VERBOSE("OperandFactory: creating virtual register r" + std::to_string(regId) + " (" + TypeConverter::getTypeName(type) + ")");
+    DEBUG_VERBOSE("OperandFactory: creating virtual register " + VRegPrinter::formatVReg(regId) + " (" + TypeConverter::getTypeName(type) + ")");
     return MachineOperand::createVReg(regId, type);
 }
 
 MachineOperand OperandFactory::createTempVirtualReg(VRegType type)
 {
-    int tempId = nextTempRegId++;
-    DEBUG_VERBOSE("OperandFactory: creating temporary virtual register v" + std::to_string(tempId) + " (" + TypeConverter::getTypeName(type) + ")");
+    int tempId = VirtualRegisterManager::allocateMIRTempRegister();
+    DEBUG_VERBOSE("OperandFactory: creating temporary virtual register " + VRegPrinter::formatVReg(tempId) + " (" + TypeConverter::getTypeName(type) + ")");
     return MachineOperand::createVReg(tempId, type);
 }
 
@@ -250,10 +247,13 @@ MachineOperand OperandFactory::createDoubleImmediate(double value)
 
 MachineOperand OperandFactory::createMemoryOperand(int baseReg, int offset,int isVir)
 {
-    DEBUG_VERBOSE("OperandFactory: creating memory operand [r" + std::to_string(baseReg) + " + " + std::to_string(offset) + "]");
-    if(!isVir)
+    if(!isVir) {
+        DEBUG_VERBOSE("OperandFactory: creating memory operand [x" + std::to_string(baseReg) + " + " + std::to_string(offset) + "]");
         return MachineOperand::createMemory(offset,baseReg);
-    return MachineOperand::createMemory(offset,baseReg+100);
+    } else {
+        DEBUG_VERBOSE("OperandFactory: creating memory operand [" + VRegPrinter::formatVReg(baseReg) + " + " + std::to_string(offset) + "]");
+        return MachineOperand::createMemory(offset,baseReg);
+    }
 }
 
 MachineOperand OperandFactory::createStackSlot(int offset)

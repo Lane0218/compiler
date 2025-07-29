@@ -6,6 +6,7 @@
 #include "passes/analysis/ARMLivenessAnalysis.h"
 #include "ARM.h"
 #include "Debug.h"
+#include "utils/VirtualRegister.h"
 #include <algorithm>
 
 namespace Target {
@@ -543,8 +544,8 @@ bool ARMLivenessAnalysis::verifyLivenessResult(ARMFunction* func,
         // 验证：uses ⊆ liveIn
         for (int use : blockInfo.uses) {
             if (blockInfo.liveIn.find(use) == blockInfo.liveIn.end()) {
-                Utils::Debug::warn("基本块 " + block->getName() + " 的use变量 v" +
-                                    std::to_string(use - 100) + " 不在liveIn中");
+                Utils::Debug::warn("基本块 " + block->getName() + " 的use变量 " +
+                                    VRegPrinter::formatVReg(use) + " 不在liveIn中");
                 return false;
             }
         }

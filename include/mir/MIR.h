@@ -10,6 +10,7 @@
 #include <unordered_set>
 #include <vector>
 #include <cassert> // 添加缺少的头文件
+#include "utils/VirtualRegister.h"
 
 namespace MIR
 {
@@ -567,7 +568,6 @@ private:
     MachineModule                                  *parent;
 
     // 虚拟寄存器管理
-    int                               nextVirtualRegId;
     std::unordered_map<int, VRegType> virtualRegTypes;
 
     // 函数属性
@@ -600,7 +600,7 @@ public:
     const std::unordered_map<int, VRegType> &getVirtualRegisters() const;
     int                                      getVirtualRegisterCount() const
     {
-        return nextVirtualRegId;
+        return VirtualRegisterManager::getMIRRegisterCount() + VirtualRegisterManager::getMIRTempRegisterCount();
     }
 
     // 基本信息

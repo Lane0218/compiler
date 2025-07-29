@@ -533,9 +533,8 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
     // 统一处理 lhs
     MachineOperand lhs = createOperandFromValueAndDeglobalize(binInst->getOperand(0));
     if (lhs.isMemory()) {
-        int vreg = getOrCreateVirtualRegister(binInst->getOperand(0)) + 8000;
         VRegType type = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(0)->getType());
-        MachineOperand loaded = OperandFactory::createVirtualReg(vreg, type);
+        MachineOperand loaded = OperandFactory::createTempVirtualReg(type);
         auto load = InstructionFactory::createLoad(loaded, lhs);
         currentMBB->addInstruction(std::move(load));
         lhs = loaded;
@@ -544,9 +543,8 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
     // 统一处理 rhs
     MachineOperand rhs = createOperandFromValueAndDeglobalize(binInst->getOperand(1));
     if (rhs.isMemory()) {
-        int vreg = getOrCreateVirtualRegister(binInst->getOperand(1)) + 8000;
         VRegType type = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(1)->getType());
-        MachineOperand loaded = OperandFactory::createVirtualReg(vreg, type);
+        MachineOperand loaded = OperandFactory::createTempVirtualReg(type);
         auto load = InstructionFactory::createLoad(loaded, rhs);
         currentMBB->addInstruction(std::move(load));
         rhs = loaded;
@@ -683,9 +681,8 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
     MachineOperand lhs = createOperandFromValueAndDeglobalize(binInst->getOperand(0));
     if(lhs.isMemory())
     {
-        int            lhsrReg = getOrCreateVirtualRegister(binInst->getOperand(0))+8000;
         VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(0)->getType());
-        MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, lhsType);
+        MachineOperand lhsr = OperandFactory::createTempVirtualReg(lhsType);
         std::unique_ptr<MachineInstruction> machineInst;
         machineInst = InstructionFactory::createLoad(lhsr, lhs);
         if (machineInst)
@@ -697,9 +694,8 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
     MachineOperand rhs = createOperandFromValueAndDeglobalize(binInst->getOperand(1));
     if(rhs.isMemory())
     {
-        int            rhsrReg = getOrCreateVirtualRegister(binInst->getOperand(1))+8000;
         VRegType       rhsType = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(1)->getType());
-        MachineOperand rhsr = OperandFactory::createVirtualReg(rhsrReg, rhsType);
+        MachineOperand rhsr = OperandFactory::createTempVirtualReg(rhsType);
         std::unique_ptr<MachineInstruction> machineInst;
         machineInst = InstructionFactory::createLoad(rhsr, rhs);
         if (machineInst)
@@ -733,9 +729,8 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
             {
                 long limm=lhs.getImmediate();
                 auto mov_value=MachineOperand::createImmediate(limm);
-                auto tempReg=getOrCreateVirtualRegister(binInst->getOperand(0))+8000;
                 VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(0)->getType());
-                MachineOperand lhsr = OperandFactory::createVirtualReg(tempReg, lhsType);
+                MachineOperand lhsr = OperandFactory::createTempVirtualReg(lhsType);
                 moveInst->addOperand(lhsr);
                 moveInst->addOperand(mov_value);
                 lhs=lhsr;
@@ -744,9 +739,8 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
             {
                 long rimm=rhs.getImmediate();
                 auto mov_value=MachineOperand::createImmediate(rimm);
-                auto tempReg=getOrCreateVirtualRegister(binInst->getOperand(1))+8000;
                 VRegType       rhsType = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(1)->getType());
-                MachineOperand rhsr = OperandFactory::createVirtualReg(tempReg, rhsType);
+                MachineOperand rhsr = OperandFactory::createTempVirtualReg(rhsType);
                 moveInst->addOperand(rhsr);
                 moveInst->addOperand(mov_value);
                 rhs=rhsr;
@@ -766,9 +760,8 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
             {
                 long limm=lhs.getImmediate();
                 auto mov_value=MachineOperand::createImmediate(limm);
-                auto tempReg=getOrCreateVirtualRegister(binInst->getOperand(0))+8000;
                 VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(0)->getType());
-                MachineOperand lhsr = OperandFactory::createVirtualReg(tempReg, lhsType);
+                MachineOperand lhsr = OperandFactory::createTempVirtualReg(lhsType);
                 moveInst->addOperand(lhsr);
                 moveInst->addOperand(mov_value);
                 lhs=lhsr;
@@ -777,9 +770,8 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
             {
                 long rimm=rhs.getImmediate();
                 auto mov_value=MachineOperand::createImmediate(rimm);
-                auto tempReg=getOrCreateVirtualRegister(binInst->getOperand(1))+8000;
                 VRegType       rhsType = TypeConverter::convertIRTypeToVRegType(binInst->getOperand(1)->getType());
-                MachineOperand rhsr = OperandFactory::createVirtualReg(tempReg, rhsType);
+                MachineOperand rhsr = OperandFactory::createTempVirtualReg(rhsType);
                 moveInst->addOperand(rhsr);
                 moveInst->addOperand(mov_value);
                 rhs=rhsr;

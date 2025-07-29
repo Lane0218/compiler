@@ -14,6 +14,7 @@
 #include <type_traits>
 #include <vector>
 #include <algorithm>
+#include "utils/VirtualRegister.h"
 
 namespace sysy
 {
@@ -1680,7 +1681,7 @@ public:
     }
     int allocateVariableID()
     {
-        return variableID++;
+        return VirtualRegisterManager::allocateIRRegister();
     }
     int allocateblockID()
     {

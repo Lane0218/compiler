@@ -15,6 +15,7 @@
 #include "ARMOptimizer.h"
 #include "Debug.h"
 #include "SysYIRGenerator.h"
+#include "utils/VirtualRegister.h"
 #include <cstdlib>
 #include <fstream>
 #include <getopt.h>
@@ -317,6 +318,9 @@ int main(int argc, char **argv)
 {
     parseArgs(argc, argv);
     setupDebug();
+
+    // 初始化虚拟寄存器管理器
+    VirtualRegisterManager::initialize();
 
     Utils::Debug::info("SysY Compiler started");
     Utils::Debug::info("Input file: " + argInputFile);

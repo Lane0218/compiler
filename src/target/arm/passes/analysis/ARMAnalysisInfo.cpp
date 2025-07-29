@@ -6,6 +6,7 @@
 #include "passes/analysis/ARMAnalysisInfo.h"
 #include "ARM.h"
 #include "Debug.h"
+#include "utils/VirtualRegister.h"
 #include <iostream>
 
 namespace Target {
@@ -137,28 +138,28 @@ void ARMLivenessInfo::dump() const {
         // 输出defs
         std::string defsStr = "  定义: ";
         for (int def : info.defs) {
-            defsStr += "v" + std::to_string(def - 100) + " ";
+            defsStr += VRegPrinter::formatVReg(def) + " ";
         }
         Utils::Debug::debug(defsStr);
-        
+
         // 输出uses
         std::string usesStr = "  使用: ";
         for (int use : info.uses) {
-            usesStr += "v" + std::to_string(use - 100) + " ";
+            usesStr += VRegPrinter::formatVReg(use) + " ";
         }
         Utils::Debug::debug(usesStr);
-        
+
         // 输出liveIn
         std::string liveInStr = "  活跃输入: ";
         for (int liveIn : info.liveIn) {
-            liveInStr += "v" + std::to_string(liveIn - 100) + " ";
+            liveInStr += VRegPrinter::formatVReg(liveIn) + " ";
         }
         Utils::Debug::debug(liveInStr);
-        
+
         // 输出liveOut
         std::string liveOutStr = "  活跃输出: ";
         for (int liveOut : info.liveOut) {
-            liveOutStr += "v" + std::to_string(liveOut - 100) + " ";
+            liveOutStr += VRegPrinter::formatVReg(liveOut) + " ";
         }
         Utils::Debug::debug(liveOutStr);
     }

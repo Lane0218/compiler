@@ -6,6 +6,7 @@
 #include "passes/ARMRegisterAllocator.h"
 #include "ARM.h"
 #include "Debug.h"
+#include "utils/VirtualRegister.h"
 #include <algorithm>
 
 namespace Target {
@@ -72,7 +73,7 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
             if (!spilledVRegs.empty()) {
                 // 参考旧实现：只处理一个溢出寄存器
                 int spilledVReg = *spilledVRegs.begin();
-                Utils::Debug::debug("寄存器分配失败：溢出虚拟寄存器 v" + std::to_string(spilledVReg - 100));
+                Utils::Debug::debug("寄存器分配失败：溢出虚拟寄存器 " + VRegPrinter::formatVReg(spilledVReg));
 
                 // 处理单个溢出寄存器
                 handleSpill(func, spilledVReg);
@@ -405,8 +406,8 @@ void ARMRegisterAllocator::addTemporaryRegisterInterferences(ARMFunction* func,
 
             // 为临时寄存器添加精确的干涉边
             for (int def : defs) {
-                if (def >= 2000) { // 临时寄存器（从2000开始）
-                    Utils::Debug::verbose("处理临时寄存器 vreg" + std::to_string(def) +
+                if (VirtualRegisterManager::isARMTempRegister(def)) { // ARM临时寄存器
+                    Utils::Debug::verbose("处理临时寄存器 " + VRegPrinter::formatVReg(def) +
                                         " 在指令 " + std::to_string(i) + " 的干涉边");
 
                     // 临时寄存器与指令执行前活跃的变量冲突
@@ -593,7 +594,7 @@ std::set<int> ARMRegisterAllocator::simplify(const std::set<int>& virtualRegs, s
                 it = remaining.erase(it);
                 changed = true;
 
-                Utils::Debug::verbose("移除低度数节点 v" + std::to_string(vreg - 100) +
+                Utils::Debug::verbose("移除低度数节点 " + VRegPrinter::formatVReg(vreg) +
                                     " (度数=" + std::to_string(currentDegree) + ")");
             } else {
                 ++it;
@@ -624,7 +625,7 @@ bool ARMRegisterAllocator::select(std::stack<int>& simplifyStack, const std::set
         for (int color : usedColors) {
             usedColorsStr += std::to_string(color) + " ";
         }
-        Utils::Debug::verbose("寄存器 v" + std::to_string(vreg - 100) +
+        Utils::Debug::verbose("寄存器 " + VRegPrinter::formatVReg(vreg) +
                              " 的冲突颜色索引: [" + usedColorsStr + "]");
 
         // 查找可用颜色索引，优先考虑调用约定
@@ -638,7 +639,7 @@ bool ARMRegisterAllocator::select(std::stack<int>& simplifyStack, const std::set
             for (int colorIndex = 7; colorIndex < static_cast<int>(availableGPRegisters.size()); ++colorIndex) {
                 if (usedColors.find(colorIndex) == usedColors.end()) {
                     assignedColorIndex = colorIndex;
-                    Utils::Debug::verbose("为跨函数调用存活的寄存器 v" + std::to_string(vreg - 100) +
+                    Utils::Debug::verbose("为跨函数调用存活的寄存器 " + VRegPrinter::formatVReg(vreg) +
                                         " 分配callee-saved寄存器 (颜色" + std::to_string(colorIndex) + ")");
                     break;
                 }
@@ -648,7 +649,7 @@ bool ARMRegisterAllocator::select(std::stack<int>& simplifyStack, const std::set
                 for (int colorIndex = 0; colorIndex < 7; ++colorIndex) {
                     if (usedColors.find(colorIndex) == usedColors.end()) {
                         assignedColorIndex = colorIndex;
-                        Utils::Debug::warn("跨函数调用存活的寄存器 v" + std::to_string(vreg - 100) +
+                        Utils::Debug::warn("跨函数调用存活的寄存器 " + VRegPrinter::formatVReg(vreg) +
                                          " 被迫分配caller-saved寄存器 (颜色" + std::to_string(colorIndex) + ")");
                         break;
                     }
@@ -666,14 +667,14 @@ bool ARMRegisterAllocator::select(std::stack<int>& simplifyStack, const std::set
 
         if (assignedColorIndex == -1) {
             // 这不应该发生，因为这些节点的度数 < K
-            Utils::Debug::error("无法为低度数节点 v" + std::to_string(vreg - 100) + " 分配颜色");
+            Utils::Debug::error("无法为低度数节点 " + VRegPrinter::formatVReg(vreg) + " 分配颜色");
             return false;
         }
 
         // 将颜色索引映射到物理寄存器
         ::ARM::Register physReg = availableGPRegisters[assignedColorIndex];
         colorMapping[vreg] = physReg;
-        Utils::Debug::verbose("为寄存器 v" + std::to_string(vreg - 100) +
+        Utils::Debug::verbose("为寄存器 " + VRegPrinter::formatVReg(vreg) +
                             " 分配颜色 " + std::to_string(assignedColorIndex));
     }
 
@@ -681,7 +682,7 @@ bool ARMRegisterAllocator::select(std::stack<int>& simplifyStack, const std::set
     for (int vreg : spillCandidates) {
         // 跳过已经溢出的寄存器
         if (currentFunc->spilledRegs.count(vreg) > 0) {
-            Utils::Debug::debug("跳过已溢出的寄存器 v" + std::to_string(vreg - 100));
+            Utils::Debug::debug("跳过已溢出的寄存器 " + VRegPrinter::formatVReg(vreg));
             continue;
         }
 
@@ -692,7 +693,7 @@ bool ARMRegisterAllocator::select(std::stack<int>& simplifyStack, const std::set
         for (int color : usedColors) {
             usedColorsStr += std::to_string(color) + " ";
         }
-        Utils::Debug::verbose("溢出候选 v" + std::to_string(vreg - 100) +
+        Utils::Debug::verbose("溢出候选 " + VRegPrinter::formatVReg(vreg) +
                              " 的冲突颜色索引: [" + usedColorsStr + "]");
 
         // 查找可用颜色索引，优先考虑调用约定
@@ -706,7 +707,7 @@ bool ARMRegisterAllocator::select(std::stack<int>& simplifyStack, const std::set
             for (int colorIndex = 7; colorIndex < static_cast<int>(availableGPRegisters.size()); ++colorIndex) {
                 if (usedColors.find(colorIndex) == usedColors.end()) {
                     assignedColorIndex = colorIndex;
-                    Utils::Debug::verbose("为跨函数调用存活的溢出候选 v" + std::to_string(vreg - 100) +
+                    Utils::Debug::verbose("为跨函数调用存活的溢出候选 " + VRegPrinter::formatVReg(vreg) +
                                         " 分配callee-saved寄存器 (颜色" + std::to_string(colorIndex) + ")");
                     break;
                 }
@@ -716,7 +717,7 @@ bool ARMRegisterAllocator::select(std::stack<int>& simplifyStack, const std::set
                 for (int colorIndex = 0; colorIndex < 7; ++colorIndex) {
                     if (usedColors.find(colorIndex) == usedColors.end()) {
                         assignedColorIndex = colorIndex;
-                        Utils::Debug::warn("跨函数调用存活的溢出候选 v" + std::to_string(vreg - 100) +
+                        Utils::Debug::warn("跨函数调用存活的溢出候选 " + VRegPrinter::formatVReg(vreg) +
                                          " 被迫分配caller-saved寄存器 (颜色" + std::to_string(colorIndex) + ")");
                         break;
                     }
@@ -735,13 +736,13 @@ bool ARMRegisterAllocator::select(std::stack<int>& simplifyStack, const std::set
         if (assignedColorIndex == -1) {
             // 无法分配颜色，需要溢出
             spilledVRegs.insert(vreg);
-            Utils::Debug::debug("选择虚拟寄存器 v" + std::to_string(vreg - 100) + " 进行溢出");
-            Utils::Debug::debug("寄存器 v" + std::to_string(vreg - 100) + " 需要溢出");
+            Utils::Debug::debug("选择虚拟寄存器 " + VRegPrinter::formatVReg(vreg) + " 进行溢出");
+            Utils::Debug::debug("寄存器 " + VRegPrinter::formatVReg(vreg) + " 需要溢出");
         } else {
             // 将颜色索引映射到物理寄存器
             ::ARM::Register physReg = availableGPRegisters[assignedColorIndex];
             colorMapping[vreg] = physReg;
-            Utils::Debug::verbose("为寄存器 v" + std::to_string(vreg - 100) +
+            Utils::Debug::verbose("为寄存器 " + VRegPrinter::formatVReg(vreg) +
                                 " 分配颜色 " + std::to_string(assignedColorIndex));
         }
     }
@@ -780,9 +781,9 @@ std::set<int> ARMRegisterAllocator::getUsedColorIndices(int vreg) const {
 
     auto it = interferenceGraph.find(vreg);
     if (it != interferenceGraph.end()) {
-        Utils::Debug::verbose("检查寄存器 v" + std::to_string(vreg - 100) + " 的干涉邻居:");
+        Utils::Debug::verbose("检查寄存器 " + VRegPrinter::formatVReg(vreg) + " 的干涉邻居:");
         for (int neighbor : it->second) {
-            Utils::Debug::verbose("  邻居: v" + std::to_string(neighbor - 100));
+            Utils::Debug::verbose("  邻居: " + VRegPrinter::formatVReg(neighbor));
             auto colorIt = colorMapping.find(neighbor);
             if (colorIt != colorMapping.end()) {
                 // 找到物理寄存器对应的颜色索引
@@ -799,14 +800,14 @@ std::set<int> ARMRegisterAllocator::getUsedColorIndices(int vreg) const {
             }
         }
     } else {
-        Utils::Debug::verbose("寄存器 v" + std::to_string(vreg - 100) + " 不在干涉图中");
+        Utils::Debug::verbose("寄存器 " + VRegPrinter::formatVReg(vreg) + " 不在干涉图中");
     }
 
     return usedColorIndices;
 }
 
 void ARMRegisterAllocator::handleSpill(ARMFunction* func, int spilledVReg) {
-    Utils::Debug::debug("处理溢出寄存器 v" + std::to_string(spilledVReg - 100));
+    Utils::Debug::debug("处理溢出寄存器 " + VRegPrinter::formatVReg(spilledVReg));
 
     // 参考旧实现的正确溢出处理逻辑
     // 1. 为溢出寄存器分配栈空间
@@ -823,7 +824,7 @@ void ARMRegisterAllocator::handleSpill(ARMFunction* func, int spilledVReg) {
 
     this->spilledRegs++;
 
-    Utils::Debug::debug("溢出寄存器 v" + std::to_string(spilledVReg - 100) +
+    Utils::Debug::debug("溢出寄存器 " + VRegPrinter::formatVReg(spilledVReg) +
                        " 分配栈偏移 " + std::to_string(offset));
 
     // 标记此虚拟寄存器已处理，从溢出集合中移除
@@ -1037,7 +1038,7 @@ void ARMRegisterAllocator::insertSpillInstructions(ARMFunction* func, int vreg, 
                                     " 加载到临时寄存器 " + std::string(regType == ARMRegType::INT ? "w" : "x") +
                                     std::to_string(TEMP_REG));
 
-                Utils::Debug::verbose("修改原始指令操作数：vreg" + std::to_string(vreg - 100) +
+                Utils::Debug::verbose("修改原始指令操作数：" + VRegPrinter::formatVReg(vreg) +
                                     " -> " + std::string(regType == ARMRegType::INT ? "w" : "x") +
                                     std::to_string(TEMP_REG));
             }
