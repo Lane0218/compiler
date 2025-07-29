@@ -485,7 +485,27 @@ void ARMRegisterAllocator::addStandardInterferences(ARMBasicBlock* block,
         std::set<int> defs, uses;
         livenessAnalyzer->computeDefUse(armInst, defs, uses);
 
-        // 为每个被定义的变量添加干涉边
+        // 1. 为指令执行前同时活跃的变量添加干涉边
+        const auto& liveIn = instructionLiveIn[i];
+        for (auto it1 = liveIn.begin(); it1 != liveIn.end(); ++it1) {
+            for (auto it2 = std::next(it1); it2 != liveIn.end(); ++it2) {
+                if (*it1 >= 100 && *it2 >= 100) {
+                    addInterference(*it1, *it2);
+                }
+            }
+        }
+
+        // 2. 为指令执行后同时活跃的变量添加干涉边
+        const auto& liveOut = instructionLiveOut[i];
+        for (auto it1 = liveOut.begin(); it1 != liveOut.end(); ++it1) {
+            for (auto it2 = std::next(it1); it2 != liveOut.end(); ++it2) {
+                if (*it1 >= 100 && *it2 >= 100) {
+                    addInterference(*it1, *it2);
+                }
+            }
+        }
+
+        // 3. 为每个被定义的变量添加干涉边（保留原有逻辑）
         for (int def : defs) {
             if (def >= 100) {
                 // def与指令执行前活跃的变量冲突（除了它自己）
@@ -512,6 +532,8 @@ void ARMRegisterAllocator::addStandardInterferences(ARMBasicBlock* block,
         }
     }
 }
+
+
 
 void ARMRegisterAllocator::markCrossCallLiveRegisters(ARMInstruction* callInst,
                                                      const std::set<int>& liveVRegs) {

@@ -143,14 +143,16 @@ private:
     
     /**
      * @brief 添加标准干涉边
-     * 
+     *
      * 基于活跃性分析结果添加干涉边
-     * 
+     *
      * @param block 基本块
      * @param blockInfo 基本块活跃性信息
      */
     void addStandardInterferences(ARMBasicBlock* block,
                                 const Analysis::BlockLivenessInfo& blockInfo);
+
+
 
     /**
      * @brief 添加临时寄存器的干涉边
