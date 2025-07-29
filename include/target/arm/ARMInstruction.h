@@ -283,65 +283,10 @@ public:
     // 判断寄存器是否为物理寄存器
     bool isPhysicalRegister() const { return isRegister() && value < 100; }
     
-    // 获取操作数的字符串表示
+    // 获取操作数的字符串表示 (调试用，简化版本)
     std::string toString() const {
-        switch (type) {
-            case ARMOperandType::REGISTER:
-                if (isVirtualRegister()) {
-                    return "v" + std::to_string(value - 100);
-                } else if (isSP) {
-                    return "sp";
-                } else if (value == 31) {
-                    return "xzr";
-                } else {
-                    // 根据寄存器类型使用不同前缀
-                    switch (regType) {
-                        case ARMRegType::INT:
-                            return "w" + std::to_string(value);
-                        case ARMRegType::FLOAT:
-                            return "s" + std::to_string(value);
-                        case ARMRegType::ADDR:
-                        default:
-                            return "x" + std::to_string(value);
-                    }
-                }
-            case ARMOperandType::IMMEDIATE:
-                return "#" + std::to_string(value);
-            case ARMOperandType::MEMORY: {
-                std::string base;
-                if (value == -1) {
-                    base = "sp";
-                } else if (isVirtualRegister()) {
-                    base = "v" + std::to_string(value - 100);
-                } else {
-                    base = "x" + std::to_string(value);
-                }
-                return "[" + base + (offset != 0 ? ", #" + std::to_string(offset) : "") + "]";
-            }
-            case ARMOperandType::LABEL:
-                // 处理特殊的:lo12:偏移表示
-                if (isLo12Symbol()) {
-                    return label; // 直接返回:lo12:标签
-                } else if (isGlobalSymbol()) {
-                    // 全局符号
-                    return label;
-                } else {
-                    // 普通标签
-                    return label;
-                }
-            case ARMOperandType::CONDITION:
-                switch (static_cast<ARMCondition>(value)) {
-                    case ARMCondition::EQ: return "eq";
-                    case ARMCondition::NE: return "ne";
-                    case ARMCondition::GT: return "gt";
-                    case ARMCondition::GE: return "ge";
-                    case ARMCondition::LT: return "lt";
-                    case ARMCondition::LE: return "le";
-                    default: return "al";
-                }
-            default:
-                return "<unknown>";
-        }
+        // 对于调试输出，使用简化的实现，委托给toStringR
+        return toStringR(nullptr, nullptr);
     }
     std::string toStringR(ARMModule* module,ARMFunction* funct) const;
     

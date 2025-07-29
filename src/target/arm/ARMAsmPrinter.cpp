@@ -494,8 +494,8 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
 // 格式化ARM操作数
 std::string ARMAsmPrinter::formatARMOperand(const ARMOperand &op)
 {
-    // 直接使用ARMOperand的toString方法
-    return op.toString();
+    // 使用正确的字符串化方法，传入当前模块和函数上下文
+    return op.toStringR(cur_module, cur_func);
 }
 
 // 格式化ARM内存操作数
@@ -505,9 +505,9 @@ std::string ARMAsmPrinter::formatARMMemoryOperand(const ARMOperand &memOp)
     if (!memOp.isMemory()) {
         return "INVALID_MEMORY_OPERAND";
     }
-    
-    // 使用内存操作数的toString方法
-    return memOp.toString();
+
+    // 使用正确的字符串化方法
+    return memOp.toStringR(cur_module, cur_func);
 }
 
 // 寄存器名称
