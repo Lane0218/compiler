@@ -18,7 +18,7 @@
 #include "ARMInstructionSet.h"
 #include "ARMRegisterInfo.h"
 #include "Debug.h"
-#include "utils/VirtualRegister.h"
+#include "VirtualRegister.h"
 #include <cassert>
 #include <algorithm>
 

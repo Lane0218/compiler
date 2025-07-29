@@ -1,6 +1,6 @@
 #include "IR.h"
 #include "range.h"
-#include "utils/VirtualRegister.h"
+#include "VirtualRegister.h"
 #include <algorithm>
 #include <cassert>
 #include <cstddef>

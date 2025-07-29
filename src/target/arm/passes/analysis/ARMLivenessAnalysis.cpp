@@ -6,7 +6,7 @@
 #include "passes/analysis/ARMLivenessAnalysis.h"
 #include "ARM.h"
 #include "Debug.h"
-#include "utils/VirtualRegister.h"
+#include "VirtualRegister.h"
 #include <algorithm>
 
 namespace Target {

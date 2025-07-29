@@ -14,7 +14,7 @@
 #include <type_traits>
 #include <vector>
 #include <algorithm>
-#include "utils/VirtualRegister.h"
+#include "VirtualRegister.h"
 
 namespace sysy
 {

@@ -10,7 +10,7 @@
 #include <unordered_set>
 #include <vector>
 #include <cassert> // 添加缺少的头文件
-#include "utils/VirtualRegister.h"
+#include "VirtualRegister.h"
 
 namespace MIR
 {

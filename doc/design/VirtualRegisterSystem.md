@@ -33,7 +33,7 @@ if (VirtualRegisterManager::isARMTempRegister(regId)) { /* ARM临时寄存器 */
 ### 基本使用示例
 
 ```cpp
-#include "utils/VirtualRegister.h"
+#include "VirtualRegister.h"
 
 // 分配和使用
 int reg = VirtualRegisterManager::allocateMIRRegister();
@@ -509,7 +509,7 @@ public:
 
 1. **包含头文件**：
    ```cpp
-   #include "utils/VirtualRegister.h"
+   #include "VirtualRegister.h"
    ```
 
 2. **分配寄存器**：
@@ -597,7 +597,7 @@ A: 使用详细日志模式，查看寄存器分配和使用的完整过程。
 ### 基本使用示例
 
 ```cpp
-#include "utils/VirtualRegister.h"
+#include "VirtualRegister.h"
 #include "Debug.h"
 
 void exampleUsage() {
