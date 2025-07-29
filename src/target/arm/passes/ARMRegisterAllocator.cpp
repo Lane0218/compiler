@@ -12,8 +12,9 @@
 namespace Target {
 namespace ARM {
 
-ARMRegisterAllocator::ARMRegisterAllocator() 
-    : spillSlotOffset(0), totalVirtualRegs(0), successfullyAllocated(0), spilledRegs(0) {
+ARMRegisterAllocator::ARMRegisterAllocator()
+    : spillSlotOffset(0), totalVirtualRegs(0), totalFPVirtualRegs(0),
+      successfullyAllocated(0), successfullyAllocatedFP(0), spilledRegs(0), spilledFPRegs(0) {
     
     // 初始化分析器
     cfAnalyzer = std::make_unique<Analysis::ARMControlFlowAnalysis>();
@@ -36,13 +37,21 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
 
     // 重置状态
     interferenceGraph.clear();
+    fpInterferenceGraph.clear();
     colorMapping.clear();
+    fpColorMapping.clear();
     spilledVRegs.clear();
+    spilledFPVRegs.clear();
     crossCallLiveVRegs.clear();
+    crossCallLiveFPVRegs.clear();
+    vregTypeMap.clear();
     spillSlotOffset = 0;
     totalVirtualRegs = 0;
+    totalFPVirtualRegs = 0;
     successfullyAllocated = 0;
+    successfullyAllocatedFP = 0;
     spilledRegs = 0;
+    spilledFPRegs = 0;
     
     // 1. 控制流分析
     auto cfInfo = performControlFlowAnalysis(func);
@@ -70,10 +79,17 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
 
         if (!success) {
             // 分配失败，处理溢出
-            if (!spilledVRegs.empty()) {
-                // 参考旧实现：只处理一个溢出寄存器
-                int spilledVReg = *spilledVRegs.begin();
-                Utils::Debug::debug("寄存器分配失败：溢出虚拟寄存器 " + VRegPrinter::formatVReg(spilledVReg));
+            if (!spilledVRegs.empty() || !spilledFPVRegs.empty()) {
+                int spilledVReg = -1;
+
+                // 优先处理整数寄存器溢出
+                if (!spilledVRegs.empty()) {
+                    spilledVReg = *spilledVRegs.begin();
+                    Utils::Debug::debug("寄存器分配失败：溢出整数虚拟寄存器 " + VRegPrinter::formatVReg(spilledVReg));
+                } else if (!spilledFPVRegs.empty()) {
+                    spilledVReg = *spilledFPVRegs.begin();
+                    Utils::Debug::debug("寄存器分配失败：溢出浮点虚拟寄存器 " + VRegPrinter::formatVReg(spilledVReg));
+                }
 
                 // 处理单个溢出寄存器
                 handleSpill(func, spilledVReg);
@@ -107,9 +123,12 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
     collectUsedCalleeSavedRegisters(func);
 
     Utils::Debug::debug("函数 " + func->getName() + " 寄存器分配成功");
-    Utils::Debug::debug("统计: 总虚拟寄存器=" + std::to_string(totalVirtualRegs) +
+    Utils::Debug::debug("统计: 总整数虚拟寄存器=" + std::to_string(totalVirtualRegs) +
                       ", 成功分配=" + std::to_string(successfullyAllocated) +
-                      ", 溢出=" + std::to_string(spilledRegs));
+                      ", 溢出=" + std::to_string(spilledRegs) +
+                      "; 总浮点虚拟寄存器=" + std::to_string(totalFPVirtualRegs) +
+                      ", 成功分配=" + std::to_string(successfullyAllocatedFP) +
+                      ", 溢出=" + std::to_string(spilledFPRegs));
     return true;
 }
 
@@ -129,33 +148,52 @@ bool ARMRegisterAllocator::performRegisterAllocation(ARMFunction* func,
                                                     const Analysis::ARMControlFlowInfo& cfInfo) {
     Utils::Debug::debug("执行寄存器分配");
 
-    // 1. 构建干涉图
+    // 1. 收集虚拟寄存器并建立类型映射
+    std::set<int> intVRegs, fpVRegs;
+    collectVirtualRegistersWithTypes(func, intVRegs, fpVRegs);
+
+    // 2. 构建干涉图（分别为整数和浮点寄存器）
     buildInterferenceGraph(func, livenessInfo, cfInfo);
 
-    // 2. 获取所有需要分配的虚拟寄存器（包括临时寄存器）
-    std::set<int> allVirtualRegs = collectAllVirtualRegisters(func);
-    std::set<int> virtualRegs;
+    // 3. 排除已经溢出的寄存器
+    std::set<int> intVRegsToAllocate, fpVRegsToAllocate;
 
-    // 排除已经溢出的寄存器
-    for (int vreg : allVirtualRegs) {
+    for (int vreg : intVRegs) {
         if (currentFunc->spilledRegs.count(vreg) == 0) {
-            virtualRegs.insert(vreg);
+            intVRegsToAllocate.insert(vreg);
         }
     }
 
-    totalVirtualRegs = allVirtualRegs.size();
-
-    Utils::Debug::debug("总虚拟寄存器: " + std::to_string(allVirtualRegs.size()) +
-                       ", 需要分配: " + std::to_string(virtualRegs.size()) +
-                       ", 已溢出: " + std::to_string(currentFunc->spilledRegs.size()));
-    
-    // 3. 图着色
-    if (colorGraph(virtualRegs)) {
-        successfullyAllocated = colorMapping.size();
-        return true;
+    for (int vreg : fpVRegs) {
+        if (currentFunc->spilledRegs.count(vreg) == 0) {
+            fpVRegsToAllocate.insert(vreg);
+        }
     }
 
-    return false;
+    totalVirtualRegs = intVRegs.size();
+    totalFPVirtualRegs = fpVRegs.size();
+
+    Utils::Debug::debug("总整数虚拟寄存器: " + std::to_string(intVRegs.size()) +
+                       ", 需要分配: " + std::to_string(intVRegsToAllocate.size()) +
+                       ", 总浮点虚拟寄存器: " + std::to_string(fpVRegs.size()) +
+                       ", 需要分配: " + std::to_string(fpVRegsToAllocate.size()) +
+                       ", 已溢出: " + std::to_string(currentFunc->spilledRegs.size()));
+
+    // 4. 分别进行图着色
+    bool intSuccess = true;
+    bool fpSuccess = true;
+
+    if (!intVRegsToAllocate.empty()) {
+        intSuccess = colorGraph(intVRegsToAllocate);
+        successfullyAllocated = colorMapping.size();
+    }
+
+    if (!fpVRegsToAllocate.empty()) {
+        fpSuccess = colorFPGraph(fpVRegsToAllocate);
+        successfullyAllocatedFP = fpColorMapping.size();
+    }
+
+    return intSuccess && fpSuccess;
 }
 
 std::set<int> ARMRegisterAllocator::collectAllVirtualRegisters(ARMFunction* func) {
@@ -199,12 +237,131 @@ std::set<int> ARMRegisterAllocator::collectAllVirtualRegisters(ARMFunction* func
     return allVirtualRegs;
 }
 
+void ARMRegisterAllocator::collectVirtualRegistersWithTypes(ARMFunction* func,
+                                                          std::set<int>& intVRegs,
+                                                          std::set<int>& fpVRegs) {
+    Utils::Debug::debug("收集所有虚拟寄存器并建立类型映射");
+
+    intVRegs.clear();
+    fpVRegs.clear();
+    vregTypeMap.clear();
+
+    // 遍历所有基本块和指令，收集虚拟寄存器并获取类型信息
+    for (auto& bb : func->getBasicBlocks()) {
+        for (auto& inst : bb->getInstructions()) {
+            ARMInstruction* armInst = static_cast<ARMInstruction*>(inst.get());
+
+            // 检查所有操作数
+            for (const auto& operand : armInst->getOperands()) {
+                if (operand.isVirtualRegister()) {
+                    int vreg = operand.getValue();
+                    if (vreg >= 100) { // 只处理虚拟寄存器
+                        // 从ARM指令的MIR源获取类型信息
+                        MIR::VRegType regType = MIR::VRegType::Integer; // 默认为整数类型
+
+                        // 通过指令类型推断寄存器类型
+                        if (isFPInstruction(armInst->getType())) {
+                            // 对于浮点指令，所有寄存器操作数都应该是浮点类型
+                            regType = MIR::VRegType::Float;
+                        } else {
+                            // 对于非浮点指令，检查操作数的ARM寄存器类型
+                            if (operand.getRegType() == ARMRegType::FLOAT) {
+                                regType = MIR::VRegType::Float;
+                            }
+                        }
+
+                        // 如果虚拟寄存器已经有类型映射，检查是否一致
+                        auto existingTypeIt = vregTypeMap.find(vreg);
+                        if (existingTypeIt != vregTypeMap.end()) {
+                            // 如果已存在的类型是浮点，保持浮点类型
+                            if (existingTypeIt->second == MIR::VRegType::Float) {
+                                regType = MIR::VRegType::Float;
+                            }
+                            // 如果新推断的类型是浮点，更新为浮点类型
+                            else if (regType == MIR::VRegType::Float) {
+                                // 从整数集合中移除，添加到浮点集合
+                                intVRegs.erase(vreg);
+                                fpVRegs.insert(vreg);
+                            }
+                        }
+
+                        vregTypeMap[vreg] = regType;
+
+                        if (regType == MIR::VRegType::Integer) {
+                            intVRegs.insert(vreg);
+                        } else if (regType == MIR::VRegType::Float) {
+                            fpVRegs.insert(vreg);
+                        }
+                    }
+                } else if (operand.isMemory()) {
+                    int baseReg = operand.getValue();
+                    if (baseReg >= 100) { // 虚拟寄存器作为基址寄存器
+                        // 基址寄存器通常是整数类型
+                        vregTypeMap[baseReg] = MIR::VRegType::Integer;
+                        intVRegs.insert(baseReg);
+                    }
+                }
+            }
+        }
+    }
+
+    Utils::Debug::debug("收集到 " + std::to_string(intVRegs.size()) + " 个整数虚拟寄存器和 " +
+                       std::to_string(fpVRegs.size()) + " 个浮点虚拟寄存器");
+}
+
+MIR::VRegType ARMRegisterAllocator::getVRegType(int vreg) const {
+    auto it = vregTypeMap.find(vreg);
+    if (it != vregTypeMap.end()) {
+        return it->second;
+    }
+    return MIR::VRegType::Integer; // 默认为整数类型
+}
+
+bool ARMRegisterAllocator::isFPInstruction(ARMInstrType instrType) const {
+    // 判断指令是否为浮点指令
+    // 注意：类型转换指令(FCVT, FCVTZS)需要特殊处理，不应该简单标记为浮点指令
+    switch (instrType) {
+        case ::ARM::Opcode::FADD:
+        case ::ARM::Opcode::FSUB:
+        case ::ARM::Opcode::FMUL:
+        case ::ARM::Opcode::FDIV:
+        case ::ARM::Opcode::FABS:
+        case ::ARM::Opcode::FNEG:
+        case ::ARM::Opcode::FMOV:
+        case ::ARM::Opcode::FCMP:
+        case ::ARM::Opcode::VFADD:
+        case ::ARM::Opcode::VFSUB:
+        case ::ARM::Opcode::VFMUL:
+        case ::ARM::Opcode::VFDIV:
+            return true;
+        // 移除FCVT和FCVTZS，因为它们需要混合寄存器类型：
+        // FCVT: 源操作数是整数寄存器，目标操作数是浮点寄存器
+        // FCVTZS: 源操作数是浮点寄存器，目标操作数是整数寄存器
+        // case ::ARM::Opcode::FCVT:
+        // case ::ARM::Opcode::FCVTZS:
+        default:
+            return false;
+    }
+}
+
+bool ARMRegisterAllocator::isTypeConversionInstruction(ARMInstrType instrType) const {
+    // 判断指令是否为类型转换指令，这些指令需要特殊的寄存器分配处理
+    switch (instrType) {
+        case ::ARM::Opcode::SCVTF:   // 有符号整数到浮点转换
+        case ::ARM::Opcode::FCVTZS:  // 浮点到整数转换
+            return true;
+        default:
+            return false;
+    }
+}
+
 void ARMRegisterAllocator::buildInterferenceGraph(ARMFunction* func,
                                                  const Analysis::ARMLivenessInfo& livenessInfo,
                                                  const Analysis::ARMControlFlowInfo& cfInfo) {
     Utils::Debug::debug("构建干涉图");
 
     interferenceGraph.clear();
+    fpInterferenceGraph.clear();
 
     // 1. 基于活跃性分析添加标准干涉边
     for (auto& bb : func->getBasicBlocks()) {
@@ -226,11 +383,19 @@ void ARMRegisterAllocator::buildInterferenceGraph(ARMFunction* func,
     }
     totalEdges /= 2; // 每条边被计算了两次
 
-    Utils::Debug::debug("干涉图构建完成: " + std::to_string(interferenceGraph.size()) +
-                      " 个节点, " + std::to_string(totalEdges) + " 条边");
+    int totalFPEdges = 0;
+    for (const auto& [vreg, neighbors] : fpInterferenceGraph) {
+        totalFPEdges += neighbors.size();
+    }
+    totalFPEdges /= 2; // 每条边被计算了两次
+
+    Utils::Debug::debug("干涉图构建完成: 整数寄存器 " + std::to_string(interferenceGraph.size()) +
+                      " 个节点, " + std::to_string(totalEdges) + " 条边; 浮点寄存器 " +
+                      std::to_string(fpInterferenceGraph.size()) + " 个节点, " +
+                      std::to_string(totalFPEdges) + " 条边");
 
     // 调试：打印干涉图的详细信息
-    Utils::Debug::verbose("=== 干涉图详细信息 ===");
+    Utils::Debug::verbose("=== 整数寄存器干涉图详细信息 ===");
     for (const auto& [vreg, neighbors] : interferenceGraph) {
         if (!neighbors.empty()) {
             std::string neighborsStr = "";
@@ -238,6 +403,17 @@ void ARMRegisterAllocator::buildInterferenceGraph(ARMFunction* func,
                 neighborsStr += "vreg" + std::to_string(neighbor) + " ";
             }
             Utils::Debug::verbose("vreg" + std::to_string(vreg) + " -> [" + neighborsStr + "]");
+        }
+    }
+
+    Utils::Debug::verbose("=== 浮点寄存器干涉图详细信息 ===");
+    for (const auto& [vreg, neighbors] : fpInterferenceGraph) {
+        if (!neighbors.empty()) {
+            std::string neighborsStr = "";
+            for (int neighbor : neighbors) {
+                neighborsStr += "vreg" + std::to_string(neighbor) + " ";
+            }
+            Utils::Debug::verbose("FP vreg" + std::to_string(vreg) + " -> [" + neighborsStr + "]");
         }
     }
 }
@@ -366,15 +542,28 @@ void ARMRegisterAllocator::collectUsedCalleeSavedRegisters(ARMFunction* func) {
     // 清空之前的记录
     func->usedCalleesaved.clear();
 
-    // 遍历colorMapping，找出使用的callee-saved寄存器
+    // 遍历整数寄存器colorMapping，找出使用的callee-saved寄存器
     for (const auto& [vreg, physReg] : colorMapping) {
         int regNum = static_cast<int>(physReg);
 
         // 检查是否为callee-saved寄存器 (X19-X28对应19-28)
         if (regNum >= 19 && regNum <= 28) {
             func->usedCalleesaved.insert(physReg);
-            Utils::Debug::verbose("发现使用的callee-saved寄存器: vreg" + std::to_string(vreg) +
+            Utils::Debug::verbose("发现使用的整数callee-saved寄存器: vreg" + std::to_string(vreg) +
                                 " -> x" + std::to_string(regNum));
+        }
+    }
+
+    // 遍历浮点寄存器fpColorMapping，找出使用的callee-saved寄存器
+    for (const auto& [vreg, physReg] : fpColorMapping) {
+        int regNum = static_cast<int>(physReg);
+
+        // 检查是否为浮点callee-saved寄存器 (V8-V15对应相应的枚举值)
+        // 需要根据ARM.h中的寄存器枚举值来判断
+        if ((regNum >= static_cast<int>(::ARM::Register::V8) && regNum <= static_cast<int>(::ARM::Register::V15))) {
+            func->usedCalleesaved.insert(physReg);
+            Utils::Debug::verbose("发现使用的浮点callee-saved寄存器: vreg" + std::to_string(vreg) +
+                                " -> v" + std::to_string(regNum - static_cast<int>(::ARM::Register::V0)));
         }
     }
 
@@ -506,14 +695,32 @@ void ARMRegisterAllocator::addInterference(int vreg1, int vreg2) {
         return; // 已溢出的寄存器不参与干涉图构建
     }
 
-    interferenceGraph[vreg1].insert(vreg2);
-    interferenceGraph[vreg2].insert(vreg1);
+    // 获取寄存器类型
+    MIR::VRegType type1 = getVRegType(vreg1);
+    MIR::VRegType type2 = getVRegType(vreg2);
 
-    // 调试：验证干涉边是否真的被添加
-    Utils::Debug::verbose("干涉边已添加到图中: vreg" + std::to_string(vreg1) +
-                         " <-> vreg" + std::to_string(vreg2) +
-                         " (图中度数: " + std::to_string(interferenceGraph[vreg1].size()) +
-                         ", " + std::to_string(interferenceGraph[vreg2].size()) + ")");
+    // 只有同类型寄存器才会干涉
+    if (type1 == type2) {
+        if (type1 == MIR::VRegType::Integer) {
+            interferenceGraph[vreg1].insert(vreg2);
+            interferenceGraph[vreg2].insert(vreg1);
+
+            // 调试：验证干涉边是否真的被添加
+            Utils::Debug::verbose("整数干涉边已添加到图中: vreg" + std::to_string(vreg1) +
+                                 " <-> vreg" + std::to_string(vreg2) +
+                                 " (图中度数: " + std::to_string(interferenceGraph[vreg1].size()) +
+                                 ", " + std::to_string(interferenceGraph[vreg2].size()) + ")");
+        } else if (type1 == MIR::VRegType::Float) {
+            fpInterferenceGraph[vreg1].insert(vreg2);
+            fpInterferenceGraph[vreg2].insert(vreg1);
+
+            // 调试：验证干涉边是否真的被添加
+            Utils::Debug::verbose("浮点干涉边已添加到图中: vreg" + std::to_string(vreg1) +
+                                 " <-> vreg" + std::to_string(vreg2) +
+                                 " (图中度数: " + std::to_string(fpInterferenceGraph[vreg1].size()) +
+                                 ", " + std::to_string(fpInterferenceGraph[vreg2].size()) + ")");
+        }
+    }
 }
 
 void ARMRegisterAllocator::initializeAvailableRegisters() {
@@ -528,20 +735,40 @@ void ARMRegisterAllocator::initializeAvailableRegisters() {
         ::ARM::Register::X27, ::ARM::Register::X28
     };
 
+    // 初始化可用的浮点寄存器，遵循ARM64调用约定
+    availableFPRegisters = {
+        // 临时浮点寄存器 (V16-V31) - 调用者保存，适合短期使用
+        ::ARM::Register::V16, ::ARM::Register::V17, ::ARM::Register::V18, ::ARM::Register::V19,
+        ::ARM::Register::V20, ::ARM::Register::V21, ::ARM::Register::V22, ::ARM::Register::V23,
+        ::ARM::Register::V24, ::ARM::Register::V25, ::ARM::Register::V26, ::ARM::Register::V27,
+        ::ARM::Register::V28, ::ARM::Register::V29, ::ARM::Register::V30, ::ARM::Register::V31,
+        // 被调用者保存浮点寄存器 (V8-V15) - 适合局部变量，跨函数调用保持
+        ::ARM::Register::V8, ::ARM::Register::V9, ::ARM::Register::V10, ::ARM::Register::V11,
+        ::ARM::Register::V12, ::ARM::Register::V13, ::ARM::Register::V14, ::ARM::Register::V15
+    };
+
     // 注意：遵循ARM64调用约定，避开以下寄存器：
+    // 整数寄存器：
     // - X0-X7: 参数传递和返回值寄存器
     // - X8: 间接结果寄存器
     // - X16-X18: 平台专用寄存器，不应在编译器中使用
     // - X29(FP): 帧指针
     // - X30(LR): 链接寄存器
     // - X31(SP): 栈指针
+    // 浮点寄存器：
+    // - V0-V7: 浮点参数传递和返回值寄存器
 
     Utils::Debug::debug("初始化了 " + std::to_string(availableGPRegisters.size()) +
-                       " 个可用寄存器，遵循ARM64调用约定");
+                       " 个可用整数寄存器和 " + std::to_string(availableFPRegisters.size()) +
+                       " 个可用浮点寄存器，遵循ARM64调用约定");
 }
 
 int ARMRegisterAllocator::getNumColors() const {
     return availableGPRegisters.size();
+}
+
+int ARMRegisterAllocator::getNumFPColors() const {
+    return availableFPRegisters.size();
 }
 
 bool ARMRegisterAllocator::colorGraph(const std::set<int>& virtualRegs) {
@@ -560,6 +787,25 @@ bool ARMRegisterAllocator::colorGraph(const std::set<int>& virtualRegs) {
     }
 
     Utils::Debug::debug("图着色成功，分配了 " + std::to_string(colorMapping.size()) + " 个寄存器");
+    return true;
+}
+
+bool ARMRegisterAllocator::colorFPGraph(const std::set<int>& fpVirtualRegs) {
+    Utils::Debug::debug("开始浮点寄存器图着色");
+
+    // 注意：不要清空fpColorMapping，因为溢出候选的颜色映射需要保留
+    spilledFPVRegs.clear();
+
+    // 1. 简化阶段
+    std::stack<int> simplifyStack;
+    std::set<int> spillCandidates = simplifyFP(fpVirtualRegs, simplifyStack);
+
+    // 2. 选择阶段
+    if (!selectFP(simplifyStack, spillCandidates)) {
+        return false; // 需要溢出
+    }
+
+    Utils::Debug::debug("浮点寄存器图着色成功，分配了 " + std::to_string(fpColorMapping.size()) + " 个寄存器");
     return true;
 }
 
@@ -755,6 +1001,183 @@ bool ARMRegisterAllocator::select(std::stack<int>& simplifyStack, const std::set
     return true;
 }
 
+std::set<int> ARMRegisterAllocator::simplifyFP(const std::set<int>& fpVirtualRegs, std::stack<int>& simplifyStack) {
+    std::set<int> remaining = fpVirtualRegs;
+    std::set<int> spillCandidates;
+
+    bool changed = true;
+    while (changed) {
+        changed = false;
+
+        // 查找度数 < K 的节点
+        for (auto it = remaining.begin(); it != remaining.end(); ) {
+            int vreg = *it;
+
+            // 计算当前度数（只考虑剩余节点中的邻居）
+            int currentDegree = 0;
+            auto graphIt = fpInterferenceGraph.find(vreg);
+            if (graphIt != fpInterferenceGraph.end()) {
+                const auto& neighbors = graphIt->second;
+                for (int neighbor : neighbors) {
+                    if (remaining.find(neighbor) != remaining.end()) {
+                        currentDegree++;
+                    }
+                }
+            }
+            // 如果寄存器不在干涉图中，度数为0，可以直接分配
+
+            if (currentDegree < getNumFPColors()) {
+                // 度数小于K，可以安全移除
+                simplifyStack.push(vreg);
+                it = remaining.erase(it);
+                changed = true;
+
+                Utils::Debug::verbose("移除低度数浮点节点 " + VRegPrinter::formatVReg(vreg) +
+                                    " (度数=" + std::to_string(currentDegree) + ")");
+            } else {
+                ++it;
+            }
+        }
+    }
+
+    // 剩余的节点是潜在的溢出候选
+    spillCandidates = remaining;
+
+    if (!spillCandidates.empty()) {
+        Utils::Debug::debug("发现 " + std::to_string(spillCandidates.size()) + " 个高度数浮点节点");
+    }
+
+    return spillCandidates;
+}
+
+bool ARMRegisterAllocator::selectFP(std::stack<int>& simplifyStack, const std::set<int>& spillCandidates) {
+    // 首先为简化栈中的节点分配颜色（这些是低度数节点，应该能够成功分配）
+    while (!simplifyStack.empty()) {
+        int vreg = simplifyStack.top();
+        simplifyStack.pop();
+
+        std::set<int> usedColors = getUsedFPColorIndices(vreg);
+
+        // 调试：打印已使用的颜色索引
+        std::string usedColorsStr = "";
+        for (int color : usedColors) {
+            usedColorsStr += std::to_string(color) + " ";
+        }
+        Utils::Debug::verbose("浮点寄存器 " + VRegPrinter::formatVReg(vreg) +
+                             " 的冲突颜色索引: [" + usedColorsStr + "]");
+
+        // 查找可用颜色索引，优先考虑调用约定
+        int assignedColorIndex = -1;
+
+        // 检查是否为跨函数调用存活的寄存器
+        bool isCrossCall = isCrossCallLiveFP(vreg);
+
+        if (isCrossCall) {
+            // 优先分配callee-saved浮点寄存器 (索引16-23对应V8-V15)
+            for (int colorIndex = 16; colorIndex < static_cast<int>(availableFPRegisters.size()); ++colorIndex) {
+                if (usedColors.find(colorIndex) == usedColors.end()) {
+                    assignedColorIndex = colorIndex;
+                    Utils::Debug::verbose("为跨函数调用存活的浮点寄存器 " + VRegPrinter::formatVReg(vreg) +
+                                        " 分配callee-saved寄存器 (颜色" + std::to_string(colorIndex) + ")");
+                    break;
+                }
+            }
+            // 如果callee-saved寄存器不够，再考虑caller-saved寄存器
+            if (assignedColorIndex == -1) {
+                for (int colorIndex = 0; colorIndex < 16; ++colorIndex) {
+                    if (usedColors.find(colorIndex) == usedColors.end()) {
+                        assignedColorIndex = colorIndex;
+                        Utils::Debug::warn("跨函数调用存活的浮点寄存器 " + VRegPrinter::formatVReg(vreg) +
+                                         " 被迫分配caller-saved寄存器 (颜色" + std::to_string(colorIndex) + ")");
+                        break;
+                    }
+                }
+            }
+        } else {
+            // 正常分配，优先使用caller-saved寄存器
+            for (int colorIndex = 0; colorIndex < static_cast<int>(availableFPRegisters.size()); ++colorIndex) {
+                if (usedColors.find(colorIndex) == usedColors.end()) {
+                    assignedColorIndex = colorIndex;
+                    break;
+                }
+            }
+        }
+
+        if (assignedColorIndex == -1) {
+            // 无法分配颜色，需要溢出
+            spilledFPVRegs.insert(vreg);
+            Utils::Debug::debug("选择浮点虚拟寄存器 " + VRegPrinter::formatVReg(vreg) + " 进行溢出");
+        } else {
+            // 将颜色索引映射到物理寄存器
+            ::ARM::Register physReg = availableFPRegisters[assignedColorIndex];
+            fpColorMapping[vreg] = physReg;
+            Utils::Debug::verbose("为浮点寄存器 " + VRegPrinter::formatVReg(vreg) +
+                                " 分配颜色 " + std::to_string(assignedColorIndex));
+        }
+    }
+
+    // 处理溢出候选
+    for (int vreg : spillCandidates) {
+        std::set<int> usedColors = getUsedFPColorIndices(vreg);
+
+        // 查找可用颜色索引，优先考虑调用约定
+        int assignedColorIndex = -1;
+
+        // 检查是否为跨函数调用存活的寄存器
+        bool isCrossCall = isCrossCallLiveFP(vreg);
+
+        if (isCrossCall) {
+            // 优先分配callee-saved浮点寄存器 (索引16-23对应V8-V15)
+            for (int colorIndex = 16; colorIndex < static_cast<int>(availableFPRegisters.size()); ++colorIndex) {
+                if (usedColors.find(colorIndex) == usedColors.end()) {
+                    assignedColorIndex = colorIndex;
+                    Utils::Debug::verbose("为跨函数调用存活的浮点溢出候选 " + VRegPrinter::formatVReg(vreg) +
+                                        " 分配callee-saved寄存器 (颜色" + std::to_string(colorIndex) + ")");
+                    break;
+                }
+            }
+            // 如果callee-saved寄存器不够，再考虑caller-saved寄存器
+            if (assignedColorIndex == -1) {
+                for (int colorIndex = 0; colorIndex < 16; ++colorIndex) {
+                    if (usedColors.find(colorIndex) == usedColors.end()) {
+                        assignedColorIndex = colorIndex;
+                        Utils::Debug::warn("跨函数调用存活的浮点溢出候选 " + VRegPrinter::formatVReg(vreg) +
+                                         " 被迫分配caller-saved寄存器 (颜色" + std::to_string(colorIndex) + ")");
+                        break;
+                    }
+                }
+            }
+        } else {
+            // 正常分配，优先使用caller-saved寄存器
+            for (int colorIndex = 0; colorIndex < static_cast<int>(availableFPRegisters.size()); ++colorIndex) {
+                if (usedColors.find(colorIndex) == usedColors.end()) {
+                    assignedColorIndex = colorIndex;
+                    break;
+                }
+            }
+        }
+
+        if (assignedColorIndex == -1) {
+            // 无法分配颜色，需要溢出
+            spilledFPVRegs.insert(vreg);
+            Utils::Debug::debug("选择浮点虚拟寄存器 " + VRegPrinter::formatVReg(vreg) + " 进行溢出");
+        } else {
+            // 将颜色索引映射到物理寄存器
+            ::ARM::Register physReg = availableFPRegisters[assignedColorIndex];
+            fpColorMapping[vreg] = physReg;
+            Utils::Debug::verbose("为浮点寄存器 " + VRegPrinter::formatVReg(vreg) +
+                                " 分配颜色 " + std::to_string(assignedColorIndex));
+        }
+    }
+
+    // 如果有溢出，返回失败
+    if (!spilledFPVRegs.empty()) {
+        return false;
+    }
+
+    return true;
+}
+
 int ARMRegisterAllocator::getDegree(int vreg) const {
     auto it = interferenceGraph.find(vreg);
     return (it != interferenceGraph.end()) ? it->second.size() : 0;
@@ -806,8 +1229,63 @@ std::set<int> ARMRegisterAllocator::getUsedColorIndices(int vreg) const {
     return usedColorIndices;
 }
 
+std::set<::ARM::Register> ARMRegisterAllocator::getUsedFPColors(int vreg) const {
+    std::set<::ARM::Register> usedColors;
+
+    auto it = fpInterferenceGraph.find(vreg);
+    if (it != fpInterferenceGraph.end()) {
+        for (int neighbor : it->second) {
+            auto colorIt = fpColorMapping.find(neighbor);
+            if (colorIt != fpColorMapping.end()) {
+                usedColors.insert(colorIt->second);
+            }
+        }
+    }
+
+    return usedColors;
+}
+
+std::set<int> ARMRegisterAllocator::getUsedFPColorIndices(int vreg) const {
+    std::set<int> usedColorIndices;
+
+    auto it = fpInterferenceGraph.find(vreg);
+    if (it != fpInterferenceGraph.end()) {
+        Utils::Debug::verbose("检查浮点寄存器 " + VRegPrinter::formatVReg(vreg) + " 的干涉邻居:");
+        for (int neighbor : it->second) {
+            Utils::Debug::verbose("  邻居: " + VRegPrinter::formatVReg(neighbor));
+            auto colorIt = fpColorMapping.find(neighbor);
+            if (colorIt != fpColorMapping.end()) {
+                // 找到物理寄存器对应的颜色索引
+                ::ARM::Register physReg = colorIt->second;
+                for (int i = 0; i < static_cast<int>(availableFPRegisters.size()); ++i) {
+                    if (availableFPRegisters[i] == physReg) {
+                        usedColorIndices.insert(i);
+                        Utils::Debug::verbose("    已分配颜色: " + std::to_string(i));
+                        break;
+                    }
+                }
+            } else {
+                Utils::Debug::verbose("    未分配颜色");
+            }
+        }
+    } else {
+        Utils::Debug::verbose("浮点寄存器 " + VRegPrinter::formatVReg(vreg) + " 不在干涉图中");
+    }
+
+    return usedColorIndices;
+}
+
+bool ARMRegisterAllocator::isCrossCallLiveFP(int vreg) const {
+    return crossCallLiveFPVRegs.find(vreg) != crossCallLiveFPVRegs.end();
+}
+
 void ARMRegisterAllocator::handleSpill(ARMFunction* func, int spilledVReg) {
-    Utils::Debug::debug("处理溢出寄存器 " + VRegPrinter::formatVReg(spilledVReg));
+    // 判断是整数还是浮点寄存器
+    MIR::VRegType regType = getVRegType(spilledVReg);
+    bool isFloatReg = (regType == MIR::VRegType::Float);
+
+    Utils::Debug::debug("处理溢出" + std::string(isFloatReg ? "浮点" : "整数") +
+                       "寄存器 " + VRegPrinter::formatVReg(spilledVReg));
 
     // 参考旧实现的正确溢出处理逻辑
     // 1. 为溢出寄存器分配栈空间
@@ -822,13 +1300,23 @@ void ARMRegisterAllocator::handleSpill(ARMFunction* func, int spilledVReg) {
     // 3. 插入load/store指令（参考旧实现的正确逻辑）
     insertSpillInstructions(func, spilledVReg, offset);
 
-    this->spilledRegs++;
+    // 4. 更新统计信息
+    if (isFloatReg) {
+        this->spilledFPRegs++;
+    } else {
+        this->spilledRegs++;
+    }
 
-    Utils::Debug::debug("溢出寄存器 " + VRegPrinter::formatVReg(spilledVReg) +
+    Utils::Debug::debug("溢出" + std::string(isFloatReg ? "浮点" : "整数") +
+                       "寄存器 " + VRegPrinter::formatVReg(spilledVReg) +
                        " 分配栈偏移 " + std::to_string(offset));
 
     // 标记此虚拟寄存器已处理，从溢出集合中移除
-    spilledVRegs.erase(spilledVReg);
+    if (isFloatReg) {
+        spilledFPVRegs.erase(spilledVReg);
+    } else {
+        spilledVRegs.erase(spilledVReg);
+    }
 }
 
 void ARMRegisterAllocator::analyzeDefUse(ARMInstruction* inst, std::map<int,int>& defs, std::map<int,int>& uses) {
@@ -1174,20 +1662,35 @@ void ARMRegisterAllocator::insertSpillInstructions(ARMFunction* func, int vreg, 
 }
 
 void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
-    Utils::Debug::debug("重写函数中的虚拟寄存器，映射表大小: " + std::to_string(colorMapping.size()));
+    Utils::Debug::debug("重写函数中的虚拟寄存器，整数映射表大小: " + std::to_string(colorMapping.size()) +
+                       ", 浮点映射表大小: " + std::to_string(fpColorMapping.size()));
 
     // 调试：打印可用寄存器列表
-    Utils::Debug::debug("可用寄存器列表大小: " + std::to_string(availableGPRegisters.size()));
+    Utils::Debug::debug("可用整数寄存器列表大小: " + std::to_string(availableGPRegisters.size()));
     for (size_t i = 0; i < availableGPRegisters.size() && i < 10; ++i) {
         Utils::Debug::debug("availableGPRegisters[" + std::to_string(i) + "] = " +
                            std::to_string(static_cast<int>(availableGPRegisters[i])));
     }
 
-    // 调试：打印映射表内容
+    Utils::Debug::debug("可用浮点寄存器列表大小: " + std::to_string(availableFPRegisters.size()));
+    for (size_t i = 0; i < availableFPRegisters.size() && i < 10; ++i) {
+        Utils::Debug::debug("availableFPRegisters[" + std::to_string(i) + "] = " +
+                           std::to_string(static_cast<int>(availableFPRegisters[i])));
+    }
+
+    // 调试：打印整数映射表内容
     for (const auto& mapping : colorMapping) {
         int vreg = mapping.first;
         ::ARM::Register physReg = mapping.second;
-        Utils::Debug::debug("映射: vreg" + std::to_string(vreg) + " -> " +
+        Utils::Debug::debug("整数映射: vreg" + std::to_string(vreg) + " -> " +
+                           std::to_string(static_cast<int>(physReg)) + " (枚举值)");
+    }
+
+    // 调试：打印浮点映射表内容
+    for (const auto& mapping : fpColorMapping) {
+        int vreg = mapping.first;
+        ::ARM::Register physReg = mapping.second;
+        Utils::Debug::debug("浮点映射: vreg" + std::to_string(vreg) + " -> " +
                            std::to_string(static_cast<int>(physReg)) + " (枚举值)");
     }
 
@@ -1231,36 +1734,107 @@ void ARMRegisterAllocator::rewriteInstruction(ARMInstruction* inst) {
     auto& operands = inst->getOperands();
     bool hasRewrite = false;
 
-    for (auto& operand : operands) {
+    // 检查指令类型
+    bool isFPInst = isFPInstruction(inst->getType());
+    bool isTypeConvInst = isTypeConversionInstruction(inst->getType());
+    Utils::Debug::debug("指令类型: " + std::to_string(static_cast<int>(inst->getType())) +
+                         ", 是否为浮点指令: " + (isFPInst ? "是" : "否") +
+                         ", 是否为类型转换指令: " + (isTypeConvInst ? "是" : "否"));
+    if (isFPInst) {
+        Utils::Debug::verbose("处理浮点指令: " + std::to_string(static_cast<int>(inst->getType())));
+    }
+    if (isTypeConvInst) {
+        Utils::Debug::verbose("处理类型转换指令: " + std::to_string(static_cast<int>(inst->getType())));
+    }
+
+    for (size_t i = 0; i < operands.size(); ++i) {
+        auto& operand = operands[i];
         // 处理寄存器操作数中的虚拟寄存器
         if (operand.isVirtualRegister()) {
             int vreg = operand.getValue();
 
-            auto it = colorMapping.find(vreg);
-            if (it != colorMapping.end()) {
+            // 判断寄存器类型
+            MIR::VRegType vregType = getVRegType(vreg);
+            bool isFloatReg = (vregType == MIR::VRegType::Float);
+
+            // 特殊处理类型转换指令
+            if (isTypeConvInst) {
+                if (inst->getType() == ::ARM::Opcode::SCVTF) {
+                    // SCVTF: 有符号整数到浮点转换
+                    // 第一个操作数(目标)是浮点寄存器，第二个操作数(源)是整数寄存器
+                    if (i == 0) {
+                        // 目标操作数：强制使用浮点寄存器
+                        if (fpColorMapping.find(vreg) != fpColorMapping.end()) {
+                            isFloatReg = true;
+                            Utils::Debug::verbose("SCVTF目标操作数强制使用浮点寄存器: vreg" + std::to_string(vreg));
+                        }
+                    } else if (i == 1) {
+                        // 源操作数：强制使用整数寄存器
+                        if (colorMapping.find(vreg) != colorMapping.end()) {
+                            isFloatReg = false;
+                            Utils::Debug::verbose("SCVTF源操作数强制使用整数寄存器: vreg" + std::to_string(vreg));
+                        }
+                    }
+                } else if (inst->getType() == ::ARM::Opcode::FCVTZS) {
+                    // FCVTZS: 浮点到整数转换
+                    // 第一个操作数(目标)是整数寄存器，第二个操作数(源)是浮点寄存器
+                    if (i == 0) {
+                        // 目标操作数：强制使用整数寄存器
+                        if (colorMapping.find(vreg) != colorMapping.end()) {
+                            isFloatReg = false;
+                            Utils::Debug::verbose("FCVTZS目标操作数强制使用整数寄存器: vreg" + std::to_string(vreg));
+                        }
+                    } else if (i == 1) {
+                        // 源操作数：强制使用浮点寄存器
+                        if (fpColorMapping.find(vreg) != fpColorMapping.end()) {
+                            isFloatReg = true;
+                            Utils::Debug::verbose("FCVTZS源操作数强制使用浮点寄存器: vreg" + std::to_string(vreg));
+                        }
+                    }
+                }
+            }
+            // 对于普通浮点指令，强制所有寄存器操作数都使用浮点寄存器
+            else if (isFPInst && fpColorMapping.find(vreg) != fpColorMapping.end()) {
+                Utils::Debug::verbose("浮点指令强制使用浮点寄存器: vreg" + std::to_string(vreg));
+                isFloatReg = true;
+            }
+
+            // 根据寄存器类型选择相应的映射表
+            auto it = isFloatReg ? fpColorMapping.find(vreg) : colorMapping.find(vreg);
+            auto mappingEnd = isFloatReg ? fpColorMapping.end() : colorMapping.end();
+
+            if (it != mappingEnd) {
                 // 找到了分配的物理寄存器，进行替换
                 ARMRegType regType = operand.getRegType();
                 int physReg = static_cast<int>(it->second);
 
-                if (regType == ARMRegType::INT) {
-                    // 如果原来是32位整数类型，保持不变
-                    operand = ARMOperand::createRegister(physReg, false, ARMRegType::INT);
+                if (isFloatReg) {
+                    // 浮点寄存器使用FLOAT类型
+                    operand = ARMOperand::createRegister(physReg, false, ARMRegType::FLOAT);
+                    Utils::Debug::verbose("重写浮点寄存器: vreg" + std::to_string(vreg) +
+                                        " -> s" + std::to_string(physReg));
                 } else {
-                    // 默认使用64位地址类型（适用于大多数情况）
-                    operand = ARMOperand::createRegister(physReg, false, ARMRegType::ADDR);
+                    if (regType == ARMRegType::INT) {
+                        // 如果原来是32位整数类型，保持不变
+                        operand = ARMOperand::createRegister(physReg, false, ARMRegType::INT);
+                    } else {
+                        // 默认使用64位地址类型（适用于大多数情况）
+                        operand = ARMOperand::createRegister(physReg, false, ARMRegType::ADDR);
+                    }
+                    Utils::Debug::verbose("重写整数寄存器: vreg" + std::to_string(vreg) +
+                                        " -> " + (regType == ARMRegType::INT ? "w" : "x") +
+                                        std::to_string(physReg));
                 }
-
-                Utils::Debug::verbose("重写: vreg" + std::to_string(vreg) +
-                                    " -> " + (regType == ARMRegType::INT ? "w" : "x") +
-                                    std::to_string(physReg));
                 hasRewrite = true;
             } else if (currentFunc->spilledRegs.count(vreg) > 0) {
                 // 已溢出的寄存器：这种情况不应该出现，因为溢出指令应该使用物理寄存器
-                Utils::Debug::error("发现未处理的溢出寄存器 vreg" + std::to_string(vreg) +
+                Utils::Debug::error("发现未处理的溢出" + std::string(isFloatReg ? "浮点" : "整数") +
+                                   "寄存器 vreg" + std::to_string(vreg) +
                                    " 在指令中，这表明溢出处理有问题");
             } else {
                 // 既未分配也未溢出的寄存器：这是一个严重错误
-                Utils::Debug::error("虚拟寄存器 vreg" + std::to_string(vreg) +
+                Utils::Debug::error(std::string(isFloatReg ? "浮点" : "整数") + "虚拟寄存器 vreg" +
+                                   std::to_string(vreg) +
                                    " 既未分配也未溢出，这是一个严重的寄存器分配错误");
             }
         }

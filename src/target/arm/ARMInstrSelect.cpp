@@ -1435,16 +1435,16 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
             break;
         }
         case MIR::MachineOpcode::FCVT: {
-            // 整数转浮点
-            auto vcvtInst = std::make_unique<ARMInstruction>(ARMInstrType::FCVT);
-            
+            // 整数转浮点 - 使用SCVTF指令
+            auto scvtfInst = std::make_unique<ARMInstruction>(ARMInstrType::SCVTF);
+
             // 添加操作数
             if (mirInst->getNumOperands() >= 2) {
-                vcvtInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
-                vcvtInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器
+                scvtfInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器(浮点)
+                scvtfInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器(整数)
             }
-            
-            armInsts.push_back(std::move(vcvtInst));
+
+            armInsts.push_back(std::move(scvtfInst));
             break;
         }
         case MIR::MachineOpcode::FCVTZS: {

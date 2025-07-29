@@ -155,7 +155,13 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
                         oss << "w" << value;
                         break;
                     case ARMRegType::FLOAT:
-                        oss << "s" << value;
+                        // 浮点寄存器：V0-V31对应枚举值33-64，需要转换为s0-s31
+                        if (value >= 33 && value <= 64) {
+                            oss << "s" << (value - 33);
+                        } else {
+                            // 如果不在预期范围内，直接输出（可能是虚拟寄存器）
+                            oss << "s" << value;
+                        }
                         break;
                     case ARMRegType::ADDR:
                     default:

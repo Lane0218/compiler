@@ -294,9 +294,16 @@ public:
                 } else if (value == 31) {
                     return "xzr";
                 } else {
-                    // 在ARMInstruction.cpp中已经实现了详细的寄存器前缀逻辑
-                    // 此处简化为默认使用x前缀，详细逻辑由toStringR实现
-                    return "x" + std::to_string(value);
+                    // 根据寄存器类型使用不同前缀
+                    switch (regType) {
+                        case ARMRegType::INT:
+                            return "w" + std::to_string(value);
+                        case ARMRegType::FLOAT:
+                            return "s" + std::to_string(value);
+                        case ARMRegType::ADDR:
+                        default:
+                            return "x" + std::to_string(value);
+                    }
                 }
             case ARMOperandType::IMMEDIATE:
                 return "#" + std::to_string(value);
