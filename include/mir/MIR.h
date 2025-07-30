@@ -90,6 +90,7 @@ public:
     static MachineOperand createVReg(int regId, VRegType type);
     static MachineOperand createPhysReg(int regId, VRegType type);
     static MachineOperand createImmediate(int64_t imm);
+    static MachineOperand createFloatImmediate(int64_t imm);
     static MachineOperand createMemory(int offset,int baseReg=-1);
     static MachineOperand createLabel(MachineBasicBlock *block);
     static MachineOperand createSymbol(const std::string &name);
