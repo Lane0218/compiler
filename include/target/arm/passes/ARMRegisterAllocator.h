@@ -72,7 +72,7 @@ private:
     
     /**
      * @brief 执行寄存器分配
-     * 
+     *
      * @param func ARM函数
      * @param livenessInfo 活跃性分析结果
      * @param cfInfo 控制流分析结果
@@ -81,6 +81,16 @@ private:
     bool performRegisterAllocation(ARMFunction* func,
                                  const Analysis::ARMLivenessInfo& livenessInfo,
                                  const Analysis::ARMControlFlowInfo& cfInfo);
+
+    /**
+     * @brief 执行fallback寄存器分配
+     *
+     * 当正常的图着色算法失败时，使用简单的策略为所有未分配的虚拟寄存器分配物理寄存器
+     *
+     * @param func ARM函数
+     * @return true 分配成功，false 分配失败
+     */
+    bool performFallbackAllocation(ARMFunction* func);
 
     /**
      * @brief 收集所有虚拟寄存器（包括临时寄存器）
