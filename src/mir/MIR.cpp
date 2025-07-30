@@ -74,6 +74,17 @@ MachineOperand MachineOperand::createImmediate(int64_t imm)
     return operand;
 }
 
+MachineOperand MachineOperand::createFloatImmediate(int64_t imm)
+{
+    MachineOperand operand;
+    operand.type = OperandType::FloatImmediate;
+    operand.regType = VRegType::Float;
+    operand.value.immediate = imm;
+
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建浮点立即数操作数: #" + std::to_string(imm));
+    return operand;
+}
+
 MachineOperand MachineOperand::createMemory(int offset,int baseReg)
 {
     MachineOperand operand;
@@ -138,7 +149,7 @@ int MachineOperand::getPhysicalReg() const
 
 int64_t MachineOperand::getImmediate() const
 {
-    assert(type == OperandType::Immediate);
+    assert(type == OperandType::Immediate || type == OperandType::FloatImmediate);
     return value.immediate;
 }
 
@@ -178,7 +189,7 @@ bool MachineOperand::isPhysicalRegister() const
 
 bool MachineOperand::isImmediate() const
 {
-    return type == OperandType::Immediate;
+    return type == OperandType::Immediate || type == OperandType::FloatImmediate;
 }
 
 bool MachineOperand::isMemory() const
@@ -212,6 +223,8 @@ std::string MachineOperand::toString() const
         return "r" + std::to_string(value.physicalRegId);
     case OperandType::Immediate:
         return "#" + std::to_string(value.immediate);
+    case OperandType::FloatImmediate:
+        return "#" + std::to_string(value.immediate) + "f";
     case OperandType::BasicBlock:
     case OperandType::BasicBlockLabel:
         return "bb." + (value.basicBlock ? value.basicBlock->getName() : "null");

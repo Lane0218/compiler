@@ -229,7 +229,7 @@ MachineOperand OperandFactory::createFloatImmediate(float value)
         int32_t i;
     } converter;
     converter.f = value;
-    return MachineOperand::createImmediate(static_cast<int64_t>(converter.i));
+    return MachineOperand::createFloatImmediate(static_cast<int64_t>(converter.i));
 }
 
 MachineOperand OperandFactory::createDoubleImmediate(double value)
