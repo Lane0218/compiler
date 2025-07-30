@@ -1865,8 +1865,13 @@ void ARMRegisterAllocator::rewriteInstruction(ARMInstruction* inst) {
                                         " -> x" + std::to_string(physReg) + " (内存操作数基址)");
                     hasRewrite = true;
                 } else if (currentFunc->spilledRegs.count(baseReg) > 0) {
-                    // 已溢出的寄存器：这种情况不应该出现
-                    Utils::Debug::error("内存操作数中发现未处理的溢出寄存器 vreg" + std::to_string(baseReg));
+                    // 已溢出的寄存器：需要使用临时寄存器
+                    // 这种情况需要在指令前插入LDR指令来加载溢出的基址寄存器
+                    const int TEMP_REG = 17; // 使用X17作为临时寄存器
+                    operand = ARMOperand::createMemory(TEMP_REG, operand.getOffset());
+                    Utils::Debug::verbose("重写内存操作数中的溢出基址寄存器: vreg" + std::to_string(baseReg) +
+                                        " -> x" + std::to_string(TEMP_REG) + " (需要预先加载)");
+                    hasRewrite = true;
                 } else {
                     // 既未分配也未溢出的寄存器：这是一个严重错误
                     Utils::Debug::error("内存操作数中的虚拟寄存器 vreg" + std::to_string(baseReg) +
@@ -1944,6 +1949,16 @@ void ARMRegisterAllocator::handleSpilledRegistersInFunction(ARMFunction* func) {
                         op = ARMOperand::createRegister(TEMP_REG, false, op.getRegType());
                         Utils::Debug::verbose("替换溢出寄存器: vreg" + std::to_string(vreg) +
                                             " -> w" + std::to_string(TEMP_REG));
+                    }
+                }
+                // 处理内存操作数中的虚拟寄存器基址
+                else if (op.isMemory()) {
+                    int baseReg = op.getValue();
+                    if (baseReg >= 100 && currentFunc->spilledRegs.count(baseReg) > 0) {
+                        // 内存操作数中的基址寄存器也被溢出了，需要替换为临时寄存器
+                        op = ARMOperand::createMemory(TEMP_REG, op.getOffset());
+                        Utils::Debug::verbose("替换内存操作数中的溢出基址寄存器: vreg" + std::to_string(baseReg) +
+                                            " -> x" + std::to_string(TEMP_REG));
                     }
                 }
 
