@@ -53,6 +53,9 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
     successfullyAllocatedFP = 0;
     spilledRegs = 0;
     spilledFPRegs = 0;
+
+    // 清理活跃性分析缓存
+    clearLivenessCache();
     
     // 1. 控制流分析
     auto cfInfo = performControlFlowAnalysis(func);
@@ -453,14 +456,24 @@ void ARMRegisterAllocator::addStandardInterferences(ARMBasicBlock* block,
 
     if (numInstructions == 0) return;
 
-    // 计算每条指令的活跃性信息
+    // 检查是否有缓存的指令级活跃性信息
     std::vector<std::set<int>> instructionLiveIn(numInstructions);
     std::vector<std::set<int>> instructionLiveOut(numInstructions);
 
-    // 从基本块出口开始，反向计算每条指令的活跃性
-    std::set<int> currentLive = blockInfo.liveOut;
+    if (hasValidCache(block)) {
+        // 使用缓存的活跃性信息
+        const auto& cache = getCachedLiveness(block);
+        instructionLiveIn = cache.instructionLiveIn;
+        instructionLiveOut = cache.instructionLiveOut;
+        Utils::Debug::verbose("使用缓存的指令级活跃性信息，基本块: " + block->getName());
+    } else {
+        // 计算新的指令级活跃性信息
+        Utils::Debug::verbose("计算新的指令级活跃性信息，基本块: " + block->getName());
 
-    for (int i = numInstructions - 1; i >= 0; --i) {
+        // 从基本块出口开始，反向计算每条指令的活跃性
+        std::set<int> currentLive = blockInfo.liveOut;
+
+        for (int i = numInstructions - 1; i >= 0; --i) {
         ARMInstruction* armInst = static_cast<ARMInstruction*>(instructions[i].get());
 
         // 指令执行后的活跃变量
@@ -492,8 +505,12 @@ void ARMRegisterAllocator::addStandardInterferences(ARMBasicBlock* block,
             }
         }
 
-        instructionLiveIn[i] = newLive;
-        currentLive = newLive;
+            instructionLiveIn[i] = newLive;
+            currentLive = newLive;
+        }
+
+        // 缓存计算结果
+        cacheLiveness(block, instructionLiveIn, instructionLiveOut);
     }
 
     // 为每条指令添加干涉边
@@ -668,9 +685,15 @@ void ARMRegisterAllocator::addTemporaryRegisterInterferences(ARMFunction* func,
         ARMBasicBlock* block = bb.get();
         const auto& blockInfo = livenessInfo.getBlockInfo(block);
 
-        // 计算指令级别的活跃变量
-        std::vector<std::set<int>> instructionLiveIn, instructionLiveOut;
-        livenessAnalyzer->computeInstructionLevelLiveness(block, blockInfo, instructionLiveIn, instructionLiveOut);
+        // 使用缓存的指令级别活跃变量信息
+        if (!hasValidCache(block)) {
+            Utils::Debug::error("基本块 " + block->getName() + " 没有缓存的活跃性信息，跳过临时寄存器干涉边添加");
+            continue;
+        }
+
+        const auto& cache = getCachedLiveness(block);
+        const auto& instructionLiveIn = cache.instructionLiveIn;
+        const auto& instructionLiveOut = cache.instructionLiveOut;
 
         // 遍历基本块中的所有指令
         auto& instructions = block->getInstructions();
@@ -2239,6 +2262,41 @@ void ARMRegisterAllocator::addPhiInterferences(ARMFunction* func) {
             }
         }
     }
+}
+
+// ===== 活跃性分析缓存管理 =====
+
+void ARMRegisterAllocator::clearLivenessCache() {
+    instructionLivenessCache.clear();
+    Utils::Debug::verbose("清理活跃性分析缓存");
+}
+
+bool ARMRegisterAllocator::hasValidCache(ARMBasicBlock* block) const {
+    auto it = instructionLivenessCache.find(block);
+    return it != instructionLivenessCache.end() && it->second.isValid;
+}
+
+const ARMRegisterAllocator::InstructionLivenessCache&
+ARMRegisterAllocator::getCachedLiveness(ARMBasicBlock* block) const {
+    auto it = instructionLivenessCache.find(block);
+    if (it == instructionLivenessCache.end() || !it->second.isValid) {
+        Utils::Debug::error("尝试获取无效的活跃性缓存");
+        static InstructionLivenessCache emptyCache;
+        return emptyCache;
+    }
+    return it->second;
+}
+
+void ARMRegisterAllocator::cacheLiveness(ARMBasicBlock* block,
+                                       const std::vector<std::set<int>>& liveIn,
+                                       const std::vector<std::set<int>>& liveOut) {
+    InstructionLivenessCache& cache = instructionLivenessCache[block];
+    cache.instructionLiveIn = liveIn;
+    cache.instructionLiveOut = liveOut;
+    cache.isValid = true;
+
+    Utils::Debug::verbose("缓存基本块 " + block->getName() + " 的指令级活跃性信息，共 " +
+                         std::to_string(liveIn.size()) + " 条指令");
 }
 
 } // namespace ARM

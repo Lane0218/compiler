@@ -10,6 +10,7 @@ set(IR_PASSES_SOURCES
     Mem2Reg.cpp
     IRUtils.cpp
     SCCP.cpp
+    ConstantPropagation.cpp
     SimplifyCFG.cpp
     # 添加原本在loop目录下的文件
     LoopLICM.cpp
@@ -24,6 +25,7 @@ set(IR_PASSES_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/passes/CommonSubexpressionElimination.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/Mem2Reg.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/SCCP.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/ConstantPropagation.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/IRUtils.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/FunctionInlining.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/MemoryOptimization.h

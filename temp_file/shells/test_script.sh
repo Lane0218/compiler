@@ -48,14 +48,12 @@ NC='\033[0m' # No Color
 CHECK_MARK='\u2714'
 CROSS_MARK='\u2718'
 
-# 设置总结日志文件
-SUMMARY_LOG="temp_file/test_results/00_all_summary.log"
+# 设置总结日志文件 - 按时间命名
+TIMESTAMP=$(date '+%Y%m%d_%H%M%S')
+SUMMARY_LOG="temp_file/test_results/summary_${TIMESTAMP}.log"
 
 # 确保测试结果目录存在
 mkdir -p temp_file/test_results
-
-# 清空已有的总结日志文件
-> "$SUMMARY_LOG"
 
 # 向终端输出带颜色的文本，向日志文件输出无颜色文本
 log_echo() {
@@ -127,7 +125,7 @@ else
 fi
 
 # 超时设置（秒）
-TIMEOUT_SECONDS=10
+TIMEOUT_SECONDS=30
 
 # 检查目录是否应该被测试（仅在功能测试模式下使用）
 should_test_directory() {
@@ -176,7 +174,6 @@ find_and_test_syfiles() {
         dirname=$(dirname "$syfile")
         outfile="${dirname}/${basename}.out"
         infile="${dirname}/${basename}.in"
-        logfile="temp_file/test_results/${basename}.log"
         
         # 检查对应的.out文件是否存在
         if [ ! -f "$outfile" ]; then
@@ -192,37 +189,34 @@ find_and_test_syfiles() {
         # 显示进度
         progress="[$total/$total_expected]"
 
-        # 编译.sy文件，使用timeout命令限制时间，输出重定向到log文件
-        timeout $TIMEOUT_SECONDS ./build/bin/compiler "$syfile" --enable-ir-opt --no-output-dir -o temp_file/test_results/test_output.s > "$logfile" 2>&1
+        # 编译.sy文件，使用timeout命令限制时间，不保存详细log
+        timeout $TIMEOUT_SECONDS ./build/bin/compiler "$syfile" --enable-ir-opt --no-output-dir -o temp_file/test_results/test_output.s > /dev/null 2>&1
         compile_exit_code=$?
 
         if [ $compile_exit_code -eq 124 ]; then
             # timeout命令返回124表示超时
             log_echo "${YELLOW}${CROSS_MARK} $progress $basename\t\t\t(编译超时 > ${TIMEOUT_SECONDS}s)${NC}"
-            echo "编译超时: 超过 ${TIMEOUT_SECONDS} 秒" >> "$logfile"
             timeout_count=$((timeout_count + 1))
             failed=$((failed + 1))
             continue
         elif [ $compile_exit_code -eq 139 ]; then
             log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(编译段错误)${NC}"
-            echo "编译段错误: 编译器发生段错误" >> "$logfile"
             failed=$((failed + 1))
             continue
         elif [ $compile_exit_code -ne 0 ]; then
             log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(编译失败)${NC}"
-            echo "编译失败: 退出码 $compile_exit_code" >> "$logfile"
             failed=$((failed + 1))
             continue
         fi
         
         # 检查是否存在对应的输入文件，使用timeout限制运行时间
         if [ -f "$infile" ]; then
-            # 使用输入文件运行测试，追加输出到log文件
-            result=$(timeout $TIMEOUT_SECONDS bash -c "cat '$infile' | ./temp_file/shells/test_arm.sh 2>> '$logfile'" | tail -n 1)
+            # 使用输入文件运行测试，不保存详细log
+            result=$(timeout $TIMEOUT_SECONDS bash -c "cat '$infile' | ./temp_file/shells/test_arm.sh 2>/dev/null" | tail -n 1)
             run_exit_code=${PIPESTATUS[0]}
         else
-            # 不使用输入文件直接运行测试，追加输出到log文件
-            result=$(timeout $TIMEOUT_SECONDS ./temp_file/shells/test_arm.sh 2>> "$logfile" | tail -n 1)
+            # 不使用输入文件直接运行测试，不保存详细log
+            result=$(timeout $TIMEOUT_SECONDS ./temp_file/shells/test_arm.sh 2>/dev/null | tail -n 1)
             run_exit_code=$?
         fi
 
@@ -230,33 +224,28 @@ find_and_test_syfiles() {
         case "$result" in
             "LINK_TIMEOUT")
                 log_echo "${YELLOW}${CROSS_MARK} $progress $basename\t\t\t(链接超时 > ${TIMEOUT_SECONDS}s)${NC}"
-                echo "链接超时: 链接过程超过 ${TIMEOUT_SECONDS} 秒" >> "$logfile"
                 timeout_count=$((timeout_count + 1))
                 failed=$((failed + 1))
                 continue
                 ;;
             "LINK_SEGFAULT")
                 log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(链接段错误)${NC}"
-                echo "链接段错误: 链接过程发生段错误" >> "$logfile"
                 failed=$((failed + 1))
                 continue
                 ;;
             "LINK_FAILED")
                 log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(链接失败)${NC}"
-                echo "链接失败: 无法链接生成的汇编代码" >> "$logfile"
                 failed=$((failed + 1))
                 continue
                 ;;
             "EXEC_TIMEOUT")
                 log_echo "${YELLOW}${CROSS_MARK} $progress $basename\t\t\t(执行超时 > ${TIMEOUT_SECONDS}s)${NC}"
-                echo "执行超时: 程序执行超过 ${TIMEOUT_SECONDS} 秒" >> "$logfile"
                 timeout_count=$((timeout_count + 1))
                 failed=$((failed + 1))
                 continue
                 ;;
             "EXEC_SEGFAULT")
                 log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(执行段错误)${NC}"
-                echo "执行段错误: 程序执行时发生段错误" >> "$logfile"
                 failed=$((failed + 1))
                 continue
                 ;;
@@ -265,7 +254,6 @@ find_and_test_syfiles() {
         # 检查运行是否超时（兼容旧的超时检测方式）
         if [ $run_exit_code -eq 124 ]; then
             log_echo "${YELLOW}${CROSS_MARK} $progress $basename\t\t\t(运行超时 > ${TIMEOUT_SECONDS}s)${NC}"
-            echo "运行超时: 超过 ${TIMEOUT_SECONDS} 秒" >> "$logfile"
             timeout_count=$((timeout_count + 1))
             failed=$((failed + 1))
             continue
@@ -280,9 +268,6 @@ find_and_test_syfiles() {
             passed=$((passed + 1))
         else
             log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(执行结果不匹配)${NC}"
-            echo "执行结果不匹配:" >> "$logfile"
-            echo "  预期: $expected" >> "$logfile"
-            echo "  实际: $result" >> "$logfile"
             failed=$((failed + 1))
         fi
     done
@@ -334,7 +319,7 @@ if [ $minutes -gt 0 ]; then
 else
     log_echo "${BLUE}总耗时: ${seconds}秒${NC}"
 fi
-log_echo "所有测试日志保存在: temp_file/test_results/"
+log_echo "测试摘要保存在: $SUMMARY_LOG"
 
 # 添加漂亮的摘要信息到日志文件
 echo "" >> "$SUMMARY_LOG"

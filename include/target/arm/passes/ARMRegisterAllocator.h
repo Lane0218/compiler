@@ -19,6 +19,7 @@
 #include <set>
 #include <vector>
 #include <stack>
+#include <unordered_map>
 
 namespace Target {
 namespace ARM {
@@ -489,6 +490,26 @@ private:
     int successfullyAllocatedFP;
     int spilledRegs;
     int spilledFPRegs;
+
+    // 活跃性分析缓存机制
+    struct InstructionLivenessCache {
+        std::vector<std::set<int>> instructionLiveIn;
+        std::vector<std::set<int>> instructionLiveOut;
+        bool isValid;
+
+        InstructionLivenessCache() : isValid(false) {}
+    };
+
+    // 基本块级别的指令活跃性缓存
+    std::unordered_map<ARMBasicBlock*, InstructionLivenessCache> instructionLivenessCache;
+
+    // 缓存管理方法
+    void clearLivenessCache();
+    bool hasValidCache(ARMBasicBlock* block) const;
+    const InstructionLivenessCache& getCachedLiveness(ARMBasicBlock* block) const;
+    void cacheLiveness(ARMBasicBlock* block,
+                      const std::vector<std::set<int>>& liveIn,
+                      const std::vector<std::set<int>>& liveOut);
 };
 
 } // namespace ARM
