@@ -321,21 +321,64 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
             auto insertInst = std::make_unique<ARMInstruction>(armInst->getType());
             if(!(armInst->getType()== Target::ARM::ARMInstrType::ADD||armInst->getType()== Target::ARM::ARMInstrType::MOV))
             {
-                for(int i=0;i<armInst->getNumOperands();++i)
-                {
-                    auto op=armInst->getOperand(i);
-                    if (op.isRegister()&&op.getValue() >= 100&&op.isAlloca()) {
-                        int offset=getVarOffset(func,op.getValue());
-                        ARMOperand newOp=ARMOperand::createMemory(29,offset);
-                        op=newOp;
-                    }
-                    else if(op.isMemory()&&op.getValue() >= 100&&op.isAlloca())
+                // 特殊处理STR指令：第一个操作数（源寄存器）不应该被替换为内存操作数
+                if (armInst->getType() == Target::ARM::ARMInstrType::STR) {
+                    for(int i=0;i<armInst->getNumOperands();++i)
                     {
-                        int offset=getVarOffset(func,op.getValue());
-                        ARMOperand newOp=ARMOperand::createMemory(29,offset);
-                        op=newOp;
+                        auto op=armInst->getOperand(i);
+                        if (i == 0) {
+                            // STR指令的第一个操作数是源寄存器，如果是alloca寄存器，需要先加载到临时寄存器
+                            // 检查是否是alloca寄存器（虚拟寄存器且在allocas集合中）
+                            if (op.isRegister() && op.getValue() >= 100 &&
+                                func->allocas.find(op.getValue()) != func->allocas.end()) {
+                                int offset=getVarOffset(func,op.getValue());
+                                // 创建LDR指令先加载alloca变量到临时寄存器
+                                int tempReg = func->createTempVirtualRegister();
+                                auto ldrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
+                                ldrInst->addOperand(ARMOperand::createRegister(tempReg, false, op.getRegType()));
+                                ldrInst->addOperand(ARMOperand::createMemory(29, offset));
+                                newInstructions.push_back(std::move(ldrInst));
+                                // 使用临时寄存器作为STR的源操作数
+                                op = ARMOperand::createRegister(tempReg, false, op.getRegType());
+                            }
+                        } else {
+                            // 其他操作数正常处理
+                            if (op.isRegister() && op.getValue() >= 100 &&
+                                func->allocas.find(op.getValue()) != func->allocas.end()) {
+                                int offset=getVarOffset(func,op.getValue());
+                                ARMOperand newOp=ARMOperand::createMemory(29,offset);
+                                op=newOp;
+                            }
+                            else if(op.isMemory() && op.getValue() >= 100 &&
+                                    func->allocas.find(op.getValue()) != func->allocas.end())
+                            {
+                                int offset=getVarOffset(func,op.getValue());
+                                ARMOperand newOp=ARMOperand::createMemory(29,offset);
+                                op=newOp;
+                            }
+                        }
+                        insertInst->addOperand(op);
                     }
-                    insertInst->addOperand(op);
+                } else {
+                    // 非STR指令的原有逻辑
+                    for(int i=0;i<armInst->getNumOperands();++i)
+                    {
+                        auto op=armInst->getOperand(i);
+                        if (op.isRegister() && op.getValue() >= 100 &&
+                            func->allocas.find(op.getValue()) != func->allocas.end()) {
+                            int offset=getVarOffset(func,op.getValue());
+                            ARMOperand newOp=ARMOperand::createMemory(29,offset);
+                            op=newOp;
+                        }
+                        else if(op.isMemory() && op.getValue() >= 100 &&
+                                func->allocas.find(op.getValue()) != func->allocas.end())
+                        {
+                            int offset=getVarOffset(func,op.getValue());
+                            ARMOperand newOp=ARMOperand::createMemory(29,offset);
+                            op=newOp;
+                        }
+                        insertInst->addOperand(op);
+                    }
                 }
                 insertInst->setCondition(armInst->getCondition());
                 newInstructions.push_back(std::move(insertInst));

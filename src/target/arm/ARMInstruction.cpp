@@ -123,20 +123,9 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
 
     switch (type) {
         case ARMOperandType::REGISTER:
-            // 如果是被标记为alloca的操作数，特殊处理
-            if(ifAlloca && module && funct) {
-                Utils::Debug::warn("Alloca: " + std::to_string(value));
+            // 移除ifAlloca的处理逻辑，因为这会导致STR指令的源操作数被错误地转换为内存地址格式
+            // alloca替换应该在ReplaceAllocas阶段完成，而不是在字符串化阶段
 
-                if (value >= 100) { // 虚拟寄存器
-                    int offset = module->getVarOffset(funct, value);
-                    if(offset!=0)
-                        oss <<"[x29,#"<<offset<<"]";
-                    else
-                        oss <<"[x29]";
-                    return oss.str();
-                }
-            }
-            
             if (value >= 100) { // 虚拟寄存器
                 // 只在有module和funct参数时输出警告（实际汇编生成时）
                 if (module && funct) {

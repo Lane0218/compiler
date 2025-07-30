@@ -809,10 +809,20 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                             }
                         }
                     } else {
-                        // 源操作数是寄存器，直接生成MOV指令
-                        movInst->addOperand(dst);
-                        movInst->addOperand(convertOperand(srcOp,func));
-                        armInsts.push_back(std::move(movInst));
+                        // 源操作数是寄存器或内存，需要检查类型
+                        auto src = convertOperand(srcOp,func);
+                        if (src.isMemory()) {
+                            // 源操作数是内存地址，需要使用LDR指令而不是MOV
+                            auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
+                            ldrInst->addOperand(dst);
+                            ldrInst->addOperand(src);
+                            armInsts.push_back(std::move(ldrInst));
+                        } else {
+                            // 源操作数是寄存器，直接生成MOV指令
+                            movInst->addOperand(dst);
+                            movInst->addOperand(src);
+                            armInsts.push_back(std::move(movInst));
+                        }
                     }
                 }
             }
@@ -1127,7 +1137,20 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                     }
                     else
                     {
-                        strInst->addOperand(src);
+                        // 检查源操作数是否为内存类型，如果是则需要先加载到寄存器
+                        if (src.isMemory()) {
+                            // 源操作数是内存地址，需要先加载到临时寄存器
+                            int tempReg = func->createTempVirtualRegister();
+                            auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
+                            ldrInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::INT));
+                            ldrInst->addOperand(src);
+                            armInsts.push_back(std::move(ldrInst));
+
+                            // 使用临时寄存器作为STR的源操作数
+                            strInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::INT));
+                        } else {
+                            strInst->addOperand(src);
+                        }
                     }
                     strInst->addOperand(dst);
                 }
