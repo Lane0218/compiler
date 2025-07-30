@@ -1123,16 +1123,40 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
             } else {
                 // 普通内存加载
                 auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
-                
+
                 // 添加目标寄存器和内存操作数
                 if (mirInst->getNumOperands() >= 2) {
                     auto dst = convertOperand(mirInst->getOperand(0),func); // 目标寄存器
                     auto src = convertOperand(mirInst->getOperand(1),func); // 内存地址
-                    
+
+                    // 检查内存操作数的偏移量是否超出ARM64立即数范围
+                    if (src.isMemory()) {
+                        int offset = src.getOffset();
+                        // ARM64 LDR指令的偏移量范围：-256到+252（4字节对齐）
+                        if (offset < -256 || offset > 252 || (offset % 4 != 0)) {
+                            // 偏移量超出范围，需要分解为基址+偏移量
+                            int baseReg = src.getValue();
+                            int tempReg = func->createTempVirtualRegister();
+
+                            // 1. 计算新的基址：ADD tempReg, baseReg, #offset
+                            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createImmediate(offset));
+                            armInsts.push_back(std::move(addInst));
+
+                            // 2. 使用新的基址寄存器，偏移量为0
+                            src = ARMOperand::createMemory(tempReg, 0);
+
+                            Utils::Debug::info("[大偏移量处理] LDR指令偏移量 " + std::to_string(offset) +
+                                             " 超出范围，分解为基址计算+零偏移访问");
+                        }
+                    }
+
                     ldrInst->addOperand(dst);
                     ldrInst->addOperand(src);
                 }
-                
+
                 armInsts.push_back(std::move(ldrInst));
             }
             break;
@@ -1201,16 +1225,41 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
             } else {
                 // 普通内存存储
                 auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
-                
+
                 // 添加源寄存器和目标内存地址
                 if (mirInst->getNumOperands() >= 2) {
                     auto src = convertOperand(mirInst->getOperand(0),func); // 源寄存器
                     auto dst = convertOperand(mirInst->getOperand(1),func); // 目标内存地址
+
+                    // 检查目标内存操作数的偏移量是否超出ARM64立即数范围
+                    if (dst.isMemory()) {
+                        int offset = dst.getOffset();
+                        // ARM64 STR指令的偏移量范围：-256到+252（4字节对齐）
+                        if (offset < -256 || offset > 252 || (offset % 4 != 0)) {
+                            // 偏移量超出范围，需要分解为基址+偏移量
+                            int baseReg = dst.getValue();
+                            int tempReg = func->createTempVirtualRegister();
+
+                            // 1. 计算新的基址：ADD tempReg, baseReg, #offset
+                            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createImmediate(offset));
+                            armInsts.push_back(std::move(addInst));
+
+                            // 2. 使用新的基址寄存器，偏移量为0
+                            dst = ARMOperand::createMemory(tempReg, 0);
+
+                            Utils::Debug::info("[大偏移量处理] STR指令偏移量 " + std::to_string(offset) +
+                                             " 超出范围，分解为基址计算+零偏移访问");
+                        }
+                    }
+
                     if(src.isImmediate())
                     {
                         int immTempReg = func->createTempVirtualRegister(); // 创建临时虚拟寄存器
                         int64_t immValue = src.getValue();
-                    
+
                         // 创建MOV指令加载立即数到寄存器
                         auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
                         auto immDestRegOp = ARMOperand::createRegister(immTempReg, false, ARMRegType::INT);
@@ -1238,7 +1287,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                     }
                     strInst->addOperand(dst);
                 }
-                
+
                 armInsts.push_back(std::move(strInst));
             }
             break;

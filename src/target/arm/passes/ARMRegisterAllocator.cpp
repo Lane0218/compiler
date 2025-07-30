@@ -1711,7 +1711,29 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
                     if (stackOffset != -1) {
                         auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
                         ldrInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INT));
-                        ldrInst->addOperand(ARMOperand::createMemory(29, stackOffset));
+
+                        // 检查偏移量是否超出ARM64立即数范围
+                        if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0)) {
+                            // 偏移量超出范围，需要分解为基址+偏移量
+                            // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
+                            const int TEMP_BASE_REG = 16;
+
+                            // 1. 计算新的基址：ADD x16, x29, #stackOffset
+                            auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                            addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                            newInstructions.push_back(std::move(addInst));
+
+                            // 2. 使用新的基址寄存器，偏移量为0
+                            ldrInst->addOperand(ARMOperand::createMemory(TEMP_BASE_REG, 0));
+
+                            Utils::Debug::info("[大偏移量处理] LDR指令偏移量 " + std::to_string(stackOffset) +
+                                             " 超出范围，分解为基址计算+零偏移访问");
+                        } else {
+                            ldrInst->addOperand(ARMOperand::createMemory(29, stackOffset));
+                        }
+
                         newInstructions.push_back(std::move(ldrInst));
 
                         Utils::Debug::verbose("插入LDR: w" + std::to_string(TEMP_REG) +
@@ -1736,7 +1758,29 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
                     if (stackOffset != -1) {
                         auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
                         strInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INT));
-                        strInst->addOperand(ARMOperand::createMemory(29, stackOffset));
+
+                        // 检查偏移量是否超出ARM64立即数范围
+                        if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0)) {
+                            // 偏移量超出范围，需要分解为基址+偏移量
+                            // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
+                            const int TEMP_BASE_REG = 16;
+
+                            // 1. 计算新的基址：ADD x16, x29, #stackOffset
+                            auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                            addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                            newInstructions.push_back(std::move(addInst));
+
+                            // 2. 使用新的基址寄存器，偏移量为0
+                            strInst->addOperand(ARMOperand::createMemory(TEMP_BASE_REG, 0));
+
+                            Utils::Debug::info("[大偏移量处理] STR指令偏移量 " + std::to_string(stackOffset) +
+                                             " 超出范围，分解为基址计算+零偏移访问");
+                        } else {
+                            strInst->addOperand(ARMOperand::createMemory(29, stackOffset));
+                        }
+
                         newInstructions.push_back(std::move(strInst));
 
                         Utils::Debug::verbose("插入STR: w" + std::to_string(TEMP_REG) +
@@ -1968,7 +2012,29 @@ void ARMRegisterAllocator::handleSpilledRegistersInFunction(ARMFunction* func) {
                 if (stackOffset != -1) {
                     auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
                     ldrInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INT));
-                    ldrInst->addOperand(ARMOperand::createMemory(29, stackOffset));
+
+                    // 检查偏移量是否超出ARM64立即数范围
+                    if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0)) {
+                        // 偏移量超出范围，需要分解为基址+偏移量
+                        // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
+                        const int TEMP_BASE_REG = 16;
+
+                        // 1. 计算新的基址：ADD x16, x29, #stackOffset
+                        auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                        addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                        addInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                        newInstructions.push_back(std::move(addInst));
+
+                        // 2. 使用新的基址寄存器，偏移量为0
+                        ldrInst->addOperand(ARMOperand::createMemory(TEMP_BASE_REG, 0));
+
+                        Utils::Debug::info("[大偏移量处理] LDR指令偏移量 " + std::to_string(stackOffset) +
+                                         " 超出范围，分解为基址计算+零偏移访问");
+                    } else {
+                        ldrInst->addOperand(ARMOperand::createMemory(29, stackOffset));
+                    }
+
                     newInstructions.push_back(std::move(ldrInst));
 
                     Utils::Debug::verbose("插入LDR: w" + std::to_string(TEMP_REG) +
@@ -2012,7 +2078,29 @@ void ARMRegisterAllocator::handleSpilledRegistersInFunction(ARMFunction* func) {
                 if (stackOffset != -1) {
                     auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
                     strInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INT));
-                    strInst->addOperand(ARMOperand::createMemory(29, stackOffset));
+
+                    // 检查偏移量是否超出ARM64立即数范围
+                    if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0)) {
+                        // 偏移量超出范围，需要分解为基址+偏移量
+                        // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
+                        const int TEMP_BASE_REG = 16;
+
+                        // 1. 计算新的基址：ADD x16, x29, #stackOffset
+                        auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                        addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                        addInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                        newInstructions.push_back(std::move(addInst));
+
+                        // 2. 使用新的基址寄存器，偏移量为0
+                        strInst->addOperand(ARMOperand::createMemory(TEMP_BASE_REG, 0));
+
+                        Utils::Debug::info("[大偏移量处理] STR指令偏移量 " + std::to_string(stackOffset) +
+                                         " 超出范围，分解为基址计算+零偏移访问");
+                    } else {
+                        strInst->addOperand(ARMOperand::createMemory(29, stackOffset));
+                    }
+
                     newInstructions.push_back(std::move(strInst));
 
                     Utils::Debug::verbose("插入STR: w" + std::to_string(TEMP_REG) +
@@ -2099,7 +2187,29 @@ void ARMRegisterAllocator::insertCallerSavedPreservationCode(ARMFunction* func) 
                     // 保存寄存器到栈
                     auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
                     strInst->addOperand(ARMOperand::createRegister(regNum, false, ARMRegType::INT));
-                    strInst->addOperand(ARMOperand::createMemory(29, stackOffset));
+
+                    // 检查偏移量是否超出ARM64立即数范围
+                    if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0)) {
+                        // 偏移量超出范围，需要分解为基址+偏移量
+                        // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
+                        const int TEMP_BASE_REG = 16;
+
+                        // 1. 计算新的基址：ADD x16, x29, #stackOffset
+                        auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                        addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                        addInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                        newInstructions.push_back(std::move(addInst));
+
+                        // 2. 使用新的基址寄存器，偏移量为0
+                        strInst->addOperand(ARMOperand::createMemory(TEMP_BASE_REG, 0));
+
+                        Utils::Debug::info("[大偏移量处理] STR指令偏移量 " + std::to_string(stackOffset) +
+                                         " 超出范围，分解为基址计算+零偏移访问");
+                    } else {
+                        strInst->addOperand(ARMOperand::createMemory(29, stackOffset));
+                    }
+
                     newInstructions.push_back(std::move(strInst));
 
                     Utils::Debug::verbose("在函数调用前保存: x" + std::to_string(regNum) +
@@ -2129,7 +2239,29 @@ void ARMRegisterAllocator::insertCallerSavedPreservationCode(ARMFunction* func) 
                     // 从栈恢复寄存器
                     auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
                     ldrInst->addOperand(ARMOperand::createRegister(regNum, false, ARMRegType::INT));
-                    ldrInst->addOperand(ARMOperand::createMemory(29, stackOffset));
+
+                    // 检查偏移量是否超出ARM64立即数范围
+                    if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0)) {
+                        // 偏移量超出范围，需要分解为基址+偏移量
+                        // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
+                        const int TEMP_BASE_REG = 16;
+
+                        // 1. 计算新的基址：ADD x16, x29, #stackOffset
+                        auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                        addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                        addInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                        newInstructions.push_back(std::move(addInst));
+
+                        // 2. 使用新的基址寄存器，偏移量为0
+                        ldrInst->addOperand(ARMOperand::createMemory(TEMP_BASE_REG, 0));
+
+                        Utils::Debug::info("[大偏移量处理] LDR指令偏移量 " + std::to_string(stackOffset) +
+                                         " 超出范围，分解为基址计算+零偏移访问");
+                    } else {
+                        ldrInst->addOperand(ARMOperand::createMemory(29, stackOffset));
+                    }
+
                     newInstructions.push_back(std::move(ldrInst));
 
                     Utils::Debug::verbose("在函数调用后恢复: [x29, #" + std::to_string(stackOffset) +
