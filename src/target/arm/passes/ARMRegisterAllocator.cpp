@@ -123,6 +123,9 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
     // 收集使用的callee-saved寄存器信息
     collectUsedCalleeSavedRegisters(func);
 
+    // 收集使用的caller-saved寄存器信息
+    collectUsedCallerSavedRegisters(func);
+
     Utils::Debug::debug("函数 " + func->getName() + " 寄存器分配成功");
     Utils::Debug::debug("统计: 总整数虚拟寄存器=" + std::to_string(totalVirtualRegs) +
                       ", 成功分配=" + std::to_string(successfullyAllocated) +
@@ -607,6 +610,43 @@ void ARMRegisterAllocator::collectUsedCalleeSavedRegisters(ARMFunction* func) {
 
     Utils::Debug::debug("函数 " + func->getName() + " 使用了 " +
                        std::to_string(func->usedCalleesaved.size()) + " 个callee-saved寄存器");
+}
+
+void ARMRegisterAllocator::collectUsedCallerSavedRegisters(ARMFunction* func) {
+    if (!func) return;
+
+    Utils::Debug::debug("收集函数 " + func->getName() + " 使用的caller-saved寄存器");
+
+    // 清空之前的记录
+    func->usedCallersaved.clear();
+
+    // 收集所有使用的caller-saved寄存器，用于ARMModule::addCallerSaved_and_adjustLocalVariable
+    // 这个函数需要知道所有使用的caller-saved寄存器来正确处理函数调用时的保存和恢复
+    for (const auto& [vreg, physReg] : colorMapping) {
+        int regNum = static_cast<int>(physReg);
+
+        // 检查是否为caller-saved寄存器 (X0-X18对应0-18)
+        if (regNum >= 0 && regNum <= 18) {
+            func->usedCallersaved.insert(physReg);
+            Utils::Debug::verbose("发现使用的整数caller-saved寄存器: vreg" + std::to_string(vreg) +
+                                " -> x" + std::to_string(regNum));
+        }
+    }
+
+    // 遍历浮点寄存器fpColorMapping，找出使用的caller-saved寄存器
+    for (const auto& [vreg, physReg] : fpColorMapping) {
+        int regNum = static_cast<int>(physReg);
+
+        // 检查是否为浮点caller-saved寄存器 (V0-V7对应相应的枚举值)
+        if ((regNum >= static_cast<int>(::ARM::Register::V0) && regNum <= static_cast<int>(::ARM::Register::V7))) {
+            func->usedCallersaved.insert(physReg);
+            Utils::Debug::verbose("发现使用的浮点caller-saved寄存器: vreg" + std::to_string(vreg) +
+                                " -> v" + std::to_string(regNum - static_cast<int>(::ARM::Register::V0)));
+        }
+    }
+
+    Utils::Debug::debug("函数 " + func->getName() + " 使用了 " +
+                       std::to_string(func->usedCallersaved.size()) + " 个caller-saved寄存器");
 }
 
 void ARMRegisterAllocator::addTemporaryRegisterInterferences(ARMFunction* func,
@@ -1590,7 +1630,7 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
 
             if (hasSpilledReg) {
                 // 处理包含溢出寄存器的指令
-                const int TEMP_REG = 16;
+                const int TEMP_REG = 17; // 使用X17避免与ARMAsmPrinter的X16冲突
 
                 // 分析指令的def/use
                 std::map<int, int> defs, uses;
@@ -1788,8 +1828,8 @@ void ARMRegisterAllocator::rewriteInstruction(ARMInstruction* inst) {
                 }
                 hasRewrite = true;
             } else if (currentFunc->spilledRegs.count(vreg) > 0) {
-                // 已溢出的寄存器：使用临时寄存器X16
-                const int TEMP_REG = 16;
+                // 已溢出的寄存器：使用临时寄存器X17
+                const int TEMP_REG = 17; // 使用X17避免与ARMAsmPrinter的X16冲突
                 operand = ARMOperand::createRegister(TEMP_REG, false, operand.getRegType());
                 Utils::Debug::verbose("重写溢出寄存器: vreg" + std::to_string(vreg) +
                                      " -> w" + std::to_string(TEMP_REG));
@@ -1834,8 +1874,8 @@ void ARMRegisterAllocator::rewriteInstruction(ARMInstruction* inst) {
 void ARMRegisterAllocator::handleSpilledRegistersInFunction(ARMFunction* func) {
     Utils::Debug::debug("开始处理函数中的溢出寄存器");
 
-    // 新策略：使用单个临时寄存器(X16)动态处理所有溢出寄存器
-    const int TEMP_REG = 16; // 使用X16作为临时寄存器
+    // 新策略：使用单个临时寄存器(X17)动态处理所有溢出寄存器
+    const int TEMP_REG = 17; // 使用X17作为临时寄存器，避免与ARMAsmPrinter的X16冲突
 
     // 遍历所有基本块和指令，处理溢出寄存器
     for (auto& bb : func->getBasicBlocks()) {
@@ -1951,11 +1991,10 @@ void ARMRegisterAllocator::insertCallerSavedPreservationCode(ARMFunction* func) 
         return;
     }
 
-    // 更新func->usedCallersaved，确保ARMAsmPrinter知道需要分配caller-saved保护空间
-    for (const auto& [vreg, physReg] : crossCallCallerSavedRegs) {
-        func->usedCallersaved.insert(physReg);
-        Utils::Debug::debug("更新func->usedCallersaved: 添加寄存器 " + std::to_string(static_cast<int>(physReg)));
-    }
+    // 不再更新func->usedCallersaved，因为ARMAsmPrinter不再为caller-saved寄存器分配保护空间
+    // collectUsedCallerSavedRegisters已经收集了所有使用的caller-saved寄存器用于addCallerSaved_and_adjustLocalVariable
+    // 这里只处理跨函数调用存活的寄存器保护，使用自己的栈槽分配
+    Utils::Debug::debug("跨函数调用存活的caller-saved寄存器将使用独立的栈槽进行保护");
 
     // 为每个需要保护的寄存器分配一个固定的栈槽
     // 使用栈帧中为caller-saved保护预留的空间，避免与溢出寄存器冲突
