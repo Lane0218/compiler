@@ -144,12 +144,22 @@ private:
 
     /**
      * @brief 加载立即数到寄存器
-     * 
+     *
      * @param imm 立即数值
      * @param destReg 目标寄存器
      * @return ARM指令序列
      */
     std::vector<std::unique_ptr<ARMInstruction>> loadImmediate(int64_t imm, int destReg);
+
+    /**
+     * @brief 转换浮点操作数，正确处理浮点立即数
+     *
+     * @param mirOp MIR操作数
+     * @param func ARM函数
+     * @param armInsts 指令序列（用于插入临时指令）
+     * @return ARM操作数
+     */
+    ARMOperand convertFloatOperand(const MIR::MachineOperand& mirOp, ARMFunction* func, std::vector<std::unique_ptr<ARMInstruction>>& armInsts);
 
     // 映射表，用于跟踪MIR与ARM之间的对应关系
     std::unordered_map<const MIR::MachineFunction*, ARMFunction*> functionMap;

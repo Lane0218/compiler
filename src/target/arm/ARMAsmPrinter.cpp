@@ -386,15 +386,13 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
     const auto& usedCalleeSaved = func->usedCalleesaved;
     int calleeSavedCount = usedCalleeSaved.size();
 
-    // 计算总的栈帧大小：基础16字节 + callee-saved寄存器空间 + caller-saved保护空间
+    // 计算总的栈帧大小：基础16字节 + callee-saved寄存器空间
     int calleeSavedSpace = ((calleeSavedCount + 1) / 2) * 16; // 每对寄存器16字节，向上取整
 
-    // 只有当函数真的使用了caller-saved寄存器时才分配保护空间
+    // 不再为caller-saved寄存器分配额外的保护空间，因为addCallerSaved_and_adjustLocalVariable
+    // 已经处理了函数调用时的寄存器保存和恢复，而insertCallerSavedPreservationCode
+    // 处理跨函数调用存活的寄存器保护（使用自己的栈槽分配）
     int callerSavedProtectionSpace = 0;
-    if (!func->usedCallersaved.empty()) {
-        // 为caller-saved保护预留空间（7个寄存器 * 8字节 = 56字节，向上对齐到64字节）
-        callerSavedProtectionSpace = 64;
-    }
 
     int totalStackSize = 16 + calleeSavedSpace + callerSavedProtectionSpace;
 
@@ -546,11 +544,8 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
     int calleeSavedCount = usedCalleeSaved.size();
     int calleeSavedSpace = ((calleeSavedCount + 1) / 2) * 16;
 
-    // 必须与序言中的计算保持一致，只有当函数真的使用了caller-saved寄存器时才包含保护空间
+    // 必须与序言中的计算保持一致，不再为caller-saved寄存器分配额外的保护空间
     int callerSavedProtectionSpace = 0;
-    if (!func->usedCallersaved.empty()) {
-        callerSavedProtectionSpace = 64;
-    }
     int totalStackSize = 16 + calleeSavedSpace + callerSavedProtectionSpace;
 
     // 恢复帧指针和链接寄存器，同时释放栈空间
