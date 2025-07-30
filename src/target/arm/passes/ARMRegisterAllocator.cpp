@@ -266,7 +266,17 @@ void ARMRegisterAllocator::collectVirtualRegistersWithTypes(ARMFunction* func,
                         // 通过指令类型推断寄存器类型
                         if (isFPInstruction(armInst->getType())) {
                             // 对于浮点指令，所有寄存器操作数都应该是浮点类型
-                            regType = MIR::VRegType::Float;
+                            // 但是FMOV指令是特殊情况，需要根据操作数的实际类型来判断
+                            if (armInst->getType() == ::ARM::Opcode::FMOV) {
+                                // FMOV指令：根据操作数的ARM寄存器类型来判断
+                                if (operand.getRegType() == ARMRegType::FLOAT) {
+                                    regType = MIR::VRegType::Float;
+                                } else {
+                                    regType = MIR::VRegType::Integer;
+                                }
+                            } else {
+                                regType = MIR::VRegType::Float;
+                            }
                         } else {
                             // 对于非浮点指令，检查操作数的ARM寄存器类型
                             if (operand.getRegType() == ARMRegType::FLOAT) {
