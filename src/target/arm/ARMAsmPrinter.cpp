@@ -386,13 +386,34 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
     const auto& usedCalleeSaved = func->usedCalleesaved;
     int calleeSavedCount = usedCalleeSaved.size();
 
-    // 计算总的栈帧大小：基础16字节 + callee-saved寄存器空间
+    // 计算总的栈帧大小：基础16字节 + callee-saved寄存器空间 + caller-saved保护空间
     int calleeSavedSpace = ((calleeSavedCount + 1) / 2) * 16; // 每对寄存器16字节，向上取整
-    int totalStackSize = 16 + calleeSavedSpace;
+
+    // 只有当函数真的使用了caller-saved寄存器时才分配保护空间
+    int callerSavedProtectionSpace = 0;
+    if (!func->usedCallersaved.empty()) {
+        // 为caller-saved保护预留空间（7个寄存器 * 8字节 = 56字节，向上对齐到64字节）
+        callerSavedProtectionSpace = 64;
+    }
+
+    int totalStackSize = 16 + calleeSavedSpace + callerSavedProtectionSpace;
 
     // 保存帧指针和链接寄存器，同时分配足够的栈空间
+    // 处理大立即数：ARM64 STP指令立即数范围是-512到504（8字节对齐）
     printIndent();
-    os << "stp x29, x30, [sp, #-" << totalStackSize << "]!\n";
+    if (totalStackSize <= 504) {
+        // 立即数在范围内，直接使用一条STP指令
+        os << "stp x29, x30, [sp, #-" << totalStackSize << "]!\n";
+    } else {
+        // 立即数超出范围，需要分解为多条指令
+        // 1. 先调整栈指针
+        os << "mov x16, #" << totalStackSize << "\n";
+        printIndent();
+        os << "sub sp, sp, x16\n";
+        printIndent();
+        // 2. 再保存寄存器到栈顶
+        os << "stp x29, x30, [sp]\n";
+    }
 
     // 设置帧指针
     printIndent();
@@ -524,10 +545,30 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
     // 计算总的栈帧大小并恢复帧指针和链接寄存器
     int calleeSavedCount = usedCalleeSaved.size();
     int calleeSavedSpace = ((calleeSavedCount + 1) / 2) * 16;
-    int totalStackSize = 16 + calleeSavedSpace;
 
+    // 必须与序言中的计算保持一致，只有当函数真的使用了caller-saved寄存器时才包含保护空间
+    int callerSavedProtectionSpace = 0;
+    if (!func->usedCallersaved.empty()) {
+        callerSavedProtectionSpace = 64;
+    }
+    int totalStackSize = 16 + calleeSavedSpace + callerSavedProtectionSpace;
+
+    // 恢复帧指针和链接寄存器，同时释放栈空间
+    // 处理大立即数：ARM64 LDP指令立即数范围是-512到504（8字节对齐）
     printIndent();
-    os << "ldp x29, x30, [sp], #" << totalStackSize << "\n";
+    if (totalStackSize <= 504) {
+        // 立即数在范围内，直接使用一条LDP指令
+        os << "ldp x29, x30, [sp], #" << totalStackSize << "\n";
+    } else {
+        // 立即数超出范围，需要分解为多条指令
+        // 1. 先恢复寄存器
+        os << "ldp x29, x30, [sp]\n";
+        printIndent();
+        // 2. 再调整栈指针
+        os << "mov x16, #" << totalStackSize << "\n";
+        printIndent();
+        os << "add sp, sp, x16\n";
+    }
 
     // 注意：不再在这里添加ret指令，它会在返回指令的位置单独处理
 }

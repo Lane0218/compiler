@@ -412,10 +412,24 @@ private:
     
     /**
      * @brief 重写指令中的虚拟寄存器
-     * 
+     *
      * @param inst ARM指令
      */
     void rewriteInstruction(ARMInstruction* inst);
+
+    /**
+     * @brief 处理函数中的溢出寄存器
+     *
+     * @param func ARM函数
+     */
+    void handleSpilledRegistersInFunction(ARMFunction* func);
+
+    /**
+     * @brief 为跨函数调用存活的caller-saved寄存器插入保存/恢复代码
+     *
+     * @param func ARM函数
+     */
+    void insertCallerSavedPreservationCode(ARMFunction* func);
     
     // ===== 数据成员 =====
 
