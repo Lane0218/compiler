@@ -1590,7 +1590,7 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
 
             if (hasSpilledReg) {
                 // 处理包含溢出寄存器的指令
-                const int TEMP_REG = 16;
+                const int TEMP_REG = 17; // 使用X17避免与ARMAsmPrinter的X16冲突
 
                 // 分析指令的def/use
                 std::map<int, int> defs, uses;
@@ -1788,8 +1788,8 @@ void ARMRegisterAllocator::rewriteInstruction(ARMInstruction* inst) {
                 }
                 hasRewrite = true;
             } else if (currentFunc->spilledRegs.count(vreg) > 0) {
-                // 已溢出的寄存器：使用临时寄存器X16
-                const int TEMP_REG = 16;
+                // 已溢出的寄存器：使用临时寄存器X17
+                const int TEMP_REG = 17; // 使用X17避免与ARMAsmPrinter的X16冲突
                 operand = ARMOperand::createRegister(TEMP_REG, false, operand.getRegType());
                 Utils::Debug::verbose("重写溢出寄存器: vreg" + std::to_string(vreg) +
                                      " -> w" + std::to_string(TEMP_REG));
@@ -1834,8 +1834,8 @@ void ARMRegisterAllocator::rewriteInstruction(ARMInstruction* inst) {
 void ARMRegisterAllocator::handleSpilledRegistersInFunction(ARMFunction* func) {
     Utils::Debug::debug("开始处理函数中的溢出寄存器");
 
-    // 新策略：使用单个临时寄存器(X16)动态处理所有溢出寄存器
-    const int TEMP_REG = 16; // 使用X16作为临时寄存器
+    // 新策略：使用单个临时寄存器(X17)动态处理所有溢出寄存器
+    const int TEMP_REG = 17; // 使用X17作为临时寄存器，避免与ARMAsmPrinter的X16冲突
 
     // 遍历所有基本块和指令，处理溢出寄存器
     for (auto& bb : func->getBasicBlocks()) {
