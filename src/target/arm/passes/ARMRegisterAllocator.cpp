@@ -1545,7 +1545,7 @@ void ARMRegisterAllocator::insertSpillInstructions(ARMFunction* func, int vreg, 
                     // 或者使用SUB指令处理负偏移
                     // ldr w14, [x16]
 
-                    ARMOperand addrRegOp = ARMOperand::createRegister(16, false, ARMRegType::ADDR); // x16作为地址寄存器
+                    ARMOperand addrRegOp = ARMOperand::createRegister(17, false, ARMRegType::ADDR); // x17作为地址寄存器
                     ARMOperand frameRegOp = ARMOperand::createRegister(29, false, ARMRegType::ADDR); // x29帧指针
 
                     if (stackOffset < 0 && stackOffset >= -4095) {
@@ -1595,7 +1595,7 @@ void ARMRegisterAllocator::insertSpillInstructions(ARMFunction* func, int vreg, 
 
                     auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
                     ldrInst->addOperand(tempRegOp);  // 使用临时物理寄存器
-                    ARMOperand indirectMemOp = ARMOperand::createMemory(16, 0); // [x16, #0]
+                    ARMOperand indirectMemOp = ARMOperand::createMemory(17, 0); // [x17, #0]
                     ldrInst->addOperand(indirectMemOp);
                     newInstructions.push_back(std::move(ldrInst));
                 } else {
@@ -1674,7 +1674,7 @@ void ARMRegisterAllocator::insertSpillInstructions(ARMFunction* func, int vreg, 
                     // 或者使用SUB指令处理负偏移
                     // str w14, [x16]
 
-                    ARMOperand addrRegOp = ARMOperand::createRegister(16, false, ARMRegType::ADDR); // x16作为地址寄存器
+                    ARMOperand addrRegOp = ARMOperand::createRegister(17, false, ARMRegType::ADDR); // x17作为地址寄存器
                     ARMOperand frameRegOp = ARMOperand::createRegister(29, false, ARMRegType::ADDR); // x29帧指针
 
                     if (stackOffset < 0 && stackOffset >= -4095) {
@@ -1724,7 +1724,7 @@ void ARMRegisterAllocator::insertSpillInstructions(ARMFunction* func, int vreg, 
 
                     auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
                     strInst->addOperand(tempRegOp);  // 使用临时物理寄存器
-                    ARMOperand indirectMemOp = ARMOperand::createMemory(16, 0); // [x16, #0]
+                    ARMOperand indirectMemOp = ARMOperand::createMemory(17, 0); // [x17, #0]
                     strInst->addOperand(indirectMemOp);
                     newInstructions.push_back(std::move(strInst));
                 } else {
