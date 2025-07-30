@@ -137,10 +137,16 @@ private:
      * @param livenessInfo 活跃性分析结果
      * @param cfInfo 控制流分析结果
      */
-    void buildInterferenceGraph(ARMFunction* func, 
+    void buildInterferenceGraph(ARMFunction* func,
                                const Analysis::ARMLivenessInfo& livenessInfo,
                                const Analysis::ARMControlFlowInfo& cfInfo);
-    
+
+    /**
+     * @brief 为phi指令的目标寄存器之间添加干涉边
+     * @param func ARM函数
+     */
+    void addPhiInterferences(ARMFunction* func);
+
     /**
      * @brief 添加标准干涉边
      *
@@ -443,6 +449,14 @@ private:
 
     // 虚拟寄存器类型映射
     std::map<int, MIR::VRegType> vregTypeMap;
+
+    // Move指令信息（用于寄存器合并优化）
+    struct MoveInstruction {
+        int src;  // 源寄存器
+        int dst;  // 目标寄存器
+        ARMInstruction* inst; // 指令指针
+    };
+    std::vector<MoveInstruction> moveInstructions;
 
     // 统计信息
     int totalVirtualRegs;

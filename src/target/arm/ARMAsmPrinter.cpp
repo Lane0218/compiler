@@ -20,6 +20,7 @@
 #include "IR.h"                     // 确保基础IR类型可用
 #include "MIR.h"                   // 确保MIR类型可用
 #include "Debug.h"
+#include "VirtualRegister.h"        // 包含虚拟寄存器管理器
 #include <iomanip>
 #include <algorithm>  // 用于 std::transform
 
@@ -430,8 +431,28 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
             additionalStackSize = (additionalStackSize + 15) & ~15;
         }
 
-        printIndent();
-        os << "sub sp, sp, #" << additionalStackSize << "\n";
+        // 处理大立即数：ARM64 SUB指令立即数范围是0-4095
+        if (additionalStackSize <= 4095) {
+            // 立即数在范围内，直接使用一条SUB指令
+            printIndent();
+            os << "sub sp, sp, #" << additionalStackSize << "\n";
+        } else {
+            // 立即数超出范围，需要分解为多条指令
+            // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
+            // 在函数序言阶段使用x16是安全的，因为此时还没有执行用户代码
+            printIndent();
+            os << "mov x16, #" << (additionalStackSize & 0xFFFF) << "\n";
+
+            if (additionalStackSize > 0xFFFF) {
+                // 如果超过16位，需要使用MOVK指令设置高位
+                printIndent();
+                os << "movk x16, #" << ((additionalStackSize >> 16) & 0xFFFF) << ", lsl #16\n";
+            }
+
+            // 使用寄存器进行栈指针调整
+            printIndent();
+            os << "sub sp, sp, x16\n";
+        }
     }
 }
 
@@ -450,8 +471,28 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
             additionalStackSize = (additionalStackSize + 15) & ~15;
         }
 
-        printIndent();
-        os << "add sp, sp, #" << additionalStackSize << "\n";
+        // 处理大立即数：ARM64 ADD指令立即数范围是0-4095
+        if (additionalStackSize <= 4095) {
+            // 立即数在范围内，直接使用一条ADD指令
+            printIndent();
+            os << "add sp, sp, #" << additionalStackSize << "\n";
+        } else {
+            // 立即数超出范围，需要分解为多条指令
+            // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
+            // 在函数尾声阶段使用x16是安全的，因为此时用户代码已经执行完毕
+            printIndent();
+            os << "mov x16, #" << (additionalStackSize & 0xFFFF) << "\n";
+
+            if (additionalStackSize > 0xFFFF) {
+                // 如果超过16位，需要使用MOVK指令设置高位
+                printIndent();
+                os << "movk x16, #" << ((additionalStackSize >> 16) & 0xFFFF) << ", lsl #16\n";
+            }
+
+            // 使用寄存器进行栈指针调整
+            printIndent();
+            os << "add sp, sp, x16\n";
+        }
     }
 
     // 恢复使用的callee-saved寄存器

@@ -335,8 +335,21 @@ void MachineBasicBlock::addInstruction(std::unique_ptr<MachineInstruction> instr
 void MachineBasicBlock::addInstructionBeforeTerminator(std::unique_ptr<MachineInstruction> instr)
 {
     instr->setParent(this);
-    instructions.insert(instructions.end()-1, std::move(instr));
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "添加指令到基本块 " + name + ": " + instructions.back()->toString());
+
+    // 查找最后一条终结指令的位置
+    auto insertPos = instructions.end();
+    if (!instructions.empty()) {
+        // 从后往前查找第一条终结指令
+        for (auto it = instructions.rbegin(); it != instructions.rend(); ++it) {
+            if ((*it)->getTerminator()) {
+                insertPos = it.base() - 1; // 转换为正向迭代器并指向终结指令前
+                break;
+            }
+        }
+    }
+
+    instructions.insert(insertPos, std::move(instr));
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "添加指令到基本块 " + name + " 终结指令前");
 }
 
 void MachineBasicBlock::insertInstruction(size_t pos, std::unique_ptr<MachineInstruction> instr)

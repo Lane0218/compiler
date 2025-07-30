@@ -8,6 +8,7 @@
 #include "Debug.h"
 #include "VirtualRegister.h"
 #include <algorithm>
+#include <memory>
 
 namespace Target {
 namespace ARM {
@@ -361,6 +362,7 @@ void ARMRegisterAllocator::buildInterferenceGraph(ARMFunction* func,
     Utils::Debug::debug("构建干涉图");
 
     interferenceGraph.clear();
+    moveInstructions.clear(); // 清空move指令列表
     fpInterferenceGraph.clear();
 
     // 1. 基于活跃性分析添加标准干涉边
@@ -487,6 +489,17 @@ void ARMRegisterAllocator::addStandardInterferences(ARMBasicBlock* block,
 
         std::set<int> defs, uses;
         livenessAnalyzer->computeDefUse(armInst, defs, uses);
+
+        // 检查是否为move指令，如果是则记录下来
+        if (armInst->getType() == ARMInstrType::MOV && defs.size() == 1 && uses.size() == 1) {
+            int dst = *defs.begin();
+            int src = *uses.begin();
+            if (dst >= 100 && src >= 100) { // 都是虚拟寄存器
+                moveInstructions.push_back({src, dst, armInst});
+                Utils::Debug::verbose("记录move指令: vreg" + std::to_string(src) +
+                                    " -> vreg" + std::to_string(dst));
+            }
+        }
 
         // 1. 为指令执行前同时活跃的变量添加干涉边
         const auto& liveIn = instructionLiveIn[i];
@@ -902,6 +915,51 @@ bool ARMRegisterAllocator::select(std::stack<int>& simplifyStack, const std::set
         // 查找可用颜色索引，优先考虑调用约定
         int assignedColorIndex = -1;
 
+        // 首先检查是否可以通过move指令合并来分配颜色
+        Utils::Debug::verbose("检查寄存器 vreg" + std::to_string(vreg) + " 的move指令合并机会");
+        for (const auto& moveInst : moveInstructions) {
+            Utils::Debug::verbose("检查move指令: vreg" + std::to_string(moveInst.src) +
+                                " -> vreg" + std::to_string(moveInst.dst));
+            if (moveInst.dst == vreg && colorMapping.count(moveInst.src) > 0) {
+                // 这是move指令的目标，尝试使用源寄存器的颜色
+                ::ARM::Register srcPhysReg = colorMapping[moveInst.src];
+                int srcColorIndex = -1;
+                for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i) {
+                    if (availableGPRegisters[i] == srcPhysReg) {
+                        srcColorIndex = i;
+                        break;
+                    }
+                }
+                if (srcColorIndex != -1 && usedColors.find(srcColorIndex) == usedColors.end()) {
+                    assignedColorIndex = srcColorIndex;
+                    Utils::Debug::verbose("通过move指令合并为寄存器 vreg" + std::to_string(vreg) +
+                                        " 分配颜色 " + std::to_string(assignedColorIndex) +
+                                        " (与源寄存器 vreg" + std::to_string(moveInst.src) + " 合并)");
+                    break;
+                }
+            } else if (moveInst.src == vreg && colorMapping.count(moveInst.dst) > 0) {
+                // 这是move指令的源，尝试使用目标寄存器的颜色
+                ::ARM::Register dstPhysReg = colorMapping[moveInst.dst];
+                int dstColorIndex = -1;
+                for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i) {
+                    if (availableGPRegisters[i] == dstPhysReg) {
+                        dstColorIndex = i;
+                        break;
+                    }
+                }
+                if (dstColorIndex != -1 && usedColors.find(dstColorIndex) == usedColors.end()) {
+                    assignedColorIndex = dstColorIndex;
+                    Utils::Debug::verbose("通过move指令合并为寄存器 vreg" + std::to_string(vreg) +
+                                        " 分配颜色 " + std::to_string(assignedColorIndex) +
+                                        " (与目标寄存器 vreg" + std::to_string(moveInst.dst) + " 合并)");
+                    break;
+                }
+            }
+        }
+
+        // 如果move指令合并失败，使用常规分配策略
+        if (assignedColorIndex == -1) {
+
         // 检查是否为跨函数调用存活的寄存器
         bool isCrossCall = isCrossCallLive(vreg);
 
@@ -935,6 +993,8 @@ bool ARMRegisterAllocator::select(std::stack<int>& simplifyStack, const std::set
                 }
             }
         }
+
+        } // 结束常规分配策略的if语句
 
         if (assignedColorIndex == -1) {
             // 这不应该发生，因为这些节点的度数 < K
@@ -1485,7 +1545,7 @@ void ARMRegisterAllocator::insertSpillInstructions(ARMFunction* func, int vreg, 
                     // 或者使用SUB指令处理负偏移
                     // ldr w14, [x16]
 
-                    ARMOperand addrRegOp = ARMOperand::createRegister(16, false, ARMRegType::ADDR); // x16作为地址寄存器
+                    ARMOperand addrRegOp = ARMOperand::createRegister(17, false, ARMRegType::ADDR); // x17作为地址寄存器
                     ARMOperand frameRegOp = ARMOperand::createRegister(29, false, ARMRegType::ADDR); // x29帧指针
 
                     if (stackOffset < 0 && stackOffset >= -4095) {
@@ -1535,7 +1595,7 @@ void ARMRegisterAllocator::insertSpillInstructions(ARMFunction* func, int vreg, 
 
                     auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
                     ldrInst->addOperand(tempRegOp);  // 使用临时物理寄存器
-                    ARMOperand indirectMemOp = ARMOperand::createMemory(16, 0); // [x16, #0]
+                    ARMOperand indirectMemOp = ARMOperand::createMemory(17, 0); // [x17, #0]
                     ldrInst->addOperand(indirectMemOp);
                     newInstructions.push_back(std::move(ldrInst));
                 } else {
@@ -1614,7 +1674,7 @@ void ARMRegisterAllocator::insertSpillInstructions(ARMFunction* func, int vreg, 
                     // 或者使用SUB指令处理负偏移
                     // str w14, [x16]
 
-                    ARMOperand addrRegOp = ARMOperand::createRegister(16, false, ARMRegType::ADDR); // x16作为地址寄存器
+                    ARMOperand addrRegOp = ARMOperand::createRegister(17, false, ARMRegType::ADDR); // x17作为地址寄存器
                     ARMOperand frameRegOp = ARMOperand::createRegister(29, false, ARMRegType::ADDR); // x29帧指针
 
                     if (stackOffset < 0 && stackOffset >= -4095) {
@@ -1664,7 +1724,7 @@ void ARMRegisterAllocator::insertSpillInstructions(ARMFunction* func, int vreg, 
 
                     auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
                     strInst->addOperand(tempRegOp);  // 使用临时物理寄存器
-                    ARMOperand indirectMemOp = ARMOperand::createMemory(16, 0); // [x16, #0]
+                    ARMOperand indirectMemOp = ARMOperand::createMemory(17, 0); // [x17, #0]
                     strInst->addOperand(indirectMemOp);
                     newInstructions.push_back(std::move(strInst));
                 } else {
@@ -1961,6 +2021,59 @@ void ARMRegisterAllocator::addFunctionParameterInterferences(ARMFunction* func,
                     addInterference(param, def);
                     Utils::Debug::verbose("添加函数参数干涉边: " + VRegPrinter::formatVReg(param) +
                                         " <-> " + VRegPrinter::formatVReg(def));
+                }
+            }
+        }
+    }
+}
+
+void ARMRegisterAllocator::addPhiInterferences(ARMFunction* func) {
+    Utils::Debug::verbose("为phi指令的目标寄存器添加干涉边");
+
+    // 收集每个基本块中的phi指令目标寄存器
+    for (auto& bb : func->getBasicBlocks()) {
+        std::vector<int> phiTargets;
+
+        Utils::Debug::verbose("检查基本块 " + bb->getName() + " 中的move指令");
+
+        // 查找基本块中的move指令（phi指令的实现）
+        for (auto& inst : bb->getInstructions()) {
+            if (inst->getType() == ARMInstrType::MOV) {
+                // 直接检查操作数，不依赖于livenessAnalyzer
+                if (inst->getNumOperands() >= 2) {
+                    auto& dstOp = inst->getOperand(0);
+                    auto& srcOp = inst->getOperand(1);
+
+                    // 检查是否为虚拟寄存器到虚拟寄存器的move
+                    if (dstOp.isVirtualRegister() && srcOp.isVirtualRegister()) {
+                        int dst = dstOp.getValue();
+                        int src = srcOp.getValue();
+
+                        // 检查是否为phi指令的move（虚拟寄存器到虚拟寄存器）
+                        if (dst >= 100 && src >= 100) {
+                            phiTargets.push_back(dst);
+                            Utils::Debug::verbose("发现phi目标寄存器: vreg" + std::to_string(dst) +
+                                                " (来源: vreg" + std::to_string(src) + ")");
+                        }
+                    }
+                }
+            }
+        }
+
+        // 为同一基本块中的phi目标寄存器之间添加干涉边
+        if (phiTargets.size() > 1) {
+            Utils::Debug::verbose("在基本块 " + bb->getName() + " 中发现 " +
+                                std::to_string(phiTargets.size()) + " 个phi目标寄存器");
+
+            for (size_t i = 0; i < phiTargets.size(); ++i) {
+                for (size_t j = i + 1; j < phiTargets.size(); ++j) {
+                    int reg1 = phiTargets[i];
+                    int reg2 = phiTargets[j];
+
+                    // 添加干涉边
+                    addInterference(reg1, reg2);
+                    Utils::Debug::verbose("为phi目标寄存器添加干涉边: vreg" + std::to_string(reg1) +
+                                        " <-> vreg" + std::to_string(reg2));
                 }
             }
         }
