@@ -40,8 +40,8 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
 
     
     // 运行循环展开Pass
-    runLoopUnroll(function, passInfo);
-    passInfo->refresh(function);
+    //runLoopUnroll(function, passInfo);
+    //passInfo->refresh(function);
     
     changed = true; 
     DEBUG_INFO("Loop optimization completed for function: " + function->getName());
