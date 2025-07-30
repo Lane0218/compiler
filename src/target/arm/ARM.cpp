@@ -699,7 +699,12 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                     {
                         for(int i=((func->argsNum>=8?8:func->argsNum)-1);i>=0;--i)
                         {
-                            auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
+                            // 跳过r0寄存器，因为它包含函数返回值
+                            if (i == 0) {
+                                continue;
+                            }
+                            // 修正：这里应该是LDR指令，不是STR
+                            auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
                             ldrInst->addOperand(ARMOperand::createRegister(i));
                             ldrInst->addOperand(positions[Register(i)]);
                             newInstructions.push_back(std::move(ldrInst));
@@ -777,6 +782,10 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                     newInstructions.push_back(std::move(subInst));
                     for(int i=0;i<8&&i<func->argsNum;++i)
                     {
+                        // 跳过r0寄存器，因为它将被用作函数参数或返回值
+                        if (i == 0) {
+                            continue;
+                        }
                         auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
                         strInst->addOperand(ARMOperand::createRegister(i));
                         strInst->addOperand(positions[Register(i)]);
@@ -819,6 +828,10 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
             {
                 for(auto reg=func->usedCallersaved.rbegin();reg!=func->usedCallersaved.rend();++reg)
                 {
+                    // 跳过r0寄存器，因为它包含函数返回值
+                    if (int(*reg) == 0) {
+                        continue;
+                    }
                     auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
                     ldrInst->addOperand(ARMOperand::createRegister(int(*reg)));
                     ldrInst->addOperand(positions[*reg]);
@@ -827,7 +840,12 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
             }
             for(int i=((func->argsNum>=8?8:func->argsNum)-1);i>=0;--i)
             {
-                auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
+                // 跳过r0寄存器，因为它包含函数返回值
+                if (i == 0) {
+                    continue;
+                }
+                // 修正：这里应该是LDR指令，不是STR
+                auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
                 ldrInst->addOperand(ARMOperand::createRegister(i));
                 ldrInst->addOperand(positions[Register(i)]);
                 newInstructions.push_back(std::move(ldrInst));

@@ -969,6 +969,22 @@ void MIRBuilder::lowerLoadInst(sysy::LoadInst *loadInst)
             int baseReg=addr.getPhysicalReg();
             addr=OperandFactory::createMemoryOperand(baseReg,0);
         }
+        else if(addr.isGlobal())
+        {
+            // 处理全局变量：创建虚拟寄存器并生成地址计算指令
+            int vreg = getOrCreateVirtualRegister(operand1);
+            VRegType type = TypeConverter::convertIRTypeToVRegType(operand1->getType());
+            auto VirReg = OperandFactory::createVirtualReg(vreg, type);
+
+            // 生成ADRP和ADRPL指令来计算全局变量地址
+            auto AdrpInst = InstructionFactory::createAdrp(VirReg, addr);
+            currentMBB->addInstruction(std::move(AdrpInst));
+            auto AdrplInst = InstructionFactory::createAdrpl(VirReg, addr);
+            currentMBB->addInstruction(std::move(AdrplInst));
+
+            // 创建内存操作数
+            addr = OperandFactory::createMemoryOperand(vreg, 0, 1);
+        }
         else
         {
             DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Invalid operation type!");
@@ -1003,6 +1019,22 @@ void MIRBuilder::lowerStoreInst(sysy::StoreInst *storeInst)
         {
             int baseReg=addr.getPhysicalReg();
             addr=OperandFactory::createMemoryOperand(baseReg,0);
+        }
+        else if(addr.isGlobal())
+        {
+            // 处理全局变量：创建虚拟寄存器并生成地址计算指令
+            int vreg = getOrCreateVirtualRegister(operand2);
+            VRegType type = TypeConverter::convertIRTypeToVRegType(operand2->getType());
+            auto VirReg = OperandFactory::createVirtualReg(vreg, type);
+
+            // 生成ADRP和ADRPL指令来计算全局变量地址
+            auto AdrpInst = InstructionFactory::createAdrp(VirReg, addr);
+            currentMBB->addInstruction(std::move(AdrpInst));
+            auto AdrplInst = InstructionFactory::createAdrpl(VirReg, addr);
+            currentMBB->addInstruction(std::move(AdrplInst));
+
+            // 创建内存操作数
+            addr = OperandFactory::createMemoryOperand(vreg, 0, 1);
         }
         else
         {
