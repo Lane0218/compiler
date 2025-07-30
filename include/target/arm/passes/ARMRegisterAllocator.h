@@ -201,6 +201,16 @@ private:
      */
     void collectUsedCalleeSavedRegisters(ARMFunction* func);
 
+    /**
+     * @brief 收集使用的caller-saved寄存器信息
+     *
+     * 在寄存器分配完成后，遍历colorMapping，识别哪些caller-saved寄存器被使用了，
+     * 并将信息存储到ARMFunction中，供汇编生成器使用
+     *
+     * @param func ARM函数
+     */
+    void collectUsedCallerSavedRegisters(ARMFunction* func);
+
 
 
     /**
