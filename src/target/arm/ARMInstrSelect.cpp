@@ -1623,11 +1623,33 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     }
                 } else {
                     // 直接移动立即数或其他非寄存器、非内存值到x0/w0
-                    auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                    ARMOperand returnRegOp = ARMOperand::createRegister(0, false, returnRegType);
-                    movInst->addOperand(returnRegOp); // x0/w0
-                    movInst->addOperand(convertOperand(operand, func));
-                    armInsts.push_back(std::move(movInst));
+                    if (isFloatReturn) {
+                        // 浮点返回值：需要特殊处理，不能直接使用MOV指令
+                        Utils::Debug::info("[RETURN] 浮点返回值，使用FMOV指令");
+
+                        // 如果是浮点立即数，先转换为浮点寄存器
+                        ARMOperand srcOp;
+                        if (operand.isImmediate()) {
+                            // 使用convertFloatOperand处理浮点立即数
+                            srcOp = convertFloatOperand(operand, func, armInsts);
+                        } else {
+                            srcOp = convertOperand(operand, func);
+                        }
+
+                        // 使用FMOV指令将浮点值移动到s0寄存器
+                        auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
+                        ARMOperand returnRegOp = ARMOperand::createRegister(0, false, ARMRegType::FLOAT); // s0
+                        fmovInst->addOperand(returnRegOp); // s0
+                        fmovInst->addOperand(srcOp);
+                        armInsts.push_back(std::move(fmovInst));
+                    } else {
+                        // 整数或地址返回值：使用MOV指令
+                        auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                        ARMOperand returnRegOp = ARMOperand::createRegister(0, false, returnRegType);
+                        movInst->addOperand(returnRegOp); // x0/w0
+                        movInst->addOperand(convertOperand(operand, func));
+                        armInsts.push_back(std::move(movInst));
+                    }
                 }
             }
             
@@ -1714,13 +1736,13 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
         case MIR::MachineOpcode::FCMP: {
             // 浮点比较
             auto fcmpInst = std::make_unique<ARMInstruction>(ARMInstrType::FCMP);
-            
-            // 添加操作数
+
+            // 添加操作数 - 使用convertFloatOperand正确处理浮点立即数
             if (mirInst->getNumOperands() >= 2) {
-                fcmpInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 源寄存器1
-                fcmpInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器2
+                fcmpInst->addOperand(convertFloatOperand(mirInst->getOperand(0),func,armInsts)); // 源寄存器1
+                fcmpInst->addOperand(convertFloatOperand(mirInst->getOperand(1),func,armInsts)); // 源寄存器2
             }
-            
+
             armInsts.push_back(std::move(fcmpInst));
             break;
         }
@@ -1956,9 +1978,19 @@ ARMOperand ARMInstrSelect::convertFloatOperand(const MIR::MachineOperand& mirOp,
         Utils::Debug::info("[浮点立即数处理] 处理浮点立即数: " + std::to_string(immValue));
 
         if (immValue == 0) {
-            // 特殊处理：0使用wzr寄存器
-            Utils::Debug::info("[浮点立即数处理] 立即数0，使用wzr寄存器");
-            return ARMOperand::createRegister(31, false, ARMRegType::INT); // wzr
+            // 特殊处理：浮点立即数0，生成临时浮点寄存器并使用scvtf转换
+            Utils::Debug::info("[浮点立即数处理] 立即数0，生成浮点零寄存器");
+
+            // 创建临时浮点寄存器
+            int tempFloatReg = func->createTempVirtualRegister();
+
+            // 使用scvtf指令将wzr转换为浮点0
+            auto scvtfInst = std::make_unique<ARMInstruction>(ARMInstrType::SCVTF);
+            scvtfInst->addOperand(ARMOperand::createRegister(tempFloatReg, false, ARMRegType::FLOAT));
+            scvtfInst->addOperand(ARMOperand::createRegister(31, false, ARMRegType::INT)); // wzr
+            armInsts.push_back(std::move(scvtfInst));
+
+            return ARMOperand::createRegister(tempFloatReg, false, ARMRegType::FLOAT);
         } else if (immValue >= 1 && immValue <= 0x0FFF) {
             // 小立即数，可以直接使用（但需要验证ARM64 FMOV是否支持）
             Utils::Debug::info("[浮点立即数处理] 小立即数，直接使用");
