@@ -19,6 +19,7 @@
 #include <set>
 #include <vector>
 #include <stack>
+#include <unordered_map>
 
 namespace Target {
 namespace ARM {
@@ -71,7 +72,7 @@ private:
     
     /**
      * @brief 执行寄存器分配
-     * 
+     *
      * @param func ARM函数
      * @param livenessInfo 活跃性分析结果
      * @param cfInfo 控制流分析结果
@@ -80,6 +81,16 @@ private:
     bool performRegisterAllocation(ARMFunction* func,
                                  const Analysis::ARMLivenessInfo& livenessInfo,
                                  const Analysis::ARMControlFlowInfo& cfInfo);
+
+    /**
+     * @brief 执行fallback寄存器分配
+     *
+     * 当正常的图着色算法失败时，使用简单的策略为所有未分配的虚拟寄存器分配物理寄存器
+     *
+     * @param func ARM函数
+     * @return true 分配成功，false 分配失败
+     */
+    bool performFallbackAllocation(ARMFunction* func);
 
     /**
      * @brief 收集所有虚拟寄存器（包括临时寄存器）
@@ -200,6 +211,16 @@ private:
      * @param func ARM函数
      */
     void collectUsedCalleeSavedRegisters(ARMFunction* func);
+
+    /**
+     * @brief 收集使用的caller-saved寄存器信息
+     *
+     * 在寄存器分配完成后，遍历colorMapping，识别哪些caller-saved寄存器被使用了，
+     * 并将信息存储到ARMFunction中，供汇编生成器使用
+     *
+     * @param func ARM函数
+     */
+    void collectUsedCallerSavedRegisters(ARMFunction* func);
 
 
 
@@ -412,10 +433,24 @@ private:
     
     /**
      * @brief 重写指令中的虚拟寄存器
-     * 
+     *
      * @param inst ARM指令
      */
     void rewriteInstruction(ARMInstruction* inst);
+
+    /**
+     * @brief 处理函数中的溢出寄存器
+     *
+     * @param func ARM函数
+     */
+    void handleSpilledRegistersInFunction(ARMFunction* func);
+
+    /**
+     * @brief 为跨函数调用存活的caller-saved寄存器插入保存/恢复代码
+     *
+     * @param func ARM函数
+     */
+    void insertCallerSavedPreservationCode(ARMFunction* func);
     
     // ===== 数据成员 =====
 

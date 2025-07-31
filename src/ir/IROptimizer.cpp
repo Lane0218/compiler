@@ -3,6 +3,7 @@
 #include "passes/CommonSubexpressionElimination.h"
 #include "passes/Mem2Reg.h"
 #include "passes/SCCP.h"
+#include "passes/ConstantPropagation.h"
 #include "passes/SimplifyCFG.h"
 #include "passes/LoopOptimization.h"
 #include "Debug.h"
@@ -40,16 +41,13 @@ bool IROptimizer::optimize(sysy::Module *module) {
 
 void IROptimizer::setupDefaultPasses() {
     passManager->addPass(std::make_unique<Mem2RegPass>()); // 先运行mem2reg
+    passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
     //passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
-    //passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
-    //passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
+    //passManager->addPass(std::make_unique<DeadCodeElimination>()); // 再次运行死代码删除
+    passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
+    passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
     //passManager->addPass(std::make_unique<SimplifyCFG>()); // 简化控制流图
     //passManager->addPass(std::make_unique<CSE>()); // 公共子表达式消除
-    //passManager->addPass(std::make_unique<DeadCodeElimination>()); // 再运行死代码删除
-    
-    
-    
-    
 }
 void IROptimizer::printOptimizationSummary() const {
     // 示例：打印优化统计信息

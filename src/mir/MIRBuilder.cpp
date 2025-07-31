@@ -872,7 +872,21 @@ void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
         }
         break;
     case sysy::Value::kIToF:
-        machineInst = InstructionFactory::createIntToFloat(result, operand);
+        // 如果源操作数是内存地址，需要先加载到整数寄存器
+        if (operand.isMemory()) {
+            MachineOperand tempIntReg = OperandFactory::createTempVirtualReg(VRegType::Integer);
+
+            // 先用LDR指令将整数值从内存加载到寄存器
+            auto ldrInst = InstructionFactory::createLoad(tempIntReg, operand);
+            ldrInst->setComment("Load int from memory for SCVTF");
+            currentMBB->addInstruction(std::move(ldrInst));
+
+            // 然后使用整数寄存器作为SCVTF的源操作数
+            machineInst = InstructionFactory::createIntToFloat(result, tempIntReg);
+        } else {
+            // 源操作数已经是寄存器或立即数，直接使用
+            machineInst = InstructionFactory::createIntToFloat(result, operand);
+        }
         break;
     case sysy::Value::kFtoI:
         // 如果源操作数是浮点立即数，特殊处理
@@ -897,6 +911,17 @@ void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
                 // 然后使用浮点寄存器作为FCVTZS的源操作数
                 machineInst = InstructionFactory::createFloatToInt(result, tempFloatReg);
             }
+        } else if (operand.isMemory()) {
+            // 如果源操作数是内存地址，需要先加载到浮点寄存器
+            MachineOperand tempFloatReg = OperandFactory::createTempVirtualReg(VRegType::Float);
+
+            // 先用LDR指令将浮点值从内存加载到寄存器
+            auto ldrInst = InstructionFactory::createLoad(tempFloatReg, operand);
+            ldrInst->setComment("Load float from memory for FCVTZS");
+            currentMBB->addInstruction(std::move(ldrInst));
+
+            // 然后使用浮点寄存器作为FCVTZS的源操作数
+            machineInst = InstructionFactory::createFloatToInt(result, tempFloatReg);
         } else {
             // 源操作数已经是寄存器，直接使用
             machineInst = InstructionFactory::createFloatToInt(result, operand);
@@ -969,6 +994,22 @@ void MIRBuilder::lowerLoadInst(sysy::LoadInst *loadInst)
             int baseReg=addr.getPhysicalReg();
             addr=OperandFactory::createMemoryOperand(baseReg,0);
         }
+        else if(addr.isGlobal())
+        {
+            // 处理全局变量：创建虚拟寄存器并生成地址计算指令
+            int vreg = getOrCreateVirtualRegister(operand1);
+            VRegType type = TypeConverter::convertIRTypeToVRegType(operand1->getType());
+            auto VirReg = OperandFactory::createVirtualReg(vreg, type);
+
+            // 生成ADRP和ADRPL指令来计算全局变量地址
+            auto AdrpInst = InstructionFactory::createAdrp(VirReg, addr);
+            currentMBB->addInstruction(std::move(AdrpInst));
+            auto AdrplInst = InstructionFactory::createAdrpl(VirReg, addr);
+            currentMBB->addInstruction(std::move(AdrplInst));
+
+            // 创建内存操作数
+            addr = OperandFactory::createMemoryOperand(vreg, 0, 1);
+        }
         else
         {
             DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Invalid operation type!");
@@ -1003,6 +1044,22 @@ void MIRBuilder::lowerStoreInst(sysy::StoreInst *storeInst)
         {
             int baseReg=addr.getPhysicalReg();
             addr=OperandFactory::createMemoryOperand(baseReg,0);
+        }
+        else if(addr.isGlobal())
+        {
+            // 处理全局变量：创建虚拟寄存器并生成地址计算指令
+            int vreg = getOrCreateVirtualRegister(operand2);
+            VRegType type = TypeConverter::convertIRTypeToVRegType(operand2->getType());
+            auto VirReg = OperandFactory::createVirtualReg(vreg, type);
+
+            // 生成ADRP和ADRPL指令来计算全局变量地址
+            auto AdrpInst = InstructionFactory::createAdrp(VirReg, addr);
+            currentMBB->addInstruction(std::move(AdrpInst));
+            auto AdrplInst = InstructionFactory::createAdrpl(VirReg, addr);
+            currentMBB->addInstruction(std::move(AdrplInst));
+
+            // 创建内存操作数
+            addr = OperandFactory::createMemoryOperand(vreg, 0, 1);
         }
         else
         {

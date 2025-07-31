@@ -123,20 +123,9 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
 
     switch (type) {
         case ARMOperandType::REGISTER:
-            // 如果是被标记为alloca的操作数，特殊处理
-            if(ifAlloca && module && funct) {
-                Utils::Debug::warn("Alloca: " + std::to_string(value));
+            // 移除ifAlloca的处理逻辑，因为这会导致STR指令的源操作数被错误地转换为内存地址格式
+            // alloca替换应该在ReplaceAllocas阶段完成，而不是在字符串化阶段
 
-                if (value >= 100) { // 虚拟寄存器
-                    int offset = module->getVarOffset(funct, value);
-                    if(offset!=0)
-                        oss <<"[x29,#"<<offset<<"]";
-                    else
-                        oss <<"[x29]";
-                    return oss.str();
-                }
-            }
-            
             if (value >= 100) { // 虚拟寄存器
                 // 只在有module和funct参数时输出警告（实际汇编生成时）
                 if (module && funct) {
@@ -194,12 +183,24 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
                 // 内存地址必须使用x寄存器，不管寄存器类型是什么
                 oss << "x" << value;
             }
-            
-            // 如果有偏移量，打印偏移量
+
+            // 检查偏移量是否在ARM64指令的立即数范围内
+            // 对于LDR/STR指令，偏移量范围通常是-256到+255（字节访问）或-4095到+4095（字访问）
+            // 但为了安全起见，我们使用更保守的范围：-256到+252（4字节对齐）
             if (offset != 0) {
-                oss << ", #" << offset;
+                if (offset >= -256 && offset <= 252 && (offset % 4 == 0)) {
+                    // 偏移量在范围内，直接使用
+                    oss << ", #" << offset;
+                } else {
+                    // 偏移量超出范围，需要特殊处理
+                    // 这种情况下，我们需要在指令生成阶段处理，而不是在字符串化阶段
+                    // 但为了避免汇编器错误，我们仍然输出偏移量，并添加警告
+                    Utils::Debug::warn("内存操作数偏移量超出ARM64立即数范围: " + std::to_string(offset) +
+                                     " (范围: -256到+252，4字节对齐)");
+                    oss << ", #" << offset;
+                }
             }
-            
+
             oss << "]";
             break;
             
