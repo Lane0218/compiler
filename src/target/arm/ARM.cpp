@@ -277,6 +277,20 @@ void ARMModule::calculateLocalVarLayout(ARMFunction* func)
 {
     int stackSize=0;
     int variableSpace = 0;
+
+    // *** 关键修改：计算函数序言中寄存器保存所需的空间 ***
+    // 注意：此时寄存器分配还未完成，usedCalleesaved为空
+    // 但从汇编代码可以看出，编译器总是为x19-x28分配固定的96字节空间
+    // 这个计算必须与ARMAsmPrinter::printARMFunctionPrologue中的实际分配保持一致
+
+    // 固定的函数序言栈空间：96字节
+    // 包括：x29,x30(16字节) + x19-x28保存空间(80字节)
+    int totalPrologueStackSize = 96;
+
+    Utils::Debug::info("栈布局: 函数 " + func->getName() + " 使用固定的函数序言栈空间: " +
+                      std::to_string(totalPrologueStackSize) + " 字节 " +
+                      "(注意：此时寄存器分配未完成，使用固定值)");
+
     if (varAllocations.find(func) != varAllocations.end()) {
         auto allocs=varAllocations[func];
         auto allocOrder=AllocationOrder[func];
@@ -286,29 +300,41 @@ void ARMModule::calculateLocalVarLayout(ARMFunction* func)
             auto var=&varAllocations[func][vreg];
             int alignedSize = (var->size + 7) & ~7;  // 8字节对齐
             variableSpace += alignedSize;
-            // 设置变量相对于FP的偏移量
             stackSize += alignedSize;
-            var->offset = -1*stackSize;
+
+            // *** 关键修改：偏移量需要考虑寄存器保存空间 ***
+            // 变量偏移量 = -(变量栈空间 + 函数序言寄存器保存空间)
+            var->offset = -1 * (stackSize + totalPrologueStackSize);
+
+            Utils::Debug::verbose("栈布局: 函数 " + func->getName() + " 变量v" +
+                                std::to_string(vreg) + " 偏移量: " + std::to_string(var->offset) +
+                                " (大小: " + std::to_string(var->size) + " 字节)");
+
             allocOrder.pop();
         }
     }
-    
+
     // 记录原始栈大小
     int originalStackSize = stackSize;
-    
+
     // 确保16字节对齐
     if (stackSize % 16 != 0) {
         int padding = 16 - (stackSize % 16);
         stackSize += padding;
-        Utils::Debug::info("栈对齐: 函数 " + func->getName() + " 栈大小从 " + 
-                          std::to_string(originalStackSize) + " 字节调整为 " + 
+        Utils::Debug::info("栈对齐: 函数 " + func->getName() + " 栈大小从 " +
+                          std::to_string(originalStackSize) + " 字节调整为 " +
                           std::to_string(stackSize) + " 字节 (16字节对齐)");
     } else {
-        Utils::Debug::info("栈对齐: 函数 " + func->getName() + " 栈大小已是16字节对齐: " + 
+        Utils::Debug::info("栈对齐: 函数 " + func->getName() + " 栈大小已是16字节对齐: " +
                           std::to_string(stackSize) + " 字节");
     }
-    
+
     func->currentStackSize=stackSize;
+
+    Utils::Debug::info("栈布局: 函数 " + func->getName() + " 总栈空间需求: " +
+                      std::to_string(stackSize + totalPrologueStackSize) + " 字节 " +
+                      "(变量: " + std::to_string(stackSize) + " + 寄存器: " +
+                      std::to_string(totalPrologueStackSize) + ")");
 }
 
 void ARMModule::ReplaceAllocas(ARMFunction* func)
@@ -713,27 +739,38 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
 // 计算栈布局：为所有变量和溢出寄存器在栈上分配空间
 void ARMModule::calculateStackLayout(ARMFunction* func) {
     if (!func) return;
-    
+
     DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL, "继续计算函数 " + func->getName() + " 的栈布局");
-    
+
     // 计算栈帧大小
     int stackSize = func->currentStackSize; // 基础栈帧大小，用于保存FP/LR
 
+    // *** 关键修改：需要额外分配96字节来匹配偏移量计算 ***
+    // 在calculateLocalVarLayout中，我们已经将偏移量增加了96字节
+    // 所以这里也需要相应增加栈帧大小，确保有足够的空间
+    int additionalSpaceForPrologue = 96;
+    stackSize += additionalSpaceForPrologue;
+
+    Utils::Debug::info("栈布局: 函数 " + func->getName() + " 原始变量空间: " +
+                      std::to_string(func->currentStackSize) + " 字节, " +
+                      "增加序言空间: " + std::to_string(additionalSpaceForPrologue) + " 字节, " +
+                      "总计: " + std::to_string(stackSize) + " 字节");
+
     // 记录原始栈大小
     int originalStackSize = stackSize;
-    
+
     // 确保栈帧总大小16字节对齐 - ARM64 ABI要求
     if (stackSize % 16 != 0) {
         int padding = 16 - (stackSize % 16);
         stackSize += padding;
-        Utils::Debug::info("栈布局: 函数 " + func->getName() + " 栈帧大小从 " + 
-                          std::to_string(originalStackSize) + " 字节调整为 " + 
+        Utils::Debug::info("栈布局: 函数 " + func->getName() + " 栈帧大小从 " +
+                          std::to_string(originalStackSize) + " 字节调整为 " +
                           std::to_string(stackSize) + " 字节 (16字节对齐)");
     } else {
-        Utils::Debug::info("栈布局: 函数 " + func->getName() + " 栈帧大小已是16字节对齐: " + 
+        Utils::Debug::info("栈布局: 函数 " + func->getName() + " 栈帧大小已是16字节对齐: " +
                           std::to_string(stackSize) + " 字节");
     }
-    
+
     // 设置函数的栈帧大小
     func->setStackFrameSize(stackSize);
     
