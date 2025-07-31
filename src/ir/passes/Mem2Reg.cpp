@@ -6,6 +6,8 @@
 #include <queue>
 #include <iostream>
 #include <unordered_set>
+#include <unordered_map>
+#include <sstream>
 #include <chrono>
 using namespace std;
 using namespace sysy;
@@ -465,8 +467,17 @@ bool Mem2RegPass::isAllocaPromotable(sysy::AllocaInst* alloca) {
 bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     auto startTime = std::chrono::high_resolution_clock::now();
     std::cout << "[Mem2Reg] 开始处理函数: " << (function->hasName() ? function->getName() : "unnamed") << std::endl;
-    
+
     bool changed = false;
+
+    // ====== 新增：预处理 - GEP指令替换和删除 ======
+    auto gepOptStart = std::chrono::high_resolution_clock::now();
+    if (optimizeAndReplaceGEPInstructions(function)) {
+        changed = true;
+    }
+    auto gepOptEnd = std::chrono::high_resolution_clock::now();
+    auto gepOptDuration = std::chrono::duration_cast<std::chrono::microseconds>(gepOptEnd - gepOptStart);
+    std::cout << "[Mem2Reg] GEP指令优化耗时: " << gepOptDuration.count() << " μs" << std::endl;
     
     // ====== 新增：预处理 - 删除没有load只有store的局部变量 ======
     auto preprocessStart = std::chrono::high_resolution_clock::now();
@@ -648,6 +659,15 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     // 6. 删除未使用的alloca
     removeUnusedAlloca(function);
 
+    // 新增：数组访问优化 - 优化重复的GEP和Load指令
+    /*auto arrayOptStart = std::chrono::high_resolution_clock::now();
+    if (optimizeArrayAccess(function)) {
+        changed = true;
+    }
+    auto arrayOptEnd = std::chrono::high_resolution_clock::now();
+    auto arrayOptDuration = std::chrono::duration_cast<std::chrono::microseconds>(arrayOptEnd - arrayOptStart);
+    std::cout << "[Mem2Reg] 数组访问优化耗时: " << arrayOptDuration.count() << " μs" << std::endl;
+*/
     // 新增：遍历所有use表为空的alloca/load/store指令，直接删除
     auto allBlocks = function->getBasicBlocks();
     std::vector<sysy::BasicBlock*> blockList;
@@ -730,6 +750,238 @@ void Mem2RegPass::getDFSDomOrder(
     for (auto child : domTreeInfo->mChildren[entry]) {
         getDFSDomOrder(child, domTreeInfo, dfsOrder);
     }
+}
+
+// ================= 数组访问优化实现 =================
+
+bool Mem2RegPass::optimizeArrayAccess(sysy::Function* function) {
+    if (!function) {
+        return false;
+    }
+
+    bool changed = false;
+
+    // 1. 优化 GEP 指令
+    if (optimizeGEPInstructions(function)) {
+        changed = true;
+    }
+
+    // 2. 优化 Load 指令
+    if (optimizeLoadInstructions(function)) {
+        changed = true;
+    }
+
+    return changed;
+}
+
+bool Mem2RegPass::optimizeGEPInstructions(sysy::Function* function) {
+    bool changed = false;
+    int gepOptimized = 0;
+
+    for (auto& bb : function->getBasicBlocks()) {
+        std::unordered_map<std::string, sysy::GetElementPtrInst*> gepCache;
+        std::vector<sysy::Instruction*> toDelete;
+
+        for (auto& inst : bb->getInstructions()) {
+            if (auto* gep = dynamic_cast<sysy::GetElementPtrInst*>(inst.get())) {
+                std::string key = getGEPKey(gep);
+
+                if (!key.empty() && gepCache.find(key) != gepCache.end()) {
+                    // 找到重复的GEP指令
+                    sysy::GetElementPtrInst* existingGEP = gepCache[key];
+
+                    // 替换所有使用
+                    gep->replaceAllUsesWith(existingGEP);
+
+                    // 标记删除
+                    toDelete.push_back(gep);
+
+                    gepOptimized++;
+                    changed = true;
+                } else if (!key.empty()) {
+                    // 缓存这个GEP指令
+                    gepCache[key] = gep;
+                }
+            }
+        }
+
+        // 删除重复的GEP指令
+        for (auto* inst : toDelete) {
+            removeInstruction(inst);
+        }
+    }
+
+    if (gepOptimized > 0) {
+        std::cout << "[Mem2Reg] 优化了 " << gepOptimized << " 个重复的GEP指令" << std::endl;
+    }
+
+    return changed;
+}
+
+bool Mem2RegPass::optimizeLoadInstructions(sysy::Function* function) {
+    bool changed = false;
+    int loadOptimized = 0;
+
+    for (auto& bb : function->getBasicBlocks()) {
+        std::unordered_map<std::string, sysy::Value*> loadCache;
+        std::vector<sysy::Instruction*> toDelete;
+
+        for (auto& inst : bb->getInstructions()) {
+            if (auto* load = dynamic_cast<sysy::LoadInst*>(inst.get())) {
+                std::string key = getLoadKey(load);
+
+                if (!key.empty() && loadCache.find(key) != loadCache.end()) {
+                    // 找到可以复用的load值
+                    sysy::Value* existingValue = loadCache[key];
+
+                    // 替换所有使用
+                    load->replaceAllUsesWith(existingValue);
+
+                    // 标记删除
+                    toDelete.push_back(load);
+
+                    loadOptimized++;
+                    changed = true;
+                } else if (!key.empty()) {
+                    // 缓存这个load的结果
+                    loadCache[key] = load;
+                }
+            } else if (auto* store = dynamic_cast<sysy::StoreInst*>(inst.get())) {
+                // Store指令可能使load缓存失效
+                // 简单实现：清空所有缓存
+                // 更精确的实现需要别名分析
+                loadCache.clear();
+            }
+        }
+
+        // 删除重复的Load指令
+        for (auto* inst : toDelete) {
+            removeInstruction(inst);
+        }
+    }
+
+    if (loadOptimized > 0) {
+        std::cout << "[Mem2Reg] 优化了 " << loadOptimized << " 个重复的Load指令" << std::endl;
+    }
+
+    return changed;
+}
+
+std::string Mem2RegPass::getGEPKey(sysy::GetElementPtrInst* gep) {
+    if (!gep) return "";
+
+    std::stringstream ss;
+
+    // 基址指针
+    if (gep->getArrPointer()) {
+        ss << gep->getArrPointer()->getName() << "_";
+    }
+
+    // 所有索引
+    auto indices = gep->getIndices();
+    for (size_t i = 0; i < indices.size(); ++i) {
+        if (auto* constant = dynamic_cast<sysy::ConstantValue*>(indices[i])) {
+            ss << constant->getInt();
+        } else {
+            ss << indices[i]->getName();
+        }
+        if (i < indices.size() - 1) {
+            ss << "_";
+        }
+    }
+
+    return ss.str();
+}
+
+std::string Mem2RegPass::getLoadKey(sysy::LoadInst* load) {
+    if (!load || !load->getPointer()) return "";
+
+    // 使用指针的名称作为key
+    return load->getPointer()->getName();
+}
+
+// ================= GEP指令优化和替换实现 =================
+
+bool Mem2RegPass::optimizeAndReplaceGEPInstructions(sysy::Function* function) {
+    if (!function) return false;
+
+    bool changed = false;
+    std::cout << "[Mem2Reg] 开始GEP指令优化和替换（仅限基本块内）" << std::endl;
+
+    int gepReplacedCount = 0;
+    int loadReplacedCount = 0;
+    std::vector<sysy::GetElementPtrInst*> gepToDelete;
+    std::vector<sysy::LoadInst*> loadToDelete;
+
+    // 遍历每个基本块
+    for (auto& bb : function->getBasicBlocks()) {
+        // 每个基本块独立维护自己的gepMap和loadMap
+        std::map<std::string, sysy::GetElementPtrInst*> gepMap;
+        std::map<std::string, sysy::LoadInst*> loadMap;
+
+        for (auto& inst : bb->getInstructions()) {
+            if (auto gep = dynamic_cast<sysy::GetElementPtrInst*>(inst.get())) {
+                std::string key = getGEPKey(gep);
+                if (key.empty()) continue;
+
+                // 只在当前基本块内检查重复
+                auto it = gepMap.find(key);
+                if (it == gepMap.end()) {
+                    // 第一次出现，添加到当前基本块的map
+                    gepMap[key] = gep;
+                } else {
+                    // 重复出现：用第一次出现的GEP替换当前指令
+                    gep->replaceAllUsesWith(it->second);
+                    gepToDelete.push_back(gep);
+                    gepReplacedCount++;
+                    changed = true;
+                }
+            } else if (auto load = dynamic_cast<sysy::LoadInst*>(inst.get())) {
+                std::string key = getLoadKey(load);
+                if (key.empty()) continue;
+
+                // 只在当前基本块内检查重复
+                auto it = loadMap.find(key);
+                if (it == loadMap.end()) {
+                    // 第一次出现，添加到当前基本块的map
+                    loadMap[key] = load;
+                } else {
+                    // 重复出现：用第一次出现的load替换当前指令
+                    load->replaceAllUsesWith(it->second);
+                    loadToDelete.push_back(load);
+                    loadReplacedCount++;
+                    changed = true;
+                }
+            } else if (auto store = dynamic_cast<sysy::StoreInst*>(inst.get())) {
+                // 遇到store指令，清空load缓存，因为store之后load就不能复用了
+                loadMap.clear();
+            }
+        }
+    }
+
+    // 删除所有标记的重复指令
+    for (auto gep : gepToDelete) {
+        removeInstruction(gep);
+    }
+    for (auto load : loadToDelete) {
+        removeInstruction(load);
+    }
+
+    if (gepReplacedCount > 0) {
+        std::cout << "[Mem2Reg] 替换并删除了 " << gepReplacedCount
+                  << " 个基本块内重复的GEP指令" << std::endl;
+    } else {
+        std::cout << "[Mem2Reg] 未找到基本块内重复的GEP指令" << std::endl;
+    }
+
+    if (loadReplacedCount > 0) {
+        std::cout << "[Mem2Reg] 替换并删除了 " << loadReplacedCount
+                  << " 个基本块内重复的Load指令" << std::endl;
+    } else {
+        std::cout << "[Mem2Reg] 未找到基本块内重复的Load指令" << std::endl;
+    }
+
+    return changed;
 }
 
 } // namespace IRpass
