@@ -348,7 +348,7 @@ echo "" >> "$SUMMARY_LOG"
 echo "测试完成时间: $(date)" >> "$SUMMARY_LOG"
 
 # 保存测试统计信息到CSV文件
-CSV_FILE="test_statistics.csv"
+CSV_FILE="temp_file/test_results/test_statistics.csv"
 CURRENT_TIME=$(date '+%Y-%m-%d %H:%M:%S')
 
 # 如果CSV文件不存在，创建并添加表头

@@ -232,7 +232,12 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
             // 实现移位操作数的字符串表示
             oss << "shift(" << value << ", " << shift << ")";
             break;
-            
+
+        case ARMOperandType::LARGEIMM:
+            // 大立即数操作数，输出标签形式
+            oss << label;
+            break;
+
         case ARMOperandType::NONE:
         default:
             oss << "NONE";

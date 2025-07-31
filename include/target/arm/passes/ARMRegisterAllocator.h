@@ -451,6 +451,14 @@ private:
      * @param func ARM函数
      */
     void insertCallerSavedPreservationCode(ARMFunction* func);
+
+    /**
+     * @brief 判断是否为已知的库函数，这些函数不需要完整的寄存器保护
+     *
+     * @param functionName 函数名
+     * @return 如果是已知库函数返回true
+     */
+    bool isKnownLibraryFunction(const std::string& functionName) const;
     
     // ===== 数据成员 =====
 

@@ -282,8 +282,8 @@ ARMOperand ARMInstrSelect::convertOperand(const MIR::MachineOperand& mirOp,ARMFu
             int tempIntRegNum = func->createTempVirtualRegister();
             int tempFloatRegNum = func->createTempVirtualRegister();
 
-            // 先将立即数加载到整数寄存器
-            auto loadSeq = loadImmediate(imm, tempIntRegNum);
+            // 先将浮点数位模式加载到整数寄存器
+            auto loadSeq = loadFloatBitPattern(static_cast<uint32_t>(imm), tempIntRegNum);
             for (auto& inst : loadSeq) {
                 curBasicBlock->addInstruction(std::move(inst));
             }
@@ -854,8 +854,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                             // 创建临时整数寄存器
                             int tempReg = func->createTempVirtualRegister();
 
-                            // 加载立即数到临时整数寄存器
-                            auto loadSeq = loadImmediate(immValue, tempReg);
+                            // 加载浮点数位模式到临时整数寄存器
+                            auto loadSeq = loadFloatBitPattern(static_cast<uint32_t>(immValue), tempReg);
                             for (auto& inst : loadSeq) {
                                 armInsts.push_back(std::move(inst));
                             }
@@ -957,19 +957,36 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                         }
                     } else {
                         // 源操作数是寄存器或内存，需要检查类型
-                        auto src = convertOperand(srcOp,func);
-                        if (src.isMemory()) {
-                            // 源操作数是内存地址，需要使用LDR指令而不是MOV
-                            auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
-                            ldrInst->addOperand(dst);
-                            ldrInst->addOperand(src);
-                            armInsts.push_back(std::move(ldrInst));
+                        // 特殊处理：如果源操作数是alloca寄存器，需要生成获取其地址的指令
+                        if (srcOp.isVirtualRegister() && func &&
+                            func->allocas.find(srcOp.getVirtualReg()) != func->allocas.end()) {
+                            // 这是一个alloca寄存器，需要生成获取其地址的指令
+                            Utils::Debug::info("[MOVE] 处理alloca寄存器 " + std::to_string(srcOp.getVirtualReg()) + " 的地址获取");
+
+                            // 生成SUB指令：dst = x29 - offset
+                            // 这里我们暂时使用一个占位符，实际的偏移量会在ReplaceAllocas阶段计算
+                            auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+                            subInst->addOperand(dst);
+                            subInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR)); // x29 (frame pointer)
+                            // 使用alloca寄存器作为占位符，稍后在ReplaceAllocas中替换
+                            auto src = convertOperand(srcOp, func);
+                            subInst->addOperand(src);
+                            armInsts.push_back(std::move(subInst));
                         } else {
-                            // 源操作数是寄存器，直接生成MOV指令
-                            auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                            movInst->addOperand(dst);
-                            movInst->addOperand(src);
-                            armInsts.push_back(std::move(movInst));
+                            auto src = convertOperand(srcOp,func);
+                            if (src.isMemory()) {
+                                // 源操作数是内存地址，需要使用LDR指令而不是MOV
+                                auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
+                                ldrInst->addOperand(dst);
+                                ldrInst->addOperand(src);
+                                armInsts.push_back(std::move(ldrInst));
+                            } else {
+                                // 源操作数是寄存器，直接生成MOV指令
+                                auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                                movInst->addOperand(dst);
+                                movInst->addOperand(src);
+                                armInsts.push_back(std::move(movInst));
+                            }
                         }
                     }
                 }
@@ -2180,7 +2197,34 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::loadImmediate(int64
             armInsts.push_back(std::move(movkInst));
         }
     }
-    
+
+    return armInsts;
+}
+
+std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::loadFloatBitPattern(uint32_t bitPattern, int destReg) {
+    std::vector<std::unique_ptr<ARMInstruction>> armInsts;
+
+    Utils::Debug::info("[浮点位模式加载] 加载位模式: 0x" + std::to_string(bitPattern) + " 到寄存器 " + std::to_string(destReg));
+
+    // 将32位位模式分解为两个16位部分
+    uint16_t low16 = bitPattern & 0xFFFF;
+    uint16_t high16 = (bitPattern >> 16) & 0xFFFF;
+
+    // 使用MOVZ指令加载低16位
+    auto movzInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVZ);
+    movzInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::INT));
+    movzInst->addOperand(ARMOperand::createImmediate(low16));
+    armInsts.push_back(std::move(movzInst));
+
+    // 如果高16位非零，使用MOVK指令加载高16位
+    if (high16 != 0) {
+        auto movkInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVK);
+        movkInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::INT));
+        movkInst->addOperand(ARMOperand::createImmediate(high16));
+        movkInst->addOperand(ARMOperand::createImmediate(16)); // 移位值
+        armInsts.push_back(std::move(movkInst));
+    }
+
     return armInsts;
 }
 
@@ -2216,8 +2260,8 @@ ARMOperand ARMInstrSelect::convertFloatOperand(const MIR::MachineOperand& mirOp,
             // 创建临时整数寄存器
             int tempIntReg = func->createTempVirtualRegister();
 
-            // 加载立即数到临时整数寄存器
-            auto loadSeq = loadImmediate(immValue, tempIntReg);
+            // 加载浮点数位模式到临时整数寄存器
+            auto loadSeq = loadFloatBitPattern(static_cast<uint32_t>(immValue), tempIntReg);
             for (auto& inst : loadSeq) {
                 armInsts.push_back(std::move(inst));
             }
