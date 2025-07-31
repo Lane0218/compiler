@@ -12,7 +12,10 @@
 3. 在WSL里：
 
 ```
-~/compiler-2025-spring/haha/sysy$ aarch64-linux-gnu-gcc -static -march=armv8-a -I./sylib -o 71_full_conn/71_full_conn 71_full_conn/71_full_conn.opt.s ./sylib/sylib.c
+~/compiler-2025-spring/haha/sysy$ aarch64-linux-gnu-gcc -g -static -march=armv8-a \
+  -I./sylib \
+  -o 71_full_conn/71_full_conn \
+  71_full_conn/71_full_conn.opt.s ./sylib/sylib.c
 ~/compiler-2025-spring/haha/sysy$ gdb-multiarch 71_full_conn/71_full_conn
 
 (gdb) target extended-remote 172.21.64.1:3333
