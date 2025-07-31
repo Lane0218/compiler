@@ -17,6 +17,7 @@
 #include "ARMAsmPrinter.h"
 #include "ARM.h"             // 包含ARM基础设施
 #include "ARMInstruction.h"  // 包含ARMInstruction和ARMOperand定义
+#include "ARMRegisterInfo.h" // 包含寄存器信息
 #include "IR.h"                     // 确保基础IR类型可用
 #include "MIR.h"                   // 确保MIR类型可用
 #include "Debug.h"
@@ -422,21 +423,52 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
         printIndent();
         os << "// 保存被调用者保存的寄存器\n";
 
-        std::vector<ARM::Register> regsToSave(usedCalleeSaved.begin(), usedCalleeSaved.end());
-        std::sort(regsToSave.begin(), regsToSave.end());
+        // 分离整数和浮点寄存器
+        std::vector<ARM::Register> intRegsToSave;
+        std::vector<ARM::Register> fpRegsToSave;
+
+        for (ARM::Register reg : usedCalleeSaved) {
+            if (::ARM::RegisterInfo::getType(reg) == ::ARM::RegisterType::GPR) {
+                intRegsToSave.push_back(reg);
+            } else if (::ARM::RegisterInfo::getType(reg) == ::ARM::RegisterType::FPR) {
+                fpRegsToSave.push_back(reg);
+            }
+        }
+
+        std::sort(intRegsToSave.begin(), intRegsToSave.end());
+        std::sort(fpRegsToSave.begin(), fpRegsToSave.end());
 
         int offset = 16; // 从x29, x30之后开始
-        for (size_t i = 0; i < regsToSave.size(); i += 2) {
+
+        // 保存整数寄存器
+        for (size_t i = 0; i < intRegsToSave.size(); i += 2) {
             printIndent();
-            if (i + 1 < regsToSave.size()) {
+            if (i + 1 < intRegsToSave.size()) {
                 // 成对保存
-                os << "stp x" << static_cast<int>(regsToSave[i])
-                   << ", x" << static_cast<int>(regsToSave[i + 1])
+                os << "stp x" << static_cast<int>(intRegsToSave[i])
+                   << ", x" << static_cast<int>(intRegsToSave[i + 1])
                    << ", [sp, #" << offset << "]\n";
             } else {
                 // 单个保存
-                os << "str x" << static_cast<int>(regsToSave[i])
+                os << "str x" << static_cast<int>(intRegsToSave[i])
                    << ", [sp, #" << offset << "]\n";
+            }
+            offset += 16;
+        }
+
+        // 保存浮点寄存器
+        for (size_t i = 0; i < fpRegsToSave.size(); i += 2) {
+            printIndent();
+            if (i + 1 < fpRegsToSave.size()) {
+                // 成对保存浮点寄存器
+                int reg1 = static_cast<int>(fpRegsToSave[i]) - static_cast<int>(ARM::Register::V0);
+                int reg2 = static_cast<int>(fpRegsToSave[i + 1]) - static_cast<int>(ARM::Register::V0);
+                os << "stp d" << reg1 << ", d" << reg2
+                   << ", [sp, #" << offset << "]\n";
+            } else {
+                // 单个保存浮点寄存器
+                int reg = static_cast<int>(fpRegsToSave[i]) - static_cast<int>(ARM::Register::V0);
+                os << "str d" << reg << ", [sp, #" << offset << "]\n";
             }
             offset += 16;
         }
@@ -520,21 +552,52 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
         printIndent();
         os << "// 恢复被调用者保存的寄存器\n";
 
-        std::vector<ARM::Register> regsToRestore(usedCalleeSaved.begin(), usedCalleeSaved.end());
-        std::sort(regsToRestore.begin(), regsToRestore.end());
+        // 分离整数和浮点寄存器
+        std::vector<ARM::Register> intRegsToRestore;
+        std::vector<ARM::Register> fpRegsToRestore;
+
+        for (ARM::Register reg : usedCalleeSaved) {
+            if (::ARM::RegisterInfo::getType(reg) == ::ARM::RegisterType::GPR) {
+                intRegsToRestore.push_back(reg);
+            } else if (::ARM::RegisterInfo::getType(reg) == ::ARM::RegisterType::FPR) {
+                fpRegsToRestore.push_back(reg);
+            }
+        }
+
+        std::sort(intRegsToRestore.begin(), intRegsToRestore.end());
+        std::sort(fpRegsToRestore.begin(), fpRegsToRestore.end());
 
         int offset = 16; // 从x29, x30之后开始
-        for (size_t i = 0; i < regsToRestore.size(); i += 2) {
+
+        // 恢复整数寄存器
+        for (size_t i = 0; i < intRegsToRestore.size(); i += 2) {
             printIndent();
-            if (i + 1 < regsToRestore.size()) {
+            if (i + 1 < intRegsToRestore.size()) {
                 // 成对恢复
-                os << "ldp x" << static_cast<int>(regsToRestore[i])
-                   << ", x" << static_cast<int>(regsToRestore[i + 1])
+                os << "ldp x" << static_cast<int>(intRegsToRestore[i])
+                   << ", x" << static_cast<int>(intRegsToRestore[i + 1])
                    << ", [sp, #" << offset << "]\n";
             } else {
                 // 单个恢复
-                os << "ldr x" << static_cast<int>(regsToRestore[i])
+                os << "ldr x" << static_cast<int>(intRegsToRestore[i])
                    << ", [sp, #" << offset << "]\n";
+            }
+            offset += 16;
+        }
+
+        // 恢复浮点寄存器
+        for (size_t i = 0; i < fpRegsToRestore.size(); i += 2) {
+            printIndent();
+            if (i + 1 < fpRegsToRestore.size()) {
+                // 成对恢复浮点寄存器
+                int reg1 = static_cast<int>(fpRegsToRestore[i]) - static_cast<int>(ARM::Register::V0);
+                int reg2 = static_cast<int>(fpRegsToRestore[i + 1]) - static_cast<int>(ARM::Register::V0);
+                os << "ldp d" << reg1 << ", d" << reg2
+                   << ", [sp, #" << offset << "]\n";
+            } else {
+                // 单个恢复浮点寄存器
+                int reg = static_cast<int>(fpRegsToRestore[i]) - static_cast<int>(ARM::Register::V0);
+                os << "ldr d" << reg << ", [sp, #" << offset << "]\n";
             }
             offset += 16;
         }

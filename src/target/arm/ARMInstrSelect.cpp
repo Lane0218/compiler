@@ -1974,9 +1974,28 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
                     }
                 } else {
                     // 寄存器转换
+                    auto srcArmOp = convertOperand(srcOp,func);
+
+                    // 如果源操作数是内存地址，需要先加载到临时整数寄存器
+                    if (srcArmOp.isMemory()) {
+                        Utils::Debug::info("[SCVTF] 源操作数是内存地址，先加载到临时整数寄存器");
+
+                        // 创建临时整数寄存器
+                        int tempIntReg = func->createTempVirtualRegister();
+
+                        // 生成LDR指令加载整数值到临时寄存器
+                        auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
+                        ldrInst->addOperand(ARMOperand::createRegister(tempIntReg, false, ARMRegType::INT));
+                        ldrInst->addOperand(srcArmOp);
+                        armInsts.push_back(std::move(ldrInst));
+
+                        // 使用临时寄存器作为SCVTF的源操作数
+                        srcArmOp = ARMOperand::createRegister(tempIntReg, false, ARMRegType::INT);
+                    }
+
                     auto scvtfInst = std::make_unique<ARMInstruction>(ARMInstrType::SCVTF);
                     scvtfInst->addOperand(dst);
-                    scvtfInst->addOperand(convertOperand(srcOp,func));
+                    scvtfInst->addOperand(srcArmOp);
                     armInsts.push_back(std::move(scvtfInst));
                 }
             }
@@ -1984,15 +2003,32 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
         }
         case MIR::MachineOpcode::FCVTZS: {
             // 浮点转整数
-            auto vcvtInst = std::make_unique<ARMInstruction>(ARMInstrType::FCVTZS);
-
-            // 添加操作数
             if (mirInst->getNumOperands() >= 2) {
-                vcvtInst->addOperand(convertOperand(mirInst->getOperand(0),func)); // 目标寄存器
-                vcvtInst->addOperand(convertOperand(mirInst->getOperand(1),func)); // 源寄存器
-            }
+                auto dstOp = convertOperand(mirInst->getOperand(0),func); // 目标寄存器
+                auto srcOp = convertOperand(mirInst->getOperand(1),func); // 源操作数
 
-            armInsts.push_back(std::move(vcvtInst));
+                // 如果源操作数是内存地址，需要先加载到临时浮点寄存器
+                if (srcOp.isMemory()) {
+                    Utils::Debug::info("[FCVTZS] 源操作数是内存地址，先加载到临时浮点寄存器");
+
+                    // 创建临时浮点寄存器
+                    int tempFloatReg = func->createTempVirtualRegister();
+
+                    // 生成LDR指令加载浮点值到临时寄存器
+                    auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
+                    ldrInst->addOperand(ARMOperand::createRegister(tempFloatReg, false, ARMRegType::FLOAT));
+                    ldrInst->addOperand(srcOp);
+                    armInsts.push_back(std::move(ldrInst));
+
+                    // 使用临时寄存器作为FCVTZS的源操作数
+                    srcOp = ARMOperand::createRegister(tempFloatReg, false, ARMRegType::FLOAT);
+                }
+
+                auto vcvtInst = std::make_unique<ARMInstruction>(ARMInstrType::FCVTZS);
+                vcvtInst->addOperand(dstOp);
+                vcvtInst->addOperand(srcOp);
+                armInsts.push_back(std::move(vcvtInst));
+            }
             break;
         }
         case MIR::MachineOpcode::FABS: {
