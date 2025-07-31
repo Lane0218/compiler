@@ -282,8 +282,8 @@ ARMOperand ARMInstrSelect::convertOperand(const MIR::MachineOperand& mirOp,ARMFu
             int tempIntRegNum = func->createTempVirtualRegister();
             int tempFloatRegNum = func->createTempVirtualRegister();
 
-            // 先将立即数加载到整数寄存器
-            auto loadSeq = loadImmediate(imm, tempIntRegNum);
+            // 先将浮点数位模式加载到整数寄存器
+            auto loadSeq = loadFloatBitPattern(static_cast<uint32_t>(imm), tempIntRegNum);
             for (auto& inst : loadSeq) {
                 curBasicBlock->addInstruction(std::move(inst));
             }
@@ -836,8 +836,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                             // 创建临时整数寄存器
                             int tempReg = func->createTempVirtualRegister();
 
-                            // 加载立即数到临时整数寄存器
-                            auto loadSeq = loadImmediate(immValue, tempReg);
+                            // 加载浮点数位模式到临时整数寄存器
+                            auto loadSeq = loadFloatBitPattern(static_cast<uint32_t>(immValue), tempReg);
                             for (auto& inst : loadSeq) {
                                 armInsts.push_back(std::move(inst));
                             }
@@ -2200,7 +2200,34 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::loadImmediate(int64
             armInsts.push_back(std::move(movkInst));
         }
     }
-    
+
+    return armInsts;
+}
+
+std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::loadFloatBitPattern(uint32_t bitPattern, int destReg) {
+    std::vector<std::unique_ptr<ARMInstruction>> armInsts;
+
+    Utils::Debug::info("[浮点位模式加载] 加载位模式: 0x" + std::to_string(bitPattern) + " 到寄存器 " + std::to_string(destReg));
+
+    // 将32位位模式分解为两个16位部分
+    uint16_t low16 = bitPattern & 0xFFFF;
+    uint16_t high16 = (bitPattern >> 16) & 0xFFFF;
+
+    // 使用MOVZ指令加载低16位
+    auto movzInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVZ);
+    movzInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::INT));
+    movzInst->addOperand(ARMOperand::createImmediate(low16));
+    armInsts.push_back(std::move(movzInst));
+
+    // 如果高16位非零，使用MOVK指令加载高16位
+    if (high16 != 0) {
+        auto movkInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVK);
+        movkInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::INT));
+        movkInst->addOperand(ARMOperand::createImmediate(high16));
+        movkInst->addOperand(ARMOperand::createImmediate(16)); // 移位值
+        armInsts.push_back(std::move(movkInst));
+    }
+
     return armInsts;
 }
 
@@ -2236,8 +2263,8 @@ ARMOperand ARMInstrSelect::convertFloatOperand(const MIR::MachineOperand& mirOp,
             // 创建临时整数寄存器
             int tempIntReg = func->createTempVirtualRegister();
 
-            // 加载立即数到临时整数寄存器
-            auto loadSeq = loadImmediate(immValue, tempIntReg);
+            // 加载浮点数位模式到临时整数寄存器
+            auto loadSeq = loadFloatBitPattern(static_cast<uint32_t>(immValue), tempIntReg);
             for (auto& inst : loadSeq) {
                 armInsts.push_back(std::move(inst));
             }

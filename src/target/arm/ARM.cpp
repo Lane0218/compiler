@@ -277,6 +277,20 @@ void ARMModule::calculateLocalVarLayout(ARMFunction* func)
 {
     int stackSize=0;
     int variableSpace = 0;
+
+    // *** 关键修改：计算函数序言中寄存器保存所需的空间 ***
+    // 注意：此时寄存器分配还未完成，usedCalleesaved为空
+    // 但从汇编代码可以看出，编译器总是为x19-x28分配固定的96字节空间
+    // 这个计算必须与ARMAsmPrinter::printARMFunctionPrologue中的实际分配保持一致
+
+    // 固定的函数序言栈空间：96字节
+    // 包括：x29,x30(16字节) + x19-x28保存空间(80字节)
+    int totalPrologueStackSize = 96;
+
+    Utils::Debug::info("栈布局: 函数 " + func->getName() + " 使用固定的函数序言栈空间: " +
+                      std::to_string(totalPrologueStackSize) + " 字节 " +
+                      "(注意：此时寄存器分配未完成，使用固定值)");
+
     if (varAllocations.find(func) != varAllocations.end()) {
         auto allocs=varAllocations[func];
         auto allocOrder=AllocationOrder[func];
@@ -286,29 +300,114 @@ void ARMModule::calculateLocalVarLayout(ARMFunction* func)
             auto var=&varAllocations[func][vreg];
             int alignedSize = (var->size + 7) & ~7;  // 8字节对齐
             variableSpace += alignedSize;
-            // 设置变量相对于FP的偏移量
             stackSize += alignedSize;
-            var->offset = -1*stackSize;
+
+            // *** 关键修改：偏移量需要考虑寄存器保存空间 ***
+            // 变量偏移量 = -(变量栈空间 + 函数序言寄存器保存空间)
+            var->offset = -1 * (stackSize + totalPrologueStackSize);
+
+            Utils::Debug::verbose("栈布局: 函数 " + func->getName() + " 变量v" +
+                                std::to_string(vreg) + " 偏移量: " + std::to_string(var->offset) +
+                                " (大小: " + std::to_string(var->size) + " 字节)");
+
             allocOrder.pop();
         }
     }
-    
+
     // 记录原始栈大小
     int originalStackSize = stackSize;
-    
+
     // 确保16字节对齐
     if (stackSize % 16 != 0) {
         int padding = 16 - (stackSize % 16);
         stackSize += padding;
-        Utils::Debug::info("栈对齐: 函数 " + func->getName() + " 栈大小从 " + 
-                          std::to_string(originalStackSize) + " 字节调整为 " + 
+        Utils::Debug::info("栈对齐: 函数 " + func->getName() + " 栈大小从 " +
+                          std::to_string(originalStackSize) + " 字节调整为 " +
                           std::to_string(stackSize) + " 字节 (16字节对齐)");
     } else {
-        Utils::Debug::info("栈对齐: 函数 " + func->getName() + " 栈大小已是16字节对齐: " + 
+        Utils::Debug::info("栈对齐: 函数 " + func->getName() + " 栈大小已是16字节对齐: " +
                           std::to_string(stackSize) + " 字节");
     }
-    
+
     func->currentStackSize=stackSize;
+
+    Utils::Debug::info("栈布局: 函数 " + func->getName() + " 总栈空间需求: " +
+                      std::to_string(stackSize + totalPrologueStackSize) + " 字节 " +
+                      "(变量: " + std::to_string(stackSize) + " + 寄存器: " +
+                      std::to_string(totalPrologueStackSize) + ")");
+}
+
+// 生成加载大立即数的指令序列
+std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64_t imm, int destReg) {
+    std::vector<std::unique_ptr<ARMInstruction>> instructions;
+
+    // 处理负数
+    uint64_t value;
+    bool isNegative = (imm < 0);
+    if (isNegative) {
+        value = static_cast<uint64_t>(-imm);
+    } else {
+        value = static_cast<uint64_t>(imm);
+    }
+
+    // 分解为16位段
+    uint16_t low16 = value & 0xFFFF;
+    uint16_t mid16 = (value >> 16) & 0xFFFF;
+    uint16_t high16 = (value >> 32) & 0xFFFF;
+    uint16_t top16 = (value >> 48) & 0xFFFF;
+
+    // 生成MOVZ指令加载最低的非零16位段
+    bool firstMove = true;
+
+    if (low16 != 0 || (mid16 == 0 && high16 == 0 && top16 == 0)) {
+        auto movzInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVZ);
+        movzInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::ADDR));
+        movzInst->addOperand(ARMOperand::createImmediate(low16));
+        movzInst->addOperand(ARMOperand::createImmediate(0)); // lsl #0
+        instructions.push_back(std::move(movzInst));
+        firstMove = false;
+    }
+
+    // 生成MOVK指令加载其他非零16位段
+    if (mid16 != 0) {
+        ARMInstrType instrType = firstMove ? ARMInstrType::MOVZ : ARMInstrType::MOVK;
+        auto movInst = std::make_unique<ARMInstruction>(instrType);
+        movInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::ADDR));
+        movInst->addOperand(ARMOperand::createImmediate(mid16));
+        movInst->addOperand(ARMOperand::createImmediate(16)); // lsl #16
+        instructions.push_back(std::move(movInst));
+        firstMove = false;
+    }
+
+    if (high16 != 0) {
+        ARMInstrType instrType = firstMove ? ARMInstrType::MOVZ : ARMInstrType::MOVK;
+        auto movInst = std::make_unique<ARMInstruction>(instrType);
+        movInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::ADDR));
+        movInst->addOperand(ARMOperand::createImmediate(high16));
+        movInst->addOperand(ARMOperand::createImmediate(32)); // lsl #32
+        instructions.push_back(std::move(movInst));
+        firstMove = false;
+    }
+
+    if (top16 != 0) {
+        ARMInstrType instrType = firstMove ? ARMInstrType::MOVZ : ARMInstrType::MOVK;
+        auto movInst = std::make_unique<ARMInstruction>(instrType);
+        movInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::ADDR));
+        movInst->addOperand(ARMOperand::createImmediate(top16));
+        movInst->addOperand(ARMOperand::createImmediate(48)); // lsl #48
+        instructions.push_back(std::move(movInst));
+        firstMove = false;
+    }
+
+    // 如果是负数，需要取反
+    if (isNegative) {
+        auto negInst = std::make_unique<ARMInstruction>(ARMInstrType::NEG);
+        negInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::ADDR));
+        negInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::ADDR));
+        instructions.push_back(std::move(negInst));
+    }
+
+    return instructions;
 }
 
 void ARMModule::ReplaceAllocas(ARMFunction* func)
@@ -713,27 +812,89 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
 // 计算栈布局：为所有变量和溢出寄存器在栈上分配空间
 void ARMModule::calculateStackLayout(ARMFunction* func) {
     if (!func) return;
-    
+
     DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL, "继续计算函数 " + func->getName() + " 的栈布局");
-    
+
     // 计算栈帧大小
     int stackSize = func->currentStackSize; // 基础栈帧大小，用于保存FP/LR
 
+    // *** 修复：需要计算实际需要的栈空间，包括寄存器溢出空间 ***
+    // 在calculateLocalVarLayout中，变量偏移量是 -(stackSize + 96)
+    // 最大的偏移量决定了我们需要分配的栈空间大小
+    int maxOffsetMagnitude = 0;
+    int additionalSpaceForPrologue = 96;
+
+    // 找到最大的偏移量（绝对值）
+    if (varAllocations.find(func) != varAllocations.end()) {
+        for (const auto& [vreg, allocation] : varAllocations[func]) {
+            int offsetMagnitude = abs(allocation.offset);
+            if (offsetMagnitude > maxOffsetMagnitude) {
+                maxOffsetMagnitude = offsetMagnitude;
+            }
+            Utils::Debug::verbose("栈布局检查: 变量v" + std::to_string(vreg) +
+                                " 偏移量: " + std::to_string(allocation.offset) +
+                                " 大小: " + std::to_string(allocation.size));
+        }
+    }
+
+    // 找到最大偏移量对应的变量大小
+    int maxOffsetVarSize = 0;
+    if (varAllocations.find(func) != varAllocations.end()) {
+        for (const auto& [vreg, allocation] : varAllocations[func]) {
+            if (abs(allocation.offset) == maxOffsetMagnitude) {
+                maxOffsetVarSize = allocation.size;
+                break;
+            }
+        }
+    }
+
+    // 基础栈空间需求 = 最大偏移量 + 该变量的大小
+    int baseStackSize = maxOffsetMagnitude + maxOffsetVarSize;
+
+    // *** 关键修复：为寄存器溢出和caller-saved寄存器保护预留额外空间 ***
+    // 根据ARM64 ABI和实际观察，复杂函数可能需要：
+    // 1. 寄存器溢出空间：最多可能溢出所有临时寄存器，预留512字节
+    // 2. Caller-saved寄存器保护：最多14个寄存器 * 8字节 = 112字节
+    // 3. 函数调用参数传递：额外64字节缓冲
+    // 4. 栈对齐要求：确保16字节对齐
+    int spillReserve = 512;  // 寄存器溢出预留空间
+    int callerSavedReserve = 112;  // Caller-saved寄存器保护空间
+    int callBufferReserve = 64;   // 函数调用缓冲空间
+    int totalReserve = spillReserve + callerSavedReserve + callBufferReserve;
+
+    // 计算总栈空间需求
+    int requiredStackSize = baseStackSize + totalReserve;
+
+    // 确保16字节对齐
+    requiredStackSize = (requiredStackSize + 15) & ~15;
+
+    Utils::Debug::info("栈布局: 函数 " + func->getName() + " 详细计算:");
+    Utils::Debug::info("  - 原始变量空间: " + std::to_string(func->currentStackSize) + " 字节");
+    Utils::Debug::info("  - 最大偏移量: " + std::to_string(maxOffsetMagnitude) + " 字节");
+    Utils::Debug::info("  - 最大偏移量变量大小: " + std::to_string(maxOffsetVarSize) + " 字节");
+    Utils::Debug::info("  - 基础栈空间: " + std::to_string(baseStackSize) + " 字节");
+    Utils::Debug::info("  - 寄存器溢出预留: " + std::to_string(spillReserve) + " 字节");
+    Utils::Debug::info("  - Caller-saved预留: " + std::to_string(callerSavedReserve) + " 字节");
+    Utils::Debug::info("  - 函数调用缓冲: " + std::to_string(callBufferReserve) + " 字节");
+    Utils::Debug::info("  - 最终栈空间: " + std::to_string(requiredStackSize) + " 字节");
+
+    stackSize = requiredStackSize;
+
     // 记录原始栈大小
     int originalStackSize = stackSize;
-    
+
     // 确保栈帧总大小16字节对齐 - ARM64 ABI要求
     if (stackSize % 16 != 0) {
         int padding = 16 - (stackSize % 16);
         stackSize += padding;
-        Utils::Debug::info("栈布局: 函数 " + func->getName() + " 栈帧大小从 " + 
-                          std::to_string(originalStackSize) + " 字节调整为 " + 
+        Utils::Debug::info("栈布局: 函数 " + func->getName() + " 栈帧大小从 " +
+                          std::to_string(originalStackSize) + " 字节调整为 " +
                           std::to_string(stackSize) + " 字节 (16字节对齐)");
     } else {
-        Utils::Debug::info("栈布局: 函数 " + func->getName() + " 栈帧大小已是16字节对齐: " + 
+        Utils::Debug::info("栈布局: 函数 " + func->getName() + " 栈帧大小已是16字节对齐: " +
                           std::to_string(stackSize) + " 字节");
     }
-    
+
     // 设置函数的栈帧大小
     func->setStackFrameSize(stackSize);
     
@@ -915,11 +1076,23 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                             const int TEMP_BASE_REG = 16;
 
                             // 1. 计算新的基址：ADD x16, baseReg, #offset
-                            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                            addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createImmediate(offset));
-                            newInstructions.push_back(std::move(addInst));
+                            if (offset >= -4095 && offset <= 4095) {
+                                auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createImmediate(offset));
+                                newInstructions.push_back(std::move(addInst));
+                            } else {
+                                auto loadSeq = loadLargeImmediate(offset, TEMP_BASE_REG);
+                                for (auto& inst : loadSeq) {
+                                    newInstructions.push_back(std::move(inst));
+                                }
+                                auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                newInstructions.push_back(std::move(addInst));
+                            }
 
                             // 2. 使用新的基址寄存器，偏移量为0
                             memOp = ARMOperand::createMemory(TEMP_BASE_REG, 0);
@@ -960,11 +1133,23 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                                 int tempReg = func->createTempVirtualRegister();
 
                                 // 1. 计算新的基址：ADD tempReg, baseReg, #offset
-                                auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                                addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
-                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
-                                addInst->addOperand(ARMOperand::createImmediate(offset));
-                                newInstructions.push_back(std::move(addInst));
+                                if (offset >= -4095 && offset <= 4095) {
+                                    auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                                    addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                                    addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                    addInst->addOperand(ARMOperand::createImmediate(offset));
+                                    newInstructions.push_back(std::move(addInst));
+                                } else {
+                                    auto loadSeq = loadLargeImmediate(offset, tempReg);
+                                    for (auto& inst : loadSeq) {
+                                        newInstructions.push_back(std::move(inst));
+                                    }
+                                    auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                                    addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                                    addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                    addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                                    newInstructions.push_back(std::move(addInst));
+                                }
 
                                 // 2. 使用新的基址寄存器，偏移量为0
                                 memOp = ARMOperand::createMemory(tempReg, 0);
@@ -1066,11 +1251,23 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                             const int TEMP_BASE_REG = 16;
 
                             // 1. 计算新的基址：ADD x16, baseReg, #offset
-                            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                            addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createImmediate(offset));
-                            newInstructions.push_back(std::move(addInst));
+                            if (offset >= -4095 && offset <= 4095) {
+                                auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createImmediate(offset));
+                                newInstructions.push_back(std::move(addInst));
+                            } else {
+                                auto loadSeq = loadLargeImmediate(offset, TEMP_BASE_REG);
+                                for (auto& inst : loadSeq) {
+                                    newInstructions.push_back(std::move(inst));
+                                }
+                                auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                newInstructions.push_back(std::move(addInst));
+                            }
 
                             // 2. 使用新的基址寄存器，偏移量为0
                             memOp = ARMOperand::createMemory(TEMP_BASE_REG, 0);
@@ -1096,11 +1293,23 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                             int tempReg = func->createTempVirtualRegister();
 
                             // 1. 计算新的基址：ADD tempReg, baseReg, #offset
-                            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createImmediate(offset));
-                            newInstructions.push_back(std::move(addInst));
+                            if (offset >= -4095 && offset <= 4095) {
+                                auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createImmediate(offset));
+                                newInstructions.push_back(std::move(addInst));
+                            } else {
+                                auto loadSeq = loadLargeImmediate(offset, tempReg);
+                                for (auto& inst : loadSeq) {
+                                    newInstructions.push_back(std::move(inst));
+                                }
+                                auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                                newInstructions.push_back(std::move(addInst));
+                            }
 
                             // 2. 使用新的基址寄存器，偏移量为0
                             memOp = ARMOperand::createMemory(tempReg, 0);
@@ -1143,14 +1352,31 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                         hasLargeOffset = true;
                         int tempReg = func->createTempVirtualRegister();
 
-                        // 1. 计算新的基址：ADD tempReg, x29, #offset
-                        auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                        addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
-                        addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
-                        addInst->addOperand(ARMOperand::createImmediate(offset));
-                        newInstructions.push_back(std::move(addInst));
+                        // 检查偏移量是否超出ADD指令的立即数范围
+                        if (offset >= -4095 && offset <= 4095) {
+                            // 偏移量在ADD指令范围内，直接使用ADD
+                            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createImmediate(offset));
+                            newInstructions.push_back(std::move(addInst));
+                        } else {
+                            // 偏移量超出ADD指令范围，需要先加载到寄存器
+                            // 1. 使用MOVZ/MOVK序列加载大立即数到临时寄存器
+                            auto loadSeq = loadLargeImmediate(offset, tempReg);
+                            for (auto& inst : loadSeq) {
+                                newInstructions.push_back(std::move(inst));
+                            }
 
-                        // 2. 使用新的基址寄存器，偏移量为0
+                            // 2. ADD tempReg, x29, tempReg
+                            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                            newInstructions.push_back(std::move(addInst));
+                        }
+
+                        // 3. 使用新的基址寄存器，偏移量为0
                         ARMOperand newOp = ARMOperand::createMemory(tempReg, 0);
                         op = newOp;
 
@@ -1189,11 +1415,23 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                         int tempReg = func->createTempVirtualRegister();
 
                         // 1. 计算新的基址：ADD tempReg, baseReg, #offset
-                        auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                        addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
-                        addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
-                        addInst->addOperand(ARMOperand::createImmediate(offset));
-                        newInstructions.push_back(std::move(addInst));
+                        if (offset >= -4095 && offset <= 4095) {
+                            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createImmediate(offset));
+                            newInstructions.push_back(std::move(addInst));
+                        } else {
+                            auto loadSeq = loadLargeImmediate(offset, tempReg);
+                            for (auto& inst : loadSeq) {
+                                newInstructions.push_back(std::move(inst));
+                            }
+                            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                            newInstructions.push_back(std::move(addInst));
+                        }
 
                         // 2. 使用新的基址寄存器，偏移量为0
                         memOp = ARMOperand::createMemory(tempReg, 0);
@@ -1225,11 +1463,23 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                     int tempReg = func->createTempVirtualRegister();
 
                     // 1. 计算新的基址：ADD tempReg, baseReg, #offset
-                    auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                    addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
-                    addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
-                    addInst->addOperand(ARMOperand::createImmediate(offset));
-                    newInstructions.push_back(std::move(addInst));
+                    if (offset >= -4095 && offset <= 4095) {
+                        auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                        addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                        addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                        addInst->addOperand(ARMOperand::createImmediate(offset));
+                        newInstructions.push_back(std::move(addInst));
+                    } else {
+                        auto loadSeq = loadLargeImmediate(offset, tempReg);
+                        for (auto& inst : loadSeq) {
+                            newInstructions.push_back(std::move(inst));
+                        }
+                        auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                        addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                        addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                        addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                        newInstructions.push_back(std::move(addInst));
+                    }
 
                     // 2. 使用新的基址寄存器，偏移量为0
                     memOp = ARMOperand::createMemory(tempReg, 0);

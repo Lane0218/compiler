@@ -615,6 +615,27 @@ bool ARMRegisterAllocator::isCrossCallLive(int vreg) const {
     return crossCallLiveVRegs.find(vreg) != crossCallLiveVRegs.end();
 }
 
+bool ARMRegisterAllocator::isKnownLibraryFunction(const std::string& functionName) const {
+    // 定义已知的库函数列表，这些函数有简单的调用约定，不需要完整的寄存器保护
+    static const std::set<std::string> knownLibFunctions = {
+        "putint",       // 输出整数
+        "putch",        // 输出字符
+        "putfloat",     // 输出浮点数
+        "putarray",     // 输出数组
+        "putfarray",    // 输出浮点数组
+        "putf",         // 格式化输出
+        "getint",       // 输入整数
+        "getch",        // 输入字符
+        "getfloat",     // 输入浮点数
+        "getarray",     // 输入数组
+        "getfarray",    // 输入浮点数组
+        "_sysy_starttime", // 计时开始
+        "_sysy_stoptime"   // 计时结束
+    };
+
+    return knownLibFunctions.find(functionName) != knownLibFunctions.end();
+}
+
 void ARMRegisterAllocator::collectUsedCalleeSavedRegisters(ARMFunction* func) {
     if (!func) return;
 
@@ -2294,8 +2315,31 @@ void ARMRegisterAllocator::insertCallerSavedPreservationCode(ARMFunction* func) 
 
             // 检查是否为函数调用指令
             if (armInst->getType() == ::ARM::Opcode::BL) {
-                // 在函数调用前保存caller-saved寄存器（跳过r0，因为它是参数寄存器）
-                for (const auto& [vreg, physReg] : crossCallCallerSavedRegs) {
+                // 获取函数调用的目标函数名
+                std::string targetFunction = "";
+                if (armInst->getNumOperands() > 0) {
+                    const auto& targetOp = armInst->getOperand(0);
+                    if (targetOp.isLabel()) {
+                        targetFunction = targetOp.getLabel();
+                    }
+                }
+
+                // 如果是已知的库函数，跳过寄存器保护，直接复制指令
+                if (isKnownLibraryFunction(targetFunction)) {
+                    Utils::Debug::verbose("跳过库函数 " + targetFunction + " 的寄存器保护");
+                    // 直接复制函数调用指令，不进行寄存器保存/恢复
+                    auto newInst = std::make_unique<ARMInstruction>(armInst->getType());
+                    for (size_t i = 0; i < armInst->getNumOperands(); ++i) {
+                        newInst->addOperand(armInst->getOperand(i));
+                    }
+                    newInst->setCondition(armInst->getCondition());
+                    newInstructions.push_back(std::move(newInst));
+                } else {
+                    // 用户定义函数，需要完整的寄存器保护
+                    Utils::Debug::verbose("为用户函数 " + targetFunction + " 进行寄存器保护");
+
+                    // 在函数调用前保存caller-saved寄存器（跳过r0，因为它是参数寄存器）
+                    for (const auto& [vreg, physReg] : crossCallCallerSavedRegs) {
                     int regNum = static_cast<int>(physReg);
 
                     // 跳过r0，因为它用于传递函数参数
@@ -2431,6 +2475,7 @@ void ARMRegisterAllocator::insertCallerSavedPreservationCode(ARMFunction* func) 
                     Utils::Debug::verbose("在函数调用后恢复: [x29, #" + std::to_string(stackOffset) +
                                         "] -> x" + std::to_string(regNum));
                 }
+                } // 结束用户函数的寄存器保护处理
             } else {
                 // 非函数调用指令，直接复制
                 auto newInst = std::make_unique<ARMInstruction>(armInst->getType());

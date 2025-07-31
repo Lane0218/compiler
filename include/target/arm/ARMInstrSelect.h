@@ -152,6 +152,18 @@ private:
     std::vector<std::unique_ptr<ARMInstruction>> loadImmediate(int64_t imm, int destReg);
 
     /**
+     * @brief 加载浮点数位模式到寄存器
+     *
+     * 专门用于加载IEEE 754浮点数的位模式，将32位位模式当作无符号整数处理，
+     * 避免loadImmediate函数中对负数的特殊处理逻辑。
+     *
+     * @param bitPattern IEEE 754位模式（32位无符号整数）
+     * @param destReg 目标寄存器
+     * @return ARM指令序列
+     */
+    std::vector<std::unique_ptr<ARMInstruction>> loadFloatBitPattern(uint32_t bitPattern, int destReg);
+
+    /**
      * @brief 转换浮点操作数，正确处理浮点立即数
      *
      * @param mirOp MIR操作数

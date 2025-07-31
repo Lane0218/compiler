@@ -266,6 +266,9 @@ public:
     void calculateStackLayout(ARMFunction* func);
     int getVarOffset(ARMFunction* func, int regNum);
     void addCallerSaved_and_adjustLocalVariable(ARMFunction* func);
+
+    // 大立即数加载
+    std::vector<std::unique_ptr<ARMInstruction>> loadLargeImmediate(int64_t imm, int destReg);
     
     // 寄存器宽度管理
     void recordRegWidthCheck() { regWidthStats.totalChecks++; }
