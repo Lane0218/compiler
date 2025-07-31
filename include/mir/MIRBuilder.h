@@ -42,6 +42,9 @@ private:
     // Phi指令延迟处理
     std::vector<PhiInfo> pendingPhis;
 
+    // 栈参数加载跟踪
+    std::unordered_set<sysy::Value*> loadedStackParams;
+
     // 统计信息
     int totalInstructionsGenerated;
     int totalBasicBlocksGenerated;
@@ -127,6 +130,7 @@ private:
     // 函数调用处理
     void setupFunctionParameters(sysy::Function *irFunc, MachineFunction *machineFunc);
     void handleFunctionCall(sysy::CallInst *callInst);
+    void ensureStackParameterLoaded(sysy::Value *val);
 
     // 错误处理和验证
     void reportError(const std::string &message);

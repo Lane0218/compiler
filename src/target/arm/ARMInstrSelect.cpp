@@ -304,36 +304,18 @@ ARMOperand ARMInstrSelect::convertOperand(const MIR::MachineOperand& mirOp,ARMFu
 
             // 检查是否为栈参数访问（基址寄存器为29即帧指针，且偏移量在栈参数范围内）
             if (regNum == 29 && offset >= 16 && offset < 256) {
-                // 这可能是栈参数访问，需要动态计算正确的偏移量
-                // 根据函数的实际栈帧大小调整偏移量
-
-                // 获取函数的栈帧大小信息
-                // 注意：这里需要访问函数的栈帧大小，但在指令选择阶段可能还没有确定
-                // 作为临时解决方案，我们根据不同的偏移量模式来推断栈帧大小
-
-                int adjustedOffset = offset;
-
-                // 根据偏移量推断这是第几个栈参数
-                if (offset == 16) {
-                    // 第9个参数，需要根据实际栈帧大小调整
-                    // 根据函数名确定栈帧大小（临时解决方案）
-                    std::string funcName = func->getName();
-                    int stackFrameSize = 80; // 默认值
-
-                    if (funcName == "add") {
-                        stackFrameSize = 80;
-                    } else if (funcName == "mul") {
-                        stackFrameSize = 48;
-                    } else if (funcName == "tran") {
-                        stackFrameSize = 16;
-                    }
-
-                    adjustedOffset = stackFrameSize;
-
-                    Utils::Debug::info("[栈参数] 调整第9个参数偏移量: " + std::to_string(offset) +
-                                     " -> " + std::to_string(adjustedOffset) +
-                                     " (函数: " + funcName + ", 栈帧大小: " + std::to_string(stackFrameSize) + ")");
-                }
+                // 栈参数访问，需要转换为相对于栈指针的偏移量
+                // 在ARM64中，栈参数应该相对于SP访问，因为SP指向栈顶
+                // 栈参数在调用者的栈帧中，所以偏移量应该是相对于SP的
+                
+                // 计算栈参数的偏移量：第9个参数在SP+0，第10个参数在SP+8，等等
+                int adjustedOffset = offset - 16;
+                
+                // 使用栈指针（SP）而不是帧指针
+                regNum = 31; // SP寄存器编号
+                
+                Utils::Debug::info("[栈参数] 调整栈参数访问: FP偏移 " + std::to_string(offset) +
+                                 " -> SP偏移 " + std::to_string(adjustedOffset));
 
                 auto armOpr = ARMOperand::createMemory(regNum, adjustedOffset);
                 if(func->allocas.find(regNum)!=func->allocas.end())
@@ -1709,6 +1691,27 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                         }
                     }
                 }
+            }
+            //站在调用者角度，无法预知被调用者的fp。
+            for (size_t i = 9; i < mirInst->getNumOperands(); i++) {
+                const auto& paramOp = mirInst->getOperand(i);
+                int stackParamIndex = i - 9;
+                
+                // 正确偏移量计算：SP + 0 (参数9), SP + 8 (参数10)...
+                int stackOffset = stackParamIndex * 8;
+                
+                Utils::Debug::info("[函数调用] 栈参数 #" + std::to_string(i) + 
+                                 " 存储到 SP+" + std::to_string(stackOffset));
+                
+                auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
+                auto srcOp = convertOperand(paramOp, func);
+                
+                // 关键修改：使用SP(31)作为基址寄存器
+                auto dstMem = ARMOperand::createMemory(31, stackOffset); // SP寄存器编号为31
+                
+                strInst->addOperand(srcOp);
+                strInst->addOperand(dstMem);
+                armInsts.push_back(std::move(strInst));
             }
             
             // 如果需要在栈上保存参数或临时值，确保使用16字节对齐的栈操作

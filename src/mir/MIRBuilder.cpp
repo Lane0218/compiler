@@ -202,8 +202,7 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
         getOrCreateBasicBlock(bb.get());
     }
 
-    // 设置参数
-    setupFunctionParameters(irFunc, machineFunc.get());
+    
 
     // 遍历并转换每个基本块
     bool isFirstBlock = true;
@@ -215,6 +214,8 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
 
         // 如果是入口基本块，添加参数初始化指令
         if (isFirstBlock) {
+            // 设置参数
+            setupFunctionParameters(irFunc, machineFunc.get());
             auto irArgList = irFunc->getEntryBlock()->getArguments();
             int index = 0;
             for (auto arg = irArgList.begin(); arg != irArgList.end(); ++arg, ++index) {
@@ -308,6 +309,9 @@ void MIRBuilder::setupFunctionParameters(sysy::Function *irFunc, MachineFunction
             DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
                 "Stack parameter " + (*arg)->getName() + " (index=" + std::to_string(index) +
                 ") will be handled as memory operand");
+            
+            // 在函数开始时加载栈参数
+            ensureStackParameterLoaded(arg->get());
         }
     }
 
@@ -1365,7 +1369,116 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
         DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Unknown exception in lowerBranchInst");
     }
 }
+void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
+{
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting GetElementPtr instruction");
 
+    // 处理基址指针
+    MachineOperand basePtr = createOperandFromValueAndDeglobalize(gepInst->getOperand(0));
+    if(basePtr.isMemory())
+    {
+        // 检查是否为栈参数
+        auto args = currentMF->irArgs;
+        sysy::Value* baseValue = gepInst->getOperand(0);
+        bool isStackParam = (args.find(baseValue) != args.end() && args[baseValue] >= 8);
+
+        if (isStackParam) {
+            // 对于栈参数，需要生成加载指令将栈参数值加载到虚拟寄存器
+            int            lhsrReg = getOrCreateVirtualRegister(baseValue);
+            VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(baseValue->getType());
+            MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, lhsType);
+
+            // 生成加载指令：load lhsr, basePtr
+            auto loadInst = InstructionFactory::createLoad(lhsr, basePtr);
+            loadInst->setComment("Load stack parameter " + baseValue->getName() + " for GEP");
+            currentMBB->addInstruction(std::move(loadInst));
+
+            basePtr = lhsr;
+
+            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
+                "Generated load instruction for stack parameter " + baseValue->getName() +
+                " in GEP: " + basePtr.toString() + " -> " + lhsr.toString());
+        } else {
+            // 对于其他内存操作数，使用原来的逻辑
+            int            lhsrReg = getOrCreateVirtualRegister(baseValue);
+            VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(baseValue->getType());
+            MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, lhsType);
+            basePtr = lhsr;
+        }
+    }
+
+    // 创建结果寄存器
+    int            resultReg = getOrCreateVirtualRegister(gepInst);
+    VRegType       regType = VRegType::Pointer;
+    MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
+
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "GEP: processing " + 
+                     std::to_string(gepInst->getNumIndices()) + " indices");
+
+    // 使用已预计算的偏移信息
+    int constantOffset = gepInst->offsetInfo_->constantOffset;
+    const auto& varOffsets = gepInst->offsetInfo_->varOffsets;
+
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "GEP: constant offset = " + 
+                     std::to_string(constantOffset) + ", variable offsets count = " + 
+                     std::to_string(varOffsets.size()));
+
+    // 处理常量偏移
+    if (constantOffset == 0) {
+        // 零偏移，直接移动基址
+        auto moveInst = InstructionFactory::createMove(result, basePtr);
+        moveInst->setComment("GEP with zero constant offset");
+        currentMBB->addInstruction(std::move(moveInst));
+    } else {
+        // 非零常量偏移，生成加法指令
+        sysy::ConstantValue constOffsetValue(constantOffset);
+        MachineOperand offsetOp = createOperandFromValue(&constOffsetValue);
+        auto addInst = InstructionFactory::createAdd(result, basePtr, offsetOp);
+        addInst->setComment("GEP constant offset: " + std::to_string(constantOffset));
+        currentMBB->addInstruction(std::move(addInst));
+    }
+
+    // 处理变量偏移
+    for (const auto& varOffset : varOffsets) {
+        size_t indexPos = varOffset.first;
+        int stride = varOffset.second;
+        
+        // 获取对应的索引值
+        sysy::Value* indexValue = gepInst->getIndex(indexPos);
+        MachineOperand indexOp = createOperandFromValue(indexValue);
+        
+        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "GEP: processing variable index[" + 
+                         std::to_string(indexPos) + "] with stride " + std::to_string(stride));
+
+        if (stride == 1) {
+            // 步长为1，直接加法
+            auto addInst = InstructionFactory::createAdd(result, result, indexOp);
+            addInst->setComment("GEP add index with stride 1");
+            currentMBB->addInstruction(std::move(addInst));
+        } else {
+            // 步长不为1，需要先乘法再加法
+            auto tempReg = OperandFactory::createTempVirtualReg(indexOp.getRegType());
+            
+            sysy::ConstantValue strideValue(stride);
+            MachineOperand strideOp = createOperandFromValue(&strideValue);
+
+            // 生成乘法指令：tempReg = indexOp * stride
+            auto mulInst = InstructionFactory::createMul(tempReg, indexOp, strideOp);
+            mulInst->setComment("GEP multiply index[" + std::to_string(indexPos) + 
+                               "] by stride " + std::to_string(stride));
+            currentMBB->addInstruction(std::move(mulInst));
+
+            // 生成加法指令：result = result + tempReg
+            auto addInst = InstructionFactory::createAdd(result, result, tempReg);
+            addInst->setComment("GEP add scaled index to address");
+            currentMBB->addInstruction(std::move(addInst));
+        }
+    }
+
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "GEP lowering completed for " + 
+                     gepInst->getName());
+}
+/*
 void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
 {
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting GetElementPtr instruction");
@@ -1541,6 +1654,8 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
     }
 }
 
+*/
+
 void MIRBuilder::lowerPhiInst(sysy::PhiInst *phiInst)
 {
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting phi instruction");
@@ -1613,7 +1728,115 @@ int MIRBuilder::getOrCreateVirtualRegister(sysy::Value *val)
 
     return vreg;
 }
+MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val) {
+    if (!val)
+    {
+        DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Null value in createOperandFromValue");
+        return OperandFactory::createImmediate(0);
+    }
 
+    if(sysy::dyncast<sysy::GlobalValue>(val))
+    {
+        return MachineOperand::createSymbol(val->getName());
+    }
+
+    // 检查是否是常量
+    if (isConstant(val))
+    {
+        if (val->getType()->getKind() == sysy::Type::kFloat)
+        {
+            return OperandFactory::createFloatImmediate(getConstantFloatValue(val));
+        }
+        else
+        {
+            return OperandFactory::createImmediate(getConstantValue(val));
+        }
+    }
+    
+    auto args=currentMF->irArgs;
+    if(args.find(val)!=args.end())
+    {
+        VRegType type = TypeConverter::convertIRTypeToVRegType(val->getType());
+        if(args[val]>=8)
+        {
+            // 确保栈参数已加载
+            ensureStackParameterLoaded(val);
+            
+            // 关键修复：对于栈参数，确保返回虚拟寄存器操作数
+            // 这样后续指令就能正确处理栈参数
+            int vreg = getOrCreateVirtualRegister(val);
+            return OperandFactory::createVirtualReg(vreg, type);
+        }
+        else
+        {
+            // 为函数参数创建虚拟寄存器，而不是直接使用物理寄存器
+            int vreg = getOrCreateVirtualRegister(val);
+            return OperandFactory::createVirtualReg(vreg, type);
+        }
+    }
+
+    // 检查是否已有虚拟寄存器
+    auto it = valueToVReg.find(val);
+    if (it != valueToVReg.end())
+    {
+        DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "remeet:"+std::to_string((long)(void*)val) +" "+ val->getName());
+        VRegType type = TypeConverter::convertIRTypeToVRegType(val->getType());
+        return OperandFactory::createVirtualReg(it->second, type);
+    }
+
+    // 处理基本块标签
+    if (auto *block = sysy::dyncast<sysy::BasicBlock>(val))
+    {
+        MachineBasicBlock *machineBlock = getOrCreateBasicBlock(block);
+        return OperandFactory::createBlockLabel(machineBlock);
+    }
+
+    // 处理函数
+    if (auto *func = sysy::dyncast<sysy::Function>(val))
+    {
+        return OperandFactory::createFunctionLabel(func->getName());
+    }
+
+    // 创建新的虚拟寄存器
+    int vreg = getOrCreateVirtualRegister(val);
+    if (vreg >= 0)
+    {
+        VRegType type = TypeConverter::convertIRTypeToVRegType(val->getType());
+        return OperandFactory::createVirtualReg(vreg, type);
+    }
+
+    DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Failed to create operand for value, using immediate 0");
+    return OperandFactory::createImmediate(0);
+}
+void MIRBuilder::ensureStackParameterLoaded(sysy::Value *val) {
+    auto args = currentMF->irArgs;
+    if (args.find(val) != args.end() && args[val] >= 8) {
+        // 检查是否已经生成了加载指令
+        auto it = loadedStackParams.find(val);
+        if (it == loadedStackParams.end()) {
+            // 生成加载指令
+            VRegType type = TypeConverter::convertIRTypeToVRegType(val->getType());
+            int vreg = getOrCreateVirtualRegister(val);
+            MachineOperand vregOp = OperandFactory::createVirtualReg(vreg, type);
+            
+            int paramIndex = args[val];
+            int offset = 96 + 8 * (paramIndex - 8);
+            MachineOperand memOp = OperandFactory::createMemoryOperand(29, offset);
+            
+            auto loadInst = InstructionFactory::createLoad(vregOp, memOp);
+            loadInst->setComment("Load stack parameter " + val->getName());
+            currentMBB->addInstruction(std::move(loadInst));
+
+            // ✅ 关键修复：注册 vreg 到 valueToVRegMap
+            valueToVReg[val] = vreg;
+
+            loadedStackParams.insert(val);
+        }
+    }
+}
+
+// 在每次调用createOperandFromValue之前调用ensureStackParameterLoaded
+/*
 MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val)
 {
     if (!val)
@@ -1693,6 +1916,8 @@ MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val)
     DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Failed to create operand for value, using immediate 0");
     return OperandFactory::createImmediate(0);
 }
+*/
+
 
 MachineOperand MIRBuilder::createOperandFromValueAndDeglobalize(sysy::Value *val)
 {
