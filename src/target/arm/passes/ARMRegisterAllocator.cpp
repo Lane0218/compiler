@@ -1747,11 +1747,32 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
                             const int TEMP_BASE_REG = 16;
 
                             // 1. 计算新的基址：ADD x16, x29, #stackOffset
-                            auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                            addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                            newInstructions.push_back(std::move(addInst));
+                            if (stackOffset >= -4095 && stackOffset <= 4095) {
+                                if (stackOffset >= 0) {
+                                    auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                    addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                                    addInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                                    newInstructions.push_back(std::move(addInst));
+                                } else {
+                                    auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
+                                    subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                    subInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                                    subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
+                                    newInstructions.push_back(std::move(subInst));
+                                }
+                            } else {
+                                auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
+                                movInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR));
+                                movInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                                newInstructions.push_back(std::move(movInst));
+
+                                auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR));
+                                newInstructions.push_back(std::move(addInst));
+                            }
 
                             // 2. 使用新的基址寄存器，偏移量为0
                             ldrInst->addOperand(ARMOperand::createMemory(TEMP_BASE_REG, 0));
@@ -1794,11 +1815,32 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
                             const int TEMP_BASE_REG = 16;
 
                             // 1. 计算新的基址：ADD x16, x29, #stackOffset
-                            auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                            addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                            newInstructions.push_back(std::move(addInst));
+                            if (stackOffset >= -4095 && stackOffset <= 4095) {
+                                if (stackOffset >= 0) {
+                                    auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                    addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                                    addInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                                    newInstructions.push_back(std::move(addInst));
+                                } else {
+                                    auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
+                                    subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                    subInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                                    subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
+                                    newInstructions.push_back(std::move(subInst));
+                                }
+                            } else {
+                                auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
+                                movInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR));
+                                movInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                                newInstructions.push_back(std::move(movInst));
+
+                                auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR));
+                                newInstructions.push_back(std::move(addInst));
+                            }
 
                             // 2. 使用新的基址寄存器，偏移量为0
                             strInst->addOperand(ARMOperand::createMemory(TEMP_BASE_REG, 0));
@@ -2058,11 +2100,32 @@ void ARMRegisterAllocator::handleSpilledRegistersInFunction(ARMFunction* func) {
                         const int TEMP_BASE_REG = 16;
 
                         // 1. 计算新的基址：ADD x16, x29, #stackOffset
-                        auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
-                        addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
-                        addInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                        newInstructions.push_back(std::move(addInst));
+                        if (stackOffset >= -4095 && stackOffset <= 4095) {
+                            if (stackOffset >= 0) {
+                                auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                                newInstructions.push_back(std::move(addInst));
+                            } else {
+                                auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
+                                subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                subInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                                subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
+                                newInstructions.push_back(std::move(subInst));
+                            }
+                        } else {
+                            auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
+                            movInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR));
+                            movInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                            newInstructions.push_back(std::move(movInst));
+
+                            auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                            addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR));
+                            newInstructions.push_back(std::move(addInst));
+                        }
 
                         // 2. 使用新的基址寄存器，偏移量为0
                         ldrInst->addOperand(ARMOperand::createMemory(TEMP_BASE_REG, 0));
@@ -2124,11 +2187,32 @@ void ARMRegisterAllocator::handleSpilledRegistersInFunction(ARMFunction* func) {
                         const int TEMP_BASE_REG = 16;
 
                         // 1. 计算新的基址：ADD x16, x29, #stackOffset
-                        auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
-                        addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
-                        addInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                        newInstructions.push_back(std::move(addInst));
+                        if (stackOffset >= -4095 && stackOffset <= 4095) {
+                            if (stackOffset >= 0) {
+                                auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                                newInstructions.push_back(std::move(addInst));
+                            } else {
+                                auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
+                                subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                subInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                                subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
+                                newInstructions.push_back(std::move(subInst));
+                            }
+                        } else {
+                            auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
+                            movInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR));
+                            movInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                            newInstructions.push_back(std::move(movInst));
+
+                            auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                            addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR));
+                            newInstructions.push_back(std::move(addInst));
+                        }
 
                         // 2. 使用新的基址寄存器，偏移量为0
                         strInst->addOperand(ARMOperand::createMemory(TEMP_BASE_REG, 0));
@@ -2233,11 +2317,32 @@ void ARMRegisterAllocator::insertCallerSavedPreservationCode(ARMFunction* func) 
                         const int TEMP_BASE_REG = 16;
 
                         // 1. 计算新的基址：ADD x16, x29, #stackOffset
-                        auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
-                        addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
-                        addInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                        newInstructions.push_back(std::move(addInst));
+                        if (stackOffset >= -4095 && stackOffset <= 4095) {
+                            if (stackOffset >= 0) {
+                                auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                                newInstructions.push_back(std::move(addInst));
+                            } else {
+                                auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
+                                subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                subInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                                subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
+                                newInstructions.push_back(std::move(subInst));
+                            }
+                        } else {
+                            auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
+                            movInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR));
+                            movInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                            newInstructions.push_back(std::move(movInst));
+
+                            auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                            addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR));
+                            newInstructions.push_back(std::move(addInst));
+                        }
 
                         // 2. 使用新的基址寄存器，偏移量为0
                         strInst->addOperand(ARMOperand::createMemory(TEMP_BASE_REG, 0));
@@ -2285,11 +2390,32 @@ void ARMRegisterAllocator::insertCallerSavedPreservationCode(ARMFunction* func) 
                         const int TEMP_BASE_REG = 16;
 
                         // 1. 计算新的基址：ADD x16, x29, #stackOffset
-                        auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
-                        addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
-                        addInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                        newInstructions.push_back(std::move(addInst));
+                        if (stackOffset >= -4095 && stackOffset <= 4095) {
+                            if (stackOffset >= 0) {
+                                auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                                newInstructions.push_back(std::move(addInst));
+                            } else {
+                                auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
+                                subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                subInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                                subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
+                                newInstructions.push_back(std::move(subInst));
+                            }
+                        } else {
+                            auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
+                            movInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR));
+                            movInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                            newInstructions.push_back(std::move(movInst));
+
+                            auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                            addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR));
+                            newInstructions.push_back(std::move(addInst));
+                        }
 
                         // 2. 使用新的基址寄存器，偏移量为0
                         ldrInst->addOperand(ARMOperand::createMemory(TEMP_BASE_REG, 0));

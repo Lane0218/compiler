@@ -25,6 +25,7 @@
 namespace Target {
 namespace ARM {
 
+
 ARMInstrSelect::ARMInstrSelect() {
     // 初始化指令选择器
 }
@@ -506,19 +507,55 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                 
                 // 检查是否为 "dst = immediate + reg" 形式，调整操作数顺序
                 if (src1.isImmediate() && !src2.isImmediate()) {
-                    // ARM允许将立即数作为第二个操作数，所以交换操作数顺序
-                    addInst->addOperand(dst);
-                    addInst->addOperand(src2); // 寄存器作为第一个源操作数
-                    addInst->addOperand(src1); // 立即数作为第二个源操作数
+                    // 检查立即数是否超出ADD指令范围
+                    int64_t imm = src1.getValue();
+                    if ((imm >= 0 && imm <= 4095) || (imm < 0 && imm >= -4095)) {
+                        // 立即数在范围内，直接使用ADD指令
+                        addInst->addOperand(dst);
+                        addInst->addOperand(src2); // 寄存器作为第一个源操作数
+                        addInst->addOperand(src1); // 立即数作为第二个源操作数
+                        armInsts.push_back(std::move(addInst));
+                    } else {
+                        // 立即数超出范围，分解为MOV+ADD指令
+                        auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                        movInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR)); // x17
+                        movInst->addOperand(ARMOperand::createImmediate(imm));
+                        armInsts.push_back(std::move(movInst));
+
+                        addInst->addOperand(dst);
+                        addInst->addOperand(src2);
+                        addInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR)); // x17
+                        armInsts.push_back(std::move(addInst));
+                    }
+                } else if (!src1.isImmediate() && src2.isImmediate()) {
+                    // 检查立即数是否超出ADD指令范围
+                    int64_t imm = src2.getValue();
+                    if ((imm >= 0 && imm <= 4095) || (imm < 0 && imm >= -4095)) {
+                        // 立即数在范围内，直接使用ADD指令
+                        addInst->addOperand(dst);
+                        addInst->addOperand(src1);
+                        addInst->addOperand(src2);
+                        armInsts.push_back(std::move(addInst));
+                    } else {
+                        // 立即数超出范围，分解为MOV+ADD指令
+                        auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                        movInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR)); // x17
+                        movInst->addOperand(ARMOperand::createImmediate(imm));
+                        armInsts.push_back(std::move(movInst));
+
+                        addInst->addOperand(dst);
+                        addInst->addOperand(src1);
+                        addInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR)); // x17
+                        armInsts.push_back(std::move(addInst));
+                    }
                 } else {
-                    // 正常的ADD指令
+                    // 正常的ADD指令（两个寄存器）
                     addInst->addOperand(dst);
                     addInst->addOperand(src1);
                     addInst->addOperand(src2);
+                    armInsts.push_back(std::move(addInst));
                 }
             }
-            
-            armInsts.push_back(std::move(addInst));
             break;
         }
         case MIR::MachineOpcode::SUB: {
@@ -570,22 +607,49 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                 }
                 // 处理寄存器减立即数形式: "dst = reg - immediate"
                 else if (op2.isImmediate()) {
-                    // 直接生成 sub dst, src1, #imm 形式的指令
-                    auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
-                    subInst->addOperand(dst); // 目标寄存器
-                    
-                    // 将源寄存器1转换为ARM操作数
-                    auto src1 = convertOperand(op1, func);
-                    if (isIntegerOp && src1.getRegType() != ARMRegType::INT) {
-                        src1 = ARMOperand::createRegister(src1.getValue(), src1.isStackPointer(), ARMRegType::INT);
+                    int64_t imm = op2.getImmediate();
+
+                    // 检查立即数是否超出SUB指令范围
+                    if (imm >= 0 && imm <= 4095) {
+                        // 立即数在范围内，直接使用SUB指令
+                        auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+                        subInst->addOperand(dst); // 目标寄存器
+
+                        // 将源寄存器1转换为ARM操作数
+                        auto src1 = convertOperand(op1, func);
+                        if (isIntegerOp && src1.getRegType() != ARMRegType::INT) {
+                            src1 = ARMOperand::createRegister(src1.getValue(), src1.isStackPointer(), ARMRegType::INT);
+                        }
+                        subInst->addOperand(src1);
+
+                        // 直接添加立即数操作数
+                        subInst->addOperand(ARMOperand::createImmediate(imm));
+
+                        Utils::Debug::info("[SUB指令] 生成立即数形式: " + subInst->toString());
+                        armInsts.push_back(std::move(subInst));
+                    } else {
+                        // 立即数超出范围，分解为MOV+ADD指令
+                        // SUB dst, src1, #large_imm 等价于 ADD dst, src1, #(-large_imm)
+                        auto src1 = convertOperand(op1, func);
+                        if (isIntegerOp && src1.getRegType() != ARMRegType::INT) {
+                            src1 = ARMOperand::createRegister(src1.getValue(), src1.isStackPointer(), ARMRegType::INT);
+                        }
+
+                        // MOV x17, #(-imm)
+                        auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                        movInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR)); // x17
+                        movInst->addOperand(ARMOperand::createImmediate(-imm));
+                        armInsts.push_back(std::move(movInst));
+
+                        // ADD dst, src1, x17
+                        auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                        addInst->addOperand(dst);
+                        addInst->addOperand(src1);
+                        addInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR)); // x17
+                        armInsts.push_back(std::move(addInst));
+
+                        Utils::Debug::info("[SUB指令] 立即数超出范围，转换为MOV+ADD指令: " + std::to_string(imm));
                     }
-                    subInst->addOperand(src1);
-                    
-                    // 直接添加立即数操作数
-                    subInst->addOperand(ARMOperand::createImmediate(op2.getImmediate()));
-                    
-                    Utils::Debug::info("[SUB指令] 生成立即数形式: " + subInst->toString());
-                    armInsts.push_back(std::move(subInst));
                 }
                 else {
                     // 正常的 SUB 指令
@@ -1139,11 +1203,32 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                             int tempReg = func->createTempVirtualRegister();
 
                             // 1. 计算新的基址：ADD tempReg, baseReg, #offset
-                            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createImmediate(offset));
-                            armInsts.push_back(std::move(addInst));
+                            if (offset >= -4095 && offset <= 4095) {
+                                if (offset >= 0) {
+                                    auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                                    addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                                    addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                    addInst->addOperand(ARMOperand::createImmediate(offset));
+                                    armInsts.push_back(std::move(addInst));
+                                } else {
+                                    auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+                                    subInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                                    subInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                    subInst->addOperand(ARMOperand::createImmediate(-offset));
+                                    armInsts.push_back(std::move(subInst));
+                                }
+                            } else {
+                                auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                                movInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR));
+                                movInst->addOperand(ARMOperand::createImmediate(offset));
+                                armInsts.push_back(std::move(movInst));
+
+                                auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR));
+                                armInsts.push_back(std::move(addInst));
+                            }
 
                             // 2. 使用新的基址寄存器，偏移量为0
                             src = ARMOperand::createMemory(tempReg, 0);
@@ -1241,11 +1326,32 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                             int tempReg = func->createTempVirtualRegister();
 
                             // 1. 计算新的基址：ADD tempReg, baseReg, #offset
-                            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createImmediate(offset));
-                            armInsts.push_back(std::move(addInst));
+                            if (offset >= -4095 && offset <= 4095) {
+                                if (offset >= 0) {
+                                    auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                                    addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                                    addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                    addInst->addOperand(ARMOperand::createImmediate(offset));
+                                    armInsts.push_back(std::move(addInst));
+                                } else {
+                                    auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+                                    subInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                                    subInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                    subInst->addOperand(ARMOperand::createImmediate(-offset));
+                                    armInsts.push_back(std::move(subInst));
+                                }
+                            } else {
+                                auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                                movInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR));
+                                movInst->addOperand(ARMOperand::createImmediate(offset));
+                                armInsts.push_back(std::move(movInst));
+
+                                auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::ADDR));
+                                armInsts.push_back(std::move(addInst));
+                            }
 
                             // 2. 使用新的基址寄存器，偏移量为0
                             dst = ARMOperand::createMemory(tempReg, 0);
