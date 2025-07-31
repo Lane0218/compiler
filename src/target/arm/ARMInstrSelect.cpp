@@ -957,19 +957,36 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                         }
                     } else {
                         // 源操作数是寄存器或内存，需要检查类型
-                        auto src = convertOperand(srcOp,func);
-                        if (src.isMemory()) {
-                            // 源操作数是内存地址，需要使用LDR指令而不是MOV
-                            auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
-                            ldrInst->addOperand(dst);
-                            ldrInst->addOperand(src);
-                            armInsts.push_back(std::move(ldrInst));
+                        // 特殊处理：如果源操作数是alloca寄存器，需要生成获取其地址的指令
+                        if (srcOp.isVirtualRegister() && func &&
+                            func->allocas.find(srcOp.getVirtualReg()) != func->allocas.end()) {
+                            // 这是一个alloca寄存器，需要生成获取其地址的指令
+                            Utils::Debug::info("[MOVE] 处理alloca寄存器 " + std::to_string(srcOp.getVirtualReg()) + " 的地址获取");
+
+                            // 生成SUB指令：dst = x29 - offset
+                            // 这里我们暂时使用一个占位符，实际的偏移量会在ReplaceAllocas阶段计算
+                            auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+                            subInst->addOperand(dst);
+                            subInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR)); // x29 (frame pointer)
+                            // 使用alloca寄存器作为占位符，稍后在ReplaceAllocas中替换
+                            auto src = convertOperand(srcOp, func);
+                            subInst->addOperand(src);
+                            armInsts.push_back(std::move(subInst));
                         } else {
-                            // 源操作数是寄存器，直接生成MOV指令
-                            auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                            movInst->addOperand(dst);
-                            movInst->addOperand(src);
-                            armInsts.push_back(std::move(movInst));
+                            auto src = convertOperand(srcOp,func);
+                            if (src.isMemory()) {
+                                // 源操作数是内存地址，需要使用LDR指令而不是MOV
+                                auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
+                                ldrInst->addOperand(dst);
+                                ldrInst->addOperand(src);
+                                armInsts.push_back(std::move(ldrInst));
+                            } else {
+                                // 源操作数是寄存器，直接生成MOV指令
+                                auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                                movInst->addOperand(dst);
+                                movInst->addOperand(src);
+                                armInsts.push_back(std::move(movInst));
+                            }
                         }
                     }
                 }
