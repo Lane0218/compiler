@@ -414,10 +414,10 @@ void ARMRegisterAllocator::buildInterferenceGraph(ARMFunction* func,
     }
 
     // 2. 添加临时寄存器的干涉边
-    addTemporaryRegisterInterferences(func, livenessInfo);
+    //addTemporaryRegisterInterferences(func, livenessInfo);
 
     // 3. 添加循环相关的干涉边
-    addLoopInterferences(cfInfo, livenessInfo);
+    //addLoopInterferences(cfInfo, livenessInfo);
 
     // 4. 添加函数参数的特殊干涉边
     addFunctionParameterInterferences(func, livenessInfo);
@@ -481,50 +481,14 @@ void ARMRegisterAllocator::addStandardInterferences(ARMBasicBlock* block,
 
     if (numInstructions == 0) return;
 
-    // 计算指令级活跃性信息
+    // 使用活跃性分析器的统一接口计算指令级活跃性
     std::vector<std::set<int>> instructionLiveIn(numInstructions);
     std::vector<std::set<int>> instructionLiveOut(numInstructions);
 
     Utils::Debug::verbose("计算指令级活跃性信息，基本块: " + block->getName());
 
-    // 从基本块出口开始，反向计算每条指令的活跃性
-    std::set<int> currentLive = blockInfo.liveOut;
-
-    for (int i = numInstructions - 1; i >= 0; --i) {
-        ARMInstruction* armInst = static_cast<ARMInstruction*>(instructions[i].get());
-
-        // 指令执行后的活跃变量
-        instructionLiveOut[i] = currentLive;
-
-        std::set<int> defs, uses;
-        livenessAnalyzer->computeDefUse(armInst, defs, uses);
-
-        // 计算指令执行前的活跃变量：(liveOut - defs) ∪ uses
-        std::set<int> newLive = currentLive;
-
-        // 处理函数调用指令
-        if (armInst->getType() == ARMInstrType::BL) {
-            // 标记跨函数调用存活的虚拟寄存器
-            markCrossCallLiveRegisters(armInst, currentLive);
-        }
-
-        // 移除被定义的变量
-        for (int def : defs) {
-            if (def >= 100) {
-                newLive.erase(def);
-            }
-        }
-
-        // 添加被使用的变量
-        for (int use : uses) {
-            if (use >= 100) {
-                newLive.insert(use);
-            }
-        }
-
-        instructionLiveIn[i] = newLive;
-        currentLive = newLive;
-    }
+    // 调用活跃性分析器的统一方法
+    livenessAnalyzer->computeInstructionLevelLiveness(block, blockInfo, instructionLiveIn, instructionLiveOut);
 
     // 为每条指令添加干涉边
     for (int i = 0; i < numInstructions; ++i) {
@@ -542,6 +506,15 @@ void ARMRegisterAllocator::addStandardInterferences(ARMBasicBlock* block,
                 Utils::Debug::verbose("记录move指令: vreg" + std::to_string(src) +
                                     " -> vreg" + std::to_string(dst));
             }
+        }
+
+        // 处理函数调用指令的预着色约束
+        if (armInst->getType() == ARMInstrType::BL) {
+            // 标记跨函数调用存活的虚拟寄存器
+            markCrossCallLiveRegisters(armInst, instructionLiveOut[i]);
+
+            // 添加预着色约束：caller-saved寄存器与活跃虚拟寄存器的干扰
+            addCallerSavedInterferences(instructionLiveOut[i]);
         }
 
         // 1. 为指令执行前同时活跃的变量添加干涉边
@@ -613,6 +586,53 @@ void ARMRegisterAllocator::markCrossCallLiveRegisters(ARMInstruction* callInst,
 
 bool ARMRegisterAllocator::isCrossCallLive(int vreg) const {
     return crossCallLiveVRegs.find(vreg) != crossCallLiveVRegs.end();
+}
+
+void ARMRegisterAllocator::addCallerSavedInterferences(const std::set<int>& liveVRegs) {
+    Utils::Debug::verbose("添加caller-saved寄存器的预着色干扰，活跃虚拟寄存器数量: " +
+                         std::to_string(liveVRegs.size()));
+
+    // 获取所有caller-saved寄存器
+    auto callerSavedRegs = ::ARM::RegisterInfo::getCallerSavedRegisters();
+
+    // 为每个活跃的虚拟寄存器添加与caller-saved物理寄存器的干扰
+    for (int vreg : liveVRegs) {
+        if (vreg < 100) continue; // 只处理虚拟寄存器
+
+        // 获取虚拟寄存器类型
+        MIR::VRegType vregType = getVRegType(vreg);
+
+        for (::ARM::Register physReg : callerSavedRegs) {
+            // 检查物理寄存器类型是否匹配
+            ::ARM::RegisterType physRegType = ::ARM::RegisterInfo::getType(physReg);
+
+            bool typeMatch = false;
+            if (vregType == MIR::VRegType::Integer && physRegType == ::ARM::RegisterType::GPR) {
+                typeMatch = true;
+            } else if (vregType == MIR::VRegType::Float && physRegType == ::ARM::RegisterType::FPR) {
+                typeMatch = true;
+            }
+
+            if (typeMatch) {
+                // 将物理寄存器编号转换为预着色虚拟寄存器编号
+                // 使用负数来表示预着色的物理寄存器
+                int precoloredVReg = -(static_cast<int>(physReg) + 1);
+
+                // 添加干扰边
+                if (vregType == MIR::VRegType::Integer) {
+                    interferenceGraph[vreg].insert(precoloredVReg);
+                    interferenceGraph[precoloredVReg].insert(vreg);
+                } else if (vregType == MIR::VRegType::Float) {
+                    fpInterferenceGraph[vreg].insert(precoloredVReg);
+                    fpInterferenceGraph[precoloredVReg].insert(vreg);
+                }
+
+                Utils::Debug::verbose("添加预着色干扰: vreg" + std::to_string(vreg) +
+                                    " <-> 物理寄存器" + std::to_string(static_cast<int>(physReg)) +
+                                    " (预着色vreg" + std::to_string(precoloredVReg) + ")");
+            }
+        }
+    }
 }
 
 bool ARMRegisterAllocator::isKnownLibraryFunction(const std::string& functionName) const {
@@ -728,38 +748,8 @@ void ARMRegisterAllocator::addTemporaryRegisterInterferences(ARMFunction* func,
         std::vector<std::set<int>> instructionLiveIn(numInstructions);
         std::vector<std::set<int>> instructionLiveOut(numInstructions);
 
-        // 从基本块出口开始，反向计算每条指令的活跃性
-        std::set<int> currentLive = blockInfo.liveOut;
-
-        for (int i = numInstructions - 1; i >= 0; --i) {
-            ARMInstruction* armInst = static_cast<ARMInstruction*>(instructions[i].get());
-
-            // 指令执行后的活跃变量
-            instructionLiveOut[i] = currentLive;
-
-            std::set<int> defs, uses;
-            livenessAnalyzer->computeDefUse(armInst, defs, uses);
-
-            // 计算指令执行前的活跃变量：(liveOut - defs) ∪ uses
-            std::set<int> newLive = currentLive;
-
-            // 移除被定义的变量
-            for (int def : defs) {
-                if (def >= 100) {
-                    newLive.erase(def);
-                }
-            }
-
-            // 添加被使用的变量
-            for (int use : uses) {
-                if (use >= 100) {
-                    newLive.insert(use);
-                }
-            }
-
-            instructionLiveIn[i] = newLive;
-            currentLive = newLive;
-        }
+        // 使用活跃性分析器的统一接口
+        livenessAnalyzer->computeInstructionLevelLiveness(block, blockInfo, instructionLiveIn, instructionLiveOut);
 
         // 遍历基本块中的所有指令，添加临时寄存器干涉边
         for (int i = 0; i < numInstructions; ++i) {
@@ -1430,19 +1420,38 @@ std::set<int> ARMRegisterAllocator::getUsedColorIndices(int vreg) const {
         Utils::Debug::verbose("检查寄存器 " + VRegPrinter::formatVReg(vreg) + " 的干涉邻居:");
         for (int neighbor : it->second) {
             Utils::Debug::verbose("  邻居: " + VRegPrinter::formatVReg(neighbor));
-            auto colorIt = colorMapping.find(neighbor);
-            if (colorIt != colorMapping.end()) {
-                // 找到物理寄存器对应的颜色索引
-                ::ARM::Register physReg = colorIt->second;
+
+            // 处理预着色的寄存器（负数编号）
+            if (neighbor < 0) {
+                // 预着色寄存器：从负数编号恢复物理寄存器编号
+                int physRegNum = -(neighbor + 1);
+                ::ARM::Register physReg = static_cast<::ARM::Register>(physRegNum);
+
+                // 查找该物理寄存器在可用寄存器列表中的索引
                 for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i) {
                     if (availableGPRegisters[i] == physReg) {
                         usedColorIndices.insert(i);
-                        Utils::Debug::verbose("    已分配颜色: " + std::to_string(i));
+                        Utils::Debug::verbose("    预着色寄存器冲突，颜色: " + std::to_string(i) +
+                                            " (物理寄存器" + std::to_string(physRegNum) + ")");
                         break;
                     }
                 }
             } else {
-                Utils::Debug::verbose("    未分配颜色");
+                // 普通虚拟寄存器：查找其已分配的颜色
+                auto colorIt = colorMapping.find(neighbor);
+                if (colorIt != colorMapping.end()) {
+                    // 找到物理寄存器对应的颜色索引
+                    ::ARM::Register physReg = colorIt->second;
+                    for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i) {
+                        if (availableGPRegisters[i] == physReg) {
+                            usedColorIndices.insert(i);
+                            Utils::Debug::verbose("    已分配颜色: " + std::to_string(i));
+                            break;
+                        }
+                    }
+                } else {
+                    Utils::Debug::verbose("    未分配颜色");
+                }
             }
         }
     } else {
@@ -1458,9 +1467,18 @@ std::set<::ARM::Register> ARMRegisterAllocator::getUsedFPColors(int vreg) const 
     auto it = fpInterferenceGraph.find(vreg);
     if (it != fpInterferenceGraph.end()) {
         for (int neighbor : it->second) {
-            auto colorIt = fpColorMapping.find(neighbor);
-            if (colorIt != fpColorMapping.end()) {
-                usedColors.insert(colorIt->second);
+            // 处理预着色的浮点寄存器（负数编号）
+            if (neighbor < 0) {
+                // 预着色寄存器：从负数编号恢复物理寄存器编号
+                int physRegNum = -(neighbor + 1);
+                ::ARM::Register physReg = static_cast<::ARM::Register>(physRegNum);
+                usedColors.insert(physReg);
+            } else {
+                // 普通虚拟寄存器：查找其已分配的颜色
+                auto colorIt = fpColorMapping.find(neighbor);
+                if (colorIt != fpColorMapping.end()) {
+                    usedColors.insert(colorIt->second);
+                }
             }
         }
     }
@@ -1476,19 +1494,38 @@ std::set<int> ARMRegisterAllocator::getUsedFPColorIndices(int vreg) const {
         Utils::Debug::verbose("检查浮点寄存器 " + VRegPrinter::formatVReg(vreg) + " 的干涉邻居:");
         for (int neighbor : it->second) {
             Utils::Debug::verbose("  邻居: " + VRegPrinter::formatVReg(neighbor));
-            auto colorIt = fpColorMapping.find(neighbor);
-            if (colorIt != fpColorMapping.end()) {
-                // 找到物理寄存器对应的颜色索引
-                ::ARM::Register physReg = colorIt->second;
+
+            // 处理预着色的浮点寄存器（负数编号）
+            if (neighbor < 0) {
+                // 预着色寄存器：从负数编号恢复物理寄存器编号
+                int physRegNum = -(neighbor + 1);
+                ::ARM::Register physReg = static_cast<::ARM::Register>(physRegNum);
+
+                // 查找该物理寄存器在可用浮点寄存器列表中的索引
                 for (int i = 0; i < static_cast<int>(availableFPRegisters.size()); ++i) {
                     if (availableFPRegisters[i] == physReg) {
                         usedColorIndices.insert(i);
-                        Utils::Debug::verbose("    已分配颜色: " + std::to_string(i));
+                        Utils::Debug::verbose("    预着色浮点寄存器冲突，颜色: " + std::to_string(i) +
+                                            " (物理寄存器" + std::to_string(physRegNum) + ")");
                         break;
                     }
                 }
             } else {
-                Utils::Debug::verbose("    未分配颜色");
+                // 普通虚拟寄存器：查找其已分配的颜色
+                auto colorIt = fpColorMapping.find(neighbor);
+                if (colorIt != fpColorMapping.end()) {
+                    // 找到物理寄存器对应的颜色索引
+                    ::ARM::Register physReg = colorIt->second;
+                    for (int i = 0; i < static_cast<int>(availableFPRegisters.size()); ++i) {
+                        if (availableFPRegisters[i] == physReg) {
+                            usedColorIndices.insert(i);
+                            Utils::Debug::verbose("    已分配颜色: " + std::to_string(i));
+                            break;
+                        }
+                    }
+                } else {
+                    Utils::Debug::verbose("    未分配颜色");
+                }
             }
         }
     } else {

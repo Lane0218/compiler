@@ -38,11 +38,14 @@ std::unique_ptr<ARMControlFlowInfo> ARMControlFlowAnalysis::analyze(ARMFunction*
     computeBlockFrequency(func, *info);
     
     Utils::Debug::debug("函数 " + func->getName() + " 控制流分析完成");
-    
+
+    // 输出详细的分析结果
+    printAnalysisResults(func, *info);
+
     if (Utils::Debug::shouldPrint(Utils::DebugLevel::VERBOSE)) {
         info->dump();
     }
-    
+
     return info;
 }
 
@@ -398,6 +401,94 @@ void ARMControlFlowAnalysis::reverseDFS(ARMBasicBlock* start, ARMBasicBlock* end
     for (ARMBasicBlock* pred : blockInfo.predecessors) {
         reverseDFS(pred, end, visited, result, info);
     }
+}
+
+void ARMControlFlowAnalysis::printAnalysisResults(ARMFunction* func, const ARMControlFlowInfo& info) {
+    Utils::Debug::info("=== ARM控制流分析详细结果 ===");
+    Utils::Debug::info("函数: " + func->getName());
+    Utils::Debug::info("基本块总数: " + std::to_string(func->getBasicBlocks().size()));
+
+    // 1. 打印基本块的前驱后继关系
+    Utils::Debug::info("--- 基本块前驱后继关系 ---");
+    for (auto& bb : func->getBasicBlocks()) {
+        ARMBasicBlock* block = bb.get();
+        const auto& blockInfo = info.getBlockInfo(block);
+
+        std::string predStr = "";
+        for (size_t i = 0; i < blockInfo.predecessors.size(); ++i) {
+            if (i > 0) predStr += ", ";
+            predStr += blockInfo.predecessors[i]->getName();
+        }
+        if (predStr.empty()) predStr = "无";
+
+        std::string succStr = "";
+        for (size_t i = 0; i < blockInfo.successors.size(); ++i) {
+            if (i > 0) succStr += ", ";
+            succStr += blockInfo.successors[i]->getName();
+        }
+        if (succStr.empty()) succStr = "无";
+
+        Utils::Debug::info("  " + block->getName() + ":");
+        Utils::Debug::info("    前驱: [" + predStr + "]");
+        Utils::Debug::info("    后继: [" + succStr + "]");
+        Utils::Debug::info("    执行频率: " + std::to_string(blockInfo.executionFrequency));
+        Utils::Debug::info("    循环嵌套层级: " + std::to_string(blockInfo.loopNestingLevel));
+        Utils::Debug::info("    是否循环头: " + std::string(blockInfo.isLoopHeader ? "是" : "否"));
+    }
+
+    // 2. 打印循环信息
+    const auto& loops = info.getLoops();
+    Utils::Debug::info("--- 循环结构分析 ---");
+    Utils::Debug::info("识别到的循环数量: " + std::to_string(loops.size()));
+
+    for (size_t i = 0; i < loops.size(); ++i) {
+        const auto& loop = loops[i];
+        Utils::Debug::info("  循环 " + std::to_string(i + 1) + ":");
+        Utils::Debug::info("    循环头: " + loop->header->getName());
+        Utils::Debug::info("    嵌套层级: " + std::to_string(loop->nestingLevel));
+
+        std::string blocksStr = "";
+        for (auto it = loop->blocks.begin(); it != loop->blocks.end(); ++it) {
+            if (it != loop->blocks.begin()) blocksStr += ", ";
+            blocksStr += (*it)->getName();
+        }
+        Utils::Debug::info("    包含基本块: [" + blocksStr + "]");
+
+        std::string latchesStr = "";
+        for (auto it = loop->latches.begin(); it != loop->latches.end(); ++it) {
+            if (it != loop->latches.begin()) latchesStr += ", ";
+            latchesStr += (*it)->getName();
+        }
+        Utils::Debug::info("    回边源: [" + latchesStr + "]");
+
+        std::string exitsStr = "";
+        for (auto it = loop->exits.begin(); it != loop->exits.end(); ++it) {
+            if (it != loop->exits.begin()) exitsStr += ", ";
+            exitsStr += (*it)->getName();
+        }
+        Utils::Debug::info("    出口基本块: [" + exitsStr + "]");
+
+        if (loop->parentLoop) {
+            Utils::Debug::info("    父循环头: " + loop->parentLoop->header->getName());
+        } else {
+            Utils::Debug::info("    父循环: 无");
+        }
+    }
+
+    // 3. 打印循环嵌套层级统计
+    Utils::Debug::info("--- 循环嵌套层级统计 ---");
+    std::map<int, int> nestingLevelCount;
+    for (auto& bb : func->getBasicBlocks()) {
+        const auto& blockInfo = info.getBlockInfo(bb.get());
+        nestingLevelCount[blockInfo.loopNestingLevel]++;
+    }
+
+    for (const auto& pair : nestingLevelCount) {
+        Utils::Debug::info("  嵌套层级 " + std::to_string(pair.first) + ": " +
+                          std::to_string(pair.second) + " 个基本块");
+    }
+
+    Utils::Debug::info("=== 控制流分析结果输出完成 ===");
 }
 
 } // namespace Analysis
