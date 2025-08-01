@@ -149,7 +149,7 @@ private:
      * @param destReg 目标寄存器
      * @return ARM指令序列
      */
-    std::vector<std::unique_ptr<ARMInstruction>> loadImmediate(int64_t imm, int destReg);
+    std::vector<std::unique_ptr<ARMInstruction>> loadImmediate(int64_t imm, int destReg, ARMRegType regType=ARMRegType::INT);
 
     /**
      * @brief 加载浮点数位模式到寄存器

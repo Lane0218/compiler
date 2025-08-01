@@ -1,15 +1,15 @@
 #llvm测试
 #.s
-./build/bin/compiler classtest/mytest/condbr.sy -s opt-ir -o classtest/mytest/condbr.opt.ir
-llc -O0 -march=aarch64 -o classtest/mytest/condbr.llc.s classtest/mytest/condbr.opt.ir
+./build/bin/compiler 87_many_params/87_many_params.sy -s opt-ir -o 87_many_params/87_many_params.opt.ir
+llc -O0 -march=aarch64 -o 62_percolation/62_percolation.llc.s 62_percolation/62_percolation.opt.ir
 #执行
-aarch64-linux-gnu-gcc -static -o classtest/mytest/condbr.llc classtest/mytest/condbr.llc.s
-qemu-aarch64 ./classtest/mytest/condbr.llc
+aarch64-linux-gnu-gcc -static -o 87_many_params/87_many_params.llc 87_many_params/87_many_params.llc.s
+qemu-aarch64 8
 echo $?
 
 #compiler测试
 #.s
 ./build/bin/compiler classtest/mytest/condbr.sy -s asm -o classtest/mytest/condbr.s -d -l classtest/mytest/condbr.log
 #执行
-cp classtest/mytest/condbr.s temp_file/test_results/test_output.s
+cp 55_sort_test1/55_sort_test1.opt.s temp_file/test_results/test_output.s
 cat /dev/null | ./temp_file/shells/test_arm.sh
