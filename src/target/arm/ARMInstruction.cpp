@@ -168,6 +168,7 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
             break;
             
         case ARMOperandType::MEMORY:
+        {
             oss << "[";
             // 内存基址寄存器总是使用x寄存器(64位地址)
             if (value == 31) {
@@ -184,25 +185,32 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
                 oss << "x" << value;
             }
 
+            // 处理偏移量
+            int actualOffset = offset;
+
+            // 栈参数偏移量修正现在在ARM指令选择阶段完成
+            // 这里不再需要特殊处理
+
             // 检查偏移量是否在ARM64指令的立即数范围内
             // 对于LDR/STR指令，偏移量范围通常是-256到+255（字节访问）或-4095到+4095（字访问）
             // 但为了安全起见，我们使用更保守的范围：-256到+252（4字节对齐）
-            if (offset != 0) {
-                if (offset >= -256 && offset <= 252 && (offset % 4 == 0)) {
+            if (actualOffset != 0) {
+                if (actualOffset >= -256 && actualOffset <= 252 && (actualOffset % 4 == 0)) {
                     // 偏移量在范围内，直接使用
-                    oss << ", #" << offset;
+                    oss << ", #" << actualOffset;
                 } else {
                     // 偏移量超出范围，需要特殊处理
                     // 这种情况下，我们需要在指令生成阶段处理，而不是在字符串化阶段
                     // 但为了避免汇编器错误，我们仍然输出偏移量，并添加警告
-                    Utils::Debug::warn("内存操作数偏移量超出ARM64立即数范围: " + std::to_string(offset) +
+                    Utils::Debug::warn("内存操作数偏移量超出ARM64立即数范围: " + std::to_string(actualOffset) +
                                      " (范围: -256到+252，4字节对齐)");
-                    oss << ", #" << offset;
+                    oss << ", #" << actualOffset;
                 }
             }
 
             oss << "]";
             break;
+        }
             
         case ARMOperandType::LABEL:
             // 处理全局变量符号

@@ -97,19 +97,21 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
         if (!success) {
             // 分配失败，处理溢出
             if (!spilledVRegs.empty() || !spilledFPVRegs.empty()) {
-                int spilledVReg = -1;
-
-                // 优先处理整数寄存器溢出
-                if (!spilledVRegs.empty()) {
-                    spilledVReg = *spilledVRegs.begin();
+                // 处理所有溢出的整数寄存器
+                for (int spilledVReg : spilledVRegs) {
                     Utils::Debug::debug("寄存器分配失败：溢出整数虚拟寄存器 " + VRegPrinter::formatVReg(spilledVReg));
-                } else if (!spilledFPVRegs.empty()) {
-                    spilledVReg = *spilledFPVRegs.begin();
-                    Utils::Debug::debug("寄存器分配失败：溢出浮点虚拟寄存器 " + VRegPrinter::formatVReg(spilledVReg));
+                    handleSpill(func, spilledVReg);
                 }
 
-                // 处理单个溢出寄存器
-                handleSpill(func, spilledVReg);
+                // 处理所有溢出的浮点寄存器
+                for (int spilledVReg : spilledFPVRegs) {
+                    Utils::Debug::debug("寄存器分配失败：溢出浮点虚拟寄存器 " + VRegPrinter::formatVReg(spilledVReg));
+                    handleSpill(func, spilledVReg);
+                }
+
+                // 清空溢出集合，因为已经处理完毕
+                spilledVRegs.clear();
+                spilledFPVRegs.clear();
 
                 // 重新分析活跃性信息（因为插入了新指令）
                 Analysis::ARMLivenessAnalysis livenessAnalysis;
@@ -305,10 +307,22 @@ void ARMRegisterAllocator::collectVirtualRegistersWithTypes(ARMFunction* func,
                             } else {
                                 regType = MIR::VRegType::Float;
                             }
+                        } else if (armInst->getType() == ::ARM::Opcode::ADRP ||
+                                  (armInst->getType() == ::ARM::Opcode::ADD &&
+                                   armInst->getNumOperands() > 2 &&
+                                   armInst->getOperand(2).isLo12Symbol())) {
+                            // ADRP指令和ADD指令（用于地址计算）的寄存器必须是64位地址寄存器
+                            regType = MIR::VRegType::Integer; // 在整数寄存器集合中分配，但重写时使用ADDR类型
                         } else {
                             // 对于非浮点指令，检查操作数的ARM寄存器类型
                             if (operand.getRegType() == ARMRegType::FLOAT) {
                                 regType = MIR::VRegType::Float;
+                            } else if (operand.getRegType() == ARMRegType::ADDR) {
+                                // 地址寄存器类型保持为整数类型，但需要在重写时使用64位寄存器
+                                regType = MIR::VRegType::Integer;
+                            } else {
+                                // ARMRegType::INT - 32位整数寄存器
+                                regType = MIR::VRegType::Integer;
                             }
                         }
 
@@ -414,10 +428,10 @@ void ARMRegisterAllocator::buildInterferenceGraph(ARMFunction* func,
     }
 
     // 2. 添加临时寄存器的干涉边
-    addTemporaryRegisterInterferences(func, livenessInfo);
+    //addTemporaryRegisterInterferences(func, livenessInfo);
 
     // 3. 添加循环相关的干涉边
-    addLoopInterferences(cfInfo, livenessInfo);
+    //addLoopInterferences(cfInfo, livenessInfo);
 
     // 4. 添加函数参数的特殊干涉边
     addFunctionParameterInterferences(func, livenessInfo);
@@ -481,50 +495,14 @@ void ARMRegisterAllocator::addStandardInterferences(ARMBasicBlock* block,
 
     if (numInstructions == 0) return;
 
-    // 计算指令级活跃性信息
+    // 使用活跃性分析器的统一接口计算指令级活跃性
     std::vector<std::set<int>> instructionLiveIn(numInstructions);
     std::vector<std::set<int>> instructionLiveOut(numInstructions);
 
     Utils::Debug::verbose("计算指令级活跃性信息，基本块: " + block->getName());
 
-    // 从基本块出口开始，反向计算每条指令的活跃性
-    std::set<int> currentLive = blockInfo.liveOut;
-
-    for (int i = numInstructions - 1; i >= 0; --i) {
-        ARMInstruction* armInst = static_cast<ARMInstruction*>(instructions[i].get());
-
-        // 指令执行后的活跃变量
-        instructionLiveOut[i] = currentLive;
-
-        std::set<int> defs, uses;
-        livenessAnalyzer->computeDefUse(armInst, defs, uses);
-
-        // 计算指令执行前的活跃变量：(liveOut - defs) ∪ uses
-        std::set<int> newLive = currentLive;
-
-        // 处理函数调用指令
-        if (armInst->getType() == ARMInstrType::BL) {
-            // 标记跨函数调用存活的虚拟寄存器
-            markCrossCallLiveRegisters(armInst, currentLive);
-        }
-
-        // 移除被定义的变量
-        for (int def : defs) {
-            if (def >= 100) {
-                newLive.erase(def);
-            }
-        }
-
-        // 添加被使用的变量
-        for (int use : uses) {
-            if (use >= 100) {
-                newLive.insert(use);
-            }
-        }
-
-        instructionLiveIn[i] = newLive;
-        currentLive = newLive;
-    }
+    // 调用活跃性分析器的统一方法
+    livenessAnalyzer->computeInstructionLevelLiveness(block, blockInfo, instructionLiveIn, instructionLiveOut);
 
     // 为每条指令添加干涉边
     for (int i = 0; i < numInstructions; ++i) {
@@ -542,6 +520,15 @@ void ARMRegisterAllocator::addStandardInterferences(ARMBasicBlock* block,
                 Utils::Debug::verbose("记录move指令: vreg" + std::to_string(src) +
                                     " -> vreg" + std::to_string(dst));
             }
+        }
+
+        // 处理函数调用指令的预着色约束
+        if (armInst->getType() == ARMInstrType::BL) {
+            // 标记跨函数调用存活的虚拟寄存器
+            markCrossCallLiveRegisters(armInst, instructionLiveOut[i]);
+
+            // 添加预着色约束：caller-saved寄存器与活跃虚拟寄存器的干扰
+            addCallerSavedInterferences(instructionLiveOut[i]);
         }
 
         // 1. 为指令执行前同时活跃的变量添加干涉边
@@ -613,6 +600,53 @@ void ARMRegisterAllocator::markCrossCallLiveRegisters(ARMInstruction* callInst,
 
 bool ARMRegisterAllocator::isCrossCallLive(int vreg) const {
     return crossCallLiveVRegs.find(vreg) != crossCallLiveVRegs.end();
+}
+
+void ARMRegisterAllocator::addCallerSavedInterferences(const std::set<int>& liveVRegs) {
+    Utils::Debug::verbose("添加caller-saved寄存器的预着色干扰，活跃虚拟寄存器数量: " +
+                         std::to_string(liveVRegs.size()));
+
+    // 获取所有caller-saved寄存器
+    auto callerSavedRegs = ::ARM::RegisterInfo::getCallerSavedRegisters();
+
+    // 为每个活跃的虚拟寄存器添加与caller-saved物理寄存器的干扰
+    for (int vreg : liveVRegs) {
+        if (vreg < 100) continue; // 只处理虚拟寄存器
+
+        // 获取虚拟寄存器类型
+        MIR::VRegType vregType = getVRegType(vreg);
+
+        for (::ARM::Register physReg : callerSavedRegs) {
+            // 检查物理寄存器类型是否匹配
+            ::ARM::RegisterType physRegType = ::ARM::RegisterInfo::getType(physReg);
+
+            bool typeMatch = false;
+            if (vregType == MIR::VRegType::Integer && physRegType == ::ARM::RegisterType::GPR) {
+                typeMatch = true;
+            } else if (vregType == MIR::VRegType::Float && physRegType == ::ARM::RegisterType::FPR) {
+                typeMatch = true;
+            }
+
+            if (typeMatch) {
+                // 将物理寄存器编号转换为预着色虚拟寄存器编号
+                // 使用负数来表示预着色的物理寄存器
+                int precoloredVReg = -(static_cast<int>(physReg) + 1);
+
+                // 添加干扰边
+                if (vregType == MIR::VRegType::Integer) {
+                    interferenceGraph[vreg].insert(precoloredVReg);
+                    interferenceGraph[precoloredVReg].insert(vreg);
+                } else if (vregType == MIR::VRegType::Float) {
+                    fpInterferenceGraph[vreg].insert(precoloredVReg);
+                    fpInterferenceGraph[precoloredVReg].insert(vreg);
+                }
+
+                Utils::Debug::verbose("添加预着色干扰: vreg" + std::to_string(vreg) +
+                                    " <-> 物理寄存器" + std::to_string(static_cast<int>(physReg)) +
+                                    " (预着色vreg" + std::to_string(precoloredVReg) + ")");
+            }
+        }
+    }
 }
 
 bool ARMRegisterAllocator::isKnownLibraryFunction(const std::string& functionName) const {
@@ -728,38 +762,8 @@ void ARMRegisterAllocator::addTemporaryRegisterInterferences(ARMFunction* func,
         std::vector<std::set<int>> instructionLiveIn(numInstructions);
         std::vector<std::set<int>> instructionLiveOut(numInstructions);
 
-        // 从基本块出口开始，反向计算每条指令的活跃性
-        std::set<int> currentLive = blockInfo.liveOut;
-
-        for (int i = numInstructions - 1; i >= 0; --i) {
-            ARMInstruction* armInst = static_cast<ARMInstruction*>(instructions[i].get());
-
-            // 指令执行后的活跃变量
-            instructionLiveOut[i] = currentLive;
-
-            std::set<int> defs, uses;
-            livenessAnalyzer->computeDefUse(armInst, defs, uses);
-
-            // 计算指令执行前的活跃变量：(liveOut - defs) ∪ uses
-            std::set<int> newLive = currentLive;
-
-            // 移除被定义的变量
-            for (int def : defs) {
-                if (def >= 100) {
-                    newLive.erase(def);
-                }
-            }
-
-            // 添加被使用的变量
-            for (int use : uses) {
-                if (use >= 100) {
-                    newLive.insert(use);
-                }
-            }
-
-            instructionLiveIn[i] = newLive;
-            currentLive = newLive;
-        }
+        // 使用活跃性分析器的统一接口
+        livenessAnalyzer->computeInstructionLevelLiveness(block, blockInfo, instructionLiveIn, instructionLiveOut);
 
         // 遍历基本块中的所有指令，添加临时寄存器干涉边
         for (int i = 0; i < numInstructions; ++i) {
@@ -1430,19 +1434,38 @@ std::set<int> ARMRegisterAllocator::getUsedColorIndices(int vreg) const {
         Utils::Debug::verbose("检查寄存器 " + VRegPrinter::formatVReg(vreg) + " 的干涉邻居:");
         for (int neighbor : it->second) {
             Utils::Debug::verbose("  邻居: " + VRegPrinter::formatVReg(neighbor));
-            auto colorIt = colorMapping.find(neighbor);
-            if (colorIt != colorMapping.end()) {
-                // 找到物理寄存器对应的颜色索引
-                ::ARM::Register physReg = colorIt->second;
+
+            // 处理预着色的寄存器（负数编号）
+            if (neighbor < 0) {
+                // 预着色寄存器：从负数编号恢复物理寄存器编号
+                int physRegNum = -(neighbor + 1);
+                ::ARM::Register physReg = static_cast<::ARM::Register>(physRegNum);
+
+                // 查找该物理寄存器在可用寄存器列表中的索引
                 for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i) {
                     if (availableGPRegisters[i] == physReg) {
                         usedColorIndices.insert(i);
-                        Utils::Debug::verbose("    已分配颜色: " + std::to_string(i));
+                        Utils::Debug::verbose("    预着色寄存器冲突，颜色: " + std::to_string(i) +
+                                            " (物理寄存器" + std::to_string(physRegNum) + ")");
                         break;
                     }
                 }
             } else {
-                Utils::Debug::verbose("    未分配颜色");
+                // 普通虚拟寄存器：查找其已分配的颜色
+                auto colorIt = colorMapping.find(neighbor);
+                if (colorIt != colorMapping.end()) {
+                    // 找到物理寄存器对应的颜色索引
+                    ::ARM::Register physReg = colorIt->second;
+                    for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i) {
+                        if (availableGPRegisters[i] == physReg) {
+                            usedColorIndices.insert(i);
+                            Utils::Debug::verbose("    已分配颜色: " + std::to_string(i));
+                            break;
+                        }
+                    }
+                } else {
+                    Utils::Debug::verbose("    未分配颜色");
+                }
             }
         }
     } else {
@@ -1458,9 +1481,18 @@ std::set<::ARM::Register> ARMRegisterAllocator::getUsedFPColors(int vreg) const 
     auto it = fpInterferenceGraph.find(vreg);
     if (it != fpInterferenceGraph.end()) {
         for (int neighbor : it->second) {
-            auto colorIt = fpColorMapping.find(neighbor);
-            if (colorIt != fpColorMapping.end()) {
-                usedColors.insert(colorIt->second);
+            // 处理预着色的浮点寄存器（负数编号）
+            if (neighbor < 0) {
+                // 预着色寄存器：从负数编号恢复物理寄存器编号
+                int physRegNum = -(neighbor + 1);
+                ::ARM::Register physReg = static_cast<::ARM::Register>(physRegNum);
+                usedColors.insert(physReg);
+            } else {
+                // 普通虚拟寄存器：查找其已分配的颜色
+                auto colorIt = fpColorMapping.find(neighbor);
+                if (colorIt != fpColorMapping.end()) {
+                    usedColors.insert(colorIt->second);
+                }
             }
         }
     }
@@ -1476,19 +1508,38 @@ std::set<int> ARMRegisterAllocator::getUsedFPColorIndices(int vreg) const {
         Utils::Debug::verbose("检查浮点寄存器 " + VRegPrinter::formatVReg(vreg) + " 的干涉邻居:");
         for (int neighbor : it->second) {
             Utils::Debug::verbose("  邻居: " + VRegPrinter::formatVReg(neighbor));
-            auto colorIt = fpColorMapping.find(neighbor);
-            if (colorIt != fpColorMapping.end()) {
-                // 找到物理寄存器对应的颜色索引
-                ::ARM::Register physReg = colorIt->second;
+
+            // 处理预着色的浮点寄存器（负数编号）
+            if (neighbor < 0) {
+                // 预着色寄存器：从负数编号恢复物理寄存器编号
+                int physRegNum = -(neighbor + 1);
+                ::ARM::Register physReg = static_cast<::ARM::Register>(physRegNum);
+
+                // 查找该物理寄存器在可用浮点寄存器列表中的索引
                 for (int i = 0; i < static_cast<int>(availableFPRegisters.size()); ++i) {
                     if (availableFPRegisters[i] == physReg) {
                         usedColorIndices.insert(i);
-                        Utils::Debug::verbose("    已分配颜色: " + std::to_string(i));
+                        Utils::Debug::verbose("    预着色浮点寄存器冲突，颜色: " + std::to_string(i) +
+                                            " (物理寄存器" + std::to_string(physRegNum) + ")");
                         break;
                     }
                 }
             } else {
-                Utils::Debug::verbose("    未分配颜色");
+                // 普通虚拟寄存器：查找其已分配的颜色
+                auto colorIt = fpColorMapping.find(neighbor);
+                if (colorIt != fpColorMapping.end()) {
+                    // 找到物理寄存器对应的颜色索引
+                    ::ARM::Register physReg = colorIt->second;
+                    for (int i = 0; i < static_cast<int>(availableFPRegisters.size()); ++i) {
+                        if (availableFPRegisters[i] == physReg) {
+                            usedColorIndices.insert(i);
+                            Utils::Debug::verbose("    已分配颜色: " + std::to_string(i));
+                            break;
+                        }
+                    }
+                } else {
+                    Utils::Debug::verbose("    未分配颜色");
+                }
             }
         }
     } else {
@@ -1534,12 +1585,7 @@ void ARMRegisterAllocator::handleSpill(ARMFunction* func, int spilledVReg) {
                        "寄存器 " + VRegPrinter::formatVReg(spilledVReg) +
                        " 分配栈偏移 " + std::to_string(offset));
 
-    // 标记此虚拟寄存器已处理，从溢出集合中移除
-    if (isFloatReg) {
-        spilledFPVRegs.erase(spilledVReg);
-    } else {
-        spilledVRegs.erase(spilledVReg);
-    }
+    // 注意：不在这里从溢出集合中移除，因为调用者会统一清空集合
 }
 
 void ARMRegisterAllocator::analyzeDefUse(ARMInstruction* inst, std::map<int,int>& defs, std::map<int,int>& uses) {
@@ -1604,6 +1650,28 @@ void ARMRegisterAllocator::analyzeDefUse(ARMInstruction* inst, std::map<int,int>
                     }
                 }
                 // 检查内存操作数中的基址寄存器
+                else if (op.isMemory()) {
+                    int baseReg = static_cast<int>(op.getValue());
+                    if (baseReg >= 100 ||
+                        (baseReg >= 0 && baseReg < 100 && specialPhysicalRegs.count(baseReg) > 0)) {
+                        uses[baseReg] = i;
+                    }
+                }
+            }
+            break;
+
+        case ::ARM::Opcode::CMP:
+        case ::ARM::Opcode::FCMP:
+            // 比较指令：所有操作数都是使用，不定义任何寄存器
+            for (size_t i = 0; i < inst->getNumOperands(); ++i) {
+                const auto& op = inst->getOperand(i);
+                if (op.isRegister() && !op.isAlloca()) {
+                    int regNum = static_cast<int>(op.getValue());
+                    if (op.isVirtualRegister() ||
+                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
+                        uses[regNum] = i;
+                    }
+                }
                 else if (op.isMemory()) {
                     int baseReg = static_cast<int>(op.getValue());
                     if (baseReg >= 100 ||
@@ -1702,9 +1770,21 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
     for (auto& bb : func->getBasicBlocks()) {
         std::vector<std::unique_ptr<ARMInstruction>> newInstructions;
 
-        for (auto& inst : bb->getInstructions()) {
+        // 用于条件标志位保护的状态跟踪
+        bool conditionFlagsLive = false;
+        std::vector<std::unique_ptr<ARMInstruction>> pendingStores;
+
+        for (size_t instIndex = 0; instIndex < bb->getInstructions().size(); ++instIndex) {
+            auto& inst = bb->getInstructions()[instIndex];
             totalInstructions++;
             ARMInstruction* armInst = static_cast<ARMInstruction*>(inst.get());
+
+            // 检查下一条指令是否使用条件标志位
+            bool nextInstUsesFlags = false;
+            if (instIndex + 1 < bb->getInstructions().size()) {
+                ARMInstruction* nextInst = static_cast<ARMInstruction*>(bb->getInstructions()[instIndex + 1].get());
+                nextInstUsesFlags = usesConditionFlags(nextInst);
+            }
 
             // 检查指令是否包含虚拟寄存器（包括内存操作数中的基址寄存器）
             bool hasVirtualReg = false;
@@ -1725,6 +1805,10 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
                     }
                 }
             }
+
+            // 检查当前指令是否设置条件标志位
+            bool currentInstSetsFlags = setsConditionFlags(armInst);
+            bool currentInstUsesFlags = usesConditionFlags(armInst);
 
             if (hasSpilledReg) {
                 // 处理包含溢出寄存器的指令
@@ -1759,7 +1843,10 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
                     int stackOffset = func->getSpillSlot(spilledVReg);
                     if (stackOffset != -1) {
                         auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
-                        ldrInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INT));
+                        // 根据溢出寄存器的原始类型确定加载的寄存器类型
+                        MIR::VRegType spilledRegType = getVRegType(spilledVReg);
+                        ARMRegType loadRegType = (spilledRegType == MIR::VRegType::Float) ? ARMRegType::FLOAT : ARMRegType::ADDR;
+                        ldrInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, loadRegType));
 
                         // 检查偏移量是否超出ARM64立即数范围
                         if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0)) {
@@ -1806,7 +1893,7 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
 
                         newInstructions.push_back(std::move(ldrInst));
 
-                        Utils::Debug::verbose("插入LDR: w" + std::to_string(TEMP_REG) +
+                        Utils::Debug::verbose("插入LDR: x" + std::to_string(TEMP_REG) +
                                             " <- [x29, #" + std::to_string(stackOffset) + "] for vreg" + std::to_string(spilledVReg));
                     }
                 }
@@ -1822,12 +1909,15 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
                 newInst->setCondition(armInst->getCondition());
                 newInstructions.push_back(std::move(newInst));
 
-                // 为溢出寄存器的定义插入STR指令
+                // 为溢出寄存器的定义创建STR指令
                 for (int spilledVReg : spilledDefs) {
                     int stackOffset = func->getSpillSlot(spilledVReg);
                     if (stackOffset != -1) {
                         auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
-                        strInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INT));
+                        // 根据溢出寄存器的原始类型确定存储的寄存器类型
+                        MIR::VRegType spilledRegType = getVRegType(spilledVReg);
+                        ARMRegType storeRegType = (spilledRegType == MIR::VRegType::Float) ? ARMRegType::FLOAT : ARMRegType::ADDR;
+                        strInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, storeRegType));
 
                         // 检查偏移量是否超出ARM64立即数范围
                         if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0)) {
@@ -1872,10 +1962,17 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
                             strInst->addOperand(ARMOperand::createMemory(29, stackOffset));
                         }
 
-                        newInstructions.push_back(std::move(strInst));
-
-                        Utils::Debug::verbose("插入STR: w" + std::to_string(TEMP_REG) +
-                                            " -> [x29, #" + std::to_string(stackOffset) + "] for vreg" + std::to_string(spilledVReg));
+                        // 条件标志位保护：如果当前指令设置了条件标志位且下一条指令使用条件标志位，
+                        // 则延迟存储指令直到条件分支指令之后
+                        if (currentInstSetsFlags && nextInstUsesFlags) {
+                            Utils::Debug::info("延迟STR指令以保护条件标志位: vreg" + std::to_string(spilledVReg));
+                            pendingStores.push_back(std::move(strInst));
+                            conditionFlagsLive = true;
+                        } else {
+                            newInstructions.push_back(std::move(strInst));
+                            Utils::Debug::verbose("插入STR: w" + std::to_string(TEMP_REG) +
+                                                " -> [x29, #" + std::to_string(stackOffset) + "] for vreg" + std::to_string(spilledVReg));
+                        }
                     }
                 }
 
@@ -1902,6 +1999,41 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
                 newInst->setCondition(armInst->getCondition());
                 newInstructions.push_back(std::move(newInst));
             }
+
+            // 如果当前指令使用条件标志位，在其后插入之前延迟的存储指令
+            if (currentInstUsesFlags && !pendingStores.empty()) {
+                Utils::Debug::info("条件分支指令后插入延迟的存储指令");
+                for (auto& store : pendingStores) {
+                    newInstructions.push_back(std::move(store));
+                }
+                pendingStores.clear();
+                conditionFlagsLive = false;
+            }
+
+            // 更新条件标志位状态
+            if (currentInstSetsFlags) {
+                conditionFlagsLive = true;
+            } else if (!currentInstUsesFlags && mayCorruptConditionFlags(armInst)) {
+                // 如果指令不使用条件标志位但可能破坏它们，清除条件标志位状态
+                conditionFlagsLive = false;
+                // 插入之前延迟的存储指令
+                if (!pendingStores.empty()) {
+                    Utils::Debug::info("条件标志位被破坏，插入延迟的存储指令");
+                    for (auto& store : pendingStores) {
+                        newInstructions.push_back(std::move(store));
+                    }
+                    pendingStores.clear();
+                }
+            }
+        }
+
+        // 在基本块结束时插入剩余的延迟存储指令
+        if (!pendingStores.empty()) {
+            Utils::Debug::info("基本块结束，插入剩余的延迟存储指令");
+            for (auto& store : pendingStores) {
+                newInstructions.push_back(std::move(store));
+            }
+            pendingStores.clear();
         }
 
         // 替换基本块中的指令
@@ -1910,6 +2042,82 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
 
     Utils::Debug::debug("重写完成: 总指令数=" + std::to_string(totalInstructions) +
                        ", 重写指令数=" + std::to_string(rewrittenInstructions));
+}
+
+bool ARMRegisterAllocator::setsConditionFlags(ARMInstruction* inst) {
+    if (!inst) return false;
+
+    // 检查设置条件标志位的指令
+    switch (inst->getType()) {
+        case ::ARM::Opcode::CMP:
+        case ::ARM::Opcode::FCMP:
+            return true;
+        // 注意：在这个编译器实现中，算术指令默认不设置条件标志位
+        // 只有比较指令会设置条件标志位
+        default:
+            return false;
+    }
+}
+
+bool ARMRegisterAllocator::usesConditionFlags(ARMInstruction* inst) {
+    if (!inst) return false;
+
+    // 检查使用条件标志位的指令
+    switch (inst->getType()) {
+        case ::ARM::Opcode::BCOND:
+            return true;
+        // 条件执行指令
+        case ::ARM::Opcode::CSET:
+            return true;
+        case ::ARM::Opcode::CBZ:
+        case ::ARM::Opcode::CBNZ:
+            return true;
+        default:
+            // 检查是否有条件码（非AL条件）
+            if (inst->getCondition() != ARMCondition::AL) {
+                return true;
+            }
+            return false;
+    }
+}
+
+bool ARMRegisterAllocator::mayCorruptConditionFlags(ARMInstruction* inst) {
+    if (!inst) return false;
+
+    // 在ARM64中，大多数指令都不会破坏条件标志位，除非明确设计为这样做
+    // 只有比较指令和带S后缀的算术指令会设置条件标志位
+    switch (inst->getType()) {
+        // 这些指令不会破坏条件标志位
+        case ::ARM::Opcode::LDR:
+        case ::ARM::Opcode::STR:
+        case ::ARM::Opcode::LDP:
+        case ::ARM::Opcode::STP:
+        case ::ARM::Opcode::MOV:
+        case ::ARM::Opcode::MOVZ:
+        case ::ARM::Opcode::MOVK:
+        case ::ARM::Opcode::MOVN:
+        case ::ARM::Opcode::ADD:
+        case ::ARM::Opcode::SUB:
+        case ::ARM::Opcode::MUL:
+        case ::ARM::Opcode::ADRP:
+        case ::ARM::Opcode::B:
+        case ::ARM::Opcode::BL:
+        case ::ARM::Opcode::RET:
+            return false;
+        // 比较指令会设置条件标志位，但这是预期的行为
+        case ::ARM::Opcode::CMP:
+        case ::ARM::Opcode::FCMP:
+            return false;
+        // 条件分支指令使用条件标志位但不破坏它们
+        case ::ARM::Opcode::BCOND:
+        case ::ARM::Opcode::CBZ:
+        case ::ARM::Opcode::CBNZ:
+        case ::ARM::Opcode::CSET:
+            return false;
+        default:
+            // 保守策略：对于未知指令假设可能破坏条件标志位
+            return true;
+    }
 }
 
 void ARMRegisterAllocator::rewriteInstruction(ARMInstruction* inst) {
@@ -1999,24 +2207,44 @@ void ARMRegisterAllocator::rewriteInstruction(ARMInstruction* inst) {
                     Utils::Debug::verbose("重写浮点寄存器: vreg" + std::to_string(vreg) +
                                         " -> s" + std::to_string(physReg));
                 } else {
-                    if (regType == ARMRegType::INT) {
+                    // 特殊处理地址计算指令：其操作数必须是64位地址寄存器
+                    if ((inst->getType() == ::ARM::Opcode::ADRP && i == 0) ||
+                        (inst->getType() == ::ARM::Opcode::ADD &&
+                         inst->getNumOperands() > 2 &&
+                         inst->getOperand(2).isLo12Symbol())) {
+                        // ADRP指令的目标寄存器和ADD地址计算指令的寄存器必须是64位地址寄存器
+                        operand = ARMOperand::createRegister(physReg, false, ARMRegType::ADDR);
+                        Utils::Debug::verbose("重写地址计算寄存器: vreg" + std::to_string(vreg) +
+                                            " -> x" + std::to_string(physReg));
+                    } else if (regType == ARMRegType::INT) {
                         // 如果原来是32位整数类型，保持不变
                         operand = ARMOperand::createRegister(physReg, false, ARMRegType::INT);
+                        Utils::Debug::verbose("重写32位整数寄存器: vreg" + std::to_string(vreg) +
+                                            " -> w" + std::to_string(physReg));
                     } else {
-                        // 默认使用64位地址类型（适用于大多数情况）
+                        // 对于地址类型或其他类型，使用64位地址类型
                         operand = ARMOperand::createRegister(physReg, false, ARMRegType::ADDR);
+                        Utils::Debug::verbose("重写64位地址寄存器: vreg" + std::to_string(vreg) +
+                                            " -> x" + std::to_string(physReg));
                     }
-                    Utils::Debug::verbose("重写整数寄存器: vreg" + std::to_string(vreg) +
-                                        " -> " + (regType == ARMRegType::INT ? "w" : "x") +
-                                        std::to_string(physReg));
                 }
                 hasRewrite = true;
             } else if (currentFunc->spilledRegs.count(vreg) > 0) {
                 // 已溢出的寄存器：使用临时寄存器X17
                 const int TEMP_REG = 17; // 使用X17避免与ARMAsmPrinter的X16冲突
-                operand = ARMOperand::createRegister(TEMP_REG, false, operand.getRegType());
-                Utils::Debug::verbose("重写溢出寄存器: vreg" + std::to_string(vreg) +
-                                     " -> w" + std::to_string(TEMP_REG));
+                // 保持原始寄存器类型，确保地址寄存器使用64位
+                ARMRegType tempRegType = operand.getRegType();
+                if (tempRegType == ARMRegType::INT) {
+                    // 对于32位整数，保持INT类型
+                    operand = ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INT);
+                    Utils::Debug::verbose("重写溢出寄存器: vreg" + std::to_string(vreg) +
+                                         " -> w" + std::to_string(TEMP_REG));
+                } else {
+                    // 对于地址类型，使用ADDR类型
+                    operand = ARMOperand::createRegister(TEMP_REG, false, ARMRegType::ADDR);
+                    Utils::Debug::verbose("重写溢出寄存器: vreg" + std::to_string(vreg) +
+                                         " -> x" + std::to_string(TEMP_REG));
+                }
                 hasRewrite = true;
             } else {
                 // 既未分配也未溢出的寄存器：使用默认寄存器作为fallback
@@ -2112,7 +2340,10 @@ void ARMRegisterAllocator::handleSpilledRegistersInFunction(ARMFunction* func) {
                 int stackOffset = func->getSpillSlot(spilledVReg);
                 if (stackOffset != -1) {
                     auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
-                    ldrInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INT));
+                    // 根据溢出寄存器的原始类型确定加载的寄存器类型
+                    MIR::VRegType spilledRegType = getVRegType(spilledVReg);
+                    ARMRegType loadRegType = (spilledRegType == MIR::VRegType::Float) ? ARMRegType::FLOAT : ARMRegType::ADDR;
+                    ldrInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, loadRegType));
 
                     // 检查偏移量是否超出ARM64立即数范围
                     if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0)) {
@@ -2199,7 +2430,10 @@ void ARMRegisterAllocator::handleSpilledRegistersInFunction(ARMFunction* func) {
                 int stackOffset = func->getSpillSlot(spilledVReg);
                 if (stackOffset != -1) {
                     auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
-                    strInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INT));
+                    // 根据溢出寄存器的原始类型确定存储的寄存器类型
+                    MIR::VRegType spilledRegType = getVRegType(spilledVReg);
+                    ARMRegType storeRegType = (spilledRegType == MIR::VRegType::Float) ? ARMRegType::FLOAT : ARMRegType::ADDR;
+                    strInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, storeRegType));
 
                     // 检查偏移量是否超出ARM64立即数范围
                     if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0)) {

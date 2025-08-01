@@ -1095,5 +1095,60 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
     }
 }
 
+// 修正栈参数偏移量
+void ARMModule::fixStackParameterOffsets(ARMFunction* func) {
+    if (!func) return;
+
+    Utils::Debug::info("修正函数 " + func->getName() + " 的栈参数偏移量");
+
+    // 计算实际的栈帧大小（与ARMAsmPrinter::printARMFunctionPrologue保持一致）
+    const auto& usedCalleeSaved = func->usedCalleesaved;
+    int calleeSavedCount = usedCalleeSaved.size();
+    int calleeSavedSpace = ((calleeSavedCount + 1) / 2) * 16; // 每对寄存器16字节，向上取整
+    int callerSavedProtectionSpace = 0; // 不再为caller-saved寄存器分配额外的保护空间
+    int totalStackSize = 16 + calleeSavedSpace + callerSavedProtectionSpace;
+
+    Utils::Debug::info("函数 " + func->getName() + " 实际栈帧大小: " + std::to_string(totalStackSize) +
+                      " 字节 (callee-saved寄存器: " + std::to_string(calleeSavedCount) + " 个)");
+
+    // 遍历所有基本块和指令，查找栈参数访问
+    for (auto& bb : func->getBasicBlocks()) {
+        for (auto& inst : bb->getInstructions()) {
+            if (!inst) continue;
+
+            // 检查指令的所有操作数
+            for (size_t i = 0; i < inst->getNumOperands(); ++i) {
+                auto& operand = inst->getOperand(i);
+
+                // 检查是否为栈参数内存操作数
+                if (operand.isMemory() && operand.getValue() == 29) { // 基址寄存器为x29
+                    int offset = operand.getOffset();
+
+                    // 检查是否为特殊标记的栈参数偏移量
+                    if (offset >= 1000 && offset < 1100) {
+                        int paramIndex = offset - 1000;
+
+                        // 计算正确的偏移量
+                        int correctOffset = totalStackSize + 8 * (paramIndex - 8);
+
+                        Utils::Debug::info("[栈参数修正] 参数索引 " + std::to_string(paramIndex) +
+                                         " 偏移量: " + std::to_string(offset) +
+                                         " -> " + std::to_string(correctOffset));
+
+                        // 创建新的内存操作数
+                        auto newOperand = ARMOperand::createMemory(29, correctOffset);
+                        if (operand.isAlloca()) {
+                            newOperand.setAlloca(true);
+                        }
+
+                        // 替换操作数
+                        inst->getOperand(i) = newOperand;
+                    }
+                }
+            }
+        }
+    }
+}
+
 } // namespace ARM
-} // namespace Target 
+} // namespace Target

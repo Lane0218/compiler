@@ -575,7 +575,15 @@ int main(int argc, char **argv)
         } else {
             Utils::Debug::info("Register allocation completed successfully");
         }
-        
+        // 修正栈参数偏移量
+        Utils::Debug::info("Fixing stack parameter offsets...");
+        for (auto& func : armModule->getFunctions()) {
+            if (!func->getExternal()) {
+                armModule->fixStackParameterOffsets(func.get());
+            }
+        }
+        Utils::Debug::info("Stack parameter offset fixing completed");
+
         // 计算栈布局
         Utils::Debug::info("Calculating stack layout...");
         for (auto& func : armModule->getFunctions()) {

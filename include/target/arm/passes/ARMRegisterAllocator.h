@@ -203,6 +203,16 @@ private:
     bool isCrossCallLive(int vreg) const;
 
     /**
+     * @brief 添加caller-saved寄存器的预着色干扰
+     *
+     * 在函数调用点，所有caller-saved寄存器与活跃的虚拟寄存器产生干扰，
+     * 确保虚拟寄存器不会被分配到这些会被函数调用破坏的物理寄存器上
+     *
+     * @param liveVRegs 在函数调用时活跃的虚拟寄存器集合
+     */
+    void addCallerSavedInterferences(const std::set<int>& liveVRegs);
+
+    /**
      * @brief 收集使用的callee-saved寄存器信息
      *
      * 在寄存器分配完成后，遍历colorMapping，识别哪些callee-saved寄存器被使用了，
@@ -437,6 +447,30 @@ private:
      * @param inst ARM指令
      */
     void rewriteInstruction(ARMInstruction* inst);
+
+    /**
+     * @brief 检查指令是否设置条件标志位
+     *
+     * @param inst ARM指令
+     * @return 如果指令设置条件标志位则返回true
+     */
+    bool setsConditionFlags(ARMInstruction* inst);
+
+    /**
+     * @brief 检查指令是否使用条件标志位
+     *
+     * @param inst ARM指令
+     * @return 如果指令使用条件标志位则返回true
+     */
+    bool usesConditionFlags(ARMInstruction* inst);
+
+    /**
+     * @brief 检查指令是否可能破坏条件标志位
+     *
+     * @param inst ARM指令
+     * @return 如果指令可能破坏条件标志位则返回true
+     */
+    bool mayCorruptConditionFlags(ARMInstruction* inst);
 
     /**
      * @brief 处理函数中的溢出寄存器
