@@ -1953,7 +1953,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
 
                 // 从x8/w8移动到x0/w0，使用正确的寄存器类型
                 auto       movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                ARMOperand returnRegOp = ARMOperand::createRegister(0, false, returnRegType);
+                ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0), false, returnRegType);
                 movInst->addOperand(returnRegOp); // x0/w0
                 movInst->addOperand(tempRegOp); // x8/w8
                 armInsts.push_back(std::move(movInst));
@@ -1968,7 +1968,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     // 浮点返回值：使用FMOV指令移动到浮点返回寄存器s0
                     Utils::Debug::info("[RETURN] 浮点寄存器到浮点返回寄存器s0移动");
                     auto       fmovRet = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-                    ARMOperand returnRegOp = ARMOperand::createRegister(0, false, ARMRegType::FLOAT); // s0
+                    ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0, true), false, ARMRegType::FLOAT); // s0
                     fmovRet->addOperand(returnRegOp); // s0
                     fmovRet->addOperand(srcOp); // 浮点寄存器
                     armInsts.push_back(std::move(fmovRet));
@@ -1977,7 +1977,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 {
                     // 整数或地址返回值：使用MOV指令
                     auto       movRet = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                    ARMOperand returnRegOp = ARMOperand::createRegister(0, false, returnRegType);
+                    ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0), false, returnRegType);
                     movRet->addOperand(returnRegOp); // x0/w0
 
                     // 确保源寄存器类型与返回类型匹配
@@ -2011,7 +2011,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
 
                     // 使用FMOV指令将浮点值移动到s0寄存器
                     auto       fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-                    ARMOperand returnRegOp = ARMOperand::createRegister(0, false, ARMRegType::FLOAT); // s0
+                    ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0, true), false, ARMRegType::FLOAT); // s0
                     fmovInst->addOperand(returnRegOp); // s0
                     fmovInst->addOperand(srcOp);
                     armInsts.push_back(std::move(fmovInst));
@@ -2020,7 +2020,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 {
                     // 整数或地址返回值：使用MOV指令
                     auto       movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                    ARMOperand returnRegOp = ARMOperand::createRegister(0, false, returnRegType);
+                    ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0), false, returnRegType);
                     movInst->addOperand(returnRegOp); // x0/w0
                     movInst->addOperand(convertOperand(operand, func));
                     armInsts.push_back(std::move(movInst));
