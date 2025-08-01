@@ -97,19 +97,21 @@ bool ARMRegisterAllocator::runOnFunction(ARMFunction* func) {
         if (!success) {
             // 分配失败，处理溢出
             if (!spilledVRegs.empty() || !spilledFPVRegs.empty()) {
-                int spilledVReg = -1;
-
-                // 优先处理整数寄存器溢出
-                if (!spilledVRegs.empty()) {
-                    spilledVReg = *spilledVRegs.begin();
+                // 处理所有溢出的整数寄存器
+                for (int spilledVReg : spilledVRegs) {
                     Utils::Debug::debug("寄存器分配失败：溢出整数虚拟寄存器 " + VRegPrinter::formatVReg(spilledVReg));
-                } else if (!spilledFPVRegs.empty()) {
-                    spilledVReg = *spilledFPVRegs.begin();
-                    Utils::Debug::debug("寄存器分配失败：溢出浮点虚拟寄存器 " + VRegPrinter::formatVReg(spilledVReg));
+                    handleSpill(func, spilledVReg);
                 }
 
-                // 处理单个溢出寄存器
-                handleSpill(func, spilledVReg);
+                // 处理所有溢出的浮点寄存器
+                for (int spilledVReg : spilledFPVRegs) {
+                    Utils::Debug::debug("寄存器分配失败：溢出浮点虚拟寄存器 " + VRegPrinter::formatVReg(spilledVReg));
+                    handleSpill(func, spilledVReg);
+                }
+
+                // 清空溢出集合，因为已经处理完毕
+                spilledVRegs.clear();
+                spilledFPVRegs.clear();
 
                 // 重新分析活跃性信息（因为插入了新指令）
                 Analysis::ARMLivenessAnalysis livenessAnalysis;
@@ -305,10 +307,22 @@ void ARMRegisterAllocator::collectVirtualRegistersWithTypes(ARMFunction* func,
                             } else {
                                 regType = MIR::VRegType::Float;
                             }
+                        } else if (armInst->getType() == ::ARM::Opcode::ADRP ||
+                                  (armInst->getType() == ::ARM::Opcode::ADD &&
+                                   armInst->getNumOperands() > 2 &&
+                                   armInst->getOperand(2).isLo12Symbol())) {
+                            // ADRP指令和ADD指令（用于地址计算）的寄存器必须是64位地址寄存器
+                            regType = MIR::VRegType::Integer; // 在整数寄存器集合中分配，但重写时使用ADDR类型
                         } else {
                             // 对于非浮点指令，检查操作数的ARM寄存器类型
                             if (operand.getRegType() == ARMRegType::FLOAT) {
                                 regType = MIR::VRegType::Float;
+                            } else if (operand.getRegType() == ARMRegType::ADDR) {
+                                // 地址寄存器类型保持为整数类型，但需要在重写时使用64位寄存器
+                                regType = MIR::VRegType::Integer;
+                            } else {
+                                // ARMRegType::INT - 32位整数寄存器
+                                regType = MIR::VRegType::Integer;
                             }
                         }
 
@@ -1571,12 +1585,7 @@ void ARMRegisterAllocator::handleSpill(ARMFunction* func, int spilledVReg) {
                        "寄存器 " + VRegPrinter::formatVReg(spilledVReg) +
                        " 分配栈偏移 " + std::to_string(offset));
 
-    // 标记此虚拟寄存器已处理，从溢出集合中移除
-    if (isFloatReg) {
-        spilledFPVRegs.erase(spilledVReg);
-    } else {
-        spilledVRegs.erase(spilledVReg);
-    }
+    // 注意：不在这里从溢出集合中移除，因为调用者会统一清空集合
 }
 
 void ARMRegisterAllocator::analyzeDefUse(ARMInstruction* inst, std::map<int,int>& defs, std::map<int,int>& uses) {
@@ -1796,7 +1805,10 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
                     int stackOffset = func->getSpillSlot(spilledVReg);
                     if (stackOffset != -1) {
                         auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
-                        ldrInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INT));
+                        // 根据溢出寄存器的原始类型确定加载的寄存器类型
+                        MIR::VRegType spilledRegType = getVRegType(spilledVReg);
+                        ARMRegType loadRegType = (spilledRegType == MIR::VRegType::Float) ? ARMRegType::FLOAT : ARMRegType::ADDR;
+                        ldrInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, loadRegType));
 
                         // 检查偏移量是否超出ARM64立即数范围
                         if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0)) {
@@ -1843,7 +1855,7 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
 
                         newInstructions.push_back(std::move(ldrInst));
 
-                        Utils::Debug::verbose("插入LDR: w" + std::to_string(TEMP_REG) +
+                        Utils::Debug::verbose("插入LDR: x" + std::to_string(TEMP_REG) +
                                             " <- [x29, #" + std::to_string(stackOffset) + "] for vreg" + std::to_string(spilledVReg));
                     }
                 }
@@ -1864,7 +1876,10 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
                     int stackOffset = func->getSpillSlot(spilledVReg);
                     if (stackOffset != -1) {
                         auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
-                        strInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INT));
+                        // 根据溢出寄存器的原始类型确定存储的寄存器类型
+                        MIR::VRegType spilledRegType = getVRegType(spilledVReg);
+                        ARMRegType storeRegType = (spilledRegType == MIR::VRegType::Float) ? ARMRegType::FLOAT : ARMRegType::ADDR;
+                        strInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, storeRegType));
 
                         // 检查偏移量是否超出ARM64立即数范围
                         if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0)) {
@@ -2036,24 +2051,44 @@ void ARMRegisterAllocator::rewriteInstruction(ARMInstruction* inst) {
                     Utils::Debug::verbose("重写浮点寄存器: vreg" + std::to_string(vreg) +
                                         " -> s" + std::to_string(physReg));
                 } else {
-                    if (regType == ARMRegType::INT) {
+                    // 特殊处理地址计算指令：其操作数必须是64位地址寄存器
+                    if ((inst->getType() == ::ARM::Opcode::ADRP && i == 0) ||
+                        (inst->getType() == ::ARM::Opcode::ADD &&
+                         inst->getNumOperands() > 2 &&
+                         inst->getOperand(2).isLo12Symbol())) {
+                        // ADRP指令的目标寄存器和ADD地址计算指令的寄存器必须是64位地址寄存器
+                        operand = ARMOperand::createRegister(physReg, false, ARMRegType::ADDR);
+                        Utils::Debug::verbose("重写地址计算寄存器: vreg" + std::to_string(vreg) +
+                                            " -> x" + std::to_string(physReg));
+                    } else if (regType == ARMRegType::INT) {
                         // 如果原来是32位整数类型，保持不变
                         operand = ARMOperand::createRegister(physReg, false, ARMRegType::INT);
+                        Utils::Debug::verbose("重写32位整数寄存器: vreg" + std::to_string(vreg) +
+                                            " -> w" + std::to_string(physReg));
                     } else {
-                        // 默认使用64位地址类型（适用于大多数情况）
+                        // 对于地址类型或其他类型，使用64位地址类型
                         operand = ARMOperand::createRegister(physReg, false, ARMRegType::ADDR);
+                        Utils::Debug::verbose("重写64位地址寄存器: vreg" + std::to_string(vreg) +
+                                            " -> x" + std::to_string(physReg));
                     }
-                    Utils::Debug::verbose("重写整数寄存器: vreg" + std::to_string(vreg) +
-                                        " -> " + (regType == ARMRegType::INT ? "w" : "x") +
-                                        std::to_string(physReg));
                 }
                 hasRewrite = true;
             } else if (currentFunc->spilledRegs.count(vreg) > 0) {
                 // 已溢出的寄存器：使用临时寄存器X17
                 const int TEMP_REG = 17; // 使用X17避免与ARMAsmPrinter的X16冲突
-                operand = ARMOperand::createRegister(TEMP_REG, false, operand.getRegType());
-                Utils::Debug::verbose("重写溢出寄存器: vreg" + std::to_string(vreg) +
-                                     " -> w" + std::to_string(TEMP_REG));
+                // 保持原始寄存器类型，确保地址寄存器使用64位
+                ARMRegType tempRegType = operand.getRegType();
+                if (tempRegType == ARMRegType::INT) {
+                    // 对于32位整数，保持INT类型
+                    operand = ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INT);
+                    Utils::Debug::verbose("重写溢出寄存器: vreg" + std::to_string(vreg) +
+                                         " -> w" + std::to_string(TEMP_REG));
+                } else {
+                    // 对于地址类型，使用ADDR类型
+                    operand = ARMOperand::createRegister(TEMP_REG, false, ARMRegType::ADDR);
+                    Utils::Debug::verbose("重写溢出寄存器: vreg" + std::to_string(vreg) +
+                                         " -> x" + std::to_string(TEMP_REG));
+                }
                 hasRewrite = true;
             } else {
                 // 既未分配也未溢出的寄存器：使用默认寄存器作为fallback
@@ -2149,7 +2184,10 @@ void ARMRegisterAllocator::handleSpilledRegistersInFunction(ARMFunction* func) {
                 int stackOffset = func->getSpillSlot(spilledVReg);
                 if (stackOffset != -1) {
                     auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
-                    ldrInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INT));
+                    // 根据溢出寄存器的原始类型确定加载的寄存器类型
+                    MIR::VRegType spilledRegType = getVRegType(spilledVReg);
+                    ARMRegType loadRegType = (spilledRegType == MIR::VRegType::Float) ? ARMRegType::FLOAT : ARMRegType::ADDR;
+                    ldrInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, loadRegType));
 
                     // 检查偏移量是否超出ARM64立即数范围
                     if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0)) {
@@ -2236,7 +2274,10 @@ void ARMRegisterAllocator::handleSpilledRegistersInFunction(ARMFunction* func) {
                 int stackOffset = func->getSpillSlot(spilledVReg);
                 if (stackOffset != -1) {
                     auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
-                    strInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INT));
+                    // 根据溢出寄存器的原始类型确定存储的寄存器类型
+                    MIR::VRegType spilledRegType = getVRegType(spilledVReg);
+                    ARMRegType storeRegType = (spilledRegType == MIR::VRegType::Float) ? ARMRegType::FLOAT : ARMRegType::ADDR;
+                    strInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, storeRegType));
 
                     // 检查偏移量是否超出ARM64立即数范围
                     if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0)) {

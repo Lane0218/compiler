@@ -302,13 +302,13 @@ ARMOperand ARMInstrSelect::convertOperand(const MIR::MachineOperand& mirOp,ARMFu
             int regNum=mirOp.getMemoryBaseReg();
             int offset = mirOp.getMemoryOffset();
 
-            // 检查是否为栈参数访问（基址寄存器为29即帧指针，且偏移量在栈参数范围内）
-            if (regNum == 29 && offset >= 16 && offset < 512) {
-                // 栈参数访问，保持使用帧指针（x29）访问
-                // 在ARM64调用约定中，栈参数应该通过帧指针访问
-                // 帧指针在函数序言中被设置为指向调用者的栈帧
+            // 检查是否为栈参数访问（基址寄存器为29即帧指针，且偏移量为特殊标记）
+            if (regNum == 29 && offset >= 1000 && offset < 1100) {
+                // 栈参数访问，保持特殊标记，在寄存器分配后的修正阶段处理
+                // 这样可以使用准确的callee-saved寄存器信息
 
-                Utils::Debug::info("[栈参数] 栈参数访问: FP偏移 " + std::to_string(offset));
+                Utils::Debug::info("[栈参数] 栈参数访问标记: 偏移量 " + std::to_string(offset) +
+                                 " (将在寄存器分配后修正)");
 
                 auto armOpr = ARMOperand::createMemory(regNum, offset);
                 if(func->allocas.find(regNum)!=func->allocas.end())
@@ -1188,8 +1188,14 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                     // 检查内存操作数的偏移量是否超出ARM64立即数范围
                     if (src.isMemory()) {
                         int offset = src.getOffset();
+                        int baseReg = src.getValue();
+
+                        // 检查是否为栈参数访问（基址寄存器为29且偏移量为特殊标记）
+                        bool isStackParam = (baseReg == 29 && offset >= 1000 && offset < 1100);
+
                         // ARM64 LDR指令的偏移量范围：-256到+252（4字节对齐）
-                        if (offset < -256 || offset > 252 || (offset % 4 != 0)) {
+                        // 对于栈参数，暂时跳过大偏移量处理，在后续阶段修正
+                        if (!isStackParam && (offset < -256 || offset > 252 || (offset % 4 != 0))) {
                             // 偏移量超出范围，需要分解为基址+偏移量
                             int baseReg = src.getValue();
                             int tempReg = func->createTempVirtualRegister();
@@ -1311,10 +1317,15 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                     // 检查目标内存操作数的偏移量是否超出ARM64立即数范围
                     if (dst.isMemory()) {
                         int offset = dst.getOffset();
+                        int baseReg = dst.getValue();
+
+                        // 检查是否为栈参数访问（基址寄存器为29且偏移量为特殊标记）
+                        bool isStackParam = (baseReg == 29 && offset >= 1000 && offset < 1100);
+
                         // ARM64 STR指令的偏移量范围：-256到+252（4字节对齐）
-                        if (offset < -256 || offset > 252 || (offset % 4 != 0)) {
+                        // 对于栈参数，暂时跳过大偏移量处理，在后续阶段修正
+                        if (!isStackParam && (offset < -256 || offset > 252 || (offset % 4 != 0))) {
                             // 偏移量超出范围，需要分解为基址+偏移量
-                            int baseReg = dst.getValue();
                             int tempReg = func->createTempVirtualRegister();
 
                             // 1. 计算新的基址：ADD tempReg, baseReg, #offset

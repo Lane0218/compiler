@@ -269,7 +269,10 @@ public:
 
     // 大立即数加载
     std::vector<std::unique_ptr<ARMInstruction>> loadLargeImmediate(int64_t imm, int destReg);
-    
+
+    // 栈参数偏移量修正
+    void fixStackParameterOffsets(ARMFunction* func);
+
     // 寄存器宽度管理
     void recordRegWidthCheck() { regWidthStats.totalChecks++; }
     void recordRegWidthMismatch() { regWidthStats.mismatchCount++; }
