@@ -149,9 +149,8 @@ public:
     int getSpillSlot(int vreg) const;
 
     
-    // 虚拟寄存器管理
-    int getNextVirtualRegister() const { return 200; } // 暂时固定值，后续扩展
-    int createTempVirtualRegister(); // 创建临时虚拟寄存器
+    // 虚拟寄存器管理已移至VirtualRegisterManager统一管理
+    // 直接使用 VirtualRegisterManager::allocateARMTempRegister(ARMRegType type)
     
     // Statistics
     size_t getInstructionCount() const;

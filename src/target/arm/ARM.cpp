@@ -172,12 +172,8 @@ int ARMFunction::getSpillSlot(int vreg) const
 
 
 
-int ARMFunction::createTempVirtualRegister()
-{
-    int regId = VirtualRegisterManager::allocateARMTempRegister();
-    DEBUG_INFO("[调试] 创建临时寄存器: " + VRegPrinter::formatVReg(regId));
-    return regId;
-}
+// 虚拟寄存器管理已移至VirtualRegisterManager统一管理
+// 直接使用 VirtualRegisterManager::allocateARMTempRegister(ARMRegType type)
 
 size_t ARMFunction::getInstructionCount() const
 {
@@ -361,7 +357,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64
 
     if (low16 != 0 || (mid16 == 0 && high16 == 0 && top16 == 0)) {
         auto movzInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVZ);
-        movzInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::ADDR));
+        movzInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::POINTER));
         movzInst->addOperand(ARMOperand::createImmediate(low16));
         movzInst->addOperand(ARMOperand::createImmediate(0)); // lsl #0
         instructions.push_back(std::move(movzInst));
@@ -372,7 +368,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64
     if (mid16 != 0) {
         ARMInstrType instrType = firstMove ? ARMInstrType::MOVZ : ARMInstrType::MOVK;
         auto movInst = std::make_unique<ARMInstruction>(instrType);
-        movInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::ADDR));
+        movInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::POINTER));
         movInst->addOperand(ARMOperand::createImmediate(mid16));
         movInst->addOperand(ARMOperand::createImmediate(16)); // lsl #16
         instructions.push_back(std::move(movInst));
@@ -382,7 +378,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64
     if (high16 != 0) {
         ARMInstrType instrType = firstMove ? ARMInstrType::MOVZ : ARMInstrType::MOVK;
         auto movInst = std::make_unique<ARMInstruction>(instrType);
-        movInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::ADDR));
+        movInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::POINTER));
         movInst->addOperand(ARMOperand::createImmediate(high16));
         movInst->addOperand(ARMOperand::createImmediate(32)); // lsl #32
         instructions.push_back(std::move(movInst));
@@ -392,7 +388,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64
     if (top16 != 0) {
         ARMInstrType instrType = firstMove ? ARMInstrType::MOVZ : ARMInstrType::MOVK;
         auto movInst = std::make_unique<ARMInstruction>(instrType);
-        movInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::ADDR));
+        movInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::POINTER));
         movInst->addOperand(ARMOperand::createImmediate(top16));
         movInst->addOperand(ARMOperand::createImmediate(48)); // lsl #48
         instructions.push_back(std::move(movInst));
@@ -402,8 +398,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64
     // 如果是负数，需要取反
     if (isNegative) {
         auto negInst = std::make_unique<ARMInstruction>(ARMInstrType::NEG);
-        negInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::ADDR));
-        negInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::ADDR));
+        negInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::POINTER));
+        negInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::POINTER));
         instructions.push_back(std::move(negInst));
     }
 
@@ -437,7 +433,7 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                                     // 跳过这个操作数的处理，保持原样
                                 } else {
                                     // 创建LDR指令先加载alloca变量到临时寄存器
-                                    int tempReg = func->createTempVirtualRegister();
+                                    int tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
                                     auto ldrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
                                     ldrInst->addOperand(ARMOperand::createRegister(tempReg, false, op.getRegType()));
                                     ldrInst->addOperand(ARMOperand::createMemory(29, offset));
@@ -555,7 +551,7 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                     }
                     if(offset==0)
                     {
-                        auto op1=ARMOperand::createRegister(29,0,ARMRegType::ADDR);
+                        auto op1=ARMOperand::createRegister(29,0,ARMRegType::POINTER);
                         insertInst->addOperand(op0);
                         insertInst->addOperand(op1);
                         insertInst->addOperand(op2);
@@ -563,10 +559,10 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                     }
                     else
                     {
-                        auto x29Reg=ARMOperand::createRegister(29,0,ARMRegType::ADDR);
+                        auto x29Reg=ARMOperand::createRegister(29,0,ARMRegType::POINTER);
                         auto insertAddInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::SUB);
-                        int tempRegNum= func->createTempVirtualRegister();
-                        auto tempReg=ARMOperand::createRegister(tempRegNum, false, ARMRegType::ADDR);
+                        int tempRegNum= VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+                        auto tempReg=ARMOperand::createRegister(tempRegNum, false, ARMRegType::POINTER);
                         long imm=offset*-1;
                         if(imm>=0&&imm<0x0FFF)
                         {
@@ -579,8 +575,8 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                         {
                             auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
                             auto immOprd=ARMOperand::createImmediate(imm);
-                            int tempRegNum2= func->createTempVirtualRegister();
-                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            int tempRegNum2= VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::POINTER);
                             insertMovInst->addOperand(tempReg2);
                             insertMovInst->addOperand(immOprd);
                             newInstructions.push_back(std::move(insertMovInst));
@@ -592,8 +588,8 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                         {
                             auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
                             auto immOprd=ARMOperand::createLargeImmediate(imm);
-                            int tempRegNum2= func->createTempVirtualRegister();
-                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            int tempRegNum2= VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::POINTER);
                             insertLdrInst->addOperand(tempReg2);
                             insertLdrInst->addOperand(immOprd);
                             newInstructions.push_back(std::move(insertLdrInst));
@@ -665,8 +661,8 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                             newInstructions.push_back(std::move(insertInst));
                         } else {
                             // 大偏移量，需要使用临时寄存器
-                            int tempReg = func->createTempVirtualRegister();
-                            auto tempRegOp = ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR);
+                            int tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+                            auto tempRegOp = ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER);
 
                             // 先加载大立即数到临时寄存器
                             if (absOffset < 0x10000) {
@@ -757,7 +753,7 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                     }
                     if(offset==0)
                     {
-                        auto op1=ARMOperand::createRegister(29,0,ARMRegType::ADDR);
+                        auto op1=ARMOperand::createRegister(29,0,ARMRegType::POINTER);
                         insertInst->addOperand(op0);
                         insertInst->addOperand(op1);
                         newInstructions.push_back(std::move(insertInst));
@@ -765,7 +761,7 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                     else
                     {
                         auto insertInst=std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::SUB);
-                        auto x29Reg=ARMOperand::createRegister(29,0,ARMRegType::ADDR);
+                        auto x29Reg=ARMOperand::createRegister(29,0,ARMRegType::POINTER);
                         long imm=offset*(-1);
                         if(imm>=0&&imm<0x0FFF)
                         {
@@ -778,8 +774,8 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                         {
                             auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
                             auto immOprd=ARMOperand::createImmediate(imm);
-                            int tempRegNum2= func->createTempVirtualRegister();
-                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            int tempRegNum2= VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::POINTER);
                             insertMovInst->addOperand(tempReg2);
                             insertMovInst->addOperand(immOprd);
                             newInstructions.push_back(std::move(insertMovInst));
@@ -791,8 +787,8 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                         {
                             auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
                             auto immOprd=ARMOperand::createLargeImmediate(imm);
-                            int tempRegNum2= func->createTempVirtualRegister();
-                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            int tempRegNum2= VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::POINTER);
                             insertLdrInst->addOperand(tempReg2);
                             insertLdrInst->addOperand(immOprd);
                             newInstructions.push_back(std::move(insertLdrInst));
@@ -1078,8 +1074,8 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                             // 1. 计算新的基址：ADD x16, baseReg, #offset
                             if (offset >= -4095 && offset <= 4095) {
                                 auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
-                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
                                 addInst->addOperand(ARMOperand::createImmediate(offset));
                                 newInstructions.push_back(std::move(addInst));
                             } else {
@@ -1088,9 +1084,9 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                                     newInstructions.push_back(std::move(inst));
                                 }
                                 auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
-                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
-                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
                                 newInstructions.push_back(std::move(addInst));
                             }
 
@@ -1130,13 +1126,13 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                             if (offset < -256 || offset > 252 || (offset % 4 != 0)) {
                                 // 偏移量超出范围，需要分解为基址+偏移量
                                 int baseReg = memOp.getValue();
-                                int tempReg = func->createTempVirtualRegister();
+                                int tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
 
                                 // 1. 计算新的基址：ADD tempReg, baseReg, #offset
                                 if (offset >= -4095 && offset <= 4095) {
                                     auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                                    addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
-                                    addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                    addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
                                     addInst->addOperand(ARMOperand::createImmediate(offset));
                                     newInstructions.push_back(std::move(addInst));
                                 } else {
@@ -1145,9 +1141,9 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                                         newInstructions.push_back(std::move(inst));
                                     }
                                     auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                                    addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
-                                    addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
-                                    addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                                    addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
                                     newInstructions.push_back(std::move(addInst));
                                 }
 
@@ -1173,8 +1169,8 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                         {
                             auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
                             auto immOprd=ARMOperand::createImmediate(additionalStackSize);
-                            int tempRegNum2= func->createTempVirtualRegister();
-                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            int tempRegNum2= VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::POINTER);
                             insertMovInst->addOperand(tempReg2);
                             insertMovInst->addOperand(immOprd);
                             newInstructions.push_back(std::move(insertMovInst));
@@ -1184,8 +1180,8 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                         {
                             auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
                             auto immOprd=ARMOperand::createLargeImmediate(additionalStackSize);
-                            int tempRegNum2= func->createTempVirtualRegister();
-                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                            int tempRegNum2= VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+                            auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::POINTER);
                             insertLdrInst->addOperand(tempReg2);
                             insertLdrInst->addOperand(immOprd);
                             newInstructions.push_back(std::move(insertLdrInst));
@@ -1213,8 +1209,8 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                     {
                         auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
                         auto immOprd=ARMOperand::createImmediate(additionalStackSize);
-                        int tempRegNum2= func->createTempVirtualRegister();
-                        auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                        int tempRegNum2= VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+                        auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::POINTER);
                         insertMovInst->addOperand(tempReg2);
                         insertMovInst->addOperand(immOprd);
                         newInstructions.push_back(std::move(insertMovInst));
@@ -1224,8 +1220,8 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                     {
                         auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
                         auto immOprd=ARMOperand::createLargeImmediate(additionalStackSize);
-                        int tempRegNum2= func->createTempVirtualRegister();
-                        auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                        int tempRegNum2= VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+                        auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::POINTER);
                         insertLdrInst->addOperand(tempReg2);
                         insertLdrInst->addOperand(immOprd);
                         newInstructions.push_back(std::move(insertLdrInst));
@@ -1253,8 +1249,8 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                             // 1. 计算新的基址：ADD x16, baseReg, #offset
                             if (offset >= -4095 && offset <= 4095) {
                                 auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
-                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
                                 addInst->addOperand(ARMOperand::createImmediate(offset));
                                 newInstructions.push_back(std::move(addInst));
                             } else {
@@ -1263,9 +1259,9 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                                     newInstructions.push_back(std::move(inst));
                                 }
                                 auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
-                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
-                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
                                 newInstructions.push_back(std::move(addInst));
                             }
 
@@ -1290,13 +1286,13 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                         if (offset < -256 || offset > 252 || (offset % 4 != 0)) {
                             // 偏移量超出范围，需要分解为基址+偏移量
                             int baseReg = memOp.getValue();
-                            int tempReg = func->createTempVirtualRegister();
+                            int tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
 
                             // 1. 计算新的基址：ADD tempReg, baseReg, #offset
                             if (offset >= -4095 && offset <= 4095) {
                                 auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                                addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
-                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
                                 addInst->addOperand(ARMOperand::createImmediate(offset));
                                 newInstructions.push_back(std::move(addInst));
                             } else {
@@ -1305,9 +1301,9 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                                     newInstructions.push_back(std::move(inst));
                                 }
                                 auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                                addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
-                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
-                                addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                                addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
                                 newInstructions.push_back(std::move(addInst));
                             }
 
@@ -1336,7 +1332,7 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
             for(int i=0;i<armInst->getNumOperands();++i)
             {
                 auto op=armInst->getOperand(i);
-                if (op.isRegister()&&op.getValue() >= 100&&op.isAlloca()) {
+                if (op.isRegister() && VirtualRegisterManager::isVirtualRegister(op.getValue()) && op.isAlloca()) {
                     int offset=getVarOffset(func,op.getValue());
                     if (offset == -1 || offset == -2 || offset == -3) {
                         Utils::Debug::error("addCallerSaved_and_adjustLocalVariable: 获取偏移量失败，寄存器 " +
@@ -1350,14 +1346,14 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                     if (offset < -256 || offset > 252 || (offset % 4 != 0)) {
                         // 偏移量超出范围，需要分解为基址+偏移量
                         hasLargeOffset = true;
-                        int tempReg = func->createTempVirtualRegister();
+                        int tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
 
                         // 检查偏移量是否超出ADD指令的立即数范围
                         if (offset >= -4095 && offset <= 4095) {
                             // 偏移量在ADD指令范围内，直接使用ADD
                             auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
+                            addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
                             addInst->addOperand(ARMOperand::createImmediate(offset));
                             newInstructions.push_back(std::move(addInst));
                         } else {
@@ -1370,9 +1366,9 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
 
                             // 2. ADD tempReg, x29, tempReg
                             auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
+                            addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
+                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
                             newInstructions.push_back(std::move(addInst));
                         }
 
@@ -1412,13 +1408,13 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                     if (offset < -256 || offset > 252 || (offset % 4 != 0)) {
                         // 偏移量超出范围，需要分解为基址+偏移量
                         int baseReg = memOp.getValue();
-                        int tempReg = func->createTempVirtualRegister();
+                        int tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
 
                         // 1. 计算新的基址：ADD tempReg, baseReg, #offset
                         if (offset >= -4095 && offset <= 4095) {
                             auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
+                            addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
                             addInst->addOperand(ARMOperand::createImmediate(offset));
                             newInstructions.push_back(std::move(addInst));
                         } else {
@@ -1427,9 +1423,9 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                                 newInstructions.push_back(std::move(inst));
                             }
                             auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
-                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
+                            addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
+                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
                             newInstructions.push_back(std::move(addInst));
                         }
 
@@ -1460,13 +1456,13 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                 if (offset < -256 || offset > 252 || (offset % 4 != 0)) {
                     // 偏移量超出范围，需要分解为基址+偏移量
                     int baseReg = memOp.getValue();
-                    int tempReg = func->createTempVirtualRegister();
+                    int tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
 
                     // 1. 计算新的基址：ADD tempReg, baseReg, #offset
                     if (offset >= -4095 && offset <= 4095) {
                         auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                        addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
-                        addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
+                        addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
+                        addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
                         addInst->addOperand(ARMOperand::createImmediate(offset));
                         newInstructions.push_back(std::move(addInst));
                     } else {
@@ -1475,9 +1471,9 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                             newInstructions.push_back(std::move(inst));
                         }
                         auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                        addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
-                        addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::ADDR));
-                        addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::ADDR));
+                        addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
+                        addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
+                        addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
                         newInstructions.push_back(std::move(addInst));
                     }
 
@@ -1503,8 +1499,8 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
             {
                 auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
                 auto immOprd=ARMOperand::createImmediate(additionalStackSize);
-                int tempRegNum2= func->createTempVirtualRegister();
-                auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                int tempRegNum2= VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+                auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::POINTER);
                 insertMovInst->addOperand(tempReg2);
                 insertMovInst->addOperand(immOprd);
                 newInstructions.push_back(std::move(insertMovInst));
@@ -1514,8 +1510,8 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
             {
                 auto insertLdrInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::LDR);
                 auto immOprd=ARMOperand::createLargeImmediate(additionalStackSize);
-                int tempRegNum2= func->createTempVirtualRegister();
-                auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::ADDR);
+                int tempRegNum2= VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+                auto tempReg2=ARMOperand::createRegister(tempRegNum2, false, ARMRegType::POINTER);
                 insertLdrInst->addOperand(tempReg2);
                 insertLdrInst->addOperand(immOprd);
                 newInstructions.push_back(std::move(insertLdrInst));

@@ -115,13 +115,7 @@ private:
                                         std::set<int>& intVRegs,
                                         std::set<int>& fpVRegs);
 
-    /**
-     * @brief 获取虚拟寄存器的类型
-     *
-     * @param vreg 虚拟寄存器ID
-     * @return 寄存器类型
-     */
-    MIR::VRegType getVRegType(int vreg) const;
+    // getVRegType 已删除，统一使用 VirtualRegisterManager::getRegisterType()
 
     /**
      * @brief 判断指令是否为浮点指令
@@ -357,13 +351,7 @@ private:
      */
     bool selectFP(std::stack<int>& simplifyStack, const std::set<int>& spillCandidates);
 
-    /**
-     * @brief 检查浮点虚拟寄存器是否跨函数调用存活
-     *
-     * @param vreg 浮点虚拟寄存器
-     * @return true 如果跨函数调用存活
-     */
-    bool isCrossCallLiveFP(int vreg) const;
+    // isCrossCallLiveFP 已删除，合并到 isCrossCallLive() 中
 
     // ===== 溢出处理 =====
     
@@ -490,8 +478,7 @@ private:
     std::set<int> crossCallLiveVRegs;
     std::set<int> crossCallLiveFPVRegs; // 跨函数调用存活的浮点虚拟寄存器
 
-    // 虚拟寄存器类型映射
-    std::map<int, MIR::VRegType> vregTypeMap;
+    // vregTypeMap 已删除，类型信息由 VirtualRegisterManager 统一管理
 
     // Move指令信息（用于寄存器合并优化）
     struct MoveInstruction {

@@ -1,5 +1,6 @@
 #include "MIRUtils.h"
 #include "Debug.h"
+#include "utils/VirtualRegister.h"
 #include <algorithm>
 #include <cassert>
 #include <iomanip>
@@ -16,7 +17,7 @@ MIR::VRegType TypeConverter::convertIRTypeToVRegType(sysy::Type *irType)
     if (!irType)
     {
         Utils::Debug::warn("TypeConverter: null IR type, defaulting to Integer");
-        return MIR::VRegType::Integer;
+        return MIR::VRegType::INTEGER;
     }
 
     // Utils::Debug::verbose("TypeConverter", "Converting type: " + irType->print(std::ostream & os));
@@ -25,18 +26,18 @@ MIR::VRegType TypeConverter::convertIRTypeToVRegType(sysy::Type *irType)
     {
     case sysy::Type::kI1:
     case sysy::Type::kI32:
-        return VRegType::Integer;
+        return VRegType::INTEGER;
     case sysy::Type::kFloat:
-        return VRegType::Float;
+        return VRegType::FLOAT;
     case sysy::Type::kPointer:
     case sysy::Type::kArray:
-        return VRegType::Pointer;
+        return VRegType::POINTER;
     case sysy::Type::kVoid:
     case sysy::Type::kLabel:
     case sysy::Type::kFunction:
     default:
         DEBUG_WARN("TypeConverter: unsupported IR type, defaulting to Integer");
-        return VRegType::Integer;
+        return VRegType::INTEGER;
     }
 }
 
@@ -44,11 +45,11 @@ size_t TypeConverter::getTypeSize(VRegType type)
 {
     switch (type)
     {
-    case VRegType::Integer:
+    case VRegType::INTEGER:
         return Constants::INT_SIZE;
-    case VRegType::Float:
+    case VRegType::FLOAT:
         return Constants::FLOAT_SIZE;
-    case VRegType::Pointer:
+    case VRegType::POINTER:
         return Constants::POINTER_SIZE;
     default:
         DEBUG_WARN("TypeConverter: unknown VRegType, defaulting to 4 bytes");
@@ -102,11 +103,11 @@ size_t TypeConverter::getTypeAlignment(VRegType type)
 {
     switch (type)
     {
-    case VRegType::Integer:
+    case VRegType::INTEGER:
         return Constants::INT_ALIGNMENT;
-    case VRegType::Float:
+    case VRegType::FLOAT:
         return Constants::FLOAT_ALIGNMENT;
-    case VRegType::Pointer:
+    case VRegType::POINTER:
         return Constants::POINTER_ALIGNMENT;
     default:
         DEBUG_WARN("TypeConverter: unknown VRegType, defaulting to 4-byte alignment");
@@ -132,7 +133,7 @@ bool TypeConverter::canImplicitlyCast(VRegType from, VRegType to)
         return true;
 
     // 整数和指针之间可以转换
-    if ((from == VRegType::Integer && to == VRegType::Pointer) || (from == VRegType::Pointer && to == VRegType::Integer))
+    if ((from == VRegType::INTEGER && to == VRegType::POINTER) || (from == VRegType::POINTER && to == VRegType::INTEGER))
     {
         return true;
     }
@@ -145,11 +146,11 @@ std::string TypeConverter::getTypeName(VRegType type)
 {
     switch (type)
     {
-    case VRegType::Integer:
+    case VRegType::INTEGER:
         return "i32";
-    case VRegType::Float:
+    case VRegType::FLOAT:
         return "f32";
-    case VRegType::Pointer:
+    case VRegType::POINTER:
         return "ptr";
     default:
         return "unknown";
@@ -196,7 +197,7 @@ MachineOperand OperandFactory::createVirtualReg(int regId, VRegType type)
 
 MachineOperand OperandFactory::createTempVirtualReg(VRegType type)
 {
-    int tempId = VirtualRegisterManager::allocateMIRTempRegister();
+    int tempId = VirtualRegisterManager::allocateMIRTempRegister(type);
     DEBUG_VERBOSE("OperandFactory: creating temporary virtual register " + VRegPrinter::formatVReg(tempId) + " (" + TypeConverter::getTypeName(type) + ")");
     return MachineOperand::createVReg(tempId, type);
 }
@@ -204,7 +205,7 @@ MachineOperand OperandFactory::createTempVirtualReg(VRegType type)
 MachineOperand OperandFactory::createPhysicalReg(int regId, VRegType type)
 {
     DEBUG_VERBOSE("OperandFactory: creating physical register r" + std::to_string(regId) + " (" + TypeConverter::getTypeName(type) + ")");
-    return MachineOperand::createPhysReg(regId, type);
+    return MachineOperand::createVReg(VirtualRegisterManager::getPhysicalRegister(regId), type);
 }
 
 MachineOperand OperandFactory::createImmediate(int32_t value)
@@ -1273,13 +1274,7 @@ bool MIRValidator::validateOperand(const MachineOperand &operand, std::vector<st
             valid = false;
         }
         break;
-    case OperandType::PhysicalRegister:
-        if (operand.getPhysicalReg() < Constants::MIN_PHYSICAL_REG || operand.getPhysicalReg() > Constants::MAX_PHYSICAL_REG)
-        {
-            errors.push_back("Physical register ID out of range: " + std::to_string(operand.getPhysicalReg()));
-            valid = false;
-        }
-        break;
+    // 物理寄存器通过 VirtualRegisterManager::isPhysicalRegister() 判断
     case OperandType::BasicBlockLabel:
         if (!operand.getTargetBlock())
         {
@@ -1423,7 +1418,7 @@ bool MIRValidator::validateTypeConsistency(const MachineFunction *function, std:
                     {
                         int  regId = operand.getVirtualReg();
                         auto it = vregs.find(regId);
-                        if (it != vregs.end() && it->second != VRegType::Float)
+                        if (it != vregs.end() && it->second != VRegType::FLOAT)
                         {
                             errors.push_back("Floating-point operation uses non-float register v" + std::to_string(regId));
                             valid = false;
@@ -1442,7 +1437,7 @@ bool MIRValidator::validateTypeConsistency(const MachineFunction *function, std:
                     {
                         int  regId = operand.getVirtualReg();
                         auto it = vregs.find(regId);
-                        if (it != vregs.end() && it->second == VRegType::Float)
+                        if (it != vregs.end() && it->second == VRegType::FLOAT)
                         {
                             errors.push_back("Integer operation uses float register v" + std::to_string(regId));
                             valid = false;
@@ -1599,9 +1594,6 @@ size_t hashOperand(const MachineOperand &operand)
     {
     case OperandType::VirtualRegister:
         hash ^= std::hash<int> {}(operand.getVirtualReg()) << 1;
-        break;
-    case OperandType::PhysicalRegister:
-        hash ^= std::hash<int> {}(operand.getPhysicalReg()) << 1;
         break;
     case OperandType::Immediate:
         hash ^= std::hash<int64_t> {}(operand.getImmediate()) << 1;

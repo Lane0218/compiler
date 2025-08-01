@@ -15,6 +15,7 @@
 #include "MIR.h"
 #include "ARMInstructionSet.h"
 #include "ARM.h"
+#include "utils/VirtualRegister.h"
 #include <string>
 #include <vector>
 #include <memory>
@@ -39,13 +40,9 @@ using ARMInstrType = ::ARM::Opcode;
 using ARMCondition = ::ARM::ConditionCode;
 
 /**
- * @brief ARM寄存器类型
+ * @brief ARM寄存器类型（已移至VirtualRegister.h统一管理）
+ * ARMRegType 现在是 RegisterType 的别名
  */
-enum class ARMRegType {
-    INT,   // 32位整数寄存器 (w0-w30)
-    FLOAT, // 32位浮点寄存器 (s0-s31)
-    ADDR   // 64位地址寄存器 (x0-x30)
-};
 
 /**
  * @brief ARM指令操作数类型
@@ -67,11 +64,11 @@ enum class ARMOperandType {
 class ARMOperand {
 public:
     // 构造函数
-    ARMOperand() : type(ARMOperandType::NONE), value(0), offset(0), shift(0), shiftType(0), 
-                  isSP(false), ifAlloca(false), ifSpill(false), regType(ARMRegType::ADDR) {}
+    ARMOperand() : type(ARMOperandType::NONE), value(0), offset(0), shift(0), shiftType(0),
+                  isSP(false), ifAlloca(false), ifSpill(false), regType(ARMRegType::POINTER) {}
     
     // 创建寄存器操作数
-    static ARMOperand createRegister(int regNum, bool isStackPointer = false, ARMRegType type = ARMRegType::ADDR) {
+    static ARMOperand createRegister(int regNum, bool isStackPointer = false, ARMRegType type = ARMRegType::POINTER) {
         ARMOperand op;
         op.type = ARMOperandType::REGISTER;
         op.value = regNum;
@@ -88,12 +85,12 @@ public:
     // 获取寄存器类型的字符串表示，用于日志和调试
     std::string getRegTypeName() const {
         switch (regType) {
-            case ARMRegType::INT:
-                return "INT(w)";
+            case ARMRegType::INTEGER:
+                return "INTEGER(w)";
             case ARMRegType::FLOAT:
                 return "FLOAT(s)";
-            case ARMRegType::ADDR:
-                return "ADDR(x)";
+            case ARMRegType::POINTER:
+                return "POINTER(x)";
             default:
                 return "UNKNOWN";
         }
@@ -101,12 +98,12 @@ public:
     
     // 创建sp寄存器操作数（栈指针）
     static ARMOperand createStackPointer() {
-        return createRegister(31, true, ARMRegType::ADDR); // 31号寄存器，标记为sp，地址类型
+        return createRegister(31, true, ARMRegType::POINTER); // 31号寄存器，标记为sp，地址类型
     }
-    
+
     // 创建xzr寄存器操作数（零寄存器）
     static ARMOperand createZeroRegister() {
-        return createRegister(31, false, ARMRegType::ADDR); // 31号寄存器，标记为xzr，地址类型
+        return createRegister(31, false, ARMRegType::POINTER); // 31号寄存器，标记为xzr，地址类型
     }
     
     // 创建立即数操作数
@@ -163,7 +160,7 @@ public:
      * @param type 寄存器类型（用于确定加载全局变量时使用的寄存器类型）
      * @return 符号操作数
      */
-    static ARMOperand createSymbol(const std::string& symbolName, ARMRegType type = ARMRegType::ADDR) {
+    static ARMOperand createSymbol(const std::string& symbolName, ARMRegType type = ARMRegType::POINTER) {
         ARMOperand op;
         op.type = ARMOperandType::LABEL;
         op.label = symbolName;
@@ -178,7 +175,7 @@ public:
      * @param type 寄存器类型
      * @return 带有:lo12:修饰符的符号操作数
      */
-    static ARMOperand createLo12Symbol(const std::string& symbolName, ARMRegType type = ARMRegType::ADDR) {
+    static ARMOperand createLo12Symbol(const std::string& symbolName, ARMRegType type = ARMRegType::POINTER) {
         ARMOperand op;
         op.type = ARMOperandType::LABEL;
         op.label = ":lo12:" + symbolName;
@@ -265,8 +262,7 @@ public:
     // 判断是否为条件码操作数
     bool isCondition() const { return type == ARMOperandType::CONDITION; }
     
-    // 判断寄存器是否为虚拟寄存器（编号大于100的寄存器）
-    bool isVirtualRegister() const { return isRegister() && value >= 100; }
+
 
     bool isAlloca() const { return ifAlloca; }
 
@@ -281,7 +277,7 @@ public:
     void setRegType(ARMRegType type) { regType = type; }
     
     // 判断寄存器是否为物理寄存器
-    bool isPhysicalRegister() const { return isRegister() && value < 100; }
+    bool isPhysicalRegister() const { return isRegister() && !VirtualRegisterManager::isVirtualRegister(value); }
     
     // 获取操作数的字符串表示 (调试用，简化版本)
     std::string toString() const {

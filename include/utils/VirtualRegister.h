@@ -5,6 +5,36 @@
 #include <unordered_map>
 
 /**
+ * @brief 统一的寄存器类型枚举，供整个编译器使用
+ */
+enum class RegisterType {
+    INTEGER, // 整数寄存器
+    FLOAT,   // 浮点寄存器
+    POINTER  // 指针/地址寄存器
+};
+
+// 转换函数
+inline const char* registerTypeToString(RegisterType type) {
+    switch (type) {
+        case RegisterType::INTEGER: return "INTEGER";
+        case RegisterType::FLOAT:   return "FLOAT";
+        case RegisterType::POINTER: return "POINTER";
+        default: return "UNKNOWN";
+    }
+}
+
+// 统一的寄存器类型别名
+namespace MIR {
+    using VRegType = RegisterType;
+}
+
+namespace Target {
+namespace ARM {
+    using ARMRegType = RegisterType;
+}
+}
+
+/**
  * @file VirtualRegister.h
  * @brief 统一的虚拟寄存器编号管理系统
  *
@@ -17,6 +47,18 @@
  */
 
 namespace VRegID {
+    // 物理寄存器: -32 到 -1 (ARM64有32个通用寄存器 + 32个浮点寄存器)
+    static constexpr int PHYS_BASE = -64;
+    static constexpr int PHYS_MAX = -1;
+
+    // ARM64通用寄存器: -32 到 -1 (对应x0-x31)
+    static constexpr int PHYS_GPR_BASE = -32;
+    static constexpr int PHYS_GPR_MAX = -1;
+
+    // ARM64浮点寄存器: -64 到 -33 (对应v0-v31)
+    static constexpr int PHYS_FPR_BASE = -64;
+    static constexpr int PHYS_FPR_MAX = -33;
+
     // IR层虚拟寄存器: 0 - 9999
     static constexpr int IR_BASE = 0;
     static constexpr int IR_MAX = 9999;
@@ -53,6 +95,9 @@ private:
     static int nextARMTempRegId;
     static int nextSpillRegId;
 
+    // 统一的类型映射存储
+    static std::unordered_map<int, RegisterType> registerTypes;
+
 public:
     /**
      * @brief 初始化虚拟寄存器管理器
@@ -67,6 +112,14 @@ public:
     // ========== 寄存器分配接口 ==========
 
     /**
+     * @brief 获取物理寄存器ID
+     * @param physRegNum 物理寄存器编号 (0-31 for GPR, 0-31 for FPR)
+     * @param isFloat 是否为浮点寄存器
+     * @return 物理寄存器ID
+     */
+    static int getPhysicalRegister(int physRegNum, bool isFloat = false);
+
+    /**
      * @brief 分配IR层虚拟寄存器
      * @return 新分配的虚拟寄存器ID
      * @throws std::runtime_error 如果编号溢出
@@ -75,24 +128,27 @@ public:
 
     /**
      * @brief 分配MIR层普通虚拟寄存器
+     * @param type 寄存器类型
      * @return 新分配的虚拟寄存器ID
      * @throws std::runtime_error 如果编号溢出
      */
-    static int allocateMIRRegister();
+    static int allocateMIRRegister(RegisterType type);
 
     /**
      * @brief 分配MIR层临时虚拟寄存器
+     * @param type 寄存器类型
      * @return 新分配的虚拟寄存器ID
      * @throws std::runtime_error 如果编号溢出
      */
-    static int allocateMIRTempRegister();
+    static int allocateMIRTempRegister(RegisterType type);
 
     /**
      * @brief 分配ARM层临时虚拟寄存器
+     * @param type 寄存器类型
      * @return 新分配的虚拟寄存器ID
      * @throws std::runtime_error 如果编号溢出
      */
-    static int allocateARMTempRegister();
+    static int allocateARMTempRegister(RegisterType type);
 
     /**
      * @brief 分配溢出寄存器
@@ -102,6 +158,21 @@ public:
     static int allocateSpillRegister();
 
     // ========== 类型判断接口 ==========
+
+    /**
+     * @brief 判断是否为物理寄存器
+     */
+    static bool isPhysicalRegister(int regId);
+
+    /**
+     * @brief 判断是否为通用物理寄存器(x0-x31)
+     */
+    static bool isPhysicalGPR(int regId);
+
+    /**
+     * @brief 判断是否为浮点物理寄存器(v0-v31)
+     */
+    static bool isPhysicalFPR(int regId);
 
     /**
      * @brief 判断是否为IR层虚拟寄存器
@@ -140,6 +211,31 @@ public:
      */
     static std::string getRegisterTypeName(int regId);
 
+    // ========== 类型查询接口 ==========
+
+    /**
+     * @brief 获取任意虚拟寄存器的类型（统一接口）
+     * @param regId 寄存器ID
+     * @return 寄存器类型
+     */
+    static RegisterType getRegisterType(int regId);
+
+    /**
+     * @brief 设置虚拟寄存器的类型
+     * @param regId 寄存器ID
+     * @param type 寄存器类型
+     */
+    static void setRegisterType(int regId, RegisterType type);
+
+    /**
+     * @brief 通用的寄存器类型查询（自动判断寄存器类别）
+     * @param regId 寄存器ID
+     * @return 类型名称字符串
+     */
+    static std::string getRegisterTypeString(int regId);
+
+
+
     // ========== 统计信息接口 ==========
 
     /**
@@ -174,59 +270,15 @@ public:
 };
 
 /**
- * @enum VRegPrintMode
- * @brief 虚拟寄存器打印模式
- */
-enum class VRegPrintMode {
-    COMPACT,    // 紧凑模式: %0, m1, t2, a3, spill4
-    NORMAL,     // 正常模式: %0, mir1, tmp2, arm3, spill4
-    DETAILED    // 详细模式: IR%0, MIR_mir1[id=10001], MIR_tmp2[id=20002]
-};
-
-/**
  * @class VRegPrinter
  * @brief 虚拟寄存器打印格式化器
  */
 class VRegPrinter {
-private:
-    static VRegPrintMode currentMode;
-
 public:
     /**
-     * @brief 设置打印模式
-     */
-    static void setPrintMode(VRegPrintMode mode);
-
-    /**
-     * @brief 获取当前打印模式
-     */
-    static VRegPrintMode getPrintMode();
-
-    /**
-     * @brief 格式化虚拟寄存器（使用当前模式）
+     * @brief 格式化虚拟寄存器（正常模式）
      * @param regId 寄存器ID
      * @return 格式化后的字符串
      */
     static std::string formatVReg(int regId);
-
-    /**
-     * @brief 紧凑格式化
-     * @param regId 寄存器ID
-     * @return 紧凑格式字符串
-     */
-    static std::string formatVRegCompact(int regId);
-
-    /**
-     * @brief 正常格式化
-     * @param regId 寄存器ID
-     * @return 正常格式字符串
-     */
-    static std::string formatVRegNormal(int regId);
-
-    /**
-     * @brief 详细格式化
-     * @param regId 寄存器ID
-     * @return 详细格式字符串
-     */
-    static std::string formatVRegDetailed(int regId);
 };

@@ -63,14 +63,14 @@ void ARMLivenessAnalysis::collectDefUse(ARMFunction* func, ARMLivenessInfo& info
             
             // 处理uses：如果变量在此基本块中还未被定义，则加入uses集合
             for (int use : instUses) {
-                if (use >= 100 && blockInfo.defs.find(use) == blockInfo.defs.end()) {
+                if (VirtualRegisterManager::isVirtualRegister(use) && blockInfo.defs.find(use) == blockInfo.defs.end()) {
                     blockInfo.uses.insert(use);
                 }
             }
-            
+
             // 处理defs：直接加入defs集合
             for (int def : instDefs) {
-                if (def >= 100) {
+                if (VirtualRegisterManager::isVirtualRegister(def)) {
                     blockInfo.defs.insert(def);
                 }
             }
@@ -166,10 +166,10 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
         case ARMInstrType::MOV: {
             // MOV rd, rm: rd是def，rm是use
             if (operands.size() >= 2) {
-                if (operands[0].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[0].getValue()) && operands[0].isRegister()) {
                     defs.insert(operands[0].getValue());
                 }
-                if (operands[1].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[1].getValue()) && operands[1].isRegister()) {
                     uses.insert(operands[1].getValue());
                 }
             }
@@ -182,13 +182,13 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
         case ARMInstrType::SDIV: {
             // ADD rd, rn, rm: rd是def，rn和rm是use
             if (operands.size() >= 3) {
-                if (operands[0].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[0].getValue()) && operands[0].isRegister()) {
                     defs.insert(operands[0].getValue());
                 }
-                if (operands[1].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[1].getValue()) && operands[1].isRegister()) {
                     uses.insert(operands[1].getValue());
                 }
-                if (operands[2].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[2].getValue()) && operands[2].isRegister()) {
                     uses.insert(operands[2].getValue());
                 }
             }
@@ -199,17 +199,17 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
             // LDR rd, [rn]: rd是def，rn是use
             if (operands.size() >= 2) {
                 // 第一个操作数是目标寄存器（def）
-                if (operands[0].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[0].getValue()) && operands[0].isRegister()) {
                     defs.insert(operands[0].getValue());
                 }
 
                 // 第二个操作数是内存操作数，需要提取基址寄存器
                 if (operands[1].isMemory()) {
                     int baseReg = operands[1].getValue();
-                    if (baseReg >= 100) { // 虚拟寄存器
+                    if (VirtualRegisterManager::isVirtualRegister(baseReg)) { // 虚拟寄存器
                         uses.insert(baseReg);
                     }
-                } else if (operands[1].isVirtualRegister()) {
+                } else if (VirtualRegisterManager::isVirtualRegister(operands[1].getValue()) && operands[1].isRegister()) {
                     // 兼容性处理：如果第二个操作数直接是寄存器
                     uses.insert(operands[1].getValue());
                 }
@@ -221,16 +221,16 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
             // STR rd, [rn, #offset]: rd和rn都是use
             if (operands.size() >= 2) {
                 // 源寄存器是use
-                if (operands[0].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[0].getValue()) && operands[0].isRegister()) {
                     uses.insert(operands[0].getValue());
                 }
                 // 内存操作数中的基址寄存器也是use
                 if (operands[1].isMemory()) {
                     int baseReg = operands[1].getValue(); // 基址寄存器
-                    if (baseReg >= 100) { // 虚拟寄存器
+                    if (VirtualRegisterManager::isVirtualRegister(baseReg)) { // 虚拟寄存器
                         uses.insert(baseReg);
                     }
-                } else if (operands[1].isVirtualRegister()) {
+                } else if (VirtualRegisterManager::isVirtualRegister(operands[1].getValue()) && operands[1].isRegister()) {
                     // 兼容旧的处理方式
                     uses.insert(operands[1].getValue());
                 }
@@ -241,10 +241,10 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
         case ARMInstrType::CMP: {
             // CMP rn, rm: rn和rm都是use
             if (operands.size() >= 2) {
-                if (operands[0].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[0].getValue()) && operands[0].isRegister()) {
                     uses.insert(operands[0].getValue());
                 }
-                if (operands[1].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[1].getValue()) && operands[1].isRegister()) {
                     uses.insert(operands[1].getValue());
                 }
             }
@@ -257,13 +257,13 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
         case ARMInstrType::FDIV: {
             // 浮点算术指令：第一个是def，其他是use
             if (operands.size() >= 3) {
-                if (operands[0].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[0].getValue()) && operands[0].isRegister()) {
                     defs.insert(operands[0].getValue());
                 }
-                if (operands[1].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[1].getValue()) && operands[1].isRegister()) {
                     uses.insert(operands[1].getValue());
                 }
-                if (operands[2].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[2].getValue()) && operands[2].isRegister()) {
                     uses.insert(operands[2].getValue());
                 }
             }
@@ -273,10 +273,10 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
         case ARMInstrType::FCMP: {
             // 浮点比较：两个操作数都是use
             if (operands.size() >= 2) {
-                if (operands[0].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[0].getValue()) && operands[0].isRegister()) {
                     uses.insert(operands[0].getValue());
                 }
-                if (operands[1].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[1].getValue()) && operands[1].isRegister()) {
                     uses.insert(operands[1].getValue());
                 }
             }
@@ -289,10 +289,10 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
         case ARMInstrType::FMOV: {
             // 类型转换和浮点单操作数指令：第一个是def，第二个是use
             if (operands.size() >= 2) {
-                if (operands[0].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[0].getValue()) && operands[0].isRegister()) {
                     defs.insert(operands[0].getValue());
                 }
-                if (operands[1].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[1].getValue()) && operands[1].isRegister()) {
                     uses.insert(operands[1].getValue());
                 }
             }
@@ -301,7 +301,7 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
 
         case ARMInstrType::ADRP: {
             // ADRP rd, symbol: rd是def，没有use
-            if (operands.size() >= 1 && operands[0].isVirtualRegister()) {
+            if (operands.size() >= 1 && VirtualRegisterManager::isVirtualRegister(operands[0].getValue()) && operands[0].isRegister()) {
                 defs.insert(operands[0].getValue());
             }
             break;
@@ -311,16 +311,16 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
             // LDP rd1, rd2, [rn, #offset]: rd1和rd2是def，rn是use
             if (operands.size() >= 3) {
                 // 前两个操作数是def
-                if (operands[0].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[0].getValue()) && operands[0].isRegister()) {
                     defs.insert(operands[0].getValue());
                 }
-                if (operands[1].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[1].getValue()) && operands[1].isRegister()) {
                     defs.insert(operands[1].getValue());
                 }
                 // 第三个操作数是内存操作数，提取基址寄存器
                 if (operands[2].isMemory()) {
                     int baseReg = operands[2].getValue();
-                    if (baseReg >= 100) {
+                    if (VirtualRegisterManager::isVirtualRegister(baseReg)) {
                         uses.insert(baseReg);
                     }
                 }
@@ -332,16 +332,16 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
             // STP rd1, rd2, [rn, #offset]: rd1和rd2是use，rn是use
             if (operands.size() >= 3) {
                 // 前两个操作数是use
-                if (operands[0].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[0].getValue()) && operands[0].isRegister()) {
                     uses.insert(operands[0].getValue());
                 }
-                if (operands[1].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[1].getValue()) && operands[1].isRegister()) {
                     uses.insert(operands[1].getValue());
                 }
                 // 第三个操作数是内存操作数，提取基址寄存器
                 if (operands[2].isMemory()) {
                     int baseReg = operands[2].getValue();
-                    if (baseReg >= 100) {
+                    if (VirtualRegisterManager::isVirtualRegister(baseReg)) {
                         uses.insert(baseReg);
                     }
                 }
@@ -353,7 +353,7 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
         case ARMInstrType::MOVK:
         case ARMInstrType::MOVN: {
             // MOVZ/MOVK/MOVN rd, #imm: rd是def，没有use
-            if (operands.size() >= 1 && operands[0].isVirtualRegister()) {
+            if (operands.size() >= 1 && VirtualRegisterManager::isVirtualRegister(operands[0].getValue()) && operands[0].isRegister()) {
                 defs.insert(operands[0].getValue());
             }
             break;
@@ -365,7 +365,7 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
 
             // 处理显式的参数传递（如果有虚拟寄存器作为参数）
             for (const auto& operand : operands) {
-                if (operand.isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operand.getValue()) && operand.isRegister()) {
                     uses.insert(operand.getValue());
                 }
             }
@@ -386,7 +386,7 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
             // 无条件和条件跳转：通常没有虚拟寄存器操作数
             // 但如果有，都是use（比如间接跳转）
             for (const auto& operand : operands) {
-                if (operand.isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operand.getValue()) && operand.isRegister()) {
                     uses.insert(operand.getValue());
                 }
             }
@@ -396,7 +396,7 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
         case ARMInstrType::CBZ:
         case ARMInstrType::CBNZ: {
             // 比较并跳转：第一个操作数是use
-            if (operands.size() >= 1 && operands[0].isVirtualRegister()) {
+            if (operands.size() >= 1 && VirtualRegisterManager::isVirtualRegister(operands[0].getValue()) && operands[0].isRegister()) {
                 uses.insert(operands[0].getValue());
             }
             break;
@@ -410,14 +410,12 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
                                " (需要在ARMLivenessAnalysis::computeDefUse中添加具体的处理逻辑)");
 
             for (size_t i = 0; i < operands.size(); ++i) {
-                if (operands[i].isVirtualRegister()) {
+                if (VirtualRegisterManager::isVirtualRegister(operands[i].getValue()) && operands[i].isRegister()) {
                     int vreg = operands[i].getValue();
-                    if (vreg >= 100) { // 只处理虚拟寄存器
-                        if (i == 0) {
-                            defs.insert(vreg);
-                        } else {
-                            uses.insert(vreg);
-                        }
+                    if (i == 0) {
+                        defs.insert(vreg);
+                    } else {
+                        uses.insert(vreg);
                     }
                 }
             }
@@ -599,14 +597,14 @@ void ARMLivenessAnalysis::computeInstructionLevelLiveness(ARMBasicBlock* block,
 
         // 移除被定义的变量
         for (int def : defs) {
-            if (def >= 100) {
+            if (VirtualRegisterManager::isVirtualRegister(def)) {
                 newLive.erase(def);
             }
         }
 
         // 添加被使用的变量
         for (int use : uses) {
-            if (use >= 100) {
+            if (VirtualRegisterManager::isVirtualRegister(use)) {
                 newLive.insert(use);
             }
         }

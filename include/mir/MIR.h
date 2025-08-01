@@ -10,7 +10,7 @@
 #include <unordered_set>
 #include <vector>
 #include <cassert> // 添加缺少的头文件
-#include "VirtualRegister.h"
+#include "utils/VirtualRegister.h"
 
 namespace MIR
 {
@@ -22,20 +22,15 @@ class MachineBasicBlock;
 class MachineInstruction;
 class MachineOperand;
 
-// 虚拟寄存器类型
-enum class VRegType
-{
-    Integer, // 整数寄存器
-    Float, // 浮点寄存器
-    Pointer // 指针寄存器
-};
+// 虚拟寄存器类型（已移至VirtualRegister.h统一管理）
+// enum class VRegType 现在是 RegisterType 的别名
 
 // 统一使用一个枚举类型
 enum class OperandType
 {
     Invalid, // ✅ 添加无效类型
     VirtualRegister,
-    PhysicalRegister,
+    // PhysicalRegister 已删除，现在所有寄存器都是虚拟寄存器
     Immediate,
     FloatImmediate,
     BasicBlock, // 添加基本块类型
@@ -88,7 +83,7 @@ public:
 
     // 静态工厂方法
     static MachineOperand createVReg(int regId, VRegType type);
-    static MachineOperand createPhysReg(int regId, VRegType type);
+    // createPhysReg 已删除，现在统一使用 createVReg + VirtualRegisterManager::getPhysicalRegister()
     static MachineOperand createImmediate(int64_t imm);
     static MachineOperand createFloatImmediate(int64_t imm);
     static MachineOperand createMemory(int offset,int baseReg=-1);
@@ -112,7 +107,7 @@ public:
         return regType;
     }
     int                getVirtualReg() const;
-    int                getPhysicalReg() const;
+    // getPhysicalReg 已删除，现在使用 getVirtualReg()
     int64_t            getImmediate() const;
     int                getMemoryOffset() const;
     int                getMemoryBaseReg() const;
@@ -143,7 +138,7 @@ public:
     // 工具方法
     bool isRegister() const;
     bool isVirtualRegister() const;
-    bool isPhysicalRegister() const;
+    // isPhysicalRegister 已删除，现在使用 VirtualRegisterManager::isPhysicalRegister(operand.getVirtualReg())
     bool isImmediate() const;
     bool isMemory() const;
     bool isLabel() const;
@@ -568,8 +563,7 @@ private:
     std::vector<std::unique_ptr<MachineBasicBlock>> basicBlocks;
     MachineModule                                  *parent;
 
-    // 虚拟寄存器管理
-    std::unordered_map<int, VRegType> virtualRegTypes;
+    // 虚拟寄存器管理已移至VirtualRegisterManager统一管理
 
     // 函数属性
     std::vector<VRegType> parameterTypes;
@@ -595,9 +589,9 @@ public:
         return basicBlocks.size();
     }
 
-    // 虚拟寄存器管理
-    int                                      createVirtualRegister(VRegType type);
-    VRegType                                 getVirtualRegisterType(int regId) const;
+    // 虚拟寄存器管理（已移至VirtualRegisterManager统一管理）
+    // int createVirtualRegister(VRegType type); // 已删除，直接使用VirtualRegisterManager
+    // VRegType getVirtualRegisterType(int regId) const; // 已删除，直接使用VirtualRegisterManager
     const std::unordered_map<int, VRegType> &getVirtualRegisters() const;
     int                                      getVirtualRegisterCount() const
     {

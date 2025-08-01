@@ -874,7 +874,7 @@ void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
     case sysy::Value::kIToF:
         // 如果源操作数是内存地址，需要先加载到整数寄存器
         if (operand.isMemory()) {
-            MachineOperand tempIntReg = OperandFactory::createTempVirtualReg(VRegType::Integer);
+            MachineOperand tempIntReg = OperandFactory::createTempVirtualReg(VRegType::INTEGER);
 
             // 先用LDR指令将整数值从内存加载到寄存器
             auto ldrInst = InstructionFactory::createLoad(tempIntReg, operand);
@@ -899,7 +899,7 @@ void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
                 machineInst = std::move(moveInst);
             } else {
                 // 对于非零浮点常量，创建临时浮点寄存器
-                MachineOperand tempFloatReg = OperandFactory::createTempVirtualReg(VRegType::Float);
+                MachineOperand tempFloatReg = OperandFactory::createTempVirtualReg(VRegType::FLOAT);
 
                 // 先用FMOV指令将浮点常量加载到寄存器
                 auto fmovInst = std::make_unique<MachineInstruction>(MachineOpcode::FMOV);
@@ -913,7 +913,7 @@ void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
             }
         } else if (operand.isMemory()) {
             // 如果源操作数是内存地址，需要先加载到浮点寄存器
-            MachineOperand tempFloatReg = OperandFactory::createTempVirtualReg(VRegType::Float);
+            MachineOperand tempFloatReg = OperandFactory::createTempVirtualReg(VRegType::FLOAT);
 
             // 先用LDR指令将浮点值从内存加载到寄存器
             auto ldrInst = InstructionFactory::createLoad(tempFloatReg, operand);
@@ -989,9 +989,9 @@ void MIRBuilder::lowerLoadInst(sysy::LoadInst *loadInst)
             int baseReg=addr.getVirtualReg();
             addr=OperandFactory::createMemoryOperand(baseReg,0,1);
         }
-        else if(addr.isPhysicalRegister())
+        else if(addr.isVirtualRegister() && VirtualRegisterManager::isPhysicalRegister(addr.getVirtualReg()))
         {
-            int baseReg=addr.getPhysicalReg();
+            int baseReg=addr.getVirtualReg();
             addr=OperandFactory::createMemoryOperand(baseReg,0);
         }
         else if(addr.isGlobal())
@@ -1040,9 +1040,9 @@ void MIRBuilder::lowerStoreInst(sysy::StoreInst *storeInst)
             int baseReg=addr.getVirtualReg();
             addr=OperandFactory::createMemoryOperand(baseReg,0,1);
         }
-        else if(addr.isPhysicalRegister())
+        else if(addr.isVirtualRegister() && VirtualRegisterManager::isPhysicalRegister(addr.getVirtualReg()))
         {
-            int baseReg=addr.getPhysicalReg();
+            int baseReg=addr.getVirtualReg();
             addr=OperandFactory::createMemoryOperand(baseReg,0);
         }
         else if(addr.isGlobal())
@@ -1076,7 +1076,7 @@ void MIRBuilder::lowerAllocaInst(sysy::AllocaInst *allocaInst)
     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting alloca instruction");
 
     int            resultReg = getOrCreateVirtualRegister(allocaInst);
-    VRegType       regType = VRegType::Pointer;
+    VRegType       regType = VRegType::POINTER;
     MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
 
     size_t allocSize = 4;
@@ -1122,7 +1122,7 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
     }
     if(args.size()>8)
     {
-        VRegType       regType = VRegType::Integer;
+        VRegType       regType = VRegType::INTEGER;
         MachineOperand SP1= OperandFactory::createPhysicalReg(32,regType);
         MachineOperand SP2= OperandFactory::createPhysicalReg(32,regType);
         int stackParamSize=8*(args.size()-8);
@@ -1156,7 +1156,7 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
         // 如果函数有返回值，创建结果寄存器
     if(args.size()>=8)
     {
-        VRegType       regType = VRegType::Integer;
+        VRegType       regType = VRegType::INTEGER;
         MachineOperand SP1= OperandFactory::createPhysicalReg(32,regType);
         MachineOperand SP2= OperandFactory::createPhysicalReg(32,regType);
         int stackParamSize=8*(args.size()-8);
@@ -1404,7 +1404,7 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
         }
     }
     int            resultReg = getOrCreateVirtualRegister(gepInst);
-    VRegType       regType = VRegType::Pointer;
+    VRegType       regType = VRegType::POINTER;
     MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
 
     // 修复数组访问步长计算
@@ -1605,7 +1605,7 @@ int MIRBuilder::getOrCreateVirtualRegister(sysy::Value *val)
     }
 
     VRegType regType = TypeConverter::convertIRTypeToVRegType(val->getType());
-    int      vreg = currentMF->createVirtualRegister(regType);
+    int      vreg = VirtualRegisterManager::allocateMIRRegister(regType);
     valueToVReg[val] = vreg;
     DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, std::to_string((long)(void*)val) +" "+ val->getName());
 
@@ -1780,7 +1780,7 @@ MIR::MachineOperand MIRBuilder::getOrCreateOperand(sysy::Value *irValue)
 
     // 创建新的虚拟寄存器
     MIR::VRegType vregType = MIR::TypeConverter::convertIRTypeToVRegType(irValue->getType());
-    int           vregId = currentMF->createVirtualRegister(vregType);
+    int           vregId = VirtualRegisterManager::allocateMIRRegister(vregType);
     auto          operand = MIR::OperandFactory::createVirtualReg(vregId, vregType);
 
     return operand;
