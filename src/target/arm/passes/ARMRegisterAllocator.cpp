@@ -1518,7 +1518,7 @@ namespace ARM
                                     {
                                         auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
                                         addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
+                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
                                         addInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                         newInstructions.push_back(std::move(addInst));
                                     }
@@ -1526,7 +1526,7 @@ namespace ARM
                                     {
                                         auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
                                         subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                        subInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
+                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
                                         subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
                                         newInstructions.push_back(std::move(subInst));
                                     }
@@ -1534,14 +1534,14 @@ namespace ARM
                                 else
                                 {
                                     auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                    movInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::POINTER));
+                                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
                                     movInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                     newInstructions.push_back(std::move(movInst));
 
                                     auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
                                     addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
                                     newInstructions.push_back(std::move(addInst));
                                 }
 
@@ -1598,7 +1598,7 @@ namespace ARM
                                     {
                                         auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
                                         addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
+                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
                                         addInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                         newInstructions.push_back(std::move(addInst));
                                     }
@@ -1606,7 +1606,7 @@ namespace ARM
                                     {
                                         auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
                                         subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                        subInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
+                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
                                         subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
                                         newInstructions.push_back(std::move(subInst));
                                     }
@@ -1614,14 +1614,14 @@ namespace ARM
                                 else
                                 {
                                     auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                    movInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::POINTER));
+                                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
                                     movInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                     newInstructions.push_back(std::move(movInst));
 
                                     auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
                                     addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
                                     newInstructions.push_back(std::move(addInst));
                                 }
 
@@ -1905,7 +1905,7 @@ namespace ARM
                                 {
                                     auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
                                     addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
                                     addInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                     newInstructions.push_back(std::move(addInst));
                                 }
@@ -1913,7 +1913,7 @@ namespace ARM
                                 {
                                     auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
                                     subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                    subInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
+                                    subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
                                     subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
                                     newInstructions.push_back(std::move(subInst));
                                 }
@@ -1921,14 +1921,14 @@ namespace ARM
                             else
                             {
                                 auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                movInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::POINTER));
+                                movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
                                 movInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                 newInstructions.push_back(std::move(movInst));
 
                                 auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
                                 addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
-                                addInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
                                 newInstructions.push_back(std::move(addInst));
                             }
 
@@ -2006,7 +2006,7 @@ namespace ARM
                                 {
                                     auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
                                     addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
                                     addInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                     newInstructions.push_back(std::move(addInst));
                                 }
@@ -2014,7 +2014,7 @@ namespace ARM
                                 {
                                     auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
                                     subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                    subInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
+                                    subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
                                     subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
                                     newInstructions.push_back(std::move(subInst));
                                 }
@@ -2022,14 +2022,14 @@ namespace ARM
                             else
                             {
                                 auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                movInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::POINTER));
+                                movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
                                 movInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                 newInstructions.push_back(std::move(movInst));
 
                                 auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
                                 addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
-                                addInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
                                 newInstructions.push_back(std::move(addInst));
                             }
 
@@ -2181,7 +2181,7 @@ namespace ARM
                                     {
                                         auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
                                         addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
+                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
                                         addInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                         newInstructions.push_back(std::move(addInst));
                                     }
@@ -2189,7 +2189,7 @@ namespace ARM
                                     {
                                         auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
                                         subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                        subInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
+                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
                                         subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
                                         newInstructions.push_back(std::move(subInst));
                                     }
@@ -2197,14 +2197,14 @@ namespace ARM
                                 else
                                 {
                                     auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                    movInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::POINTER));
+                                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
                                     movInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                     newInstructions.push_back(std::move(movInst));
 
                                     auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
                                     addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
                                     newInstructions.push_back(std::move(addInst));
                                 }
 
@@ -2265,7 +2265,7 @@ namespace ARM
                                     {
                                         auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
                                         addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
+                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
                                         addInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                         newInstructions.push_back(std::move(addInst));
                                     }
@@ -2273,7 +2273,7 @@ namespace ARM
                                     {
                                         auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
                                         subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                        subInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
+                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
                                         subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
                                         newInstructions.push_back(std::move(subInst));
                                     }
@@ -2281,14 +2281,14 @@ namespace ARM
                                 else
                                 {
                                     auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                    movInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::POINTER));
+                                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
                                     movInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                     newInstructions.push_back(std::move(movInst));
 
                                     auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
                                     addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(17, false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
                                     newInstructions.push_back(std::move(addInst));
                                 }
 

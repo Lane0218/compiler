@@ -544,7 +544,7 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                     }
                     if(offset==0)
                     {
-                        auto op1=ARMOperand::createRegister(29,0,ARMRegType::POINTER);
+                        auto op1=ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER);
                         insertInst->addOperand(op0);
                         insertInst->addOperand(op1);
                         insertInst->addOperand(op2);
@@ -552,7 +552,7 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                     }
                     else
                     {
-                        auto x29Reg=ARMOperand::createRegister(29,0,ARMRegType::POINTER);
+                        auto x29Reg=ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER);
                         auto insertAddInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::SUB);
                         int tempRegNum= RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
                         auto tempReg=ARMOperand::createRegister(tempRegNum, false, ARMRegType::POINTER);
@@ -746,7 +746,7 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                     }
                     if(offset==0)
                     {
-                        auto op1=ARMOperand::createRegister(29,0,ARMRegType::POINTER);
+                        auto op1=ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER);
                         insertInst->addOperand(op0);
                         insertInst->addOperand(op1);
                         newInstructions.push_back(std::move(insertInst));
@@ -754,7 +754,7 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                     else
                     {
                         auto insertInst=std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::SUB);
-                        auto x29Reg=ARMOperand::createRegister(29,0,ARMRegType::POINTER);
+                        auto x29Reg=ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER);
                         long imm=offset*(-1);
                         if(imm>=0&&imm<0x0FFF)
                         {
@@ -945,8 +945,8 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
         if (bb->getName() == "entry") {
             // 在入口块添加保存x19/x20指令
             auto saveRegsInst = std::make_unique<ARMInstruction>(ARMInstrType::STP);
-            saveRegsInst->addOperand(ARMOperand::createRegister(19)); // x19
-            saveRegsInst->addOperand(ARMOperand::createRegister(20)); // x20
+            saveRegsInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(19))); // x19
+            saveRegsInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(20))); // x20
             saveRegsInst->addOperand(ARMOperand::createMemory(static_cast<int>(::ARM::Register::FP), -16)); // [fp, #-16]
             
             // 插入在序言之后
@@ -962,8 +962,8 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
             if (inst->getType() == ARMInstrType::RET) {
                 // 找到所有退出点，在RET指令前添加恢复x19/x20的指令
                 auto loadRegsInst = std::make_unique<ARMInstruction>(ARMInstrType::LDP);
-                loadRegsInst->addOperand(ARMOperand::createRegister(19)); // x19
-                loadRegsInst->addOperand(ARMOperand::createRegister(20)); // x20
+                loadRegsInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(19))); // x19
+                loadRegsInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(20))); // x20
                 loadRegsInst->addOperand(ARMOperand::createMemory(static_cast<int>(::ARM::Register::FP), -16)); // [fp, #-16]
                 
                 // 插入在RET指令前
@@ -1151,8 +1151,8 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                             newInstructions.push_back(std::move(ldrInst));
                         }
                         auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                        addInst->addOperand(ARMOperand::createRegister(31,true));
-                        addInst->addOperand(ARMOperand::createRegister(31,true));
+                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(31), true, ARMRegType::POINTER));
+                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(31), true, ARMRegType::POINTER));
                         if(additionalStackSize>=0&&additionalStackSize<=0x0FFF)
                         {
                             auto oprd3=ARMOperand::createImmediate(additionalStackSize);
@@ -1191,8 +1191,8 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                 if(additionalStackSize>0&&!ready_to_end&&!called&&!inserted)
                 {
                     auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
-                    subInst->addOperand(ARMOperand::createRegister(31,true));
-                    subInst->addOperand(ARMOperand::createRegister(31,true));
+                    subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(31), true, ARMRegType::POINTER));
+                    subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(31), true, ARMRegType::POINTER));
                     if(additionalStackSize>=0&&additionalStackSize<=0x0FFF)
                     {
                         auto oprd3=ARMOperand::createImmediate(additionalStackSize);
@@ -1346,7 +1346,7 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                             // 偏移量在ADD指令范围内，直接使用ADD
                             auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
                             addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
-                            addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
+                            addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
                             addInst->addOperand(ARMOperand::createImmediate(offset));
                             newInstructions.push_back(std::move(addInst));
                         } else {
@@ -1360,7 +1360,7 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                             // 2. ADD tempReg, x29, tempReg
                             auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
                             addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
-                            addInst->addOperand(ARMOperand::createRegister(29, false, ARMRegType::POINTER));
+                            addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
                             addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
                             newInstructions.push_back(std::move(addInst));
                         }
@@ -1481,8 +1481,8 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                 newInstructions.push_back(std::move(ldrInst));
             }
             auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-            addInst->addOperand(ARMOperand::createRegister(31,true));
-            addInst->addOperand(ARMOperand::createRegister(31,true));
+            addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(31), true, ARMRegType::POINTER));
+            addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(31), true, ARMRegType::POINTER));
             if(additionalStackSize>=0&&additionalStackSize<=0x0FFF)
             {
                 auto oprd3=ARMOperand::createImmediate(additionalStackSize);
