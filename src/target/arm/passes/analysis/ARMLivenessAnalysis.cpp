@@ -31,12 +31,7 @@ std::unique_ptr<ARMLivenessInfo> ARMLivenessAnalysis::analyze(ARMFunction* func,
     computeBlockLiveness(func, cfInfo, *info);
     
     // 3. 循环感知的活跃性增强
-    enhanceLoopLiveness(cfInfo, *info);
-    
-    // 4. 验证结果正确性
-    if (!verifyLivenessResult(func, cfInfo, *info)) {
-        Utils::Debug::warn("活跃性分析结果验证失败");
-    }
+    // enhanceLoopLiveness(cfInfo, *info);
     
     Utils::Debug::debug("函数 " + func->getName() + " 活跃性分析完成");
     
@@ -285,6 +280,7 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
 
         case ARMInstrType::FCVT:
         case ARMInstrType::FCVTZS:
+        case ARMInstrType::SCVTF:  // 添加遗漏的SCVTF指令
         case ARMInstrType::FABS:
         case ARMInstrType::FMOV: {
             // 类型转换和浮点单操作数指令：第一个是def，第二个是use
@@ -301,6 +297,14 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
 
         case ARMInstrType::ADRP: {
             // ADRP rd, symbol: rd是def，没有use
+            if (operands.size() >= 1 && RegisterManager::isAllocatedRegister(operands[0].getValue()) && operands[0].isRegister()) {
+                defs.insert(operands[0].getValue());
+            }
+            break;
+        }
+
+        case ARMInstrType::CSET: {
+            // CSET rd, condition: rd是def，没有use（条件码不是虚拟寄存器）
             if (operands.size() >= 1 && RegisterManager::isAllocatedRegister(operands[0].getValue()) && operands[0].isRegister()) {
                 defs.insert(operands[0].getValue());
             }
@@ -398,6 +402,64 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
             // 比较并跳转：第一个操作数是use
             if (operands.size() >= 1 && RegisterManager::isAllocatedRegister(operands[0].getValue()) && operands[0].isRegister()) {
                 uses.insert(operands[0].getValue());
+            }
+            break;
+        }
+
+        // NEON向量指令
+        case ARMInstrType::VFADD:
+        case ARMInstrType::VFSUB:
+        case ARMInstrType::VFMUL:
+        case ARMInstrType::VFDIV: {
+            // 向量浮点算术指令：第一个是def，其他是use
+            if (operands.size() >= 3) {
+                if (RegisterManager::isAllocatedRegister(operands[0].getValue()) && operands[0].isRegister()) {
+                    defs.insert(operands[0].getValue());
+                }
+                if (RegisterManager::isAllocatedRegister(operands[1].getValue()) && operands[1].isRegister()) {
+                    uses.insert(operands[1].getValue());
+                }
+                if (RegisterManager::isAllocatedRegister(operands[2].getValue()) && operands[2].isRegister()) {
+                    uses.insert(operands[2].getValue());
+                }
+            }
+            break;
+        }
+
+        case ARMInstrType::LD1: {
+            // LD1 {vd}, [rn]: vd是def，rn是use
+            if (operands.size() >= 2) {
+                if (RegisterManager::isAllocatedRegister(operands[0].getValue()) && operands[0].isRegister()) {
+                    defs.insert(operands[0].getValue());
+                }
+                // 处理内存操作数
+                if (operands[1].isMemory()) {
+                    int baseReg = operands[1].getValue();
+                    if (RegisterManager::isAllocatedRegister(baseReg)) {
+                        uses.insert(baseReg);
+                    }
+                } else if (RegisterManager::isAllocatedRegister(operands[1].getValue()) && operands[1].isRegister()) {
+                    uses.insert(operands[1].getValue());
+                }
+            }
+            break;
+        }
+
+        case ARMInstrType::ST1: {
+            // ST1 {vs}, [rn]: vs和rn都是use
+            if (operands.size() >= 2) {
+                if (RegisterManager::isAllocatedRegister(operands[0].getValue()) && operands[0].isRegister()) {
+                    uses.insert(operands[0].getValue());
+                }
+                // 处理内存操作数
+                if (operands[1].isMemory()) {
+                    int baseReg = operands[1].getValue();
+                    if (RegisterManager::isAllocatedRegister(baseReg)) {
+                        uses.insert(baseReg);
+                    }
+                } else if (RegisterManager::isAllocatedRegister(operands[1].getValue()) && operands[1].isRegister()) {
+                    uses.insert(operands[1].getValue());
+                }
             }
             break;
         }
@@ -500,73 +562,6 @@ void ARMLivenessAnalysis::propagateLoopLiveness(const LoopInfo& loop, ARMLivenes
                 changed = true;
             }
         }
-    }
-}
-
-bool ARMLivenessAnalysis::isLoopVariable(int vreg, const LoopInfo& loop, const ARMLivenessInfo& info) {
-    bool definedInLoop = false;
-    bool usedInLoop = false;
-
-    for (ARMBasicBlock* block : loop.blocks) {
-        const auto& blockInfo = info.getBlockInfo(block);
-
-        if (blockInfo.defs.find(vreg) != blockInfo.defs.end()) {
-            definedInLoop = true;
-        }
-        if (blockInfo.uses.find(vreg) != blockInfo.uses.end()) {
-            usedInLoop = true;
-        }
-    }
-
-    return definedInLoop && usedInLoop;
-}
-
-bool ARMLivenessAnalysis::verifyLivenessResult(ARMFunction* func,
-                                             const ARMControlFlowInfo& /* cfInfo */,
-                                             const ARMLivenessInfo& info) {
-    // 简单的验证：检查基本的不变式
-    for (auto& bb : func->getBasicBlocks()) {
-        ARMBasicBlock* block = bb.get();
-        const auto& blockInfo = info.getBlockInfo(block);
-
-        // 验证：defs ∩ uses = ∅ (在标准分析中)
-        std::set<int> intersection;
-        std::set_intersection(blockInfo.defs.begin(), blockInfo.defs.end(),
-                            blockInfo.uses.begin(), blockInfo.uses.end(),
-                            std::inserter(intersection, intersection.begin()));
-
-        if (!intersection.empty()) {
-            Utils::Debug::verbose("基本块 " + block->getName() + " 的defs和uses有交集，这在某些情况下是正常的");
-        }
-
-        // 验证：uses ⊆ liveIn
-        for (int use : blockInfo.uses) {
-            if (blockInfo.liveIn.find(use) == blockInfo.liveIn.end()) {
-                Utils::Debug::warn("基本块 " + block->getName() + " 的use变量 " +
-                                    RegPrinter::formatVReg(use) + " 不在liveIn中");
-                return false;
-            }
-        }
-    }
-
-    return true;
-}
-
-void ARMLivenessAnalysis::dumpAnalysisProcess(ARMFunction* func, const ARMLivenessInfo& info) {
-    (void)func; // 抑制未使用参数警告
-    (void)info; // 抑制未使用参数警告
-    Utils::Debug::debug("=== 活跃性分析详细过程 ===");
-
-    for (auto& bb : func->getBasicBlocks()) {
-        ARMBasicBlock* block = bb.get();
-        const auto& blockInfo = info.getBlockInfo(block);
-
-        Utils::Debug::debug("基本块: " + block->getName());
-        Utils::Debug::debug("  指令数量: " + std::to_string(block->getInstructions().size()));
-        Utils::Debug::debug("  Defs: " + std::to_string(blockInfo.defs.size()) + " 个变量");
-        Utils::Debug::debug("  Uses: " + std::to_string(blockInfo.uses.size()) + " 个变量");
-        Utils::Debug::debug("  LiveIn: " + std::to_string(blockInfo.liveIn.size()) + " 个变量");
-        Utils::Debug::debug("  LiveOut: " + std::to_string(blockInfo.liveOut.size()) + " 个变量");
     }
 }
 

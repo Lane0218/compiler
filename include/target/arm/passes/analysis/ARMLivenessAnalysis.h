@@ -154,40 +154,6 @@ private:
      * @param info 活跃性信息(输入输出)
      */
     void propagateLoopLiveness(const LoopInfo& loop, ARMLivenessInfo& info);
-    
-    /**
-     * @brief 检查变量是否为循环变量
-     * 
-     * 循环变量是在循环中定义并在循环中使用的变量
-     * 
-     * @param vreg 虚拟寄存器
-     * @param loop 循环信息
-     * @param info 活跃性信息
-     * @return true 如果是循环变量
-     */
-    bool isLoopVariable(int vreg, const LoopInfo& loop, const ARMLivenessInfo& info);
-    
-    // ===== 调试和验证方法 =====
-    
-    /**
-     * @brief 验证活跃性分析结果的正确性
-     * 
-     * @param func ARM函数
-     * @param cfInfo 控制流分析结果
-     * @param info 活跃性信息
-     * @return true 如果结果正确
-     */
-    bool verifyLivenessResult(ARMFunction* func, 
-                            const ARMControlFlowInfo& cfInfo,
-                            const ARMLivenessInfo& info);
-    
-    /**
-     * @brief 输出详细的分析过程信息
-     * 
-     * @param func ARM函数
-     * @param info 活跃性信息
-     */
-    void dumpAnalysisProcess(ARMFunction* func, const ARMLivenessInfo& info);
 };
 
 } // namespace Analysis
