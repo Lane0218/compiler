@@ -303,21 +303,14 @@ ARMOperand ARMInstrSelect::convertOperand(const MIR::MachineOperand& mirOp,ARMFu
             int offset = mirOp.getMemoryOffset();
 
             // 检查是否为栈参数访问（基址寄存器为29即帧指针，且偏移量在栈参数范围内）
-            if (regNum == 29 && offset >= 16 && offset < 256) {
-                // 栈参数访问，需要转换为相对于栈指针的偏移量
-                // 在ARM64中，栈参数应该相对于SP访问，因为SP指向栈顶
-                // 栈参数在调用者的栈帧中，所以偏移量应该是相对于SP的
-                
-                // 计算栈参数的偏移量：第9个参数在SP+0，第10个参数在SP+8，等等
-                int adjustedOffset = offset - 16;
-                
-                // 使用栈指针（SP）而不是帧指针
-                regNum = 31; // SP寄存器编号
-                
-                Utils::Debug::info("[栈参数] 调整栈参数访问: FP偏移 " + std::to_string(offset) +
-                                 " -> SP偏移 " + std::to_string(adjustedOffset));
+            if (regNum == 29 && offset >= 16 && offset < 512) {
+                // 栈参数访问，保持使用帧指针（x29）访问
+                // 在ARM64调用约定中，栈参数应该通过帧指针访问
+                // 帧指针在函数序言中被设置为指向调用者的栈帧
 
-                auto armOpr = ARMOperand::createMemory(regNum, adjustedOffset);
+                Utils::Debug::info("[栈参数] 栈参数访问: FP偏移 " + std::to_string(offset));
+
+                auto armOpr = ARMOperand::createMemory(regNum, offset);
                 if(func->allocas.find(regNum)!=func->allocas.end())
                     armOpr.setAlloca(true);
                 return armOpr;

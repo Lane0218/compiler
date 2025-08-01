@@ -1148,7 +1148,9 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
         for(;i<args.size();++i)
         {
             VRegType       regType = args[i].getRegType();
-            MachineOperand physical= OperandFactory::createMemoryOperand(32,8+8*(i-args.size()));
+            // 栈参数偏移量：第9个参数(i=8)在SP+0，第10个参数(i=9)在SP+8，等等
+            int stackOffset = (i - 8) * 8;
+            MachineOperand physical= OperandFactory::createMemoryOperand(32, stackOffset);
             auto storeMachineInst= InstructionFactory::createStore(args[i],physical);
             currentMBB->addInstruction(std::move(storeMachineInst));
         }
