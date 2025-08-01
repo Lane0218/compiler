@@ -1660,6 +1660,28 @@ void ARMRegisterAllocator::analyzeDefUse(ARMInstruction* inst, std::map<int,int>
             }
             break;
 
+        case ::ARM::Opcode::CMP:
+        case ::ARM::Opcode::FCMP:
+            // 比较指令：所有操作数都是使用，不定义任何寄存器
+            for (size_t i = 0; i < inst->getNumOperands(); ++i) {
+                const auto& op = inst->getOperand(i);
+                if (op.isRegister() && !op.isAlloca()) {
+                    int regNum = static_cast<int>(op.getValue());
+                    if (op.isVirtualRegister() ||
+                        (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
+                        uses[regNum] = i;
+                    }
+                }
+                else if (op.isMemory()) {
+                    int baseReg = static_cast<int>(op.getValue());
+                    if (baseReg >= 100 ||
+                        (baseReg >= 0 && baseReg < 100 && specialPhysicalRegs.count(baseReg) > 0)) {
+                        uses[baseReg] = i;
+                    }
+                }
+            }
+            break;
+
         default:
             // 对于其他指令，保守处理：假设第一个操作数是定义，其余是使用
             if (inst->getNumOperands() > 0) {
@@ -1748,9 +1770,21 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
     for (auto& bb : func->getBasicBlocks()) {
         std::vector<std::unique_ptr<ARMInstruction>> newInstructions;
 
-        for (auto& inst : bb->getInstructions()) {
+        // 用于条件标志位保护的状态跟踪
+        bool conditionFlagsLive = false;
+        std::vector<std::unique_ptr<ARMInstruction>> pendingStores;
+
+        for (size_t instIndex = 0; instIndex < bb->getInstructions().size(); ++instIndex) {
+            auto& inst = bb->getInstructions()[instIndex];
             totalInstructions++;
             ARMInstruction* armInst = static_cast<ARMInstruction*>(inst.get());
+
+            // 检查下一条指令是否使用条件标志位
+            bool nextInstUsesFlags = false;
+            if (instIndex + 1 < bb->getInstructions().size()) {
+                ARMInstruction* nextInst = static_cast<ARMInstruction*>(bb->getInstructions()[instIndex + 1].get());
+                nextInstUsesFlags = usesConditionFlags(nextInst);
+            }
 
             // 检查指令是否包含虚拟寄存器（包括内存操作数中的基址寄存器）
             bool hasVirtualReg = false;
@@ -1771,6 +1805,10 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
                     }
                 }
             }
+
+            // 检查当前指令是否设置条件标志位
+            bool currentInstSetsFlags = setsConditionFlags(armInst);
+            bool currentInstUsesFlags = usesConditionFlags(armInst);
 
             if (hasSpilledReg) {
                 // 处理包含溢出寄存器的指令
@@ -1871,7 +1909,7 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
                 newInst->setCondition(armInst->getCondition());
                 newInstructions.push_back(std::move(newInst));
 
-                // 为溢出寄存器的定义插入STR指令
+                // 为溢出寄存器的定义创建STR指令
                 for (int spilledVReg : spilledDefs) {
                     int stackOffset = func->getSpillSlot(spilledVReg);
                     if (stackOffset != -1) {
@@ -1924,10 +1962,17 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
                             strInst->addOperand(ARMOperand::createMemory(29, stackOffset));
                         }
 
-                        newInstructions.push_back(std::move(strInst));
-
-                        Utils::Debug::verbose("插入STR: w" + std::to_string(TEMP_REG) +
-                                            " -> [x29, #" + std::to_string(stackOffset) + "] for vreg" + std::to_string(spilledVReg));
+                        // 条件标志位保护：如果当前指令设置了条件标志位且下一条指令使用条件标志位，
+                        // 则延迟存储指令直到条件分支指令之后
+                        if (currentInstSetsFlags && nextInstUsesFlags) {
+                            Utils::Debug::info("延迟STR指令以保护条件标志位: vreg" + std::to_string(spilledVReg));
+                            pendingStores.push_back(std::move(strInst));
+                            conditionFlagsLive = true;
+                        } else {
+                            newInstructions.push_back(std::move(strInst));
+                            Utils::Debug::verbose("插入STR: w" + std::to_string(TEMP_REG) +
+                                                " -> [x29, #" + std::to_string(stackOffset) + "] for vreg" + std::to_string(spilledVReg));
+                        }
                     }
                 }
 
@@ -1954,6 +1999,41 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
                 newInst->setCondition(armInst->getCondition());
                 newInstructions.push_back(std::move(newInst));
             }
+
+            // 如果当前指令使用条件标志位，在其后插入之前延迟的存储指令
+            if (currentInstUsesFlags && !pendingStores.empty()) {
+                Utils::Debug::info("条件分支指令后插入延迟的存储指令");
+                for (auto& store : pendingStores) {
+                    newInstructions.push_back(std::move(store));
+                }
+                pendingStores.clear();
+                conditionFlagsLive = false;
+            }
+
+            // 更新条件标志位状态
+            if (currentInstSetsFlags) {
+                conditionFlagsLive = true;
+            } else if (!currentInstUsesFlags && mayCorruptConditionFlags(armInst)) {
+                // 如果指令不使用条件标志位但可能破坏它们，清除条件标志位状态
+                conditionFlagsLive = false;
+                // 插入之前延迟的存储指令
+                if (!pendingStores.empty()) {
+                    Utils::Debug::info("条件标志位被破坏，插入延迟的存储指令");
+                    for (auto& store : pendingStores) {
+                        newInstructions.push_back(std::move(store));
+                    }
+                    pendingStores.clear();
+                }
+            }
+        }
+
+        // 在基本块结束时插入剩余的延迟存储指令
+        if (!pendingStores.empty()) {
+            Utils::Debug::info("基本块结束，插入剩余的延迟存储指令");
+            for (auto& store : pendingStores) {
+                newInstructions.push_back(std::move(store));
+            }
+            pendingStores.clear();
         }
 
         // 替换基本块中的指令
@@ -1962,6 +2042,82 @@ void ARMRegisterAllocator::rewriteFunction(ARMFunction* func) {
 
     Utils::Debug::debug("重写完成: 总指令数=" + std::to_string(totalInstructions) +
                        ", 重写指令数=" + std::to_string(rewrittenInstructions));
+}
+
+bool ARMRegisterAllocator::setsConditionFlags(ARMInstruction* inst) {
+    if (!inst) return false;
+
+    // 检查设置条件标志位的指令
+    switch (inst->getType()) {
+        case ::ARM::Opcode::CMP:
+        case ::ARM::Opcode::FCMP:
+            return true;
+        // 注意：在这个编译器实现中，算术指令默认不设置条件标志位
+        // 只有比较指令会设置条件标志位
+        default:
+            return false;
+    }
+}
+
+bool ARMRegisterAllocator::usesConditionFlags(ARMInstruction* inst) {
+    if (!inst) return false;
+
+    // 检查使用条件标志位的指令
+    switch (inst->getType()) {
+        case ::ARM::Opcode::BCOND:
+            return true;
+        // 条件执行指令
+        case ::ARM::Opcode::CSET:
+            return true;
+        case ::ARM::Opcode::CBZ:
+        case ::ARM::Opcode::CBNZ:
+            return true;
+        default:
+            // 检查是否有条件码（非AL条件）
+            if (inst->getCondition() != ARMCondition::AL) {
+                return true;
+            }
+            return false;
+    }
+}
+
+bool ARMRegisterAllocator::mayCorruptConditionFlags(ARMInstruction* inst) {
+    if (!inst) return false;
+
+    // 在ARM64中，大多数指令都不会破坏条件标志位，除非明确设计为这样做
+    // 只有比较指令和带S后缀的算术指令会设置条件标志位
+    switch (inst->getType()) {
+        // 这些指令不会破坏条件标志位
+        case ::ARM::Opcode::LDR:
+        case ::ARM::Opcode::STR:
+        case ::ARM::Opcode::LDP:
+        case ::ARM::Opcode::STP:
+        case ::ARM::Opcode::MOV:
+        case ::ARM::Opcode::MOVZ:
+        case ::ARM::Opcode::MOVK:
+        case ::ARM::Opcode::MOVN:
+        case ::ARM::Opcode::ADD:
+        case ::ARM::Opcode::SUB:
+        case ::ARM::Opcode::MUL:
+        case ::ARM::Opcode::ADRP:
+        case ::ARM::Opcode::B:
+        case ::ARM::Opcode::BL:
+        case ::ARM::Opcode::RET:
+            return false;
+        // 比较指令会设置条件标志位，但这是预期的行为
+        case ::ARM::Opcode::CMP:
+        case ::ARM::Opcode::FCMP:
+            return false;
+        // 条件分支指令使用条件标志位但不破坏它们
+        case ::ARM::Opcode::BCOND:
+        case ::ARM::Opcode::CBZ:
+        case ::ARM::Opcode::CBNZ:
+        case ::ARM::Opcode::CSET:
+            return false;
+        default:
+            // 保守策略：对于未知指令假设可能破坏条件标志位
+            return true;
+    }
 }
 
 void ARMRegisterAllocator::rewriteInstruction(ARMInstruction* inst) {

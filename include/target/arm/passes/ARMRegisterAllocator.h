@@ -449,6 +449,30 @@ private:
     void rewriteInstruction(ARMInstruction* inst);
 
     /**
+     * @brief 检查指令是否设置条件标志位
+     *
+     * @param inst ARM指令
+     * @return 如果指令设置条件标志位则返回true
+     */
+    bool setsConditionFlags(ARMInstruction* inst);
+
+    /**
+     * @brief 检查指令是否使用条件标志位
+     *
+     * @param inst ARM指令
+     * @return 如果指令使用条件标志位则返回true
+     */
+    bool usesConditionFlags(ARMInstruction* inst);
+
+    /**
+     * @brief 检查指令是否可能破坏条件标志位
+     *
+     * @param inst ARM指令
+     * @return 如果指令可能破坏条件标志位则返回true
+     */
+    bool mayCorruptConditionFlags(ARMInstruction* inst);
+
+    /**
      * @brief 处理函数中的溢出寄存器
      *
      * @param func ARM函数
