@@ -115,8 +115,6 @@ private:
                                         std::set<int>& intVRegs,
                                         std::set<int>& fpVRegs);
 
-    // getVRegType 已删除，统一使用 VirtualRegisterManager::getRegisterType()
-
     /**
      * @brief 判断指令是否为浮点指令
      *
@@ -477,8 +475,6 @@ private:
     // 跨函数调用存活的虚拟寄存器集合
     std::set<int> crossCallLiveVRegs;
     std::set<int> crossCallLiveFPVRegs; // 跨函数调用存活的浮点虚拟寄存器
-
-    // vregTypeMap 已删除，类型信息由 VirtualRegisterManager 统一管理
 
     // Move指令信息（用于寄存器合并优化）
     struct MoveInstruction {

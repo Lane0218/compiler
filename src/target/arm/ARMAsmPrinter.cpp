@@ -21,7 +21,7 @@
 #include "IR.h"                     // 确保基础IR类型可用
 #include "MIR.h"                   // 确保MIR类型可用
 #include "Debug.h"
-#include "VirtualRegister.h"        // 包含虚拟寄存器管理器
+#include "Register.h"        // 包含寄存器管理器
 #include <iomanip>
 #include <algorithm>  // 用于 std::transform
 

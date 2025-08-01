@@ -1,6 +1,6 @@
 #include "IR.h"
 #include "range.h"
-#include "VirtualRegister.h"
+#include "Register.h"
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
@@ -40,8 +40,8 @@ static inline ostream &printVarName(ostream &os, const Value *var) {
     // 对于IR层的虚拟寄存器，使用新的格式化器
     try {
       int regId = std::stoi(var->getName());
-      if (VirtualRegisterManager::isIRRegister(regId)) {
-        return os << VRegPrinter::formatVReg(regId);
+      if (RegisterManager::isIRRegister(regId)) {
+        return os << RegPrinter::formatVReg(regId);
       }
     } catch (...) {
       // 如果转换失败，使用原来的格式

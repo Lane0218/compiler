@@ -18,7 +18,7 @@
 #include "ARMInstructionSet.h"
 #include "ARMRegisterInfo.h"
 #include "Debug.h"
-#include "VirtualRegister.h"
+#include "Register.h"
 #include <algorithm>
 #include <cassert>
 
@@ -169,10 +169,10 @@ namespace ARM
     {
         switch (mirOp.getType())
         {
-        case MIR::OperandType::VirtualRegister:
+        case MIR::OperandType::Register:
         {
             // 直接使用虚拟寄存器ID，不需要额外偏移
-            int regNum = mirOp.getVirtualReg();
+            int regNum = mirOp.getRegister();
 
             // 记录原始寄存器类型
             std::string originalType;
@@ -198,18 +198,17 @@ namespace ARM
                 break;
             }
 
-            Utils::Debug::info("[寄存器类型跟踪] 虚拟寄存器 v" + std::to_string(mirOp.getVirtualReg()) + " 类型=" + originalType + " 转换为 ARM类型="
+            Utils::Debug::info("[寄存器类型跟踪] 寄存器 v" + std::to_string(mirOp.getRegister()) + " 类型=" + originalType + " 转换为 ARM类型="
                 + (regType == ARMRegType::INTEGER      ? "INTEGER(w)"
                         : regType == ARMRegType::FLOAT ? "FLOAT(s)"
                                                        : "POINTER(x)"));
 
-            // 关键修复：将类型信息存储到VirtualRegisterManager中
             // 这样寄存器分配器就能直接查询到正确的类型
-            if (VirtualRegisterManager::isMIRRegister(regNum))
+            if (RegisterManager::isMIRRegister(regNum))
             {
-                // 对于MIR寄存器，需要在VirtualRegisterManager中记录ARM类型映射
-                // 注意：这里我们需要扩展VirtualRegisterManager来支持MIR寄存器的ARM类型映射
-                VirtualRegisterManager::setRegisterType(regNum, regType);
+                // 对于MIR寄存器，需要在RegisterManager中记录ARM类型映射
+                // 注意：这里我们需要扩展RegisterManager来支持MIR寄存器的ARM类型映射
+                RegisterManager::setRegisterType(regNum, regType);
             }
 
             auto armOpr = ARMOperand::createRegister(regNum, false, regType);
@@ -228,7 +227,7 @@ namespace ARM
     }
 
     switch (mirOp.getType()) {
-    case MIR::OperandType::VirtualRegister:
+    case MIR::OperandType::Register:
     {
         // 这个case已经在上面处理了，这里是为了完整性
         // 实际上不会执行到这里
@@ -246,7 +245,7 @@ namespace ARM
         {
             // 处理中等大小的立即数 (4095 < imm <= 65535)
             // 使用loadImmediate函数生成正确的MOVZ指令（32位整数）
-            int  tempRegNum = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
+            int  tempRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
             auto tempReg = ARMOperand::createRegister(tempRegNum, false, ARMRegType::INTEGER);
 
             auto loadSeq = loadImmediate(imm, tempRegNum);
@@ -259,7 +258,7 @@ namespace ARM
         else
         {
             // 处理大立即数或负数（32位整数）
-            int  tempRegNum = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
+            int  tempRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
             auto tempReg = ARMOperand::createRegister(tempRegNum, false, ARMRegType::INTEGER);
 
             auto loadSeq = loadImmediate(imm, tempRegNum);
@@ -280,8 +279,8 @@ namespace ARM
         // 处理浮点立即数：先加载到整数寄存器，然后转移到浮点寄存器
         Utils::Debug::info("[立即数处理] 生成浮点立即数加载序列");
 
-        int tempIntRegNum = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER); // 32位整数寄存器
-        int tempFloatRegNum = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::FLOAT); // 浮点寄存器
+        int tempIntRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER); // 32位整数寄存器
+        int tempFloatRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::FLOAT); // 浮点寄存器
 
         // 先将浮点数位模式加载到整数寄存器
         auto loadSeq = loadFloatBitPattern(static_cast<uint32_t>(imm), tempIntRegNum);
@@ -777,11 +776,11 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             if (op2.isImmediate())
             {
                 // ARM64 MUL指令不支持立即数，需要先加载到寄存器（32位整数）
-                int     tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER); // 创建临时虚拟寄存器
+                int     tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER); // 创建临时虚拟寄存器
                 int64_t immValue = op2.getImmediate();
 
                 Utils::Debug::info(
-                    "[MUL指令修复] 检测到立即数操作数: " + std::to_string(immValue) + ", 将加载到临时虚拟寄存器" + VRegPrinter::formatVReg(tempReg));
+                    "[MUL指令修复] 检测到立即数操作数: " + std::to_string(immValue) + ", 将加载到临时虚拟寄存器" + RegPrinter::formatVReg(tempReg));
 
                 // 使用loadImmediate函数加载立即数到临时寄存器
                 auto loadSeq = loadImmediate(immValue, tempReg);
@@ -909,7 +908,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
 
             // 检查移动类型
             bool dstIsFloat = (dst.getRegType() == ARMRegType::FLOAT);
-            bool srcIsFloat = (srcOp.isVirtualRegister() && srcOp.getRegType() == MIR::VRegType::FLOAT);
+            bool srcIsFloat = (srcOp.isAllocatedRegister() && srcOp.getRegType() == MIR::VRegType::FLOAT);
             bool isFloatMove = dstIsFloat || srcIsFloat;
 
             if (isFloatMove)
@@ -939,7 +938,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                         Utils::Debug::info("[MOVE浮点] 浮点常量，使用fmov指令直接传输位模式");
 
                         // 创建临时整数寄存器（32位整数）
-                        int tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
+                        int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
 
                         // 加载浮点数位模式到临时整数寄存器
                         auto loadSeq = loadFloatBitPattern(static_cast<uint32_t>(immValue), tempReg);
@@ -960,7 +959,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                         Utils::Debug::info("[MOVE浮点] 普通整数立即数，使用scvtf转换");
 
                         // 创建临时整数寄存器（32位整数）
-                        int tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
+                        int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
 
                         // 加载立即数到临时整数寄存器
                         auto loadSeq = loadImmediate(immValue, tempReg);
@@ -1021,7 +1020,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                         Utils::Debug::info("[MOVE] 处理浮点常量到物理寄存器的移动");
 
                         // 创建临时整数寄存器（32位整数）
-                        int tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
+                        int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
 
                         // 加载立即数到临时整数寄存器
                         auto loadSeq = loadImmediate(imm, tempReg);
@@ -1068,10 +1067,10 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                 {
                     // 源操作数是寄存器或内存，需要检查类型
                     // 特殊处理：如果源操作数是alloca寄存器，需要生成获取其地址的指令
-                    if (srcOp.isVirtualRegister() && func && func->allocas.find(srcOp.getVirtualReg()) != func->allocas.end())
+                    if (srcOp.isAllocatedRegister() && func && func->allocas.find(srcOp.getRegister()) != func->allocas.end())
                     {
                         // 这是一个alloca寄存器，需要生成获取其地址的指令
-                        Utils::Debug::info("[MOVE] 处理alloca寄存器 " + std::to_string(srcOp.getVirtualReg()) + " 的地址获取");
+                        Utils::Debug::info("[MOVE] 处理alloca寄存器 " + std::to_string(srcOp.getRegister()) + " 的地址获取");
 
                         // 生成SUB指令：dst = x29 - offset
                         // 这里我们暂时使用一个占位符，实际的偏移量会在ReplaceAllocas阶段计算
@@ -1164,7 +1163,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                 else if (armOp1.isImmediate() && armOp2.isImmediate())
                 {
                     // 情况2：两个都是立即数 -> 第一个加载到寄存器（32位整数）
-                    int     tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
+                    int     tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
                     int64_t immValue = armOp1.getValue();
 
                     auto loadSeq = loadImmediate(immValue, tempReg);
@@ -1281,7 +1280,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 if (module)
                 {
                     module->recordVarAllocation(armFunc, VirReg, allocSize);
-                    Utils::Debug::verbose("为变量" + VRegPrinter::formatVReg(VirReg) + "分配栈空间，大小: " + std::to_string(allocSize) + "字节");
+                    Utils::Debug::verbose("为变量" + RegPrinter::formatVReg(VirReg) + "分配栈空间，大小: " + std::to_string(allocSize) + "字节");
                 }
             }
 
@@ -1289,7 +1288,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
             // 并且我们将直接使用帧指针相对偏移来访问栈变量
 
             // 代替addInst方法，我们不生成指令，只记录栈变量信息
-            Utils::Debug::verbose("记录栈变量: " + VRegPrinter::formatVReg(VirReg));
+            Utils::Debug::verbose("记录栈变量: " + RegPrinter::formatVReg(VirReg));
         }
         break;
     }
@@ -1322,7 +1321,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
             dst.setRegType(dstRegType);
 
             // 1. 先加载全局变量地址到临时寄存器 - 页面地址（64位地址）
-            int tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER); // 创建临时虚拟寄存器
+            int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER); // 创建临时虚拟寄存器
 
             // 创建ADRP指令加载页地址
             auto adrpInst = std::make_unique<ARMInstruction>(ARMInstrType::ADRP);
@@ -1368,7 +1367,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                     {
                         // 偏移量超出范围，需要分解为基址+偏移量（64位地址计算）
                         int baseReg = src.getValue();
-                        int tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+                        int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
 
                         // 1. 计算新的基址：ADD tempReg, baseReg, #offset
                         if (offset >= -4095 && offset <= 4095)
@@ -1439,7 +1438,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 {
                     // 偏移量超出范围，需要分解为基址+偏移量（64位地址计算）
                     int baseReg = dst.getValue();
-                    int tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+                    int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
 
                     // 1. 计算新的基址：ADD tempReg, baseReg, #offset
                     if (offset >= -4095 && offset <= 4095)
@@ -1486,7 +1485,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
             {
                 // 为立即数创建临时寄存器，确保与内存地址寄存器类型不同以避免冲突
                 // 立即数使用INTEGER类型，内存地址基址寄存器通常是POINTER类型
-                int     immTempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
+                int     immTempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
                 int64_t immValue = src.getValue();
 
                 // 创建MOV指令加载立即数到寄存器
@@ -1503,7 +1502,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 if (src.isMemory())
                 {
                     // 源操作数是内存地址，需要先加载到临时寄存器（32位整数）
-                    int  tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
+                    int  tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
                     auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
                     ldrInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::INTEGER));
                     ldrInst->addOperand(src);
@@ -1836,7 +1835,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                         long imm = paramOp.getImmediate();
 
                         // 创建临时整数寄存器来加载立即数（32位整数）
-                        int  tempRegNum = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
+                        int  tempRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
                         auto loadSeq = loadImmediate(imm, tempRegNum);
                         for (auto &inst : loadSeq)
                         {
@@ -1917,14 +1916,14 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 // 或者在其他寄存器中
 
                 // 创建临时虚拟寄存器，避免与返回值寄存器x0冲突（64位地址）
-                int tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+                int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
 
                 // 获取内存地址寄存器
                 int baseReg = 19; // 默认变量地址在x19
-                if (operand.isVirtualRegister())
+                if (operand.isAllocatedRegister())
                 {
                     // 如果明确指定了寄存器，则使用它
-                    baseReg = operand.getVirtualReg();
+                    baseReg = operand.getRegister();
 
                     // 重要修复: 检查是否为参数寄存器，确保一致映射
                     if (baseReg >= 0 && baseReg <= 7)
@@ -1933,13 +1932,13 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                         baseReg = 19 + (baseReg % 2);
                         Utils::Debug::debug("返回值处理: 将参数寄存器映射到变量寄存器x" + std::to_string(baseReg));
                     }
-                    else if (VirtualRegisterManager::isMIRRegister(baseReg))
+                    else if (RegisterManager::isMIRRegister(baseReg))
                     {
                         // 对于MIR虚拟寄存器，使用简单的映射策略
-                        int relativeId = baseReg - VRegID::MIR_BASE;
+                        int relativeId = baseReg - RegID::MIR_BASE;
                         baseReg = 19 + (relativeId % 2);
                         Utils::Debug::debug(
-                            "返回值处理: 将虚拟寄存器" + VRegPrinter::formatVReg(baseReg) + "映射到变量寄存器x" + std::to_string(baseReg));
+                            "返回值处理: 将虚拟寄存器" + RegPrinter::formatVReg(baseReg) + "映射到变量寄存器x" + std::to_string(baseReg));
                     }
                 }
 
@@ -1959,7 +1958,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 movInst->addOperand(tempRegOp); // x8/w8
                 armInsts.push_back(std::move(movInst));
             }
-            else if (operand.isVirtualRegister())
+            else if (operand.isAllocatedRegister())
             {
                 // 如果是寄存器，需要根据类型选择正确的移动指令
                 auto srcOp = convertOperand(operand, func);
@@ -2175,7 +2174,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
                 else
                 {
                     // 创建临时整数寄存器（32位整数）
-                    int tempReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
+                    int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
 
                     // 加载立即数到临时整数寄存器
                     auto loadSeq = loadImmediate(immValue, tempReg);
@@ -2202,7 +2201,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
                     Utils::Debug::info("[SCVTF] 源操作数是内存地址，先加载到临时整数寄存器");
 
                     // 创建临时整数寄存器（32位整数）
-                    int tempIntReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
+                    int tempIntReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
 
                     // 生成LDR指令加载整数值到临时寄存器
                     auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
@@ -2236,7 +2235,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
                 Utils::Debug::info("[FCVTZS] 源操作数是内存地址，先加载到临时浮点寄存器");
 
                 // 创建临时浮点寄存器（浮点运算）
-                int tempFloatReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::FLOAT);
+                int tempFloatReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::FLOAT);
 
                 // 生成LDR指令加载浮点值到临时寄存器
                 auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
@@ -2474,7 +2473,7 @@ ARMOperand ARMInstrSelect::convertFloatOperand(
             Utils::Debug::info("[浮点立即数处理] 立即数0，生成浮点零寄存器");
 
             // 创建临时浮点寄存器（浮点运算）
-            int tempFloatReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::FLOAT);
+            int tempFloatReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::FLOAT);
 
             // 使用scvtf指令将wzr转换为浮点0
             auto scvtfInst = std::make_unique<ARMInstruction>(ARMInstrType::SCVTF);
@@ -2496,7 +2495,7 @@ ARMOperand ARMInstrSelect::convertFloatOperand(
             Utils::Debug::info("[浮点立即数处理] 大立即数，通过整数寄存器加载");
 
             // 创建临时整数寄存器（32位整数）
-            int tempIntReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
+            int tempIntReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
 
             // 加载浮点数位模式到临时整数寄存器
             auto loadSeq = loadFloatBitPattern(static_cast<uint32_t>(immValue), tempIntReg);
@@ -2506,7 +2505,7 @@ ARMOperand ARMInstrSelect::convertFloatOperand(
             }
 
             // 创建临时浮点寄存器（浮点运算）
-            int tempFloatReg = VirtualRegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::FLOAT);
+            int tempFloatReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::FLOAT);
 
             // 使用FMOV指令从整数寄存器移动到浮点寄存器
             auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
@@ -2521,10 +2520,10 @@ ARMOperand ARMInstrSelect::convertFloatOperand(
     else
     {
         // 非立即数，检查是否为虚拟寄存器
-        if (mirOp.isVirtualRegister())
+        if (mirOp.isAllocatedRegister())
         {
             // 直接转换虚拟寄存器，不会触发立即数加载
-            int        regNum = mirOp.getVirtualReg();
+            int        regNum = mirOp.getRegister();
             ARMRegType regType = ARMRegType::FLOAT; // 浮点操作数应该是浮点寄存器
             if (mirOp.getRegType() == MIR::VRegType::FLOAT)
             {

@@ -41,18 +41,16 @@ MachineOperand &MachineOperand::operator=(const MachineOperand &other)
     return *this;
 }
 
-MachineOperand MachineOperand::createVReg(int regId, VRegType regType)
+MachineOperand MachineOperand::createRegister(int regId, VRegType regType)
 {
     MachineOperand operand;
-    operand.type = OperandType::VirtualRegister;
+    operand.type = OperandType::Register;
     operand.regType = regType;
-    operand.value.virtualRegId = regId;
+    operand.value.reg.id = regId;
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建虚拟寄存器操作数: " + VRegPrinter::formatVReg(regId) + " (" + vregTypeToString(regType) + ")");
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建寄存器操作数: " + RegPrinter::formatVReg(regId) + " (" + vregTypeToString(regType) + ")");
     return operand;
 }
-
-// createPhysReg 函数已删除，现在统一使用 createVReg + VirtualRegisterManager::getPhysicalRegister()
 
 MachineOperand MachineOperand::createImmediate(int64_t imm)
 {
@@ -126,13 +124,11 @@ MachineOperand MachineOperand::createBasicBlock(MachineBasicBlock *bb)
 }
 
 // 访问方法
-int MachineOperand::getVirtualReg() const
+int MachineOperand::getRegister() const
 {
-    assert(type == OperandType::VirtualRegister);
-    return value.virtualRegId;
+    assert(type == OperandType::Register);
+    return value.reg.id;
 }
-
-// getPhysicalReg 已删除，现在所有寄存器都是虚拟寄存器，使用 getVirtualReg()
 
 int64_t MachineOperand::getImmediate() const
 {
@@ -161,15 +157,13 @@ MachineBasicBlock *MachineOperand::getBasicBlock() const
 // 类型检查方法
 bool MachineOperand::isRegister() const
 {
-    return type == OperandType::VirtualRegister;
+    return type == OperandType::Register;
 }
 
-bool MachineOperand::isVirtualRegister() const
+bool MachineOperand::isAllocatedRegister() const
 {
-    return type == OperandType::VirtualRegister;
+    return type == OperandType::Register;
 }
-
-// isPhysicalRegister 已删除，现在使用 VirtualRegisterManager::isPhysicalRegister(operand.getVirtualReg())
 
 bool MachineOperand::isImmediate() const
 {
@@ -201,8 +195,8 @@ std::string MachineOperand::toString() const
 {
     switch (type)
     {
-    case OperandType::VirtualRegister:
-        return VRegPrinter::formatVReg(value.virtualRegId);
+    case OperandType::Register:
+        return RegPrinter::formatVReg(value.reg.id);
     // PhysicalRegister case 已删除，现在所有寄存器都是虚拟寄存器
     case OperandType::Immediate:
         return "#" + std::to_string(value.immediate);
@@ -214,7 +208,7 @@ std::string MachineOperand::toString() const
     case OperandType::MemoryAddress:
         if (value.memory.baseReg >= 100) {
             // 虚拟寄存器，使用新的格式化器
-            return "[" + VRegPrinter::formatVReg(value.memory.baseReg) + ",#" + std::to_string(value.memory.Offset) + "]";
+            return "[" + RegPrinter::formatVReg(value.memory.baseReg) + ",#" + std::to_string(value.memory.Offset) + "]";
         } else {
             // 物理寄存器，使用x前缀
             return "[x" + std::to_string(value.memory.baseReg) + ",#" + std::to_string(value.memory.Offset) + "]";
@@ -494,14 +488,7 @@ MachineBasicBlock *MachineFunction::getBasicBlock(const std::string &blockName)
     return nullptr;
 }
 
-// 虚拟寄存器管理已移至VirtualRegisterManager统一管理
-
-const std::unordered_map<int, VRegType> &MachineFunction::getVirtualRegisters() const
-{
-    // 返回空映射，因为类型信息已移至VirtualRegisterManager
-    static std::unordered_map<int, VRegType> empty;
-    return empty;
-}
+// getVirtualRegisters() 函数已删除，虚拟寄存器管理已转移到 RegisterManager
 
 int MachineFunction::getSpillSlot(int vreg) const
 {
@@ -540,9 +527,6 @@ std::string MachineFunction::toString() const
     }
 
     oss << " {\n";
-
-    // 虚拟寄存器信息（调试用）- 已移至VirtualRegisterManager
-    // 可以在这里添加对VirtualRegisterManager的查询，但为了简化暂时注释掉
 
     // 基本块
     for (const auto &block : basicBlocks)
@@ -766,7 +750,7 @@ std::string operandTypeToString(OperandType type)
 {
     switch (type)
     {
-    case OperandType::VirtualRegister:
+    case OperandType::Register:
         return "vreg";
     // PhysicalRegister case 已删除
     case OperandType::Immediate:

@@ -984,14 +984,14 @@ void MIRBuilder::lowerLoadInst(sysy::LoadInst *loadInst)
     addr = createOperandFromValue(operand1);
     if(!addr.isMemory())
     {
-        if(addr.isVirtualRegister())
+        if(addr.isAllocatedRegister())
         {
-            int baseReg=addr.getVirtualReg();
+            int baseReg=addr.getRegister();
             addr=OperandFactory::createMemoryOperand(baseReg,0,1);
         }
-        else if(addr.isVirtualRegister() && VirtualRegisterManager::isPhysicalRegister(addr.getVirtualReg()))
+        else if(addr.isAllocatedRegister() && RegisterManager::isPhysicalRegister(addr.getRegister()))
         {
-            int baseReg=addr.getVirtualReg();
+            int baseReg=addr.getRegister();
             addr=OperandFactory::createMemoryOperand(baseReg,0);
         }
         else if(addr.isGlobal())
@@ -1035,14 +1035,14 @@ void MIRBuilder::lowerStoreInst(sysy::StoreInst *storeInst)
     addr = createOperandFromValue(operand2);
     if(!addr.isMemory())
     {
-        if(addr.isVirtualRegister())
+        if(addr.isAllocatedRegister())
         {
-            int baseReg=addr.getVirtualReg();
+            int baseReg=addr.getRegister();
             addr=OperandFactory::createMemoryOperand(baseReg,0,1);
         }
-        else if(addr.isVirtualRegister() && VirtualRegisterManager::isPhysicalRegister(addr.getVirtualReg()))
+        else if(addr.isAllocatedRegister() && RegisterManager::isPhysicalRegister(addr.getRegister()))
         {
-            int baseReg=addr.getVirtualReg();
+            int baseReg=addr.getRegister();
             addr=OperandFactory::createMemoryOperand(baseReg,0);
         }
         else if(addr.isGlobal())
@@ -1605,7 +1605,7 @@ int MIRBuilder::getOrCreateVirtualRegister(sysy::Value *val)
     }
 
     VRegType regType = TypeConverter::convertIRTypeToVRegType(val->getType());
-    int      vreg = VirtualRegisterManager::allocateMIRRegister(regType);
+    int      vreg = RegisterManager::allocateMIRRegister(regType);
     valueToVReg[val] = vreg;
     DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, std::to_string((long)(void*)val) +" "+ val->getName());
 
@@ -1780,7 +1780,7 @@ MIR::MachineOperand MIRBuilder::getOrCreateOperand(sysy::Value *irValue)
 
     // 创建新的虚拟寄存器
     MIR::VRegType vregType = MIR::TypeConverter::convertIRTypeToVRegType(irValue->getType());
-    int           vregId = VirtualRegisterManager::allocateMIRRegister(vregType);
+    int           vregId = RegisterManager::allocateMIRRegister(vregType);
     auto          operand = MIR::OperandFactory::createVirtualReg(vregId, vregType);
 
     return operand;
@@ -1939,33 +1939,6 @@ void MIRBuilder::printStatistics() const
     {
         DEBUG_INFO_CAT(
             Utils::DebugCategory::MIR_GEN, "Total virtual registers in module: " + std::to_string(machineModule->getTotalVirtualRegisterCount()));
-    }
-}
-
-void MIRBuilder::validateGeneratedMIR() const
-{
-    if (!machineModule)
-    {
-        DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "No machine module to validate");
-        return;
-    }
-
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "Validating generated MIR...");
-
-    std::vector<std::string> errors;
-    bool                     isValid = MIRValidator::validateModule(machineModule.get(), errors);
-
-    if (isValid)
-    {
-        DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "MIR validation passed");
-    }
-    else
-    {
-        DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "MIR validation failed with " + std::to_string(errors.size()) + " errors:");
-        for (const auto &error : errors)
-        {
-            DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "  " + error);
-        }
     }
 }
 

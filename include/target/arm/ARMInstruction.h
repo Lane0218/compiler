@@ -15,7 +15,7 @@
 #include "MIR.h"
 #include "ARMInstructionSet.h"
 #include "ARM.h"
-#include "utils/VirtualRegister.h"
+#include "Register.h"
 #include <string>
 #include <vector>
 #include <memory>
@@ -277,7 +277,7 @@ public:
     void setRegType(ARMRegType type) { regType = type; }
     
     // 判断寄存器是否为物理寄存器
-    bool isPhysicalRegister() const { return isRegister() && !VirtualRegisterManager::isVirtualRegister(value); }
+    bool isPhysicalRegister() const { return isRegister() && !RegisterManager::isAllocatedRegister(value); }
     
     // 获取操作数的字符串表示 (调试用，简化版本)
     std::string toString() const {

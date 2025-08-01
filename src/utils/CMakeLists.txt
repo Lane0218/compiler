@@ -6,7 +6,7 @@ set(UTILS_SOURCES
     BitVector.cpp
     Graph.cpp
     Debug.cpp
-    VirtualRegister.cpp
+    Register.cpp
 )
 
 set(UTILS_HEADERS
@@ -15,7 +15,7 @@ set(UTILS_HEADERS
     ${CMAKE_SOURCE_DIR}/include/utils/Graph.h
     ${CMAKE_SOURCE_DIR}/include/utils/Debug.h
     ${CMAKE_SOURCE_DIR}/include/utils/Error.h
-    ${CMAKE_SOURCE_DIR}/include/utils/VirtualRegister.h
+    ${CMAKE_SOURCE_DIR}/include/utils/Register.h
 )
 
 # 创建静态库

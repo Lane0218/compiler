@@ -6,7 +6,7 @@
 #include "passes/ARMRegisterAllocator.h"
 #include "ARM.h"
 #include "Debug.h"
-#include "VirtualRegister.h"
+#include "Register.h"
 #include <algorithm>
 #include <memory>
 
@@ -99,12 +99,12 @@ namespace ARM
                     if (!spilledVRegs.empty())
                     {
                         spilledVReg = *spilledVRegs.begin();
-                        Utils::Debug::debug("溢出整数寄存器 " + VRegPrinter::formatVReg(spilledVReg));
+                        Utils::Debug::debug("溢出整数寄存器 " + RegPrinter::formatVReg(spilledVReg));
                     }
                     else if (!spilledFPVRegs.empty())
                     {
                         spilledVReg = *spilledFPVRegs.begin();
-                        Utils::Debug::debug("溢出浮点寄存器 " + VRegPrinter::formatVReg(spilledVReg));
+                        Utils::Debug::debug("溢出浮点寄存器 " + RegPrinter::formatVReg(spilledVReg));
                     }
 
                     // 处理单个溢出寄存器
@@ -226,11 +226,11 @@ namespace ARM
                 // 检查所有操作数
                 for (const auto &operand : armInst->getOperands())
                 {
-                    if (VirtualRegisterManager::isVirtualRegister(operand.getValue()) && operand.isRegister())
+                    if (RegisterManager::isAllocatedRegister(operand.getValue()) && operand.isRegister())
                     {
                         int vreg = operand.getValue();
                         // 使用统一接口查询虚拟寄存器的ARM类型
-                        Target::ARM::ARMRegType armRegType = VirtualRegisterManager::getRegisterType(vreg);
+                        Target::ARM::ARMRegType armRegType = RegisterManager::getRegisterType(vreg);
 
                         // 根据ARM寄存器类型分类
                         if (armRegType == Target::ARM::ARMRegType::FLOAT)
@@ -245,7 +245,7 @@ namespace ARM
                     else if (operand.isMemory())
                     {
                         int baseReg = operand.getValue();
-                        if (VirtualRegisterManager::isVirtualRegister(baseReg))
+                        if (RegisterManager::isAllocatedRegister(baseReg))
                         { // 虚拟寄存器作为基址寄存器
                             // 基址寄存器通常是整数类型
                             intVRegs.insert(baseReg);
@@ -256,7 +256,7 @@ namespace ARM
         }
     }
 
-    // getVRegType 函数已删除，统一使用 VirtualRegisterManager::getRegisterType()
+    // getVRegType 函数已删除，统一使用 RegisterManager::getRegisterType()
 
     bool ARMRegisterAllocator::isFPInstruction(ARMInstrType instrType) const
     {
@@ -387,7 +387,7 @@ namespace ARM
             // 移除被定义的变量
             for (int def : defs)
             {
-                if (VirtualRegisterManager::isVirtualRegister(def))
+                if (RegisterManager::isAllocatedRegister(def))
                 {
                     newLive.erase(def);
                 }
@@ -396,7 +396,7 @@ namespace ARM
             // 添加被使用的变量
             for (int use : uses)
             {
-                if (VirtualRegisterManager::isVirtualRegister(use))
+                if (RegisterManager::isAllocatedRegister(use))
                 {
                     newLive.insert(use);
                 }
@@ -419,7 +419,7 @@ namespace ARM
             {
                 int dst = *defs.begin();
                 int src = *uses.begin();
-                if (VirtualRegisterManager::isVirtualRegister(dst) && VirtualRegisterManager::isVirtualRegister(src))
+                if (RegisterManager::isAllocatedRegister(dst) && RegisterManager::isAllocatedRegister(src))
                 { // 都是虚拟寄存器
                     moveInstructions.push_back({ src, dst, armInst });
                 }
@@ -431,7 +431,7 @@ namespace ARM
             {
                 for (auto it2 = std::next(it1); it2 != liveIn.end(); ++it2)
                 {
-                    if (VirtualRegisterManager::isVirtualRegister(*it1) && VirtualRegisterManager::isVirtualRegister(*it2))
+                    if (RegisterManager::isAllocatedRegister(*it1) && RegisterManager::isAllocatedRegister(*it2))
                     {
                         addInterference(*it1, *it2);
                     }
@@ -444,7 +444,7 @@ namespace ARM
             {
                 for (auto it2 = std::next(it1); it2 != liveOut.end(); ++it2)
                 {
-                    if (VirtualRegisterManager::isVirtualRegister(*it1) && VirtualRegisterManager::isVirtualRegister(*it2))
+                    if (RegisterManager::isAllocatedRegister(*it1) && RegisterManager::isAllocatedRegister(*it2))
                     {
                         addInterference(*it1, *it2);
                     }
@@ -454,7 +454,7 @@ namespace ARM
             // 3. 为每个被定义的变量添加干涉边（保留原有逻辑）
             for (int def : defs)
             {
-                if (VirtualRegisterManager::isVirtualRegister(def))
+                if (RegisterManager::isAllocatedRegister(def))
                 {
                     // def与指令执行前活跃的变量冲突（除了它自己）
                     for (int liveVar : instructionLiveIn[i])
@@ -477,7 +477,7 @@ namespace ARM
                     // 同一指令中定义的变量互相冲突
                     for (int otherDef : defs)
                     {
-                        if (otherDef != def && VirtualRegisterManager::isVirtualRegister(otherDef))
+                        if (otherDef != def && RegisterManager::isAllocatedRegister(otherDef))
                         {
                             addInterference(def, otherDef);
                         }
@@ -497,7 +497,7 @@ namespace ARM
         // 将所有在函数调用时活跃的虚拟寄存器标记为跨函数调用存活
         for (int vreg : liveVRegs)
         {
-            if (VirtualRegisterManager::isVirtualRegister(vreg))
+            if (RegisterManager::isAllocatedRegister(vreg))
             { // 只处理正常的虚拟寄存器
                 crossCallLiveVRegs.insert(vreg);
             }
@@ -507,7 +507,7 @@ namespace ARM
     bool ARMRegisterAllocator::isCrossCallLive(int vreg) const
     {
         // 根据寄存器类型查询相应的跨函数调用存活集合
-        Target::ARM::ARMRegType regType = VirtualRegisterManager::getRegisterType(vreg);
+        Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(vreg);
         if (regType == Target::ARM::ARMRegType::FLOAT)
         {
             return crossCallLiveFPVRegs.find(vreg) != crossCallLiveFPVRegs.end();
@@ -610,7 +610,7 @@ namespace ARM
 
     void ARMRegisterAllocator::addInterference(int vreg1, int vreg2)
     {
-        if (vreg1 == vreg2 || !VirtualRegisterManager::isVirtualRegister(vreg1) || !VirtualRegisterManager::isVirtualRegister(vreg2))
+        if (vreg1 == vreg2 || !RegisterManager::isAllocatedRegister(vreg1) || !RegisterManager::isAllocatedRegister(vreg2))
         {
             return; // 忽略物理寄存器和自干涉
         }
@@ -622,8 +622,8 @@ namespace ARM
         }
 
         // 获取寄存器类型
-        Target::ARM::ARMRegType armType1 = VirtualRegisterManager::getRegisterType(vreg1);
-        Target::ARM::ARMRegType armType2 = VirtualRegisterManager::getRegisterType(vreg2);
+        Target::ARM::ARMRegType armType1 = RegisterManager::getRegisterType(vreg1);
+        Target::ARM::ARMRegType armType2 = RegisterManager::getRegisterType(vreg2);
 
         // 判断是否会产生干涉
         bool shouldInterfere = false;
@@ -863,7 +863,7 @@ namespace ARM
                             if (usedColors.find(colorIndex) == usedColors.end())
                             {
                                 assignedColorIndex = colorIndex;
-                                Utils::Debug::warn("跨函数调用存活的寄存器 " + VRegPrinter::formatVReg(vreg) + " 被迫分配caller-saved寄存器");
+                                Utils::Debug::warn("跨函数调用存活的寄存器 " + RegPrinter::formatVReg(vreg) + " 被迫分配caller-saved寄存器");
                                 break;
                             }
                         }
@@ -887,7 +887,7 @@ namespace ARM
             if (assignedColorIndex == -1)
             {
                 // 这不应该发生，因为这些节点的度数 < K
-                Utils::Debug::error("无法为低度数节点 " + VRegPrinter::formatVReg(vreg) + " 分配颜色");
+                Utils::Debug::error("无法为低度数节点 " + RegPrinter::formatVReg(vreg) + " 分配颜色");
                 return false;
             }
 
@@ -954,7 +954,7 @@ namespace ARM
             {
                 // 无法分配颜色，需要溢出
                 spilledVRegs.insert(vreg);
-                Utils::Debug::debug("选择虚拟寄存器 " + VRegPrinter::formatVReg(vreg) + " 进行溢出");
+                Utils::Debug::debug("选择虚拟寄存器 " + RegPrinter::formatVReg(vreg) + " 进行溢出");
             }
             else
             {
@@ -1040,7 +1040,7 @@ namespace ARM
             {
                 usedColorsStr += std::to_string(color) + " ";
             }
-            Utils::Debug::verbose("浮点寄存器 " + VRegPrinter::formatVReg(vreg) + " 的冲突颜色索引: [" + usedColorsStr + "]");
+            Utils::Debug::verbose("浮点寄存器 " + RegPrinter::formatVReg(vreg) + " 的冲突颜色索引: [" + usedColorsStr + "]");
 
             // 查找可用颜色索引，优先考虑调用约定
             int assignedColorIndex = -1;
@@ -1056,7 +1056,7 @@ namespace ARM
                     if (usedColors.find(colorIndex) == usedColors.end())
                     {
                         assignedColorIndex = colorIndex;
-                        Utils::Debug::verbose("为跨函数调用存活的浮点寄存器 " + VRegPrinter::formatVReg(vreg) + " 分配callee-saved寄存器 (颜色"
+                        Utils::Debug::verbose("为跨函数调用存活的浮点寄存器 " + RegPrinter::formatVReg(vreg) + " 分配callee-saved寄存器 (颜色"
                             + std::to_string(colorIndex) + ")");
                         break;
                     }
@@ -1064,12 +1064,12 @@ namespace ARM
                 // 如果callee-saved寄存器不够，再考虑caller-saved寄存器
                 if (assignedColorIndex == -1)
                 {
-                    for (int colorIndex = 0; VirtualRegisterManager::isPhysicalRegister(colorIndex); ++colorIndex)
+                    for (int colorIndex = 0; RegisterManager::isPhysicalRegister(colorIndex); ++colorIndex)
                     {
                         if (usedColors.find(colorIndex) == usedColors.end())
                         {
                             assignedColorIndex = colorIndex;
-                            Utils::Debug::warn("跨函数调用存活的浮点寄存器 " + VRegPrinter::formatVReg(vreg) + " 被迫分配caller-saved寄存器 (颜色"
+                            Utils::Debug::warn("跨函数调用存活的浮点寄存器 " + RegPrinter::formatVReg(vreg) + " 被迫分配caller-saved寄存器 (颜色"
                                 + std::to_string(colorIndex) + ")");
                             break;
                         }
@@ -1093,14 +1093,14 @@ namespace ARM
             {
                 // 无法分配颜色，需要溢出
                 spilledFPVRegs.insert(vreg);
-                Utils::Debug::debug("选择浮点虚拟寄存器 " + VRegPrinter::formatVReg(vreg) + " 进行溢出");
+                Utils::Debug::debug("选择浮点虚拟寄存器 " + RegPrinter::formatVReg(vreg) + " 进行溢出");
             }
             else
             {
                 // 将颜色索引映射到物理寄存器
                 ::ARM::Register physReg = availableFPRegisters[assignedColorIndex];
                 fpColorMapping[vreg] = physReg;
-                Utils::Debug::verbose("为浮点寄存器 " + VRegPrinter::formatVReg(vreg) + " 分配颜色 " + std::to_string(assignedColorIndex));
+                Utils::Debug::verbose("为浮点寄存器 " + RegPrinter::formatVReg(vreg) + " 分配颜色 " + std::to_string(assignedColorIndex));
             }
         }
 
@@ -1123,7 +1123,7 @@ namespace ARM
                     if (usedColors.find(colorIndex) == usedColors.end())
                     {
                         assignedColorIndex = colorIndex;
-                        Utils::Debug::verbose("为跨函数调用存活的浮点溢出候选 " + VRegPrinter::formatVReg(vreg) + " 分配callee-saved寄存器 (颜色"
+                        Utils::Debug::verbose("为跨函数调用存活的浮点溢出候选 " + RegPrinter::formatVReg(vreg) + " 分配callee-saved寄存器 (颜色"
                             + std::to_string(colorIndex) + ")");
                         break;
                     }
@@ -1131,12 +1131,12 @@ namespace ARM
                 // 如果callee-saved寄存器不够，再考虑caller-saved寄存器
                 if (assignedColorIndex == -1)
                 {
-                    for (int colorIndex = 0; VirtualRegisterManager::isPhysicalRegister(colorIndex); ++colorIndex)
+                    for (int colorIndex = 0; RegisterManager::isPhysicalRegister(colorIndex); ++colorIndex)
                     {
                         if (usedColors.find(colorIndex) == usedColors.end())
                         {
                             assignedColorIndex = colorIndex;
-                            Utils::Debug::warn("跨函数调用存活的浮点溢出候选 " + VRegPrinter::formatVReg(vreg) + " 被迫分配caller-saved寄存器 (颜色"
+                            Utils::Debug::warn("跨函数调用存活的浮点溢出候选 " + RegPrinter::formatVReg(vreg) + " 被迫分配caller-saved寄存器 (颜色"
                                 + std::to_string(colorIndex) + ")");
                             break;
                         }
@@ -1160,14 +1160,14 @@ namespace ARM
             {
                 // 无法分配颜色，需要溢出
                 spilledFPVRegs.insert(vreg);
-                Utils::Debug::debug("选择浮点虚拟寄存器 " + VRegPrinter::formatVReg(vreg) + " 进行溢出");
+                Utils::Debug::debug("选择浮点虚拟寄存器 " + RegPrinter::formatVReg(vreg) + " 进行溢出");
             }
             else
             {
                 // 将颜色索引映射到物理寄存器
                 ::ARM::Register physReg = availableFPRegisters[assignedColorIndex];
                 fpColorMapping[vreg] = physReg;
-                Utils::Debug::verbose("为浮点寄存器 " + VRegPrinter::formatVReg(vreg) + " 分配颜色 " + std::to_string(assignedColorIndex));
+                Utils::Debug::verbose("为浮点寄存器 " + RegPrinter::formatVReg(vreg) + " 分配颜色 " + std::to_string(assignedColorIndex));
             }
         }
 
@@ -1243,10 +1243,10 @@ namespace ARM
     void ARMRegisterAllocator::handleSpill(ARMFunction *func, int spilledVReg)
     {
         // 判断是整数还是浮点寄存器
-        Target::ARM::ARMRegType regType = VirtualRegisterManager::getRegisterType(spilledVReg);
+        Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
         bool                    isFloatReg = (regType == Target::ARM::ARMRegType::FLOAT);
 
-        Utils::Debug::debug("处理溢出" + std::string(isFloatReg ? "浮点" : "整数") + "寄存器 " + VRegPrinter::formatVReg(spilledVReg));
+        Utils::Debug::debug("处理溢出" + std::string(isFloatReg ? "浮点" : "整数") + "寄存器 " + RegPrinter::formatVReg(spilledVReg));
 
         // 参考旧实现的正确溢出处理逻辑
         // 1. 为溢出寄存器分配栈空间
@@ -1308,7 +1308,7 @@ namespace ARM
                 if (op.isRegister() && !op.isAlloca())
                 {
                     int regNum = static_cast<int>(op.getValue());
-                    if ((VirtualRegisterManager::isVirtualRegister(regNum) && op.isRegister())
+                    if ((RegisterManager::isAllocatedRegister(regNum) && op.isRegister())
                         || (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0))
                     {
                         defs[regNum] = 0;
@@ -1323,7 +1323,7 @@ namespace ARM
                 if (op.isRegister() && !op.isAlloca())
                 {
                     int regNum = static_cast<int>(op.getValue());
-                    if ((VirtualRegisterManager::isVirtualRegister(regNum) && op.isRegister())
+                    if ((RegisterManager::isAllocatedRegister(regNum) && op.isRegister())
                         || (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0))
                     {
                         uses[regNum] = i;
@@ -1333,7 +1333,7 @@ namespace ARM
                 else if (op.isMemory())
                 {
                     int baseReg = static_cast<int>(op.getValue());
-                    if (VirtualRegisterManager::isVirtualRegister(baseReg)
+                    if (RegisterManager::isAllocatedRegister(baseReg)
                         || (baseReg >= 0 && baseReg < 100 && specialPhysicalRegs.count(baseReg) > 0))
                     {
                         uses[baseReg] = i;
@@ -1351,7 +1351,7 @@ namespace ARM
                 if (op.isRegister() && !op.isAlloca())
                 {
                     int regNum = static_cast<int>(op.getValue());
-                    if ((VirtualRegisterManager::isVirtualRegister(regNum) && op.isRegister())
+                    if ((RegisterManager::isAllocatedRegister(regNum) && op.isRegister())
                         || (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0))
                     {
                         uses[regNum] = i;
@@ -1361,7 +1361,7 @@ namespace ARM
                 else if (op.isMemory())
                 {
                     int baseReg = static_cast<int>(op.getValue());
-                    if (VirtualRegisterManager::isVirtualRegister(baseReg)
+                    if (RegisterManager::isAllocatedRegister(baseReg)
                         || (baseReg >= 0 && baseReg < 100 && specialPhysicalRegs.count(baseReg) > 0))
                     {
                         uses[baseReg] = i;
@@ -1378,7 +1378,7 @@ namespace ARM
                 if (op.isRegister() && !op.isAlloca())
                 {
                     int regNum = static_cast<int>(op.getValue());
-                    if ((VirtualRegisterManager::isVirtualRegister(regNum) && op.isRegister())
+                    if ((RegisterManager::isAllocatedRegister(regNum) && op.isRegister())
                         || (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0))
                     {
                         defs[regNum] = 0;
@@ -1392,7 +1392,7 @@ namespace ARM
                 if (op.isRegister() && !op.isAlloca())
                 {
                     int regNum = static_cast<int>(op.getValue());
-                    if ((VirtualRegisterManager::isVirtualRegister(regNum) && op.isRegister())
+                    if ((RegisterManager::isAllocatedRegister(regNum) && op.isRegister())
                         || (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0))
                     {
                         uses[regNum] = i;
@@ -1442,7 +1442,7 @@ namespace ARM
 
                 for (const auto &op : armInst->getOperands())
                 {
-                    if (VirtualRegisterManager::isVirtualRegister(op.getValue()) && op.isRegister())
+                    if (RegisterManager::isAllocatedRegister(op.getValue()) && op.isRegister())
                     {
                         hasVirtualReg = true;
                         if (currentFunc->spilledRegs.count(op.getValue()) > 0)
@@ -1451,7 +1451,7 @@ namespace ARM
                         }
                     }
                     // 检查内存操作数中的虚拟寄存器基址
-                    else if (op.isMemory() && VirtualRegisterManager::isVirtualRegister(op.getValue()))
+                    else if (op.isMemory() && RegisterManager::isAllocatedRegister(op.getValue()))
                     {
                         hasVirtualReg = true;
                         if (currentFunc->spilledRegs.count(op.getValue()) > 0)
@@ -1698,12 +1698,12 @@ namespace ARM
         {
             auto &operand = operands[i];
             // 处理寄存器操作数中的虚拟寄存器
-            if (VirtualRegisterManager::isVirtualRegister(operand.getValue()) && operand.isRegister())
+            if (RegisterManager::isAllocatedRegister(operand.getValue()) && operand.isRegister())
             {
                 int vreg = operand.getValue();
 
                 // 判断寄存器类型
-                Target::ARM::ARMRegType vregType = VirtualRegisterManager::getRegisterType(vreg);
+                Target::ARM::ARMRegType vregType = RegisterManager::getRegisterType(vreg);
                 bool                    isFloatReg = (vregType == Target::ARM::ARMRegType::FLOAT);
 
                 // 特殊处理类型转换指令
@@ -1955,7 +1955,7 @@ namespace ARM
                 {
                     ARMOperand op = armInst->getOperand(i);
 
-                    if (VirtualRegisterManager::isVirtualRegister(op.getValue()) && op.isRegister())
+                    if (RegisterManager::isAllocatedRegister(op.getValue()) && op.isRegister())
                     {
                         int vreg = op.getValue();
                         if (currentFunc->spilledRegs.count(vreg) > 0)

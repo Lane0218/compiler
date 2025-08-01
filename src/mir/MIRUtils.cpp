@@ -1,6 +1,6 @@
 #include "MIRUtils.h"
 #include "Debug.h"
-#include "utils/VirtualRegister.h"
+#include "Register.h"
 #include <algorithm>
 #include <cassert>
 #include <iomanip>
@@ -191,21 +191,21 @@ std::string TypeConverter::getIRTypeName(sysy::Type *irType)
 
 MachineOperand OperandFactory::createVirtualReg(int regId, VRegType type)
 {
-    DEBUG_VERBOSE("OperandFactory: creating virtual register " + VRegPrinter::formatVReg(regId) + " (" + TypeConverter::getTypeName(type) + ")");
-    return MachineOperand::createVReg(regId, type);
+    DEBUG_VERBOSE("OperandFactory: creating virtual register " + RegPrinter::formatVReg(regId) + " (" + TypeConverter::getTypeName(type) + ")");
+    return MachineOperand::createRegister(regId, type);
 }
 
 MachineOperand OperandFactory::createTempVirtualReg(VRegType type)
 {
-    int tempId = VirtualRegisterManager::allocateMIRTempRegister(type);
-    DEBUG_VERBOSE("OperandFactory: creating temporary virtual register " + VRegPrinter::formatVReg(tempId) + " (" + TypeConverter::getTypeName(type) + ")");
-    return MachineOperand::createVReg(tempId, type);
+    int tempId = RegisterManager::allocateMIRTempRegister(type);
+    DEBUG_VERBOSE("OperandFactory: creating temporary virtual register " + RegPrinter::formatVReg(tempId) + " (" + TypeConverter::getTypeName(type) + ")");
+    return MachineOperand::createRegister(tempId, type);
 }
 
 MachineOperand OperandFactory::createPhysicalReg(int regId, VRegType type)
 {
     DEBUG_VERBOSE("OperandFactory: creating physical register r" + std::to_string(regId) + " (" + TypeConverter::getTypeName(type) + ")");
-    return MachineOperand::createVReg(VirtualRegisterManager::getPhysicalRegister(regId), type);
+    return MachineOperand::createRegister(RegisterManager::getPhysicalRegister(regId), type);
 }
 
 MachineOperand OperandFactory::createImmediate(int32_t value)
@@ -252,7 +252,7 @@ MachineOperand OperandFactory::createMemoryOperand(int baseReg, int offset,int i
         DEBUG_VERBOSE("OperandFactory: creating memory operand [x" + std::to_string(baseReg) + " + " + std::to_string(offset) + "]");
         return MachineOperand::createMemory(offset,baseReg);
     } else {
-        DEBUG_VERBOSE("OperandFactory: creating memory operand [" + VRegPrinter::formatVReg(baseReg) + " + " + std::to_string(offset) + "]");
+        DEBUG_VERBOSE("OperandFactory: creating memory operand [" + RegPrinter::formatVReg(baseReg) + " + " + std::to_string(offset) + "]");
         return MachineOperand::createMemory(offset,baseReg);
     }
 }
@@ -891,7 +891,7 @@ void DebugPrinter::printModuleStatistics(const MachineModule *module)
     DEBUG_INFO("  Global Variables: " + std::to_string(module->getGlobalVariableCount()));
     DEBUG_INFO("  Total Instructions: " + std::to_string(module->getTotalInstructionCount()));
     DEBUG_INFO("  Total Basic Blocks: " + std::to_string(module->getTotalBasicBlockCount()));
-    DEBUG_INFO("  Total Virtual Registers: " + std::to_string(module->getTotalVirtualRegisterCount()));
+    DEBUG_INFO("  Total Registers: " + std::to_string(module->getTotalVirtualRegisterCount()));
 }
 
 void DebugPrinter::printFunctionStatistics(const MachineFunction *function)
@@ -902,7 +902,7 @@ void DebugPrinter::printFunctionStatistics(const MachineFunction *function)
     DEBUG_INFO("Function Statistics:");
     DEBUG_INFO("  Basic Blocks: " + std::to_string(function->getBasicBlockCount()));
     DEBUG_INFO("  Instructions: " + std::to_string(function->getInstructionCount()));
-    DEBUG_INFO("  Virtual Registers: " + std::to_string(function->getVirtualRegisterCount()));
+    DEBUG_INFO("  Registers: " + std::to_string(function->getVirtualRegisterCount()));
     DEBUG_INFO("  Stack Frame Size: " + std::to_string(function->getStackFrameSize()) + " bytes");
 }
 
@@ -911,26 +911,11 @@ void DebugPrinter::printVirtualRegisterUsage(const MachineFunction *function)
     if (!function)
         return;
 
-    const auto &vregs = function->getVirtualRegisters();
-    if (vregs.empty())
-    {
-        DEBUG_INFO("No virtual registers used");
-        return;
-    }
+    // TODO: 重新实现此函数以使用 RegisterManager 接口
+    // 虚拟寄存器管理已转移到 RegisterManager
+    DEBUG_INFO("Virtual register usage printing temporarily disabled - needs reimplementation with RegisterManager");
+    return;
 
-    DEBUG_INFO("Virtual Register Usage:");
-
-    // 按类型分组统计
-    std::unordered_map<VRegType, int> typeCount;
-    for (const auto &pair : vregs)
-    {
-        typeCount[pair.second]++;
-    }
-
-    for (const auto &pair : typeCount)
-    {
-        DEBUG_INFO("  " + vregTypeToString(pair.first) + ": " + std::to_string(pair.second));
-    }
 }
 
 void DebugPrinter::printControlFlowGraph(const MachineFunction *function)
@@ -1048,407 +1033,6 @@ std::string DebugPrinter::formatBasicBlock(const MachineBasicBlock *block, int i
     }
 
     return oss.str();
-}
-
-// ============================================================================
-// MIRValidator 实现
-// ============================================================================
-
-bool MIRValidator::validateModule(const MachineModule *module, std::vector<std::string> &errors)
-{
-    if (!module)
-    {
-        errors.push_back("Module is null");
-        return false;
-    }
-
-    bool valid = true;
-
-    // 验证函数
-    const auto &functions = module->getFunctions();
-    for (const auto &func : functions)
-    {
-        if (!validateFunction(func.get(), errors))
-        {
-            valid = false;
-        }
-    }
-
-    // 验证全局变量
-    const auto &globals = module->getGlobalVariables();
-    for (const auto &global : globals)
-    {
-        if (global->getName().empty())
-        {
-            errors.push_back("Global variable has empty name");
-            valid = false;
-        }
-    }
-
-    return valid;
-}
-
-bool MIRValidator::validateFunction(const MachineFunction *function, std::vector<std::string> &errors)
-{
-    if (!function)
-    {
-        errors.push_back("Function is null");
-        return false;
-    }
-
-    bool valid = true;
-
-    // 验证函数名
-    if (function->getName().empty())
-    {
-        errors.push_back("Function has empty name");
-        valid = false;
-    }
-
-    // 验证基本块
-    const auto &blocks = function->getBasicBlocks();
-    if (blocks.empty() && !function->getExternal())
-    {
-        errors.push_back("Non-external function '" + function->getName() + "' has no basic blocks");
-        valid = false;
-    }
-
-    for (const auto &block : blocks)
-    {
-        if (!validateBasicBlock(block.get(), errors))
-        {
-            valid = false;
-        }
-    }
-
-    // 验证控制流
-    if (!validateControlFlow(function, errors))
-    {
-        valid = false;
-    }
-
-    // 验证虚拟寄存器使用
-    if (!validateVirtualRegisterUsage(function, errors))
-    {
-        valid = false;
-    }
-
-    return valid;
-}
-
-bool MIRValidator::validateBasicBlock(const MachineBasicBlock *block, std::vector<std::string> &errors)
-{
-    if (!block)
-    {
-        errors.push_back("Basic block is null");
-        return false;
-    }
-
-    bool valid = true;
-
-    // 验证基本块名
-    if (block->getName().empty())
-    {
-        errors.push_back("Basic block has empty name");
-        valid = false;
-    }
-
-    // 验证指令
-    const auto &instructions = block->getInstructions();
-    for (const auto &instr : instructions)
-    {
-        if (!validateInstruction(instr.get(), errors))
-        {
-            valid = false;
-        }
-    }
-
-    // 验证终结指令
-    if (!instructions.empty())
-    {
-        const auto &lastInstr = instructions.back();
-        if (!lastInstr->getTerminator())
-        {
-            errors.push_back("Basic block '" + block->getName() + "' does not end with terminator");
-            valid = false;
-        }
-    }
-
-    return valid;
-}
-
-bool MIRValidator::validateInstruction(const MachineInstruction *instruction, std::vector<std::string> &errors)
-{
-    if (!instruction)
-    {
-        errors.push_back("Instruction is null");
-        return false;
-    }
-
-    bool valid = true;
-
-    // 验证操作数
-    const auto &operands = instruction->getOperands();
-    for (const auto &operand : operands)
-    {
-        if (!validateOperand(operand, errors))
-        {
-            valid = false;
-        }
-    }
-
-    // 验证指令格式
-    MachineOpcode opcode = instruction->getOpcode();
-    size_t        numOperands = operands.size();
-
-    // 根据操作码验证操作数数量
-    switch (opcode)
-    {
-    case MachineOpcode::ADD:
-    case MachineOpcode::SUB:
-    case MachineOpcode::MUL:
-    case MachineOpcode::DIV:
-    case MachineOpcode::MOD:
-    case MachineOpcode::FADD:
-    case MachineOpcode::FSUB:
-    case MachineOpcode::FMUL:
-    case MachineOpcode::FDIV:
-        if (numOperands != 3)
-        {
-            errors.push_back("Binary operation requires exactly 3 operands, got " + std::to_string(numOperands));
-            valid = false;
-        }
-        break;
-    case MachineOpcode::MOVE:
-    case MachineOpcode::LOAD:
-    case MachineOpcode::STORE:
-    case MachineOpcode::CMP:
-    case MachineOpcode::FCMP:
-    case MachineOpcode::FCVT:
-    case MachineOpcode::FCVTZS:
-        if (numOperands != 2)
-        {
-            errors.push_back("Two-operand operation requires exactly 2 operands, got " + std::to_string(numOperands));
-            valid = false;
-        }
-        break;
-    case MachineOpcode::RETURN:
-        if (numOperands > 1)
-        {
-            errors.push_back("Return operation requires at most 1 operand, got " + std::to_string(numOperands));
-            valid = false;
-        }
-        break;
-    case MachineOpcode::JUMP:
-        if (numOperands != 1)
-        {
-            errors.push_back("Jump operation requires exactly 1 operand, got " + std::to_string(numOperands));
-            valid = false;
-        }
-        break;
-    case MachineOpcode::CALL:
-        if (numOperands < 1)
-        {
-            errors.push_back("Call operation requires at least 1 operand, got " + std::to_string(numOperands));
-            valid = false;
-        }
-        break;
-    default:
-        // 其他指令的验证可以在这里添加
-        break;
-    }
-
-    return valid;
-}
-
-bool MIRValidator::validateOperand(const MachineOperand &operand, std::vector<std::string> &errors)
-{
-    bool valid = true;
-
-    switch (operand.getType())
-    {
-    case OperandType::VirtualRegister:
-        if (operand.getVirtualReg() < Constants::MIN_VIRTUAL_REG || operand.getVirtualReg() > Constants::MAX_VIRTUAL_REG)
-        {
-            errors.push_back("Virtual register ID out of range: " + std::to_string(operand.getVirtualReg()));
-            valid = false;
-        }
-        break;
-    // 物理寄存器通过 VirtualRegisterManager::isPhysicalRegister() 判断
-    case OperandType::BasicBlockLabel:
-        if (!operand.getTargetBlock())
-        {
-            errors.push_back("Basic block label operand has null target block");
-            valid = false;
-        }
-        break;
-    case OperandType::GlobalSymbol:
-        if (operand.getSymbolName().empty())
-        {
-            errors.push_back("Global symbol operand has empty name");
-            valid = false;
-        }
-        break;
-    default:
-        // 其他操作数类型的验证
-        break;
-    }
-
-    return valid;
-}
-
-bool MIRValidator::validateControlFlow(const MachineFunction *function, std::vector<std::string> &errors)
-{
-    if (!function)
-        return false;
-
-    bool        valid = true;
-    const auto &blocks = function->getBasicBlocks();
-
-    // 验证每个基本块的前驱后继关系
-    for (const auto &block : blocks)
-    {
-        const auto &successors = block->getSuccessors();
-
-        // 检查每个后继块是否将当前块作为前驱
-        for (const auto &succ : successors)
-        {
-            const auto &preds = succ->getPredecessors();
-            if (std::find(preds.begin(), preds.end(), block.get()) == preds.end())
-            {
-                errors.push_back("Block '" + block->getName() + "' lists '" + succ->getName() + "' as successor, but '" + succ->getName()
-                    + "' does not list it as predecessor");
-                valid = false;
-            }
-        }
-
-        const auto &predecessors = block->getPredecessors();
-
-        // 检查每个前驱块是否将当前块作为后继
-        for (const auto &pred : predecessors)
-        {
-            const auto &succs = pred->getSuccessors();
-            if (std::find(succs.begin(), succs.end(), block.get()) == succs.end())
-            {
-                errors.push_back("Block '" + block->getName() + "' lists '" + pred->getName() + "' as predecessor, but '" + pred->getName()
-                    + "' does not list it as successor");
-                valid = false;
-            }
-        }
-    }
-
-    return valid;
-}
-
-bool MIRValidator::validateVirtualRegisterUsage(const MachineFunction *function, std::vector<std::string> &errors)
-{
-    if (!function)
-        return false;
-
-    bool                    valid = true;
-    const auto             &vregs = function->getVirtualRegisters();
-    std::unordered_set<int> usedVRegs;
-
-    // 收集所有使用的虚拟寄存器
-    const auto &blocks = function->getBasicBlocks();
-    for (const auto &block : blocks)
-    {
-        const auto &instructions = block->getInstructions();
-        for (const auto &instr : instructions)
-        {
-            const auto &operands = instr->getOperands();
-            for (const auto &operand : operands)
-            {
-                if (operand.isVirtualRegister())
-                {
-                    usedVRegs.insert(operand.getVirtualReg());
-                }
-            }
-        }
-    }
-
-    // 检查是否有未使用的虚拟寄存器
-    for (const auto &pair : vregs)
-    {
-        if (usedVRegs.find(pair.first) == usedVRegs.end())
-        {
-            errors.push_back("Virtual register v" + std::to_string(pair.first) + " is defined but never used");
-            // 这通常是警告而不是错误，所以不设置 valid = false
-        }
-    }
-
-    // 检查是否有使用但未定义的虚拟寄存器
-    for (int regId : usedVRegs)
-    {
-        if (vregs.find(regId) == vregs.end())
-        {
-            errors.push_back("Virtual register v" + std::to_string(regId) + " is used but not defined");
-            valid = false;
-        }
-    }
-
-    return valid;
-}
-
-bool MIRValidator::validateTypeConsistency(const MachineFunction *function, std::vector<std::string> &errors)
-{
-    if (!function)
-        return false;
-
-    bool        valid = true;
-    const auto &vregs = function->getVirtualRegisters();
-
-    // 检查指令中操作数的类型一致性
-    const auto &blocks = function->getBasicBlocks();
-    for (const auto &block : blocks)
-    {
-        const auto &instructions = block->getInstructions();
-        for (const auto &instr : instructions)
-        {
-            const auto   &operands = instr->getOperands();
-            MachineOpcode opcode = instr->getOpcode();
-
-            // 检查浮点运算的类型一致性
-            if (opcode == MachineOpcode::FADD || opcode == MachineOpcode::FSUB || opcode == MachineOpcode::FMUL || opcode == MachineOpcode::FDIV)
-            {
-
-                for (const auto &operand : operands)
-                {
-                    if (operand.isVirtualRegister())
-                    {
-                        int  regId = operand.getVirtualReg();
-                        auto it = vregs.find(regId);
-                        if (it != vregs.end() && it->second != VRegType::FLOAT)
-                        {
-                            errors.push_back("Floating-point operation uses non-float register v" + std::to_string(regId));
-                            valid = false;
-                        }
-                    }
-                }
-            }
-
-            // 检查整数运算的类型一致性
-            if (opcode == MachineOpcode::ADD || opcode == MachineOpcode::SUB || opcode == MachineOpcode::MUL || opcode == MachineOpcode::DIV)
-            {
-
-                for (const auto &operand : operands)
-                {
-                    if (operand.isVirtualRegister())
-                    {
-                        int  regId = operand.getVirtualReg();
-                        auto it = vregs.find(regId);
-                        if (it != vregs.end() && it->second == VRegType::FLOAT)
-                        {
-                            errors.push_back("Integer operation uses float register v" + std::to_string(regId));
-                            valid = false;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    return valid;
 }
 
 // ============================================================================
@@ -1592,8 +1176,8 @@ size_t hashOperand(const MachineOperand &operand)
 
     switch (operand.getType())
     {
-    case OperandType::VirtualRegister:
-        hash ^= std::hash<int> {}(operand.getVirtualReg()) << 1;
+    case OperandType::Register:
+        hash ^= std::hash<int> {}(operand.getRegister()) << 1;
         break;
     case OperandType::Immediate:
         hash ^= std::hash<int64_t> {}(operand.getImmediate()) << 1;

@@ -21,7 +21,7 @@
 #include "ARMRegisterInfo.h"
 #include "ARMInstruction.h"
 #include "Debug.h" // 添加Debug头文件
-#include "VirtualRegister.h"
+#include "Register.h"
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -115,9 +115,6 @@ private:
     int stackFrameSize;
     std::unordered_map<int, int> spillSlots; // Virtual register to stack slot mapping
 
-    // Virtual register management for temporary registers
-    // 注意：临时虚拟寄存器现在由VirtualRegisterManager统一管理
-
 public:
     int currentStackSize;
     int argsNum;
@@ -147,10 +144,6 @@ public:
     int getStackFrameSize() const { return stackFrameSize; }
     void setSpillSlot(int vreg, int slot) { spillSlots[vreg] = slot; }
     int getSpillSlot(int vreg) const;
-
-    
-    // 虚拟寄存器管理已移至VirtualRegisterManager统一管理
-    // 直接使用 VirtualRegisterManager::allocateARMTempRegister(ARMRegType type)
     
     // Statistics
     size_t getInstructionCount() const;

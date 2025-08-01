@@ -46,7 +46,7 @@ namespace ARM {
  * - 溢出寄存器 (40000-49999)
  */
 
-namespace VRegID {
+namespace RegID {
     // 物理寄存器: -32 到 -1 (ARM64有32个通用寄存器 + 32个浮点寄存器)
     static constexpr int PHYS_BASE = -64;
     static constexpr int PHYS_MAX = -1;
@@ -84,10 +84,10 @@ namespace VRegID {
 }
 
 /**
- * @class VirtualRegisterManager
- * @brief 虚拟寄存器管理器，负责统一分配和管理所有类型的虚拟寄存器
+ * @class RegisterManager
+ * @brief 寄存器管理器，负责统一分配和管理所有类型的虚拟寄存器
  */
-class VirtualRegisterManager {
+class RegisterManager {
 private:
     static int nextIRRegId;
     static int nextMIRRegId;
@@ -100,7 +100,7 @@ private:
 
 public:
     /**
-     * @brief 初始化虚拟寄存器管理器
+     * @brief 初始化寄存器管理器
      */
     static void initialize();
 
@@ -202,7 +202,7 @@ public:
     /**
      * @brief 判断是否为任意类型的虚拟寄存器
      */
-    static bool isVirtualRegister(int regId);
+    static bool isAllocatedRegister(int regId);
 
     /**
      * @brief 获取寄存器类型名称
@@ -270,10 +270,10 @@ public:
 };
 
 /**
- * @class VRegPrinter
+ * @class RegPrinter
  * @brief 虚拟寄存器打印格式化器
  */
-class VRegPrinter {
+class RegPrinter {
 public:
     /**
      * @brief 格式化虚拟寄存器（正常模式）

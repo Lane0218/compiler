@@ -130,10 +130,10 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
             // 1. 虚拟寄存器模块的物理寄存器（负数编号）
             // 2. 寄存器分配器分配的物理寄存器（0-31编号）
 
-            if (VirtualRegisterManager::isPhysicalRegister(value)) {
+            if (RegisterManager::isPhysicalRegister(value)) {
                 // 情况1：虚拟寄存器模块中的物理寄存器（负数编号）
-                if (VirtualRegisterManager::isPhysicalGPR(value)) {
-                    int physNum = value - VRegID::PHYS_GPR_BASE;
+                if (RegisterManager::isPhysicalGPR(value)) {
+                    int physNum = value - RegID::PHYS_GPR_BASE;
                     if (physNum == 31) { // x31/w31
                         if (isSP) {
                             oss << "sp";  // 栈指针
@@ -152,8 +152,8 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
                                 break;
                         }
                     }
-                } else if (VirtualRegisterManager::isPhysicalFPR(value)) {
-                    int physNum = value - VRegID::PHYS_FPR_BASE;
+                } else if (RegisterManager::isPhysicalFPR(value)) {
+                    int physNum = value - RegID::PHYS_FPR_BASE;
                     oss << "s" << physNum; // 浮点寄存器
                 }
             }
@@ -181,7 +181,7 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
                     }
                 }
             }
-            else if (VirtualRegisterManager::isVirtualRegister(value)) {
+            else if (RegisterManager::isAllocatedRegister(value)) {
                 // 情况3：真正的虚拟寄存器（>=100）
                 if (module && funct) {
                     Utils::Debug::warn("在toString中发现未分配的虚拟寄存器: vreg" + std::to_string(value));
@@ -280,7 +280,7 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
 
 void ARMInstruction::replaceVirtualRegisters(const std::map<int, ::ARM::Register>& regMapping) {
     for (auto& op : operands) {
-        if (VirtualRegisterManager::isVirtualRegister(op.getValue()) && op.isRegister()) {
+        if (RegisterManager::isAllocatedRegister(op.getValue()) && op.isRegister()) {
             int vregNum = op.getValue();
             auto it = regMapping.find(vregNum);
             if (it != regMapping.end()) {

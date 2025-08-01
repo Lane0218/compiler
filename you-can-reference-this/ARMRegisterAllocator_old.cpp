@@ -352,7 +352,7 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
                 // 跳过被标记为alloca的操作数
                 if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
+                    if (op.isAllocatedRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
                         defs.insert(regNum);
                     }
@@ -364,7 +364,7 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
                 // 跳过被标记为alloca的操作数
                 if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
+                    if (op.isAllocatedRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
                         uses.insert(regNum);
                     }
@@ -388,7 +388,7 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
                 // 跳过被标记为alloca的操作数
                 if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
+                    if (op.isAllocatedRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
                         uses.insert(regNum);
                     }
@@ -412,7 +412,7 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
                 // 跳过被标记为alloca的操作数
                 if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
+                    if (op.isAllocatedRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
                         uses.insert(regNum);
                     }
@@ -431,7 +431,7 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
                 // 跳过被标记为alloca的操作数
                 if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
+                    if (op.isAllocatedRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
                         uses.insert(regNum);
                     }
@@ -446,7 +446,7 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
                 // 跳过被标记为alloca的操作数
                 if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
+                    if (op.isAllocatedRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
                         uses.insert(regNum);
                     }
@@ -468,7 +468,7 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
                 // 跳过被标记为alloca的操作数
                 if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
+                    if (op.isAllocatedRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
                         defs.insert(regNum);
                     }
@@ -480,7 +480,7 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
                 // 跳过被标记为alloca的操作数
                 if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
+                    if (op.isAllocatedRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
                         uses.insert(regNum);
                     }
@@ -497,7 +497,7 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
                 // 跳过被标记为alloca的操作数
                 if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
+                    if (op.isAllocatedRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
                         defs.insert(regNum);
                     }
@@ -508,7 +508,7 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
                 // 跳过被标记为alloca的操作数
                 if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
+                    if (op.isAllocatedRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
                         uses.insert(regNum);
                     }
@@ -525,7 +525,7 @@ void ARMRegisterAllocator::computeDefUse(ARMInstruction* inst, std::set<int>& de
                 // 跳过被标记为alloca的操作数
                 if (op.isRegister() && !op.isAlloca()) {
                     int regNum = static_cast<int>(op.getValue());
-                    if (op.isVirtualRegister() || 
+                    if (op.isAllocatedRegister() || 
                         (regNum >= 0 && regNum < 100 && specialPhysicalRegs.count(regNum) > 0)) {
                         if (!foundDef) {
                             defs.insert(regNum);
