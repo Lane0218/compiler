@@ -303,9 +303,9 @@ private:
      * @brief 获取节点的邻居中已着色的颜色集合
      *
      * @param vreg 虚拟寄存器
-     * @return 已使用的颜色集合
+     * @return 已使用的颜色集合（物理寄存器ID）
      */
-    std::set<::ARM::Register> getUsedColors(int vreg) const;
+    std::set<int> getUsedColors(int vreg) const;
 
     /**
      * @brief 获取与指定虚拟寄存器冲突的已使用颜色索引
@@ -319,9 +319,9 @@ private:
      * @brief 获取浮点寄存器节点的邻居中已着色的颜色集合
      *
      * @param vreg 浮点虚拟寄存器
-     * @return 已使用的浮点颜色集合
+     * @return 已使用的浮点颜色集合（物理寄存器ID）
      */
-    std::set<::ARM::Register> getUsedFPColors(int vreg) const;
+    std::set<int> getUsedFPColors(int vreg) const;
 
     /**
      * @brief 获取与指定浮点虚拟寄存器冲突的已使用颜色索引
@@ -459,13 +459,13 @@ private:
     std::map<int, std::set<int>> interferenceGraph;
     std::map<int, std::set<int>> fpInterferenceGraph; // 浮点寄存器干涉图
 
-    // 着色结果：虚拟寄存器 -> 物理寄存器
-    std::map<int, ::ARM::Register> colorMapping;
-    std::map<int, ::ARM::Register> fpColorMapping; // 浮点寄存器着色结果
+    // 着色结果：虚拟寄存器 -> 物理寄存器ID
+    std::map<int, int> colorMapping;
+    std::map<int, int> fpColorMapping; // 浮点寄存器着色结果
 
-    // 可用物理寄存器
-    std::vector<::ARM::Register> availableGPRegisters;
-    std::vector<::ARM::Register> availableFPRegisters; // 可用浮点寄存器
+    // 可用物理寄存器ID
+    std::vector<int> availableGPRegisters;
+    std::vector<int> availableFPRegisters; // 可用浮点寄存器
     
     // 溢出相关
     std::set<int> spilledVRegs;

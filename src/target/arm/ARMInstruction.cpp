@@ -289,20 +289,18 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
     return oss.str();
 }
 
-void ARMInstruction::replaceVirtualRegisters(const std::map<int, ::ARM::Register>& regMapping) {
+void ARMInstruction::replaceVirtualRegisters(const std::map<int, int>& regMapping) {
     for (auto& op : operands) {
         if (RegisterManager::isAllocatedRegister(op.getValue()) && op.isRegister()) {
             int vregNum = op.getValue();
             auto it = regMapping.find(vregNum);
             if (it != regMapping.end()) {
-                ::ARM::Register physReg = it->second;
-                // 将枚举转换为整数值
-                int regNum = static_cast<int>(physReg);
+                int physReg = it->second; // 现在直接是物理寄存器ID
                 // 保留原始寄存器类型
                 ARMRegType originalType = op.getRegType();
-                op = ARMOperand::createRegister(regNum, originalType);
+                op = ARMOperand::createRegister(physReg, originalType);
                 Utils::Debug::info("[寄存器映射] 虚拟寄存器 vreg" + std::to_string(vregNum) +
-                                " -> 物理寄存器 " + std::to_string(regNum) +
+                                " -> 物理寄存器 " + std::to_string(physReg) +
                                 ", 类型: " + op.getRegTypeName());
             }
         }
@@ -312,12 +310,11 @@ void ARMInstruction::replaceVirtualRegisters(const std::map<int, ::ARM::Register
             if (baseReg >= 100) { // 虚拟寄存器作为基址寄存器
                 auto it = regMapping.find(baseReg);
                 if (it != regMapping.end()) {
-                    ::ARM::Register physReg = it->second;
-                    int regNum = static_cast<int>(physReg);
+                    int physReg = it->second; // 现在直接是物理寄存器ID
                     // 创建新的内存操作数，使用物理寄存器作为基址
-                    op = ARMOperand::createMemory(regNum, op.getOffset());
+                    op = ARMOperand::createMemory(physReg, op.getOffset());
                     Utils::Debug::info("[内存基址映射] 虚拟寄存器 vreg" + std::to_string(baseReg) +
-                                    " -> 物理寄存器 x" + std::to_string(regNum) +
+                                    " -> 物理寄存器 " + std::to_string(physReg) +
                                     " (内存操作数基址)");
                 }
             }

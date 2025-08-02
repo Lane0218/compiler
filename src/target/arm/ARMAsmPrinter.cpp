@@ -214,9 +214,9 @@ void ARMAsmPrinter::printARMBasicBlockWithStackCheck(const ARMBasicBlock *block,
         if (armInst->getType() == ::ARM::Opcode::SUB && 
             armInst->getNumOperands() >= 3 && 
             armInst->getOperand(0).isRegister() && 
-            armInst->getOperand(0).getValue() == static_cast<int>(::ARM::Register::SP) &&
+            armInst->getOperand(0).getValue() == RegisterManager::getStackPointer() &&
             armInst->getOperand(1).isRegister() && 
-            armInst->getOperand(1).getValue() == static_cast<int>(::ARM::Register::SP) &&
+            armInst->getOperand(1).getValue() == RegisterManager::getStackPointer() &&
             armInst->getOperand(2).isImmediate() &&
             armInst->getOperand(2).getValue() == stackFrameSize)
         {
@@ -424,10 +424,10 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
         os << "// 保存被调用者保存的寄存器\n";
 
         // 分离整数和浮点寄存器
-        std::vector<ARM::Register> intRegsToSave;
-        std::vector<ARM::Register> fpRegsToSave;
+        std::vector<int> intRegsToSave;
+        std::vector<int> fpRegsToSave;
 
-        for (ARM::Register reg : usedCalleeSaved) {
+        for (int reg : usedCalleeSaved) {
             if (::ARM::RegisterInfo::getType(reg) == ::ARM::RegisterType::GPR) {
                 intRegsToSave.push_back(reg);
             } else if (::ARM::RegisterInfo::getType(reg) == ::ARM::RegisterType::FPR) {
@@ -445,13 +445,14 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
             printIndent();
             if (i + 1 < intRegsToSave.size()) {
                 // 成对保存
-                os << "stp x" << static_cast<int>(intRegsToSave[i])
-                   << ", x" << static_cast<int>(intRegsToSave[i + 1])
+                int reg1 = intRegsToSave[i] - RegID::PHYS_GPR_BASE;
+                int reg2 = intRegsToSave[i + 1] - RegID::PHYS_GPR_BASE;
+                os << "stp x" << reg1 << ", x" << reg2
                    << ", [sp, #" << offset << "]\n";
             } else {
                 // 单个保存
-                os << "str x" << static_cast<int>(intRegsToSave[i])
-                   << ", [sp, #" << offset << "]\n";
+                int reg = intRegsToSave[i] - RegID::PHYS_GPR_BASE;
+                os << "str x" << reg << ", [sp, #" << offset << "]\n";
             }
             offset += 16;
         }
@@ -461,13 +462,13 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
             printIndent();
             if (i + 1 < fpRegsToSave.size()) {
                 // 成对保存浮点寄存器
-                int reg1 = static_cast<int>(fpRegsToSave[i]) - static_cast<int>(ARM::Register::V0);
-                int reg2 = static_cast<int>(fpRegsToSave[i + 1]) - static_cast<int>(ARM::Register::V0);
+                int reg1 = fpRegsToSave[i] - RegID::PHYS_FPR_BASE;
+                int reg2 = fpRegsToSave[i + 1] - RegID::PHYS_FPR_BASE;
                 os << "stp d" << reg1 << ", d" << reg2
                    << ", [sp, #" << offset << "]\n";
             } else {
                 // 单个保存浮点寄存器
-                int reg = static_cast<int>(fpRegsToSave[i]) - static_cast<int>(ARM::Register::V0);
+                int reg = fpRegsToSave[i] - RegID::PHYS_FPR_BASE;
                 os << "str d" << reg << ", [sp, #" << offset << "]\n";
             }
             offset += 16;
@@ -553,10 +554,10 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
         os << "// 恢复被调用者保存的寄存器\n";
 
         // 分离整数和浮点寄存器
-        std::vector<ARM::Register> intRegsToRestore;
-        std::vector<ARM::Register> fpRegsToRestore;
+        std::vector<int> intRegsToRestore;
+        std::vector<int> fpRegsToRestore;
 
-        for (ARM::Register reg : usedCalleeSaved) {
+        for (int reg : usedCalleeSaved) {
             if (::ARM::RegisterInfo::getType(reg) == ::ARM::RegisterType::GPR) {
                 intRegsToRestore.push_back(reg);
             } else if (::ARM::RegisterInfo::getType(reg) == ::ARM::RegisterType::FPR) {
@@ -574,13 +575,14 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
             printIndent();
             if (i + 1 < intRegsToRestore.size()) {
                 // 成对恢复
-                os << "ldp x" << static_cast<int>(intRegsToRestore[i])
-                   << ", x" << static_cast<int>(intRegsToRestore[i + 1])
+                int reg1 = intRegsToRestore[i] - RegID::PHYS_GPR_BASE;
+                int reg2 = intRegsToRestore[i + 1] - RegID::PHYS_GPR_BASE;
+                os << "ldp x" << reg1 << ", x" << reg2
                    << ", [sp, #" << offset << "]\n";
             } else {
                 // 单个恢复
-                os << "ldr x" << static_cast<int>(intRegsToRestore[i])
-                   << ", [sp, #" << offset << "]\n";
+                int reg = intRegsToRestore[i] - RegID::PHYS_GPR_BASE;
+                os << "ldr x" << reg << ", [sp, #" << offset << "]\n";
             }
             offset += 16;
         }
@@ -590,13 +592,13 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
             printIndent();
             if (i + 1 < fpRegsToRestore.size()) {
                 // 成对恢复浮点寄存器
-                int reg1 = static_cast<int>(fpRegsToRestore[i]) - static_cast<int>(ARM::Register::V0);
-                int reg2 = static_cast<int>(fpRegsToRestore[i + 1]) - static_cast<int>(ARM::Register::V0);
+                int reg1 = fpRegsToRestore[i] - RegID::PHYS_FPR_BASE;
+                int reg2 = fpRegsToRestore[i + 1] - RegID::PHYS_FPR_BASE;
                 os << "ldp d" << reg1 << ", d" << reg2
                    << ", [sp, #" << offset << "]\n";
             } else {
                 // 单个恢复浮点寄存器
-                int reg = static_cast<int>(fpRegsToRestore[i]) - static_cast<int>(ARM::Register::V0);
+                int reg = fpRegsToRestore[i] - RegID::PHYS_FPR_BASE;
                 os << "ldr d" << reg << ", [sp, #" << offset << "]\n";
             }
             offset += 16;
@@ -653,23 +655,20 @@ std::string ARMAsmPrinter::formatARMMemoryOperand(const ARMOperand &memOp)
 // 寄存器名称
 std::string ARMAsmPrinter::getRegisterName(int regNum, bool isFloat)
 {
-    // 如果是虚拟寄存器，直接输出而不警告
-    ::ARM::Register reg = static_cast<::ARM::Register>(regNum);
-    
     if (isFloat)
     {
         // 浮点寄存器，使用s前缀
-        if (reg >= ::ARM::Register::V0 && reg <= ::ARM::Register::V31) {
-            // 从V0-V31转换为s0-s31
-            int index = static_cast<int>(reg) - static_cast<int>(::ARM::Register::V0);
+        if (RegisterManager::isPhysicalFPR(regNum)) {
+            // 从物理寄存器ID转换为s0-s31
+            int index = regNum - RegID::PHYS_FPR_BASE;
             return "s" + std::to_string(index);
         }
         return "s" + std::to_string(regNum);
     }
     else
     {
-        // 整数寄存器
-        return ::ARM::RegisterInfo::getName(reg);
+        // 整数寄存器，使用RegisterManager的接口
+        return RegisterManager::getPhysicalRegisterName(regNum);
     }
 }
 

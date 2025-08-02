@@ -48,7 +48,6 @@ namespace ARM {
 class ARMModule;
 class ARMFunction;
 class ARMBasicBlock;
-using Register = ::ARM::Register;
 
 // ARM Basic Block class
 class ARMBasicBlock {
@@ -119,8 +118,8 @@ public:
     int currentStackSize;
     int argsNum;
     std::set<int> spilledRegs;
-    std::set<ARM::Register> usedCallersaved;
-    std::set<ARM::Register> usedCalleesaved;
+    std::set<int> usedCallersaved;  // 使用物理寄存器ID
+    std::set<int> usedCalleesaved;  // 使用物理寄存器ID
     ARMFunction(const std::string& name);
     ~ARMFunction() = default;
     

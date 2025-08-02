@@ -243,3 +243,227 @@ std::string RegPrinter::formatVReg(int regId) {
         return "vreg" + std::to_string(regId);
     }
 }
+
+// ============================================================================
+// ARM物理寄存器辅助接口实现
+// ============================================================================
+
+int RegisterManager::getPhysicalRegisterByName(const std::string& regName) {
+    // 通用寄存器 x0-x31
+    if (regName.length() >= 2 && regName[0] == 'x') {
+        std::string numStr = regName.substr(1);
+        try {
+            int regNum = std::stoi(numStr);
+            if (regNum >= 0 && regNum <= 31) {
+                return getPhysicalRegister(regNum, false);
+            }
+        } catch (...) {
+            // 解析失败，继续检查其他格式
+        }
+    }
+
+    // 浮点寄存器 v0-v31
+    if (regName.length() >= 2 && regName[0] == 'v') {
+        std::string numStr = regName.substr(1);
+        try {
+            int regNum = std::stoi(numStr);
+            if (regNum >= 0 && regNum <= 31) {
+                return getPhysicalRegister(regNum, true);
+            }
+        } catch (...) {
+            // 解析失败，继续检查其他格式
+        }
+    }
+
+    // 特殊寄存器
+    if (regName == "sp") {
+        return getStackPointer();
+    }
+    if (regName == "xzr") {
+        return getPhysicalRegister(31, false);  // x31 = xzr
+    }
+    if (regName == "fp") {
+        return getPhysicalRegister(29, false);  // x29 = fp
+    }
+    if (regName == "lr") {
+        return getPhysicalRegister(30, false);  // x30 = lr
+    }
+
+    // 无效的寄存器名称
+    return 0;
+}
+
+std::string RegisterManager::getPhysicalRegisterName(int regId) {
+    if (isPhysicalGPR(regId)) {
+        int physNum = regId - RegID::PHYS_GPR_BASE;
+        if (physNum == 31) {
+            return "xzr";
+        }
+        return "x" + std::to_string(physNum);
+    } else if (isStackPointer(regId)) {
+        return "sp";
+    } else if (isPhysicalFPR(regId)) {
+        int physNum = regId - RegID::PHYS_FPR_BASE;
+        return "v" + std::to_string(physNum);
+    }
+    return "invalid_reg";
+}
+
+std::vector<int> RegisterManager::getAvailableGPRs() {
+    std::vector<int> regs;
+
+    // 临时寄存器 (X9-X15) - 调用者保存，适合短期使用
+    for (int i = 9; i <= 15; i++) {
+        regs.push_back(getPhysicalRegister(i, false));
+    }
+
+    // 被调用者保存寄存器 (X19-X28) - 适合局部变量，跨函数调用保持
+    for (int i = 19; i <= 28; i++) {
+        regs.push_back(getPhysicalRegister(i, false));
+    }
+
+    return regs;
+}
+
+std::vector<int> RegisterManager::getAvailableFPRs() {
+    std::vector<int> regs;
+
+    // 临时浮点寄存器 (V16-V31) - 调用者保存，适合短期使用
+    for (int i = 16; i <= 31; i++) {
+        regs.push_back(getPhysicalRegister(i, true));
+    }
+
+    // 被调用者保存浮点寄存器 (V8-V15) - 适合局部变量，跨函数调用保持
+    for (int i = 8; i <= 15; i++) {
+        regs.push_back(getPhysicalRegister(i, true));
+    }
+
+    return regs;
+}
+
+std::vector<int> RegisterManager::getArgumentRegisters(bool isFloat) {
+    std::vector<int> regs;
+
+    if (isFloat) {
+        // 浮点参数寄存器 V0-V7
+        for (int i = 0; i <= 7; i++) {
+            regs.push_back(getPhysicalRegister(i, true));
+        }
+    } else {
+        // 整数参数寄存器 X0-X7
+        for (int i = 0; i <= 7; i++) {
+            regs.push_back(getPhysicalRegister(i, false));
+        }
+    }
+
+    return regs;
+}
+
+std::vector<int> RegisterManager::getCalleeSavedRegisters(bool isFloat) {
+    std::vector<int> regs;
+
+    if (isFloat) {
+        // 被调用者保存浮点寄存器 V8-V15
+        for (int i = 8; i <= 15; i++) {
+            regs.push_back(getPhysicalRegister(i, true));
+        }
+    } else {
+        // 被调用者保存通用寄存器 X19-X28, X29(FP), X30(LR)
+        for (int i = 19; i <= 30; i++) {
+            regs.push_back(getPhysicalRegister(i, false));
+        }
+    }
+
+    return regs;
+}
+
+std::vector<int> RegisterManager::getCallerSavedRegisters(bool isFloat) {
+    std::vector<int> regs;
+
+    if (isFloat) {
+        // 调用者保存浮点寄存器 V0-V7, V16-V31
+        for (int i = 0; i <= 7; i++) {
+            regs.push_back(getPhysicalRegister(i, true));
+        }
+        for (int i = 16; i <= 31; i++) {
+            regs.push_back(getPhysicalRegister(i, true));
+        }
+    } else {
+        // 调用者保存通用寄存器 X0-X18
+        for (int i = 0; i <= 18; i++) {
+            regs.push_back(getPhysicalRegister(i, false));
+        }
+    }
+
+    return regs;
+}
+
+bool RegisterManager::isCalleeSaved(int regId) {
+    if (isPhysicalGPR(regId)) {
+        int physNum = regId - RegID::PHYS_GPR_BASE;
+        // X19-X30 是被调用者保存寄存器
+        return physNum >= 19 && physNum <= 30;
+    } else if (isPhysicalFPR(regId)) {
+        int physNum = regId - RegID::PHYS_FPR_BASE;
+        // V8-V15 是被调用者保存寄存器
+        return physNum >= 8 && physNum <= 15;
+    }
+    return false;
+}
+
+bool RegisterManager::isCallerSaved(int regId) {
+    if (isPhysicalGPR(regId)) {
+        int physNum = regId - RegID::PHYS_GPR_BASE;
+        // X0-X18 是调用者保存寄存器
+        return physNum >= 0 && physNum <= 18;
+    } else if (isPhysicalFPR(regId)) {
+        int physNum = regId - RegID::PHYS_FPR_BASE;
+        // V0-V7, V16-V31 是调用者保存寄存器
+        return (physNum >= 0 && physNum <= 7) || (physNum >= 16 && physNum <= 31);
+    }
+    return false;
+}
+
+int RegisterManager::getArgumentRegister(int index, bool isFloat) {
+    if (index < 0 || index > 7) {
+        return 0; // 无效索引
+    }
+
+    if (isFloat) {
+        return getPhysicalRegister(index, true);  // V0-V7
+    } else {
+        return getPhysicalRegister(index, false); // X0-X7
+    }
+}
+
+int RegisterManager::getReturnRegister(bool isFloat) {
+    if (isFloat) {
+        return getPhysicalRegister(0, true);  // V0
+    } else {
+        return getPhysicalRegister(0, false); // X0
+    }
+}
+
+int RegisterManager::getTemporaryRegister(bool isFloat) {
+    if (isFloat) {
+        return getPhysicalRegister(16, true);  // V16
+    } else {
+        return getPhysicalRegister(16, false); // X16
+    }
+}
+
+int RegisterManager::getLinkRegister() {
+    return getPhysicalRegister(30, false); // X30 = LR
+}
+
+int RegisterManager::getFramePointerRegister() {
+    return getPhysicalRegister(29, false); // X29 = FP
+}
+
+bool RegisterManager::isZeroRegister(int regId) {
+    if (isPhysicalGPR(regId)) {
+        int physNum = regId - RegID::PHYS_GPR_BASE;
+        return physNum == 31; // X31 = XZR
+    }
+    return false;
+}

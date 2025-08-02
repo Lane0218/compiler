@@ -551,10 +551,8 @@ namespace ARM
         // 遍历整数寄存器colorMapping，找出使用的callee-saved寄存器
         for (const auto &[vreg, physReg] : colorMapping)
         {
-            int regNum = static_cast<int>(physReg);
-
-            // 检查是否为callee-saved寄存器 (X19-X28对应19-28)
-            if (regNum >= 19 && regNum <= 28)
+            // 使用RegisterManager检查是否为callee-saved寄存器
+            if (RegisterManager::isCalleeSaved(physReg))
             {
                 func->usedCalleesaved.insert(physReg);
             }
@@ -563,11 +561,8 @@ namespace ARM
         // 遍历浮点寄存器fpColorMapping，找出使用的callee-saved寄存器
         for (const auto &[vreg, physReg] : fpColorMapping)
         {
-            int regNum = static_cast<int>(physReg);
-
-            // 检查是否为浮点callee-saved寄存器 (V8-V15对应相应的枚举值)
-            // 需要根据ARM.h中的寄存器枚举值来判断
-            if ((regNum >= static_cast<int>(::ARM::Register::V8) && regNum <= static_cast<int>(::ARM::Register::V15)))
+            // 使用RegisterManager检查是否为callee-saved寄存器
+            if (RegisterManager::isCalleeSaved(physReg))
             {
                 func->usedCalleesaved.insert(physReg);
             }
@@ -598,10 +593,8 @@ namespace ARM
         // 遍历浮点寄存器fpColorMapping，找出使用的caller-saved寄存器
         for (const auto &[vreg, physReg] : fpColorMapping)
         {
-            int regNum = static_cast<int>(physReg);
-
-            // 检查是否为浮点caller-saved寄存器 (V0-V7对应相应的枚举值)
-            if ((regNum >= static_cast<int>(::ARM::Register::V0) && regNum <= static_cast<int>(::ARM::Register::V7)))
+            // 使用RegisterManager检查是否为caller-saved寄存器
+            if (RegisterManager::isCallerSaved(physReg))
             {
                 func->usedCallersaved.insert(physReg);
             }
@@ -652,24 +645,9 @@ namespace ARM
 
     void ARMRegisterAllocator::initializeAvailableRegisters()
     {
-        // 初始化可用的通用寄存器，遵循ARM64调用约定
-        availableGPRegisters = { // 临时寄存器 (X9-X15) - 调用者保存，适合短期使用
-            ::ARM::Register::X9, ::ARM::Register::X10, ::ARM::Register::X11, ::ARM::Register::X12, ::ARM::Register::X13, ::ARM::Register::X14,
-            ::ARM::Register::X15,
-            // 被调用者保存寄存器 (X19-X28) - 适合局部变量，跨函数调用保持
-            ::ARM::Register::X19, ::ARM::Register::X20, ::ARM::Register::X21, ::ARM::Register::X22, ::ARM::Register::X23, ::ARM::Register::X24,
-            ::ARM::Register::X25, ::ARM::Register::X26, ::ARM::Register::X27, ::ARM::Register::X28
-        };
-
-        // 初始化可用的浮点寄存器，遵循ARM64调用约定
-        availableFPRegisters = { // 临时浮点寄存器 (V16-V31) - 调用者保存，适合短期使用
-            ::ARM::Register::V16, ::ARM::Register::V17, ::ARM::Register::V18, ::ARM::Register::V19, ::ARM::Register::V20, ::ARM::Register::V21,
-            ::ARM::Register::V22, ::ARM::Register::V23, ::ARM::Register::V24, ::ARM::Register::V25, ::ARM::Register::V26, ::ARM::Register::V27,
-            ::ARM::Register::V28, ::ARM::Register::V29, ::ARM::Register::V30, ::ARM::Register::V31,
-            // 被调用者保存浮点寄存器 (V8-V15) - 适合局部变量，跨函数调用保持
-            ::ARM::Register::V8, ::ARM::Register::V9, ::ARM::Register::V10, ::ARM::Register::V11, ::ARM::Register::V12, ::ARM::Register::V13,
-            ::ARM::Register::V14, ::ARM::Register::V15
-        };
+        // 使用RegisterManager的接口获取可用寄存器
+        availableGPRegisters = RegisterManager::getAvailableGPRs();
+        availableFPRegisters = RegisterManager::getAvailableFPRs();
 
         // 注意：遵循ARM64调用约定，避开以下寄存器：
         // 整数寄存器：
@@ -800,8 +778,8 @@ namespace ARM
                 if (moveInst.dst == vreg && colorMapping.count(moveInst.src) > 0)
                 {
                     // 这是move指令的目标，尝试使用源寄存器的颜色
-                    ::ARM::Register srcPhysReg = colorMapping[moveInst.src];
-                    int             srcColorIndex = -1;
+                    int srcPhysReg = colorMapping[moveInst.src];
+                    int srcColorIndex = -1;
                     for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i)
                     {
                         if (availableGPRegisters[i] == srcPhysReg)
@@ -819,8 +797,8 @@ namespace ARM
                 else if (moveInst.src == vreg && colorMapping.count(moveInst.dst) > 0)
                 {
                     // 这是move指令的源，尝试使用目标寄存器的颜色
-                    ::ARM::Register dstPhysReg = colorMapping[moveInst.dst];
-                    int             dstColorIndex = -1;
+                    int dstPhysReg = colorMapping[moveInst.dst];
+                    int dstColorIndex = -1;
                     for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i)
                     {
                         if (availableGPRegisters[i] == dstPhysReg)
@@ -891,8 +869,8 @@ namespace ARM
                 return false;
             }
 
-            // 将颜色索引映射到物理寄存器
-            ::ARM::Register physReg = availableGPRegisters[assignedColorIndex];
+            // 将颜色索引映射到物理寄存器ID
+            int physReg = availableGPRegisters[assignedColorIndex];
             colorMapping[vreg] = physReg;
         }
 
@@ -958,8 +936,8 @@ namespace ARM
             }
             else
             {
-                // 将颜色索引映射到物理寄存器
-                ::ARM::Register physReg = availableGPRegisters[assignedColorIndex];
+                // 将颜色索引映射到物理寄存器ID
+                int physReg = availableGPRegisters[assignedColorIndex];
                 colorMapping[vreg] = physReg;
             }
         }
@@ -1097,8 +1075,8 @@ namespace ARM
             }
             else
             {
-                // 将颜色索引映射到物理寄存器
-                ::ARM::Register physReg = availableFPRegisters[assignedColorIndex];
+                // 将颜色索引映射到物理寄存器ID
+                int physReg = availableFPRegisters[assignedColorIndex];
                 fpColorMapping[vreg] = physReg;
                 Utils::Debug::verbose("为浮点寄存器 " + RegPrinter::formatVReg(vreg) + " 分配颜色 " + std::to_string(assignedColorIndex));
             }
@@ -1164,8 +1142,8 @@ namespace ARM
             }
             else
             {
-                // 将颜色索引映射到物理寄存器
-                ::ARM::Register physReg = availableFPRegisters[assignedColorIndex];
+                // 将颜色索引映射到物理寄存器ID
+                int physReg = availableFPRegisters[assignedColorIndex];
                 fpColorMapping[vreg] = physReg;
                 Utils::Debug::verbose("为浮点寄存器 " + RegPrinter::formatVReg(vreg) + " 分配颜色 " + std::to_string(assignedColorIndex));
             }
@@ -1193,7 +1171,7 @@ namespace ARM
                 if (colorIt != colorMapping.end())
                 {
                     // 找到物理寄存器对应的颜色索引
-                    ::ARM::Register physReg = colorIt->second;
+                    int physReg = colorIt->second;
                     for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i)
                     {
                         if (availableGPRegisters[i] == physReg)
@@ -1222,7 +1200,7 @@ namespace ARM
                 if (colorIt != fpColorMapping.end())
                 {
                     // 找到物理寄存器对应的颜色索引
-                    ::ARM::Register physReg = colorIt->second;
+                    int physReg = colorIt->second;
                     for (int i = 0; i < static_cast<int>(availableFPRegisters.size()); ++i)
                     {
                         if (availableFPRegisters[i] == physReg)
@@ -1518,7 +1496,7 @@ namespace ARM
                                     {
                                         auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
                                         addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
                                         addInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                         newInstructions.push_back(std::move(addInst));
                                     }
@@ -1766,31 +1744,15 @@ namespace ARM
                 {
                     // 找到了分配的物理寄存器，进行替换
                     ARMRegType regType = operand.getRegType();
-                    ::ARM::Register armReg = it->second;
-                    int armRegNum = static_cast<int>(armReg);
+                    int physReg = it->second; // 现在直接是物理寄存器ID
 
-                    // 将ARM::Register枚举值转换为我们的寄存器编号系统
-                    int physReg;
+                    // 根据寄存器类型创建操作数
                     if (isFloatReg)
                     {
-                        // 浮点寄存器：V0-V31 对应 -65 到 -34
-                        physReg = RegisterManager::getPhysicalRegister(armRegNum - static_cast<int>(::ARM::Register::V0), true);
                         operand = ARMOperand::createRegister(physReg, ARMRegType::FLOAT);
                     }
                     else
                     {
-                        // 通用寄存器：X0-X30 对应 -32 到 -2，XZR(X31) 对应 -1
-                        if (armReg == ::ARM::Register::SP)
-                        {
-                            // 栈指针
-                            physReg = RegisterManager::getStackPointer();
-                        }
-                        else
-                        {
-                            // 普通通用寄存器
-                            physReg = RegisterManager::getPhysicalRegister(armRegNum, false);
-                        }
-
                         if (regType == ARMRegType::INTEGER)
                         {
                             // 如果原来是32位整数类型，保持不变
@@ -1829,19 +1791,7 @@ namespace ARM
                     auto it = colorMapping.find(baseReg);
                     if (it != colorMapping.end())
                     {
-                        ::ARM::Register armReg = it->second;
-                        int armRegNum = static_cast<int>(armReg);
-
-                        // 将ARM::Register枚举值转换为我们的寄存器编号系统
-                        int physReg;
-                        if (armReg == ::ARM::Register::SP)
-                        {
-                            physReg = RegisterManager::getStackPointer();
-                        }
-                        else
-                        {
-                            physReg = RegisterManager::getPhysicalRegister(armRegNum, false);
-                        }
+                        int physReg = it->second; // 现在直接是物理寄存器ID
 
                         // 创建新的内存操作数，使用物理寄存器作为基址
                         operand = ARMOperand::createMemory(physReg, operand.getOffset());
@@ -2095,7 +2045,7 @@ namespace ARM
         Utils::Debug::debug("开始处理跨函数调用存活的caller-saved寄存器");
 
         // 收集被分配给caller-saved寄存器的跨函数调用存活变量
-        std::map<int, ::ARM::Register> crossCallCallerSavedRegs;
+        std::map<int, int> crossCallCallerSavedRegs;
 
         for (const auto &[vreg, physReg] : colorMapping)
         {
@@ -2181,23 +2131,20 @@ namespace ARM
                         // 用户定义函数，需要完整的寄存器保护
                         Utils::Debug::verbose("为用户函数 " + targetFunction + " 进行寄存器保护");
 
-                        // 在函数调用前保存caller-saved寄存器（跳过r0，因为它是参数寄存器）
+                        // 在函数调用前保存caller-saved寄存器（跳过x0，因为它是参数寄存器）
                         for (const auto &[vreg, physReg] : crossCallCallerSavedRegs)
                         {
-                            ::ARM::Register armReg = physReg;
-                            int armRegNum = static_cast<int>(armReg);
-
-                            // 跳过r0，因为它用于传递函数参数
-                            if (armRegNum == 0)
+                            // 跳过x0，因为它用于传递函数参数
+                            if (physReg == RegisterManager::getArgumentRegister(0, false))
                             {
-                                Utils::Debug::verbose("跳过保存r0（参数寄存器）");
+                                Utils::Debug::verbose("跳过保存x0（参数寄存器）");
                                 continue;
                             }
 
                             int stackOffset = regToStackOffset[vreg]; // 使用固定的栈槽
 
-                            // 将ARM::Register转换为我们的寄存器编号系统
-                            int physRegId = RegisterManager::getPhysicalRegister(armRegNum, false);
+                            // physReg现在直接是物理寄存器ID
+                            int physRegId = physReg;
 
                             // 保存寄存器到栈
                             auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
@@ -2217,7 +2164,7 @@ namespace ARM
                                     {
                                         auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
                                         addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
                                         addInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                         newInstructions.push_back(std::move(addInst));
                                     }
@@ -2225,7 +2172,7 @@ namespace ARM
                                     {
                                         auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
                                         subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
-                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
                                         subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
                                         newInstructions.push_back(std::move(subInst));
                                     }
@@ -2257,7 +2204,7 @@ namespace ARM
 
                             newInstructions.push_back(std::move(strInst));
 
-                            Utils::Debug::verbose("在函数调用前保存: x" + std::to_string(armRegNum) + " -> [x29, #" + std::to_string(stackOffset) + "]");
+                            Utils::Debug::verbose("在函数调用前保存: " + RegisterManager::getPhysicalRegisterName(physRegId) + " -> [x29, #" + std::to_string(stackOffset) + "]");
                         }
 
                         // 复制函数调用指令
@@ -2269,23 +2216,20 @@ namespace ARM
                         newInst->setCondition(armInst->getCondition());
                         newInstructions.push_back(std::move(newInst));
 
-                        // 在函数调用后恢复caller-saved寄存器（跳过r0，因为它包含返回值）
+                        // 在函数调用后恢复caller-saved寄存器（跳过x0，因为它包含返回值）
                         for (const auto &[vreg, physReg] : crossCallCallerSavedRegs)
                         {
-                            ::ARM::Register armReg = physReg;
-                            int armRegNum = static_cast<int>(armReg);
-
-                            // 跳过r0，因为它包含函数返回值
-                            if (armRegNum == 0)
+                            // 跳过x0，因为它包含函数返回值
+                            if (physReg == RegisterManager::getReturnRegister(false))
                             {
-                                Utils::Debug::verbose("跳过恢复r0（返回值寄存器）");
+                                Utils::Debug::verbose("跳过恢复x0（返回值寄存器）");
                                 continue;
                             }
 
                             int stackOffset = regToStackOffset[vreg]; // 使用相同的固定栈槽
 
-                            // 将ARM::Register转换为我们的寄存器编号系统
-                            int physRegId = RegisterManager::getPhysicalRegister(armRegNum, false);
+                            // physReg现在直接是物理寄存器ID
+                            int physRegId = physReg;
 
                             // 从栈恢复寄存器
                             auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
@@ -2345,7 +2289,7 @@ namespace ARM
 
                             newInstructions.push_back(std::move(ldrInst));
 
-                            Utils::Debug::verbose("在函数调用后恢复: [x29, #" + std::to_string(stackOffset) + "] -> x" + std::to_string(armRegNum));
+                            Utils::Debug::verbose("在函数调用后恢复: [x29, #" + std::to_string(stackOffset) + "] -> " + RegisterManager::getPhysicalRegisterName(physRegId));
                         } // 结束用户函数的寄存器保护处理
                     }
                 }

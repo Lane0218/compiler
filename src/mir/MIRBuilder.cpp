@@ -1145,8 +1145,8 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
         for(;i<args.size();++i)
         {
             VRegType       regType = args[i].getRegType();
-            // 使用栈指针的特殊编号32来创建栈参数的内存操作数
-            MachineOperand physical= OperandFactory::createMemoryOperand(32,8+8*(i-args.size()));
+            // 使用栈指针的正确编号来创建栈参数的内存操作数
+            MachineOperand physical= OperandFactory::createMemoryOperand(RegisterManager::getStackPointer(),8+8*(i-args.size()));
             auto storeMachineInst= InstructionFactory::createStore(args[i],physical);
             currentMBB->addInstruction(std::move(storeMachineInst));
         }

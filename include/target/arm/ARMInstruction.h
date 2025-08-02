@@ -344,7 +344,7 @@ public:
     bool modifiesRegister(int regNum) const;
     
     // 替换虚拟寄存器为物理寄存器
-    void replaceVirtualRegisters(const std::map<int, ::ARM::Register>& regMapping);
+    void replaceVirtualRegisters(const std::map<int, int>& regMapping);
 
     /**
      * @brief 根据指令类型确定寄存器使用情况

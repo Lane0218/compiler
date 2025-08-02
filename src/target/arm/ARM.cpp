@@ -906,7 +906,7 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
                         // 检查是否是x19/x20 = fp + offset
                         if (op1.isRegister() && op2.isRegister() &&
                             (op1.getValue() == 19 || op1.getValue() == 20) &&
-                            op2.getValue() == static_cast<int>(::ARM::Register::FP)) {
+                            op2.getValue() == RegisterManager::getFramePointerRegister()) {
                             toRemove.push_back(i);
                         }
                     }
@@ -1027,11 +1027,11 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                           std::to_string(additionalStackSize) + " 字节");
     }
     
-    std::unordered_map<Register,ARMOperand> positions;
+    std::unordered_map<int,ARMOperand> positions;
     int offset=additionalStackSize-8;
     for(int i=0;i<8&&i<func->argsNum;++i)
     {
-        positions[Register(i)]=ARMOperand::createMemory(31,offset);
+        positions[i]=ARMOperand::createMemory(31,offset);
         offset-=8;
     }
     for(auto reg=func->usedCallersaved.begin();reg!=func->usedCallersaved.end();++reg)
@@ -1116,7 +1116,7 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                             ldrInst->addOperand(ARMOperand::createRegister(i));
 
                             // 检查偏移量是否超出ARM64立即数范围
-                            auto memOp = positions[Register(i)];
+                            auto memOp = positions[i];
                             int offset = memOp.getOffset();
                             if (offset < -256 || offset > 252 || (offset % 4 != 0)) {
                                 // 偏移量超出范围，需要分解为基址+偏移量
@@ -1239,7 +1239,7 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                         strInst->addOperand(ARMOperand::createRegister(i));
 
                         // 检查偏移量是否超出ARM64立即数范围
-                        auto memOp = positions[Register(i)];
+                        auto memOp = positions[i];
                         int offset = memOp.getOffset();
                         if (offset < -256 || offset > 252 || (offset % 4 != 0)) {
                             // 偏移量超出范围，需要分解为基址+偏移量
@@ -1452,7 +1452,7 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                 ldrInst->addOperand(ARMOperand::createRegister(i));
 
                 // 检查偏移量是否超出ARM64立即数范围
-                auto memOp = positions[Register(i)];
+                auto memOp = positions[i];
                 int offset = memOp.getOffset();
                 if (offset < -256 || offset > 252 || (offset % 4 != 0)) {
                     // 偏移量超出范围，需要分解为基址+偏移量

@@ -3,6 +3,7 @@
 #include <string>
 #include <stdexcept>
 #include <unordered_map>
+#include <vector>
 
 /**
  * @brief 统一的寄存器类型枚举，供整个编译器使用
@@ -249,7 +250,109 @@ public:
      */
     static std::string getRegisterTypeString(int regId);
 
+    // ========== ARM物理寄存器辅助接口 ==========
 
+    /**
+     * @brief 根据ARM寄存器名称获取物理寄存器ID
+     * @param regName 寄存器名称（如"x0", "x1", "v0", "v1", "sp"等）
+     * @return 物理寄存器ID，如果名称无效则返回0
+     */
+    static int getPhysicalRegisterByName(const std::string& regName);
+
+    /**
+     * @brief 获取物理寄存器的ARM名称
+     * @param regId 物理寄存器ID
+     * @return ARM寄存器名称（如"x0", "v0", "sp"等）
+     */
+    static std::string getPhysicalRegisterName(int regId);
+
+    /**
+     * @brief 获取所有可用于分配的通用物理寄存器ID列表
+     * @return 通用寄存器ID列表（遵循ARM64调用约定）
+     */
+    static std::vector<int> getAvailableGPRs();
+
+    /**
+     * @brief 获取所有可用于分配的浮点物理寄存器ID列表
+     * @return 浮点寄存器ID列表（遵循ARM64调用约定）
+     */
+    static std::vector<int> getAvailableFPRs();
+
+    /**
+     * @brief 获取参数传递寄存器ID列表
+     * @param isFloat 是否为浮点参数寄存器
+     * @return 参数寄存器ID列表
+     */
+    static std::vector<int> getArgumentRegisters(bool isFloat = false);
+
+    /**
+     * @brief 获取被调用者保存的寄存器ID列表
+     * @param isFloat 是否为浮点寄存器
+     * @return 被调用者保存寄存器ID列表
+     */
+    static std::vector<int> getCalleeSavedRegisters(bool isFloat = false);
+
+    /**
+     * @brief 获取调用者保存的寄存器ID列表
+     * @param isFloat 是否为浮点寄存器
+     * @return 调用者保存寄存器ID列表
+     */
+    static std::vector<int> getCallerSavedRegisters(bool isFloat = false);
+
+    /**
+     * @brief 检查是否为被调用者保存的寄存器
+     * @param regId 寄存器ID
+     * @return 是否为被调用者保存寄存器
+     */
+    static bool isCalleeSaved(int regId);
+
+    /**
+     * @brief 检查是否为调用者保存的寄存器
+     * @param regId 寄存器ID
+     * @return 是否为调用者保存寄存器
+     */
+    static bool isCallerSaved(int regId);
+
+    /**
+     * @brief 获取特定索引的参数寄存器
+     * @param index 参数索引（0-7）
+     * @param isFloat 是否为浮点参数
+     * @return 参数寄存器ID，无效索引返回0
+     */
+    static int getArgumentRegister(int index, bool isFloat = false);
+
+    /**
+     * @brief 获取返回值寄存器
+     * @param isFloat 是否为浮点返回值
+     * @return 返回值寄存器ID
+     */
+    static int getReturnRegister(bool isFloat = false);
+
+    /**
+     * @brief 获取临时寄存器（用于代码生成）
+     * @param isFloat 是否为浮点临时寄存器
+     * @return 临时寄存器ID
+     */
+    static int getTemporaryRegister(bool isFloat = false);
+
+    /**
+     * @brief 获取链接寄存器（LR）
+     * @return 链接寄存器ID
+     */
+    static int getLinkRegister();
+
+    /**
+     * @brief 获取帧指针寄存器（FP）
+     * @return 帧指针寄存器ID
+     */
+    static int getFramePointerRegister();
+
+    /**
+     * @brief 检查是否为零寄存器（XZR）
+     * @param regId 寄存器ID
+     * @return 是否为零寄存器
+     */
+    static bool isZeroRegister(int regId);
 
     // ========== 统计信息接口 ==========
 
