@@ -1329,7 +1329,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
         
                     if (src.isImmediate()) {
                         int64_t immValue = src.getValue();
-                        
+                        int immTempReg = func->createTempVirtualRegister();
                         if (immValue >= 0 && immValue <= 0xFFFF) {
                             auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
                             movInst->addOperand(ARMOperand::createRegister(immTempReg, false, ARMRegType::INT));
