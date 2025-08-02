@@ -455,22 +455,15 @@ std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
 Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
 {
     // 先检查类型是否完全相同 - 修复：使用getKind()比较而不是指针比较
-    if (from->getType()->getKind() == to->getKind()) {
+    if (from->getType()->getKind() == to->getKind()&&(to->isI1() || to->isI32() || to->isFloat())) {
         // 对于基本类型（i1, i32, float），如果kind相同就直接返回
-        if (to->isI1() || to->isI32() || to->isFloat()) {
             return from;
-        }
     }
     
     // 数组退化逻辑
     if (from->getType()->isPointer() && to->isPointer()) {
         auto fromElemType = static_cast<PointerType*>(from->getType())->getBaseType();
         auto toElemType = static_cast<PointerType*>(to)->getBaseType();
-        
-        // 如果指针指向的类型也相同，直接返回
-        if (fromElemType->getKind() == toElemType->getKind()) {
-            return from;
-        }
         
         // 只处理标准的数组退化：[n x T]* -> T*
         if (fromElemType->isArray()) {
@@ -489,10 +482,8 @@ Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
                         if (i + 1 != toArrayType->getdims().size()) std::cerr << ", ";
                     }
                     std::cerr << "]";
-                }
-                
+                }               
                 std::cerr <<endl;
-
                 if(fromArrayType->equals(toArrayType)){
                     return from;
                 }
@@ -505,16 +496,21 @@ Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
                     return builder.createGetElementPtrInst(to, from, indices);
                 }
             }
-            
-            // 检查是否是直接的一层退化
-            //如果toElemType是 baseType(int,float等)
-            if (fromArrayType->getElementType()->getKind() == toElemType->getKind()) {
-                std::vector<Value*> indices = {
-                    ConstantValue::get(0),
-                    ConstantValue::get(0)   // 获取第一个元素的地址
-                };
-                return builder.createGetElementPtrInst(to, from, indices);
-            }
+            else{
+                // 检查是否是直接的一层退化
+                //如果toElemType是 baseType(int,float等)
+                if (fromArrayType->getElementType()->getKind() == toElemType->getKind()) {
+                    std::vector<Value*> indices = {
+                        ConstantValue::get(0),
+                        ConstantValue::get(0)   // 获取第一个元素的地址
+                    };
+                    return builder.createGetElementPtrInst(to, from, indices);
+                }
+            }   
+        }
+        // 如果指针指向的类型也相同，直接返回
+        if (fromElemType->getKind() == toElemType->getKind()) {
+            return from;
         }
     }
 
