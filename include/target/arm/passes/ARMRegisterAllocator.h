@@ -52,23 +52,7 @@ public:
 private:
     // ===== 主要流程 =====
     
-    /**
-     * @brief 执行控制流分析
-     * 
-     * @param func ARM函数
-     * @return 控制流分析结果
-     */
-    std::unique_ptr<Analysis::ARMControlFlowInfo> performControlFlowAnalysis(ARMFunction* func);
-    
-    /**
-     * @brief 执行活跃性分析
-     * 
-     * @param func ARM函数
-     * @param cfInfo 控制流分析结果
-     * @return 活跃性分析结果
-     */
-    std::unique_ptr<Analysis::ARMLivenessInfo> performLivenessAnalysis(
-        ARMFunction* func, const Analysis::ARMControlFlowInfo& cfInfo);
+
     
     /**
      * @brief 执行寄存器分配
@@ -82,25 +66,7 @@ private:
                                  const Analysis::ARMLivenessInfo& livenessInfo,
                                  const Analysis::ARMControlFlowInfo& cfInfo);
 
-    /**
-     * @brief 执行fallback寄存器分配
-     *
-     * 当正常的图着色算法失败时，使用简单的策略为所有未分配的虚拟寄存器分配物理寄存器
-     *
-     * @param func ARM函数
-     * @return true 分配成功，false 分配失败
-     */
-    bool performFallbackAllocation(ARMFunction* func);
 
-    /**
-     * @brief 收集所有虚拟寄存器（包括临时寄存器）
-     *
-     * 通过扫描所有指令来收集虚拟寄存器，确保包含指令选择阶段创建的临时寄存器
-     *
-     * @param func ARM函数
-     * @return 所有虚拟寄存器的集合
-     */
-    std::set<int> collectAllVirtualRegisters(ARMFunction* func);
 
     /**
      * @brief 收集所有虚拟寄存器并建立类型映射
@@ -115,21 +81,7 @@ private:
                                         std::set<int>& intVRegs,
                                         std::set<int>& fpVRegs);
 
-    /**
-     * @brief 判断指令是否为浮点指令
-     *
-     * @param instrType ARM指令类型
-     * @return true 如果是浮点指令，否则为false
-     */
-    bool isFPInstruction(ARMInstrType instrType) const;
 
-    /**
-     * @brief 判断指令是否为类型转换指令
-     *
-     * @param instrType ARM指令类型
-     * @return true 如果是类型转换指令，否则为false
-     */
-    bool isTypeConversionInstruction(ARMInstrType instrType) const;
 
     // ===== 干涉图构建 =====
     
@@ -145,12 +97,6 @@ private:
                                const Analysis::ARMControlFlowInfo& cfInfo);
 
     /**
-     * @brief 为phi指令的目标寄存器之间添加干涉边
-     * @param func ARM函数
-     */
-    void addPhiInterferences(ARMFunction* func);
-
-    /**
      * @brief 添加标准干涉边
      *
      * 基于活跃性分析结果添加干涉边
@@ -160,19 +106,6 @@ private:
      */
     void addStandardInterferences(ARMBasicBlock* block,
                                 const Analysis::BlockLivenessInfo& blockInfo);
-
-
-
-    /**
-     * @brief 添加临时寄存器的干涉边
-     *
-     * 为指令选择阶段创建的临时寄存器添加适当的干涉边
-     *
-     * @param func ARM函数
-     * @param livenessInfo 活跃性分析结果
-     */
-    void addTemporaryRegisterInterferences(ARMFunction* func,
-                                         const Analysis::ARMLivenessInfo& livenessInfo);
 
     /**
      * @brief 标记跨函数调用存活的虚拟寄存器
@@ -235,36 +168,7 @@ private:
 
 
 
-    /**
-     * @brief 将寄存器集合转换为字符串（用于调试）
-     *
-     * @param regSet 寄存器集合
-     * @return 字符串表示
-     */
-    std::string setToString(const std::set<int>& regSet);
 
-    /**
-     * @brief 添加循环相关的干涉边
-     *
-     * 对循环变量进行特殊处理
-     *
-     * @param cfInfo 控制流分析结果
-     * @param livenessInfo 活跃性分析结果
-     */
-    void addLoopInterferences(const Analysis::ARMControlFlowInfo& cfInfo,
-                            const Analysis::ARMLivenessInfo& livenessInfo);
-
-    /**
-     * @brief 添加函数参数的特殊干涉边
-     *
-     * 确保函数参数与其生命周期内定义的所有变量都有干涉边，
-     * 防止寄存器分配冲突
-     *
-     * @param func ARM函数
-     * @param livenessInfo 活跃性分析结果
-     */
-    void addFunctionParameterInterferences(ARMFunction* func,
-                                         const Analysis::ARMLivenessInfo& livenessInfo);
     
     /**
      * @brief 添加干涉边
@@ -311,36 +215,12 @@ private:
     bool select(std::stack<int>& simplifyStack, const std::set<int>& spillCandidates);
     
     /**
-     * @brief 获取节点的度数
-     * 
-     * @param vreg 虚拟寄存器
-     * @return 度数
-     */
-    int getDegree(int vreg) const;
-    
-    /**
-     * @brief 获取节点的邻居中已着色的颜色集合
-     *
-     * @param vreg 虚拟寄存器
-     * @return 已使用的颜色集合（物理寄存器ID）
-     */
-    std::set<int> getUsedColors(int vreg) const;
-
-    /**
      * @brief 获取与指定虚拟寄存器冲突的已使用颜色索引
      *
      * @param vreg 虚拟寄存器
      * @return 已使用的颜色索引集合
      */
     std::set<int> getUsedColorIndices(int vreg) const;
-
-    /**
-     * @brief 获取浮点寄存器节点的邻居中已着色的颜色集合
-     *
-     * @param vreg 浮点虚拟寄存器
-     * @return 已使用的浮点颜色集合（物理寄存器ID）
-     */
-    std::set<int> getUsedFPColors(int vreg) const;
 
     /**
      * @brief 获取与指定浮点虚拟寄存器冲突的已使用颜色索引
@@ -368,6 +248,27 @@ private:
      */
     bool selectFP(std::stack<int>& simplifyStack, const std::set<int>& spillCandidates);
 
+    // ===== 辅助函数 =====
+
+    /**
+     * @brief 计算虚拟寄存器在干涉图中的度数
+     *
+     * @param vreg 虚拟寄存器
+     * @param remaining 剩余节点集合
+     * @param isFloatReg 是否为浮点寄存器
+     * @return 度数
+     */
+    int calculateDegree(int vreg, const std::set<int>& remaining, bool isFloatReg) const;
+
+    /**
+     * @brief 为虚拟寄存器分配颜色
+     *
+     * @param vreg 虚拟寄存器
+     * @param isFloatReg 是否为浮点寄存器
+     * @return 分配的颜色索引，-1表示分配失败
+     */
+    int assignColor(int vreg, bool isFloatReg);
+
     // isCrossCallLiveFP 已删除，合并到 isCrossCallLive() 中
 
     // ===== 溢出处理 =====
@@ -389,22 +290,9 @@ private:
      */
     void insertSpillInstructions(ARMFunction* func, int vreg, int stackOffset);
 
-    /**
-     * @brief 分析指令的def/use信息
-     *
-     * @param inst ARM指令
-     * @param defs 定义的寄存器及其操作数索引
-     * @param uses 使用的寄存器及其操作数索引
-     */
-    void analyzeDefUse(ARMInstruction* inst, std::map<int,int>& defs, std::map<int,int>& uses);
+
     
-    /**
-     * @brief 选择溢出候选
-     * 
-     * @param candidates 候选集合
-     * @return 选择的溢出寄存器
-     */
-    int selectSpillCandidate(const std::set<int>& candidates);
+
     
     // ===== 寄存器池管理 =====
     
@@ -436,12 +324,7 @@ private:
      */
     void rewriteFunction(ARMFunction* func);
     
-    /**
-     * @brief 重写指令中的虚拟寄存器
-     *
-     * @param inst ARM指令
-     */
-    void rewriteInstruction(ARMInstruction* inst);
+
 
     /**
      * @brief 处理函数中的溢出寄存器
