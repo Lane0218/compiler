@@ -1,4 +1,5 @@
 #include "passes/SCCP.h"
+#include "IRPassInfo.h"
 
 
 
@@ -448,6 +449,79 @@ bool SCCP::runonfunction(sysy::Function* function) {
         }
     }
 
+    // 折叠常量条件分支
+    bool foldedBranches = false;
+    for (auto& block : function->getBasicBlocks()) {
+        if (!block) continue;
+        // 跳过不可执行的基本块
+        if (executableBlocks.find(block.get()) == executableBlocks.end()) {
+            continue;
+        }
+
+        // 检查终结指令是否为常量条件分支
+        auto& instructions = block->getInstructions();
+        if (!instructions.empty()) {
+            auto& lastInst = instructions.back();
+            if (lastInst && lastInst->getKind() == Value::kCondBr) {
+                auto condBr = static_cast<CondBrInst*>(lastInst.get());
+                Value* condition = condBr->getCondition();
+                if (sccpAnalysis->isConstant(condition)) {
+                    Value* constValue = sccpAnalysis->getConstantValue(condition);
+                    if (auto constCond = dyncast<ConstantValue>(constValue)) {
+                        bool condValue = constCond->getBool();
+                        BasicBlock* target = condValue ? condBr->getThenBlock() : condBr->getElseBlock();
+                        BasicBlock* unused = condValue ? condBr->getElseBlock() : condBr->getThenBlock();
+
+                        // 更新未使用分支中的PHI节点，移除来自当前基本块的条目
+                        for (auto& instPtr : unused->getInstructions()) {
+                            if (auto phi = dyncast<PhiInst>(instPtr.get())) {
+                                // 移除来自当前基本块的PHI条目
+                                phi->removeIncomingValue(block.get());
+                            }
+                        }
+
+                        // 更新CFG关系：移除到未使用分支的边
+                        block->removeSuccessor(unused);
+                        unused->removePredecessor(block.get());
+
+                        // 创建无条件跳转替换条件跳转
+                        IRBuilder builder(block.get());
+                        block->removeInstructionSafe(lastInst.get());
+                        builder.createUncondBrInst(target, {});
+
+                        std::cout << "[SCCP] 将常量条件分支替换为无条件跳转: "
+                                  << (condValue ? "true" : "false") << " -> " << target->getName()
+                                  << "，移除到 " << unused->getName() << " 的边" << std::endl;
+                        changed = true;
+                        foldedBranches = true;
+                    }
+                }
+            }
+        }
+    }
+
+    // 如果折叠了条件分支，需要重新运行SCCP分析来更新可达性
+    if (foldedBranches) {
+        std::cout << "[SCCP] 折叠了常量条件分支，标记分析信息无效并重新运行分析" << std::endl;
+
+        // 标记支配树和循环分析信息无效，因为CFG结构已改变
+        if (passInfo) {
+            auto* domInfo = passInfo->getDomTreeInfo(function);
+            if (domInfo) {
+                domInfo->setValid(false);
+                std::cout << "[SCCP] 标记支配树信息无效（条件分支折叠）" << std::endl;
+            }
+
+            auto* loopInfo = passInfo->getLoopInfo(function);
+            if (loopInfo) {
+                loopInfo->setValid(false);
+                std::cout << "[SCCP] 标记循环分析信息无效（条件分支折叠）" << std::endl;
+            }
+        }
+
+        return changed; // 返回，让外层重新运行
+    }
+
     // 删除死代码（不可执行的基本块）
     std::vector<BasicBlock*> blocksToDelete;
     std::vector<Instruction*> instructionsToCleanup; // 收集需要清理的指令
@@ -516,9 +590,25 @@ bool SCCP::runonfunction(sysy::Function* function) {
         }
     }
 
-    // 如果删除了基本块，立即返回，让下一轮SCCP重新开始
+    // 如果删除了基本块，需要标记分析信息无效
     if (!blocksToDelete.empty()) {
-        std::cout << "[SCCP] 删除了 " << blocksToDelete.size() << " 个基本块，结束当前轮次" << std::endl;
+        std::cout << "[SCCP] 删除了 " << blocksToDelete.size() << " 个基本块，标记分析信息无效" << std::endl;
+
+        // 标记支配树和循环分析信息无效
+        if (passInfo) {
+            auto* domInfo = passInfo->getDomTreeInfo(function);
+            if (domInfo) {
+                domInfo->setValid(false);
+                std::cout << "[SCCP] 标记支配树信息无效" << std::endl;
+            }
+
+            auto* loopInfo = passInfo->getLoopInfo(function);
+            if (loopInfo) {
+                loopInfo->setValid(false);
+                std::cout << "[SCCP] 标记循环分析信息无效" << std::endl;
+            }
+        }
+
         return changed;
     }
 
