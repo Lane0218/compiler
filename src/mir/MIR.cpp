@@ -46,15 +46,11 @@ MachineOperand MachineOperand::createRegister(int regId, VRegType regType)
     MachineOperand operand;
     operand.type = OperandType::Register;
     operand.regType = regType;
+    operand.value.reg.id = regId;
 
-    // 处理栈指针的特殊编号32：转换为物理寄存器31
-    if (regId == 32) {
-        operand.value.reg.id = RegisterManager::getPhysicalRegister(31);
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建栈指针寄存器操作数: sp (regId=32 -> " + std::to_string(operand.value.reg.id) + ")");
-    } else {
-        operand.value.reg.id = regId;
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建寄存器操作数: " + RegPrinter::formatVReg(regId) + " (" + vregTypeToString(regType) + ")");
-    }
+    // 统一的寄存器编号系统，无需特殊处理
+    // 栈指针使用专用编号-33，通过RegisterManager::getStackPointer()获取
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建寄存器操作数: " + RegPrinter::formatVReg(regId) + " (" + vregTypeToString(regType) + ")");
 
     return operand;
 }
@@ -87,15 +83,11 @@ MachineOperand MachineOperand::createMemory(int offset,int baseReg)
     operand.type = OperandType::MemoryAddress;
     operand.regType = VRegType::POINTER;
     operand.value.memory.Offset = offset;
-    // 处理栈指针的特殊编号32：转换为物理寄存器31
-    if(baseReg == 32) {
-        operand.value.memory.baseReg = RegisterManager::getPhysicalRegister(31);
-    } else {
-        operand.value.memory.baseReg = baseReg;
-    }
+    operand.value.memory.baseReg = baseReg;
 
-
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建内存操作数: [" + std::to_string(offset) + "]");
+    // 统一的寄存器编号系统，无需特殊处理
+    // 栈指针使用专用编号-33，通过RegisterManager::getStackPointer()获取
+    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建内存操作数: [" + RegPrinter::formatVReg(baseReg) + ",#" + std::to_string(offset) + "]");
     return operand;
 }
 

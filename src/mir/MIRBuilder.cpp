@@ -1122,9 +1122,9 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
     if(args.size()>8)
     {
         VRegType       regType = VRegType::POINTER; // 栈指针应该是指针类型
-        // 使用栈指针的特殊编号32（会被ARMOperand::createRegister自动转换为31并设置isSP=true）
-        MachineOperand SP1= MachineOperand::createRegister(32, regType);
-        MachineOperand SP2= MachineOperand::createRegister(32, regType);
+        // 使用新的寄存器编号系统：栈指针专用编号-33
+        MachineOperand SP1= MachineOperand::createRegister(RegisterManager::getStackPointer(), regType);
+        MachineOperand SP2= MachineOperand::createRegister(RegisterManager::getStackPointer(), regType);
         int stackParamSize=8*(args.size()-8);
         MachineOperand Offset=OperandFactory::createImmediate(stackParamSize);
         auto subMachineInst=InstructionFactory::createSub(SP1,SP2,Offset);
@@ -1159,9 +1159,9 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
     if(args.size()>=8)
     {
         VRegType       regType = VRegType::POINTER; // 栈指针应该是指针类型
-        // 使用栈指针的特殊编号32（会被ARMOperand::createRegister自动转换为31并设置isSP=true）
-        MachineOperand SP1= MachineOperand::createRegister(32, regType);
-        MachineOperand SP2= MachineOperand::createRegister(32, regType);
+        // 使用新的寄存器编号系统：栈指针专用编号-33
+        MachineOperand SP1= MachineOperand::createRegister(RegisterManager::getStackPointer(), regType);
+        MachineOperand SP2= MachineOperand::createRegister(RegisterManager::getStackPointer(), regType);
         int stackParamSize=8*(args.size()-8);
         MachineOperand Offset=OperandFactory::createImmediate(stackParamSize);
         auto addMachineInst=InstructionFactory::createAdd(SP1,SP2,Offset);
