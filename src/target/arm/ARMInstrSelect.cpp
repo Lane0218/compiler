@@ -211,7 +211,9 @@ namespace ARM
                 RegisterManager::setRegisterType(regNum, regType);
             }
 
-            auto armOpr = ARMOperand::createRegister(regNum, false, regType);
+            // 直接创建ARM操作数，栈指针的特殊处理由ARMOperand::createRegister内部完成
+            auto armOpr = ARMOperand::createRegister(regNum, regType);
+                        // auto armOpr = ARMOperand::createRegister(regNum, regType);
             if (func)
             {
                 if (alloca)
@@ -246,7 +248,7 @@ namespace ARM
             // 处理中等大小的立即数 (4095 < imm <= 65535)
             // 使用loadImmediate函数生成正确的MOVZ指令（32位整数）
             int  tempRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
-            auto tempReg = ARMOperand::createRegister(tempRegNum, false, ARMRegType::INTEGER);
+            auto tempReg = ARMOperand::createRegister(tempRegNum, ARMRegType::INTEGER);
 
             auto loadSeq = loadImmediate(imm, tempRegNum);
             for (auto &inst : loadSeq)
@@ -259,7 +261,7 @@ namespace ARM
         {
             // 处理大立即数或负数（32位整数）
             int  tempRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
-            auto tempReg = ARMOperand::createRegister(tempRegNum, false, ARMRegType::INTEGER);
+            auto tempReg = ARMOperand::createRegister(tempRegNum, ARMRegType::INTEGER);
 
             auto loadSeq = loadImmediate(imm, tempRegNum);
             for (auto &inst : loadSeq)
@@ -291,8 +293,8 @@ namespace ARM
 
         // 然后使用fmov指令将整数寄存器内容移动到浮点寄存器
         auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-        auto floatReg = ARMOperand::createRegister(tempFloatRegNum, false, ARMRegType::FLOAT);
-        auto intReg = ARMOperand::createRegister(tempIntRegNum, false, ARMRegType::INTEGER);
+        auto floatReg = ARMOperand::createRegister(tempFloatRegNum, ARMRegType::FLOAT);
+        auto intReg = ARMOperand::createRegister(tempIntRegNum, ARMRegType::INTEGER);
         fmovInst->addOperand(floatReg);
         fmovInst->addOperand(intReg);
         curBasicBlock->addInstruction(std::move(fmovInst));
@@ -548,13 +550,13 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                 {
                     // 立即数超出范围，分解为MOV+ADD指令
                     auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER)); // x17
+                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER)); // x17
                     movInst->addOperand(ARMOperand::createImmediate(imm));
                     armInsts.push_back(std::move(movInst));
 
                     addInst->addOperand(dst);
                     addInst->addOperand(src2);
-                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER)); // x17
+                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER)); // x17
                     armInsts.push_back(std::move(addInst));
                 }
             }
@@ -574,13 +576,13 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                 {
                     // 立即数超出范围，分解为MOV+ADD指令
                     auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER)); // x17
+                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER)); // x17
                     movInst->addOperand(ARMOperand::createImmediate(imm));
                     armInsts.push_back(std::move(movInst));
 
                     addInst->addOperand(dst);
                     addInst->addOperand(src1);
-                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER)); // x17
+                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER)); // x17
                     armInsts.push_back(std::move(addInst));
                 }
             }
@@ -616,7 +618,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             if (isIntegerOp && dst.getRegType() != ARMRegType::INTEGER)
             {
                 Utils::Debug::warn("[SUB指令] 目标寄存器类型不是INT，将强制转换为32位寄存器");
-                dst = ARMOperand::createRegister(dst.getValue(), dst.isStackPointer(), ARMRegType::INTEGER);
+                dst = ARMOperand::createRegister(dst.getValue(), ARMRegType::INTEGER);
             }
 
             // 处理负数情形: "dst = 0 - src"，使用NEG指令
@@ -629,14 +631,14 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                 if (isIntegerOp)
                 {
                     // 创建INT类型的零寄存器(wzr)
-                    ARMOperand wzrOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(31), false, ARMRegType::INTEGER);
+                    ARMOperand wzrOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(31), ARMRegType::INTEGER);
                     subInst->addOperand(wzrOp);
 
                     // 确保第三个操作数也是INT类型
                     auto src2 = convertOperand(op2, func);
                     if (src2.getRegType() != ARMRegType::INTEGER)
                     {
-                        src2 = ARMOperand::createRegister(src2.getValue(), src2.isStackPointer(), ARMRegType::INTEGER);
+                        src2 = ARMOperand::createRegister(src2.getValue(), ARMRegType::INTEGER);
                     }
                     subInst->addOperand(src2);
                 }
@@ -666,7 +668,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     auto src1 = convertOperand(op1, func);
                     if (isIntegerOp && src1.getRegType() != ARMRegType::INTEGER)
                     {
-                        src1 = ARMOperand::createRegister(src1.getValue(), src1.isStackPointer(), ARMRegType::INTEGER);
+                        src1 = ARMOperand::createRegister(src1.getValue(), ARMRegType::INTEGER);
                     }
                     subInst->addOperand(src1);
 
@@ -683,12 +685,12 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     auto src1 = convertOperand(op1, func);
                     if (isIntegerOp && src1.getRegType() != ARMRegType::INTEGER)
                     {
-                        src1 = ARMOperand::createRegister(src1.getValue(), src1.isStackPointer(), ARMRegType::INTEGER);
+                        src1 = ARMOperand::createRegister(src1.getValue(), ARMRegType::INTEGER);
                     }
 
                     // MOV x17, #(-imm)
                     auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER)); // x17
+                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER)); // x17
                     movInst->addOperand(ARMOperand::createImmediate(-imm));
                     armInsts.push_back(std::move(movInst));
 
@@ -696,7 +698,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
                     addInst->addOperand(dst);
                     addInst->addOperand(src1);
-                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER)); // x17
+                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER)); // x17
                     armInsts.push_back(std::move(addInst));
 
                     Utils::Debug::info("[SUB指令] 立即数超出范围，转换为MOV+ADD指令: " + std::to_string(imm));
@@ -715,7 +717,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     if (op1.isImmediate() && op1.getImmediate() == 0)
                     {
                         // 直接创建INT类型的零寄存器(wzr)
-                        ARMOperand wzrOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(31), false, ARMRegType::INTEGER);
+                        ARMOperand wzrOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(31), ARMRegType::INTEGER);
                         subInst->addOperand(wzrOp);
                     }
                     else
@@ -723,7 +725,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                         auto src1 = convertOperand(op1, func);
                         if (src1.getRegType() != ARMRegType::INTEGER)
                         {
-                            src1 = ARMOperand::createRegister(src1.getValue(), src1.isStackPointer(), ARMRegType::INTEGER);
+                            src1 = ARMOperand::createRegister(src1.getValue(), ARMRegType::INTEGER);
                         }
                         subInst->addOperand(src1);
                     }
@@ -732,7 +734,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     auto src2 = convertOperand(op2, func);
                     if (src2.getRegType() != ARMRegType::INTEGER)
                     {
-                        src2 = ARMOperand::createRegister(src2.getValue(), src2.isStackPointer(), ARMRegType::INTEGER);
+                        src2 = ARMOperand::createRegister(src2.getValue(), ARMRegType::INTEGER);
                     }
                     subInst->addOperand(src2);
                 }
@@ -790,7 +792,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                 }
 
                 // 使用临时寄存器作为第三个操作数
-                auto tempRegOp = ARMOperand::createRegister(tempReg, false, ARMRegType::INTEGER);
+                auto tempRegOp = ARMOperand::createRegister(tempReg, ARMRegType::INTEGER);
                 mulInst->addOperand(tempRegOp);
 
                 Utils::Debug::info("[MUL指令修复] 生成修复后的MUL指令: " + mulInst->toString());
@@ -929,7 +931,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                         Utils::Debug::info("[MOVE浮点] 立即数0，使用wzr寄存器转换");
                         auto scvtfInst = std::make_unique<ARMInstruction>(ARMInstrType::SCVTF);
                         scvtfInst->addOperand(dst);
-                        scvtfInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(31), false, ARMRegType::INTEGER)); // wzr
+                        scvtfInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(31), ARMRegType::INTEGER)); // wzr
                         armInsts.push_back(std::move(scvtfInst));
                     }
                     else if (isFloatConstant)
@@ -950,7 +952,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                         // 使用fmov指令将整数寄存器的位模式直接传输到浮点寄存器
                         auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
                         fmovInst->addOperand(dst);
-                        fmovInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::INTEGER));
+                        fmovInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::INTEGER));
                         armInsts.push_back(std::move(fmovInst));
                     }
                     else
@@ -971,7 +973,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                         // 转换整数寄存器到浮点寄存器
                         auto scvtfInst = std::make_unique<ARMInstruction>(ARMInstrType::SCVTF);
                         scvtfInst->addOperand(dst);
-                        scvtfInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::INTEGER));
+                        scvtfInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::INTEGER));
                         armInsts.push_back(std::move(scvtfInst));
                     }
                 }
@@ -1032,8 +1034,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                         // 使用fmov指令将整数寄存器内容移动到浮点寄存器
                         auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
                         // 目标应该是浮点寄存器（s0而不是w0）
-                        auto floatDst = ARMOperand::createRegister(dst.getValue(), false, ARMRegType::FLOAT);
-                        auto intSrc = ARMOperand::createRegister(tempReg, false, ARMRegType::INTEGER);
+                        auto floatDst = ARMOperand::createRegister(dst.getValue(), ARMRegType::FLOAT);
+                        auto intSrc = ARMOperand::createRegister(tempReg, ARMRegType::INTEGER);
                         fmovInst->addOperand(floatDst);
                         fmovInst->addOperand(intSrc);
                         armInsts.push_back(std::move(fmovInst));
@@ -1076,7 +1078,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                         // 这里我们暂时使用一个占位符，实际的偏移量会在ReplaceAllocas阶段计算
                         auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
                         subInst->addOperand(dst);
-                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER)); // x29 (frame pointer)
+                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER)); // x29 (frame pointer)
                         // 使用alloca寄存器作为占位符，稍后在ReplaceAllocas中替换
                         auto src = convertOperand(srcOp, func);
                         subInst->addOperand(src);
@@ -1172,7 +1174,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                         armInsts.push_back(std::move(inst));
                     }
 
-                    auto tempRegOp = ARMOperand::createRegister(tempReg, false, ARMRegType::INTEGER);
+                    auto tempRegOp = ARMOperand::createRegister(tempReg, ARMRegType::INTEGER);
                     cmpInst->addOperand(tempRegOp);
                     cmpInst->addOperand(armOp2);
                 }
@@ -1325,7 +1327,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
 
             // 创建ADRP指令加载页地址
             auto adrpInst = std::make_unique<ARMInstruction>(ARMInstrType::ADRP);
-            auto tempRegOp = ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER);
+            auto tempRegOp = ARMOperand::createRegister(tempReg, ARMRegType::POINTER);
             adrpInst->addOperand(tempRegOp);
             adrpInst->addOperand(ARMOperand::createSymbol(globalVar.getSymbolName()));
             armInsts.push_back(std::move(adrpInst));
@@ -1375,16 +1377,16 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                             if (offset >= 0)
                             {
                                 auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                                addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
-                                addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(baseReg, ARMRegType::POINTER));
                                 addInst->addOperand(ARMOperand::createImmediate(offset));
                                 armInsts.push_back(std::move(addInst));
                             }
                             else
                             {
                                 auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
-                                subInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
-                                subInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
+                                subInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                                subInst->addOperand(ARMOperand::createRegister(baseReg, ARMRegType::POINTER));
                                 subInst->addOperand(ARMOperand::createImmediate(-offset));
                                 armInsts.push_back(std::move(subInst));
                             }
@@ -1392,14 +1394,14 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                         else
                         {
                             auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                            movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
+                            movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
                             movInst->addOperand(ARMOperand::createImmediate(offset));
                             armInsts.push_back(std::move(movInst));
 
                             auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
-                            addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
-                            addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
+                            addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                            addInst->addOperand(ARMOperand::createRegister(baseReg, ARMRegType::POINTER));
+                            addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
                             armInsts.push_back(std::move(addInst));
                         }
 
@@ -1446,16 +1448,16 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                         if (offset >= 0)
                         {
                             auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                            addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
-                            addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
+                            addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                            addInst->addOperand(ARMOperand::createRegister(baseReg, ARMRegType::POINTER));
                             addInst->addOperand(ARMOperand::createImmediate(offset));
                             armInsts.push_back(std::move(addInst));
                         }
                         else
                         {
                             auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
-                            subInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
-                            subInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
+                            subInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                            subInst->addOperand(ARMOperand::createRegister(baseReg, ARMRegType::POINTER));
                             subInst->addOperand(ARMOperand::createImmediate(-offset));
                             armInsts.push_back(std::move(subInst));
                         }
@@ -1463,14 +1465,14 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                     else
                     {
                         auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                        movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
+                        movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
                         movInst->addOperand(ARMOperand::createImmediate(offset));
                         armInsts.push_back(std::move(movInst));
 
                         auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                        addInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::POINTER));
-                        addInst->addOperand(ARMOperand::createRegister(baseReg, baseReg == 31, ARMRegType::POINTER));
-                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
+                        addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                        addInst->addOperand(ARMOperand::createRegister(baseReg, ARMRegType::POINTER));
+                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
                         armInsts.push_back(std::move(addInst));
                     }
 
@@ -1490,7 +1492,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
 
                 // 创建MOV指令加载立即数到寄存器
                 auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                auto immDestRegOp = ARMOperand::createRegister(immTempReg, false, ARMRegType::INTEGER);
+                auto immDestRegOp = ARMOperand::createRegister(immTempReg, ARMRegType::INTEGER);
                 movInst->addOperand(immDestRegOp);
                 movInst->addOperand(ARMOperand::createImmediate(immValue));
                 armInsts.push_back(std::move(movInst));
@@ -1504,12 +1506,12 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                     // 源操作数是内存地址，需要先加载到临时寄存器（32位整数）
                     int  tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
                     auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
-                    ldrInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::INTEGER));
+                    ldrInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::INTEGER));
                     ldrInst->addOperand(src);
                     armInsts.push_back(std::move(ldrInst));
 
                     // 使用临时寄存器作为STR的源操作数
-                    strInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::INTEGER));
+                    strInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::INTEGER));
                 }
                 else
                 {
@@ -1810,13 +1812,13 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
 
                     // 这里在函数调用前生成正确的mov指令，将参数移动到正确类型的寄存器
                     auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                    auto dstReg = ARMOperand::createRegister(paramRegIndex, false, ARMRegType::INTEGER);
+                    auto dstReg = ARMOperand::createRegister(paramRegIndex, ARMRegType::INTEGER);
                     auto srcOp = convertOperand(paramOp, func);
 
                     // 确保源操作数也是INT类型
                     if (srcOp.isRegister() && srcOp.getRegType() != ARMRegType::INTEGER)
                     {
-                        srcOp = ARMOperand::createRegister(srcOp.getValue(), srcOp.isStackPointer(), ARMRegType::INTEGER);
+                        srcOp = ARMOperand::createRegister(srcOp.getValue(), ARMRegType::INTEGER);
                     }
 
                     movInst->addOperand(dstReg);
@@ -1844,8 +1846,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
 
                         // 然后使用fmov指令将整数寄存器的内容移动到浮点寄存器
                         auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-                        auto dstReg = ARMOperand::createRegister(paramRegIndex, false, ARMRegType::FLOAT);
-                        auto srcReg = ARMOperand::createRegister(tempRegNum, false, ARMRegType::INTEGER);
+                        auto dstReg = ARMOperand::createRegister(paramRegIndex, ARMRegType::FLOAT);
+                        auto srcReg = ARMOperand::createRegister(tempRegNum, ARMRegType::INTEGER);
                         fmovInst->addOperand(dstReg);
                         fmovInst->addOperand(srcReg);
                         armInsts.push_back(std::move(fmovInst));
@@ -1854,13 +1856,13 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     {
                         // 这里在函数调用前生成正确的fmov指令，将参数移动到正确类型的寄存器
                         auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-                        auto dstReg = ARMOperand::createRegister(paramRegIndex, false, ARMRegType::FLOAT);
+                        auto dstReg = ARMOperand::createRegister(paramRegIndex, ARMRegType::FLOAT);
                         auto srcOp = convertOperand(paramOp, func);
 
                         // 确保源操作数也是FLOAT类型
                         if (srcOp.isRegister() && srcOp.getRegType() != ARMRegType::FLOAT)
                         {
-                            srcOp = ARMOperand::createRegister(srcOp.getValue(), srcOp.isStackPointer(), ARMRegType::FLOAT);
+                            srcOp = ARMOperand::createRegister(srcOp.getValue(), ARMRegType::FLOAT);
                         }
 
                         fmovInst->addOperand(dstReg);
@@ -1944,7 +1946,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
 
                 // 从内存加载到x8，使用与返回值类型匹配的临时寄存器
                 auto       ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
-                ARMOperand tempRegOp = ARMOperand::createRegister(tempReg, false, returnRegType);
+                ARMOperand tempRegOp = ARMOperand::createRegister(tempReg, returnRegType);
                 ldrInst->addOperand(tempRegOp);
 
                 // 直接使用计算好的baseReg，不再需要特殊处理
@@ -1953,7 +1955,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
 
                 // 从x8/w8移动到x0/w0，使用正确的寄存器类型
                 auto       movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0), false, returnRegType);
+                ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0), returnRegType);
                 movInst->addOperand(returnRegOp); // x0/w0
                 movInst->addOperand(tempRegOp); // x8/w8
                 armInsts.push_back(std::move(movInst));
@@ -1968,7 +1970,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     // 浮点返回值：使用FMOV指令移动到浮点返回寄存器s0
                     Utils::Debug::info("[RETURN] 浮点寄存器到浮点返回寄存器s0移动");
                     auto       fmovRet = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-                    ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0, true), false, ARMRegType::FLOAT); // s0
+                    ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0, true), ARMRegType::FLOAT); // s0
                     fmovRet->addOperand(returnRegOp); // s0
                     fmovRet->addOperand(srcOp); // 浮点寄存器
                     armInsts.push_back(std::move(fmovRet));
@@ -1977,13 +1979,13 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 {
                     // 整数或地址返回值：使用MOV指令
                     auto       movRet = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                    ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0), false, returnRegType);
+                    ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0), returnRegType);
                     movRet->addOperand(returnRegOp); // x0/w0
 
                     // 确保源寄存器类型与返回类型匹配
                     if (srcOp.isRegister() && srcOp.getRegType() != returnRegType)
                     {
-                        srcOp = ARMOperand::createRegister(srcOp.getValue(), srcOp.isStackPointer(), returnRegType);
+                        srcOp = ARMOperand::createRegister(srcOp.getValue(), returnRegType);
                     }
                     movRet->addOperand(srcOp);
                     armInsts.push_back(std::move(movRet));
@@ -2011,7 +2013,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
 
                     // 使用FMOV指令将浮点值移动到s0寄存器
                     auto       fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-                    ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0, true), false, ARMRegType::FLOAT); // s0
+                    ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0, true), ARMRegType::FLOAT); // s0
                     fmovInst->addOperand(returnRegOp); // s0
                     fmovInst->addOperand(srcOp);
                     armInsts.push_back(std::move(fmovInst));
@@ -2020,7 +2022,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 {
                     // 整数或地址返回值：使用MOV指令
                     auto       movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                    ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0), false, returnRegType);
+                    ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0), returnRegType);
                     movInst->addOperand(returnRegOp); // x0/w0
                     movInst->addOperand(convertOperand(operand, func));
                     armInsts.push_back(std::move(movInst));
@@ -2168,7 +2170,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
                     Utils::Debug::info("[FCVT处理] 立即数0，使用wzr寄存器转换");
                     auto scvtfInst = std::make_unique<ARMInstruction>(ARMInstrType::SCVTF);
                     scvtfInst->addOperand(dst);
-                    scvtfInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(31), false, ARMRegType::INTEGER)); // wzr
+                    scvtfInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(31), ARMRegType::INTEGER)); // wzr
                     armInsts.push_back(std::move(scvtfInst));
                 }
                 else
@@ -2186,7 +2188,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
                     // 转换整数寄存器到浮点寄存器
                     auto scvtfInst = std::make_unique<ARMInstruction>(ARMInstrType::SCVTF);
                     scvtfInst->addOperand(dst);
-                    scvtfInst->addOperand(ARMOperand::createRegister(tempReg, false, ARMRegType::INTEGER));
+                    scvtfInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::INTEGER));
                     armInsts.push_back(std::move(scvtfInst));
                 }
             }
@@ -2205,12 +2207,12 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
 
                     // 生成LDR指令加载整数值到临时寄存器
                     auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
-                    ldrInst->addOperand(ARMOperand::createRegister(tempIntReg, false, ARMRegType::INTEGER));
+                    ldrInst->addOperand(ARMOperand::createRegister(tempIntReg, ARMRegType::INTEGER));
                     ldrInst->addOperand(srcArmOp);
                     armInsts.push_back(std::move(ldrInst));
 
                     // 使用临时寄存器作为SCVTF的源操作数
-                    srcArmOp = ARMOperand::createRegister(tempIntReg, false, ARMRegType::INTEGER);
+                    srcArmOp = ARMOperand::createRegister(tempIntReg, ARMRegType::INTEGER);
                 }
 
                 auto scvtfInst = std::make_unique<ARMInstruction>(ARMInstrType::SCVTF);
@@ -2239,12 +2241,12 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
 
                 // 生成LDR指令加载浮点值到临时寄存器
                 auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
-                ldrInst->addOperand(ARMOperand::createRegister(tempFloatReg, false, ARMRegType::FLOAT));
+                ldrInst->addOperand(ARMOperand::createRegister(tempFloatReg, ARMRegType::FLOAT));
                 ldrInst->addOperand(srcOp);
                 armInsts.push_back(std::move(ldrInst));
 
                 // 使用临时寄存器作为FCVTZS的源操作数
-                srcOp = ARMOperand::createRegister(tempFloatReg, false, ARMRegType::FLOAT);
+                srcOp = ARMOperand::createRegister(tempFloatReg, ARMRegType::FLOAT);
             }
 
             auto vcvtInst = std::make_unique<ARMInstruction>(ARMInstrType::FCVTZS);
@@ -2340,7 +2342,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::loadImmediate(int64
         // 对于-1，使用MVN指令（ARM64中为MOVN）
         auto movnInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVN);
         // 修复：确保MOVN指令使用INT类型寄存器（w寄存器）以保持一致性
-        movnInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::INTEGER));
+        movnInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
         movnInst->addOperand(ARMOperand::createImmediate(0)); // ~0 = -1
         armInsts.push_back(std::move(movnInst));
         return armInsts;
@@ -2356,7 +2358,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::loadImmediate(int64
             // 可以用一条MOVN指令加载
             auto movnInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVN);
             // 修复：确保MOVN指令使用INT类型寄存器（w寄存器）以保持一致性
-            movnInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::INTEGER));
+            movnInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
             movnInst->addOperand(ARMOperand::createImmediate(abs_val));
             armInsts.push_back(std::move(movnInst));
         }
@@ -2370,7 +2372,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::loadImmediate(int64
             // 加载低16位取反
             auto movnInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVN);
             // 修复：确保MOVN指令使用INT类型寄存器（w寄存器）以保持一致性
-            movnInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::INTEGER));
+            movnInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
             movnInst->addOperand(ARMOperand::createImmediate(low));
             armInsts.push_back(std::move(movnInst));
 
@@ -2379,7 +2381,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::loadImmediate(int64
             { // 注意：对于负数，未设置的位应该是1
                 auto movkInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVK);
                 // 修复：确保MOVK指令使用INT类型寄存器（w寄存器）以保持一致性
-                movkInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::INTEGER));
+                movkInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
                 movkInst->addOperand(ARMOperand::createImmediate(high));
                 // 设置移位值为16，表示高16位
                 movkInst->setShift(16);
@@ -2394,7 +2396,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::loadImmediate(int64
         // 可以用一条MOVZ指令加载
         auto movzInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVZ);
         // 修复：确保MOVZ指令使用INT类型寄存器（w寄存器）以保持一致性
-        movzInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::INTEGER));
+        movzInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
         movzInst->addOperand(ARMOperand::createImmediate(imm));
         armInsts.push_back(std::move(movzInst));
     }
@@ -2408,7 +2410,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::loadImmediate(int64
         // 加载低16位
         auto movzInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVZ);
         // 修复：确保MOVZ指令使用INT类型寄存器（w寄存器）以保持一致性
-        movzInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::INTEGER));
+        movzInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
         movzInst->addOperand(ARMOperand::createImmediate(low));
         armInsts.push_back(std::move(movzInst));
 
@@ -2417,7 +2419,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::loadImmediate(int64
         {
             auto movkInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVK);
             // 修复：确保MOVK指令使用INT类型寄存器（w寄存器）以保持一致性
-            movkInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::INTEGER));
+            movkInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
             movkInst->addOperand(ARMOperand::createImmediate(high));
             // 添加移位值16作为第三个操作数
             movkInst->addOperand(ARMOperand::createImmediate(16));
@@ -2440,7 +2442,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::loadFloatBitPattern
 
     // 使用MOVZ指令加载低16位
     auto movzInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVZ);
-    movzInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::INTEGER));
+    movzInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
     movzInst->addOperand(ARMOperand::createImmediate(low16));
     armInsts.push_back(std::move(movzInst));
 
@@ -2448,7 +2450,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::loadFloatBitPattern
     if (high16 != 0)
     {
         auto movkInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVK);
-        movkInst->addOperand(ARMOperand::createRegister(destReg, false, ARMRegType::INTEGER));
+        movkInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
         movkInst->addOperand(ARMOperand::createImmediate(high16));
         movkInst->addOperand(ARMOperand::createImmediate(16)); // 移位值
         armInsts.push_back(std::move(movkInst));
@@ -2477,11 +2479,11 @@ ARMOperand ARMInstrSelect::convertFloatOperand(
 
             // 使用scvtf指令将wzr转换为浮点0
             auto scvtfInst = std::make_unique<ARMInstruction>(ARMInstrType::SCVTF);
-            scvtfInst->addOperand(ARMOperand::createRegister(tempFloatReg, false, ARMRegType::FLOAT));
-            scvtfInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(31), false, ARMRegType::INTEGER)); // wzr
+            scvtfInst->addOperand(ARMOperand::createRegister(tempFloatReg, ARMRegType::FLOAT));
+            scvtfInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(31), ARMRegType::INTEGER)); // wzr
             armInsts.push_back(std::move(scvtfInst));
 
-            return ARMOperand::createRegister(tempFloatReg, false, ARMRegType::FLOAT);
+            return ARMOperand::createRegister(tempFloatReg, ARMRegType::FLOAT);
         }
         else if (immValue >= 1 && immValue <= 0x0FFF)
         {
@@ -2509,12 +2511,12 @@ ARMOperand ARMInstrSelect::convertFloatOperand(
 
             // 使用FMOV指令从整数寄存器移动到浮点寄存器
             auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-            fmovInst->addOperand(ARMOperand::createRegister(tempFloatReg, false, ARMRegType::FLOAT));
-            fmovInst->addOperand(ARMOperand::createRegister(tempIntReg, false, ARMRegType::INTEGER));
+            fmovInst->addOperand(ARMOperand::createRegister(tempFloatReg, ARMRegType::FLOAT));
+            fmovInst->addOperand(ARMOperand::createRegister(tempIntReg, ARMRegType::INTEGER));
             armInsts.push_back(std::move(fmovInst));
 
             Utils::Debug::info("[浮点立即数处理] 生成临时浮点寄存器: " + std::to_string(tempFloatReg));
-            return ARMOperand::createRegister(tempFloatReg, false, ARMRegType::FLOAT);
+            return ARMOperand::createRegister(tempFloatReg, ARMRegType::FLOAT);
         }
     }
     else
@@ -2533,7 +2535,7 @@ ARMOperand ARMInstrSelect::convertFloatOperand(
             {
                 regType = ARMRegType::INTEGER;
             }
-            return ARMOperand::createRegister(regNum, false, regType);
+            return ARMOperand::createRegister(regNum, regType);
         }
         else
         {

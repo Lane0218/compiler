@@ -91,10 +91,14 @@ int RegisterManager::getPhysicalRegister(int physRegNum, bool isFloat) {
     }
 
     if (isFloat) {
-        return RegID::PHYS_FPR_BASE + physRegNum;  // v0 = -64, v1 = -63, ..., v31 = -33
+        return RegID::PHYS_FPR_BASE + physRegNum;  // v0 = -65, v1 = -64, ..., v31 = -34
     } else {
         return RegID::PHYS_GPR_BASE + physRegNum;  // x0 = -32, x1 = -31, ..., x31 = -1
     }
+}
+
+int RegisterManager::getStackPointer() {
+    return RegID::PHYS_SP;  // -33
 }
 
 // ========== 类型判断接口实现 ==========
@@ -109,6 +113,10 @@ bool RegisterManager::isPhysicalGPR(int regId) {
 
 bool RegisterManager::isPhysicalFPR(int regId) {
     return regId >= RegID::PHYS_FPR_BASE && regId <= RegID::PHYS_FPR_MAX;
+}
+
+bool RegisterManager::isStackPointer(int regId) {
+    return regId == RegID::PHYS_SP;
 }
 
 bool RegisterManager::isIRRegister(int regId) {
@@ -205,7 +213,13 @@ std::string RegPrinter::formatVReg(int regId) {
     if (RegisterManager::isPhysicalGPR(regId)) {
         // 通用物理寄存器: x0, x1, x2...
         int physNum = regId - RegID::PHYS_GPR_BASE;
+        if (physNum == 31) {
+            return "xzr";  // x31 始终表示零寄存器
+        }
         return "x" + std::to_string(physNum);
+    } else if (RegisterManager::isStackPointer(regId)) {
+        // 栈指针寄存器: sp
+        return "sp";
     } else if (RegisterManager::isPhysicalFPR(regId)) {
         // 浮点物理寄存器: v0, v1, v2...
         int physNum = regId - RegID::PHYS_FPR_BASE;

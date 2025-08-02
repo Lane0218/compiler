@@ -1064,7 +1064,7 @@ namespace ARM
                 // 如果callee-saved寄存器不够，再考虑caller-saved寄存器
                 if (assignedColorIndex == -1)
                 {
-                    for (int colorIndex = 0; RegisterManager::isPhysicalRegister(colorIndex); ++colorIndex)
+                    for (int colorIndex = 0; colorIndex < static_cast<int>(availableFPRegisters.size()); ++colorIndex)
                     {
                         if (usedColors.find(colorIndex) == usedColors.end())
                         {
@@ -1502,7 +1502,7 @@ namespace ARM
                         if (stackOffset != -1)
                         {
                             auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
-                            ldrInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INTEGER));
+                            ldrInst->addOperand(ARMOperand::createRegister(TEMP_REG, ARMRegType::INTEGER));
 
                             // 检查偏移量是否超出ARM64立即数范围
                             if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0))
@@ -1517,16 +1517,16 @@ namespace ARM
                                     if (stackOffset >= 0)
                                     {
                                         auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
                                         addInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                         newInstructions.push_back(std::move(addInst));
                                     }
                                     else
                                     {
                                         auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
-                                        subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                        subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
                                         subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
                                         newInstructions.push_back(std::move(subInst));
                                     }
@@ -1534,14 +1534,14 @@ namespace ARM
                                 else
                                 {
                                     auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
+                                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
                                     movInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                     newInstructions.push_back(std::move(movInst));
 
                                     auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
                                     newInstructions.push_back(std::move(addInst));
                                 }
 
@@ -1582,7 +1582,7 @@ namespace ARM
                         if (stackOffset != -1)
                         {
                             auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
-                            strInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INTEGER));
+                            strInst->addOperand(ARMOperand::createRegister(TEMP_REG, ARMRegType::INTEGER));
 
                             // 检查偏移量是否超出ARM64立即数范围
                             if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0))
@@ -1597,16 +1597,16 @@ namespace ARM
                                     if (stackOffset >= 0)
                                     {
                                         auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
                                         addInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                         newInstructions.push_back(std::move(addInst));
                                     }
                                     else
                                     {
                                         auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
-                                        subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                        subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
                                         subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
                                         newInstructions.push_back(std::move(subInst));
                                     }
@@ -1614,14 +1614,14 @@ namespace ARM
                                 else
                                 {
                                     auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
+                                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
                                     movInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                     newInstructions.push_back(std::move(movInst));
 
                                     auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
                                     newInstructions.push_back(std::move(addInst));
                                 }
 
@@ -1766,24 +1766,40 @@ namespace ARM
                 {
                     // 找到了分配的物理寄存器，进行替换
                     ARMRegType regType = operand.getRegType();
-                    int        physReg = static_cast<int>(it->second);
+                    ::ARM::Register armReg = it->second;
+                    int armRegNum = static_cast<int>(armReg);
 
+                    // 将ARM::Register枚举值转换为我们的寄存器编号系统
+                    int physReg;
                     if (isFloatReg)
                     {
-                        // 浮点寄存器使用FLOAT类型
-                        operand = ARMOperand::createRegister(physReg, false, ARMRegType::FLOAT);
+                        // 浮点寄存器：V0-V31 对应 -65 到 -34
+                        physReg = RegisterManager::getPhysicalRegister(armRegNum - static_cast<int>(::ARM::Register::V0), true);
+                        operand = ARMOperand::createRegister(physReg, ARMRegType::FLOAT);
                     }
                     else
                     {
+                        // 通用寄存器：X0-X30 对应 -32 到 -2，XZR(X31) 对应 -1
+                        if (armReg == ::ARM::Register::SP)
+                        {
+                            // 栈指针
+                            physReg = RegisterManager::getStackPointer();
+                        }
+                        else
+                        {
+                            // 普通通用寄存器
+                            physReg = RegisterManager::getPhysicalRegister(armRegNum, false);
+                        }
+
                         if (regType == ARMRegType::INTEGER)
                         {
                             // 如果原来是32位整数类型，保持不变
-                            operand = ARMOperand::createRegister(physReg, false, ARMRegType::INTEGER);
+                            operand = ARMOperand::createRegister(physReg, ARMRegType::INTEGER);
                         }
                         else
                         {
                             // 默认使用64位地址类型（适用于大多数情况）
-                            operand = ARMOperand::createRegister(physReg, false, ARMRegType::POINTER);
+                            operand = ARMOperand::createRegister(physReg, ARMRegType::POINTER);
                         }
                     }
                     hasRewrite = true;
@@ -1792,7 +1808,8 @@ namespace ARM
                 {
                     // 已溢出的寄存器：使用临时寄存器X17
                     const int TEMP_REG = 17; // 使用X17避免与ARMAsmPrinter的X16冲突
-                    operand = ARMOperand::createRegister(TEMP_REG, false, operand.getRegType());
+                    int tempRegId = RegisterManager::getPhysicalRegister(TEMP_REG, false);
+                    operand = ARMOperand::createRegister(tempRegId, operand.getRegType());
                     hasRewrite = true;
                 }
                 else
@@ -1812,7 +1829,20 @@ namespace ARM
                     auto it = colorMapping.find(baseReg);
                     if (it != colorMapping.end())
                     {
-                        int physReg = static_cast<int>(it->second);
+                        ::ARM::Register armReg = it->second;
+                        int armRegNum = static_cast<int>(armReg);
+
+                        // 将ARM::Register枚举值转换为我们的寄存器编号系统
+                        int physReg;
+                        if (armReg == ::ARM::Register::SP)
+                        {
+                            physReg = RegisterManager::getStackPointer();
+                        }
+                        else
+                        {
+                            physReg = RegisterManager::getPhysicalRegister(armRegNum, false);
+                        }
+
                         // 创建新的内存操作数，使用物理寄存器作为基址
                         operand = ARMOperand::createMemory(physReg, operand.getOffset());
                         hasRewrite = true;
@@ -1822,7 +1852,8 @@ namespace ARM
                         // 已溢出的寄存器：需要使用临时寄存器
                         // 这种情况需要在指令前插入LDR指令来加载溢出的基址寄存器
                         const int TEMP_REG = 17; // 使用X17作为临时寄存器
-                        operand = ARMOperand::createMemory(TEMP_REG, operand.getOffset());
+                        int tempRegId = RegisterManager::getPhysicalRegister(TEMP_REG, false);
+                        operand = ARMOperand::createMemory(tempRegId, operand.getOffset());
                         hasRewrite = true;
                     }
                     else
@@ -1889,7 +1920,7 @@ namespace ARM
                     if (stackOffset != -1)
                     {
                         auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
-                        ldrInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INTEGER));
+                        ldrInst->addOperand(ARMOperand::createRegister(TEMP_REG, ARMRegType::INTEGER));
 
                         // 检查偏移量是否超出ARM64立即数范围
                         if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0))
@@ -1904,16 +1935,16 @@ namespace ARM
                                 if (stackOffset >= 0)
                                 {
                                     auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
                                     addInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                     newInstructions.push_back(std::move(addInst));
                                 }
                                 else
                                 {
                                     auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
-                                    subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                    subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                    subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                    subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
                                     subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
                                     newInstructions.push_back(std::move(subInst));
                                 }
@@ -1921,14 +1952,14 @@ namespace ARM
                             else
                             {
                                 auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
+                                movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
                                 movInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                 newInstructions.push_back(std::move(movInst));
 
                                 auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
-                                addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
                                 newInstructions.push_back(std::move(addInst));
                             }
 
@@ -1961,7 +1992,8 @@ namespace ARM
                         if (currentFunc->spilledRegs.count(vreg) > 0)
                         {
                             // 替换为临时寄存器
-                            op = ARMOperand::createRegister(TEMP_REG, false, op.getRegType());
+                            int tempRegId = RegisterManager::getPhysicalRegister(TEMP_REG, false);
+                            op = ARMOperand::createRegister(tempRegId, op.getRegType());
                             Utils::Debug::verbose("替换溢出寄存器: vreg" + std::to_string(vreg) + " -> w" + std::to_string(TEMP_REG));
                         }
                     }
@@ -1990,7 +2022,7 @@ namespace ARM
                     if (stackOffset != -1)
                     {
                         auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
-                        strInst->addOperand(ARMOperand::createRegister(TEMP_REG, false, ARMRegType::INTEGER));
+                        strInst->addOperand(ARMOperand::createRegister(TEMP_REG, ARMRegType::INTEGER));
 
                         // 检查偏移量是否超出ARM64立即数范围
                         if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0))
@@ -2005,16 +2037,16 @@ namespace ARM
                                 if (stackOffset >= 0)
                                 {
                                     auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
                                     addInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                     newInstructions.push_back(std::move(addInst));
                                 }
                                 else
                                 {
                                     auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
-                                    subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                    subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                    subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                    subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
                                     subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
                                     newInstructions.push_back(std::move(subInst));
                                 }
@@ -2022,14 +2054,14 @@ namespace ARM
                             else
                             {
                                 auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
+                                movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
                                 movInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                 newInstructions.push_back(std::move(movInst));
 
                                 auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
-                                addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
                                 newInstructions.push_back(std::move(addInst));
                             }
 
@@ -2152,10 +2184,11 @@ namespace ARM
                         // 在函数调用前保存caller-saved寄存器（跳过r0，因为它是参数寄存器）
                         for (const auto &[vreg, physReg] : crossCallCallerSavedRegs)
                         {
-                            int regNum = static_cast<int>(physReg);
+                            ::ARM::Register armReg = physReg;
+                            int armRegNum = static_cast<int>(armReg);
 
                             // 跳过r0，因为它用于传递函数参数
-                            if (regNum == 0)
+                            if (armRegNum == 0)
                             {
                                 Utils::Debug::verbose("跳过保存r0（参数寄存器）");
                                 continue;
@@ -2163,9 +2196,12 @@ namespace ARM
 
                             int stackOffset = regToStackOffset[vreg]; // 使用固定的栈槽
 
+                            // 将ARM::Register转换为我们的寄存器编号系统
+                            int physRegId = RegisterManager::getPhysicalRegister(armRegNum, false);
+
                             // 保存寄存器到栈
                             auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
-                            strInst->addOperand(ARMOperand::createRegister(regNum, false, ARMRegType::INTEGER));
+                            strInst->addOperand(ARMOperand::createRegister(physRegId, ARMRegType::INTEGER));
 
                             // 检查偏移量是否超出ARM64立即数范围
                             if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0))
@@ -2180,16 +2216,16 @@ namespace ARM
                                     if (stackOffset >= 0)
                                     {
                                         auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
                                         addInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                         newInstructions.push_back(std::move(addInst));
                                     }
                                     else
                                     {
                                         auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
-                                        subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                        subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
                                         subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
                                         newInstructions.push_back(std::move(subInst));
                                     }
@@ -2197,14 +2233,14 @@ namespace ARM
                                 else
                                 {
                                     auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
+                                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
                                     movInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                     newInstructions.push_back(std::move(movInst));
 
                                     auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
                                     newInstructions.push_back(std::move(addInst));
                                 }
 
@@ -2221,7 +2257,7 @@ namespace ARM
 
                             newInstructions.push_back(std::move(strInst));
 
-                            Utils::Debug::verbose("在函数调用前保存: x" + std::to_string(regNum) + " -> [x29, #" + std::to_string(stackOffset) + "]");
+                            Utils::Debug::verbose("在函数调用前保存: x" + std::to_string(armRegNum) + " -> [x29, #" + std::to_string(stackOffset) + "]");
                         }
 
                         // 复制函数调用指令
@@ -2236,10 +2272,11 @@ namespace ARM
                         // 在函数调用后恢复caller-saved寄存器（跳过r0，因为它包含返回值）
                         for (const auto &[vreg, physReg] : crossCallCallerSavedRegs)
                         {
-                            int regNum = static_cast<int>(physReg);
+                            ::ARM::Register armReg = physReg;
+                            int armRegNum = static_cast<int>(armReg);
 
                             // 跳过r0，因为它包含函数返回值
-                            if (regNum == 0)
+                            if (armRegNum == 0)
                             {
                                 Utils::Debug::verbose("跳过恢复r0（返回值寄存器）");
                                 continue;
@@ -2247,9 +2284,12 @@ namespace ARM
 
                             int stackOffset = regToStackOffset[vreg]; // 使用相同的固定栈槽
 
+                            // 将ARM::Register转换为我们的寄存器编号系统
+                            int physRegId = RegisterManager::getPhysicalRegister(armRegNum, false);
+
                             // 从栈恢复寄存器
                             auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
-                            ldrInst->addOperand(ARMOperand::createRegister(regNum, false, ARMRegType::INTEGER));
+                            ldrInst->addOperand(ARMOperand::createRegister(physRegId, ARMRegType::INTEGER));
 
                             // 检查偏移量是否超出ARM64立即数范围
                             if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0))
@@ -2264,16 +2304,16 @@ namespace ARM
                                     if (stackOffset >= 0)
                                     {
                                         auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
                                         addInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                         newInstructions.push_back(std::move(addInst));
                                     }
                                     else
                                     {
                                         auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
-                                        subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
+                                        subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
                                         subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
                                         newInstructions.push_back(std::move(subInst));
                                     }
@@ -2281,14 +2321,14 @@ namespace ARM
                                 else
                                 {
                                     auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
+                                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
                                     movInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                     newInstructions.push_back(std::move(movInst));
 
                                     auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), false, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), false, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
                                     newInstructions.push_back(std::move(addInst));
                                 }
 
@@ -2305,7 +2345,7 @@ namespace ARM
 
                             newInstructions.push_back(std::move(ldrInst));
 
-                            Utils::Debug::verbose("在函数调用后恢复: [x29, #" + std::to_string(stackOffset) + "] -> x" + std::to_string(regNum));
+                            Utils::Debug::verbose("在函数调用后恢复: [x29, #" + std::to_string(stackOffset) + "] -> x" + std::to_string(armRegNum));
                         } // 结束用户函数的寄存器保护处理
                     }
                 }

@@ -65,20 +65,14 @@ class ARMOperand {
 public:
     // 构造函数
     ARMOperand() : type(ARMOperandType::NONE), value(0), offset(0), shift(0), shiftType(0),
-                  isSP(false), ifAlloca(false), ifSpill(false), regType(ARMRegType::POINTER) {}
+                  ifAlloca(false), ifSpill(false), regType(ARMRegType::POINTER) {}
     
     // 创建寄存器操作数
-    static ARMOperand createRegister(int regNum, bool isStackPointer = false, ARMRegType type = ARMRegType::POINTER) {
+    static ARMOperand createRegister(int regNum, ARMRegType type = ARMRegType::POINTER) {
         ARMOperand op;
         op.type = ARMOperandType::REGISTER;
         op.value = regNum;
-        op.isSP = isStackPointer;
         op.regType = type;
-        if(regNum==32)
-        {
-            op.value=31;
-            op.isSP=true;
-        }
         return op;
     }
     
@@ -98,12 +92,12 @@ public:
     
     // 创建sp寄存器操作数（栈指针）
     static ARMOperand createStackPointer() {
-        return createRegister(31, true, ARMRegType::POINTER); // 31号寄存器，标记为sp，地址类型
+        return createRegister(RegisterManager::getStackPointer(), ARMRegType::POINTER); // 使用专用的栈指针编号
     }
 
     // 创建xzr寄存器操作数（零寄存器）
     static ARMOperand createZeroRegister() {
-        return createRegister(31, false, ARMRegType::POINTER); // 31号寄存器，标记为xzr，地址类型
+        return createRegister(RegisterManager::getPhysicalRegister(31), ARMRegType::POINTER); // x31零寄存器
     }
     
     // 创建立即数操作数
@@ -126,8 +120,6 @@ public:
         ARMOperand op;
         op.type = ARMOperandType::MEMORY;
         op.value = baseReg;
-        if(baseReg==31)
-            op.isSP=true;
         op.offset = offset;
         op.ifSpill = isSpill;
         return op;
@@ -243,7 +235,7 @@ public:
     int getShiftType() const { return shiftType; }
     
     // 判断是否为栈指针寄存器
-    bool isStackPointer() const { return isSP; }
+    bool isStackPointer() const { return RegisterManager::isStackPointer(value); }
     
     // 判断是否为寄存器操作数
     bool isRegister() const { return type == ARMOperandType::REGISTER; }
@@ -293,7 +285,6 @@ private:
     std::string label;      // 标签名
     int shift;              // 移位量
     int shiftType;          // 移位类型
-    bool isSP;              // 是否为栈指针寄存器（sp vs xzr）
     bool ifAlloca;
     bool ifSpill;
     ARMRegType regType;     // 寄存器类型（整数/浮点/地址）

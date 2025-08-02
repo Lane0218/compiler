@@ -222,7 +222,6 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
                     // 前8个参数通过寄存器传递，需要初始化
                     VRegType type = TypeConverter::convertIRTypeToVRegType((*arg)->getType());
                     int vreg = getOrCreateVirtualRegister(arg->get());
-
                     MachineOperand physReg = OperandFactory::createPhysicalReg(index, type);
                     MachineOperand virtReg = OperandFactory::createVirtualReg(vreg, type);
                     auto moveInst = InstructionFactory::createMove(virtReg, physReg);
@@ -1122,9 +1121,10 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
     }
     if(args.size()>8)
     {
-        VRegType       regType = VRegType::INTEGER;
-        MachineOperand SP1= OperandFactory::createPhysicalReg(32,regType);
-        MachineOperand SP2= OperandFactory::createPhysicalReg(32,regType);
+        VRegType       regType = VRegType::POINTER; // 栈指针应该是指针类型
+        // 使用栈指针的特殊编号32（会被ARMOperand::createRegister自动转换为31并设置isSP=true）
+        MachineOperand SP1= MachineOperand::createRegister(32, regType);
+        MachineOperand SP2= MachineOperand::createRegister(32, regType);
         int stackParamSize=8*(args.size()-8);
         MachineOperand Offset=OperandFactory::createImmediate(stackParamSize);
         auto subMachineInst=InstructionFactory::createSub(SP1,SP2,Offset);
@@ -1137,6 +1137,7 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
         for(;i<args.size()&&i<=7;++i)
         {
             VRegType       regType = args[i].getRegType();
+            // 函数调用参数寄存器 x0-x7
             MachineOperand physical= OperandFactory::createPhysicalReg(i,regType);
             auto moveMachineInst= InstructionFactory::createMove(physical,args[i]);
             currentMBB->addInstruction(std::move(moveMachineInst));
@@ -1144,6 +1145,7 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
         for(;i<args.size();++i)
         {
             VRegType       regType = args[i].getRegType();
+            // 使用栈指针的特殊编号32来创建栈参数的内存操作数
             MachineOperand physical= OperandFactory::createMemoryOperand(32,8+8*(i-args.size()));
             auto storeMachineInst= InstructionFactory::createStore(args[i],physical);
             currentMBB->addInstruction(std::move(storeMachineInst));
@@ -1156,9 +1158,10 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
         // 如果函数有返回值，创建结果寄存器
     if(args.size()>=8)
     {
-        VRegType       regType = VRegType::INTEGER;
-        MachineOperand SP1= OperandFactory::createPhysicalReg(32,regType);
-        MachineOperand SP2= OperandFactory::createPhysicalReg(32,regType);
+        VRegType       regType = VRegType::POINTER; // 栈指针应该是指针类型
+        // 使用栈指针的特殊编号32（会被ARMOperand::createRegister自动转换为31并设置isSP=true）
+        MachineOperand SP1= MachineOperand::createRegister(32, regType);
+        MachineOperand SP2= MachineOperand::createRegister(32, regType);
         int stackParamSize=8*(args.size()-8);
         MachineOperand Offset=OperandFactory::createImmediate(stackParamSize);
         auto addMachineInst=InstructionFactory::createAdd(SP1,SP2,Offset);
@@ -1169,6 +1172,7 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
         int            resultReg = getOrCreateVirtualRegister(callInst);
         VRegType       regType = TypeConverter::convertIRTypeToVRegType(callInst->getType());
         MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
+        // 函数返回值寄存器 x0
         MachineOperand physical_0= OperandFactory::createPhysicalReg(0,regType);
         auto moveMachineInst= InstructionFactory::createMove(result,physical_0);
         currentMBB->addInstruction(std::move(moveMachineInst));

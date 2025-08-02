@@ -35,29 +35,33 @@ namespace ARM {
 }
 
 /**
- * @file VirtualRegister.h
- * @brief 统一的虚拟寄存器编号管理系统
+ * @file Register.h
+ * @brief 统一的寄存器编号管理系统
  *
- * 该文件定义了编译器中所有虚拟寄存器的编号体系，包括：
- * - IR层虚拟寄存器 (0-9999)
- * - MIR层普通虚拟寄存器 (10000-19999)
- * - MIR层临时虚拟寄存器 (20000-29999)
- * - ARM层临时虚拟寄存器 (30000-39999)
- * - 溢出寄存器 (40000-49999)
+ * 该文件定义了编译器中所有寄存器的编号体系，包括：
+ * - 物理寄存器 (-65 到 -1): ARM64物理寄存器映射
+ * - IR层虚拟寄存器 (0-9999): 前端IR生成阶段使用
+ * - MIR层普通虚拟寄存器 (10000-19999): MIR生成阶段的主要寄存器
+ * - MIR层临时虚拟寄存器 (20000-29999): MIR阶段的临时计算寄存器
+ * - ARM层临时虚拟寄存器 (30000-39999): ARM指令选择阶段的临时寄存器
+ * - 溢出寄存器 (40000-49999): 寄存器分配阶段的溢出处理
  */
 
 namespace RegID {
-    // 物理寄存器: -32 到 -1 (ARM64有32个通用寄存器 + 32个浮点寄存器)
-    static constexpr int PHYS_BASE = -64;
+    // 物理寄存器总范围: -65 到 -1 (ARM64通用寄存器 + 栈指针 + 浮点寄存器)
+    static constexpr int PHYS_BASE = -65;
     static constexpr int PHYS_MAX = -1;
 
-    // ARM64通用寄存器: -32 到 -1 (对应x0-x31)
+    // ARM64通用寄存器: -32 到 -1 (对应x0-x31，其中x31是xzr)
     static constexpr int PHYS_GPR_BASE = -32;
     static constexpr int PHYS_GPR_MAX = -1;
 
-    // ARM64浮点寄存器: -64 到 -33 (对应v0-v31)
-    static constexpr int PHYS_FPR_BASE = -64;
-    static constexpr int PHYS_FPR_MAX = -33;
+    // ARM64栈指针: -33 (对应sp)
+    static constexpr int PHYS_SP = -33;
+
+    // ARM64浮点寄存器: -65 到 -34 (对应v0-v31)
+    static constexpr int PHYS_FPR_BASE = -65;
+    static constexpr int PHYS_FPR_MAX = -34;
 
     // IR层虚拟寄存器: 0 - 9999
     static constexpr int IR_BASE = 0;
@@ -120,6 +124,12 @@ public:
     static int getPhysicalRegister(int physRegNum, bool isFloat = false);
 
     /**
+     * @brief 获取栈指针寄存器ID
+     * @return 栈指针寄存器ID (-33)
+     */
+    static int getStackPointer();
+
+    /**
      * @brief 分配IR层虚拟寄存器
      * @return 新分配的虚拟寄存器ID
      * @throws std::runtime_error 如果编号溢出
@@ -173,6 +183,11 @@ public:
      * @brief 判断是否为浮点物理寄存器(v0-v31)
      */
     static bool isPhysicalFPR(int regId);
+
+    /**
+     * @brief 判断是否为栈指针寄存器(sp)
+     */
+    static bool isStackPointer(int regId);
 
     /**
      * @brief 判断是否为IR层虚拟寄存器
