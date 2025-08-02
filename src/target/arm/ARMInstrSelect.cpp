@@ -2112,29 +2112,34 @@ ARMInstrSelect::loadImmediate(int64_t imm, int destReg, ARMRegType regType /* �
         return armInsts;
     }
     else if (imm < 0) {
-        uint64_t abs_val = static_cast<uint64_t>(-imm - 1);
-        if (abs_val < 0x10000) {
+        // 对于负数，使用MOVN+MOVK指令序列
+        uint32_t target = static_cast<uint32_t>(imm);
+        uint16_t target_low = target & 0xFFFF;
+        uint16_t target_high = (target >> 16) & 0xFFFF;
+
+        // MOVN指令：reg = ~immediate
+        // 我们需要找到immediate，使得~immediate的低16位等于target的低16位
+        uint16_t movn_imm = (~target_low) & 0xFFFF;
+
+        if (((~movn_imm) & 0xFFFF0000) == (target & 0xFFFF0000)) {
+            // 如果MOVN指令就能生成正确的值，只需要一条指令
             auto movnInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVN);
             movnInst->addOperand(ARMOperand::createRegister(destReg, false, regType));
-            movnInst->addOperand(ARMOperand::createImmediate(abs_val));
+            movnInst->addOperand(ARMOperand::createImmediate(movn_imm));
             armInsts.push_back(std::move(movnInst));
         } else {
-            uint32_t value = static_cast<uint32_t>(abs_val);
-            uint16_t low = value & 0xFFFF;
-            uint16_t high = (value >> 16) & 0xFFFF;
-
+            // 需要MOVN+MOVK指令序列
             auto movnInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVN);
             movnInst->addOperand(ARMOperand::createRegister(destReg, false, regType));
-            movnInst->addOperand(ARMOperand::createImmediate(low));
+            movnInst->addOperand(ARMOperand::createImmediate(movn_imm));
             armInsts.push_back(std::move(movnInst));
 
-            if (high != 0xFFFF) {
-                auto movkInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVK);
-                movkInst->addOperand(ARMOperand::createRegister(destReg, false, regType));
-                movkInst->addOperand(ARMOperand::createImmediate(high));
-                movkInst->setShift(16);
-                armInsts.push_back(std::move(movkInst));
-            }
+            // MOVK指令直接使用目标值的高16位
+            auto movkInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVK);
+            movkInst->addOperand(ARMOperand::createRegister(destReg, false, regType));
+            movkInst->addOperand(ARMOperand::createImmediate(target_high));
+            movkInst->addOperand(ARMOperand::createImmediate(16)); // 移位值
+            armInsts.push_back(std::move(movkInst));
         }
         return armInsts;
     }
