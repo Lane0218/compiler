@@ -1,7 +1,7 @@
 #llvm测试
 #.s
 ./build/bin/compiler classtest/mytest/arr.sy -s opt-ir -o classtest/mytest/arr.opt.ir
-llc -O0 -march=aarch64 -o classtest/mytest/arr.llc.s classtest/mytest/arr.opt.ir
+llc -O0 -march=aarch64 -o 04_arr_defn3/04_arr_defn3.llc.s 04_arr_defn3/04_arr_defn3.opt.ir
 #执行
 aarch64-linux-gnu-gcc -static -o classtest/mytest/arr.llc classtest/mytest/arr.llc.s
 qemu-aarch64 8
