@@ -41,11 +41,11 @@ namespace ARM {
  *
  * 该文件定义了编译器中所有寄存器的编号体系，包括：
  * - 物理寄存器 (-65 到 -1): ARM64物理寄存器映射
- * - IR层虚拟寄存器 (0-9999): 前端IR生成阶段使用
- * - MIR层普通虚拟寄存器 (10000-19999): MIR生成阶段的主要寄存器
- * - MIR层临时虚拟寄存器 (20000-29999): MIR阶段的临时计算寄存器
- * - ARM层临时虚拟寄存器 (30000-39999): ARM指令选择阶段的临时寄存器
- * - 溢出寄存器 (40000-49999): 寄存器分配阶段的溢出处理
+ * - IR层虚拟寄存器 (0-19999): 前端IR生成阶段使用
+ * - MIR层普通虚拟寄存器 (20000-99999): MIR生成阶段的主要寄存器
+ * - MIR层临时虚拟寄存器 (100000-149999): MIR阶段的临时计算寄存器
+ * - ARM层临时虚拟寄存器 (150000-199999): ARM指令选择阶段的临时寄存器
+ * - 溢出寄存器 (200000-299999): 寄存器分配阶段的溢出处理
  */
 
 namespace RegID {
@@ -64,28 +64,28 @@ namespace RegID {
     static constexpr int PHYS_FPR_BASE = -65;
     static constexpr int PHYS_FPR_MAX = -34;
 
-    // IR层虚拟寄存器: 0 - 9999
+    // IR层虚拟寄存器: 0 - 19999
     static constexpr int IR_BASE = 0;
-    static constexpr int IR_MAX = 9999;
+    static constexpr int IR_MAX = 19999;
 
-    // MIR层普通虚拟寄存器: 10000 - 19999
-    static constexpr int MIR_BASE = 10000;
-    static constexpr int MIR_MAX = 19999;
+    // MIR层普通虚拟寄存器: 20000 - 99999
+    static constexpr int MIR_BASE = 20000;
+    static constexpr int MIR_MAX = 99999;
 
-    // MIR层临时虚拟寄存器: 20000 - 29999
-    static constexpr int MIR_TEMP_BASE = 20000;
-    static constexpr int MIR_TEMP_MAX = 29999;
+    // MIR层临时虚拟寄存器: 100000 - 149999
+    static constexpr int MIR_TEMP_BASE = 100000;
+    static constexpr int MIR_TEMP_MAX = 149999;
 
-    // ARM层临时虚拟寄存器: 30000 - 39999
-    static constexpr int ARM_TEMP_BASE = 30000;
-    static constexpr int ARM_TEMP_MAX = 39999;
+    // ARM层临时虚拟寄存器: 150000 - 199999
+    static constexpr int ARM_TEMP_BASE = 150000;
+    static constexpr int ARM_TEMP_MAX = 199999;
 
-    // 溢出寄存器: 40000 - 49999
-    static constexpr int SPILL_BASE = 40000;
-    static constexpr int SPILL_MAX = 49999;
+    // 溢出寄存器: 200000 - 299999
+    static constexpr int SPILL_BASE = 200000;
+    static constexpr int SPILL_MAX = 299999;
 
-    // 预留扩展空间: 50000+
-    static constexpr int RESERVED_BASE = 50000;
+    // 预留扩展空间: 300000+
+    static constexpr int RESERVED_BASE = 300000;
 }
 
 /**
