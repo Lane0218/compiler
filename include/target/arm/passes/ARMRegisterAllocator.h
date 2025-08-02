@@ -187,6 +187,25 @@ private:
                                    const std::set<int>& liveVRegs);
 
     /**
+     * @brief 处理函数调用指令的活跃变量（使用预计算的结果）
+     *
+     * @param block 基本块
+     * @param crossCallLiveVRegs 跨函数调用存活的虚拟寄存器集合
+     */
+    void handleCallInstructions(ARMBasicBlock* block, const std::set<int>& crossCallLiveVRegs);
+
+    /**
+     * @brief 为单条指令添加干涉边
+     *
+     * @param instrIndex 指令索引
+     * @param defs 指令定义的寄存器集合
+     * @param liveIn 指令执行前的活跃变量集合
+     * @param liveOut 指令执行后的活跃变量集合
+     */
+    void addInterferenceEdges(int instrIndex, const std::set<int>& defs,
+                            const std::set<int>& liveIn, const std::set<int>& liveOut);
+
+    /**
      * @brief 检查虚拟寄存器是否跨函数调用存活
      *
      * @param vreg 虚拟寄存器编号

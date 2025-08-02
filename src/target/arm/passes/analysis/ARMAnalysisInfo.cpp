@@ -119,6 +119,37 @@ const std::set<int>& ARMLivenessInfo::getUses(ARMBasicBlock* block) const {
     return getBlockInfo(block).uses;
 }
 
+// 新增：指令级活跃性查询方法
+const std::vector<std::set<int>>& ARMLivenessInfo::getInstructionLiveIn(ARMBasicBlock* block) const {
+    return getBlockInfo(block).instructionLiveIn;
+}
+
+const std::vector<std::set<int>>& ARMLivenessInfo::getInstructionLiveOut(ARMBasicBlock* block) const {
+    return getBlockInfo(block).instructionLiveOut;
+}
+
+const std::set<int>& ARMLivenessInfo::getCrossCallLiveVRegs(ARMBasicBlock* block) const {
+    return getBlockInfo(block).crossCallLiveVRegs;
+}
+
+const std::set<int>& ARMLivenessInfo::getInstructionLiveIn(ARMBasicBlock* block, size_t instrIndex) const {
+    const auto& instructionLiveIn = getInstructionLiveIn(block);
+    if (instrIndex < instructionLiveIn.size()) {
+        return instructionLiveIn[instrIndex];
+    }
+    static std::set<int> emptySet;
+    return emptySet;
+}
+
+const std::set<int>& ARMLivenessInfo::getInstructionLiveOut(ARMBasicBlock* block, size_t instrIndex) const {
+    const auto& instructionLiveOut = getInstructionLiveOut(block);
+    if (instrIndex < instructionLiveOut.size()) {
+        return instructionLiveOut[instrIndex];
+    }
+    static std::set<int> emptySet;
+    return emptySet;
+}
+
 std::set<int> ARMLivenessInfo::getAllVirtualRegisters() const {
     std::set<int> allVRegs;
     
@@ -163,6 +194,20 @@ void ARMLivenessInfo::dump() const {
             liveOutStr += RegPrinter::formatVReg(liveOut) + " ";
         }
         Utils::Debug::debug(liveOutStr);
+
+        // 输出指令级活跃性信息（如果存在）
+        if (!info.instructionLiveIn.empty()) {
+            Utils::Debug::debug("  指令级活跃性: " + std::to_string(info.instructionLiveIn.size()) + " 条指令");
+        }
+
+        // 输出跨函数调用活跃变量（如果存在）
+        if (!info.crossCallLiveVRegs.empty()) {
+            std::string crossCallStr = "  跨调用活跃: ";
+            for (int vreg : info.crossCallLiveVRegs) {
+                crossCallStr += RegPrinter::formatVReg(vreg) + " ";
+            }
+            Utils::Debug::debug(crossCallStr);
+        }
     }
 }
 

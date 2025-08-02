@@ -13,49 +13,43 @@ namespace Target {
 namespace ARM {
 namespace Analysis {
 
-std::unique_ptr<ARMLivenessInfo> ARMLivenessAnalysis::analyze(ARMFunction* func, 
+// ===== 主要分析接口 =====
+
+std::unique_ptr<ARMLivenessInfo> ARMLivenessAnalysis::analyze(ARMFunction* func,
                                                             const ARMControlFlowInfo& cfInfo) {
     if (!func) {
         Utils::Debug::error("ARMLivenessAnalysis: 空函数指针");
         return nullptr;
     }
-    
-    Utils::Debug::debug("开始对函数 " + func->getName() + " 进行活跃性分析");
-    
+
     auto info = std::make_unique<ARMLivenessInfo>();
-    
+
     // 1. 收集每个基本块的def/use集合
     collectDefUse(func, *info);
-    
-    // 2. 标准的基本块级活跃性分析
-    computeBlockLiveness(func, cfInfo, *info);
-    
-    // 3. 循环感知的活跃性增强
-    // enhanceLoopLiveness(cfInfo, *info);
-    
-    Utils::Debug::debug("函数 " + func->getName() + " 活跃性分析完成");
-    
-    if (Utils::Debug::shouldPrint(Utils::DebugLevel::VERBOSE)) {
-        info->dump();
-    }
-    
+
+    // 2. 使用工作列表算法计算基本块活跃性（自动处理循环）
+    computeBlockLivenessWithWorklist(func, cfInfo, *info);
+
+    // 3. 基于稳定的基本块活跃性计算指令级活跃性（只计算一次）
+    computeAllInstructionLevelLiveness(func, *info);
+
     return info;
 }
 
+// ===== 基本块级分析 =====
+
 void ARMLivenessAnalysis::collectDefUse(ARMFunction* func, ARMLivenessInfo& info) {
-    Utils::Debug::verbose("收集def/use信息");
-    
     for (auto& bb : func->getBasicBlocks()) {
         ARMBasicBlock* block = bb.get();
         auto& blockInfo = info.getBlockInfoMutable(block);
-        
+
         // 遍历基本块中的所有指令
         for (auto& inst : block->getInstructions()) {
             ARMInstruction* armInst = static_cast<ARMInstruction*>(inst.get());
-            
+
             std::set<int> instDefs, instUses;
             computeDefUse(armInst, instDefs, instUses);
-            
+
             // 处理uses：如果变量在此基本块中还未被定义，则加入uses集合
             for (int use : instUses) {
                 if (RegisterManager::isAllocatedRegister(use) && blockInfo.defs.find(use) == blockInfo.defs.end()) {
@@ -70,84 +64,40 @@ void ARMLivenessAnalysis::collectDefUse(ARMFunction* func, ARMLivenessInfo& info
                 }
             }
         }
-        
-        Utils::Debug::verbose("基本块 " + block->getName() + 
-                            ": defs=" + std::to_string(blockInfo.defs.size()) +
-                            ", uses=" + std::to_string(blockInfo.uses.size()));
     }
 }
 
-void ARMLivenessAnalysis::computeBlockLiveness(ARMFunction* func, 
-                                             const ARMControlFlowInfo& cfInfo,
-                                             ARMLivenessInfo& info) {
-    Utils::Debug::verbose("计算基本块活跃性");
-    
-    // 标准的活跃性分析算法：反向数据流分析
-    bool changed = true;
-    int iteration = 0;
+void ARMLivenessAnalysis::computeBlockLivenessWithWorklist(ARMFunction* func,
+                                                         const ARMControlFlowInfo& cfInfo,
+                                                         ARMLivenessInfo& info) {
+    std::queue<ARMBasicBlock*> worklist;
+    std::set<ARMBasicBlock*> inWorklist;
+
+    // 初始化工作列表
+    initializeWorklist(func, worklist, inWorklist);
+
+    int iterations = 0;
     const int MAX_ITERATIONS = 1000; // 防止无限循环
 
-    while (changed && iteration < MAX_ITERATIONS) {
-        changed = false;
-        iteration++;
-        
-        Utils::Debug::verbose("活跃性分析迭代 " + std::to_string(iteration));
-        
-        // 反向遍历基本块（后序遍历的逆序）
-        auto& blocks = func->getBasicBlocks();
-        for (auto it = blocks.rbegin(); it != blocks.rend(); ++it) {
-            ARMBasicBlock* block = it->get();
-            auto& blockInfo = info.getBlockInfoMutable(block);
-            
-            // 保存旧的liveIn用于检测变化
-            std::set<int> oldLiveIn = blockInfo.liveIn;
-            
-            // 计算liveOut：所有后继基本块的liveIn的并集
-            std::set<int> newLiveOut;
-            const auto& cfgInfo = cfInfo.getBlockInfo(block);
-            
-            for (ARMBasicBlock* succ : cfgInfo.successors) {
-                const auto& succInfo = info.getBlockInfo(succ);
-                unionSets(newLiveOut, succInfo.liveIn);
-            }
-            
-            // 更新liveOut
-            if (!setsEqual(blockInfo.liveOut, newLiveOut)) {
-                blockInfo.liveOut = newLiveOut;
-                changed = true;
-            }
-            
-            // 计算liveIn：uses ∪ (liveOut - defs)
-            std::set<int> newLiveIn = blockInfo.uses;
-            std::set<int> liveOutMinusDefs = blockInfo.liveOut;
-            subtractSets(liveOutMinusDefs, blockInfo.defs);
-            unionSets(newLiveIn, liveOutMinusDefs);
-            
-            // 更新liveIn
-            if (!setsEqual(blockInfo.liveIn, newLiveIn)) {
-                blockInfo.liveIn = newLiveIn;
-                changed = true;
-            }
+    while (!worklist.empty() && iterations < MAX_ITERATIONS) {
+        ARMBasicBlock* block = worklist.front();
+        worklist.pop();
+        inWorklist.erase(block);
+        iterations++;
+
+        // 更新当前基本块的活跃性
+        if (updateBlockLiveness(block, cfInfo, info)) {
+            // 活跃性发生变化，将前驱加入工作列表
+            addPredecessorsToWorklist(block, cfInfo, worklist, inWorklist);
         }
     }
 
-    if (iteration >= MAX_ITERATIONS) {
-        Utils::Debug::warn("活跃性分析达到最大迭代次数 " + std::to_string(MAX_ITERATIONS) + "，可能存在问题");
-    } else {
-        Utils::Debug::verbose("活跃性分析收敛，共迭代 " + std::to_string(iteration) + " 次");
+    if (iterations >= MAX_ITERATIONS) {
+        Utils::Debug::warn("工作列表算法达到最大迭代次数，可能存在问题");
     }
 }
 
-void ARMLivenessAnalysis::enhanceLoopLiveness(const ARMControlFlowInfo& cfInfo, 
-                                            ARMLivenessInfo& info) {
-    Utils::Debug::verbose("循环感知的活跃性增强");
-    
-    // 处理每个循环
-    for (const auto& loop : cfInfo.getLoops()) {
-        processLoopHeader(*loop, info);
-        propagateLoopLiveness(*loop, info);
-    }
-}
+// ===== 指令级def/use分析 =====
 
 void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& defs, std::set<int>& uses) {
     if (!inst) return;
@@ -354,11 +304,19 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
         }
 
         case ARMInstrType::MOVZ:
-        case ARMInstrType::MOVK:
         case ARMInstrType::MOVN: {
-            // MOVZ/MOVK/MOVN rd, #imm: rd是def，没有use
+            // MOVZ/MOVN rd, #imm: rd是def，没有use
             if (operands.size() >= 1 && RegisterManager::isAllocatedRegister(operands[0].getValue()) && operands[0].isRegister()) {
                 defs.insert(operands[0].getValue());
+            }
+            break;
+        }
+
+        case ARMInstrType::MOVK: {
+            // MOVK rd, #imm: rd既是use又是def（读-修改-写操作）
+            if (operands.size() >= 1 && RegisterManager::isAllocatedRegister(operands[0].getValue()) && operands[0].isRegister()) {
+                uses.insert(operands[0].getValue());  // 读取当前值
+                defs.insert(operands[0].getValue());  // 写入新值
             }
             break;
         }
@@ -486,6 +444,8 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
     }
 }
 
+// ===== 辅助函数 =====
+
 bool ARMLivenessAnalysis::setsEqual(const std::set<int>& set1, const std::set<int>& set2) {
     return set1 == set2;
 }
@@ -502,67 +462,6 @@ bool ARMLivenessAnalysis::subtractSets(std::set<int>& result, const std::set<int
         result.erase(elem);
     }
     return result.size() != oldSize;
-}
-
-void ARMLivenessAnalysis::processLoopHeader(const LoopInfo& loop, ARMLivenessInfo& info) {
-    // 循环头需要特殊处理：循环体内定义的变量可能在循环头中活跃
-    ARMBasicBlock* header = loop.header;
-    auto& headerInfo = info.getBlockInfoMutable(header);
-
-    // 收集循环体内所有的defs
-    std::set<int> loopDefs;
-    for (ARMBasicBlock* block : loop.blocks) {
-        if (block != header) {
-            const auto& blockInfo = info.getBlockInfo(block);
-            loopDefs.insert(blockInfo.defs.begin(), blockInfo.defs.end());
-        }
-    }
-
-    // 如果循环体内定义的变量在循环头中被使用，需要特殊处理
-    for (int def : loopDefs) {
-        if (headerInfo.uses.find(def) != headerInfo.uses.end()) {
-            // 这个变量在循环头中被使用，需要确保它在循环头的liveIn中
-            headerInfo.liveIn.insert(def);
-        }
-    }
-}
-
-void ARMLivenessAnalysis::propagateLoopLiveness(const LoopInfo& loop, ARMLivenessInfo& info) {
-    // 在循环内部进行额外的活跃性传播迭代
-    bool changed = true;
-    int iteration = 0;
-
-    while (changed && iteration < 10) { // 限制迭代次数防止无限循环
-        changed = false;
-        iteration++;
-
-        for (ARMBasicBlock* block : loop.blocks) {
-            auto& blockInfo = info.getBlockInfoMutable(block);
-            std::set<int> oldLiveIn = blockInfo.liveIn;
-
-            // 重新计算liveOut（只考虑循环内的后继）
-            std::set<int> newLiveOut;
-            for (ARMBasicBlock* succ : loop.blocks) {
-                // 检查block是否有到succ的边
-                // 这里简化处理，实际应该检查CFG
-                const auto& succInfo = info.getBlockInfo(succ);
-                unionSets(newLiveOut, succInfo.liveIn);
-            }
-
-            blockInfo.liveOut = newLiveOut;
-
-            // 重新计算liveIn
-            std::set<int> newLiveIn = blockInfo.uses;
-            std::set<int> liveOutMinusDefs = blockInfo.liveOut;
-            subtractSets(liveOutMinusDefs, blockInfo.defs);
-            unionSets(newLiveIn, liveOutMinusDefs);
-
-            if (!setsEqual(blockInfo.liveIn, newLiveIn)) {
-                blockInfo.liveIn = newLiveIn;
-                changed = true;
-            }
-        }
-    }
 }
 
 void ARMLivenessAnalysis::computeInstructionLevelLiveness(ARMBasicBlock* block,
@@ -606,23 +505,97 @@ void ARMLivenessAnalysis::computeInstructionLevelLiveness(ARMBasicBlock* block,
 
         instructionLiveIn[i] = newLive;
         currentLive = newLive;
+    }
+}
 
-        // 调试输出
-        std::string liveInStr = "{";
-        for (auto it = instructionLiveIn[i].begin(); it != instructionLiveIn[i].end(); ++it) {
-            if (it != instructionLiveIn[i].begin()) liveInStr += " ";
-            liveInStr += "vreg" + std::to_string(*it);
+// ===== 指令级分析 =====
+
+void ARMLivenessAnalysis::computeAllInstructionLevelLiveness(ARMFunction* func, ARMLivenessInfo& info) {
+    for (auto& bb : func->getBasicBlocks()) {
+        ARMBasicBlock* block = bb.get();
+        auto& blockInfo = info.getBlockInfoMutable(block);
+
+        // 计算该基本块的指令级活跃性
+        computeInstructionLevelLiveness(block, blockInfo,
+                                      blockInfo.instructionLiveIn,
+                                      blockInfo.instructionLiveOut);
+
+        // 分析跨函数调用的活跃变量
+        analyzeCallLiveness(block, blockInfo);
+    }
+}
+
+void ARMLivenessAnalysis::analyzeCallLiveness(ARMBasicBlock* block, BlockLivenessInfo& blockInfo) {
+    const auto& instructions = block->getInstructions();
+
+    for (size_t i = 0; i < instructions.size(); ++i) {
+        ARMInstruction* armInst = static_cast<ARMInstruction*>(instructions[i].get());
+
+        if (armInst->getType() == ARMInstrType::BL) {
+            // 收集函数调用时活跃的虚拟寄存器
+            if (i < blockInfo.instructionLiveOut.size()) {
+                const auto& liveAtCall = blockInfo.instructionLiveOut[i];
+                blockInfo.crossCallLiveVRegs.insert(liveAtCall.begin(), liveAtCall.end());
+            }
         }
-        liveInStr += "}";
+    }
+}
 
-        std::string liveOutStr = "{";
-        for (auto it = instructionLiveOut[i].begin(); it != instructionLiveOut[i].end(); ++it) {
-            if (it != instructionLiveOut[i].begin()) liveOutStr += " ";
-            liveOutStr += "vreg" + std::to_string(*it);
+// ===== 工作列表算法辅助函数 =====
+
+void ARMLivenessAnalysis::initializeWorklist(ARMFunction* func,
+                                            std::queue<ARMBasicBlock*>& worklist,
+                                            std::set<ARMBasicBlock*>& inWorklist) {
+    // 反向数据流分析：从所有基本块开始
+    for (auto& bb : func->getBasicBlocks()) {
+        ARMBasicBlock* block = bb.get();
+        worklist.push(block);
+        inWorklist.insert(block);
+    }
+}
+
+bool ARMLivenessAnalysis::updateBlockLiveness(ARMBasicBlock* block,
+                                             const ARMControlFlowInfo& cfInfo,
+                                             ARMLivenessInfo& info) {
+    auto& blockInfo = info.getBlockInfoMutable(block);
+
+    // 计算liveOut：所有后继基本块的liveIn的并集
+    std::set<int> newLiveOut;
+    const auto& cfgInfo = cfInfo.getBlockInfo(block);
+
+    for (ARMBasicBlock* succ : cfgInfo.successors) {
+        const auto& succInfo = info.getBlockInfo(succ);
+        unionSets(newLiveOut, succInfo.liveIn);
+    }
+
+    // 更新liveOut
+    blockInfo.liveOut = newLiveOut;
+
+    // 计算liveIn：uses ∪ (liveOut - defs)
+    std::set<int> newLiveIn = blockInfo.uses;
+    std::set<int> liveOutMinusDefs = blockInfo.liveOut;
+    subtractSets(liveOutMinusDefs, blockInfo.defs);
+    unionSets(newLiveIn, liveOutMinusDefs);
+
+    // 更新liveIn并检查是否发生变化
+    bool changed = !setsEqual(blockInfo.liveIn, newLiveIn);
+    blockInfo.liveIn = newLiveIn;
+
+    return changed;
+}
+
+void ARMLivenessAnalysis::addPredecessorsToWorklist(ARMBasicBlock* block,
+                                                   const ARMControlFlowInfo& cfInfo,
+                                                   std::queue<ARMBasicBlock*>& worklist,
+                                                   std::set<ARMBasicBlock*>& inWorklist) {
+    const auto& cfgInfo = cfInfo.getBlockInfo(block);
+
+    for (ARMBasicBlock* pred : cfgInfo.predecessors) {
+        // 只有当前驱不在工作列表中时才添加
+        if (inWorklist.find(pred) == inWorklist.end()) {
+            worklist.push(pred);
+            inWorklist.insert(pred);
         }
-        liveOutStr += "}";
-
-        Utils::Debug::verbose("指令 " + std::to_string(i) + " liveIn: " + liveInStr + ", liveOut: " + liveOutStr);
     }
 }
 

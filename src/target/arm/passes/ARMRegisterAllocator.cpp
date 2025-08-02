@@ -340,74 +340,28 @@ namespace ARM
 
     void ARMRegisterAllocator::addStandardInterferences(ARMBasicBlock *block, const Analysis::BlockLivenessInfo &blockInfo)
     {
-        // 在基本块出口处同时活跃的变量之间添加干涉边
-        const auto &liveOut = blockInfo.liveOut;
+        Utils::Debug::verbose("为基本块 " + block->getName() + " 构建干涉图");
 
-        for (auto it1 = liveOut.begin(); it1 != liveOut.end(); ++it1)
-        {
-            for (auto it2 = std::next(it1); it2 != liveOut.end(); ++it2)
-            {
-                addInterference(*it1, *it2);
-            }
-        }
-
-        // 增强的指令级干涉边构建：计算每条指令的精确活跃性
         const auto &instructions = block->getInstructions();
-        int         numInstructions = instructions.size();
+        int numInstructions = instructions.size();
 
-        if (numInstructions == 0)
+        if (numInstructions == 0) return;
+
+        // 直接使用活跃性分析的结果，不再重新计算
+        const auto &instructionLiveIn = blockInfo.instructionLiveIn;
+        const auto &instructionLiveOut = blockInfo.instructionLiveOut;
+
+        // 验证数据完整性
+        if (instructionLiveIn.size() != static_cast<size_t>(numInstructions) ||
+            instructionLiveOut.size() != static_cast<size_t>(numInstructions)) {
+            Utils::Debug::error("指令级活跃性信息不完整");
             return;
-
-        // 计算指令级活跃性信息
-        std::vector<std::set<int>> instructionLiveIn(numInstructions);
-        std::vector<std::set<int>> instructionLiveOut(numInstructions);
-
-        // 从基本块出口开始，反向计算每条指令的活跃性
-        std::set<int> currentLive = blockInfo.liveOut;
-
-        for (int i = numInstructions - 1; i >= 0; --i)
-        {
-            ARMInstruction *armInst = static_cast<ARMInstruction *>(instructions[i].get());
-
-            // 指令执行后的活跃变量
-            instructionLiveOut[i] = currentLive;
-
-            std::set<int> defs, uses;
-            livenessAnalyzer->computeDefUse(armInst, defs, uses);
-
-            // 计算指令执行前的活跃变量：(liveOut - defs) ∪ uses
-            std::set<int> newLive = currentLive;
-
-            // 处理函数调用指令
-            if (armInst->getType() == ARMInstrType::BL)
-            {
-                // 标记跨函数调用存活的虚拟寄存器
-                markCrossCallLiveRegisters(armInst, currentLive);
-            }
-
-            // 移除被定义的变量
-            for (int def : defs)
-            {
-                if (RegisterManager::isAllocatedRegister(def))
-                {
-                    newLive.erase(def);
-                }
-            }
-
-            // 添加被使用的变量
-            for (int use : uses)
-            {
-                if (RegisterManager::isAllocatedRegister(use))
-                {
-                    newLive.insert(use);
-                }
-            }
-
-            instructionLiveIn[i] = newLive;
-            currentLive = newLive;
         }
 
-        // 为每条指令添加干涉边
+        // 处理跨函数调用的活跃变量（使用预计算的结果）
+        handleCallInstructions(block, blockInfo.crossCallLiveVRegs);
+
+        // 为每条指令添加干涉边（使用预计算的活跃性信息）
         for (int i = 0; i < numInstructions; ++i)
         {
             ARMInstruction *armInst = static_cast<ARMInstruction *>(instructions[i].get());
@@ -426,62 +380,82 @@ namespace ARM
                 }
             }
 
-            // 1. 为指令执行前同时活跃的变量添加干涉边
-            const auto &liveIn = instructionLiveIn[i];
-            for (auto it1 = liveIn.begin(); it1 != liveIn.end(); ++it1)
+            // 添加干涉边（使用预计算的活跃性信息）
+            addInterferenceEdges(i, defs, instructionLiveIn[i], instructionLiveOut[i]);
+        }
+    }
+
+    void ARMRegisterAllocator::handleCallInstructions(ARMBasicBlock* /* block */, const std::set<int>& crossCallLiveVRegs) {
+        // 标记跨函数调用存活的虚拟寄存器（使用预计算的结果）
+        for (int vreg : crossCallLiveVRegs) {
+            if (RegisterManager::isAllocatedRegister(vreg)) {
+                Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(vreg);
+                if (regType == Target::ARM::ARMRegType::FLOAT) {
+                    crossCallLiveFPVRegs.insert(vreg);
+                } else {
+                    this->crossCallLiveVRegs.insert(vreg);  // 使用this->避免变量名冲突
+                }
+                Utils::Debug::verbose("虚拟寄存器 " + RegPrinter::formatVReg(vreg) +
+                                    " 跨函数调用存活");
+            }
+        }
+    }
+
+    void ARMRegisterAllocator::addInterferenceEdges(int /* instrIndex */, const std::set<int>& defs,
+                                                   const std::set<int>& liveIn, const std::set<int>& liveOut) {
+        // 1. 为指令执行前同时活跃的变量添加干涉边
+        for (auto it1 = liveIn.begin(); it1 != liveIn.end(); ++it1)
+        {
+            for (auto it2 = std::next(it1); it2 != liveIn.end(); ++it2)
             {
-                for (auto it2 = std::next(it1); it2 != liveIn.end(); ++it2)
+                if (RegisterManager::isAllocatedRegister(*it1) && RegisterManager::isAllocatedRegister(*it2))
                 {
-                    if (RegisterManager::isAllocatedRegister(*it1) && RegisterManager::isAllocatedRegister(*it2))
-                    {
-                        addInterference(*it1, *it2);
-                    }
+                    addInterference(*it1, *it2);
                 }
             }
+        }
 
-            // 2. 为指令执行后同时活跃的变量添加干涉边
-            const auto &liveOut = instructionLiveOut[i];
-            for (auto it1 = liveOut.begin(); it1 != liveOut.end(); ++it1)
+        // 2. 为指令执行后同时活跃的变量添加干涉边
+        for (auto it1 = liveOut.begin(); it1 != liveOut.end(); ++it1)
+        {
+            for (auto it2 = std::next(it1); it2 != liveOut.end(); ++it2)
             {
-                for (auto it2 = std::next(it1); it2 != liveOut.end(); ++it2)
+                if (RegisterManager::isAllocatedRegister(*it1) && RegisterManager::isAllocatedRegister(*it2))
                 {
-                    if (RegisterManager::isAllocatedRegister(*it1) && RegisterManager::isAllocatedRegister(*it2))
-                    {
-                        addInterference(*it1, *it2);
-                    }
+                    addInterference(*it1, *it2);
                 }
             }
+        }
 
-            // 3. 为每个被定义的变量添加干涉边（保留原有逻辑）
-            for (int def : defs)
+        // 3. 为每个被定义的变量添加干涉边
+        for (int def : defs)
+        {
+            if (RegisterManager::isAllocatedRegister(def))
             {
-                if (RegisterManager::isAllocatedRegister(def))
+                // def与指令执行前活跃的变量冲突（除了它自己）
+                for (int liveVar : liveIn)
                 {
-                    // def与指令执行前活跃的变量冲突（除了它自己）
-                    for (int liveVar : instructionLiveIn[i])
+                    if (liveVar != def)
                     {
-                        if (liveVar != def)
-                        {
-                            addInterference(def, liveVar);
-                        }
+                        addInterference(def, liveVar);
                     }
+                }
 
-                    // def与指令执行后活跃的变量冲突（除了它自己）
-                    for (int liveVar : instructionLiveOut[i])
+                // def与指令执行后活跃的变量冲突（除了它自己）
+                for (int liveVar : liveOut)
+                {
+                    if (liveVar != def)
                     {
-                        if (liveVar != def)
-                        {
-                            addInterference(def, liveVar);
-                        }
+                        addInterference(def, liveVar);
                     }
+                }
 
-                    // 同一指令中定义的变量互相冲突
-                    for (int otherDef : defs)
+                // 同一指令中定义的变量互相冲突
+                for (int otherDef : defs)
+                {
+                    if (otherDef != def && RegisterManager::isAllocatedRegister(otherDef))
                     {
-                        if (otherDef != def && RegisterManager::isAllocatedRegister(otherDef))
-                        {
-                            addInterference(def, otherDef);
-                        }
+                        addInterference(def, otherDef);
                     }
                 }
             }
