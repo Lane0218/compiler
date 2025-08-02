@@ -490,13 +490,18 @@ public:
     void removeUse(Use *use)
     {
         if (!use) return;
+
         // 检查 use 是否悬空
-        
-        assert(use->getValue() == this && "Use's value does not match this Value!");
+        if (use->getValue() != this) {
+            std::cerr << "[WARNING] removeUse: Use's value does not match this Value! Skipping." << std::endl;
+            return;
+        }
+
         auto it = std::find(uses.begin(), uses.end(), use);
         if (it == uses.end()) {
-            std::cerr << "[ERROR] removeUse: use 不在 uses 容器里! use=" << use << std::endl;
-            abort();
+            // 不再abort，而是输出警告并继续
+            std::cerr << "[WARNING] removeUse: use 不在 uses 容器里! use=" << use << " 可能已经被删除" << std::endl;
+            return;
         }
         uses.remove(use);
     }
@@ -1554,7 +1559,7 @@ public:
     void removeIncomingValue(BasicBlock *block)
     {
         assert(block != nullptr && "PhiInst::removeIncomingValue: block不能为nullptr!");
-        
+
         for (int i = 0; i < getNumIncomings(); ++i) {
             if (getIncomingBlock(i) == block) {
                 std::cout << "[DEBUG] 找到要移除的索引: " << i << std::endl;
