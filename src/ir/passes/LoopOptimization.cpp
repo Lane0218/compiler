@@ -7,9 +7,15 @@
 #include "analysis/DominatorTree.h"
 #include "IRPassInfo.h"
 #include "Debug.h"
+#include <iostream>
 
 namespace IRpass
 {
+
+// 构造函数实现
+LoopOptimizationPass::LoopOptimizationPass() : FunctionPass("LoopOptimization") {
+}
+
 // 实现循环优化Pass
 bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
     if (!function) return false;

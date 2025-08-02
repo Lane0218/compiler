@@ -205,26 +205,41 @@ void Value::replaceAllUsesWith(Value *value) {
         std::cerr << "[ERROR] replaceAllUsesWith: value parameter is null" << std::endl;
         return;
     }
-    
+
+    if (this == value) {
+        std::cout << "[SCCP] 跳过自引用替换: " << this->getName()
+                  << " 已经是目标值" << std::endl;
+        return;
+    }
+
+    std::cout << "[DEBUG] replaceAllUsesWith: 替换 " << this->getName()
+              << " (ptr=" << this << ") 为 " << value->getName()
+              << " (ptr=" << value << ")" << std::endl;
+
     // 复制 uses 列表，避免迭代器失效
     std::vector<Use*> usesCopy(uses.begin(), uses.end());
-    
+
     for (auto use : usesCopy) {
         if (!use) {
             std::cerr << "[WARNING] replaceAllUsesWith: null use found" << std::endl;
             continue;
         }
-        
+
         auto user = use->getUser();
         if (!user) {
             std::cerr << "[WARNING] replaceAllUsesWith: null user found" << std::endl;
             continue;
         }
-        if(user==value){
-          std::cout << "[SCCP] 跳过自引用替换: " << user->getName()
-          << " 已经是目标值" << std::endl;
-          continue;
+
+        std::cout << "[DEBUG] 替换使用者: " << user->getName()
+                  << " (ptr=" << user << ") 索引=" << use->getIndex() << std::endl;
+
+        // 检查是否会导致自引用
+        if (user == value) {
+            std::cerr << "[ERROR] 检测到会导致自引用的替换，跳过" << std::endl;
+            continue;
         }
+
         try {
             user->setOperand(use->getIndex(), value);
         } catch (const std::exception& e) {
@@ -324,10 +339,17 @@ void BasicBlock::removeInstructionSafe(Instruction* inst) {
         return;
     }
     inst->deleted = true;
-    inst->dropAllUses();
-    for (int i = 0; i < inst->getNumOperands(); ++i) {
-        inst->setOperand(i, nullptr);
+
+    // 先清理操作数，再清理uses，避免重复删除
+    for (int i = inst->getNumOperands() - 1; i >= 0; --i) {
+        if (inst->getOperand(i)) {
+            inst->setOperand(i, nullptr);
+        }
     }
+
+    // 然后清理uses
+    inst->dropAllUses();
+
     instructions.remove_if([inst](const std::unique_ptr<Instruction>& ptr) {
         return ptr.get() == inst;
     });
@@ -804,9 +826,21 @@ void User::removeOperand(int index) {
     assert(it != operands.end() && "removeOperand: 迭代器越界");
     assert(it->getUser() != nullptr && "removeOperand: Use 的 user 是 nullptr");
     assert(it->getValue() != nullptr && "removeOperand: Use 的 value 是 nullptr");
-    if (it->getValue()&&it->getValue()->getKind()!=kUnreachable) {
-        it->getValue()->removeUse(&(*it));
+
+    // 检查是否是自引用的情况
+    Value* value = it->getValue();
+    if (value == this) {
+        std::cout << "[DEBUG] removeOperand: 检测到自引用，安全处理" << std::endl;
+        // 对于自引用的情况，直接从uses列表中移除，不调用removeUse
+        auto& uses = const_cast<std::list<Use*>&>(value->getUses());
+        auto useIt = std::find(uses.begin(), uses.end(), &(*it));
+        if (useIt != uses.end()) {
+            uses.erase(useIt);
+        }
+    } else if (value && value->getKind() != kUnreachable) {
+        value->removeUse(&(*it));
     }
+
     auto nextIt = std::next(it);
     operands.erase(it);
     // 更新后续 Use 的 index
@@ -885,36 +919,14 @@ void ConstantArrayValue::printArray(std::ostream &os, size_t pos, size_t depth) 
 }
 
 void PhiInst::removeIncoming(int idx) {
-  std::cout << "[DEBUG] removeIncoming: 移除索引 " << idx 
-            << " 当前incoming数量: " << getNumIncomings() << std::endl;
-  
   if (idx < 0 || idx >= getNumIncomings()) {
       std::cerr << "[ERROR] removeIncoming: 索引越界 " << idx << std::endl;
       return;
   }
-  
-  // 在移除操作数前，检查是否有效
-  Value* valueToRemove = getIncomingValue(idx);
-  if(valueToRemove->getName()=="107"){
-    for (auto it = operands.begin(); it != operands.end(); ++it) {
-      std::cout << "operands[" << idx << "]: index=" << it->getIndex()
-                << " value=" << it->getValue()
-                << " user=" << it->getUser();
-      if (it->getValue()) {
-          std::cout << " value->name=" << it->getValue()->getName();
-      }
-      std::cout << std::endl;
-  }
-  }
-  if (valueToRemove) {
-      std::cout << "[DEBUG] 即将移除的值: " << valueToRemove->getName() << std::endl;
-  }
-  
-  // 执行移除操作
+
+  // 执行移除操作 - 注意：移除第一个操作数后，索引会自动调整
   removeOperand(idx * 2);     // 移除值
-  removeOperand(idx * 2);     // 移除基本块（索引会自动调整）
-  
-  std::cout << "[DEBUG] removeIncoming: 完成，剩余incoming数量: " << getNumIncomings() << std::endl;
+  removeOperand(idx * 2);     // 移除基本块（由于前面移除了一个，这里索引保持不变）
 }
 
 void PhiInst::setIncomingValue(int idx, Value* v) {

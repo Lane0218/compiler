@@ -14,8 +14,8 @@ class Loop;
 // 循环优化Pass类
 class LoopOptimizationPass : public FunctionPass {
 public:
-    explicit LoopOptimizationPass() : FunctionPass("LoopOptimization") {}
-    
+    explicit LoopOptimizationPass();
+
     // 在函数上运行循环优化
     bool runOnTarget(sysy::Function* function) override;
 };

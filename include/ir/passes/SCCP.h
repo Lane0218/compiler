@@ -81,6 +81,8 @@ private:
 
 public:
     SCCPAnalysis(sysy::Function* func);
+    void cleanupAfterBlockDeletion(const std::vector<sysy::BasicBlock*>& deletedBlocks,
+                                   const std::vector<sysy::Instruction*>& deletedInstructions);
 
     void analyze();
     bool isConstant(sysy::Value* value) const;
