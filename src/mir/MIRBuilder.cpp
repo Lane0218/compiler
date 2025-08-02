@@ -1793,10 +1793,7 @@ void MIRBuilder::ensureStackParameterLoaded(sysy::Value *val) {
             MachineOperand vregOp = OperandFactory::createVirtualReg(vreg, type);
             
             int paramIndex = args[val];
-            // ARM64调用约定：栈参数相对于被调用函数的帧指针的偏移
-            // 使用特殊的偏移量标记，在ARM指令选择阶段会被动态计算
-            // 偏移量编码：1000 + 参数索引，这样可以在指令选择阶段识别并重新计算
-            int offset = 1000 + paramIndex;
+            int offset = 96 + 8 * (paramIndex - 8);
             MachineOperand memOp = OperandFactory::createMemoryOperand(29, offset);
             
             auto loadInst = InstructionFactory::createLoad(vregOp, memOp);
