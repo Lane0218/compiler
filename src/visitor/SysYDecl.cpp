@@ -478,8 +478,9 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                                     indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
                                     remaining %= dimSize;
                                 }
+                                Value *zeroVal = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
                                 GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
-                                builder.createStoreInst(ConstantValue::get(0), static_cast<Value*>(addr));                 
+                                builder.createStoreInst(zeroVal, static_cast<Value*>(addr));                 
                             }
                             index++;
                         }
@@ -834,7 +835,8 @@ std::any SysYIRGenerator::processConstDef(
                                 remaining %= dimSize;
                             }
                             GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
-                            builder.createStoreInst(ConstantValue::get(0), static_cast<Value*>(addr));                 
+                            Value *zeroVal = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
+                            builder.createStoreInst(zeroVal, static_cast<Value*>(addr));                 
                         }
                         index++;
                     }
