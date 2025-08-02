@@ -65,7 +65,7 @@ class ARMOperand {
 public:
     // 构造函数
     ARMOperand() : type(ARMOperandType::NONE), value(0), offset(0), shift(0), shiftType(0),
-                  ifAlloca(false), ifSpill(false), regType(ARMRegType::POINTER) {}
+                  ifAlloca(false), regType(ARMRegType::POINTER) {}
     
     // 创建寄存器操作数
     static ARMOperand createRegister(int regNum, ARMRegType type = ARMRegType::POINTER) {
@@ -116,12 +116,11 @@ public:
     }
     
     // 创建内存操作数 [base, offset]
-    static ARMOperand createMemory(int baseReg, int offset = 0,int isSpill=0) {
+    static ARMOperand createMemory(int baseReg, int offset = 0) {
         ARMOperand op;
         op.type = ARMOperandType::MEMORY;
         op.value = baseReg;
         op.offset = offset;
-        op.ifSpill = isSpill;
         return op;
     }
     
@@ -259,10 +258,6 @@ public:
     bool isAlloca() const { return ifAlloca; }
 
     void setAlloca(bool alloca) { ifAlloca=alloca; }
-
-    bool isSpill() const { return ifSpill; }
-
-    void setSpill(bool spill) { ifSpill=spill; }
     
     // 获取/设置寄存器类型
     ARMRegType getRegType() const { return regType; }
@@ -286,7 +281,6 @@ private:
     int shift;              // 移位量
     int shiftType;          // 移位类型
     bool ifAlloca;
-    bool ifSpill;
     ARMRegType regType;     // 寄存器类型（整数/浮点/地址）
 };
 
