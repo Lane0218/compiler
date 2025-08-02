@@ -224,108 +224,91 @@ std::vector<ARMBasicBlock*> ARMControlFlowAnalysis::getSuccessors(ARMBasicBlock*
         return successors;
     }
 
-    // 获取基本块的最后一条指令（终结指令）
+    // 检查基本块中所有的控制流指令（不仅仅是最后一条）
     auto& instructions = block->getInstructions();
-    ARMInstruction* terminator = static_cast<ARMInstruction*>(instructions.back().get());
 
-    if (!terminator) {
-        return successors;
-    }
+    for (auto& instr : instructions) {
+        ARMInstruction* armInst = static_cast<ARMInstruction*>(instr.get());
+        if (!armInst) continue;
 
-    // 根据终结指令类型确定后继基本块
-    switch (terminator->getType()) {
-        case ARMInstrType::B: {
-            // 无条件跳转：需要解析跳转目标
-            // 目前基于标签名查找目标基本块
-            if (terminator->getOperands().size() > 0) {
-                auto& operand = terminator->getOperands()[0];
-                if (operand.isLabel()) {
-                    std::string targetLabel = operand.getLabel();
-                    // 在函数中查找对应的基本块
-                    for (auto& bb : func->getBasicBlocks()) {
-                        if (bb->getName() == targetLabel) {
-                            successors.push_back(bb.get());
-                            break;
+        // 检查是否是控制流指令
+        ARMInstrType instrType = armInst->getType();
+        if (instrType != ARMInstrType::B &&
+            instrType != ARMInstrType::BCOND &&
+            instrType != ARMInstrType::CBZ &&
+            instrType != ARMInstrType::CBNZ &&
+            instrType != ARMInstrType::RET) {
+            continue; // 不是控制流指令，跳过
+        }
+
+        // 根据控制流指令类型确定后继基本块
+        switch (instrType) {
+            case ARMInstrType::B: {
+                // 无条件跳转：需要解析跳转目标
+                if (armInst->getOperands().size() > 0) {
+                    auto& operand = armInst->getOperands()[0];
+                    if (operand.isLabel()) {
+                        std::string targetLabel = operand.getLabel();
+                        // 在函数中查找对应的基本块
+                        for (auto& bb : func->getBasicBlocks()) {
+                            if (bb->getName() == targetLabel) {
+                                successors.push_back(bb.get());
+                                break;
+                            }
                         }
                     }
                 }
+                break;
             }
-            break;
-        }
 
-        case ARMInstrType::BCOND: {
-            // 条件跳转：有两个后继（跳转目标和fallthrough）
-            if (terminator->getOperands().size() > 0) {
-                auto& operand = terminator->getOperands()[0];
-                if (operand.isLabel()) {
-                    std::string targetLabel = operand.getLabel();
-                    // 查找跳转目标
-                    for (auto& bb : func->getBasicBlocks()) {
-                        if (bb->getName() == targetLabel) {
-                            successors.push_back(bb.get());
-                            break;
+            case ARMInstrType::BCOND: {
+                // 条件跳转：只添加跳转目标（不添加fallthrough，因为会有单独的B指令处理）
+                if (armInst->getOperands().size() > 0) {
+                    auto& operand = armInst->getOperands()[0];
+                    if (operand.isLabel()) {
+                        std::string targetLabel = operand.getLabel();
+                        // 查找跳转目标
+                        for (auto& bb : func->getBasicBlocks()) {
+                            if (bb->getName() == targetLabel) {
+                                successors.push_back(bb.get());
+                                break;
+                            }
                         }
                     }
                 }
+                break;
             }
 
-            // 添加fallthrough后继
-            auto& blocks = func->getBasicBlocks();
-            auto it = std::find_if(blocks.begin(), blocks.end(),
-                                 [block](const std::unique_ptr<ARMBasicBlock>& bb) {
-                                     return bb.get() == block;
-                                 });
-            if (it != blocks.end() && std::next(it) != blocks.end()) {
-                successors.push_back(std::next(it)->get());
-            }
-            break;
-        }
-
-        case ARMInstrType::CBZ:
-        case ARMInstrType::CBNZ: {
-            // CBZ/CBNZ指令：条件跳转，有两个后继（跳转目标和fallthrough）
-            if (terminator->getOperands().size() > 1) {
-                auto& operand = terminator->getOperands()[1]; // 第二个操作数是跳转目标
-                if (operand.isLabel()) {
-                    std::string targetLabel = operand.getLabel();
-                    // 查找跳转目标
-                    for (auto& bb : func->getBasicBlocks()) {
-                        if (bb->getName() == targetLabel) {
-                            successors.push_back(bb.get());
-                            break;
+            case ARMInstrType::CBZ:
+            case ARMInstrType::CBNZ: {
+                // CBZ/CBNZ指令：条件跳转，只添加跳转目标
+                if (armInst->getOperands().size() > 1) {
+                    auto& operand = armInst->getOperands()[1]; // 第二个操作数是跳转目标
+                    if (operand.isLabel()) {
+                        std::string targetLabel = operand.getLabel();
+                        // 查找跳转目标
+                        for (auto& bb : func->getBasicBlocks()) {
+                            if (bb->getName() == targetLabel) {
+                                successors.push_back(bb.get());
+                                break;
+                            }
                         }
                     }
                 }
+                break;
             }
 
-            // 添加fallthrough后继
-            auto& blocks = func->getBasicBlocks();
-            auto it = std::find_if(blocks.begin(), blocks.end(),
-                                 [block](const std::unique_ptr<ARMBasicBlock>& bb) {
-                                     return bb.get() == block;
-                                 });
-            if (it != blocks.end() && std::next(it) != blocks.end()) {
-                successors.push_back(std::next(it)->get());
-            }
-            break;
-        }
 
-        case ARMInstrType::RET: {
-            // 返回指令：没有后继基本块
-            break;
-        }
 
-        default: {
-            // 其他指令：查找下一个基本块作为fallthrough后继
-            auto& blocks = func->getBasicBlocks();
-            auto it = std::find_if(blocks.begin(), blocks.end(),
-                                 [block](const std::unique_ptr<ARMBasicBlock>& bb) {
-                                     return bb.get() == block;
-                                 });
-            if (it != blocks.end() && std::next(it) != blocks.end()) {
-                successors.push_back(std::next(it)->get());
+            case ARMInstrType::RET: {
+                // 返回指令：没有后继基本块
+                break;
             }
-            break;
+
+            default: {
+                // 其他控制流指令：跳过
+                break;
+            }
         }
     }
 
