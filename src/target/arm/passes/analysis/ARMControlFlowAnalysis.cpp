@@ -111,40 +111,64 @@ void ARMControlFlowAnalysis::identifyLoops(ARMFunction* func, ARMControlFlowInfo
 
 void ARMControlFlowAnalysis::computeLoopNesting(ARMControlFlowInfo& info) {
     Utils::Debug::verbose("计算循环嵌套层级");
-    
-    // 按循环大小排序，小循环在前（内层循环）
+
     auto& loops = const_cast<std::vector<std::unique_ptr<LoopInfo>>&>(info.getLoops());
-    std::sort(loops.begin(), loops.end(), 
-              [](const std::unique_ptr<LoopInfo>& a, const std::unique_ptr<LoopInfo>& b) {
-                  return a->blocks.size() < b->blocks.size();
-              });
-    
-    // 计算嵌套关系
+
+    // 初始化所有循环的嵌套层级为0
+    for (auto& loop : loops) {
+        loop->nestingLevel = 0;
+        loop->parentLoop = nullptr;
+    }
+
+    // 计算嵌套关系：对于每个循环，检查它是否被其他循环包含
     for (size_t i = 0; i < loops.size(); ++i) {
-        LoopInfo* innerLoop = loops[i].get();
-        
-        for (size_t j = i + 1; j < loops.size(); ++j) {
-            LoopInfo* outerLoop = loops[j].get();
-            
-            // 如果内层循环的所有基本块都在外层循环中，则建立嵌套关系
+        LoopInfo* currentLoop = loops[i].get();
+        LoopInfo* bestParent = nullptr;
+        size_t minParentSize = SIZE_MAX;
+
+        for (size_t j = 0; j < loops.size(); ++j) {
+            if (i == j) continue;
+
+            LoopInfo* candidateParent = loops[j].get();
+
+            // 检查currentLoop是否完全包含在candidateParent中
             bool isNested = true;
-            for (ARMBasicBlock* block : innerLoop->blocks) {
-                if (outerLoop->blocks.find(block) == outerLoop->blocks.end()) {
+            for (ARMBasicBlock* block : currentLoop->blocks) {
+                if (candidateParent->blocks.find(block) == candidateParent->blocks.end()) {
                     isNested = false;
                     break;
                 }
             }
-            
-            if (isNested) {
-                innerLoop->parentLoop = outerLoop;
-                // 不需要复制到subLoops，只需要设置父子关系
-                innerLoop->nestingLevel = outerLoop->nestingLevel + 1;
-                
-                Utils::Debug::verbose("建立嵌套关系: " + innerLoop->header->getName() + 
-                                    " 嵌套在 " + outerLoop->header->getName() + " 中");
-                break; // 找到最近的外层循环即可
+
+            // 如果是嵌套关系，选择最小的外层循环作为直接父循环
+            if (isNested && candidateParent->blocks.size() < minParentSize) {
+                bestParent = candidateParent;
+                minParentSize = candidateParent->blocks.size();
             }
         }
+
+        if (bestParent) {
+            currentLoop->parentLoop = bestParent;
+            Utils::Debug::verbose("建立嵌套关系: " + currentLoop->header->getName() +
+                                " 嵌套在 " + bestParent->header->getName() + " 中");
+        }
+    }
+
+    // 计算嵌套层级：基于父子关系计算
+    for (auto& loop : loops) {
+        if (loop->parentLoop == nullptr) {
+            loop->nestingLevel = 0;
+        } else {
+            // 计算从根到当前循环的路径长度
+            int level = 0;
+            LoopInfo* current = loop->parentLoop;
+            while (current != nullptr) {
+                level++;
+                current = current->parentLoop;
+            }
+            loop->nestingLevel = level;
+        }
+        Utils::Debug::verbose("循环 " + loop->header->getName() + " 嵌套层级: " + std::to_string(loop->nestingLevel));
     }
 }
 
@@ -170,6 +194,8 @@ void ARMControlFlowAnalysis::computeBlockFrequency(ARMFunction* func, ARMControl
     
     Utils::Debug::verbose("基本块执行频率计算完成");
 }
+
+
 
 std::vector<ARMBasicBlock*> ARMControlFlowAnalysis::getSuccessors(ARMBasicBlock* block) {
     std::vector<ARMBasicBlock*> successors;
@@ -231,6 +257,35 @@ std::vector<ARMBasicBlock*> ARMControlFlowAnalysis::getSuccessors(ARMBasicBlock*
             // 条件跳转：有两个后继（跳转目标和fallthrough）
             if (terminator->getOperands().size() > 0) {
                 auto& operand = terminator->getOperands()[0];
+                if (operand.isLabel()) {
+                    std::string targetLabel = operand.getLabel();
+                    // 查找跳转目标
+                    for (auto& bb : func->getBasicBlocks()) {
+                        if (bb->getName() == targetLabel) {
+                            successors.push_back(bb.get());
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // 添加fallthrough后继
+            auto& blocks = func->getBasicBlocks();
+            auto it = std::find_if(blocks.begin(), blocks.end(),
+                                 [block](const std::unique_ptr<ARMBasicBlock>& bb) {
+                                     return bb.get() == block;
+                                 });
+            if (it != blocks.end() && std::next(it) != blocks.end()) {
+                successors.push_back(std::next(it)->get());
+            }
+            break;
+        }
+
+        case ARMInstrType::CBZ:
+        case ARMInstrType::CBNZ: {
+            // CBZ/CBNZ指令：条件跳转，有两个后继（跳转目标和fallthrough）
+            if (terminator->getOperands().size() > 1) {
+                auto& operand = terminator->getOperands()[1]; // 第二个操作数是跳转目标
                 if (operand.isLabel()) {
                     std::string targetLabel = operand.getLabel();
                     // 查找跳转目标
@@ -350,26 +405,35 @@ std::map<ARMBasicBlock*, std::set<ARMBasicBlock*>> ARMControlFlowAnalysis::compu
             if (block == entry) continue;
 
             // 计算新的支配集合：所有前驱的支配集合的交集，再加上自己
-            std::set<ARMBasicBlock*> newDominators = allBlocks;
-
-            auto successors = getSuccessors(block);
+            std::set<ARMBasicBlock*> newDominators;
             bool hasValidPred = false;
 
-            // 找到block的前驱
+            // 找到block的前驱（使用已构建的CFG信息，避免重复计算）
+            std::vector<ARMBasicBlock*> predecessors;
             for (auto& predBB : func->getBasicBlocks()) {
                 auto predSuccessors = getSuccessors(predBB.get());
                 if (std::find(predSuccessors.begin(), predSuccessors.end(), block) != predSuccessors.end()) {
-                    // predBB是block的前驱
-                    hasValidPred = true;
+                    predecessors.push_back(predBB.get());
+                }
+            }
+
+            if (!predecessors.empty()) {
+                hasValidPred = true;
+                // 初始化为第一个前驱的支配集合
+                newDominators = dominators[predecessors[0]];
+
+                // 与其他前驱的支配集合求交集
+                for (size_t i = 1; i < predecessors.size(); ++i) {
                     std::set<ARMBasicBlock*> intersection;
                     std::set_intersection(newDominators.begin(), newDominators.end(),
-                                        dominators[predBB.get()].begin(), dominators[predBB.get()].end(),
+                                        dominators[predecessors[i]].begin(), dominators[predecessors[i]].end(),
                                         std::inserter(intersection, intersection.begin()));
                     newDominators = intersection;
                 }
             }
 
             if (hasValidPred) {
+                // 添加自己到支配集合中
                 newDominators.insert(block);
 
                 if (newDominators != dominators[block]) {

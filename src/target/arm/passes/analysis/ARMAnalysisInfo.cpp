@@ -58,7 +58,8 @@ void ARMControlFlowInfo::addLoop(std::unique_ptr<LoopInfo> loop) {
     for (ARMBasicBlock* block : loopPtr->blocks) {
         setBlockLoop(block, loopPtr);
         auto& blockInfo = getBlockInfoMutable(block);
-        blockInfo.loopNestingLevel = std::max(blockInfo.loopNestingLevel, loopPtr->nestingLevel + 1);
+        // 修复：直接使用循环的嵌套层级，不需要+1
+        blockInfo.loopNestingLevel = std::max(blockInfo.loopNestingLevel, loopPtr->nestingLevel);
         blockInfo.belongsToLoop = loopPtr->header;
     }
 }
