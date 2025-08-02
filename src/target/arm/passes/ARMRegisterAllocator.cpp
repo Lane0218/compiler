@@ -125,6 +125,7 @@ namespace ARM
                 {
                     Utils::Debug::error("寄存器分配失败但没有溢出候选");
                     success = false;
+                    exit(1);
                     break; // 跳出循环
                 }
             }

@@ -1812,7 +1812,9 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
 
                     // 这里在函数调用前生成正确的mov指令，将参数移动到正确类型的寄存器
                     auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                    auto dstReg = ARMOperand::createRegister(paramRegIndex, ARMRegType::INTEGER);
+                    // 使用物理整数参数寄存器（w0, w1, w2...）
+                    int physIntReg = RegisterManager::getPhysicalRegister(paramRegIndex, false);
+                    auto dstReg = ARMOperand::createRegister(physIntReg, ARMRegType::INTEGER);
                     auto srcOp = convertOperand(paramOp, func);
 
                     // 确保源操作数也是INT类型
@@ -1846,7 +1848,9 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
 
                         // 然后使用fmov指令将整数寄存器的内容移动到浮点寄存器
                         auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-                        auto dstReg = ARMOperand::createRegister(paramRegIndex, ARMRegType::FLOAT);
+                        // 使用物理浮点参数寄存器（s0, s1, s2...）
+                        int physFloatReg = RegisterManager::getPhysicalRegister(paramRegIndex, true);
+                        auto dstReg = ARMOperand::createRegister(physFloatReg, ARMRegType::FLOAT);
                         auto srcReg = ARMOperand::createRegister(tempRegNum, ARMRegType::INTEGER);
                         fmovInst->addOperand(dstReg);
                         fmovInst->addOperand(srcReg);
@@ -1856,7 +1860,9 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     {
                         // 这里在函数调用前生成正确的fmov指令，将参数移动到正确类型的寄存器
                         auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-                        auto dstReg = ARMOperand::createRegister(paramRegIndex, ARMRegType::FLOAT);
+                        // 使用物理浮点参数寄存器（s0, s1, s2...）
+                        int physFloatReg = RegisterManager::getPhysicalRegister(paramRegIndex, true);
+                        auto dstReg = ARMOperand::createRegister(physFloatReg, ARMRegType::FLOAT);
                         auto srcOp = convertOperand(paramOp, func);
 
                         // 确保源操作数也是FLOAT类型

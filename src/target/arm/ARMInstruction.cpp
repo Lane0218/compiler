@@ -517,70 +517,7 @@ std::string ARMInstruction::toStringR(ARMModule* module,ARMFunction* funct) cons
     return oss.str();
 }
 
-ARMRegType ARMInstruction::determineRegisterType(size_t opIndex) const {
-    // 对于特定指令类型，返回适合的寄存器类型
-    
-    // 1. 内存操作指令的基址寄存器总是使用地址寄存器(x)
-    if ((type == ARMInstrType::LDR || type == ARMInstrType::STR) && opIndex > 0) {
-        const auto& op = getOperand(opIndex);
-        if (op.isMemory()) {
-            return ARMRegType::POINTER;
-        }
-    }
-    
-    // 2. 处理LDR指令的目标寄存器
-    if (type == ARMInstrType::LDR && opIndex == 0 && operands.size() > 1) {
-        // 检查第二个操作数是否是全局变量符号
-        const auto& src = getOperand(1);
-        if (src.isGlobalSymbol()) {
-            // 使用全局变量自身的类型信息
-            return src.getRegType();
-        }
-        
-        // 如果目标寄存器已经有类型信息，优先使用
-        if (operands[0].getRegType() != ARMRegType::POINTER) {
-            return operands[0].getRegType();
-        }
-    }
-    
-    // 3. 处理STR指令的源寄存器
-    if (type == ARMInstrType::STR && opIndex == 0) {
-        // 如果源操作数已经有类型信息，优先使用
-        if (operands[0].getRegType() != ARMRegType::POINTER) {
-            return operands[0].getRegType();
-        }
-    }
-    
-    // 4. 处理MOV指令
-    if (type == ARMInstrType::MOV && opIndex == 0) {
-        // 目标寄存器类型应该与源寄存器匹配
-        if (operands.size() > 1) {
-            // 如果源操作数是立即数，默认使用INT类型
-            if (operands[1].isImmediate()) {
-                return ARMRegType::INTEGER;
-            }
-            // 否则使用源寄存器的类型
-            return operands[1].getRegType();
-        }
-    }
-    
-    // 5. 算术指令默认使用INT寄存器
-    if (type == ARMInstrType::ADD || type == ARMInstrType::SUB || 
-        type == ARMInstrType::MUL || type == ARMInstrType::SDIV||
-        type == ARMInstrType::NEG) {
-        return ARMRegType::INTEGER;
-    }
-    
-    // 6. 浮点指令使用FLOAT寄存器
-    if (type == ARMInstrType::FADD || type == ARMInstrType::FSUB || 
-        type == ARMInstrType::FMUL || type == ARMInstrType::FDIV ||
-        type == ARMInstrType::FNEG ||type == ARMInstrType::FCVT) {
-        return ARMRegType::FLOAT;
-    }
-    
-    // 默认使用地址寄存器类型
-    return ARMRegType::POINTER;
-}
+
 
 bool ARMInstruction::supportsExtension(ARMInstrType instrType) {
     // 基于ARM64官方文档的指令扩展支持映射表

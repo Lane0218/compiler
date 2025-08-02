@@ -346,15 +346,7 @@ public:
     // 替换虚拟寄存器为物理寄存器
     void replaceVirtualRegisters(const std::map<int, int>& regMapping);
 
-    /**
-     * @brief 根据指令类型确定寄存器使用情况
-     * 
-     * 判断指定操作数是否应使用特定寄存器类型
-     * 
-     * @param opIndex 操作数索引
-     * @return 适合该操作数的寄存器类型
-     */
-    ARMRegType determineRegisterType(size_t opIndex) const;
+
     
     /**
      * @brief 获取指令的字符串表示

@@ -1172,9 +1172,18 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
         int            resultReg = getOrCreateVirtualRegister(callInst);
         VRegType       regType = TypeConverter::convertIRTypeToVRegType(callInst->getType());
         MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
-        // 函数返回值寄存器 x0
-        MachineOperand physical_0= OperandFactory::createPhysicalReg(0,regType);
-        auto moveMachineInst= InstructionFactory::createMove(result,physical_0);
+
+        // 根据返回值类型选择正确的物理寄存器
+        MachineOperand returnReg;
+        if (regType == VRegType::FLOAT) {
+            // 浮点返回值在s0寄存器中
+            returnReg = OperandFactory::createPhysicalReg(0, regType);
+        } else {
+            // 整数/指针返回值在x0寄存器中
+            returnReg = OperandFactory::createPhysicalReg(0, regType);
+        }
+
+        auto moveMachineInst= InstructionFactory::createMove(result, returnReg);
         currentMBB->addInstruction(std::move(moveMachineInst));
     }
 

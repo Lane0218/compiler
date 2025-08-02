@@ -205,7 +205,8 @@ MachineOperand OperandFactory::createTempVirtualReg(VRegType type)
 MachineOperand OperandFactory::createPhysicalReg(int regId, VRegType type)
 {
     DEBUG_VERBOSE("OperandFactory: creating physical register r" + std::to_string(regId) + " (" + TypeConverter::getTypeName(type) + ")");
-    return MachineOperand::createRegister(RegisterManager::getPhysicalRegister(regId), type);
+    bool isFloat = (type == VRegType::FLOAT);
+    return MachineOperand::createRegister(RegisterManager::getPhysicalRegister(regId, isFloat), type);
 }
 
 MachineOperand OperandFactory::createImmediate(int32_t value)
