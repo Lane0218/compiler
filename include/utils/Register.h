@@ -17,9 +17,9 @@ enum class RegisterType {
 // 转换函数
 inline const char* registerTypeToString(RegisterType type) {
     switch (type) {
-        case RegisterType::INTEGER: return "INTEGER";
-        case RegisterType::FLOAT:   return "FLOAT";
-        case RegisterType::POINTER: return "POINTER";
+        case RegisterType::INTEGER: return "INTEGER";//32, w
+        case RegisterType::FLOAT:   return "FLOAT";//64, s
+        case RegisterType::POINTER: return "POINTER";//64，x
         default: return "UNKNOWN";
     }
 }

@@ -1201,7 +1201,7 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
 
     // 🔥 强制所有基址指针都是 Pointer 类型
     if (basePtr.isAllocatedRegister()) {
-        basePtr = OperandFactory::createVirtualReg(basePtr.getRegister(), VRegType::POINTER);
+        basePtr = OperandFactory::createVirtualReg(basePtr.getRegister(), RegisterType::POINTER);
     }
 
     // 只对栈参数进行加载，全局变量已经在 createOperandFromValueAndDeglobalize 中处理
@@ -1213,7 +1213,7 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
         if (isStackParam) {
             // 🔥 栈参数需要先加载到寄存器，强制 Pointer 类型
             int lhsrReg = getOrCreateVirtualRegister(baseValue);
-            MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, VRegType::POINTER);
+            MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, RegisterType::POINTER);
 
             auto loadInst = InstructionFactory::createLoad(lhsr, basePtr);
             loadInst->setComment("Load stack parameter " + baseValue->getName() + " for GEP");
@@ -1227,7 +1227,7 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
 
     // 创建结果寄存器（GEP 结果永远是指针类型）
     int resultReg = getOrCreateVirtualRegister(gepInst);
-    MachineOperand result = OperandFactory::createVirtualReg(resultReg, VRegType::POINTER);
+    MachineOperand result = OperandFactory::createVirtualReg(resultReg, RegisterType::POINTER);
 
     // 验证并获取偏移信息
     if (!gepInst->offsetInfo_) {

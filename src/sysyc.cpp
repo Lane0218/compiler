@@ -543,7 +543,15 @@ int main(int argc, char **argv)
         // } else {
         //     Utils::Debug::info("ARM instruction-level optimization skipped (disabled)");
         // }
-        
+
+        // 1. ReplaceAllocas（RA前）：vreg → FrameIndex
+        Utils::Debug::info("Replacing allocas with FrameIndex...");
+        for (auto& func : armModule->getFunctions()) {
+            if (!func->getExternal()) {
+                armModule->ReplaceAllocas(func.get());
+            }
+        }
+        Utils::Debug::info("Alloca replacement completed");
         // 寄存器分配
         Utils::Debug::info("Starting register allocation...");
         Target::ARM::ARMRegisterAllocator regAllocator;
@@ -566,25 +574,25 @@ int main(int argc, char **argv)
         } else {
             Utils::Debug::info("Register allocation completed successfully");
         }
-        // 计算栈布局
+       
+
+        // 2. calculateStackLayout（RA后）：根据spill/locals最终大小，计算所有FrameIndex的真实偏移
         Utils::Debug::info("Calculating stack layout...");
         for (auto& func : armModule->getFunctions()) {
             if (!func->getExternal()) {
-                // 调用ARMModule的栈布局计算方法
                 armModule->calculateStackLayout(func.get());
             }
         }
         Utils::Debug::info("Stack layout calculation completed");
 
-        // replace  alloca
-        Utils::Debug::info("Calculating alloca replace...");
+        // 3. resolveFrameIndices（RA后）：FrameIndex → [fp, offset]
+        Utils::Debug::info("Resolving FrameIndices...");
         for (auto& func : armModule->getFunctions()) {
             if (!func->getExternal()) {
-                // 调用ARMModule的栈布局计算方法
-                armModule->ReplaceAllocas(func.get());
+                armModule->resolveFrameIndices(func.get());
             }
         }
-        Utils::Debug::info("Alloca replace calculation completed");
+        Utils::Debug::info("FrameIndex resolution completed");
 
         //CallerSavedReg
         Utils::Debug::info("Calculating CallerSavedReg...");

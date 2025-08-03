@@ -75,11 +75,6 @@ private:
     // 大立即数处理辅助函数
     void printLargeImmediateLoad(int64_t imm, const std::string& destReg);
 
-    // 寄存器保护函数
-    void printCalleeSavedPreservation(ARMFunction* func);
-    void printCalleeSavedRestoration(ARMFunction* func);
-    void printRegisterSave(int physReg, int stackOffset, bool isFloat);
-    void printRegisterRestore(int physReg, int stackOffset, bool isFloat);
     bool isValidOffset(int offset);
     
 public:

@@ -222,10 +222,11 @@ namespace ARM
             {
                 if (alloca)
                 {
-                    func->allocas[regNum] = 1;
-                    Utils::Debug::debug("record alloca: " + std::to_string(func->allocas[regNum]));
+                    // 使用FrameIndex系统，这里只是标记为alloca
+                    armOpr.setAlloca(true);
+                    Utils::Debug::debug("record alloca: " + std::to_string(regNum));
                 }
-                else if (func->allocas.find(regNum) != func->allocas.end())
+                else if (func->isAllocaVReg(regNum))
                     armOpr.setAlloca(true);
             }
             return armOpr;
@@ -311,13 +312,13 @@ namespace ARM
                                  " -> SP偏移 " + std::to_string(adjustedOffset));
 
             auto armOpr = ARMOperand::createMemory(regNum, adjustedOffset);
-            if (func->allocas.find(regNum) != func->allocas.end())
+            if (func->isAllocaVReg(regNum))
                 armOpr.setAlloca(true);
             return armOpr;
         }
 
         auto armOpr = ARMOperand::createMemory(regNum, offset);
-        if (func->allocas.find(regNum) != func->allocas.end())
+        if (func->isAllocaVReg(regNum))
             armOpr.setAlloca(true);
         return armOpr;
     }
@@ -859,224 +860,132 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
         break;
     }
     case MIR::MachineOpcode::MOVE:
-    case MIR::MachineOpcode::COPY:
-    {
-        // 检查是否是来自比较结果的零扩展
-        std::string comment = mirInst->getComment();
-        if (comment.find("needs CSET in ARM") != std::string::npos)
-        {
-            // 这是一个需要CSET指令的零扩展
-            // 但是CSET指令已经在比较指令中生成了，这里只需要普通的MOV
-            // 继续执行普通的MOV指令处理
+    case MIR::MachineOpcode::COPY: {
+        auto dst = convertOperand(mirInst->getOperand(0), func);
+        const auto &srcOp = mirInst->getOperand(1);
+    
+        // ======================
+        // 1. ALLOCA 寄存器（地址获取）
+        // ======================
+        if (srcOp.isAllocatedRegister() && func->isAllocaVReg(srcOp.getRegister())) {
+            // 生成 MOV: dst = <alloca占位>，让ReplaceAllocas阶段处理
+            auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+            movInst->addOperand(dst);
+            movInst->addOperand(convertOperand(srcOp, func)); // 占位，ReplaceAllocas会替换
+            armInsts.push_back(std::move(movInst));
+            break;
         }
-
-        // 添加操作数
-        if (mirInst->getNumOperands() >= 2)
-        {
-            auto        dst = convertOperand(mirInst->getOperand(0), func); // 目标寄存器
-            const auto &srcOp = mirInst->getOperand(1);
-
-            // 检查移动类型
+    
+        // ======================
+        // 2. 内存写（STR）
+        // ======================
+        if (dst.isMemory()) {
+            auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
+    
+            if (srcOp.isImmediate()) {
+                int64_t imm = srcOp.getImmediate();
+                int tempReg = RegisterManager::allocateARMTempRegister(ARMRegType::INTEGER);
+    
+                if (isLegalImmediate(imm, 0)) {
+                    auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                    movInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::INTEGER));
+                    movInst->addOperand(ARMOperand::createImmediate(imm));
+                    armInsts.push_back(std::move(movInst));
+                } else {
+                    auto loadSeq = currentModule->loadLargeImmediate(imm, tempReg, ARMRegType::INTEGER);
+                    for (auto &inst : loadSeq) armInsts.push_back(std::move(inst));
+                }
+                strInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::INTEGER));
+            } else {
+                strInst->addOperand(convertOperand(srcOp, func));
+            }
+    
+            strInst->addOperand(dst);
+            armInsts.push_back(std::move(strInst));
+            break;
+        }
+    
+        // ======================
+        // 3. 内存读（LDR）
+        // ======================
+        auto srcConv = convertOperand(srcOp, func);
+        if (srcConv.isMemory()) {
+            auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
+            ldrInst->addOperand(dst);
+            ldrInst->addOperand(srcConv);
+            armInsts.push_back(std::move(ldrInst));
+            break;
+        }
+    
+        // ======================
+        // 4. 立即数 → 寄存器
+        // ======================
+        if (srcOp.isImmediate()) {
+            int64_t imm = srcOp.getImmediate();
             bool dstIsFloat = (dst.getRegType() == ARMRegType::FLOAT);
-            bool srcIsFloat = (srcOp.isAllocatedRegister() && srcOp.getRegType() == MIR::VRegType::FLOAT);
-            bool isFloatMove = dstIsFloat || srcIsFloat;
-
-            if (isFloatMove)
-            {
-                // 涉及浮点寄存器的移动
-                if (srcOp.isImmediate())
-                {
-                    // 立即数到浮点寄存器：类似FCVT的处理
-                    int64_t immValue = srcOp.getImmediate();
-                    Utils::Debug::info("[MOVE浮点] 处理立即数到浮点寄存器: " + std::to_string(immValue));
-
-                    // 基于MIR操作数类型判断是否为浮点常量，而不是硬编码数值
-                    bool isFloatConstant = (mirInst->getOperand(1).getType() == MIR::OperandType::FloatImmediate);
-
-                    if (immValue == 0)
-                    {
-                        // 特殊处理：0使用wzr寄存器转换
-                        Utils::Debug::info("[MOVE浮点] 立即数0，使用wzr寄存器转换");
-                        auto scvtfInst = std::make_unique<ARMInstruction>(ARMInstrType::SCVTF);
-                        scvtfInst->addOperand(dst);
-                        scvtfInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(31), ARMRegType::INTEGER)); // wzr
-                        armInsts.push_back(std::move(scvtfInst));
-                    }
-                    else if (isFloatConstant)
-                    {
-                        // 浮点常量：将位模式直接解释为浮点数，使用fmov指令
-                        Utils::Debug::info("[MOVE浮点] 浮点常量，使用fmov指令直接传输位模式");
-
-                        // 创建临时整数寄存器（32位整数）
-                        int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
-
-                        // 加载浮点数位模式到临时整数寄存器
-                        auto loadSeq = currentModule->loadLargeImmediate(static_cast<uint32_t>(immValue), tempReg, ARMRegType::INTEGER);
-                        for (auto &inst : loadSeq)
-                        {
-                            armInsts.push_back(std::move(inst));
-                        }
-
-                        // 使用fmov指令将整数寄存器的位模式直接传输到浮点寄存器
-                        auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-                        fmovInst->addOperand(dst);
-                        fmovInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::INTEGER));
-                        armInsts.push_back(std::move(fmovInst));
-                    }
-                    else
-                    {
-                        // 普通整数立即数：转换为浮点数
-                        Utils::Debug::info("[MOVE浮点] 普通整数立即数，使用scvtf转换");
-
-                        // 创建临时整数寄存器（32位整数）
-                        int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
-
-                        // 加载立即数到临时整数寄存器
-                        auto loadSeq = currentModule->loadLargeImmediate(immValue, tempReg, ARMRegType::INTEGER);
-                        for (auto &inst : loadSeq)
-                        {
-                            armInsts.push_back(std::move(inst));
-                        }
-
-                        // 转换整数寄存器到浮点寄存器
-                        auto scvtfInst = std::make_unique<ARMInstruction>(ARMInstrType::SCVTF);
-                        scvtfInst->addOperand(dst);
-                        scvtfInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::INTEGER));
-                        armInsts.push_back(std::move(scvtfInst));
-                    }
-                }
-                else if (dstIsFloat && srcIsFloat)
-                {
-                    // 浮点寄存器到浮点寄存器的移动，使用FMOV指令
-                    Utils::Debug::info("[MOVE浮点] 浮点寄存器到浮点寄存器移动");
+            bool isFloatConstant = (srcOp.getType() == MIR::OperandType::FloatImmediate);
+    
+            if (dstIsFloat) {
+                if (imm == 0) {
+                    // 浮点 0：使用 wzr 转换
+                    auto scvtfInst = std::make_unique<ARMInstruction>(ARMInstrType::SCVTF);
+                    scvtfInst->addOperand(dst);
+                    scvtfInst->addOperand(ARMOperand::createRegister(31, ARMRegType::INTEGER)); // wzr
+                    armInsts.push_back(std::move(scvtfInst));
+                } else if (isFloatConstant) {
+                    // 浮点常量：位模式传输
+                    int tempReg = RegisterManager::allocateARMTempRegister(ARMRegType::INTEGER);
+                    auto loadSeq = currentModule->loadLargeImmediate(static_cast<uint32_t>(imm), tempReg, ARMRegType::INTEGER);
+                    for (auto &inst : loadSeq) armInsts.push_back(std::move(inst));
                     auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
                     fmovInst->addOperand(dst);
-                    fmovInst->addOperand(convertOperand(srcOp, func));
+                    fmovInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::INTEGER));
                     armInsts.push_back(std::move(fmovInst));
+                } else {
+                    // 整数立即数 → 浮点寄存器
+                    int tempReg = RegisterManager::allocateARMTempRegister(ARMRegType::INTEGER);
+                    auto loadSeq = currentModule->loadLargeImmediate(imm, tempReg, ARMRegType::INTEGER);
+                    for (auto &inst : loadSeq) armInsts.push_back(std::move(inst));
+                    auto scvtfInst = std::make_unique<ARMInstruction>(ARMInstrType::SCVTF);
+                    scvtfInst->addOperand(dst);
+                    scvtfInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::INTEGER));
+                    armInsts.push_back(std::move(scvtfInst));
                 }
-                else if (dstIsFloat && !srcIsFloat)
-                {
-                    // 整数寄存器到浮点寄存器的移动，使用FMOV指令
-                    Utils::Debug::info("[MOVE浮点] 整数寄存器到浮点寄存器移动");
-                    auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-                    fmovInst->addOperand(dst);
-                    fmovInst->addOperand(convertOperand(srcOp, func));
-                    armInsts.push_back(std::move(fmovInst));
-                }
-                else if (!dstIsFloat && srcIsFloat)
-                {
-                    // 浮点寄存器到整数寄存器的移动，使用FMOV指令
-                    Utils::Debug::info("[MOVE浮点] 浮点寄存器到整数寄存器移动");
-                    auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-                    fmovInst->addOperand(dst);
-                    fmovInst->addOperand(convertOperand(srcOp, func));
-                    armInsts.push_back(std::move(fmovInst));
+            } else {
+                // 整数寄存器立即数
+                if (isLegalImmediate(imm, 0)) {
+                    auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                    movInst->addOperand(dst);
+                    movInst->addOperand(ARMOperand::createImmediate(imm));
+                    armInsts.push_back(std::move(movInst));
+                } else {
+                    auto loadSeq = currentModule->loadLargeImmediate(imm, dst.getValue(), ARMRegType::INTEGER);
+                    for (auto &inst : loadSeq) armInsts.push_back(std::move(inst));
                 }
             }
-            else
-            {
-                // 整数寄存器移动，但需要检查是否为浮点常量
-                if (srcOp.isImmediate())
-                {
-                    int64_t imm = srcOp.getImmediate();
-
-                    // 基于MIR操作数类型判断是否为浮点常量，而不是硬编码数值
-                    bool isFloatConstant = (mirInst->getOperand(1).getType() == MIR::OperandType::FloatImmediate);
-
-                    if (isFloatConstant)
-                    {
-                        // 这是浮点常量，需要特殊处理
-                        // 先加载到整数寄存器，然后使用fmov移动到浮点寄存器
-                        Utils::Debug::info("[MOVE] 处理浮点常量到物理寄存器的移动");
-
-                        // 创建临时整数寄存器（32位整数）
-                        int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
-
-                        // 加载立即数到临时整数寄存器
-                        auto loadSeq = currentModule->loadLargeImmediate(imm, tempReg, ARMRegType::INTEGER);
-                        for (auto &inst : loadSeq)
-                        {
-                            armInsts.push_back(std::move(inst));
-                        }
-
-                        // 使用fmov指令将整数寄存器内容移动到浮点寄存器
-                        auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-                        // 目标应该是浮点寄存器（s0而不是w0）
-                        auto floatDst = ARMOperand::createRegister(dst.getValue(), ARMRegType::FLOAT);
-                        auto intSrc = ARMOperand::createRegister(tempReg, ARMRegType::INTEGER);
-                        fmovInst->addOperand(floatDst);
-                        fmovInst->addOperand(intSrc);
-                        armInsts.push_back(std::move(fmovInst));
-                    }
-                    else
-                    {
-                        // 普通整数立即数，使用MOV指令
-                        auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-
-                        // 检查立即数是否合法
-                        if (isLegalImmediate(imm, 0))
-                        {
-                            movInst->addOperand(dst);
-                            movInst->addOperand(convertOperand(srcOp, func));
-                            armInsts.push_back(std::move(movInst));
-                        }
-                        else
-                        {
-                            // 立即数不合法，需要使用加载序列
-                            // 注意：使用dst中的寄存器值作为目标寄存器
-                            auto loadSeq = currentModule->loadLargeImmediate(imm, dst.getValue(), ARMRegType::INTEGER);
-
-                            for (auto &inst : loadSeq)
-                            {
-                                armInsts.push_back(std::move(inst));
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    // 源操作数是寄存器或内存，需要检查类型
-                    // 特殊处理：如果源操作数是alloca寄存器，需要生成获取其地址的指令
-                    if (srcOp.isAllocatedRegister() && func && func->allocas.find(srcOp.getRegister()) != func->allocas.end())
-                    {
-                        // 这是一个alloca寄存器，需要生成获取其地址的指令
-                        Utils::Debug::info("[MOVE] 处理alloca寄存器 " + std::to_string(srcOp.getRegister()) + " 的地址获取");
-
-                        // 生成SUB指令：dst = x29 - offset
-                        // 这里我们暂时使用一个占位符，实际的偏移量会在ReplaceAllocas阶段计算
-                        auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
-                        subInst->addOperand(dst);
-                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER)); // x29 (frame pointer)
-                        // 使用alloca寄存器作为占位符，稍后在ReplaceAllocas中替换
-                        auto src = convertOperand(srcOp, func);
-                        subInst->addOperand(src);
-                        armInsts.push_back(std::move(subInst));
-                    }
-                    else
-                    {
-                        auto src = convertOperand(srcOp, func);
-                        if (src.isMemory())
-                        {
-                            // 源操作数是内存地址，需要使用LDR指令而不是MOV
-                            auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
-                            ldrInst->addOperand(dst);
-                            ldrInst->addOperand(src);
-                            armInsts.push_back(std::move(ldrInst));
-                        }
-                        else
-                        {
-                            // 源操作数是寄存器，直接生成MOV指令
-                            auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                            movInst->addOperand(dst);
-                            movInst->addOperand(src);
-                            armInsts.push_back(std::move(movInst));
-                        }
-                    }
-                }
-            }
+            break;
+        }
+    
+        // ======================
+        // 5. 寄存器 ↔ 寄存器
+        // ======================
+        bool dstIsFloat = (dst.getRegType() == ARMRegType::FLOAT);
+        bool srcIsFloat = (srcOp.isAllocatedRegister() && srcOp.getRegType() == MIR::VRegType::FLOAT);
+    
+        if (dstIsFloat || srcIsFloat) {
+            auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
+            fmovInst->addOperand(dst);
+            fmovInst->addOperand(srcConv);
+            armInsts.push_back(std::move(fmovInst));
+        } else {
+            auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+            movInst->addOperand(dst);
+            movInst->addOperand(srcConv);
+            armInsts.push_back(std::move(movInst));
         }
         break;
     }
+    
     case MIR::MachineOpcode::CMP:
     {
         // 比较指令 - 需要区分整数比较和浮点比较
@@ -1216,52 +1125,28 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
 
     switch (mirInst->getOpcode())
     {
-    case MIR::MachineOpcode::ALLOCA:
-    {
-        // ALLOCA指令：在栈上分配内存
-        // 在ARM中，不再单独调整SP，而是使用函数序言统一分配栈空间
-        if (mirInst->getNumOperands() >= 2)
-        {
-            // 目标操作数 - 存储分配内存的地址
+        case MIR::MachineOpcode::ALLOCA: {
             auto dstOp = convertOperand(mirInst->getOperand(0), func, 1);
-            int  VirReg = dstOp.getValue();
-
-            // *** 重要修复 - 栈对齐管理 ***
-            // 为每个变量使用固定的寄存器，不再依赖传入的目标寄存器
-            // 我们使用x19和x20作为变量地址寄存器，不使用x0-x7
-
-            // 根据变量的序号决定使用哪个寄存器
-
-            // 第二个操作数是分配的大小
-            int allocSize = 4; // 默认大小为4字节（int）
+            int vreg = dstOp.getValue();
+        
+            int allocSize = 4;
             if (mirInst->getOperand(1).isImmediate())
-            {
                 allocSize = mirInst->getOperand(1).getImmediate();
-            }
-
-            // 保存栈帧中变量的偏移量
-            if (func)
-            {
-                // 记录到module的变量分配系统中，而不是直接使用func的成员变量
-                // 获取ARMModule实例
-                MIR::MachineFunction *mirFunc = mirInst->getParent()->getParent();
-                ARMFunction          *armFunc = functionMap[mirFunc];
-                ARMModule            *module = static_cast<ARMModule *>(armFunc->getParent());
-                if (module)
-                {
-                    module->recordVarAllocation(armFunc, VirReg, allocSize);
-                    Utils::Debug::verbose("为变量" + RegPrinter::formatVReg(VirReg) + "分配栈空间，大小: " + std::to_string(allocSize) + "字节");
-                }
-            }
-
-            // 我们不再需要生成实际的栈分配指令，因为我们在函数序言中一次性分配所有栈空间
-            // 并且我们将直接使用帧指针相对偏移来访问栈变量
-
-            // 代替addInst方法，我们不生成指令，只记录栈变量信息
-            Utils::Debug::verbose("记录栈变量: " + RegPrinter::formatVReg(VirReg));
+        
+            int frameIndex = func->createFrameIndex(vreg, allocSize);
+            ARMModule* module = static_cast<ARMModule*>(func->getParent());
+            int estOff = module->estimateFrameIndexOffset(func, frameIndex);
+        
+            // 直接生成 ADD dst, x29, #offset
+            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+            addInst->addOperand(dstOp);
+            addInst->addOperand(ARMOperand::createRegister(29, ARMRegType::POINTER)); // FP
+            addInst->addOperand(ARMOperand::createImmediate(estOff));
+            armInsts.push_back(std::move(addInst));
+            break;
         }
-        break;
-    }
+        
+        
     case MIR::MachineOpcode::LOAD:
     {
         // 检查是否是从全局变量加载

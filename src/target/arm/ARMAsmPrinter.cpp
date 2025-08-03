@@ -108,7 +108,7 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
     printARMFunctionPrologue(func);
 
     // 保存callee-saved寄存器
-    printCalleeSavedPreservation(func);
+    //printCalleeSavedPreservation(func);
     
     // 打印每个基本块
     const auto &blocks = func->getBasicBlocks();
@@ -161,7 +161,7 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
         }
         
         // 恢复callee-saved寄存器
-        printCalleeSavedRestoration(func);
+        //printCalleeSavedRestoration(func);
 
         // 打印函数尾声
         Utils::Debug::verbose("生成函数尾声 (最后一个基本块)");
@@ -175,7 +175,7 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
         indentLevel--;
     } else {
         // 如果没有显式的返回指令，先恢复callee-saved寄存器，然后打印函数尾声
-        printCalleeSavedRestoration(func);
+        //printCalleeSavedRestoration(func);
 
         Utils::Debug::verbose("生成函数尾声");
         printARMFunctionEpilogue(func);
@@ -238,7 +238,7 @@ void ARMAsmPrinter::printARMBasicBlockWithStackCheck(const ARMBasicBlock *block,
             // 检查是否为RET指令，如果是则先恢复寄存器和生成函数尾声
             if (armInst->getType() == ::ARM::Opcode::RET) {
                 Utils::Debug::info("在基本块 " + block->getName() + " 中发现RET指令，恢复寄存器并生成函数尾声");
-                printCalleeSavedRestoration(block->getParent());
+                //printCalleeSavedRestoration(block->getParent());
                 printARMFunctionEpilogue(block->getParent());
             }
             
@@ -279,7 +279,7 @@ void ARMAsmPrinter::printARMBasicBlock(const ARMBasicBlock *block)
         // 检查是否为RET指令，如果是则先恢复寄存器和生成函数尾声
         if (armInst->getType() == ::ARM::Opcode::RET) {
             Utils::Debug::info("在基本块 " + block->getName() + " 中发现RET指令，恢复寄存器并生成函数尾声");
-            printCalleeSavedRestoration(block->getParent());
+            //printCalleeSavedRestoration(block->getParent());
             printARMFunctionEpilogue(block->getParent());
         }
         
@@ -385,55 +385,32 @@ void ARMAsmPrinter::printARMGlobalData(const ARMModule *module) {
     }
 }
 
-
-// ARM函数序言
 void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
 {
-    // 打印函数序言注释
     printIndent();
     os << "// 函数序言\n";
 
-    // 计算需要保存的callee-saved寄存器数量
-    const auto& usedCalleeSaved = func->usedCalleesaved;
-    int calleeSavedCount = usedCalleeSaved.size();
+    // 从 calculateStackLayout 获取总栈帧大小（已经 16B 对齐）
+    int totalStack = func->getStackFrameSize();
 
-    // 计算总的栈帧大小：基础16字节 + callee-saved寄存器空间
-    int calleeSavedSpace = ((calleeSavedCount + 1) / 2) * 16; // 每对寄存器16字节，向上取整
-
-    // 不再为caller-saved寄存器分配额外的保护空间，因为addCallerSaved_and_adjustLocalVariable
-    // 已经处理了函数调用时的寄存器保存和恢复，而insertCallerSavedPreservationCode
-    // 处理跨函数调用存活的寄存器保护（使用自己的栈槽分配）
-    int callerSavedProtectionSpace = 0;
-
-    int totalStackSize = 16 + calleeSavedSpace + callerSavedProtectionSpace;
-
-    // 保存帧指针和链接寄存器，同时分配足够的栈空间
-    // 处理大立即数：ARM64 STP指令立即数范围是-512到504（8字节对齐）
-    printIndent();
-    if (totalStackSize <= 504) {
-        // 立即数在范围内，直接使用一条STP指令
-        os << "stp x29, x30, [sp, #-" << totalStackSize << "]!\n";
-    } else {
-        // 立即数超出范围，需要分解为多条指令
-        // 1. 先调整栈指针
-        printLargeImmediateLoad(totalStackSize, "x16");
-        printIndent();
-        os << "sub sp, sp, x16\n";
-        printIndent();
-        // 2. 再保存寄存器到栈顶
-        os << "stp x29, x30, [sp]\n";
-    }
-
-    // 设置帧指针
+    // 1. 保存 x29/x30 并建立帧指针
+    os << "stp x29, x30, [sp, #-16]!\n";
     printIndent();
     os << "mov x29, sp\n";
+    printIndent();
 
-    // 保存使用的callee-saved寄存器
-    if (!usedCalleeSaved.empty()) {
+    // 2. 分配栈帧
+    if (totalStack > 0) {
+        os << "sub sp, sp, #" << totalStack << "\n";
         printIndent();
-        os << "// 保存被调用者保存的寄存器\n";
+    }
 
-        // 分离整数和浮点寄存器
+    // 3. 保存 callee-saved 寄存器
+    const auto &usedCalleeSaved = func->usedCalleesaved;
+    if (!usedCalleeSaved.empty()) {
+        os << "// 保存被调用者保存的寄存器\n";
+        printIndent();
+
         std::vector<int> intRegsToSave;
         std::vector<int> fpRegsToSave;
 
@@ -444,112 +421,54 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
                 fpRegsToSave.push_back(reg);
             }
         }
-
         std::sort(intRegsToSave.begin(), intRegsToSave.end());
         std::sort(fpRegsToSave.begin(), fpRegsToSave.end());
 
-        int offset = 16; // 从x29, x30之后开始
+        // 起始偏移（负数，从 [fp, #-16] 开始）
+        int offset = func->getCalleeSavedAreaOffset();
 
         // 保存整数寄存器
         for (size_t i = 0; i < intRegsToSave.size(); i += 2) {
             printIndent();
             if (i + 1 < intRegsToSave.size()) {
-                // 成对保存
                 int reg1 = intRegsToSave[i] - RegID::PHYS_GPR_BASE;
                 int reg2 = intRegsToSave[i + 1] - RegID::PHYS_GPR_BASE;
                 os << "stp x" << reg1 << ", x" << reg2
-                   << ", [sp, #" << offset << "]\n";
+                   << ", [fp, #" << offset << "]\n";
             } else {
-                // 单个保存
                 int reg = intRegsToSave[i] - RegID::PHYS_GPR_BASE;
-                os << "str x" << reg << ", [sp, #" << offset << "]\n";
+                os << "str x" << reg << ", [fp, #" << offset << "]\n";
             }
-            offset += 16;
+            offset -= 16; // 下一组向下移动
         }
 
         // 保存浮点寄存器
         for (size_t i = 0; i < fpRegsToSave.size(); i += 2) {
             printIndent();
             if (i + 1 < fpRegsToSave.size()) {
-                // 成对保存浮点寄存器
                 int reg1 = fpRegsToSave[i] - RegID::PHYS_FPR_BASE;
                 int reg2 = fpRegsToSave[i + 1] - RegID::PHYS_FPR_BASE;
                 os << "stp d" << reg1 << ", d" << reg2
-                   << ", [sp, #" << offset << "]\n";
+                   << ", [fp, #" << offset << "]\n";
             } else {
-                // 单个保存浮点寄存器
                 int reg = fpRegsToSave[i] - RegID::PHYS_FPR_BASE;
-                os << "str d" << reg << ", [sp, #" << offset << "]\n";
+                os << "str d" << reg << ", [fp, #" << offset << "]\n";
             }
-            offset += 16;
-        }
-    }
-
-    // 如果有额外的栈帧大小，分配栈空间
-    int additionalStackSize = func->getStackFrameSize();
-    if (additionalStackSize > 0) {
-        // 确保栈对齐到16字节 - ARM64 ABI要求
-        if (additionalStackSize % 16 != 0) {
-            additionalStackSize = (additionalStackSize + 15) & ~15;
-        }
-
-        // 处理大立即数：ARM64 SUB指令立即数范围是0-4095
-        if (additionalStackSize <= 4095) {
-            // 立即数在范围内，直接使用一条SUB指令
-            printIndent();
-            os << "sub sp, sp, #" << additionalStackSize << "\n";
-        } else {
-            // 立即数超出范围，需要分解为多条指令
-            // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
-            // 在函数序言阶段使用x16是安全的，因为此时还没有执行用户代码
-            printLargeImmediateLoad(additionalStackSize, "x16");
-
-            // 使用寄存器进行栈指针调整
-            printIndent();
-            os << "sub sp, sp, x16\n";
+            offset -= 16; // 下一组向下移动
         }
     }
 }
 
-// ARM函数尾声
 void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
 {
-    // 打印函数尾声注释
     printIndent();
     os << "// 函数尾声\n";
 
-    // 如果有额外的栈帧大小，释放栈空间
-    int additionalStackSize = func->getStackFrameSize();
-    if (additionalStackSize > 0) {
-        // 确保栈对齐到16字节 - ARM64 ABI要求
-        if (additionalStackSize % 16 != 0) {
-            additionalStackSize = (additionalStackSize + 15) & ~15;
-        }
-
-        // 处理大立即数：ARM64 ADD指令立即数范围是0-4095
-        if (additionalStackSize <= 4095) {
-            // 立即数在范围内，直接使用一条ADD指令
-            printIndent();
-            os << "add sp, sp, #" << additionalStackSize << "\n";
-        } else {
-            // 立即数超出范围，需要分解为多条指令
-            // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
-            // 在函数尾声阶段使用x16是安全的，因为此时用户代码已经执行完毕
-            printLargeImmediateLoad(additionalStackSize, "x16");
-
-            // 使用寄存器进行栈指针调整
-            printIndent();
-            os << "add sp, sp, x16\n";
-        }
-    }
-
-    // 恢复使用的callee-saved寄存器
-    const auto& usedCalleeSaved = func->usedCalleesaved;
+    const auto &usedCalleeSaved = func->usedCalleesaved;
     if (!usedCalleeSaved.empty()) {
         printIndent();
         os << "// 恢复被调用者保存的寄存器\n";
 
-        // 分离整数和浮点寄存器
         std::vector<int> intRegsToRestore;
         std::vector<int> fpRegsToRestore;
 
@@ -560,74 +479,57 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
                 fpRegsToRestore.push_back(reg);
             }
         }
-
         std::sort(intRegsToRestore.begin(), intRegsToRestore.end());
         std::sort(fpRegsToRestore.begin(), fpRegsToRestore.end());
 
-        int offset = 16; // 从x29, x30之后开始
+        // 起始偏移（负数）
+        int offset = func->getCalleeSavedAreaOffset();
 
         // 恢复整数寄存器
         for (size_t i = 0; i < intRegsToRestore.size(); i += 2) {
             printIndent();
             if (i + 1 < intRegsToRestore.size()) {
-                // 成对恢复
                 int reg1 = intRegsToRestore[i] - RegID::PHYS_GPR_BASE;
                 int reg2 = intRegsToRestore[i + 1] - RegID::PHYS_GPR_BASE;
                 os << "ldp x" << reg1 << ", x" << reg2
-                   << ", [sp, #" << offset << "]\n";
+                   << ", [fp, #" << offset << "]\n";
             } else {
-                // 单个恢复
                 int reg = intRegsToRestore[i] - RegID::PHYS_GPR_BASE;
-                os << "ldr x" << reg << ", [sp, #" << offset << "]\n";
+                os << "ldr x" << reg << ", [fp, #" << offset << "]\n";
             }
-            offset += 16;
+            offset -= 16;
         }
 
         // 恢复浮点寄存器
         for (size_t i = 0; i < fpRegsToRestore.size(); i += 2) {
             printIndent();
             if (i + 1 < fpRegsToRestore.size()) {
-                // 成对恢复浮点寄存器
                 int reg1 = fpRegsToRestore[i] - RegID::PHYS_FPR_BASE;
                 int reg2 = fpRegsToRestore[i + 1] - RegID::PHYS_FPR_BASE;
                 os << "ldp d" << reg1 << ", d" << reg2
-                   << ", [sp, #" << offset << "]\n";
+                   << ", [fp, #" << offset << "]\n";
             } else {
-                // 单个恢复浮点寄存器
                 int reg = fpRegsToRestore[i] - RegID::PHYS_FPR_BASE;
-                os << "ldr d" << reg << ", [sp, #" << offset << "]\n";
+                os << "ldr d" << reg << ", [fp, #" << offset << "]\n";
             }
-            offset += 16;
+            offset -= 16;
         }
     }
 
-    // 计算总的栈帧大小并恢复帧指针和链接寄存器
-    int calleeSavedCount = usedCalleeSaved.size();
-    int calleeSavedSpace = ((calleeSavedCount + 1) / 2) * 16;
-
-    // 必须与序言中的计算保持一致，不再为caller-saved寄存器分配额外的保护空间
-    int callerSavedProtectionSpace = 0;
-    int totalStackSize = 16 + calleeSavedSpace + callerSavedProtectionSpace;
-
-    // 恢复帧指针和链接寄存器，同时释放栈空间
-    // 处理大立即数：ARM64 LDP指令立即数范围是-512到504（8字节对齐）
+    // 获取总栈帧大小
+    int totalStack = func->getStackFrameSize();
     printIndent();
-    if (totalStackSize <= 504) {
-        // 立即数在范围内，直接使用一条LDP指令
-        os << "ldp x29, x30, [sp], #" << totalStackSize << "\n";
-    } else {
-        // 立即数超出范围，需要分解为多条指令
-        // 1. 先恢复寄存器
-        os << "ldp x29, x30, [sp]\n";
+    // 释放局部变量等
+    if (totalStack > 0) {
+        os << "add sp, sp, #" << totalStack << "\n";
         printIndent();
-        // 2. 再调整栈指针
-        printLargeImmediateLoad(totalStackSize, "x16");
-        printIndent();
-        os << "add sp, sp, x16\n";
     }
 
-    // 注意：不再在这里添加ret指令，它会在返回指令的位置单独处理
+    // 恢复 x29/x30 并返回
+    os << "ldp x29, x30, [sp], #16\n";
+    printIndent();
 }
+
 
 // 格式化ARM操作数
 std::string ARMAsmPrinter::formatARMOperand(const ARMOperand &op)
@@ -786,62 +688,6 @@ void ARMAsmPrinter::alignToColumn(int column)
     }
 }
 
-// 寄存器保护函数实现
-void ARMAsmPrinter::printCalleeSavedPreservation(ARMFunction* func) {
-    if (func->usedCalleesaved.empty()) return;
-
-    printComment("保存callee-saved寄存器");
-
-    int stackOffset = 16; // 从帧指针后开始分配
-    for (int physReg : func->usedCalleesaved) {
-        bool isFloat = RegisterManager::isPhysicalFPR(physReg);
-        printRegisterSave(physReg, stackOffset, isFloat);
-        stackOffset += 8; // 每个寄存器占8字节
-    }
-}
-
-void ARMAsmPrinter::printCalleeSavedRestoration(ARMFunction* func) {
-    if (func->usedCalleesaved.empty()) return;
-
-    printComment("恢复callee-saved寄存器");
-
-    int stackOffset = 16;
-    for (int physReg : func->usedCalleesaved) {
-        bool isFloat = RegisterManager::isPhysicalFPR(physReg);
-        printRegisterRestore(physReg, stackOffset, isFloat);
-        stackOffset += 8;
-    }
-}
-
-void ARMAsmPrinter::printRegisterSave(int physReg, int stackOffset, bool isFloat) {
-    std::string regName = getRegisterName(physReg, isFloat);
-
-    if (isValidOffset(stackOffset)) {
-        // 正常偏移量：直接使用立即数
-        printIndent();
-        os << "str " << regName << ", [sp, #" << stackOffset << "]\n";
-    } else {
-        // 大偏移量：使用临时寄存器
-        printLargeImmediateLoad(stackOffset, "x16");
-        printIndent();
-        os << "str " << regName << ", [sp, x16]\n";
-    }
-}
-
-void ARMAsmPrinter::printRegisterRestore(int physReg, int stackOffset, bool isFloat) {
-    std::string regName = getRegisterName(physReg, isFloat);
-
-    if (isValidOffset(stackOffset)) {
-        // 正常偏移量：直接使用立即数
-        printIndent();
-        os << "ldr " << regName << ", [sp, #" << stackOffset << "]\n";
-    } else {
-        // 大偏移量：使用临时寄存器
-        printLargeImmediateLoad(stackOffset, "x16");
-        printIndent();
-        os << "ldr " << regName << ", [sp, x16]\n";
-    }
-}
 
 bool ARMAsmPrinter::isValidOffset(int offset) {
     return (offset >= -256 && offset <= 252 && (offset % 4 == 0));
