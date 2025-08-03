@@ -259,7 +259,7 @@ public:
     void addCallerSaved_and_adjustLocalVariable(ARMFunction* func);
 
     // 大立即数加载
-    std::vector<std::unique_ptr<ARMInstruction>> loadLargeImmediate(int64_t imm, int destReg);
+    std::vector<std::unique_ptr<ARMInstruction>> loadLargeImmediate(int64_t imm, int destReg, ARMRegType regType = ARMRegType::POINTER);
     
     // 寄存器宽度管理
     void recordRegWidthCheck() { regWidthStats.totalChecks++; }

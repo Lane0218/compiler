@@ -406,7 +406,7 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
     } else {
         // 立即数超出范围，需要分解为多条指令
         // 1. 先调整栈指针
-        os << "mov x16, #" << totalStackSize << "\n";
+        printLargeImmediateLoad(totalStackSize, "x16");
         printIndent();
         os << "sub sp, sp, x16\n";
         printIndent();
@@ -492,14 +492,7 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
             // 立即数超出范围，需要分解为多条指令
             // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
             // 在函数序言阶段使用x16是安全的，因为此时还没有执行用户代码
-            printIndent();
-            os << "mov x16, #" << (additionalStackSize & 0xFFFF) << "\n";
-
-            if (additionalStackSize > 0xFFFF) {
-                // 如果超过16位，需要使用MOVK指令设置高位
-                printIndent();
-                os << "movk x16, #" << ((additionalStackSize >> 16) & 0xFFFF) << ", lsl #16\n";
-            }
+            printLargeImmediateLoad(additionalStackSize, "x16");
 
             // 使用寄存器进行栈指针调整
             printIndent();
@@ -532,14 +525,7 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
             // 立即数超出范围，需要分解为多条指令
             // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
             // 在函数尾声阶段使用x16是安全的，因为此时用户代码已经执行完毕
-            printIndent();
-            os << "mov x16, #" << (additionalStackSize & 0xFFFF) << "\n";
-
-            if (additionalStackSize > 0xFFFF) {
-                // 如果超过16位，需要使用MOVK指令设置高位
-                printIndent();
-                os << "movk x16, #" << ((additionalStackSize >> 16) & 0xFFFF) << ", lsl #16\n";
-            }
+            printLargeImmediateLoad(additionalStackSize, "x16");
 
             // 使用寄存器进行栈指针调整
             printIndent();
@@ -625,7 +611,7 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
         os << "ldp x29, x30, [sp]\n";
         printIndent();
         // 2. 再调整栈指针
-        os << "mov x16, #" << totalStackSize << "\n";
+        printLargeImmediateLoad(totalStackSize, "x16");
         printIndent();
         os << "add sp, sp, x16\n";
     }
@@ -700,6 +686,71 @@ void ARMAsmPrinter::printDirective(const std::string &directive)
 std::string ARMAsmPrinter::generateTempLabel()
 {
     return ".L" + std::to_string(tempLabelCounter++);
+}
+
+// 大立即数处理辅助函数
+void ARMAsmPrinter::printLargeImmediateLoad(int64_t imm, const std::string& destReg)
+{
+    // 使用与ARMModule::loadLargeImmediate相同的逻辑，但输出汇编字符串
+    uint64_t value;
+    bool isNegative = (imm < 0);
+    if (isNegative) {
+        value = static_cast<uint64_t>(-imm);
+    } else {
+        value = static_cast<uint64_t>(imm);
+    }
+
+    // 分解为16位段
+    uint16_t low16 = value & 0xFFFF;
+    uint16_t mid16 = (value >> 16) & 0xFFFF;
+    uint16_t high16 = (value >> 32) & 0xFFFF;
+    uint16_t top16 = (value >> 48) & 0xFFFF;
+
+    // 生成MOVZ指令加载最低的非零16位段
+    bool firstMove = true;
+
+    if (low16 != 0 || (mid16 == 0 && high16 == 0 && top16 == 0)) {
+        printIndent();
+        os << "movz " << destReg << ", #" << low16 << ", lsl #0\n";
+        firstMove = false;
+    }
+
+    // 生成MOVK指令加载其他非零16位段
+    if (mid16 != 0) {
+        printIndent();
+        if (firstMove) {
+            os << "movz " << destReg << ", #" << mid16 << ", lsl #16\n";
+        } else {
+            os << "movk " << destReg << ", #" << mid16 << ", lsl #16\n";
+        }
+        firstMove = false;
+    }
+
+    if (high16 != 0) {
+        printIndent();
+        if (firstMove) {
+            os << "movz " << destReg << ", #" << high16 << ", lsl #32\n";
+        } else {
+            os << "movk " << destReg << ", #" << high16 << ", lsl #32\n";
+        }
+        firstMove = false;
+    }
+
+    if (top16 != 0) {
+        printIndent();
+        if (firstMove) {
+            os << "movz " << destReg << ", #" << top16 << ", lsl #48\n";
+        } else {
+            os << "movk " << destReg << ", #" << top16 << ", lsl #48\n";
+        }
+        firstMove = false;
+    }
+
+    // 如果是负数，需要取反
+    if (isNegative) {
+        printIndent();
+        os << "neg " << destReg << ", " << destReg << "\n";
+    }
 }
 
 // 指令字符串对齐

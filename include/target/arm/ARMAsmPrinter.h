@@ -71,6 +71,9 @@ private:
     
     // Register naming
     std::string getRegisterName(int regNum, bool isFloat = false);
+
+    // 大立即数处理辅助函数
+    void printLargeImmediateLoad(int64_t imm, const std::string& destReg);
     
 public:
     ARMModule *cur_module;

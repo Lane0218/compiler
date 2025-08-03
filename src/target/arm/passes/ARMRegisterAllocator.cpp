@@ -1025,64 +1025,9 @@ namespace ARM
                             auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
                             ldrInst->addOperand(ARMOperand::createRegister(tempReg, regType));
 
-                            // 检查偏移量是否超出ARM64立即数范围
-                            if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0))
-                            {
-                                // 偏移量超出范围，需要分解为基址+偏移量
-                                // 为基址计算创建新的虚拟寄存器
-                                int tempBaseReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
-                                newlyCreatedSpillRegs.insert(tempBaseReg);
-
-                                // 1. 计算新的基址：ADD tempBaseReg, x29, #stackOffset
-                                if (stackOffset >= -4095 && stackOffset <= 4095)
-                                {
-                                    if (stackOffset >= 0)
-                                    {
-                                        auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                        addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
-                                        addInst->addOperand(
-                                            ARMOperand::createRegister(RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                                        newInstructions.push_back(std::move(addInst));
-                                    }
-                                    else
-                                    {
-                                        auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
-                                        subInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
-                                        subInst->addOperand(
-                                            ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
-                                        subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
-                                        newInstructions.push_back(std::move(subInst));
-                                    }
-                                }
-                                else
-                                {
-                                    // 为MOV指令创建另一个临时寄存器
-                                    int tempMovReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
-                                    newlyCreatedSpillRegs.insert(tempMovReg);
-
-                                    auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                    movInst->addOperand(ARMOperand::createRegister(tempMovReg, ARMRegType::POINTER));
-                                    movInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                                    newInstructions.push_back(std::move(movInst));
-
-                                    auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                    addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(tempMovReg, ARMRegType::POINTER));
-                                    newInstructions.push_back(std::move(addInst));
-                                }
-
-                                // 2. 使用新的基址寄存器，偏移量为0
-                                ldrInst->addOperand(ARMOperand::createMemory(tempBaseReg, 0));
-
-                                Utils::Debug::info(
-                                    "[大偏移量处理] LDR指令偏移量 " + std::to_string(stackOffset) + " 超出范围，分解为基址计算+零偏移访问");
-                            }
-                            else
-                            {
-                                ldrInst->addOperand(ARMOperand::createMemory(29, stackOffset));
-                            }
+                            // 使用统一的大偏移量处理函数
+                            auto memOperand = handleLargeOffset(stackOffset, 29, newInstructions, func);
+                            ldrInst->addOperand(memOperand);
 
                             newInstructions.push_back(std::move(ldrInst));
 
@@ -1166,64 +1111,9 @@ namespace ARM
                             auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
                             strInst->addOperand(ARMOperand::createRegister(tempReg, regType));
 
-                            // 检查偏移量是否超出ARM64立即数范围
-                            if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0))
-                            {
-                                // 偏移量超出范围，需要分解为基址+偏移量
-                                // 为基址计算创建新的虚拟寄存器
-                                int tempBaseReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
-                                newlyCreatedSpillRegs.insert(tempBaseReg);
-
-                                // 1. 计算新的基址：ADD x16, x29, #stackOffset
-                                if (stackOffset >= -4095 && stackOffset <= 4095)
-                                {
-                                    if (stackOffset >= 0)
-                                    {
-                                        auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                        addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
-                                        addInst->addOperand(
-                                            ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                                        newInstructions.push_back(std::move(addInst));
-                                    }
-                                    else
-                                    {
-                                        auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
-                                        subInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
-                                        subInst->addOperand(
-                                            ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
-                                        subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
-                                        newInstructions.push_back(std::move(subInst));
-                                    }
-                                }
-                                else
-                                {
-                                    // 为MOV指令创建另一个临时寄存器
-                                    int tempMovReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
-                                    newlyCreatedSpillRegs.insert(tempMovReg);
-
-                                    auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                    movInst->addOperand(ARMOperand::createRegister(tempMovReg, ARMRegType::POINTER));
-                                    movInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                                    newInstructions.push_back(std::move(movInst));
-
-                                    auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                    addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(tempMovReg, ARMRegType::POINTER));
-                                    newInstructions.push_back(std::move(addInst));
-                                }
-
-                                // 2. 使用新的基址寄存器，偏移量为0
-                                strInst->addOperand(ARMOperand::createMemory(tempBaseReg, 0));
-
-                                Utils::Debug::info(
-                                    "[大偏移量处理] STR指令偏移量 " + std::to_string(stackOffset) + " 超出范围，分解为基址计算+零偏移访问");
-                            }
-                            else
-                            {
-                                strInst->addOperand(ARMOperand::createMemory(29, stackOffset));
-                            }
+                            // 使用统一的大偏移量处理函数
+                            auto memOperand = handleLargeOffset(stackOffset, 29, newInstructions, func);
+                            strInst->addOperand(memOperand);
 
                             newInstructions.push_back(std::move(strInst));
 
@@ -1398,62 +1288,9 @@ namespace ARM
                         auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
                         strInst->addOperand(ARMOperand::createRegister(physRegId, ARMRegType::INTEGER));
 
-                        // 检查偏移量是否超出ARM64立即数范围
-                        if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0))
-                        {
-                            // 偏移量超出范围，需要分解为基址+偏移量
-                            // 为基址计算创建新的虚拟寄存器
-                            int tempBaseReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
-                            newlyCreatedSpillRegs.insert(tempBaseReg);
-
-                            // 1. 计算新的基址：ADD x16, x29, #stackOffset
-                            if (stackOffset >= -4095 && stackOffset <= 4095)
-                            {
-                                if (stackOffset >= 0)
-                                {
-                                    auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                    addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                                    newInstructions.push_back(std::move(addInst));
-                                }
-                                else
-                                {
-                                    auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
-                                    subInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
-                                    subInst->addOperand(ARMOperand::createRegister(RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
-                                    subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
-                                    newInstructions.push_back(std::move(subInst));
-                                }
-                            }
-                            else
-                            {
-                                // 为MOV指令创建另一个临时寄存器
-                                int tempMovReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
-                                newlyCreatedSpillRegs.insert(tempMovReg);
-
-                                auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                movInst->addOperand(ARMOperand::createRegister(tempMovReg, ARMRegType::POINTER));
-                                movInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                                newInstructions.push_back(std::move(movInst));
-
-                                auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
-                                addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
-                                addInst->addOperand(ARMOperand::createRegister(tempMovReg, ARMRegType::POINTER));
-                                newInstructions.push_back(std::move(addInst));
-                            }
-
-                            // 2. 使用新的基址寄存器，偏移量为0
-                            strInst->addOperand(ARMOperand::createMemory(tempBaseReg, 0));
-
-                            Utils::Debug::info(
-                                "[大偏移量处理] STR指令偏移量 " + std::to_string(stackOffset) + " 超出范围，分解为基址计算+零偏移访问");
-                        }
-                        else
-                        {
-                            strInst->addOperand(ARMOperand::createMemory(29, stackOffset));
-                        }
+                        // 使用统一的大偏移量处理函数
+                        auto memOperand = handleLargeOffset(stackOffset, 29, newInstructions, func);
+                        strInst->addOperand(memOperand);
 
                         newInstructions.push_back(std::move(strInst));
 
@@ -1489,62 +1326,9 @@ namespace ARM
                         auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
                         ldrInst->addOperand(ARMOperand::createRegister(physRegId, ARMRegType::INTEGER));
 
-                        // 检查偏移量是否超出ARM64立即数范围
-                        if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0))
-                        {
-                            // 偏移量超出范围，需要分解为基址+偏移量
-                            // 为基址计算创建新的虚拟寄存器
-                            int tempBaseReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
-                            newlyCreatedSpillRegs.insert(tempBaseReg);
-
-                            // 1. 计算新的基址：ADD x16, x29, #stackOffset
-                            if (stackOffset >= -4095 && stackOffset <= 4095)
-                            {
-                                if (stackOffset >= 0)
-                                {
-                                    auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                    addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                                    newInstructions.push_back(std::move(addInst));
-                                }
-                                else
-                                {
-                                    auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
-                                    subInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
-                                    subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
-                                    subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
-                                    newInstructions.push_back(std::move(subInst));
-                                }
-                            }
-                            else
-                            {
-                                // 为MOV指令创建另一个临时寄存器
-                                int tempMovReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
-                                newlyCreatedSpillRegs.insert(tempMovReg);
-
-                                auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                movInst->addOperand(ARMOperand::createRegister(tempMovReg, ARMRegType::POINTER));
-                                movInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                                newInstructions.push_back(std::move(movInst));
-
-                                auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
-                                addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
-                                addInst->addOperand(ARMOperand::createRegister(tempMovReg, ARMRegType::POINTER));
-                                newInstructions.push_back(std::move(addInst));
-                            }
-
-                            // 2. 使用新的基址寄存器，偏移量为0
-                            ldrInst->addOperand(ARMOperand::createMemory(tempBaseReg, 0));
-
-                            Utils::Debug::info(
-                                "[大偏移量处理] LDR指令偏移量 " + std::to_string(stackOffset) + " 超出范围，分解为基址计算+零偏移访问");
-                        }
-                        else
-                        {
-                            ldrInst->addOperand(ARMOperand::createMemory(29, stackOffset));
-                        }
+                        // 使用统一的大偏移量处理函数
+                        auto memOperand = handleLargeOffset(stackOffset, 29, newInstructions, func);
+                        ldrInst->addOperand(memOperand);
 
                         newInstructions.push_back(std::move(ldrInst));
 
@@ -1570,6 +1354,70 @@ namespace ARM
         }
 
         Utils::Debug::debug("caller-saved寄存器保护处理完成");
+    }
+
+    ARMOperand ARMRegisterAllocator::handleLargeOffset(int stackOffset, int baseReg,
+                                                      std::vector<std::unique_ptr<ARMInstruction>>& newInstructions,
+                                                      ARMFunction* func)
+    {
+        // 检查偏移量是否超出ARM64立即数范围
+        if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0))
+        {
+            // 偏移量超出范围，需要分解为基址+偏移量
+            // 为基址计算创建新的虚拟寄存器
+            int tempBaseReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
+            newlyCreatedSpillRegs.insert(tempBaseReg);
+
+            // 1. 计算新的基址：ADD tempBaseReg, baseReg, #stackOffset
+            if (stackOffset >= -4095 && stackOffset <= 4095)
+            {
+                if (stackOffset >= 0)
+                {
+                    auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                    addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
+                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
+                    addInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                    newInstructions.push_back(std::move(addInst));
+                }
+                else
+                {
+                    auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
+                    subInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
+                    subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                    subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
+                    newInstructions.push_back(std::move(subInst));
+                }
+            }
+            else
+            {
+                // 为大立即数加载创建临时寄存器
+                int tempMovReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
+                newlyCreatedSpillRegs.insert(tempMovReg);
+
+                // 使用统一的大立即数加载函数
+                auto loadSeq = func->getParent()->loadLargeImmediate(stackOffset, tempMovReg, ARMRegType::POINTER);
+                for (auto& inst : loadSeq) {
+                    newInstructions.push_back(std::move(inst));
+                }
+
+                auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
+                addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                addInst->addOperand(ARMOperand::createRegister(tempMovReg, ARMRegType::POINTER));
+                newInstructions.push_back(std::move(addInst));
+            }
+
+            Utils::Debug::info(
+                "[大偏移量处理] 偏移量 " + std::to_string(stackOffset) + " 超出范围，分解为基址计算+零偏移访问");
+
+            // 返回新的基址寄存器，偏移量为0
+            return ARMOperand::createMemory(tempBaseReg, 0);
+        }
+        else
+        {
+            // 偏移量在范围内，直接使用
+            return ARMOperand::createMemory(baseReg, stackOffset);
+        }
     }
 
 } // namespace ARM

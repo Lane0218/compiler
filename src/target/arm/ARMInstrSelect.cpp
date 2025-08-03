@@ -15,6 +15,7 @@
  * 该实现使编译器能够生成针对ARM架构优化的指令序列。
  */
 #include "ARMInstrSelect.h"
+#include "ARM.h"
 #include "ARMInstructionSet.h"
 #include "ARMRegisterInfo.h"
 #include "Debug.h"
@@ -38,6 +39,9 @@ namespace ARM
 
         // 创建ARM模块
         auto armModule = std::make_unique<ARMModule>(module->getName());
+
+        // 设置当前模块引用
+        currentModule = armModule.get();
 
         // 清空映射表
         functionMap.clear();
@@ -243,29 +247,14 @@ namespace ARM
 
         if (imm >= 0 && imm <= 0x0FFF)
             return ARMOperand::createImmediate(imm);
-        else if (imm > 0x0FFF && imm <= 0x0FFFF)
+        else  // imm > 0x0FFF 或 imm < 0 (所有需要多指令加载的立即数)
         {
-            // 处理中等大小的立即数 (4095 < imm <= 65535)
-            // 使用loadImmediate函数生成正确的MOVZ指令（32位整数）
+            // 处理所有大立即数（包括负数和超过12位的正数）
             int  tempRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
             auto tempReg = ARMOperand::createRegister(tempRegNum, ARMRegType::INTEGER);
 
-            auto loadSeq = loadImmediate(imm, tempRegNum);
-            for (auto &inst : loadSeq)
-            {
-                curBasicBlock->addInstruction(std::move(inst));
-            }
-            return tempReg;
-        }
-        else
-        {
-            // 处理大立即数或负数（32位整数）
-            int  tempRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
-            auto tempReg = ARMOperand::createRegister(tempRegNum, ARMRegType::INTEGER);
-
-            auto loadSeq = loadImmediate(imm, tempRegNum);
-            for (auto &inst : loadSeq)
-            {
+            auto loadSeq = currentModule->loadLargeImmediate(imm, tempRegNum, ARMRegType::INTEGER);
+            for (auto &inst : loadSeq) {
                 curBasicBlock->addInstruction(std::move(inst));
             }
             return tempReg;
@@ -285,7 +274,7 @@ namespace ARM
         int tempFloatRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::FLOAT); // 浮点寄存器
 
         // 先将浮点数位模式加载到整数寄存器
-        auto loadSeq = loadFloatBitPattern(static_cast<uint32_t>(imm), tempIntRegNum);
+        auto loadSeq = currentModule->loadLargeImmediate(static_cast<uint32_t>(imm), tempIntRegNum, ARMRegType::INTEGER);
         for (auto &inst : loadSeq)
         {
             curBasicBlock->addInstruction(std::move(inst));
@@ -515,7 +504,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             {
                 // 直接加载立即数到目标寄存器
                 int64_t imm = src2.getValue();
-                auto    loadSeq = loadImmediate(imm, dst.getValue());
+                auto    loadSeq = currentModule->loadLargeImmediate(imm, dst.getValue(), ARMRegType::INTEGER);
                 for (auto &inst : loadSeq)
                 {
                     armInsts.push_back(std::move(inst));
@@ -785,7 +774,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     "[MUL指令修复] 检测到立即数操作数: " + std::to_string(immValue) + ", 将加载到临时虚拟寄存器" + RegPrinter::formatVReg(tempReg));
 
                 // 使用loadImmediate函数加载立即数到临时寄存器
-                auto loadSeq = loadImmediate(immValue, tempReg);
+                auto loadSeq = currentModule->loadLargeImmediate(immValue, tempReg, ARMRegType::INTEGER);
                 for (auto &inst : loadSeq)
                 {
                     armInsts.push_back(std::move(inst));
@@ -943,7 +932,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                         int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
 
                         // 加载浮点数位模式到临时整数寄存器
-                        auto loadSeq = loadFloatBitPattern(static_cast<uint32_t>(immValue), tempReg);
+                        auto loadSeq = currentModule->loadLargeImmediate(static_cast<uint32_t>(immValue), tempReg, ARMRegType::INTEGER);
                         for (auto &inst : loadSeq)
                         {
                             armInsts.push_back(std::move(inst));
@@ -964,7 +953,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                         int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
 
                         // 加载立即数到临时整数寄存器
-                        auto loadSeq = loadImmediate(immValue, tempReg);
+                        auto loadSeq = currentModule->loadLargeImmediate(immValue, tempReg, ARMRegType::INTEGER);
                         for (auto &inst : loadSeq)
                         {
                             armInsts.push_back(std::move(inst));
@@ -1025,7 +1014,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                         int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
 
                         // 加载立即数到临时整数寄存器
-                        auto loadSeq = loadImmediate(imm, tempReg);
+                        auto loadSeq = currentModule->loadLargeImmediate(imm, tempReg, ARMRegType::INTEGER);
                         for (auto &inst : loadSeq)
                         {
                             armInsts.push_back(std::move(inst));
@@ -1056,7 +1045,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                         {
                             // 立即数不合法，需要使用加载序列
                             // 注意：使用dst中的寄存器值作为目标寄存器
-                            auto loadSeq = loadImmediate(imm, dst.getValue());
+                            auto loadSeq = currentModule->loadLargeImmediate(imm, dst.getValue(), ARMRegType::INTEGER);
 
                             for (auto &inst : loadSeq)
                             {
@@ -1168,7 +1157,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     int     tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
                     int64_t immValue = armOp1.getValue();
 
-                    auto loadSeq = loadImmediate(immValue, tempReg);
+                    auto loadSeq = currentModule->loadLargeImmediate(immValue, tempReg, ARMRegType::INTEGER);
                     for (auto &inst : loadSeq)
                     {
                         armInsts.push_back(std::move(inst));
@@ -1840,7 +1829,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
 
                         // 创建临时整数寄存器来加载立即数（32位整数）
                         int  tempRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
-                        auto loadSeq = loadImmediate(imm, tempRegNum);
+                        auto loadSeq = currentModule->loadLargeImmediate(imm, tempRegNum, ARMRegType::INTEGER);
                         for (auto &inst : loadSeq)
                         {
                             armInsts.push_back(std::move(inst));
@@ -2185,7 +2174,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
                     int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
 
                     // 加载立即数到临时整数寄存器
-                    auto loadSeq = loadImmediate(immValue, tempReg);
+                    auto loadSeq = currentModule->loadLargeImmediate(immValue, tempReg, ARMRegType::INTEGER);
                     for (auto &inst : loadSeq)
                     {
                         armInsts.push_back(std::move(inst));
@@ -2338,132 +2327,9 @@ bool ARMInstrSelect::isLegalImmediate(int64_t imm, int type) const
     }
 }
 
-std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::loadImmediate(int64_t imm, int destReg)
-{
-    std::vector<std::unique_ptr<ARMInstruction>> armInsts;
 
-    // 特殊处理常见的负数值
-    if (imm == -1)
-    {
-        // 对于-1，使用MVN指令（ARM64中为MOVN）
-        auto movnInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVN);
-        // 修复：确保MOVN指令使用INT类型寄存器（w寄存器）以保持一致性
-        movnInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
-        movnInst->addOperand(ARMOperand::createImmediate(0)); // ~0 = -1
-        armInsts.push_back(std::move(movnInst));
-        return armInsts;
-    }
-    // 处理其他负数
-    else if (imm < 0)
-    {
-        // 对于其他负数，可以使用MOVN指令加载取反后的值
-        uint64_t abs_val = static_cast<uint64_t>(-imm - 1); // 取反后的值
 
-        if (abs_val < 0x10000)
-        {
-            // 可以用一条MOVN指令加载
-            auto movnInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVN);
-            // 修复：确保MOVN指令使用INT类型寄存器（w寄存器）以保持一致性
-            movnInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
-            movnInst->addOperand(ARMOperand::createImmediate(abs_val));
-            armInsts.push_back(std::move(movnInst));
-        }
-        else
-        {
-            // 需要MOVN和MOVK组合
-            uint32_t value = static_cast<uint32_t>(abs_val);
-            uint16_t low = value & 0xFFFF;
-            uint16_t high = (value >> 16) & 0xFFFF;
 
-            // 加载低16位取反
-            auto movnInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVN);
-            // 修复：确保MOVN指令使用INT类型寄存器（w寄存器）以保持一致性
-            movnInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
-            movnInst->addOperand(ARMOperand::createImmediate(low));
-            armInsts.push_back(std::move(movnInst));
-
-            // 如果高16位非零，加载高16位
-            if (high != 0xFFFF)
-            { // 注意：对于负数，未设置的位应该是1
-                auto movkInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVK);
-                // 修复：确保MOVK指令使用INT类型寄存器（w寄存器）以保持一致性
-                movkInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
-                movkInst->addOperand(ARMOperand::createImmediate(high));
-                // 设置移位值为16，表示高16位
-                movkInst->setShift(16);
-                armInsts.push_back(std::move(movkInst));
-            }
-        }
-        return armInsts;
-    }
-    // 处理正数和零
-    else if (imm >= 0 && imm < 0x10000)
-    {
-        // 可以用一条MOVZ指令加载
-        auto movzInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVZ);
-        // 修复：确保MOVZ指令使用INT类型寄存器（w寄存器）以保持一致性
-        movzInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
-        movzInst->addOperand(ARMOperand::createImmediate(imm));
-        armInsts.push_back(std::move(movzInst));
-    }
-    else
-    {
-        // 需要MOVZ和MOVK组合
-        uint32_t value = static_cast<uint32_t>(imm);
-        uint16_t low = value & 0xFFFF;
-        uint16_t high = (value >> 16) & 0xFFFF;
-
-        // 加载低16位
-        auto movzInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVZ);
-        // 修复：确保MOVZ指令使用INT类型寄存器（w寄存器）以保持一致性
-        movzInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
-        movzInst->addOperand(ARMOperand::createImmediate(low));
-        armInsts.push_back(std::move(movzInst));
-
-        // 加载高16位
-        if (high != 0)
-        {
-            auto movkInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVK);
-            // 修复：确保MOVK指令使用INT类型寄存器（w寄存器）以保持一致性
-            movkInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
-            movkInst->addOperand(ARMOperand::createImmediate(high));
-            // 添加移位值16作为第三个操作数
-            movkInst->addOperand(ARMOperand::createImmediate(16));
-            armInsts.push_back(std::move(movkInst));
-        }
-    }
-
-    return armInsts;
-}
-
-std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::loadFloatBitPattern(uint32_t bitPattern, int destReg)
-{
-    std::vector<std::unique_ptr<ARMInstruction>> armInsts;
-
-    Utils::Debug::info("[浮点位模式加载] 加载位模式: 0x" + std::to_string(bitPattern) + " 到寄存器 " + std::to_string(destReg));
-
-    // 将32位位模式分解为两个16位部分
-    uint16_t low16 = bitPattern & 0xFFFF;
-    uint16_t high16 = (bitPattern >> 16) & 0xFFFF;
-
-    // 使用MOVZ指令加载低16位
-    auto movzInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVZ);
-    movzInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
-    movzInst->addOperand(ARMOperand::createImmediate(low16));
-    armInsts.push_back(std::move(movzInst));
-
-    // 如果高16位非零，使用MOVK指令加载高16位
-    if (high16 != 0)
-    {
-        auto movkInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVK);
-        movkInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::INTEGER));
-        movkInst->addOperand(ARMOperand::createImmediate(high16));
-        movkInst->addOperand(ARMOperand::createImmediate(16)); // 移位值
-        armInsts.push_back(std::move(movkInst));
-    }
-
-    return armInsts;
-}
 
 ARMOperand ARMInstrSelect::convertFloatOperand(
     const MIR::MachineOperand &mirOp, ARMFunction *func, std::vector<std::unique_ptr<ARMInstruction>> &armInsts)
@@ -2506,7 +2372,7 @@ ARMOperand ARMInstrSelect::convertFloatOperand(
             int tempIntReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
 
             // 加载浮点数位模式到临时整数寄存器
-            auto loadSeq = loadFloatBitPattern(static_cast<uint32_t>(immValue), tempIntReg);
+            auto loadSeq = currentModule->loadLargeImmediate(static_cast<uint32_t>(immValue), tempIntReg, ARMRegType::INTEGER);
             for (auto &inst : loadSeq)
             {
                 armInsts.push_back(std::move(inst));

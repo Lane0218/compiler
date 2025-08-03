@@ -327,7 +327,7 @@ void ARMModule::calculateLocalVarLayout(ARMFunction* func)
 }
 
 // 生成加载大立即数的指令序列
-std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64_t imm, int destReg) {
+std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64_t imm, int destReg, ARMRegType regType) {
     std::vector<std::unique_ptr<ARMInstruction>> instructions;
 
     // 处理负数
@@ -350,7 +350,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64
 
     if (low16 != 0 || (mid16 == 0 && high16 == 0 && top16 == 0)) {
         auto movzInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVZ);
-        movzInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::POINTER));
+        movzInst->addOperand(ARMOperand::createRegister(destReg, regType));
         movzInst->addOperand(ARMOperand::createImmediate(low16));
         movzInst->addOperand(ARMOperand::createImmediate(0)); // lsl #0
         instructions.push_back(std::move(movzInst));
@@ -361,7 +361,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64
     if (mid16 != 0) {
         ARMInstrType instrType = firstMove ? ARMInstrType::MOVZ : ARMInstrType::MOVK;
         auto movInst = std::make_unique<ARMInstruction>(instrType);
-        movInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::POINTER));
+        movInst->addOperand(ARMOperand::createRegister(destReg, regType));
         movInst->addOperand(ARMOperand::createImmediate(mid16));
         movInst->addOperand(ARMOperand::createImmediate(16)); // lsl #16
         instructions.push_back(std::move(movInst));
@@ -371,7 +371,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64
     if (high16 != 0) {
         ARMInstrType instrType = firstMove ? ARMInstrType::MOVZ : ARMInstrType::MOVK;
         auto movInst = std::make_unique<ARMInstruction>(instrType);
-        movInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::POINTER));
+        movInst->addOperand(ARMOperand::createRegister(destReg, regType));
         movInst->addOperand(ARMOperand::createImmediate(high16));
         movInst->addOperand(ARMOperand::createImmediate(32)); // lsl #32
         instructions.push_back(std::move(movInst));
@@ -381,7 +381,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64
     if (top16 != 0) {
         ARMInstrType instrType = firstMove ? ARMInstrType::MOVZ : ARMInstrType::MOVK;
         auto movInst = std::make_unique<ARMInstruction>(instrType);
-        movInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::POINTER));
+        movInst->addOperand(ARMOperand::createRegister(destReg, regType));
         movInst->addOperand(ARMOperand::createImmediate(top16));
         movInst->addOperand(ARMOperand::createImmediate(48)); // lsl #48
         instructions.push_back(std::move(movInst));
@@ -391,8 +391,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64
     // 如果是负数，需要取反
     if (isNegative) {
         auto negInst = std::make_unique<ARMInstruction>(ARMInstrType::NEG);
-        negInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::POINTER));
-        negInst->addOperand(ARMOperand::createRegister(destReg, ARMRegType::POINTER));
+        negInst->addOperand(ARMOperand::createRegister(destReg, regType));
+        negInst->addOperand(ARMOperand::createRegister(destReg, regType));
         instructions.push_back(std::move(negInst));
     }
 
