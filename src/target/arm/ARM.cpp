@@ -657,31 +657,10 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                             int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
                             auto tempRegOp = ARMOperand::createRegister(tempReg, ARMRegType::POINTER);
 
-                            // 先加载大立即数到临时寄存器
-                            if (absOffset < 0x10000) {
-                                // 可以用一条MOVZ指令加载
-                                auto movzInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOVZ);
-                                movzInst->addOperand(tempRegOp);
-                                movzInst->addOperand(ARMOperand::createImmediate(absOffset));
-                                newInstructions.push_back(std::move(movzInst));
-                            } else {
-                                // 需要MOVZ和MOVK组合
-                                uint32_t value = static_cast<uint32_t>(absOffset);
-                                uint16_t low = value & 0xFFFF;
-                                uint16_t high = (value >> 16) & 0xFFFF;
-
-                                auto movzInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOVZ);
-                                movzInst->addOperand(tempRegOp);
-                                movzInst->addOperand(ARMOperand::createImmediate(low));
-                                newInstructions.push_back(std::move(movzInst));
-
-                                if (high != 0) {
-                                    auto movkInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOVK);
-                                    movkInst->addOperand(tempRegOp);
-                                    movkInst->addOperand(ARMOperand::createImmediate(high));
-                                    movkInst->addOperand(ARMOperand::createImmediate(16)); // shift amount
-                                    newInstructions.push_back(std::move(movkInst));
-                                }
+                            // 使用统一的loadLargeImmediate函数加载大立即数到临时寄存器
+                            auto loadSeq = loadLargeImmediate(absOffset, tempReg, ARMRegType::POINTER);
+                            for (auto& inst : loadSeq) {
+                                newInstructions.push_back(std::move(inst));
                             }
 
                             // 然后使用SUB指令：dst = x29 - tempReg
