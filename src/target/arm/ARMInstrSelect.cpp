@@ -76,7 +76,10 @@ namespace ARM
         // 处理全局变量
         for (const auto &globalVar : module->getGlobalVariables())
         {
-            auto armGlobalVar = std::make_unique<ARMGlobalVariable>(globalVar->getName(), globalVar->getSize());
+            // 将MIR的VRegType转换为RegisterType
+            RegisterType regType = static_cast<RegisterType>(globalVar->getRegType());
+
+            auto armGlobalVar = std::make_unique<ARMGlobalVariable>(globalVar->getName(), globalVar->getSize(), regType);
 
             armGlobalVar->setConstant(globalVar->getConstant());
             armGlobalVar->setAlignment(globalVar->getAlignment());
@@ -363,32 +366,22 @@ namespace ARM
     }
     case MIR::OperandType::GlobalSymbol:
     {
-        // 全局变量符号，根据变量类型确定寄存器类型
-        ARMRegType regType = ARMRegType::POINTER; // 默认为地址类型
-
-        // 尝试获取全局变量的类型信息
+        // 全局符号，可能是全局变量或函数
         if (func && func->getParent())
         {
             ARMModule         *module = func->getParent();
             ARMGlobalVariable *globalVar = module->getGlobalVariable(mirOp.getSymbolName());
             if (globalVar)
             {
-                // 根据全局变量的类型设置寄存器类型
-                // 这里需要根据实际情况判断全局变量类型
-                // 暂时使用一个简单的判断方法：如果名称包含"float"则认为是浮点类型
-                if (mirOp.getSymbolName().find("float") != std::string::npos)
-                {
-                    regType = ARMRegType::FLOAT;
-                }
-                else
-                {
-                    // 默认为整型，除非明确是指针/数组
-                    regType = ARMRegType::INTEGER;
-                }
+                // 是全局变量，使用保存的类型信息
+                RegisterType regType = globalVar->getRegType();
+                ARMRegType armRegType = static_cast<ARMRegType>(regType);
+                return ARMOperand::createSymbol(mirOp.getSymbolName(), armRegType);
             }
         }
 
-        return ARMOperand::createSymbol(mirOp.getSymbolName(), regType);
+        // 不是全局变量，可能是函数符号，使用指针类型
+        return ARMOperand::createSymbol(mirOp.getSymbolName(), ARMRegType::POINTER);
     }
     default:
         Utils::Debug::warn("未处理的MIR操作数类型: " + MIR::operandTypeToString(mirOp.getType()));
@@ -1253,17 +1246,27 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
             auto dst = convertOperand(mirInst->getOperand(0), func); // 目标寄存器
             auto globalVar = convertOperand(mirInst->getOperand(1), func); // 全局变量符号
 
-            // 确定正确的寄存器类型
-            ARMRegType dstRegType = ARMRegType::INTEGER; // 默认为整型
-
-            // 根据全局变量名称或其他信息确定类型
-            if (globalVar.getSymbolName().find("float") != std::string::npos)
+            // 从全局变量信息获取正确的寄存器类型
+            ARMRegType dstRegType;
+            if (func && func->getParent())
             {
-                dstRegType = ARMRegType::FLOAT;
+                ARMModule *module = func->getParent();
+                ARMGlobalVariable *armGlobalVar = module->getGlobalVariable(globalVar.getSymbolName());
+                if (armGlobalVar)
+                {
+                    RegisterType regType = armGlobalVar->getRegType();
+                    dstRegType = static_cast<ARMRegType>(regType);
+                }
+                else
+                {
+                    Utils::Debug::error("无法找到全局变量的类型信息: " + globalVar.getSymbolName());
+                    return {}; // 返回空的指令向量
+                }
             }
-            else if (globalVar.getSymbolName().find("array") != std::string::npos || globalVar.getSymbolName().find("ptr") != std::string::npos)
+            else
             {
-                dstRegType = ARMRegType::POINTER;
+                Utils::Debug::error("无法获取模块信息来查找全局变量类型");
+                return {}; // 返回空的指令向量
             }
 
             // 更新目标寄存器的类型
