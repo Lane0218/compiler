@@ -351,8 +351,7 @@ public:
     void recordSpilledReg(ARMFunction* func, int vreg, int size);
     void ReplaceAllocas(ARMFunction* func);
     void calculateStackLayout(ARMFunction* func);
-    ARMOperand getAllocaBaseOperand(ARMFunction* func, const ARMOperand& vregOp, 
-                                std::vector<std::unique_ptr<ARMInstruction>>& outInsts);
+    ARMOperand getAllocaBaseOperand(ARMFunction* func, const ARMOperand& vregOp);
     void resolveFrameIndices(ARMFunction* func);
 
     void addCallerSaved(ARMFunction* func);

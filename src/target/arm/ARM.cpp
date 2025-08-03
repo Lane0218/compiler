@@ -363,24 +363,18 @@ int ARMModule::estimateFrameIndexOffset(ARMFunction* func, int frameIndex) {
     return -(totalSize - localOffset);
 }
 
-// 获取 alloc 存放的 FP 基址 + 偏移的 ARMOperand
-ARMOperand ARMModule::getAllocaBaseOperand(ARMFunction* func, const ARMOperand& vregOp, 
-                                std::vector<std::unique_ptr<ARMInstruction>>& outInsts) {
-    constexpr int MAX_ARM_IMM_OFFSET = 4095;
-    int fi = func->getFrameIndexForVReg(vregOp.getValue());
-    int estOff = estimateFrameIndexOffset(func, fi);
-
-    if (std::abs(estOff) <= MAX_ARM_IMM_OFFSET) {
-        return ARMOperand::createImmediate(estOff); // 可以直接作为 ADD/SUB 立即数
-    } else {
-        // 生成临时寄存器存放大偏移
-        int tmp = RegisterManager::allocateARMTempRegister(ARMRegType::POINTER);
-        auto seq = loadLargeImmediate(estOff, tmp, ARMRegType::POINTER);
-        for (auto& i : seq) outInsts.push_back(std::move(i));
-        return ARMOperand::createRegister(tmp, ARMRegType::POINTER);
+// 返回 FrameIndex 占位，不做真实偏移计算
+ARMOperand ARMModule::getAllocaBaseOperand(
+    ARMFunction* func,
+    const ARMOperand& vregOp
+) {
+    if (!vregOp.isRegister() || !func->isAllocaVReg(vregOp.getValue())) {
+        return vregOp; // 不是 alloca，直接返回
     }
+    
+    int fi = func->getFrameIndexForVReg(vregOp.getValue());
+    return ARMOperand::createFrameIndex(fi); // 占位
 }
-
 
 // Simplified ReplaceAllocas: replaces stack-allocated regs with memory ops and reuses loadLargeImmediate
 void ARMModule::ReplaceAllocas(ARMFunction* func) {
@@ -391,91 +385,120 @@ void ARMModule::ReplaceAllocas(ARMFunction* func) {
             ARMInstruction* inst = instPtr.get();
             auto type = inst->getType();
 
-            // --- MOV + alloca → ADD/SUB FP, offset ---
-             if ((type == ARMInstrType::MOV || type == ARMInstrType::MOVZ ||
-                 type == ARMInstrType::MOVK || type == ARMInstrType::MOVN) &&
-                inst->getNumOperands() == 2){
+            // 1. MOV dst, alloca → ADD/SUB dst, FP, FrameIndex 占位
+            if ((type == ARMInstrType::MOV || type == ARMInstrType::MOVZ) &&
+                inst->getNumOperands() == 2) {
+
                 auto dst = inst->getOperand(0);
                 auto src = inst->getOperand(1);
+
                 if (src.isRegister() && func->isAllocaVReg(src.getValue())) {
-                    auto offOp = getAllocaBaseOperand(func, src, newInsts);
-                    auto addInst = std::make_unique<ARMInstruction>(
-                        offOp.isImmediate() && offOp.getValue() < 0 ? ARMInstrType::SUB : ARMInstrType::ADD
-                    );
+                    auto fiOp = getAllocaBaseOperand(func, src);
+
+                    auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
                     addInst->addOperand(dst);
-                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getFramePointerRegister(),
-                                      ARMRegType::POINTER));
-                    addInst->addOperand(offOp.isImmediate() ? ARMOperand::createImmediate(std::abs(offOp.getValue())) : offOp);
+                    addInst->addOperand(ARMOperand::createRegister(
+                        RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
+                    addInst->addOperand(fiOp); // FrameIndex 占位
                     newInsts.push_back(std::move(addInst));
                     continue;
                 }
             }
 
-            // --- ADD/SUB + alloca ---
-            if ((type == ARMInstrType::ADD || type == ARMInstrType::SUB) && inst->getNumOperands() == 3) {
+            // 2. ADD/SUB dst, alloca, imm/reg
+            if ((type == ARMInstrType::ADD || type == ARMInstrType::SUB) &&
+                inst->getNumOperands() == 3) {
+
                 auto dst = inst->getOperand(0);
                 auto op1 = inst->getOperand(1);
                 auto op2 = inst->getOperand(2);
 
                 if (op1.isRegister() && func->isAllocaVReg(op1.getValue())) {
-                    op1 = ARMOperand::createRegister(RegisterManager::getFramePointerRegister(),
-                                      ARMRegType::POINTER);
-                    auto offOp = getAllocaBaseOperand(func, op1, newInsts);
-                    if (op2.isImmediate())
-                        op2 = ARMOperand::createImmediate(op2.getValue() + (offOp.isImmediate() ? offOp.getValue() : 0));
-                    else
-                        op2 = offOp;
+                    op1 = ARMOperand::createRegister(
+                        RegisterManager::getFramePointerRegister(), ARMRegType::POINTER);
+                    op2 = getAllocaBaseOperand(func, inst->getOperand(1)); // FrameIndex 占位
+                }
+                if (op2.isRegister() && func->isAllocaVReg(op2.getValue())) {
+                    op2 = getAllocaBaseOperand(func, op2);
                 }
 
-                if (op2.isRegister() && func->isAllocaVReg(op2.getValue()))
-                    op2 = getAllocaBaseOperand(func, op2, newInsts);
-
-                auto newAdd = std::make_unique<ARMInstruction>(type);
-                newAdd->addOperand(dst);
-                newAdd->addOperand(op1);
-                newAdd->addOperand(op2);
-                newInsts.push_back(std::move(newAdd));
+                auto arithInst = std::make_unique<ARMInstruction>(type);
+                arithInst->addOperand(dst);
+                arithInst->addOperand(op1);
+                arithInst->addOperand(op2);
+                newInsts.push_back(std::move(arithInst));
                 continue;
             }
 
-            // --- 默认 load/store ---
+            // 3. 其他情况（load/store等）替换 alloca 为 FrameIndex 占位
             auto cloned = std::make_unique<ARMInstruction>(*inst);
             cloned->getOperands().clear();
             for (int i = 0; i < inst->getNumOperands(); ++i) {
                 auto op = inst->getOperand(i);
                 if (op.isRegister() && func->isAllocaVReg(op.getValue())) {
-                    auto fiOp = getAllocaBaseOperand(func, op, newInsts);
-                    op = fiOp.isImmediate() ? ARMOperand::createFrameIndex(func->getFrameIndexForVReg(op.getValue())) : fiOp;
+                    op = getAllocaBaseOperand(func, op);
                 }
                 cloned->addOperand(op);
             }
             newInsts.push_back(std::move(cloned));
         }
+
         bb->instructions.swap(newInsts);
     }
 }
 
-
-
+// 把 FrameIndex 占位替换成真实偏移（相对 FP）// 把 FrameIndex 占位替换成真实偏移（相对 FP）
 void ARMModule::resolveFrameIndices(ARMFunction* func) {
     for (auto& bb : func->getBasicBlocks()) {
+        std::vector<std::unique_ptr<ARMInstruction>> newInsts;
+
         for (auto& instPtr : bb->instructions) {
             ARMInstruction* inst = instPtr.get();
+            auto type = inst->getType();
+            bool replaced = false;
+
             for (int i = 0; i < inst->getNumOperands(); ++i) {
                 auto& op = inst->getOperandRef(i);
-                if (op.isFrameIndex()) {
-                    int fi = op.getValue();
-                    int offset = func->getFrameIndexOffset(fi);
-                    op = ARMOperand::createMemory(29, offset); // x29 = FP
-                    Utils::Debug::verbose(
-                        "FrameIndex #" + std::to_string(fi) +
-                        " resolved to [fp, " + std::to_string(offset) + "]"
-                    );
+                if (!op.isFrameIndex()) continue;
+
+                int fi = op.getValue();
+                int offset = func->getFrameIndexOffset(fi); // 已是相对 FP 的偏移
+
+                // ADD/SUB 指令需要根据正负号新建
+                if (type == ARMInstrType::ADD || type == ARMInstrType::SUB) {
+                    auto newInst = std::make_unique<ARMInstruction>(
+                        (offset < 0) ? ARMInstrType::SUB : ARMInstrType::ADD);
+
+                    // dst
+                    newInst->addOperand(inst->getOperand(0));
+                    // FP
+                    newInst->addOperand(ARMOperand::createRegister(
+                        RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
+                    // 立即数
+                    newInst->addOperand(ARMOperand::createImmediate(
+                        (offset < 0) ? -offset : offset));
+
+                    newInsts.push_back(std::move(newInst));
+                    replaced = true;
+                    break; // 这条指令处理完
+                } 
+                else {
+                    // 内存访问类直接用 [FP, #offset]
+                    op = ARMOperand::createMemory(
+                        RegisterManager::getFramePointerRegister(), offset);
                 }
             }
+
+            if (!replaced) {
+                // 没替换过就保留原指令
+                newInsts.push_back(std::make_unique<ARMInstruction>(*inst));
+            }
         }
+
+        bb->instructions.swap(newInsts);
     }
 }
+
 
 // 计算栈布局：为所有变量和溢出寄存器在栈上分配空间
 void ARMModule::calculateStackLayout(ARMFunction* func) {
