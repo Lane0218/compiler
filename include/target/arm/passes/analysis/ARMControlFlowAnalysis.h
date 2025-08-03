@@ -15,6 +15,8 @@
 #include <set>
 #include <map>
 #include <vector>
+#include <unordered_map>
+#include <string>
 
 namespace Target {
 namespace ARM {
@@ -33,16 +35,32 @@ class ARMControlFlowAnalysis {
 public:
     ARMControlFlowAnalysis() = default;
     ~ARMControlFlowAnalysis() = default;
-    
+
     /**
      * @brief 对ARM函数进行控制流分析
-     * 
+     *
      * @param func ARM函数
      * @return 控制流分析结果
      */
     std::unique_ptr<ARMControlFlowInfo> analyze(ARMFunction* func);
-    
+
 private:
+    // ===== 缓存相关成员 =====
+
+    /**
+     * @brief 标签到基本块的映射缓存
+     */
+    std::unordered_map<std::string, ARMBasicBlock*> labelToBlockMap_;
+
+    /**
+     * @brief 每个基本块的后继关系缓存
+     */
+    std::unordered_map<ARMBasicBlock*, std::vector<ARMBasicBlock*>> successorCache_;
+
+    /**
+     * @brief 缓存是否已构建
+     */
+    bool cacheBuilt_ = false;
     // ===== 主要分析步骤 =====
     
     /**
@@ -127,6 +145,37 @@ private:
      * @return 后继基本块列表
      */
     std::vector<ARMBasicBlock*> getSuccessors(ARMBasicBlock* block);
+
+    // ===== 缓存管理辅助方法 =====
+
+    /**
+     * @brief 构建标签到基本块的映射
+     *
+     * @param func ARM函数
+     */
+    void buildLabelMap(ARMFunction* func);
+
+    /**
+     * @brief 清空所有缓存
+     */
+    void invalidateCache();
+
+    /**
+     * @brief 根据标签查找基本块
+     *
+     * @param label 标签名
+     * @return 对应的基本块，如果未找到返回nullptr
+     */
+    ARMBasicBlock* findBlockByLabel(const std::string& label);
+
+    /**
+     * @brief 获取基本块的下一个基本块（用于fallthrough）
+     *
+     * @param block 当前基本块
+     * @param func ARM函数
+     * @return 下一个基本块，如果没有返回nullptr
+     */
+    ARMBasicBlock* getNextBlock(ARMBasicBlock* block, ARMFunction* func);
     
     /**
      * @brief 反向深度优先搜索

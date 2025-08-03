@@ -10,6 +10,8 @@
 #include <queue>
 #include <stack>
 #include <cmath>
+#include <unordered_map>
+#include <string>
 
 namespace Target {
 namespace ARM {
@@ -20,9 +22,12 @@ std::unique_ptr<ARMControlFlowInfo> ARMControlFlowAnalysis::analyze(ARMFunction*
         Utils::Debug::error("ARMControlFlowAnalysis: 空函数指针");
         return nullptr;
     }
-    
+
     Utils::Debug::debug("开始对函数 " + func->getName() + " 进行控制流分析");
-    
+
+    // 清空缓存，确保每次分析都从干净状态开始
+    invalidateCache();
+
     auto info = std::make_unique<ARMControlFlowInfo>();
     
     // 1. 构建基本块前驱后继关系
@@ -40,7 +45,7 @@ std::unique_ptr<ARMControlFlowInfo> ARMControlFlowAnalysis::analyze(ARMFunction*
     Utils::Debug::debug("函数 " + func->getName() + " 控制流分析完成");
 
     // 输出详细的分析结果
-    printAnalysisResults(func, *info);
+    // printAnalysisResults(func, *info);
 
     if (Utils::Debug::shouldPrint(Utils::DebugLevel::VERBOSE)) {
         info->dump();
@@ -201,100 +206,88 @@ void ARMControlFlowAnalysis::computeBlockFrequency(ARMFunction* func, ARMControl
 
 
 std::vector<ARMBasicBlock*> ARMControlFlowAnalysis::getSuccessors(ARMBasicBlock* block) {
-    std::vector<ARMBasicBlock*> successors;
-
     if (!block) {
-        return successors;
+        return {};
     }
 
-    // 基于指令分析的后继基本块计算
+    // 检查缓存
+    auto cacheIt = successorCache_.find(block);
+    if (cacheIt != successorCache_.end()) {
+        return cacheIt->second;
+    }
+
+    std::vector<ARMBasicBlock*> successors;
     ARMFunction* func = block->getParent();
     if (!func) {
         return successors;
     }
 
+    // 确保标签映射已构建
+    if (!cacheBuilt_) {
+        buildLabelMap(func);
+        cacheBuilt_ = true;
+    }
+
     // 如果基本块为空，查找下一个基本块
     if (block->getInstructions().empty()) {
-        auto& blocks = func->getBasicBlocks();
-        auto it = std::find_if(blocks.begin(), blocks.end(),
-                             [block](const std::unique_ptr<ARMBasicBlock>& bb) {
-                                 return bb.get() == block;
-                             });
-
-        if (it != blocks.end() && std::next(it) != blocks.end()) {
-            successors.push_back(std::next(it)->get());
+        ARMBasicBlock* nextBlock = getNextBlock(block, func);
+        if (nextBlock) {
+            successors.push_back(nextBlock);
         }
+        successorCache_[block] = successors;
         return successors;
     }
 
-    // 检查基本块中所有的控制流指令（不仅仅是最后一条）
+    // 遍历所有指令，查找控制流指令
     auto& instructions = block->getInstructions();
+    bool hasUnconditionalJump = false;
 
     for (auto& instr : instructions) {
         ARMInstruction* armInst = static_cast<ARMInstruction*>(instr.get());
         if (!armInst) continue;
 
-        // 检查是否是控制流指令
         ARMInstrType instrType = armInst->getType();
-        if (instrType != ARMInstrType::B &&
-            instrType != ARMInstrType::BCOND &&
-            instrType != ARMInstrType::CBZ &&
-            instrType != ARMInstrType::CBNZ &&
-            instrType != ARMInstrType::RET) {
-            continue; // 不是控制流指令，跳过
-        }
 
-        // 根据控制流指令类型确定后继基本块
         switch (instrType) {
             case ARMInstrType::B: {
-                // 无条件跳转：需要解析跳转目标
+                // 无条件跳转
                 if (armInst->getOperands().size() > 0) {
                     auto& operand = armInst->getOperands()[0];
                     if (operand.isLabel()) {
-                        std::string targetLabel = operand.getLabel();
-                        // 在函数中查找对应的基本块
-                        for (auto& bb : func->getBasicBlocks()) {
-                            if (bb->getName() == targetLabel) {
-                                successors.push_back(bb.get());
-                                break;
-                            }
+                        ARMBasicBlock* target = findBlockByLabel(operand.getLabel());
+                        if (target) {
+                            successors.push_back(target);
                         }
                     }
                 }
+                hasUnconditionalJump = true;
                 break;
             }
 
             case ARMInstrType::BCOND: {
-                // 条件跳转：只添加跳转目标（不添加fallthrough，因为会有单独的B指令处理）
+                // 条件跳转：添加跳转目标
                 if (armInst->getOperands().size() > 0) {
                     auto& operand = armInst->getOperands()[0];
                     if (operand.isLabel()) {
-                        std::string targetLabel = operand.getLabel();
-                        // 查找跳转目标
-                        for (auto& bb : func->getBasicBlocks()) {
-                            if (bb->getName() == targetLabel) {
-                                successors.push_back(bb.get());
-                                break;
-                            }
+                        ARMBasicBlock* target = findBlockByLabel(operand.getLabel());
+                        if (target) {
+                            successors.push_back(target);
                         }
                     }
                 }
+                // 注意：不设置hasUnconditionalJump，因为可能fallthrough
                 break;
             }
 
             case ARMInstrType::CBZ:
             case ARMInstrType::CBNZ: {
-                // CBZ/CBNZ指令：条件跳转，只添加跳转目标
+                // CBZ/CBNZ指令：条件跳转
                 if (armInst->getOperands().size() > 1) {
                     auto& operand = armInst->getOperands()[1]; // 第二个操作数是跳转目标
                     if (operand.isLabel()) {
-                        std::string targetLabel = operand.getLabel();
-                        // 查找跳转目标
-                        for (auto& bb : func->getBasicBlocks()) {
-                            if (bb->getName() == targetLabel) {
-                                successors.push_back(bb.get());
-                                break;
-                            }
+                        ARMBasicBlock* target = findBlockByLabel(operand.getLabel());
+                        if (target) {
+                            successors.push_back(target);
                         }
                     }
                 }
@@ -305,16 +298,29 @@ std::vector<ARMBasicBlock*> ARMControlFlowAnalysis::getSuccessors(ARMBasicBlock*
 
             case ARMInstrType::RET: {
                 // 返回指令：没有后继基本块
+                hasUnconditionalJump = true;
                 break;
             }
 
-            default: {
-                // 其他控制流指令：跳过
+            default:
                 break;
-            }
         }
     }
 
+    // 如果没有无条件跳转，添加fallthrough到下一个基本块
+    if (!hasUnconditionalJump) {
+        ARMBasicBlock* nextBlock = getNextBlock(block, func);
+        if (nextBlock) {
+            successors.push_back(nextBlock);
+        }
+    }
+
+    // 去重（可能有重复的后继）
+    std::sort(successors.begin(), successors.end());
+    successors.erase(std::unique(successors.begin(), successors.end()), successors.end());
+
+    // 缓存结果
+    successorCache_[block] = successors;
     return successors;
 }
 
@@ -536,6 +542,37 @@ void ARMControlFlowAnalysis::printAnalysisResults(ARMFunction* func, const ARMCo
     }
 
     Utils::Debug::info("=== 控制流分析结果输出完成 ===");
+}
+
+void ARMControlFlowAnalysis::buildLabelMap(ARMFunction* func) {
+    labelToBlockMap_.clear();
+    for (auto& bb : func->getBasicBlocks()) {
+        labelToBlockMap_[bb->getName()] = bb.get();
+    }
+}
+
+ARMBasicBlock* ARMControlFlowAnalysis::findBlockByLabel(const std::string& label) {
+    auto it = labelToBlockMap_.find(label);
+    return (it != labelToBlockMap_.end()) ? it->second : nullptr;
+}
+
+ARMBasicBlock* ARMControlFlowAnalysis::getNextBlock(ARMBasicBlock* block, ARMFunction* func) {
+    auto& blocks = func->getBasicBlocks();
+    auto it = std::find_if(blocks.begin(), blocks.end(),
+                         [block](const std::unique_ptr<ARMBasicBlock>& bb) {
+                             return bb.get() == block;
+                         });
+
+    if (it != blocks.end() && std::next(it) != blocks.end()) {
+        return std::next(it)->get();
+    }
+    return nullptr;
+}
+
+void ARMControlFlowAnalysis::invalidateCache() {
+    successorCache_.clear();
+    labelToBlockMap_.clear();
+    cacheBuilt_ = false;
 }
 
 } // namespace Analysis
