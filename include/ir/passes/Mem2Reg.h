@@ -70,6 +70,14 @@ private:
         IRpass::DomTreeInfo* domTreeInfo,
         std::vector<sysy::BasicBlock*>& dfsOrder
     );
+
+    // 数组访问优化
+    bool optimizeArrayAccess(sysy::Function* function);
+    bool optimizeGEPInstructions(sysy::Function* function);
+    bool optimizeLoadInstructions(sysy::Function* function);
+    std::string getGEPKey(sysy::GetElementPtrInst* gep);
+    std::string getLoadKey(sysy::LoadInst* load);
+    bool optimizeAndReplaceGEPInstructions(sysy::Function* function);
 public:
     Mem2RegPass() : FunctionPass("Mem2Reg") {}
 

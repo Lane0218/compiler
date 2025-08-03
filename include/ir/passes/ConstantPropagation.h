@@ -85,7 +85,8 @@ public:
     // 状态管理
     void setValueState(sysy::Value* value, const ConstantPropagationValueInfo& info);
     void clearState();
-    
+    void cleanupDeletedInstructions(const std::vector<sysy::Instruction*>& deletedInstructions);
+
     // 获取状态映射（用于调试）
     const std::unordered_map<sysy::Value*, ConstantPropagationValueInfo>& getValueState() const { return valueState; }
 };

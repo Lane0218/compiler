@@ -232,6 +232,35 @@ void ConstantPropagationAnalysis::clearState() {
     valueState.clear();
 }
 
+void ConstantPropagationAnalysis::cleanupDeletedInstructions(const std::vector<Instruction*>& deletedInstructions) {
+    if (deletedInstructions.empty()) return;
+
+    std::cout << "[ConstantPropagation] 清理已删除指令的状态" << std::endl;
+
+    // 创建已删除指令的集合，用于快速查找
+    std::unordered_set<Instruction*> deletedInstSet(deletedInstructions.begin(), deletedInstructions.end());
+
+    // 收集需要删除的值
+    std::vector<Value*> toRemove;
+
+    for (auto& pair : valueState) {
+        Value* value = pair.first;
+        if (!value) continue;
+
+        // 检查值是否在已删除的指令列表中
+        if (deletedInstSet.find(static_cast<Instruction*>(value)) != deletedInstSet.end()) {
+            toRemove.push_back(value);
+        }
+    }
+
+    // 删除已收集的值状态
+    for (auto* value : toRemove) {
+        valueState.erase(value);
+    }
+
+    std::cout << "[ConstantPropagation] 清理了 " << toRemove.size() << " 个已删除指令的状态" << std::endl;
+}
+
 // ConstantPropagation Pass 实现
 bool ConstantPropagation::runOnTarget(sysy::Function* function) {
     if (!function) return false;

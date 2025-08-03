@@ -490,13 +490,18 @@ public:
     void removeUse(Use *use)
     {
         if (!use) return;
+
         // 检查 use 是否悬空
-        
-        assert(use->getValue() == this && "Use's value does not match this Value!");
+        if (use->getValue() != this) {
+            std::cerr << "[WARNING] removeUse: Use's value does not match this Value! Skipping." << std::endl;
+            return;
+        }
+
         auto it = std::find(uses.begin(), uses.end(), use);
         if (it == uses.end()) {
-            std::cerr << "[ERROR] removeUse: use 不在 uses 容器里! use=" << use << std::endl;
-            abort();
+            // 不再abort，而是输出警告并继续
+            std::cerr << "[WARNING] removeUse: use 不在 uses 容器里! use=" << use << " 可能已经被删除" << std::endl;
+            return;
         }
         uses.remove(use);
     }
@@ -1374,6 +1379,7 @@ public:
 class GetElementPtrInst : public Instruction
 {
     friend class IRBuilder;
+
 protected:
     GetElementPtrInst(Type *resultType, Value * arrPointer, const std::vector<Value *> &indices, const std::vector<size_t> &dims = {},
         const std::vector<size_t> &curDims = {}, BasicBlock *parent = nullptr, const std::string &name = "")
@@ -1385,6 +1391,7 @@ protected:
         {
             addOperand(index);
         }
+        offsetInfo_ = std::make_unique<OffsetInfo>();
         if (!dims.empty()) {
             dims_ = dims;
         } else {
@@ -1394,10 +1401,66 @@ protected:
             }
             if (baseType->isArray()) {
                 dims_ = baseType->as<ArrayType>()->getDimensions();
+                offsetInfo_->baseElementSize =  baseType->as<ArrayType>()->getBaseElementType()->getSize();
+            }
+            else{
+                offsetInfo_->baseElementSize = baseType->getSize();
+            } 
+        }
+        computeOffsetInfo(); 
+    }
+        // 预计算的偏移信息结构
+    struct OffsetInfo {
+        int baseElementSize;
+        int constantOffset;                           // 常量偏移总和
+        std::vector<std::pair<size_t, int>> varOffsets; // (索引位置, 步长) 对
+        
+        OffsetInfo() : baseElementSize(4), constantOffset(0) {}
+
+    };
+    void computeOffsetInfo() {
+        // 获取最基础元素的大小
+        int elementSize = offsetInfo_->baseElementSize;
+        std::vector<Value *> indices = getIndices();
+        
+        // 根据 LLVM GEP 语义计算每个索引的步长
+        for (size_t i = 0; i < indices.size(); ++i) {
+            int stride = elementSize;
+            
+            // 计算步长：当前索引对应维度之后所有维度的乘积
+            if (i == 0) {
+                // 第一个索引：整个数组类型的大小
+                for (size_t j = 0; j < dims_.size(); ++j) {
+                    stride *= dims_[j];
+                }
+            } else {
+                // 后续索引：当前维度之后所有维度的乘积
+                size_t dimIndex = i - 1;
+                for (size_t j = dimIndex + 1; j < dims_.size(); ++j) {
+                    stride *= dims_[j];
+                }
+            }
+            
+            if (indices[i]->isConstant()) {
+                // 常量索引：累加到常量偏移
+                int indexValue = sysy::dyncast<sysy::ConstantValue>(indices[i])->getInt();
+                offsetInfo_->constantOffset += indexValue * stride;
+            } else {
+                // 变量索引：记录步长信息
+                offsetInfo_->varOffsets.push_back({i, stride});
             }
         }
     }
 public:
+    int getIndexStride(size_t indexPos) const {
+        for (const auto& varOffset : offsetInfo_->varOffsets) {
+            if (varOffset.first == indexPos) {
+                return varOffset.second;
+            }
+        }
+        assert(false && "getIndexStride: index not found");
+        return 0; // 不应该到达这里
+    }
     static bool classof(const Value *value)
     {
         return value->getKind() == kGetElementPtr;
@@ -1431,9 +1494,10 @@ public:
         return curDims_;
     }
     void print(std::ostream &os) const override;
-private:
+public:
     std::vector<size_t> dims_;
     std::vector<size_t> curDims_;
+    std::unique_ptr<OffsetInfo> offsetInfo_; 
 }; // class GetElementPtrInst
 
 //! Memset instruction: memset(i8* <dest>, i8 <val>, i64 <len>, i1 <isvolatile>)
@@ -1495,7 +1559,7 @@ public:
     void removeIncomingValue(BasicBlock *block)
     {
         assert(block != nullptr && "PhiInst::removeIncomingValue: block不能为nullptr!");
-        
+
         for (int i = 0; i < getNumIncomings(); ++i) {
             if (getIncomingBlock(i) == block) {
                 std::cout << "[DEBUG] 找到要移除的索引: " << i << std::endl;

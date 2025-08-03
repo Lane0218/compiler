@@ -79,7 +79,7 @@ void ARMLivenessAnalysis::computeBlockLivenessWithWorklist(ARMFunction* func,
     int iterations = 0;
     const int MAX_ITERATIONS = 1000; // 防止无限循环
 
-    while (!worklist.empty() && iterations < MAX_ITERATIONS) {
+    while (!worklist.empty() ) {//&& iterations < MAX_ITERATIONS
         ARMBasicBlock* block = worklist.front();
         worklist.pop();
         inWorklist.erase(block);
