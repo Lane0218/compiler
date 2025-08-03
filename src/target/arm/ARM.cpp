@@ -837,8 +837,9 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
         }
     }
 
-    // 基础栈空间需求 = 最大偏移量 + 该变量的大小
-    int baseStackSize = maxOffsetMagnitude + maxOffsetVarSize;
+    // 基础栈空间需求 = 最大偏移量的绝对值（因为偏移量是负数）
+    // 偏移量已经包含了变量大小，所以不需要再加maxOffsetVarSize
+    int baseStackSize = maxOffsetMagnitude;
 
     // *** 关键修复：为寄存器溢出和caller-saved寄存器保护预留额外空间 ***
     // 根据ARM64 ABI和实际观察，复杂函数可能需要：
@@ -886,7 +887,31 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
 
     // 设置函数的栈帧大小
     func->setStackFrameSize(stackSize);
-    
+
+    // *** 关键修复：重新计算变量偏移量以匹配最终的栈大小 ***
+    // 由于我们在这里重新计算了栈大小，需要确保变量偏移量与实际栈分配一致
+    if (varAllocations.find(func) != varAllocations.end()) {
+        int currentOffset = 96; // 从函数序言空间之后开始
+        auto& allocOrder = AllocationOrder[func];
+        std::queue<int> tempOrder = allocOrder; // 创建副本用于遍历
+
+        while (!tempOrder.empty()) {
+            int vreg = tempOrder.front();
+            auto& var = varAllocations[func][vreg];
+            int alignedSize = (var.size + 7) & ~7;  // 8字节对齐
+            currentOffset += alignedSize;
+
+            // 更新偏移量：负值表示相对于帧指针的向下偏移
+            var.offset = -currentOffset;
+
+            Utils::Debug::verbose("栈布局更新: 函数 " + func->getName() + " 变量v" +
+                                std::to_string(vreg) + " 新偏移量: " + std::to_string(var.offset) +
+                                " (大小: " + std::to_string(var.size) + " 字节)");
+
+            tempOrder.pop();
+        }
+    }
+
     // 检查并清除入口块中已有的栈帧设置指令，避免重复
     for (auto& bb : func->getBasicBlocks()) {
         if (bb->getName() == "entry") {
