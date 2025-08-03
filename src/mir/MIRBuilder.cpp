@@ -1200,8 +1200,8 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
     MachineOperand basePtr = createOperandFromValueAndDeglobalize(gepInst->getOperand(0));
 
     // 🔥 强制所有基址指针都是 Pointer 类型
-    if (basePtr.isVirtualRegister()) {
-        basePtr = OperandFactory::createVirtualReg(basePtr.getVirtualReg(), VRegType::Pointer);
+    if (basePtr.isAllocatedRegister()) {
+        basePtr = OperandFactory::createVirtualReg(basePtr.getRegister(), VRegType::POINTER);
     }
 
     // 只对栈参数进行加载，全局变量已经在 createOperandFromValueAndDeglobalize 中处理
@@ -1213,7 +1213,7 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
         if (isStackParam) {
             // 🔥 栈参数需要先加载到寄存器，强制 Pointer 类型
             int lhsrReg = getOrCreateVirtualRegister(baseValue);
-            MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, VRegType::Pointer);
+            MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, VRegType::POINTER);
 
             auto loadInst = InstructionFactory::createLoad(lhsr, basePtr);
             loadInst->setComment("Load stack parameter " + baseValue->getName() + " for GEP");
@@ -1227,7 +1227,7 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
 
     // 创建结果寄存器（GEP 结果永远是指针类型）
     int resultReg = getOrCreateVirtualRegister(gepInst);
-    MachineOperand result = OperandFactory::createVirtualReg(resultReg, VRegType::Pointer);
+    MachineOperand result = OperandFactory::createVirtualReg(resultReg, VRegType::POINTER);
 
     // 验证并获取偏移信息
     if (!gepInst->offsetInfo_) {
@@ -1740,7 +1740,7 @@ MachineOperand MIRBuilder::createOperandFromValueAndDeglobalize(sysy::Value *val
     if (mchOprd.isGlobal()) {
         // 🔥 全局变量处理：生成地址计算指令，返回包含地址的寄存器
         int vreg = getOrCreateVirtualRegister(val);
-        auto VirReg = OperandFactory::createVirtualReg(vreg, VRegType::Pointer);
+        auto VirReg = OperandFactory::createVirtualReg(vreg, VRegType::POINTER);
         
         auto AdrpInst = InstructionFactory::createAdrp(VirReg, mchOprd);
         currentMBB->addInstruction(std::move(AdrpInst));
