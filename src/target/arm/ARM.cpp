@@ -363,168 +363,98 @@ int ARMModule::estimateFrameIndexOffset(ARMFunction* func, int frameIndex) {
     return -(totalSize - localOffset);
 }
 
+// 获取 alloc 存放的 FP 基址 + 偏移的 ARMOperand
+ARMOperand ARMModule::getAllocaBaseOperand(ARMFunction* func, const ARMOperand& vregOp, 
+                                std::vector<std::unique_ptr<ARMInstruction>>& outInsts) {
+    constexpr int MAX_ARM_IMM_OFFSET = 4095;
+    int fi = func->getFrameIndexForVReg(vregOp.getValue());
+    int estOff = estimateFrameIndexOffset(func, fi);
+
+    if (std::abs(estOff) <= MAX_ARM_IMM_OFFSET) {
+        return ARMOperand::createImmediate(estOff); // 可以直接作为 ADD/SUB 立即数
+    } else {
+        // 生成临时寄存器存放大偏移
+        int tmp = RegisterManager::allocateARMTempRegister(ARMRegType::POINTER);
+        auto seq = loadLargeImmediate(estOff, tmp, ARMRegType::POINTER);
+        for (auto& i : seq) outInsts.push_back(std::move(i));
+        return ARMOperand::createRegister(tmp, ARMRegType::POINTER);
+    }
+}
+
 
 // Simplified ReplaceAllocas: replaces stack-allocated regs with memory ops and reuses loadLargeImmediate
 void ARMModule::ReplaceAllocas(ARMFunction* func) {
-    constexpr int MAX_ARM_IMM_OFFSET = 4095; // AArch64 load/store 12-bit unsigned offset
-
-    for (auto &bb : func->getBasicBlocks()) {
+    for (auto& bb : func->getBasicBlocks()) {
         std::vector<std::unique_ptr<ARMInstruction>> newInsts;
 
-        for (auto &instPtr : bb->instructions) {
-            ARMInstruction *inst = instPtr.get();
+        for (auto& instPtr : bb->instructions) {
+            ARMInstruction* inst = instPtr.get();
             auto type = inst->getType();
 
-            // ===== 情况 1: MOV/MOVZ/MOVK/MOVN + alloca (取地址) =====
-            if ((type == ARMInstrType::MOV || type == ARMInstrType::MOVZ ||
+            // --- MOV + alloca → ADD/SUB FP, offset ---
+             if ((type == ARMInstrType::MOV || type == ARMInstrType::MOVZ ||
                  type == ARMInstrType::MOVK || type == ARMInstrType::MOVN) &&
-                inst->getNumOperands() == 2) {
-
+                inst->getNumOperands() == 2){
                 auto dst = inst->getOperand(0);
                 auto src = inst->getOperand(1);
-
                 if (src.isRegister() && func->isAllocaVReg(src.getValue())) {
-                    int fi = func->getFrameIndexForVReg(src.getValue());
-                    int estOff = estimateFrameIndexOffset(func, fi);
-
-                    if (estOff == 0) {
-                        // MOV dst, x29
-                        auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                        movInst->addOperand(dst);
-                        movInst->addOperand(ARMOperand::createRegister(29, ARMRegType::POINTER)); // FP
-                        newInsts.push_back(std::move(movInst));
-                    } else if (estOff > 0) {
-                        // ADD dst, x29, #imm
-                        if (estOff <= MAX_ARM_IMM_OFFSET) {
-                            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                            addInst->addOperand(dst);
-                            addInst->addOperand(ARMOperand::createRegister(29, ARMRegType::POINTER));
-                            addInst->addOperand(ARMOperand::createImmediate(estOff));
-                            newInsts.push_back(std::move(addInst));
-                        } else {
-                            // 大偏移 → 临时寄存器
-                            int tmp = RegisterManager::allocateARMTempRegister(ARMRegType::POINTER);
-                            auto seq = loadLargeImmediate(estOff, tmp, ARMRegType::POINTER);
-                            for (auto &i : seq) newInsts.push_back(std::move(i));
-                            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                            addInst->addOperand(dst);
-                            addInst->addOperand(ARMOperand::createRegister(29, ARMRegType::POINTER));
-                            addInst->addOperand(ARMOperand::createRegister(tmp, ARMRegType::POINTER));
-                            newInsts.push_back(std::move(addInst));
-                        }
-                    } else { // estOff < 0
-                        int absOff = -estOff;
-                        if (absOff <= MAX_ARM_IMM_OFFSET) {
-                            auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
-                            subInst->addOperand(dst);
-                            subInst->addOperand(ARMOperand::createRegister(29, ARMRegType::POINTER));
-                            subInst->addOperand(ARMOperand::createImmediate(absOff));
-                            newInsts.push_back(std::move(subInst));
-                        } else {
-                            int tmp = RegisterManager::allocateARMTempRegister(ARMRegType::POINTER);
-                            auto seq = loadLargeImmediate(absOff, tmp, ARMRegType::POINTER);
-                            for (auto &i : seq) newInsts.push_back(std::move(i));
-                            auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
-                            subInst->addOperand(dst);
-                            subInst->addOperand(ARMOperand::createRegister(29, ARMRegType::POINTER));
-                            subInst->addOperand(ARMOperand::createRegister(tmp, ARMRegType::POINTER));
-                            newInsts.push_back(std::move(subInst));
-                        }
-                    }
-                    continue; // 已处理
+                    auto offOp = getAllocaBaseOperand(func, src, newInsts);
+                    auto addInst = std::make_unique<ARMInstruction>(
+                        offOp.isImmediate() && offOp.getValue() < 0 ? ARMInstrType::SUB : ARMInstrType::ADD
+                    );
+                    addInst->addOperand(dst);
+                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getFramePointerRegister(),
+                                      ARMRegType::POINTER));
+                    addInst->addOperand(offOp.isImmediate() ? ARMOperand::createImmediate(std::abs(offOp.getValue())) : offOp);
+                    newInsts.push_back(std::move(addInst));
+                    continue;
                 }
             }
 
-            // ===== 情况 2: ADD/SUB + alloca (地址计算) =====
-            if ((type == ARMInstrType::ADD || type == ARMInstrType::SUB) &&
-                inst->getNumOperands() == 3) {
-
+            // --- ADD/SUB + alloca ---
+            if ((type == ARMInstrType::ADD || type == ARMInstrType::SUB) && inst->getNumOperands() == 3) {
                 auto dst = inst->getOperand(0);
                 auto op1 = inst->getOperand(1);
                 auto op2 = inst->getOperand(2);
 
-                // --- 处理 op1 ---
                 if (op1.isRegister() && func->isAllocaVReg(op1.getValue())) {
-                    int fi = func->getFrameIndexForVReg(op1.getValue());
-                    int estOff = estimateFrameIndexOffset(func, fi);
-
-                    if (std::abs(estOff) <= MAX_ARM_IMM_OFFSET) {
-                        op1 = ARMOperand::createRegister(29, ARMRegType::POINTER); // FP
-                        if (op2.isImmediate()) {
-                            int newOff = op2.getValue() + estOff;
-                            if (newOff >= 0 && newOff <= MAX_ARM_IMM_OFFSET) {
-                                op2 = ARMOperand::createImmediate(newOff);
-                            } else {
-                                // 大偏移合并不了 → 临时寄存器
-                                int tmp = RegisterManager::allocateARMTempRegister(ARMRegType::POINTER);
-                                auto seq = loadLargeImmediate(newOff, tmp, ARMRegType::POINTER);
-                                for (auto &i : seq) newInsts.push_back(std::move(i));
-                                op2 = ARMOperand::createRegister(tmp, ARMRegType::POINTER);
-                            }
-                        } else {
-                            int tmp = RegisterManager::allocateARMTempRegister(ARMRegType::POINTER);
-                            auto seq = loadLargeImmediate(estOff, tmp, ARMRegType::POINTER);
-                            for (auto &i : seq) newInsts.push_back(std::move(i));
-                            op2 = ARMOperand::createRegister(tmp, ARMRegType::POINTER);
-                        }
-                    } else {
-                        int tmp = RegisterManager::allocateARMTempRegister(ARMRegType::POINTER);
-                        auto seq = loadLargeImmediate(estOff, tmp, ARMRegType::POINTER);
-                        for (auto &i : seq) newInsts.push_back(std::move(i));
-                        op1 = ARMOperand::createRegister(tmp, ARMRegType::POINTER);
-                    }
+                    op1 = ARMOperand::createRegister(RegisterManager::getFramePointerRegister(),
+                                      ARMRegType::POINTER);
+                    auto offOp = getAllocaBaseOperand(func, op1, newInsts);
+                    if (op2.isImmediate())
+                        op2 = ARMOperand::createImmediate(op2.getValue() + (offOp.isImmediate() ? offOp.getValue() : 0));
+                    else
+                        op2 = offOp;
                 }
 
-                // --- 处理 op2 ---
-                if (op2.isRegister() && func->isAllocaVReg(op2.getValue())) {
-                    int fi = func->getFrameIndexForVReg(op2.getValue());
-                    int estOff = estimateFrameIndexOffset(func, fi);
-                    if (std::abs(estOff) <= MAX_ARM_IMM_OFFSET) {
-                        op2 = ARMOperand::createImmediate(estOff);
-                    } else {
-                        int tmp = RegisterManager::allocateARMTempRegister(ARMRegType::POINTER);
-                        auto seq = loadLargeImmediate(estOff, tmp, ARMRegType::POINTER);
-                        for (auto &i : seq) newInsts.push_back(std::move(i));
-                        op2 = ARMOperand::createRegister(tmp, ARMRegType::POINTER);
-                    }
-                }
+                if (op2.isRegister() && func->isAllocaVReg(op2.getValue()))
+                    op2 = getAllocaBaseOperand(func, op2, newInsts);
 
-                // 重新生成 ADD/SUB
-                auto arith = std::make_unique<ARMInstruction>(type);
-                arith->addOperand(dst);
-                arith->addOperand(op1);
-                arith->addOperand(op2);
-                newInsts.push_back(std::move(arith));
+                auto newAdd = std::make_unique<ARMInstruction>(type);
+                newAdd->addOperand(dst);
+                newAdd->addOperand(op1);
+                newAdd->addOperand(op2);
+                newInsts.push_back(std::move(newAdd));
                 continue;
             }
 
-            // ===== 情况 3: 默认通用替换 (load/store等) =====
+            // --- 默认 load/store ---
             auto cloned = std::make_unique<ARMInstruction>(*inst);
             cloned->getOperands().clear();
-
             for (int i = 0; i < inst->getNumOperands(); ++i) {
                 auto op = inst->getOperand(i);
                 if (op.isRegister() && func->isAllocaVReg(op.getValue())) {
-                    int fi = func->getFrameIndexForVReg(op.getValue());
-                    int estOff = estimateFrameIndexOffset(func, fi);
-                    if (std::abs(estOff) > MAX_ARM_IMM_OFFSET) {
-                        int tmp = RegisterManager::allocateARMTempRegister(ARMRegType::POINTER);
-                        auto seq = loadLargeImmediate(estOff, tmp, ARMRegType::POINTER);
-                        for (auto &i : seq) newInsts.push_back(std::move(i));
-                        op = ARMOperand::createRegister(tmp, ARMRegType::POINTER);
-                    } else {
-                        op = ARMOperand::createFrameIndex(fi); // 占位，resolveFrameIndices 再替
-                    }
+                    auto fiOp = getAllocaBaseOperand(func, op, newInsts);
+                    op = fiOp.isImmediate() ? ARMOperand::createFrameIndex(func->getFrameIndexForVReg(op.getValue())) : fiOp;
                 }
                 cloned->addOperand(op);
             }
-
             newInsts.push_back(std::move(cloned));
         }
-
         bb->instructions.swap(newInsts);
     }
 }
+
 
 
 void ARMModule::resolveFrameIndices(ARMFunction* func) {
