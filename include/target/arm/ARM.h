@@ -21,7 +21,7 @@
 #include "ARMRegisterInfo.h"
 #include "ARMInstruction.h"
 #include "Debug.h" // 添加Debug头文件
-#include "VirtualRegister.h"
+#include "Register.h"
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -48,7 +48,6 @@ namespace ARM {
 class ARMModule;
 class ARMFunction;
 class ARMBasicBlock;
-using Register = ::ARM::Register;
 
 // ARM Basic Block class
 class ARMBasicBlock {
@@ -115,15 +114,12 @@ private:
     int stackFrameSize;
     std::unordered_map<int, int> spillSlots; // Virtual register to stack slot mapping
 
-    // Virtual register management for temporary registers
-    // 注意：临时虚拟寄存器现在由VirtualRegisterManager统一管理
-
 public:
     int currentStackSize;
     int argsNum;
     std::set<int> spilledRegs;
-    std::set<ARM::Register> usedCallersaved;
-    std::set<ARM::Register> usedCalleesaved;
+    std::set<int> usedCallersaved;  // 使用物理寄存器ID
+    std::set<int> usedCalleesaved;  // 使用物理寄存器ID
     ARMFunction(const std::string& name);
     ~ARMFunction() = default;
     
@@ -147,11 +143,6 @@ public:
     int getStackFrameSize() const { return stackFrameSize; }
     void setSpillSlot(int vreg, int slot) { spillSlots[vreg] = slot; }
     int getSpillSlot(int vreg) const;
-
-    
-    // 虚拟寄存器管理
-    int getNextVirtualRegister() const { return 200; } // 暂时固定值，后续扩展
-    int createTempVirtualRegister(); // 创建临时虚拟寄存器
     
     // Statistics
     size_t getInstructionCount() const;
@@ -268,11 +259,8 @@ public:
     void addCallerSaved_and_adjustLocalVariable(ARMFunction* func);
 
     // 大立即数加载
-    std::vector<std::unique_ptr<ARMInstruction>> loadLargeImmediate(int64_t imm, int destReg);
-
-    // 栈参数偏移量修正
-    void fixStackParameterOffsets(ARMFunction* func);
-
+    std::vector<std::unique_ptr<ARMInstruction>> loadLargeImmediate(int64_t imm, int destReg, ARMRegType regType = ARMRegType::POINTER);
+    
     // 寄存器宽度管理
     void recordRegWidthCheck() { regWidthStats.totalChecks++; }
     void recordRegWidthMismatch() { regWidthStats.mismatchCount++; }

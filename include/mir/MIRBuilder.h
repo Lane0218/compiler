@@ -73,7 +73,6 @@ public:
 
     // 调试接口
     void printStatistics() const;
-    void validateGeneratedMIR() const;
 
 private:
     // 模块级转换

@@ -15,7 +15,7 @@
 #include "ARMOptimizer.h"
 #include "Debug.h"
 #include "SysYIRGenerator.h"
-#include "VirtualRegister.h"
+#include "Register.h"
 #include <cstdlib>
 #include <fstream>
 #include <getopt.h>
@@ -319,8 +319,8 @@ int main(int argc, char **argv)
     parseArgs(argc, argv);
     setupDebug();
 
-    // 初始化虚拟寄存器管理器
-    VirtualRegisterManager::initialize();
+    // 初始化寄存器管理器
+    RegisterManager::initialize();
 
     Utils::Debug::info("SysY Compiler started");
     Utils::Debug::info("Input file: " + argInputFile);
@@ -585,12 +585,6 @@ int main(int argc, char **argv)
             }
         }
         Utils::Debug::info("Stack layout calculation completed");
-        for (auto& func : armModule->getFunctions()) {
-            if (!func->getExternal()) {
-                // 调用ARMModule的栈布局计算方法
-                armModule->addCallerSaved_and_adjustLocalVariable(func.get());
-            }
-        }
         
         // 生成ARM汇编代码
         Utils::Debug::info("Generating ARM assembly code...");
