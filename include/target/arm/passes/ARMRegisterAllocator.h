@@ -166,6 +166,16 @@ private:
      */
     void collectUsedCallerSavedRegisters(ARMFunction* func);
 
+    /**
+     * @brief 增量更新虚拟寄存器集合
+     *
+     * 将新创建的溢出临时寄存器添加到相应的类型集合中，避免每轮重新扫描所有指令
+     *
+     * @param intVRegs 整数虚拟寄存器集合（输入输出）
+     * @param fpVRegs 浮点虚拟寄存器集合（输入输出）
+     */
+    void updateVirtualRegisterSets(std::set<int>& intVRegs, std::set<int>& fpVRegs);
+
 
 
 
@@ -184,69 +194,43 @@ private:
      * @brief 图着色主算法
      *
      * @param virtualRegs 需要分配的虚拟寄存器集合
+     * @param isFloatReg 是否为浮点寄存器
      * @return true 着色成功，false 需要溢出
      */
-    bool colorGraph(const std::set<int>& virtualRegs);
-
-    /**
-     * @brief 浮点寄存器图着色算法
-     *
-     * @param fpVirtualRegs 需要分配的浮点虚拟寄存器集合
-     * @return true 着色成功，false 需要溢出
-     */
-    bool colorFPGraph(const std::set<int>& fpVirtualRegs);
+    bool colorGraph(const std::set<int>& virtualRegs, bool isFloatReg = false);
     
     /**
      * @brief 简化阶段：移除度数小于K的节点
-     * 
+     *
      * @param virtualRegs 虚拟寄存器集合
      * @param simplifyStack 简化栈(输出)
+     * @param isFloatReg 是否为浮点寄存器
      * @return 剩余的高度数节点
      */
-    std::set<int> simplify(const std::set<int>& virtualRegs, std::stack<int>& simplifyStack);
+    std::set<int> simplify(const std::set<int>& virtualRegs, std::stack<int>& simplifyStack, bool isFloatReg = false);
     
     /**
      * @brief 选择阶段：为节点分配颜色
-     * 
+     *
      * @param simplifyStack 简化栈
      * @param spillCandidates 溢出候选节点
+     * @param isFloatReg 是否为浮点寄存器
      * @return true 着色成功，false 有节点无法着色
      */
-    bool select(std::stack<int>& simplifyStack, const std::set<int>& spillCandidates);
+    bool select(std::stack<int>& simplifyStack, const std::set<int>& spillCandidates, bool isFloatReg = false);
     
     /**
      * @brief 获取与指定虚拟寄存器冲突的已使用颜色索引
      *
      * @param vreg 虚拟寄存器
+     * @param isFloatReg 是否为浮点寄存器
      * @return 已使用的颜色索引集合
      */
-    std::set<int> getUsedColorIndices(int vreg) const;
+    std::set<int> getUsedColorIndices(int vreg, bool isFloatReg = false) const;
 
-    /**
-     * @brief 获取与指定浮点虚拟寄存器冲突的已使用颜色索引
-     *
-     * @param vreg 浮点虚拟寄存器
-     * @return 已使用的浮点颜色索引集合
-     */
-    std::set<int> getUsedFPColorIndices(int vreg) const;
 
-    /**
-     * @brief 浮点寄存器图简化阶段
-     *
-     * @param fpVirtualRegs 浮点虚拟寄存器集合
-     * @param simplifyStack 简化栈
-     * @return 溢出候选集合
-     */
-    std::set<int> simplifyFP(const std::set<int>& fpVirtualRegs, std::stack<int>& simplifyStack);
 
-    /**
-     * @brief 浮点寄存器图选择阶段
-     *
-     * @param simplifyStack 简化栈
-     * @param spillCandidates 溢出候选集合
-     * @return true 选择成功，false 需要溢出
-     */
-    bool selectFP(std::stack<int>& simplifyStack, const std::set<int>& spillCandidates);
+
 
     // ===== 辅助函数 =====
 
@@ -281,14 +265,7 @@ private:
      */
     void handleSpill(ARMFunction* func, int spilledVReg);
 
-    /**
-     * @brief 为溢出寄存器插入load/store指令
-     *
-     * @param func ARM函数
-     * @param vreg 溢出的虚拟寄存器
-     * @param stackOffset 栈偏移量
-     */
-    void insertSpillInstructions(ARMFunction* func, int vreg, int stackOffset);
+
 
 
     
@@ -296,24 +273,7 @@ private:
     
     // ===== 寄存器池管理 =====
     
-    /**
-     * @brief 初始化可用寄存器
-     */
-    void initializeAvailableRegisters();
-    
-    /**
-     * @brief 获取可用颜色数量
-     *
-     * @return 颜色数量
-     */
-    int getNumColors() const;
 
-    /**
-     * @brief 获取可用浮点颜色数量
-     *
-     * @return 浮点颜色数量
-     */
-    int getNumFPColors() const;
     
     // ===== 代码重写 =====
     
@@ -340,13 +300,7 @@ private:
      */
     void insertCallerSavedPreservationCode(ARMFunction* func);
 
-    /**
-     * @brief 判断是否为已知的库函数，这些函数不需要完整的寄存器保护
-     *
-     * @param functionName 函数名
-     * @return 如果是已知库函数返回true
-     */
-    bool isKnownLibraryFunction(const std::string& functionName) const;
+
     
     // ===== 数据成员 =====
 
@@ -374,6 +328,14 @@ private:
     std::set<int> spilledFPVRegs; // 溢出的浮点寄存器
     int spillSlotOffset;
 
+    // 溢出临时寄存器管理
+    std::set<int> newlyCreatedSpillRegs; // 本轮新创建的溢出临时寄存器
+
+    // 寄存器集合缓存（用于增量更新）
+    std::set<int> cachedIntVRegs;  // 缓存的整数虚拟寄存器集合
+    std::set<int> cachedFpVRegs;   // 缓存的浮点虚拟寄存器集合
+    bool isFirstAllocation;        // 是否是第一次分配
+
     // 跨函数调用存活的虚拟寄存器集合
     std::set<int> crossCallLiveVRegs;
     std::set<int> crossCallLiveFPVRegs; // 跨函数调用存活的浮点虚拟寄存器
@@ -386,13 +348,7 @@ private:
     };
     std::vector<MoveInstruction> moveInstructions;
 
-    // 统计信息
-    int totalVirtualRegs;
-    int totalFPVirtualRegs;
-    int successfullyAllocated;
-    int successfullyAllocatedFP;
-    int spilledRegs;
-    int spilledFPRegs;
+
 };
 
 } // namespace ARM

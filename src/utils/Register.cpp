@@ -75,12 +75,14 @@ int RegisterManager::allocateARMTempRegister(RegisterType type) {
     return regId;
 }
 
-int RegisterManager::allocateSpillRegister() {
+int RegisterManager::allocateSpillRegister(RegisterType type) {
     if (nextSpillRegId > RegID::SPILL_MAX) {
         throw std::runtime_error("Spill virtual register ID overflow: exceeded " +
                                 std::to_string(RegID::SPILL_MAX));
     }
-    return nextSpillRegId++;
+    int regId = nextSpillRegId++;
+    registerTypes[regId] = type;
+    return regId;
 }
 
 // ========== 物理寄存器接口实现 ==========
@@ -316,6 +318,9 @@ std::vector<int> RegisterManager::getAvailableGPRs() {
     for (int i = 9; i <= 15; i++) {
         regs.push_back(getPhysicalRegister(i, false));
     }
+
+    // X16-X18：平台专用寄存器，不应在编译器中使用
+    // 注释：暂时不添加X16和X17到可用寄存器列表中
 
     // 被调用者保存寄存器 (X19-X28) - 适合局部变量，跨函数调用保持
     for (int i = 19; i <= 28; i++) {

@@ -17,12 +17,7 @@ namespace ARM
 
     ARMRegisterAllocator::ARMRegisterAllocator()
         : spillSlotOffset(0)
-        , totalVirtualRegs(0)
-        , totalFPVirtualRegs(0)
-        , successfullyAllocated(0)
-        , successfullyAllocatedFP(0)
-        , spilledRegs(0)
-        , spilledFPRegs(0)
+        , isFirstAllocation(true)
     {
 
         // 初始化分析器
@@ -30,7 +25,8 @@ namespace ARM
         livenessAnalyzer = std::make_unique<Analysis::ARMLivenessAnalysis>();
 
         // 初始化可用寄存器
-        initializeAvailableRegisters();
+        availableGPRegisters = RegisterManager::getAvailableGPRs();
+        availableFPRegisters = RegisterManager::getAvailableFPRs();
     }
 
     bool ARMRegisterAllocator::runOnFunction(ARMFunction *func)
@@ -56,12 +52,12 @@ namespace ARM
         crossCallLiveVRegs.clear();
         crossCallLiveFPVRegs.clear();
         spillSlotOffset = 0;
-        totalVirtualRegs = 0;
-        totalFPVirtualRegs = 0;
-        successfullyAllocated = 0;
-        successfullyAllocatedFP = 0;
-        spilledRegs = 0;
-        spilledFPRegs = 0;
+
+        // 重置增量更新相关状态
+        isFirstAllocation = true;
+        cachedIntVRegs.clear();
+        cachedFpVRegs.clear();
+        newlyCreatedSpillRegs.clear();
 
         // 1. 控制流分析
         auto cfInfo = cfAnalyzer->analyze(func);
@@ -137,8 +133,59 @@ namespace ARM
             return false;
         }
 
-        // 分配成功
-        rewriteFunction(func);
+        // 分配成功，开始迭代式重写和重新分配
+        bool      hasNewSpillRegs = true;
+        int       rewriteAttempt = 1;
+        const int maxRewriteAttempts = 10; // 防止无限循环
+
+        while (hasNewSpillRegs && rewriteAttempt <= maxRewriteAttempts)
+        {
+            Utils::Debug::debug("开始第 " + std::to_string(rewriteAttempt) + " 轮重写");
+
+            // 清空新创建的寄存器集合
+            newlyCreatedSpillRegs.clear();
+
+            // 重写函数，可能会创建新的溢出临时寄存器
+            rewriteFunction(func);
+
+            // 检查是否创建了新的临时寄存器
+            hasNewSpillRegs = !newlyCreatedSpillRegs.empty();
+
+            if (hasNewSpillRegs)
+            {
+                Utils::Debug::debug("第 " + std::to_string(rewriteAttempt) + " 轮重写创建了 " + std::to_string(newlyCreatedSpillRegs.size())
+                    + " 个新的溢出临时寄存器，需要重新分配");
+
+                // 重新分析活跃性信息
+                Analysis::ARMLivenessAnalysis livenessAnalysis;
+                livenessInfo = livenessAnalysis.analyze(func, *cfInfo);
+
+                // 重新分析控制流信息
+                Analysis::ARMControlFlowAnalysis cfAnalysis;
+                cfInfo = cfAnalysis.analyze(func);
+
+                // 重新进行寄存器分配（使用增量更新的寄存器集合）
+                success = performRegisterAllocation(func, *livenessInfo, *cfInfo);
+
+                if (!success)
+                {
+                    Utils::Debug::error("重新分配溢出临时寄存器失败");
+                    return false;
+                }
+
+                rewriteAttempt++;
+            }
+            else
+            {
+                Utils::Debug::debug("第 " + std::to_string(rewriteAttempt) + " 轮重写没有创建新的溢出临时寄存器，完成");
+            }
+        }
+
+        if (rewriteAttempt > maxRewriteAttempts)
+        {
+            Utils::Debug::error("达到最大重写尝试次数，可能存在无限循环");
+            return false;
+        }
 
         // 收集使用的callee-saved寄存器信息
         collectUsedCalleeSavedRegisters(func);
@@ -150,19 +197,42 @@ namespace ARM
         return true;
     }
 
-
-
     bool ARMRegisterAllocator::performRegisterAllocation(
         ARMFunction *func, const Analysis::ARMLivenessInfo &livenessInfo, const Analysis::ARMControlFlowInfo &cfInfo)
     {
         // 1. 收集虚拟寄存器并建立类型映射
         std::set<int> intVRegs, fpVRegs;
-        collectVirtualRegistersWithTypes(func, intVRegs, fpVRegs);
 
-        // 2. 构建干涉图（分别为整数和浮点寄存器）
+        if (isFirstAllocation)
+        {
+            // 第一轮：完全扫描所有指令
+            Utils::Debug::debug("第一轮分配：完全扫描收集虚拟寄存器");
+            collectVirtualRegistersWithTypes(func, intVRegs, fpVRegs);
+
+            // 缓存结果
+            cachedIntVRegs = intVRegs;
+            cachedFpVRegs = fpVRegs;
+            isFirstAllocation = false;
+        }
+        else
+        {
+            // 后续轮次：使用缓存 + 增量更新
+            Utils::Debug::debug("后续轮次：使用缓存 + 增量更新");
+            intVRegs = cachedIntVRegs;
+            fpVRegs = cachedFpVRegs;
+
+            // 增量添加新创建的溢出临时寄存器
+            updateVirtualRegisterSets(intVRegs, fpVRegs);
+
+            // 更新缓存
+            cachedIntVRegs = intVRegs;
+            cachedFpVRegs = fpVRegs;
+        }
+
+        // 3. 构建干涉图（分别为整数和浮点寄存器）
         buildInterferenceGraph(func, livenessInfo, cfInfo);
 
-        // 3. 排除已经溢出的寄存器
+        // 4. 排除已经溢出的寄存器
         std::set<int> intVRegsToAllocate, fpVRegsToAllocate;
 
         for (int vreg : intVRegs)
@@ -181,23 +251,18 @@ namespace ARM
             }
         }
 
-        totalVirtualRegs = intVRegs.size();
-        totalFPVirtualRegs = fpVRegs.size();
-
-        // 4. 分别进行图着色
+        // 5. 分别进行图着色
         bool intSuccess = true;
         bool fpSuccess = true;
 
         if (!intVRegsToAllocate.empty())
         {
-            intSuccess = colorGraph(intVRegsToAllocate);
-            successfullyAllocated = colorMapping.size();
+            intSuccess = colorGraph(intVRegsToAllocate, false);
         }
 
         if (!fpVRegsToAllocate.empty())
         {
-            fpSuccess = colorFPGraph(fpVRegsToAllocate);
-            successfullyAllocatedFP = fpColorMapping.size();
+            fpSuccess = colorGraph(fpVRegsToAllocate, true);
         }
 
         return intSuccess && fpSuccess;
@@ -248,6 +313,29 @@ namespace ARM
         }
     }
 
+    void ARMRegisterAllocator::updateVirtualRegisterSets(std::set<int> &intVRegs, std::set<int> &fpVRegs)
+    {
+        // 将新创建的溢出临时寄存器添加到相应的类型集合中
+        for (int regId : newlyCreatedSpillRegs)
+        {
+            Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(regId);
+
+            if (regType == Target::ARM::ARMRegType::FLOAT)
+            {
+                fpVRegs.insert(regId);
+                Utils::Debug::debug("添加新的浮点溢出临时寄存器: " + RegPrinter::formatVReg(regId));
+            }
+            else
+            {
+                intVRegs.insert(regId);
+                Utils::Debug::debug("添加新的整数溢出临时寄存器: " + RegPrinter::formatVReg(regId));
+            }
+        }
+
+        // 清空本轮新创建的寄存器集合，为下一轮做准备
+        newlyCreatedSpillRegs.clear();
+    }
+
     void ARMRegisterAllocator::buildInterferenceGraph(
         ARMFunction *func, const Analysis::ARMLivenessInfo &livenessInfo, const Analysis::ARMControlFlowInfo &cfInfo)
     {
@@ -262,42 +350,19 @@ namespace ARM
             const auto    &blockInfo = livenessInfo.getBlockInfo(block);
             addStandardInterferences(block, blockInfo);
         }
-
-        // 统计干涉图信息
-        int totalEdges = 0;
-        for (const auto &[vreg, neighbors] : interferenceGraph)
-        {
-            totalEdges += neighbors.size();
-        }
-        totalEdges /= 2; // 每条边被计算了两次
-
-        int totalFPEdges = 0;
-        for (const auto &[vreg, neighbors] : fpInterferenceGraph)
-        {
-            totalFPEdges += neighbors.size();
-        }
-        totalFPEdges /= 2; // 每条边被计算了两次
-
-        Utils::Debug::debug("干涉图构建完成: 整数寄存器 " + std::to_string(interferenceGraph.size()) + " 个节点; 浮点寄存器 " + std::to_string(fpInterferenceGraph.size()) + " 个节点");
     }
 
     void ARMRegisterAllocator::addStandardInterferences(ARMBasicBlock *block, const Analysis::BlockLivenessInfo &blockInfo)
     {
         const auto &instructions = block->getInstructions();
-        int numInstructions = instructions.size();
+        int         numInstructions = instructions.size();
 
-        if (numInstructions == 0) return;
+        if (numInstructions == 0)
+            return;
 
         // 直接使用活跃性分析的结果，不再重新计算
         const auto &instructionLiveIn = blockInfo.instructionLiveIn;
         const auto &instructionLiveOut = blockInfo.instructionLiveOut;
-
-        // 验证数据完整性
-        if (instructionLiveIn.size() != static_cast<size_t>(numInstructions) ||
-            instructionLiveOut.size() != static_cast<size_t>(numInstructions)) {
-            Utils::Debug::error("指令级活跃性信息不完整");
-            return;
-        }
 
         // 处理跨函数调用的活跃变量（使用预计算的结果）
         handleCallInstructions(block, blockInfo.crossCallLiveVRegs);
@@ -326,22 +391,29 @@ namespace ARM
         }
     }
 
-    void ARMRegisterAllocator::handleCallInstructions(ARMBasicBlock* /* block */, const std::set<int>& crossCallLiveVRegs) {
+    void ARMRegisterAllocator::handleCallInstructions(ARMBasicBlock * /* block */, const std::set<int> &crossCallLiveVRegs)
+    {
         // 标记跨函数调用存活的虚拟寄存器（使用预计算的结果）
-        for (int vreg : crossCallLiveVRegs) {
-            if (RegisterManager::isAllocatedRegister(vreg)) {
+        for (int vreg : crossCallLiveVRegs)
+        {
+            if (RegisterManager::isAllocatedRegister(vreg))
+            {
                 Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(vreg);
-                if (regType == Target::ARM::ARMRegType::FLOAT) {
+                if (regType == Target::ARM::ARMRegType::FLOAT)
+                {
                     crossCallLiveFPVRegs.insert(vreg);
-                } else {
-                    this->crossCallLiveVRegs.insert(vreg);  // 使用this->避免变量名冲突
+                }
+                else
+                {
+                    this->crossCallLiveVRegs.insert(vreg); // 使用this->避免变量名冲突
                 }
             }
         }
     }
 
-    void ARMRegisterAllocator::addInterferenceEdges(int /* instrIndex */, const std::set<int>& defs,
-                                                   const std::set<int>& liveIn, const std::set<int>& liveOut) {
+    void ARMRegisterAllocator::addInterferenceEdges(
+        int /* instrIndex */, const std::set<int> &defs, const std::set<int> &liveIn, const std::set<int> &liveOut)
+    {
         // 1. 为指令执行前同时活跃的变量添加干涉边
         for (auto it1 = liveIn.begin(); it1 != liveIn.end(); ++it1)
         {
@@ -401,8 +473,6 @@ namespace ARM
         }
     }
 
-
-
     bool ARMRegisterAllocator::isCrossCallLive(int vreg) const
     {
         // 根据寄存器类型查询相应的跨函数调用存活集合
@@ -415,28 +485,6 @@ namespace ARM
         {
             return crossCallLiveVRegs.find(vreg) != crossCallLiveVRegs.end();
         }
-    }
-
-    bool ARMRegisterAllocator::isKnownLibraryFunction(const std::string &functionName) const
-    {
-        // 定义已知的库函数列表，这些函数有简单的调用约定，不需要完整的寄存器保护
-        static const std::set<std::string> knownLibFunctions = {
-            "putint", // 输出整数
-            "putch", // 输出字符
-            "putfloat", // 输出浮点数
-            "putarray", // 输出数组
-            "putfarray", // 输出浮点数组
-            "putf", // 格式化输出
-            "getint", // 输入整数
-            "getch", // 输入字符
-            "getfloat", // 输入浮点数
-            "getarray", // 输入数组
-            "getfarray", // 输入浮点数组
-            "_sysy_starttime", // 计时开始
-            "_sysy_stoptime" // 计时结束
-        };
-
-        return knownLibFunctions.find(functionName) != knownLibFunctions.end();
     }
 
     void ARMRegisterAllocator::collectUsedCalleeSavedRegisters(ARMFunction *func)
@@ -520,21 +568,28 @@ namespace ARM
         // 判断是否会产生干涉
         bool shouldInterfere = false;
 
-        if (armType1 == armType2) {
+        if (armType1 == armType2)
+        {
             // 相同类型的寄存器肯定会干涉
             shouldInterfere = true;
-        } else if ((armType1 == Target::ARM::ARMRegType::INTEGER && armType2 == Target::ARM::ARMRegType::POINTER) ||
-                   (armType1 == Target::ARM::ARMRegType::POINTER && armType2 == Target::ARM::ARMRegType::INTEGER)) {
+        }
+        else if ((armType1 == Target::ARM::ARMRegType::INTEGER && armType2 == Target::ARM::ARMRegType::POINTER)
+            || (armType1 == Target::ARM::ARMRegType::POINTER && armType2 == Target::ARM::ARMRegType::INTEGER))
+        {
             // ARM64中，INTEGER(w)和POINTER(x)使用同一个物理寄存器，会产生干涉
             shouldInterfere = true;
         }
 
-        if (shouldInterfere) {
-            if (armType1 == Target::ARM::ARMRegType::FLOAT || armType2 == Target::ARM::ARMRegType::FLOAT) {
+        if (shouldInterfere)
+        {
+            if (armType1 == Target::ARM::ARMRegType::FLOAT || armType2 == Target::ARM::ARMRegType::FLOAT)
+            {
                 // 如果任一寄存器是浮点类型，加入浮点干涉图
                 fpInterferenceGraph[vreg1].insert(vreg2);
                 fpInterferenceGraph[vreg2].insert(vreg1);
-            } else {
+            }
+            else
+            {
                 // 否则加入整数干涉图（包括INTEGER和POINTER类型）
                 interferenceGraph[vreg1].insert(vreg2);
                 interferenceGraph[vreg2].insert(vreg1);
@@ -542,45 +597,20 @@ namespace ARM
         }
     }
 
-    void ARMRegisterAllocator::initializeAvailableRegisters()
+    bool ARMRegisterAllocator::colorGraph(const std::set<int> &virtualRegs, bool isFloatReg)
     {
-        // 使用RegisterManager的接口获取可用寄存器
-        availableGPRegisters = RegisterManager::getAvailableGPRs();
-        availableFPRegisters = RegisterManager::getAvailableFPRs();
+        // 根据寄存器类型选择相应的溢出集合
+        auto &spilledSet = isFloatReg ? spilledFPVRegs : spilledVRegs;
 
-        // 注意：遵循ARM64调用约定，避开以下寄存器：
-        // 整数寄存器：
-        // - X0-X7: 参数传递和返回值寄存器
-        // - X8: 间接结果寄存器
-        // - X16-X18: 平台专用寄存器，不应在编译器中使用
-        // - X29(FP): 帧指针
-        // - X30(LR): 链接寄存器
-        // - X31(SP): 栈指针
-        // 浮点寄存器：
-        // - V0-V7: 浮点参数传递和返回值寄存器
-    }
-
-    int ARMRegisterAllocator::getNumColors() const
-    {
-        return availableGPRegisters.size();
-    }
-
-    int ARMRegisterAllocator::getNumFPColors() const
-    {
-        return availableFPRegisters.size();
-    }
-
-    bool ARMRegisterAllocator::colorGraph(const std::set<int> &virtualRegs)
-    {
-        // 注意：不要清空colorMapping，因为溢出候选的颜色映射需要保留
-        spilledVRegs.clear();
+        // 注意：不要清空colorMapping/fpColorMapping，因为溢出候选的颜色映射需要保留
+        spilledSet.clear();
 
         // 1. 简化阶段
         std::stack<int> simplifyStack;
-        std::set<int>   spillCandidates = simplify(virtualRegs, simplifyStack);
+        std::set<int>   spillCandidates = simplify(virtualRegs, simplifyStack, isFloatReg);
 
         // 2. 选择阶段
-        if (!select(simplifyStack, spillCandidates))
+        if (!select(simplifyStack, spillCandidates, isFloatReg))
         {
             return false; // 需要溢出
         }
@@ -588,29 +618,13 @@ namespace ARM
         return true;
     }
 
-    bool ARMRegisterAllocator::colorFPGraph(const std::set<int> &fpVirtualRegs)
-    {
-
-        // 注意：不要清空fpColorMapping，因为溢出候选的颜色映射需要保留
-        spilledFPVRegs.clear();
-
-        // 1. 简化阶段
-        std::stack<int> simplifyStack;
-        std::set<int>   spillCandidates = simplifyFP(fpVirtualRegs, simplifyStack);
-
-        // 2. 选择阶段
-        if (!selectFP(simplifyStack, spillCandidates))
-        {
-            return false; // 需要溢出
-        }
-
-        return true;
-    }
-
-    std::set<int> ARMRegisterAllocator::simplify(const std::set<int> &virtualRegs, std::stack<int> &simplifyStack)
+    std::set<int> ARMRegisterAllocator::simplify(const std::set<int> &virtualRegs, std::stack<int> &simplifyStack, bool isFloatReg)
     {
         std::set<int> remaining = virtualRegs;
         std::set<int> spillCandidates;
+
+        // 根据寄存器类型选择相应的颜色数量
+        int numColors = isFloatReg ? availableFPRegisters.size() : availableGPRegisters.size();
 
         bool changed = true;
         while (changed)
@@ -623,9 +637,9 @@ namespace ARM
                 int vreg = *it;
 
                 // 计算当前度数（只考虑剩余节点中的邻居）
-                int currentDegree = calculateDegree(vreg, remaining, false);
+                int currentDegree = calculateDegree(vreg, remaining, isFloatReg);
 
-                if (currentDegree < getNumColors())
+                if (currentDegree < numColors)
                 {
                     // 度数小于K，可以安全移除
                     simplifyStack.push(vreg);
@@ -645,107 +659,116 @@ namespace ARM
         return spillCandidates;
     }
 
-    bool ARMRegisterAllocator::select(std::stack<int> &simplifyStack, const std::set<int> &spillCandidates)
+    bool ARMRegisterAllocator::select(std::stack<int> &simplifyStack, const std::set<int> &spillCandidates, bool isFloatReg)
     {
+        // 根据寄存器类型选择相应的数据结构
+        auto       &spilledSet = isFloatReg ? spilledFPVRegs : spilledVRegs;
+        auto       &mapping = isFloatReg ? fpColorMapping : colorMapping;
+        const auto &availableRegs = isFloatReg ? availableFPRegisters : availableGPRegisters;
+
         // 首先为简化栈中的节点分配颜色（这些是低度数节点，应该能够成功分配）
         while (!simplifyStack.empty())
         {
             int vreg = simplifyStack.top();
             simplifyStack.pop();
 
-            std::set<int> usedColors = getUsedColorIndices(vreg);
-
-            // 查找可用颜色索引，优先考虑调用约定
             int assignedColorIndex = -1;
 
-            // 首先检查是否可以通过move指令合并来分配颜色
-            for (const auto &moveInst : moveInstructions)
+            // 对于整数寄存器，首先检查是否可以通过move指令合并来分配颜色
+            if (!isFloatReg)
             {
-                if (moveInst.dst == vreg && colorMapping.count(moveInst.src) > 0)
+                std::set<int> usedColors = getUsedColorIndices(vreg, false);
+
+                for (const auto &moveInst : moveInstructions)
                 {
-                    // 这是move指令的目标，尝试使用源寄存器的颜色
-                    int srcPhysReg = colorMapping[moveInst.src];
-                    int srcColorIndex = -1;
-                    for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i)
+                    if (moveInst.dst == vreg && colorMapping.count(moveInst.src) > 0)
                     {
-                        if (availableGPRegisters[i] == srcPhysReg)
+                        // 这是move指令的目标，尝试使用源寄存器的颜色
+                        int srcPhysReg = colorMapping[moveInst.src];
+                        int srcColorIndex = -1;
+                        for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i)
                         {
-                            srcColorIndex = i;
+                            if (availableGPRegisters[i] == srcPhysReg)
+                            {
+                                srcColorIndex = i;
+                                break;
+                            }
+                        }
+                        if (srcColorIndex != -1 && usedColors.find(srcColorIndex) == usedColors.end())
+                        {
+                            assignedColorIndex = srcColorIndex;
                             break;
                         }
                     }
-                    if (srcColorIndex != -1 && usedColors.find(srcColorIndex) == usedColors.end())
+                    else if (moveInst.src == vreg && colorMapping.count(moveInst.dst) > 0)
                     {
-                        assignedColorIndex = srcColorIndex;
-                        break;
-                    }
-                }
-                else if (moveInst.src == vreg && colorMapping.count(moveInst.dst) > 0)
-                {
-                    // 这是move指令的源，尝试使用目标寄存器的颜色
-                    int dstPhysReg = colorMapping[moveInst.dst];
-                    int dstColorIndex = -1;
-                    for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i)
-                    {
-                        if (availableGPRegisters[i] == dstPhysReg)
+                        // 这是move指令的源，尝试使用目标寄存器的颜色
+                        int dstPhysReg = colorMapping[moveInst.dst];
+                        int dstColorIndex = -1;
+                        for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i)
                         {
-                            dstColorIndex = i;
+                            if (availableGPRegisters[i] == dstPhysReg)
+                            {
+                                dstColorIndex = i;
+                                break;
+                            }
+                        }
+                        if (dstColorIndex != -1 && usedColors.find(dstColorIndex) == usedColors.end())
+                        {
+                            assignedColorIndex = dstColorIndex;
                             break;
                         }
                     }
-                    if (dstColorIndex != -1 && usedColors.find(dstColorIndex) == usedColors.end())
-                    {
-                        assignedColorIndex = dstColorIndex;
-                        break;
-                    }
                 }
             }
 
-            // 如果move指令合并失败，使用常规分配策略
+            // 如果move指令合并失败或者是浮点寄存器，使用常规分配策略
             if (assignedColorIndex == -1)
             {
-                assignedColorIndex = assignColor(vreg, false);
+                assignedColorIndex = assignColor(vreg, isFloatReg);
             }
 
             if (assignedColorIndex == -1)
             {
-                // 这不应该发生，因为这些节点的度数 < K
-                Utils::Debug::error("无法为低度数节点 " + RegPrinter::formatVReg(vreg) + " 分配颜色");
-                return false;
+                // 无法分配颜色，需要溢出
+                spilledSet.insert(vreg);
+                Utils::Debug::debug("选择" + std::string(isFloatReg ? "浮点" : "") + "虚拟寄存器 " + RegPrinter::formatVReg(vreg) + " 进行溢出");
             }
-
-            // 将颜色索引映射到物理寄存器ID
-            int physReg = availableGPRegisters[assignedColorIndex];
-            colorMapping[vreg] = physReg;
+            else
+            {
+                // 将颜色索引映射到物理寄存器ID
+                int physReg = availableRegs[assignedColorIndex];
+                mapping[vreg] = physReg;
+            }
         }
 
         // 然后尝试为溢出候选分配颜色
         for (int vreg : spillCandidates)
         {
-            // 跳过已经溢出的寄存器
-            if (currentFunc->spilledRegs.count(vreg) > 0)
+            // 跳过已经溢出的寄存器（只对整数寄存器检查，因为浮点寄存器没有这个检查）
+            if (!isFloatReg && currentFunc->spilledRegs.count(vreg) > 0)
             {
                 continue;
             }
 
-            int assignedColorIndex = assignColor(vreg, false);
+            int assignedColorIndex = assignColor(vreg, isFloatReg);
 
             if (assignedColorIndex == -1)
             {
                 // 无法分配颜色，需要溢出
-                spilledVRegs.insert(vreg);
-                Utils::Debug::debug("选择虚拟寄存器 " + RegPrinter::formatVReg(vreg) + " 进行溢出");
+                spilledSet.insert(vreg);
+                Utils::Debug::debug("选择" + std::string(isFloatReg ? "浮点" : "") + "虚拟寄存器 " + RegPrinter::formatVReg(vreg) + " 进行溢出");
             }
             else
             {
                 // 将颜色索引映射到物理寄存器ID
-                int physReg = availableGPRegisters[assignedColorIndex];
-                colorMapping[vreg] = physReg;
+                int physReg = availableRegs[assignedColorIndex];
+                mapping[vreg] = physReg;
             }
         }
 
         // 如果有溢出，返回失败
-        if (!spilledVRegs.empty())
+        if (!spilledSet.empty())
         {
             return false;
         }
@@ -753,113 +776,28 @@ namespace ARM
         return true;
     }
 
-    std::set<int> ARMRegisterAllocator::simplifyFP(const std::set<int> &fpVirtualRegs, std::stack<int> &simplifyStack)
-    {
-        std::set<int> remaining = fpVirtualRegs;
-        std::set<int> spillCandidates;
-
-        bool changed = true;
-        while (changed)
-        {
-            changed = false;
-
-            // 查找度数 < K 的节点
-            for (auto it = remaining.begin(); it != remaining.end();)
-            {
-                int vreg = *it;
-
-                // 计算当前度数（只考虑剩余节点中的邻居）
-                int currentDegree = calculateDegree(vreg, remaining, true);
-
-                if (currentDegree < getNumFPColors())
-                {
-                    // 度数小于K，可以安全移除
-                    simplifyStack.push(vreg);
-                    it = remaining.erase(it);
-                    changed = true;
-                }
-                else
-                {
-                    ++it;
-                }
-            }
-        }
-
-        // 剩余的节点是潜在的溢出候选
-        spillCandidates = remaining;
-
-        return spillCandidates;
-    }
-
-    bool ARMRegisterAllocator::selectFP(std::stack<int> &simplifyStack, const std::set<int> &spillCandidates)
-    {
-        // 首先为简化栈中的节点分配颜色（这些是低度数节点，应该能够成功分配）
-        while (!simplifyStack.empty())
-        {
-            int vreg = simplifyStack.top();
-            simplifyStack.pop();
-
-            int assignedColorIndex = assignColor(vreg, true);
-
-            if (assignedColorIndex == -1)
-            {
-                // 无法分配颜色，需要溢出
-                spilledFPVRegs.insert(vreg);
-                Utils::Debug::debug("选择浮点虚拟寄存器 " + RegPrinter::formatVReg(vreg) + " 进行溢出");
-            }
-            else
-            {
-                // 将颜色索引映射到物理寄存器ID
-                int physReg = availableFPRegisters[assignedColorIndex];
-                fpColorMapping[vreg] = physReg;
-            }
-        }
-
-        // 处理溢出候选
-        for (int vreg : spillCandidates)
-        {
-            int assignedColorIndex = assignColor(vreg, true);
-
-            if (assignedColorIndex == -1)
-            {
-                // 无法分配颜色，需要溢出
-                spilledFPVRegs.insert(vreg);
-                Utils::Debug::debug("选择浮点虚拟寄存器 " + RegPrinter::formatVReg(vreg) + " 进行溢出");
-            }
-            else
-            {
-                // 将颜色索引映射到物理寄存器ID
-                int physReg = availableFPRegisters[assignedColorIndex];
-                fpColorMapping[vreg] = physReg;
-            }
-        }
-
-        // 如果有溢出，返回失败
-        if (!spilledFPVRegs.empty())
-        {
-            return false;
-        }
-
-        return true;
-    }
-
-    std::set<int> ARMRegisterAllocator::getUsedColorIndices(int vreg) const
+    std::set<int> ARMRegisterAllocator::getUsedColorIndices(int vreg, bool isFloatReg) const
     {
         std::set<int> usedColorIndices;
 
-        auto it = interferenceGraph.find(vreg);
-        if (it != interferenceGraph.end())
+        // 根据寄存器类型选择相应的干涉图和颜色映射
+        const auto &graph = isFloatReg ? fpInterferenceGraph : interferenceGraph;
+        const auto &mapping = isFloatReg ? fpColorMapping : colorMapping;
+        const auto &availableRegs = isFloatReg ? availableFPRegisters : availableGPRegisters;
+
+        auto it = graph.find(vreg);
+        if (it != graph.end())
         {
             for (int neighbor : it->second)
             {
-                auto colorIt = colorMapping.find(neighbor);
-                if (colorIt != colorMapping.end())
+                auto colorIt = mapping.find(neighbor);
+                if (colorIt != mapping.end())
                 {
                     // 找到物理寄存器对应的颜色索引
                     int physReg = colorIt->second;
-                    for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i)
+                    for (int i = 0; i < static_cast<int>(availableRegs.size()); ++i)
                     {
-                        if (availableGPRegisters[i] == physReg)
+                        if (availableRegs[i] == physReg)
                         {
                             usedColorIndices.insert(i);
                             break;
@@ -872,39 +810,10 @@ namespace ARM
         return usedColorIndices;
     }
 
-    std::set<int> ARMRegisterAllocator::getUsedFPColorIndices(int vreg) const
+    int ARMRegisterAllocator::calculateDegree(int vreg, const std::set<int> &remaining, bool isFloatReg) const
     {
-        std::set<int> usedColorIndices;
-
-        auto it = fpInterferenceGraph.find(vreg);
-        if (it != fpInterferenceGraph.end())
-        {
-            for (int neighbor : it->second)
-            {
-                auto colorIt = fpColorMapping.find(neighbor);
-                if (colorIt != fpColorMapping.end())
-                {
-                    // 找到物理寄存器对应的颜色索引
-                    int physReg = colorIt->second;
-                    for (int i = 0; i < static_cast<int>(availableFPRegisters.size()); ++i)
-                    {
-                        if (availableFPRegisters[i] == physReg)
-                        {
-                            usedColorIndices.insert(i);
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-
-        return usedColorIndices;
-    }
-
-    int ARMRegisterAllocator::calculateDegree(int vreg, const std::set<int>& remaining, bool isFloatReg) const
-    {
-        int currentDegree = 0;
-        const auto& graph = isFloatReg ? fpInterferenceGraph : interferenceGraph;
+        int         currentDegree = 0;
+        const auto &graph = isFloatReg ? fpInterferenceGraph : interferenceGraph;
 
         auto graphIt = graph.find(vreg);
         if (graphIt != graph.end())
@@ -924,8 +833,8 @@ namespace ARM
 
     int ARMRegisterAllocator::assignColor(int vreg, bool isFloatReg)
     {
-        std::set<int> usedColors = isFloatReg ? getUsedFPColorIndices(vreg) : getUsedColorIndices(vreg);
-        const auto& availableRegs = isFloatReg ? availableFPRegisters : availableGPRegisters;
+        std::set<int> usedColors = getUsedColorIndices(vreg, isFloatReg);
+        const auto   &availableRegs = isFloatReg ? availableFPRegisters : availableGPRegisters;
 
         int assignedColorIndex = -1;
 
@@ -935,7 +844,7 @@ namespace ARM
         if (isCrossCall)
         {
             // 优先分配callee-saved寄存器
-            int startIndex = isFloatReg ? 16 : 7;  // 浮点从V8开始，整数从X19开始
+            int startIndex = isFloatReg ? 16 : 7; // 浮点从V8开始，整数从X19开始
             for (int colorIndex = startIndex; colorIndex < static_cast<int>(availableRegs.size()); ++colorIndex)
             {
                 if (usedColors.find(colorIndex) == usedColors.end())
@@ -974,7 +883,6 @@ namespace ARM
         return assignedColorIndex;
     }
 
-
     void ARMRegisterAllocator::handleSpill(ARMFunction *func, int spilledVReg)
     {
         // 判断是整数还是浮点寄存器
@@ -985,26 +893,15 @@ namespace ARM
 
         // 参考旧实现的正确溢出处理逻辑
         // 1. 为溢出寄存器分配栈空间
-        int size = 8; // 假设所有寄存器溢出使用8字节
-        int alignedSize = (size + 7) & ~7;
-        spillSlotOffset += alignedSize;
+        // ARM64要求8字节对齐，直接按8字节递增，避免重复对齐
+        spillSlotOffset += 8;
         int offset = -spillSlotOffset;
 
         // 2. 记录溢出寄存器
         func->spilledRegs.insert(spilledVReg);
 
         // 3. 插入load/store指令（参考旧实现的正确逻辑）
-        insertSpillInstructions(func, spilledVReg, offset);
-
-        // 4. 更新统计信息
-        if (isFloatReg)
-        {
-            this->spilledFPRegs++;
-        }
-        else
-        {
-            this->spilledRegs++;
-        }
+        func->setSpillSlot(spilledVReg, offset);
 
         // 标记此虚拟寄存器已处理，从溢出集合中移除
         if (isFloatReg)
@@ -1017,14 +914,6 @@ namespace ARM
         }
     }
 
-
-
-    void ARMRegisterAllocator::insertSpillInstructions(ARMFunction *func, int vreg, int stackOffset)
-    {
-        // 只记录溢出信息，实际的load/store指令插入在rewriteFunction中统一处理
-        func->setSpillSlot(vreg, stackOffset);
-    }
-
     void ARMRegisterAllocator::rewriteFunction(ARMFunction *func)
     {
 
@@ -1033,6 +922,9 @@ namespace ARM
 
         int totalInstructions = 0;
         int rewrittenInstructions = 0;
+
+        // 为整个函数创建溢出寄存器到临时寄存器的映射
+        std::map<int, int> spilledRegToTempReg; // 溢出寄存器 -> 临时寄存器的映射
 
         // 统一处理溢出寄存器的load/store插入
         for (auto &bb : func->getBasicBlocks())
@@ -1072,8 +964,6 @@ namespace ARM
                 if (hasSpilledReg)
                 {
                     // 处理包含溢出寄存器的指令
-                    const int TEMP_REG = 17; // 使用X17避免与ARMAsmPrinter的X16冲突
-
                     // 分析指令的def/use
                     std::set<int> defs, uses;
                     livenessAnalyzer->computeDefUse(armInst, defs, uses);
@@ -1095,6 +985,26 @@ namespace ARM
                         }
                     }
 
+                    // 为所有涉及的溢出寄存器创建临时寄存器（如果还没有创建的话）
+                    std::set<int> allSpilledRegs;
+                    allSpilledRegs.insert(spilledUses.begin(), spilledUses.end());
+                    allSpilledRegs.insert(spilledDefs.begin(), spilledDefs.end());
+
+                    for (int spilledVReg : allSpilledRegs)
+                    {
+                        // 只有当映射中不存在时才创建新的临时寄存器
+                        if (spilledRegToTempReg.find(spilledVReg) == spilledRegToTempReg.end())
+                        {
+                            Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
+                            RegisterType spillRegType = (regType == Target::ARM::ARMRegType::FLOAT) ? RegisterType::FLOAT : RegisterType::INTEGER;
+                            int          tempReg = RegisterManager::allocateSpillRegister(spillRegType);
+                            spilledRegToTempReg[spilledVReg] = tempReg;
+                            newlyCreatedSpillRegs.insert(tempReg);
+                            Utils::Debug::debug(
+                                "为溢出寄存器 " + RegPrinter::formatVReg(spilledVReg) + " 创建临时寄存器 " + RegPrinter::formatVReg(tempReg));
+                        }
+                    }
+
                     // 为溢出寄存器的使用插入LDR指令（但不包括同时被定义的寄存器）
                     for (int spilledVReg : spilledUses)
                     {
@@ -1109,52 +1019,62 @@ namespace ARM
                         int stackOffset = func->getSpillSlot(spilledVReg);
                         if (stackOffset != -1)
                         {
+                            int                     tempReg = spilledRegToTempReg[spilledVReg];
+                            Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
+
                             auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
-                            ldrInst->addOperand(ARMOperand::createRegister(TEMP_REG, ARMRegType::INTEGER));
+                            ldrInst->addOperand(ARMOperand::createRegister(tempReg, regType));
 
                             // 检查偏移量是否超出ARM64立即数范围
                             if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0))
                             {
                                 // 偏移量超出范围，需要分解为基址+偏移量
-                                // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
-                                const int TEMP_BASE_REG = 16;
+                                // 为基址计算创建新的虚拟寄存器
+                                int tempBaseReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
+                                newlyCreatedSpillRegs.insert(tempBaseReg);
 
-                                // 1. 计算新的基址：ADD x16, x29, #stackOffset
+                                // 1. 计算新的基址：ADD tempBaseReg, x29, #stackOffset
                                 if (stackOffset >= -4095 && stackOffset <= 4095)
                                 {
                                     if (stackOffset >= 0)
                                     {
                                         auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
+                                        addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
+                                        addInst->addOperand(
+                                            ARMOperand::createRegister(RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
                                         addInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                         newInstructions.push_back(std::move(addInst));
                                     }
                                     else
                                     {
                                         auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
-                                        subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
-                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                                        subInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
+                                        subInst->addOperand(
+                                            ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
                                         subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
                                         newInstructions.push_back(std::move(subInst));
                                     }
                                 }
                                 else
                                 {
+                                    // 为MOV指令创建另一个临时寄存器
+                                    int tempMovReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
+                                    newlyCreatedSpillRegs.insert(tempMovReg);
+
                                     auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
+                                    movInst->addOperand(ARMOperand::createRegister(tempMovReg, ARMRegType::POINTER));
                                     movInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                     newInstructions.push_back(std::move(movInst));
 
                                     auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
                                     addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(tempMovReg, ARMRegType::POINTER));
                                     newInstructions.push_back(std::move(addInst));
                                 }
 
                                 // 2. 使用新的基址寄存器，偏移量为0
-                                ldrInst->addOperand(ARMOperand::createMemory(TEMP_BASE_REG, 0));
+                                ldrInst->addOperand(ARMOperand::createMemory(tempBaseReg, 0));
 
                                 Utils::Debug::info(
                                     "[大偏移量处理] LDR指令偏移量 " + std::to_string(stackOffset) + " 超出范围，分解为基址计算+零偏移访问");
@@ -1166,8 +1086,8 @@ namespace ARM
 
                             newInstructions.push_back(std::move(ldrInst));
 
-                            Utils::Debug::verbose("插入LDR: w" + std::to_string(TEMP_REG) + " <- [x29, #" + std::to_string(stackOffset) + "] for vreg"
-                                + std::to_string(spilledVReg));
+                            Utils::Debug::verbose("插入LDR: " + RegPrinter::formatVReg(tempReg) + " <- [x29, #" + std::to_string(stackOffset)
+                                + "] for " + RegPrinter::formatVReg(spilledVReg));
                         }
                     }
 
@@ -1180,7 +1100,7 @@ namespace ARM
                         // 替换寄存器操作数中的虚拟寄存器
                         if (op.isRegister() && RegisterManager::isAllocatedRegister(op.getValue()))
                         {
-                            int vreg = op.getValue();
+                            int                     vreg = op.getValue();
                             Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(vreg);
 
                             if (regType == Target::ARM::ARMRegType::FLOAT)
@@ -1192,7 +1112,9 @@ namespace ARM
                                 }
                                 else if (currentFunc->spilledRegs.count(vreg) > 0)
                                 {
-                                    op = ARMOperand::createRegister(TEMP_REG, op.getRegType());
+                                    // 使用对应的临时寄存器
+                                    int tempReg = spilledRegToTempReg[vreg];
+                                    op = ARMOperand::createRegister(tempReg, op.getRegType());
                                 }
                             }
                             else
@@ -1204,7 +1126,9 @@ namespace ARM
                                 }
                                 else if (currentFunc->spilledRegs.count(vreg) > 0)
                                 {
-                                    op = ARMOperand::createRegister(TEMP_REG, op.getRegType());
+                                    // 使用对应的临时寄存器
+                                    int tempReg = spilledRegToTempReg[vreg];
+                                    op = ARMOperand::createRegister(tempReg, op.getRegType());
                                 }
                             }
                         }
@@ -1219,7 +1143,9 @@ namespace ARM
                             }
                             else if (currentFunc->spilledRegs.count(baseReg) > 0)
                             {
-                                op = ARMOperand::createMemory(TEMP_REG, op.getOffset());
+                                // 使用对应的临时寄存器
+                                int tempReg = spilledRegToTempReg[baseReg];
+                                op = ARMOperand::createMemory(tempReg, op.getOffset());
                             }
                         }
 
@@ -1234,15 +1160,19 @@ namespace ARM
                         int stackOffset = func->getSpillSlot(spilledVReg);
                         if (stackOffset != -1)
                         {
+                            int                     tempReg = spilledRegToTempReg[spilledVReg];
+                            Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
+
                             auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
-                            strInst->addOperand(ARMOperand::createRegister(TEMP_REG, ARMRegType::INTEGER));
+                            strInst->addOperand(ARMOperand::createRegister(tempReg, regType));
 
                             // 检查偏移量是否超出ARM64立即数范围
                             if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0))
                             {
                                 // 偏移量超出范围，需要分解为基址+偏移量
-                                // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
-                                const int TEMP_BASE_REG = 16;
+                                // 为基址计算创建新的虚拟寄存器
+                                int tempBaseReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
+                                newlyCreatedSpillRegs.insert(tempBaseReg);
 
                                 // 1. 计算新的基址：ADD x16, x29, #stackOffset
                                 if (stackOffset >= -4095 && stackOffset <= 4095)
@@ -1250,36 +1180,42 @@ namespace ARM
                                     if (stackOffset >= 0)
                                     {
                                         auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                                        addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
+                                        addInst->addOperand(
+                                            ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
                                         addInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                         newInstructions.push_back(std::move(addInst));
                                     }
                                     else
                                     {
                                         auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
-                                        subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
-                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                                        subInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
+                                        subInst->addOperand(
+                                            ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
                                         subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
                                         newInstructions.push_back(std::move(subInst));
                                     }
                                 }
                                 else
                                 {
+                                    // 为MOV指令创建另一个临时寄存器
+                                    int tempMovReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
+                                    newlyCreatedSpillRegs.insert(tempMovReg);
+
                                     auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
+                                    movInst->addOperand(ARMOperand::createRegister(tempMovReg, ARMRegType::POINTER));
                                     movInst->addOperand(ARMOperand::createImmediate(stackOffset));
                                     newInstructions.push_back(std::move(movInst));
 
                                     auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
                                     addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(tempMovReg, ARMRegType::POINTER));
                                     newInstructions.push_back(std::move(addInst));
                                 }
 
                                 // 2. 使用新的基址寄存器，偏移量为0
-                                strInst->addOperand(ARMOperand::createMemory(TEMP_BASE_REG, 0));
+                                strInst->addOperand(ARMOperand::createMemory(tempBaseReg, 0));
 
                                 Utils::Debug::info(
                                     "[大偏移量处理] STR指令偏移量 " + std::to_string(stackOffset) + " 超出范围，分解为基址计算+零偏移访问");
@@ -1291,8 +1227,8 @@ namespace ARM
 
                             newInstructions.push_back(std::move(strInst));
 
-                            Utils::Debug::verbose("插入STR: w" + std::to_string(TEMP_REG) + " -> [x29, #" + std::to_string(stackOffset) + "] for vreg"
-                                + std::to_string(spilledVReg));
+                            Utils::Debug::verbose("插入STR: " + RegPrinter::formatVReg(tempReg) + " -> [x29, #" + std::to_string(stackOffset)
+                                + "] for " + RegPrinter::formatVReg(spilledVReg));
                         }
                     }
 
@@ -1309,7 +1245,7 @@ namespace ARM
                         // 替换寄存器操作数中的虚拟寄存器
                         if (op.isRegister() && RegisterManager::isAllocatedRegister(op.getValue()))
                         {
-                            int vreg = op.getValue();
+                            int                     vreg = op.getValue();
                             Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(vreg);
 
                             if (regType == Target::ARM::ARMRegType::FLOAT)
@@ -1440,185 +1376,181 @@ namespace ARM
                         }
                     }
 
-                    // 如果是已知的库函数，跳过寄存器保护，直接复制指令
-                    if (isKnownLibraryFunction(targetFunction))
+                    // 所有函数调用都需要完整的寄存器保护
+                    Utils::Debug::verbose("为函数 " + targetFunction + " 进行寄存器保护");
+
+                    // 在函数调用前保存caller-saved寄存器（跳过x0，因为它是参数寄存器）
+                    for (const auto &[vreg, physReg] : crossCallCallerSavedRegs)
                     {
-                        Utils::Debug::verbose("跳过库函数 " + targetFunction + " 的寄存器保护");
-                        // 直接复制函数调用指令，不进行寄存器保存/恢复
-                        auto newInst = std::make_unique<ARMInstruction>(armInst->getType());
-                        for (size_t i = 0; i < armInst->getNumOperands(); ++i)
+                        // 跳过x0，因为它用于传递函数参数
+                        if (physReg == RegisterManager::getArgumentRegister(0, false))
                         {
-                            newInst->addOperand(armInst->getOperand(i));
+                            Utils::Debug::verbose("跳过保存x0（参数寄存器）");
+                            continue;
                         }
-                        newInst->setCondition(armInst->getCondition());
-                        newInstructions.push_back(std::move(newInst));
-                    }
-                    else
-                    {
-                        // 用户定义函数，需要完整的寄存器保护
-                        Utils::Debug::verbose("为用户函数 " + targetFunction + " 进行寄存器保护");
 
-                        // 在函数调用前保存caller-saved寄存器（跳过x0，因为它是参数寄存器）
-                        for (const auto &[vreg, physReg] : crossCallCallerSavedRegs)
+                        int stackOffset = regToStackOffset[vreg]; // 使用固定的栈槽
+
+                        // physReg现在直接是物理寄存器ID
+                        int physRegId = physReg;
+
+                        // 保存寄存器到栈
+                        auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
+                        strInst->addOperand(ARMOperand::createRegister(physRegId, ARMRegType::INTEGER));
+
+                        // 检查偏移量是否超出ARM64立即数范围
+                        if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0))
                         {
-                            // 跳过x0，因为它用于传递函数参数
-                            if (physReg == RegisterManager::getArgumentRegister(0, false))
+                            // 偏移量超出范围，需要分解为基址+偏移量
+                            // 为基址计算创建新的虚拟寄存器
+                            int tempBaseReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
+                            newlyCreatedSpillRegs.insert(tempBaseReg);
+
+                            // 1. 计算新的基址：ADD x16, x29, #stackOffset
+                            if (stackOffset >= -4095 && stackOffset <= 4095)
                             {
-                                Utils::Debug::verbose("跳过保存x0（参数寄存器）");
-                                continue;
-                            }
-
-                            int stackOffset = regToStackOffset[vreg]; // 使用固定的栈槽
-
-                            // physReg现在直接是物理寄存器ID
-                            int physRegId = physReg;
-
-                            // 保存寄存器到栈
-                            auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
-                            strInst->addOperand(ARMOperand::createRegister(physRegId, ARMRegType::INTEGER));
-
-                            // 检查偏移量是否超出ARM64立即数范围
-                            if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0))
-                            {
-                                // 偏移量超出范围，需要分解为基址+偏移量
-                                // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
-                                const int TEMP_BASE_REG = 16;
-
-                                // 1. 计算新的基址：ADD x16, x29, #stackOffset
-                                if (stackOffset >= -4095 && stackOffset <= 4095)
+                                if (stackOffset >= 0)
                                 {
-                                    if (stackOffset >= 0)
-                                    {
-                                        auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                                        newInstructions.push_back(std::move(addInst));
-                                    }
-                                    else
-                                    {
-                                        auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
-                                        subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
-                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
-                                        subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
-                                        newInstructions.push_back(std::move(subInst));
-                                    }
+                                    auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                                    addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                                    newInstructions.push_back(std::move(addInst));
                                 }
                                 else
                                 {
-                                    auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
-                                    movInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                                    newInstructions.push_back(std::move(movInst));
-
-                                    auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
-                                    newInstructions.push_back(std::move(addInst));
+                                    auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
+                                    subInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
+                                    subInst->addOperand(ARMOperand::createRegister(RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
+                                    subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
+                                    newInstructions.push_back(std::move(subInst));
                                 }
-
-                                // 2. 使用新的基址寄存器，偏移量为0
-                                strInst->addOperand(ARMOperand::createMemory(TEMP_BASE_REG, 0));
-
-                                Utils::Debug::info(
-                                    "[大偏移量处理] STR指令偏移量 " + std::to_string(stackOffset) + " 超出范围，分解为基址计算+零偏移访问");
                             }
                             else
                             {
-                                strInst->addOperand(ARMOperand::createMemory(29, stackOffset));
+                                // 为MOV指令创建另一个临时寄存器
+                                int tempMovReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
+                                newlyCreatedSpillRegs.insert(tempMovReg);
+
+                                auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
+                                movInst->addOperand(ARMOperand::createRegister(tempMovReg, ARMRegType::POINTER));
+                                movInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                                newInstructions.push_back(std::move(movInst));
+
+                                auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(tempMovReg, ARMRegType::POINTER));
+                                newInstructions.push_back(std::move(addInst));
                             }
 
-                            newInstructions.push_back(std::move(strInst));
+                            // 2. 使用新的基址寄存器，偏移量为0
+                            strInst->addOperand(ARMOperand::createMemory(tempBaseReg, 0));
 
-                            Utils::Debug::verbose("在函数调用前保存: " + RegisterManager::getPhysicalRegisterName(physRegId) + " -> [x29, #" + std::to_string(stackOffset) + "]");
+                            Utils::Debug::info(
+                                "[大偏移量处理] STR指令偏移量 " + std::to_string(stackOffset) + " 超出范围，分解为基址计算+零偏移访问");
+                        }
+                        else
+                        {
+                            strInst->addOperand(ARMOperand::createMemory(29, stackOffset));
                         }
 
-                        // 复制函数调用指令
-                        auto newInst = std::make_unique<ARMInstruction>(armInst->getType());
-                        for (size_t i = 0; i < armInst->getNumOperands(); ++i)
+                        newInstructions.push_back(std::move(strInst));
+
+                        Utils::Debug::verbose("在函数调用前保存: " + RegisterManager::getPhysicalRegisterName(physRegId) + " -> [x29, #"
+                            + std::to_string(stackOffset) + "]");
+                    }
+
+                    // 复制函数调用指令
+                    auto newInst = std::make_unique<ARMInstruction>(armInst->getType());
+                    for (size_t i = 0; i < armInst->getNumOperands(); ++i)
+                    {
+                        newInst->addOperand(armInst->getOperand(i));
+                    }
+                    newInst->setCondition(armInst->getCondition());
+                    newInstructions.push_back(std::move(newInst));
+
+                    // 在函数调用后恢复caller-saved寄存器（跳过x0，因为它包含返回值）
+                    for (const auto &[vreg, physReg] : crossCallCallerSavedRegs)
+                    {
+                        // 跳过x0，因为它包含函数返回值
+                        if (physReg == RegisterManager::getReturnRegister(false))
                         {
-                            newInst->addOperand(armInst->getOperand(i));
+                            Utils::Debug::verbose("跳过恢复x0（返回值寄存器）");
+                            continue;
                         }
-                        newInst->setCondition(armInst->getCondition());
-                        newInstructions.push_back(std::move(newInst));
 
-                        // 在函数调用后恢复caller-saved寄存器（跳过x0，因为它包含返回值）
-                        for (const auto &[vreg, physReg] : crossCallCallerSavedRegs)
+                        int stackOffset = regToStackOffset[vreg]; // 使用相同的固定栈槽
+
+                        // physReg现在直接是物理寄存器ID
+                        int physRegId = physReg;
+
+                        // 从栈恢复寄存器
+                        auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
+                        ldrInst->addOperand(ARMOperand::createRegister(physRegId, ARMRegType::INTEGER));
+
+                        // 检查偏移量是否超出ARM64立即数范围
+                        if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0))
                         {
-                            // 跳过x0，因为它包含函数返回值
-                            if (physReg == RegisterManager::getReturnRegister(false))
+                            // 偏移量超出范围，需要分解为基址+偏移量
+                            // 为基址计算创建新的虚拟寄存器
+                            int tempBaseReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
+                            newlyCreatedSpillRegs.insert(tempBaseReg);
+
+                            // 1. 计算新的基址：ADD x16, x29, #stackOffset
+                            if (stackOffset >= -4095 && stackOffset <= 4095)
                             {
-                                Utils::Debug::verbose("跳过恢复x0（返回值寄存器）");
-                                continue;
-                            }
-
-                            int stackOffset = regToStackOffset[vreg]; // 使用相同的固定栈槽
-
-                            // physReg现在直接是物理寄存器ID
-                            int physRegId = physReg;
-
-                            // 从栈恢复寄存器
-                            auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
-                            ldrInst->addOperand(ARMOperand::createRegister(physRegId, ARMRegType::INTEGER));
-
-                            // 检查偏移量是否超出ARM64立即数范围
-                            if (stackOffset < -256 || stackOffset > 252 || (stackOffset % 4 != 0))
-                            {
-                                // 偏移量超出范围，需要分解为基址+偏移量
-                                // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
-                                const int TEMP_BASE_REG = 16;
-
-                                // 1. 计算新的基址：ADD x16, x29, #stackOffset
-                                if (stackOffset >= -4095 && stackOffset <= 4095)
+                                if (stackOffset >= 0)
                                 {
-                                    if (stackOffset >= 0)
-                                    {
-                                        auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                        addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
-                                        addInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                                        newInstructions.push_back(std::move(addInst));
-                                    }
-                                    else
-                                    {
-                                        auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
-                                        subInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
-                                        subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
-                                        subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
-                                        newInstructions.push_back(std::move(subInst));
-                                    }
+                                    auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                                    addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                                    addInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                                    newInstructions.push_back(std::move(addInst));
                                 }
                                 else
                                 {
-                                    auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
-                                    movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
-                                    movInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                                    newInstructions.push_back(std::move(movInst));
-
-                                    auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                                    addInst->addOperand(ARMOperand::createRegister(TEMP_BASE_REG, ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
-                                    addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
-                                    newInstructions.push_back(std::move(addInst));
+                                    auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
+                                    subInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
+                                    subInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                                    subInst->addOperand(ARMOperand::createImmediate(-stackOffset));
+                                    newInstructions.push_back(std::move(subInst));
                                 }
-
-                                // 2. 使用新的基址寄存器，偏移量为0
-                                ldrInst->addOperand(ARMOperand::createMemory(TEMP_BASE_REG, 0));
-
-                                Utils::Debug::info(
-                                    "[大偏移量处理] LDR指令偏移量 " + std::to_string(stackOffset) + " 超出范围，分解为基址计算+零偏移访问");
                             }
                             else
                             {
-                                ldrInst->addOperand(ARMOperand::createMemory(29, stackOffset));
+                                // 为MOV指令创建另一个临时寄存器
+                                int tempMovReg = RegisterManager::allocateSpillRegister(RegisterType::INTEGER);
+                                newlyCreatedSpillRegs.insert(tempMovReg);
+
+                                auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
+                                movInst->addOperand(ARMOperand::createRegister(tempMovReg, ARMRegType::POINTER));
+                                movInst->addOperand(ARMOperand::createImmediate(stackOffset));
+                                newInstructions.push_back(std::move(movInst));
+
+                                auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(tempBaseReg, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(tempMovReg, ARMRegType::POINTER));
+                                newInstructions.push_back(std::move(addInst));
                             }
 
-                            newInstructions.push_back(std::move(ldrInst));
+                            // 2. 使用新的基址寄存器，偏移量为0
+                            ldrInst->addOperand(ARMOperand::createMemory(tempBaseReg, 0));
 
-                            Utils::Debug::verbose("在函数调用后恢复: [x29, #" + std::to_string(stackOffset) + "] -> " + RegisterManager::getPhysicalRegisterName(physRegId));
-                        } // 结束用户函数的寄存器保护处理
-                    }
+                            Utils::Debug::info(
+                                "[大偏移量处理] LDR指令偏移量 " + std::to_string(stackOffset) + " 超出范围，分解为基址计算+零偏移访问");
+                        }
+                        else
+                        {
+                            ldrInst->addOperand(ARMOperand::createMemory(29, stackOffset));
+                        }
+
+                        newInstructions.push_back(std::move(ldrInst));
+
+                        Utils::Debug::verbose("在函数调用后恢复: [x29, #" + std::to_string(stackOffset) + "] -> "
+                            + RegisterManager::getPhysicalRegisterName(physRegId));
+                    } // 结束函数的寄存器保护处理
                 }
                 else
                 {
