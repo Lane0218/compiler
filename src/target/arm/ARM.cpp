@@ -343,7 +343,11 @@ int ARMModule::computeStackLayout(ARMFunction* func, bool includeSpills) {
     // ====== 4. 局部变量区域 ======
     int localVarSize = 0;
     for (int fi = 0; fi < func->getNumFrameIndices(); ++fi) {
-        localVarSize += (func->getFrameIndexSize(fi) + 15) & ~15;
+        int size = func->getFrameIndexSize(fi);
+        // 合理对齐：8字节变量8字节对齐，4字节变量4字节对齐，1字节变量1字节对齐
+        int alignment = (size >= 8) ? 8 : ((size >= 4) ? 4 : 1);
+        localVarSize = (localVarSize + alignment - 1) & ~(alignment - 1);
+        localVarSize += size;
     }
 
     return calleeSavedSize + callerSavedSize + spillAreaSize + localVarSize;
@@ -356,7 +360,10 @@ int ARMModule::estimateFrameIndexOffset(ARMFunction* func, int frameIndex) {
     // 计算这个frameIndex在locals中的位置
     int localOffset = 0;
     for (int fi = 0; fi < frameIndex; ++fi) {
-        localOffset += (func->getFrameIndexSize(fi) + 15) & ~15;
+        int size = func->getFrameIndexSize(fi);
+        int alignment = (size >= 8) ? 8 : ((size >= 4) ? 4 : 1);
+        localOffset = (localOffset + alignment - 1) & ~(alignment - 1);
+        localOffset += size;
     }
     
     // 最终预估（负值）
@@ -373,10 +380,11 @@ ARMOperand ARMModule::getAllocaBaseOperand(
     }
     
     int fi = func->getFrameIndexForVReg(vregOp.getValue());
-    return ARMOperand::createFrameIndex(fi); // 占位
+    return ARMOperand::createFIOPerand(fi); // 占位
 }
 
 // Simplified ReplaceAllocas: replaces stack-allocated regs with memory ops and reuses loadLargeImmediate
+// 替换 alloca 虚拟寄存器为 FrameIndex 占位（支持 GEP 偏移）
 void ARMModule::ReplaceAllocas(ARMFunction* func) {
     for (auto& bb : func->getBasicBlocks()) {
         std::vector<std::unique_ptr<ARMInstruction>> newInsts;
@@ -385,27 +393,29 @@ void ARMModule::ReplaceAllocas(ARMFunction* func) {
             ARMInstruction* inst = instPtr.get();
             auto type = inst->getType();
 
-            // 1. MOV dst, alloca → ADD/SUB dst, FP, FrameIndex 占位
+            // ========== 1. MOV dst, alloca ==========
+            // MOV/MOVZ dst, alloca_vreg  → ADD dst, FP, FrameIndex
             if ((type == ARMInstrType::MOV || type == ARMInstrType::MOVZ) &&
                 inst->getNumOperands() == 2) {
-
+                
                 auto dst = inst->getOperand(0);
                 auto src = inst->getOperand(1);
 
                 if (src.isRegister() && func->isAllocaVReg(src.getValue())) {
-                    auto fiOp = getAllocaBaseOperand(func, src);
+                    int fi = func->getFrameIndexForVReg(src.getValue());
 
                     auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
                     addInst->addOperand(dst);
                     addInst->addOperand(ARMOperand::createRegister(
                         RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
-                    addInst->addOperand(fiOp); // FrameIndex 占位
+                    addInst->addOperand(ARMOperand::createFIOPerand(fi)); // 无偏移
                     newInsts.push_back(std::move(addInst));
                     continue;
                 }
             }
 
-            // 2. ADD/SUB dst, alloca, imm/reg
+            // ========== 2. ADD/SUB dst, alloca, #imm ==========
+            // GEP 已经 Lower 成 add/sub vreg, alloca, #imm
             if ((type == ARMInstrType::ADD || type == ARMInstrType::SUB) &&
                 inst->getNumOperands() == 3) {
 
@@ -413,11 +423,29 @@ void ARMModule::ReplaceAllocas(ARMFunction* func) {
                 auto op1 = inst->getOperand(1);
                 auto op2 = inst->getOperand(2);
 
+                // 2.1 op1 是 alloca_vreg，op2 是立即数 → GEP 偏移
+                if (op1.isRegister() && func->isAllocaVReg(op1.getValue()) && op2.isImmediate()) {
+                    int fi = func->getFrameIndexForVReg(op1.getValue());
+                    int gepOffset = op2.getValue();
+                    if (type == ARMInstrType::SUB) gepOffset = -gepOffset; // SUB 要反号
+
+                    auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                    addInst->addOperand(dst);
+                    addInst->addOperand(ARMOperand::createRegister(
+                        RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
+                    addInst->addOperand(ARMOperand::createFIOPerand(fi, gepOffset));
+                    newInsts.push_back(std::move(addInst));
+                    continue;
+                }
+
+                // 2.2 op1 是 alloca_vreg（无立即数）
                 if (op1.isRegister() && func->isAllocaVReg(op1.getValue())) {
                     op1 = ARMOperand::createRegister(
                         RegisterManager::getFramePointerRegister(), ARMRegType::POINTER);
-                    op2 = getAllocaBaseOperand(func, inst->getOperand(1)); // FrameIndex 占位
+                    op2 = getAllocaBaseOperand(func, inst->getOperand(1));
                 }
+
+                // 2.3 op2 是 alloca_vreg
                 if (op2.isRegister() && func->isAllocaVReg(op2.getValue())) {
                     op2 = getAllocaBaseOperand(func, op2);
                 }
@@ -430,7 +458,7 @@ void ARMModule::ReplaceAllocas(ARMFunction* func) {
                 continue;
             }
 
-            // 3. 其他情况（load/store等）替换 alloca 为 FrameIndex 占位
+            // ========== 3. 其他情况（load/store等）替换 alloca ==========
             auto cloned = std::make_unique<ARMInstruction>(*inst);
             cloned->getOperands().clear();
             for (int i = 0; i < inst->getNumOperands(); ++i) {
@@ -462,12 +490,14 @@ void ARMModule::resolveFrameIndices(ARMFunction* func) {
                 if (!op.isFrameIndex()) continue;
 
                 int fi = op.getValue();
-                int offset = func->getFrameIndexOffset(fi); // 已是相对 FP 的偏移
+                int baseOffset = func->getFrameIndexOffset(fi); // 基础偏移
+                int gepOffset = op.getOffset(); // GEP偏移
+                int totalOffset = baseOffset + gepOffset; // 总偏移
 
                 // ADD/SUB 指令需要根据正负号新建
                 if (type == ARMInstrType::ADD || type == ARMInstrType::SUB) {
                     auto newInst = std::make_unique<ARMInstruction>(
-                        (offset < 0) ? ARMInstrType::SUB : ARMInstrType::ADD);
+                        (totalOffset < 0) ? ARMInstrType::SUB : ARMInstrType::ADD);
 
                     // dst
                     newInst->addOperand(inst->getOperand(0));
@@ -476,16 +506,16 @@ void ARMModule::resolveFrameIndices(ARMFunction* func) {
                         RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
                     // 立即数
                     newInst->addOperand(ARMOperand::createImmediate(
-                        (offset < 0) ? -offset : offset));
+                        (totalOffset < 0) ? -totalOffset : totalOffset));
 
                     newInsts.push_back(std::move(newInst));
                     replaced = true;
                     break; // 这条指令处理完
                 } 
                 else {
-                    // 内存访问类直接用 [FP, #offset]
+                    // 内存访问类直接用 [FP, #totalOffset]
                     op = ARMOperand::createMemory(
-                        RegisterManager::getFramePointerRegister(), offset);
+                        RegisterManager::getFramePointerRegister(), totalOffset);
                 }
             }
 
@@ -553,8 +583,14 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
     // ====== 计算FrameIndex偏移 ======
     int offset = func->getLocalVarAreaOffset();
     for (int fi = 0; fi < func->getNumFrameIndices(); ++fi) {
+        int size = func->getFrameIndexSize(fi);
+        int alignment = (size >= 8) ? 8 : ((size >= 4) ? 4 : 1);
+        
+        // 对齐当前偏移
+        offset = (offset - alignment + 1) & ~(alignment - 1);
+        offset -= size;
+        
         func->setFrameIndexOffset(fi, offset);
-        offset -= (func->getFrameIndexSize(fi) + 15) & ~15;
     }
 
     // ====== 更新spill slot偏移 ======

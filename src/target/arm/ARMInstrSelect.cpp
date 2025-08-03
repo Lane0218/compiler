@@ -826,18 +826,19 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
         
             int frameIndex = func->createFrameIndex(vreg, allocSize);
             ARMModule* module = static_cast<ARMModule*>(func->getParent());
-            int estOff = module->estimateFrameIndexOffset(func, frameIndex);
+            //int estOff = module->estimateFrameIndexOffset(func, frameIndex);
         
-            // 直接生成 ADD dst, x29, #offset
-            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-            addInst->addOperand(dstOp);
+            // 直接生成 SUB dst, x29, #offset
+            //栈布局原因
+            auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+            subInst->addOperand(dstOp);
             auto fpOperand = ARMOperand::createRegister(
                 RegisterManager::getFramePointerRegister(),
                 ARMRegType::POINTER
             );
-            addInst->addOperand(fpOperand); // FP
-            addInst->addOperand(ARMOperand::createImmediate(estOff));
-            armInsts.push_back(std::move(addInst));
+            subInst->addOperand(fpOperand); // FP
+            subInst->addOperand(ARMOperand::createFIOPerand(frameIndex)); // 占位符
+            armInsts.push_back(std::move(subInst));
             break;
         }
         

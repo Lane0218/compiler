@@ -102,11 +102,11 @@ public:
     }
 
     // 创建FrameIndex操作数
-    static ARMOperand createFrameIndex(int fi) {
+    static ARMOperand createFIOPerand(int fi, int offset=0) {
         ARMOperand op;
         op.type = ARMOperandType::FRAME_INDEX;
         op.value = fi;
-        op.offset = 0;
+        op.offset = offset;
         return op;
     }
     
