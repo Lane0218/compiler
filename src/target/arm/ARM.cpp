@@ -273,18 +273,13 @@
                        std::to_string(vreg) + " 大小：" + std::to_string(size));
  }
  
- void ARMModule::calculateLocalVarLayout(ARMFunction* func)
+ /*
+  void ARMModule::calculateLocalVarLayout(ARMFunction* func)
  {
+     if (!func) return;
      int stackSize=0;
      int variableSpace = 0;
- 
-     // *** 关键修改：计算函数序言中寄存器保存所需的空间 ***
-     // 注意：此时寄存器分配还未完成，usedCalleesaved为空
-     // 但从汇编代码可以看出，编译器总是为x19-x28分配固定的96字节空间
-     // 这个计算必须与ARMAsmPrinter::printARMFunctionPrologue中的实际分配保持一致
- 
-     // 固定的函数序言栈空间：96字节
-     // 包括：x29,x30(16字节) + x19-x28保存空间(80字节)
+
      int totalPrologueStackSize = 96;
  
      Utils::Debug::info("栈布局: 函数 " + func->getName() + " 使用固定的函数序言栈空间: " +
@@ -337,6 +332,7 @@
                        std::to_string(totalPrologueStackSize) + ")");
  }
  
+ */
  // 生成加载大立即数的指令序列
  std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64_t imm, int destReg) {
      std::vector<std::unique_ptr<ARMInstruction>> instructions;
@@ -810,34 +806,8 @@
  }
  
  // 计算栈布局：为所有变量和溢出寄存器在栈上分配空间
- /*
-  高地址
-   ↑
-   | 上一个函数栈帧（Caller 的 FP / SP 之上）
-   |
-   |----------------------------------------
-   | 上一个 FP (x29)   ← FP 保存
-   | 返回地址 (x30)    ← LR 保存
-FP→|----------------------------------------
-   | 被调用者保存的寄存器（callee-saved）
-   |   x19, x20, x21, ...  （如果用到才保存）
-   |----------------------------------------
-   | 调用者保存的寄存器（caller-saved）
-   |   x9, x10, ... （很少在 callee 保存）
-   |----------------------------------------
-   | 寄存器溢出区（spill area）
-   |   临时寄存器不够用时会 spill 到这里
-   |----------------------------------------
-   | 局部变量（alloca）
-   |   int/float/... 的栈上存储区
-   |----------------------------------------
-   | 栈上传递的函数参数（参数 9 以后）
-   |   p9, p10, ... 超过 8 个的参数在这里
-SP→|----------------------------------------
-   ↓
-  低地址 
- */
- void ARMModule::calculateStackLayout(ARMFunction* func) {
+/*
+  void ARMModule::calculateStackLayout(ARMFunction* func) {
      if (!func) return;
  
      DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL, "继续计算函数 " + func->getName() + " 的栈布局");
@@ -977,7 +947,7 @@ SP→|----------------------------------------
          }
      }
      
-     /*
+     
      // 7. 确保每个入口块都有正确的变量地址初始化指令
      for (auto& bb : func->getBasicBlocks()) {
          if (bb->getName() == "entry") {
@@ -1012,9 +982,91 @@ SP→|----------------------------------------
                  }
              }
          }
-     }*/
+     }
  }
- 
+ */
+void ARMModule::calculateStackLayout(ARMFunction* func) {
+    if (!func) return;
+
+    Utils::Debug::info("栈布局: 开始计算函数 " + func->getName() + " 的完整栈布局");
+
+    // ====== 1. callee-saved 区域 ======
+    int calleeSavedSize = 16; // x29, x30
+    if (!func->usedCalleesaved.empty()) {
+        int additionalRegs = func->usedCalleesaved.size();
+        calleeSavedSize += ((additionalRegs + 1) / 2) * 16;
+    }
+
+    // ====== 2. caller-saved 区域 ======
+    int callerSavedSize = 0;
+    if (!func->usedCallersaved.empty()) {
+        callerSavedSize = func->usedCallersaved.size() * 8;
+        callerSavedSize = (callerSavedSize + 15) & ~15; // 16B 对齐
+    }
+
+    // ====== 3. spill slot 区域 ======
+    int spillAreaSize = 0;
+    if (spilledRegs.find(func) != spilledRegs.end()) {
+        for (const auto& [vreg, size] : spilledRegs[func]) {
+            spillAreaSize += (size + 7) & ~7;
+        }
+        spillAreaSize = (spillAreaSize + 15) & ~15;
+    }
+
+    // ====== 4. 局部变量区域 ======
+    int localVarSize = 0;
+    if (varAllocations.find(func) != varAllocations.end()) {
+        for (auto& [vreg, allocation] : varAllocations[func]) {
+            int alignedSize = (allocation.size + 7) & ~7; // 8 字节对齐
+            localVarSize += alignedSize;
+        }
+        localVarSize = (localVarSize + 15) & ~15; // 再 16B 对齐
+    }
+    func->setLocalVarAreaSize(localVarSize);
+
+
+    // ====== 5. 记录每块的偏移（相对 FP） ======
+    func->setCalleeSavedAreaOffset(0); // callee-saved 永远是 FP-0 往下
+    func->setCalleeSavedAreaSize(calleeSavedSize);
+
+    func->setCallerSavedAreaOffset(-(calleeSavedSize));
+    func->setCallerSavedAreaSize(callerSavedSize);
+
+    func->setSpillAreaOffset(-(calleeSavedSize + callerSavedSize));
+    func->setSpillAreaSize(spillAreaSize);
+
+    func->setLocalVarAreaOffset(-(calleeSavedSize + callerSavedSize + spillAreaSize));
+    func->setLocalVarAreaSize(localVarSize);
+
+    // ====== 6. 更新局部变量偏移 ======
+    if (varAllocations.find(func) != varAllocations.end()) {
+        for (auto& [vreg, allocation] : varAllocations[func]) {
+            allocation.offset = func->getLocalVarAreaOffset() + allocation.offset;
+        }
+    }
+
+    // ====== 7. 更新 spill slot 偏移 ======
+    if (spilledRegs.find(func) != spilledRegs.end()) {
+        int spillOffset = func->getSpillAreaOffset();
+        for (const auto& [vreg, size] : spilledRegs[func]) {
+            spillOffset -= (size + 7) & ~7;
+            func->setSpillSlot(vreg, spillOffset);
+        }
+    }
+
+    // ====== 8. 计算总栈帧大小 ======
+    int totalStackSize = calleeSavedSize + callerSavedSize + spillAreaSize + localVarSize;
+    totalStackSize = (totalStackSize + 15) & ~15;
+    func->setStackFrameSize(totalStackSize);
+
+    // ====== 9. 打印调试信息 ======
+    Utils::Debug::info("  Callee-saved: " + std::to_string(calleeSavedSize) + "B @ offset 0");
+    Utils::Debug::info("  Caller-saved: " + std::to_string(callerSavedSize) + "B @ offset " + std::to_string(func->getCallerSavedAreaOffset()));
+    Utils::Debug::info("  Spill: " + std::to_string(spillAreaSize) + "B @ offset " + std::to_string(func->getSpillAreaOffset()));
+    Utils::Debug::info("  Local vars: " + std::to_string(localVarSize) + "B @ offset " + std::to_string(func->getLocalVarAreaOffset()));
+    Utils::Debug::info("  Total stack: " + std::to_string(totalStackSize) + "B");
+}
+
  // 获取变量的栈偏移量
  int ARMModule::getVarOffset(ARMFunction* func, int regNum){
      if (!func)
@@ -1044,28 +1096,34 @@ SP→|----------------------------------------
                           " 偏移量 " + std::to_string(off));
      return off;
  }
- 
- void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
+
+ void ARMModule::addCallerSaved(ARMFunction* func)
  {
+     if (!func || func->usedCallersaved.empty()) return;
+ 
      DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL,
-                    "为函数 " + func->getName() + " 补全 CallerSaved，数量: " +
-                    std::to_string(func->usedCallersaved.size()));
+         "为函数 " + func->getName() + " 补全 CallerSaved，数量: " +
+         std::to_string(func->usedCallersaved.size()));
  
-     // ★ 只计算 caller-saved 寄存器需要的额外空间
-     int additionalStackSize = 8 * func->usedCallersaved.size();
+     // 从 calculateStackLayout() 计算好的偏移获取位置
+     int callerSavedSize   = func->getCallerSavedAreaSize();
+     int callerSavedOffset = func->getCallerSavedAreaOffset(); // 相对 FP 的偏移
  
-     // 16 字节对齐
-     if (additionalStackSize % 16 != 0) {
-         additionalStackSize = (additionalStackSize + 15) & ~15;
+     if (callerSavedSize <= 0) {
+         DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL,
+             "函数 " + func->getName() + " caller-saved 区域大小为 0，跳过处理");
+         return;
      }
  
-     // ★ 只为 caller-saved 分配位置
+     // 为每个 caller-saved 生成存储位置（基于 FP）
      std::unordered_map<Register, ARMOperand> positions;
-     int offset = additionalStackSize - 8;
+     int offset = callerSavedOffset; // 这里是负数
      for (auto reg : func->usedCallersaved) {
-         positions[reg] = ARMOperand::createMemory(31, offset); // SP 基址
-         offset -= 8;
+         positions[reg] = ARMOperand::createMemory(
+             static_cast<int>(::ARM::Register::FP), offset);
+         offset -= 8; // 每个寄存器 8 字节
      }
+ 
      for (auto& bb : func->getBasicBlocks()) {
          std::vector<std::unique_ptr<ARMInstruction>> newInstructions;
          bool called = false;
@@ -1073,46 +1131,26 @@ SP→|----------------------------------------
          for (auto& instPtr : bb->getInstructions()) {
              ARMInstruction* inst = instPtr.get();
  
-             // 函数调用前保存 caller-saved
+             // 在调用前保存 caller-saved
              if (inst->getType() == ARMInstrType::BL) {
-                 if (additionalStackSize > 0) {
-                     // sub sp, sp, additionalStackSize
-                     auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
-                     subInst->addOperand(ARMOperand::createRegister(31, true));
-                     subInst->addOperand(ARMOperand::createRegister(31, true));
-                     subInst->addOperand(ARMOperand::createImmediate(additionalStackSize));
-                     newInstructions.push_back(std::move(subInst));
- 
-                     // 保存 caller-saved
-                     for (auto reg : func->usedCallersaved) {
-                         auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
-                         strInst->addOperand(ARMOperand::createRegister((int)reg));
-                         strInst->addOperand(positions[reg]);
-                         newInstructions.push_back(std::move(strInst));
-                     }
+                 for (auto reg : func->usedCallersaved) {
+                     auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
+                     strInst->addOperand(ARMOperand::createRegister((int)reg));
+                     strInst->addOperand(positions[reg]);
+                     newInstructions.push_back(std::move(strInst));
                  }
                  called = true;
              }
  
              newInstructions.push_back(std::make_unique<ARMInstruction>(*inst));
  
-             // 函数调用后恢复 caller-saved
+             // 在调用后恢复 caller-saved
              if (called && inst->getType() == ARMInstrType::BL) {
-                 if (additionalStackSize > 0) {
-                     // 恢复 caller-saved
-                     for (auto reg : func->usedCallersaved) {
-                         auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
-                         ldrInst->addOperand(ARMOperand::createRegister((int)reg));
-                         ldrInst->addOperand(positions[reg]);
-                         newInstructions.push_back(std::move(ldrInst));
-                     }
- 
-                     // add sp, sp, additionalStackSize
-                     auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                     addInst->addOperand(ARMOperand::createRegister(31, true));
-                     addInst->addOperand(ARMOperand::createRegister(31, true));
-                     addInst->addOperand(ARMOperand::createImmediate(additionalStackSize));
-                     newInstructions.push_back(std::move(addInst));
+                 for (auto reg : func->usedCallersaved) {
+                     auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
+                     ldrInst->addOperand(ARMOperand::createRegister((int)reg));
+                     ldrInst->addOperand(positions[reg]);
+                     newInstructions.push_back(std::move(ldrInst));
                  }
                  called = false;
              }
@@ -1121,6 +1159,7 @@ SP→|----------------------------------------
          bb->instructions.swap(newInstructions);
      }
  }
+ 
  
  } // namespace ARM
  } // namespace Target 

@@ -111,6 +111,22 @@ private:
     // Function attributes
     bool isExternal;
     
+    // Callee-saved 区域信息
+    int calleeSavedAreaOffset = 0;  // 相对 FP（x29）的偏移
+    int calleeSavedAreaSize   = 0;  // 字节数
+
+    // Caller-saved 区域信息
+    int callerSavedAreaOffset = 0;  // 相对 FP（x29）的偏移
+    int callerSavedAreaSize   = 0;  // 字节数
+
+    // Spill slot 区域信息
+    int spillAreaOffset = 0;  // 相对 FP 的偏移
+    int spillAreaSize   = 0;  // 字节数
+
+    // 局部变量区域信息
+    int localVarAreaOffset = 0;  // 相对 FP 的偏移
+    int localVarAreaSize   = 0;  // 字节数
+
     // Stack frame information
     int stackFrameSize;
     std::unordered_map<int, int> spillSlots; // Virtual register to stack slot mapping
@@ -148,6 +164,29 @@ public:
     void setSpillSlot(int vreg, int slot) { spillSlots[vreg] = slot; }
     int getSpillSlot(int vreg) const;
 
+    // Callee-saved area management
+    void setCalleeSavedAreaOffset(int offset) { calleeSavedAreaOffset = offset; }
+    int getCalleeSavedAreaOffset() const { return calleeSavedAreaOffset; }
+    void setCalleeSavedAreaSize(int size) { calleeSavedAreaSize = size; }
+    int getCalleeSavedAreaSize() const { return calleeSavedAreaSize; }
+
+    // Caller-saved area management
+    void setCallerSavedAreaOffset(int offset) { callerSavedAreaOffset = offset; }
+    int getCallerSavedAreaOffset() const { return callerSavedAreaOffset; }
+    void setCallerSavedAreaSize(int size) { callerSavedAreaSize = size; }
+    int getCallerSavedAreaSize() const { return callerSavedAreaSize; }
+
+    // Spill area management
+    void setSpillAreaOffset(int offset) { spillAreaOffset = offset; }
+    int getSpillAreaOffset() const { return spillAreaOffset; }
+    void setSpillAreaSize(int size) { spillAreaSize = size; }
+    int getSpillAreaSize() const { return spillAreaSize; }
+
+    // Local variable area management
+    void setLocalVarAreaOffset(int offset) { localVarAreaOffset = offset; }
+    int getLocalVarAreaOffset() const { return localVarAreaOffset; }
+    void setLocalVarAreaSize(int size) { localVarAreaSize = size; }
+    int getLocalVarAreaSize() const { return localVarAreaSize; }
     
     // 虚拟寄存器管理
     int getNextVirtualRegister() const { return 200; } // 暂时固定值，后续扩展
@@ -265,7 +304,7 @@ public:
     void ReplaceAllocas(ARMFunction* func);
     void calculateStackLayout(ARMFunction* func);
     int getVarOffset(ARMFunction* func, int regNum);
-    void addCallerSaved_and_adjustLocalVariable(ARMFunction* func);
+    void addCallerSaved(ARMFunction* func);
 
     // 大立即数加载
     std::vector<std::unique_ptr<ARMInstruction>> loadLargeImmediate(int64_t imm, int destReg);

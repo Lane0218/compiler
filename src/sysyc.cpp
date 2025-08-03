@@ -533,15 +533,6 @@ int main(int argc, char **argv)
             throw std::runtime_error("ARM instruction selection failed");
         }
 
-        Utils::Debug::info("Calculating local variables stack layout...");
-        for (auto& func : armModule->getFunctions()) {
-            if (!func->getExternal()) {
-                // 调用ARMModule的栈布局计算方法
-                armModule->calculateLocalVarLayout(func.get());
-                armModule->ReplaceAllocas(func.get());
-            }
-        }
-        Utils::Debug::info("Local variables stack layout calculation completed");
         
         // 添加ARM指令级优化
         // if (optLevel & OPT_ASM) {
@@ -575,7 +566,6 @@ int main(int argc, char **argv)
         } else {
             Utils::Debug::info("Register allocation completed successfully");
         }
-
         // 计算栈布局
         Utils::Debug::info("Calculating stack layout...");
         for (auto& func : armModule->getFunctions()) {
@@ -585,12 +575,26 @@ int main(int argc, char **argv)
             }
         }
         Utils::Debug::info("Stack layout calculation completed");
+
+        // replace  alloca
+        Utils::Debug::info("Calculating alloca replace...");
         for (auto& func : armModule->getFunctions()) {
             if (!func->getExternal()) {
                 // 调用ARMModule的栈布局计算方法
-                armModule->addCallerSaved_and_adjustLocalVariable(func.get());
+                armModule->ReplaceAllocas(func.get());
             }
         }
+        Utils::Debug::info("Alloca replace calculation completed");
+
+        //CallerSavedReg
+        Utils::Debug::info("Calculating CallerSavedReg...");
+        for (auto& func : armModule->getFunctions()) {
+            if (!func->getExternal()) {
+                // 调用ARMModule的栈布局计算方法
+                armModule->addCallerSaved(func.get());
+            }
+        }
+        Utils::Debug::info("CallerSavedReg calculation completed");
         
         // 生成ARM汇编代码
         Utils::Debug::info("Generating ARM assembly code...");
