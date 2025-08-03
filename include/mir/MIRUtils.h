@@ -38,7 +38,7 @@ public:
 class TypeConverter
 {
 public:
-    // IR类型到MIR虚拟寄存器类型转换
+    // IR类型到MIR寄存器类型转换
     static VRegType convertIRTypeToVRegType(sysy::Type *irType);
 
     // 获取类型的大小（字节）
@@ -179,31 +179,6 @@ public:
     static std::string formatBasicBlock(const MachineBasicBlock *block, int indentLevel = 0);
 };
 
-// ============================================================================
-// 验证工具
-// ============================================================================
-
-class MIRValidator
-{
-public:
-    // 验证MIR结构的正确性
-    static bool validateModule(const MachineModule *module, std::vector<std::string> &errors);
-    static bool validateFunction(const MachineFunction *function, std::vector<std::string> &errors);
-    static bool validateBasicBlock(const MachineBasicBlock *block, std::vector<std::string> &errors);
-    static bool validateInstruction(const MachineInstruction *instruction, std::vector<std::string> &errors);
-
-    // 验证操作数
-    static bool validateOperand(const MachineOperand &operand, std::vector<std::string> &errors);
-
-    // 验证控制流
-    static bool validateControlFlow(const MachineFunction *function, std::vector<std::string> &errors);
-
-    // 验证虚拟寄存器使用
-    static bool validateVirtualRegisterUsage(const MachineFunction *function, std::vector<std::string> &errors);
-
-    // 验证类型一致性
-    static bool validateTypeConsistency(const MachineFunction *function, std::vector<std::string> &errors);
-};
 
 // ============================================================================
 // 常量定义

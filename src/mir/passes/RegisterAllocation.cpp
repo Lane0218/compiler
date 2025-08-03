@@ -48,8 +48,8 @@
 //         for (auto& inst : block->getInstructions()) {
 //             for (size_t i = 0; i < inst->getNumOperands(); ++i) {
 //                 auto& op = inst->getOperand(i);
-//                 if (op.isVirtualRegister()) {
-//                     int vreg = op.getVirtualReg();
+//                 if (op.isAllocatedRegister()) {
+//                     int vreg = op.getRegister();
 //                     int preg = coloring.getAssignment(vreg);
 //                     if (preg != -1) {
 //                         // op.setPhysicalReg(preg);

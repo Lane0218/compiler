@@ -118,35 +118,15 @@ private:
      */
     std::map<ARMBasicBlock*, std::set<ARMBasicBlock*>> computeDominators(ARMFunction* func);
     
-    /**
-     * @brief 计算直接支配关系
-     * 
-     * @param dominators 支配关系
-     * @return 直接支配关系映射 (基本块 -> 直接支配它的基本块)
-     */
-    std::map<ARMBasicBlock*, ARMBasicBlock*> computeImmediateDominators(
-        const std::map<ARMBasicBlock*, std::set<ARMBasicBlock*>>& dominators);
-    
     // ===== 辅助方法 =====
-    
+
     /**
      * @brief 获取基本块的后继基本块
-     * 
+     *
      * @param block 基本块
      * @return 后继基本块列表
      */
     std::vector<ARMBasicBlock*> getSuccessors(ARMBasicBlock* block);
-    
-    /**
-     * @brief 深度优先搜索遍历
-     * 
-     * @param start 起始基本块
-     * @param visited 已访问基本块集合
-     * @param postOrder 后序遍历结果(输出)
-     * @param info 控制流信息
-     */
-    void dfsPostOrder(ARMBasicBlock* start, std::set<ARMBasicBlock*>& visited,
-                     std::vector<ARMBasicBlock*>& postOrder, const ARMControlFlowInfo& info);
     
     /**
      * @brief 反向深度优先搜索

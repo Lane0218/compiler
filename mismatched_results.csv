@@ -1,0 +1,563 @@
+﻿分类,No,Case,结果,Score,Log,类型,Log结果
+Functional,72,04_arr_defn3,WA,0,"WA: 结果不匹配
+预期输出:
+---
+14
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,93,05_arr_defn4,WA,0,"WA: 结果不匹配
+预期输出:
+---
+21
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,56,54_hidden_var,WA,0,"WA: 结果不匹配
+预期输出:
+---
+331
+1
+218
+5
+6719
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,1,55_sort_test1,WA,0,"WA: 结果不匹配
+预期输出:
+---
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,68,56_sort_test2,WA,0,"WA: 结果不匹配
+预期输出:
+---
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,30,57_sort_test3,WA,0,"WA: 结果不匹配
+预期输出:
+---
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,13,58_sort_test4,WA,0,"WA: 结果不匹配
+预期输出:
+---
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,82,59_sort_test5,WA,0,"WA: 结果不匹配
+预期输出:
+---
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,96,60_sort_test6,WA,0,"WA: 结果不匹配
+预期输出:
+---
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,94,63_big_int_mul,WA,0,"WA: 结果不匹配
+预期输出:
+---
+3102343761271952753654505476597868729361003112012671299112096683775968059149440439438030623917912792644636180
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,81,66_exgcd,WA,0,"WA: 结果不匹配
+预期输出:
+---
+13
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,21,69_expr_eval,WA,0,"WA: 结果不匹配
+预期输出:
+---
+-820
+696
+1220
+panic!
+-1
+panic!
+-1
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,73,71_full_conn,WA,0,"WA: 结果不匹配
+预期输出:
+---
+dog
+cat
+dog
+dog
+cat
+cat
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,41,73_int_io,WA,0,"WA: 结果不匹配
+预期输出:
+---
+4006571
+9900
+1504379
+758219
+99336677
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,74,74_kmp,WA,0,"WA: 结果不匹配
+预期输出:
+---
+23
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,6,77_substr,WA,0,"WA: 结果不匹配
+预期输出:
+---
+43
+6
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,92,79_var_name,WA,0,"WA: 结果不匹配
+预期输出:
+---
+3
+5
+8
+13
+21
+34
+55
+89
+144
+233
+377
+610
+987
+1597
+2584
+4181
+6765
+10946
+236
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,63,81_skip_spaces,WA,0,"WA: 结果不匹配
+预期输出:
+---
+55
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,19,82_long_func,WA,0,"WA: 结果不匹配
+预期输出:
+---
+1
+2
+4
+8
+16
+32
+64
+128
+256
+512
+1024
+2048
+4096
+8192
+16384
+32768
+0
+
+---
+实际输出:
+---
+
+Return Value: 1
+---",Functional,SKIP
+Functional,100,83_long_array,WA,0,"WA: 结果不匹配
+预期输出:
+---
+02425294124166176216218-22282-34782142718170218357718485218672718700218877718865218842718825218832718815218822718825218832718815218822718805218
+216
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,98,84_long_array2,WA,0,"WA: 结果不匹配
+预期输出:
+---
+3
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,67,85_long_code,WA,0,"WA: 结果不匹配
+预期输出:
+---
+7238926282254275832735749053546579352646394592968929756452279588796363928129015723262728293639586883878996254264273279282290354452459574639657756905929935175115723262728293639586883878996254264273279282290354452459574639657756905929935157232627282936395868838789962542642732792822903544524595746396577569059299351572326272829363958688387899625426427327928229035445245957463965775690592993500014500056800018350002210000119500024160002770003581016102157158658902805545816096195895834243461553125546824662331115043274-77600
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,64,90_many_locals,WA,0,"WA: 结果不匹配
+预期输出:
+---
+254
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,32,92_register_alloc,WA,0,"WA: 结果不匹配
+预期输出:
+---
+194
+194
+
+---
+实际输出:
+---
+-1051905937
+Return Value: 111
+---",Functional,SKIP
+Functional,18,93_nested_calls,WA,0,"WA: 结果不匹配
+预期输出:
+---
+250
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,49,95_float,WA,0,"WA: 结果不匹配
+预期输出:
+---
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+0x1.e691e6p+1 3
+0x1.e691e6p+3 12
+0x1.11b21p+5 28
+0x1.e691e6p+5 50
+0x1.7c21fcp+6 78
+0x1.11b21p+7 113
+0x1.7487b2p+7 153
+0x1.e691e6p+7 201
+0x1.33e85p+8 254
+10: 0x1.333334p+0 0x1.333334p+1 0x1.ccccccp+1 0x1.333334p+2 0x1.8p+2 0x1.ccccccp+2 0x1.0cccccp+3 0x1.333334p+3 0x1.599998p+3 0x1p+0
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+Functional,26,97_matrix_sub,WA,0,"WA: 结果不匹配
+预期输出:
+---
+000
+000
+000
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",Functional,PASS
+H_Functional,3,07_arr_init_nd,WA,0,"WA: 结果不匹配
+预期输出:
+---
+4
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",H_Functional,PASS
+H_Functional,5,15_graph_coloring,WA,0,"WA: 结果不匹配
+预期输出:
+---
+1 2 3 2 
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",H_Functional,PASS
+H_Functional,35,17_maximal_clique,WA,0,"WA: 结果不匹配
+预期输出:
+---
+3
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",H_Functional,PASS
+H_Functional,32,23_json,WA,0,"WA: 结果不匹配
+预期输出:
+---
+ok
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",H_Functional,PASS
+H_Functional,22,24_array_only,WA,0,"WA: 结果不匹配
+预期输出:
+---
+00100110021003100410101011101210131014102010211022102310241030103110321033103410401041104210431044105010511052105310541060106110621063106410701071107210731074108010811082108310841090109110921093109410
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",H_Functional,PASS
+H_Functional,8,30_many_dimensions,WA,0,"WA: 结果不匹配
+预期输出:
+---
+351799
+0
+
+---
+实际输出:
+---
+
+Return Value: 1
+---",H_Functional,SKIP
+H_Functional,27,38_light2d,WA,0,"WA: 结果不匹配
+预期输出:
+---
+P2
+12 12 255
+0 31 63 31 31 63 63 31 31 63 31 31 
+31 31 31 63 31 31 63 31 31 63 31 31 
+31 31 63 63 63 95 63 95 31 31 63 31 
+31 31 63 63 95 95 95 95 63 31 31 63 
+63 63 63 95 255 255 159 63 63 31 63 31 
+31 63 63 95 255 255 223 63 63 0 0 0 
+31 31 63 95 191 223 127 95 31 63 31 63 
+63 63 31 63 95 95 63 0 0 63 31 31 
+63 63 31 31 63 95 63 0 0 0 31 0 
+63 0 0 31 31 31 63 31 0 0 0 0 
+31 31 31 63 63 31 31 31 0 0 0 0 
+31 0 31 31 31 31 31 31 0 0 0 0 
+0
+
+---
+实际输出:
+---
+
+Return Value: 11
+---",H_Functional,PASS
+H_Functional,1,39_fp_params,WA,0,"WA: 结果不匹配
+预期输出:
+---
+10: 0x1.aec9c2p+2 0x1.6187ep+2 0x1.6444fep+2 0x1.5dcf9ep+2 0x1.5d7f4cp+2 0x1.7ee688p+2 0x1.75af34p+2 0x1.870674p+2 0x1.75bafp+2 0x1.9b8604p+2
+10: 0x1.aec9c2p+2 0x1.6187ep+2 0x1.6444fep+2 0x1.5dcf9ep+2 0x1.5d7f4cp+2 0x1.7ee688p+2 0x1.75af34p+2 0x1.870674p+2 0x1.75bafp+2 0x1.9b8604p+2
+8: 7 5 6 5 5 6 9 8
+10: 0x1.aec9c2p+2 0x1.6187ep+2 0x1.6444fep+2 0x1.5dcf9ep+2 0x1.5d7f4cp+2 0x1.7ee688p+2 0x1.75af34p+2 0x1.870674p+2 0x1.75bafp+2 0x1.9b8604p+2
+10: 0x1.aec9c2p+2 0x1.6187ep+2 0x1.6444fep+2 0x1.5dcf9ep+2 0x1.5d7f4cp+2 0x1.7ee688p+2 0x1.75af34p+2 0x1.870674p+2 0x1.75bafp+2 0x0p+0
+10: 7 5 6 5 5 6 9 8 9 0
+0x1.aec9c2p+2
+0x0p+0
+0x1.aec9c2p+2
+0
+0
+
+---
+实际输出:
+---
+
+Return Value: 1
+---",H_Functional,SKIP

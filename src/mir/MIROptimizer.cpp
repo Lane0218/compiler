@@ -222,8 +222,8 @@ const std::unordered_set<int>& MIROptimizer::getLiveVars(MachineFunction* func) 
                 
                 for (size_t k = 0; k < instr->getNumOperands(); ++k) {
                     auto& op = instr->getOperand(k);
-                    if (op.isVirtualRegister()) {
-                        result.insert(op.getVirtualReg());
+                    if (op.isAllocatedRegister()) {
+                        result.insert(op.getRegister());
                     }
                 }
             }

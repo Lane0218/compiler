@@ -16,27 +16,27 @@
 
 ```cpp
 // 初始化（在main中调用）
-VirtualRegisterManager::initialize();
+RegisterManager::initialize();
 
 // 分配寄存器
-int mirReg = VirtualRegisterManager::allocateMIRRegister();     // 返回10000, 10001...
-int armReg = VirtualRegisterManager::allocateARMTempRegister(); // 返回30000, 30001...
+int mirReg = RegisterManager::allocateMIRRegister();     // 返回10000, 10001...
+int armReg = RegisterManager::allocateARMTempRegister(); // 返回30000, 30001...
 
 // 格式化输出
 std::string name = VRegPrinter::formatVReg(regId);  // 10001 -> "mir1"
 
 // 类型判断
-if (VirtualRegisterManager::isMIRRegister(regId)) { /* MIR寄存器 */ }
-if (VirtualRegisterManager::isARMTempRegister(regId)) { /* ARM临时寄存器 */ }
+if (RegisterManager::isMIRRegister(regId)) { /* MIR寄存器 */ }
+if (RegisterManager::isARMTempRegister(regId)) { /* ARM临时寄存器 */ }
 ```
 
 ### 基本使用示例
 
 ```cpp
-#include "VirtualRegister.h"
+#include "Register.h"
 
 // 分配和使用
-int reg = VirtualRegisterManager::allocateMIRRegister();
+int reg = RegisterManager::allocateMIRRegister();
 std::string name = VRegPrinter::formatVReg(reg);
 Utils::Debug::info("分配寄存器: " + name);  // 输出: "分配寄存器: mir0"
 ```
@@ -52,12 +52,12 @@ if (def >= 2000) { /* 临时寄存器 */ }
 // 新代码 ✅
 int regNum = mirOp.getVirtualReg();  // 直接使用，无需偏移
 std::string name = VRegPrinter::formatVReg(def);
-if (VirtualRegisterManager::isARMTempRegister(def)) { /* 临时寄存器 */ }
+if (RegisterManager::isARMTempRegister(def)) { /* 临时寄存器 */ }
 ```
 
 ## 概述
 
-本文档描述了编译器中虚拟寄存器编号的统一化系统设计。该系统解决了原有编译器中虚拟寄存器编号混乱、格式不一致、难以调试等问题，提供了统一、清晰、可维护的虚拟寄存器管理机制。
+本文档描述了编译器中虚拟寄存器编号的统一化系统设计。该系统解决了原有编译器中虚拟寄存器编号混乱、格式不一致、难以调试等问题，提供了统一、清晰、可维护的寄存器管理机制。
 
 ## 设计目标
 
@@ -97,12 +97,12 @@ namespace VRegID {
 
 ## 核心组件
 
-### 1. VirtualRegisterManager
+### 1. RegisterManager
 
 负责虚拟寄存器的分配和管理。
 
 ```cpp
-class VirtualRegisterManager {
+class RegisterManager {
 public:
     // 分配不同类型的虚拟寄存器
     static int allocateIRRegister();
@@ -179,7 +179,7 @@ ARM层临时: arm0, arm1, arm2, arm3...
 
 ```cpp
 int main() {
-    VirtualRegisterManager::initialize();
+    RegisterManager::initialize();
     // ... 编译器主逻辑
     return 0;
 }
@@ -189,11 +189,11 @@ int main() {
 
 ```cpp
 // MIR层分配普通虚拟寄存器
-int mirReg = VirtualRegisterManager::allocateMIRRegister();
+int mirReg = RegisterManager::allocateMIRRegister();
 // 返回: 10000, 10001, 10002...
 
 // ARM层分配临时寄存器
-int armReg = VirtualRegisterManager::allocateARMTempRegister();
+int armReg = RegisterManager::allocateARMTempRegister();
 // 返回: 30000, 30001, 30002...
 ```
 
@@ -213,7 +213,7 @@ Utils::Debug::info("创建虚拟寄存器: " + VRegPrinter::formatVReg(regId));
 
 ```cpp
 int regId = 30005;
-if (VirtualRegisterManager::isARMTempRegister(regId)) {
+if (RegisterManager::isARMTempRegister(regId)) {
     // 处理ARM临时寄存器
     Utils::Debug::verbose("处理ARM临时寄存器: " + VRegPrinter::formatVReg(regId));
     // 输出: "处理ARM临时寄存器: arm5"
@@ -224,11 +224,11 @@ if (VirtualRegisterManager::isARMTempRegister(regId)) {
 
 ### 头文件
 
-- `include/utils/VirtualRegister.h` - 主要接口定义
+- `include/utils/Register.h` - 主要接口定义
 
 ### 实现文件
 
-- `src/utils/VirtualRegister.cpp` - 核心实现
+- `src/utils/Register.cpp` - 核心实现
 
 ### 集成点
 
@@ -284,7 +284,7 @@ load mir2, [mir1,#0]
 ### 添加新的寄存器类型
 
 1. 在`VRegID`命名空间中定义新的基础范围
-2. 在`VirtualRegisterManager`中添加分配和判断函数
+2. 在`RegisterManager`中添加分配和判断函数
 3. 在`VRegPrinter`中添加格式化逻辑
 
 ### 示例：添加GPU寄存器类型
@@ -294,7 +294,7 @@ namespace VRegID {
     static const int GPU_BASE = 50000;  // GPU寄存器起始
 }
 
-// VirtualRegisterManager中添加
+// RegisterManager中添加
 static int allocateGPURegister();
 static bool isGPURegister(int regId);
 
@@ -306,7 +306,7 @@ if (regId >= VRegID::GPU_BASE && regId < VRegID::GPU_BASE + VRegID::RANGE_SIZE) 
 
 ## 最佳实践
 
-1. **始终使用VirtualRegisterManager分配寄存器**，不要手动计算ID
+1. **始终使用RegisterManager分配寄存器**，不要手动计算ID
 2. **使用VRegPrinter格式化输出**，保持一致性
 3. **使用类型判断函数**，而不是硬编码范围检查
 4. **在函数开始时调用initialize()**，确保计数器正确初始化
@@ -323,7 +323,7 @@ if (regId >= VRegID::GPU_BASE && regId < VRegID::GPU_BASE + VRegID::RANGE_SIZE) 
 
 虚拟寄存器编号统一化系统成功解决了原有编译器中的寄存器编号混乱问题，提供了：
 
-✅ **统一的虚拟寄存器管理**  
+✅ **统一的寄存器管理**  
 ✅ **清晰的编号范围划分**  
 ✅ **一致的打印格式**  
 ✅ **正确的内存操作数格式化**  
@@ -352,7 +352,7 @@ static int nextSpillRegId = VRegID::SPILL_BASE;
 每次分配时简单递增计数器：
 
 ```cpp
-int VirtualRegisterManager::allocateMIRRegister() {
+int RegisterManager::allocateMIRRegister() {
     int regId = nextMIRRegId++;
     if (regId >= VRegID::MIR_BASE + VRegID::RANGE_SIZE) {
         throw std::runtime_error("MIR寄存器编号超出范围");
@@ -366,7 +366,7 @@ int VirtualRegisterManager::allocateMIRRegister() {
 使用范围检查进行快速类型判断：
 
 ```cpp
-bool VirtualRegisterManager::isMIRRegister(int regId) {
+bool RegisterManager::isMIRRegister(int regId) {
     return regId >= VRegID::MIR_BASE &&
            regId < VRegID::MIR_BASE + VRegID::RANGE_SIZE;
 }
@@ -404,9 +404,9 @@ bool VirtualRegisterManager::isMIRRegister(int regId) {
 1. **统一编号**：
    ```cpp
    // 新系统中的统一管理
-   int regId = VirtualRegisterManager::allocateMIRRegister();
+   int regId = RegisterManager::allocateMIRRegister();
    std::string name = VRegPrinter::formatVReg(regId);
-   if (VirtualRegisterManager::isMIRRegister(regId)) { /* 语义化判断 */ }
+   if (RegisterManager::isMIRRegister(regId)) { /* 语义化判断 */ }
    ```
 
 2. **一致格式**：
@@ -446,7 +446,7 @@ bool VirtualRegisterManager::isMIRRegister(int regId) {
 ### 范围溢出检查
 
 ```cpp
-int VirtualRegisterManager::allocateMIRRegister() {
+int RegisterManager::allocateMIRRegister() {
     if (nextMIRRegId >= VRegID::MIR_BASE + VRegID::RANGE_SIZE) {
         throw std::runtime_error("MIR寄存器编号超出范围，已分配: " +
                                std::to_string(nextMIRRegId - VRegID::MIR_BASE) +
@@ -481,7 +481,7 @@ std::string VRegPrinter::formatVReg(int regId) {
 
 ```cpp
 // 在分配时记录详细信息
-int regId = VirtualRegisterManager::allocateMIRRegister();
+int regId = RegisterManager::allocateMIRRegister();
 Utils::Debug::verbose("分配MIR寄存器: " + VRegPrinter::formatVReg(regId) +
                      " (内部ID: " + std::to_string(regId) + ")");
 ```
@@ -490,7 +490,7 @@ Utils::Debug::verbose("分配MIR寄存器: " + VRegPrinter::formatVReg(regId) +
 
 ```cpp
 // 可以添加统计功能
-class VirtualRegisterManager {
+class RegisterManager {
 public:
     static void printStatistics() {
         Utils::Debug::info("寄存器分配统计:");
@@ -509,12 +509,12 @@ public:
 
 1. **包含头文件**：
    ```cpp
-   #include "VirtualRegister.h"
+   #include "Register.h"
    ```
 
 2. **分配寄存器**：
    ```cpp
-   int regId = VirtualRegisterManager::allocateMIRRegister();
+   int regId = RegisterManager::allocateMIRRegister();
    ```
 
 3. **格式化输出**：
@@ -525,7 +525,7 @@ public:
 
 4. **类型判断**：
    ```cpp
-   if (VirtualRegisterManager::isMIRRegister(regId)) {
+   if (RegisterManager::isMIRRegister(regId)) {
        // MIR寄存器特定处理
    }
    ```
@@ -558,7 +558,7 @@ public:
    if (regId >= 2000) { /* 临时寄存器 */ }
 
    // 新代码
-   if (VirtualRegisterManager::isARMTempRegister(regId)) { /* 临时寄存器 */ }
+   if (RegisterManager::isARMTempRegister(regId)) { /* 临时寄存器 */ }
    ```
 
 ## 未来扩展计划
@@ -597,17 +597,17 @@ A: 使用详细日志模式，查看寄存器分配和使用的完整过程。
 ### 基本使用示例
 
 ```cpp
-#include "VirtualRegister.h"
+#include "Register.h"
 #include "Debug.h"
 
 void exampleUsage() {
     // 1. 初始化系统
-    VirtualRegisterManager::initialize();
+    RegisterManager::initialize();
 
     // 2. 分配不同类型的寄存器
-    int mirReg1 = VirtualRegisterManager::allocateMIRRegister();    // 返回 10000
-    int mirReg2 = VirtualRegisterManager::allocateMIRRegister();    // 返回 10001
-    int armReg1 = VirtualRegisterManager::allocateARMTempRegister(); // 返回 30000
+    int mirReg1 = RegisterManager::allocateMIRRegister();    // 返回 10000
+    int mirReg2 = RegisterManager::allocateMIRRegister();    // 返回 10001
+    int armReg1 = RegisterManager::allocateARMTempRegister(); // 返回 30000
 
     // 3. 格式化输出
     Utils::Debug::info("分配的寄存器:");
@@ -616,11 +616,11 @@ void exampleUsage() {
     Utils::Debug::info("  " + VRegPrinter::formatVReg(armReg1));    // 输出: arm0
 
     // 4. 类型判断
-    if (VirtualRegisterManager::isMIRRegister(mirReg1)) {
+    if (RegisterManager::isMIRRegister(mirReg1)) {
         Utils::Debug::info(VRegPrinter::formatVReg(mirReg1) + " 是MIR寄存器");
     }
 
-    if (VirtualRegisterManager::isARMTempRegister(armReg1)) {
+    if (RegisterManager::isARMTempRegister(armReg1)) {
         Utils::Debug::info(VRegPrinter::formatVReg(armReg1) + " 是ARM临时寄存器");
     }
 }
@@ -632,9 +632,9 @@ void exampleUsage() {
 // 在MIR指令生成中的使用
 void generateMIRInstruction() {
     // 分配目标寄存器
-    int destReg = VirtualRegisterManager::allocateMIRRegister();
-    int srcReg1 = VirtualRegisterManager::allocateMIRRegister();
-    int srcReg2 = VirtualRegisterManager::allocateMIRRegister();
+    int destReg = RegisterManager::allocateMIRRegister();
+    int srcReg1 = RegisterManager::allocateMIRRegister();
+    int srcReg2 = RegisterManager::allocateMIRRegister();
 
     // 生成指令字符串
     std::string instruction = "add " + VRegPrinter::formatVReg(destReg) +
@@ -654,10 +654,10 @@ void processRegisterAllocation(const std::vector<int>& virtualRegs) {
     for (int regId : virtualRegs) {
         std::string regName = VRegPrinter::formatVReg(regId);
 
-        if (VirtualRegisterManager::isMIRRegister(regId)) {
+        if (RegisterManager::isMIRRegister(regId)) {
             Utils::Debug::verbose("处理MIR寄存器: " + regName);
             // MIR寄存器特定处理逻辑
-        } else if (VirtualRegisterManager::isARMTempRegister(regId)) {
+        } else if (RegisterManager::isARMTempRegister(regId)) {
             Utils::Debug::verbose("处理ARM临时寄存器: " + regName);
             // ARM临时寄存器特定处理逻辑
         } else {
@@ -674,7 +674,7 @@ void processRegisterAllocation(const std::vector<int>& virtualRegs) {
 可以通过修改头文件中的常量来调整系统配置：
 
 ```cpp
-// include/utils/VirtualRegister.h
+// include/utils/Register.h
 namespace VRegID {
     // 可以根据需要调整这些值
     static const int RANGE_SIZE = 10000;    // 增大以支持更多寄存器
@@ -687,7 +687,7 @@ namespace VRegID {
 
 ```cpp
 // 可以添加运行时配置支持
-class VirtualRegisterConfig {
+class RegisterConfig {
 public:
     static void setRangeSize(int size) { rangeSize = size; }
     static void setMIRBase(int base) { mirBase = base; }
@@ -707,7 +707,7 @@ private:
 void configureDebugOutput() {
     if (std::getenv("VREG_DEBUG")) {
         // 启用详细的虚拟寄存器调试输出
-        VirtualRegisterManager::setDebugMode(true);
+        RegisterManager::setDebugMode(true);
     }
 }
 ```
@@ -726,7 +726,7 @@ void configureDebugOutput() {
 ### 代码风格
 
 1. **命名约定**：
-   - 类名使用PascalCase：`VirtualRegisterManager`
+   - 类名使用PascalCase：`RegisterManager`
    - 函数名使用camelCase：`allocateMIRRegister`
    - 常量使用UPPER_CASE：`MIR_BASE`
 

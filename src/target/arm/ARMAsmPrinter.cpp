@@ -21,7 +21,7 @@
 #include "IR.h"                     // 确保基础IR类型可用
 #include "MIR.h"                   // 确保MIR类型可用
 #include "Debug.h"
-#include "VirtualRegister.h"        // 包含虚拟寄存器管理器
+#include "Register.h"        // 包含寄存器管理器
 #include <iomanip>
 #include <algorithm>  // 用于 std::transform
 
@@ -106,6 +106,9 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
     // 打印函数序言
     Utils::Debug::verbose("生成函数序言");
     printARMFunctionPrologue(func);
+
+    // 保存callee-saved寄存器
+    printCalleeSavedPreservation(func);
     
     // 打印每个基本块
     const auto &blocks = func->getBasicBlocks();
@@ -157,6 +160,9 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
             }
         }
         
+        // 恢复callee-saved寄存器
+        printCalleeSavedRestoration(func);
+
         // 打印函数尾声
         Utils::Debug::verbose("生成函数尾声 (最后一个基本块)");
         printARMFunctionEpilogue(func);
@@ -168,7 +174,9 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
         
         indentLevel--;
     } else {
-        // 如果没有显式的返回指令，先打印函数尾声，然后添加一个ret指令
+        // 如果没有显式的返回指令，先恢复callee-saved寄存器，然后打印函数尾声
+        printCalleeSavedRestoration(func);
+
         Utils::Debug::verbose("生成函数尾声");
         printARMFunctionEpilogue(func);
         
@@ -214,9 +222,9 @@ void ARMAsmPrinter::printARMBasicBlockWithStackCheck(const ARMBasicBlock *block,
         if (armInst->getType() == ::ARM::Opcode::SUB && 
             armInst->getNumOperands() >= 3 && 
             armInst->getOperand(0).isRegister() && 
-            armInst->getOperand(0).getValue() == static_cast<int>(::ARM::Register::SP) &&
+            armInst->getOperand(0).getValue() == RegisterManager::getStackPointer() &&
             armInst->getOperand(1).isRegister() && 
-            armInst->getOperand(1).getValue() == static_cast<int>(::ARM::Register::SP) &&
+            armInst->getOperand(1).getValue() == RegisterManager::getStackPointer() &&
             armInst->getOperand(2).isImmediate() &&
             armInst->getOperand(2).getValue() == stackFrameSize)
         {
@@ -227,9 +235,10 @@ void ARMAsmPrinter::printARMBasicBlockWithStackCheck(const ARMBasicBlock *block,
         
         if (!skipInstruction)
         {
-            // 检查是否为RET指令，如果是则先生成函数尾声
+            // 检查是否为RET指令，如果是则先恢复寄存器和生成函数尾声
             if (armInst->getType() == ::ARM::Opcode::RET) {
-                Utils::Debug::info("在基本块 " + block->getName() + " 中发现RET指令，生成函数尾声");
+                Utils::Debug::info("在基本块 " + block->getName() + " 中发现RET指令，恢复寄存器并生成函数尾声");
+                printCalleeSavedRestoration(block->getParent());
                 printARMFunctionEpilogue(block->getParent());
             }
             
@@ -267,9 +276,10 @@ void ARMAsmPrinter::printARMBasicBlock(const ARMBasicBlock *block)
         const auto& armInst = instructions[i];
         if (!armInst) continue;
         
-        // 检查是否为RET指令，如果是则先生成函数尾声
+        // 检查是否为RET指令，如果是则先恢复寄存器和生成函数尾声
         if (armInst->getType() == ::ARM::Opcode::RET) {
-            Utils::Debug::info("在基本块 " + block->getName() + " 中发现RET指令，生成函数尾声");
+            Utils::Debug::info("在基本块 " + block->getName() + " 中发现RET指令，恢复寄存器并生成函数尾声");
+            printCalleeSavedRestoration(block->getParent());
             printARMFunctionEpilogue(block->getParent());
         }
         
@@ -406,7 +416,7 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
     } else {
         // 立即数超出范围，需要分解为多条指令
         // 1. 先调整栈指针
-        os << "mov x16, #" << totalStackSize << "\n";
+        printLargeImmediateLoad(totalStackSize, "x16");
         printIndent();
         os << "sub sp, sp, x16\n";
         printIndent();
@@ -424,10 +434,10 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
         os << "// 保存被调用者保存的寄存器\n";
 
         // 分离整数和浮点寄存器
-        std::vector<ARM::Register> intRegsToSave;
-        std::vector<ARM::Register> fpRegsToSave;
+        std::vector<int> intRegsToSave;
+        std::vector<int> fpRegsToSave;
 
-        for (ARM::Register reg : usedCalleeSaved) {
+        for (int reg : usedCalleeSaved) {
             if (::ARM::RegisterInfo::getType(reg) == ::ARM::RegisterType::GPR) {
                 intRegsToSave.push_back(reg);
             } else if (::ARM::RegisterInfo::getType(reg) == ::ARM::RegisterType::FPR) {
@@ -445,13 +455,14 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
             printIndent();
             if (i + 1 < intRegsToSave.size()) {
                 // 成对保存
-                os << "stp x" << static_cast<int>(intRegsToSave[i])
-                   << ", x" << static_cast<int>(intRegsToSave[i + 1])
+                int reg1 = intRegsToSave[i] - RegID::PHYS_GPR_BASE;
+                int reg2 = intRegsToSave[i + 1] - RegID::PHYS_GPR_BASE;
+                os << "stp x" << reg1 << ", x" << reg2
                    << ", [sp, #" << offset << "]\n";
             } else {
                 // 单个保存
-                os << "str x" << static_cast<int>(intRegsToSave[i])
-                   << ", [sp, #" << offset << "]\n";
+                int reg = intRegsToSave[i] - RegID::PHYS_GPR_BASE;
+                os << "str x" << reg << ", [sp, #" << offset << "]\n";
             }
             offset += 16;
         }
@@ -461,13 +472,13 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
             printIndent();
             if (i + 1 < fpRegsToSave.size()) {
                 // 成对保存浮点寄存器
-                int reg1 = static_cast<int>(fpRegsToSave[i]) - static_cast<int>(ARM::Register::V0);
-                int reg2 = static_cast<int>(fpRegsToSave[i + 1]) - static_cast<int>(ARM::Register::V0);
+                int reg1 = fpRegsToSave[i] - RegID::PHYS_FPR_BASE;
+                int reg2 = fpRegsToSave[i + 1] - RegID::PHYS_FPR_BASE;
                 os << "stp d" << reg1 << ", d" << reg2
                    << ", [sp, #" << offset << "]\n";
             } else {
                 // 单个保存浮点寄存器
-                int reg = static_cast<int>(fpRegsToSave[i]) - static_cast<int>(ARM::Register::V0);
+                int reg = fpRegsToSave[i] - RegID::PHYS_FPR_BASE;
                 os << "str d" << reg << ", [sp, #" << offset << "]\n";
             }
             offset += 16;
@@ -491,14 +502,7 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
             // 立即数超出范围，需要分解为多条指令
             // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
             // 在函数序言阶段使用x16是安全的，因为此时还没有执行用户代码
-            printIndent();
-            os << "mov x16, #" << (additionalStackSize & 0xFFFF) << "\n";
-
-            if (additionalStackSize > 0xFFFF) {
-                // 如果超过16位，需要使用MOVK指令设置高位
-                printIndent();
-                os << "movk x16, #" << ((additionalStackSize >> 16) & 0xFFFF) << ", lsl #16\n";
-            }
+            printLargeImmediateLoad(additionalStackSize, "x16");
 
             // 使用寄存器进行栈指针调整
             printIndent();
@@ -531,14 +535,7 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
             // 立即数超出范围，需要分解为多条指令
             // 使用x16（IP0）作为临时寄存器，这是ARM64 ABI中专门为此类目的设计的寄存器
             // 在函数尾声阶段使用x16是安全的，因为此时用户代码已经执行完毕
-            printIndent();
-            os << "mov x16, #" << (additionalStackSize & 0xFFFF) << "\n";
-
-            if (additionalStackSize > 0xFFFF) {
-                // 如果超过16位，需要使用MOVK指令设置高位
-                printIndent();
-                os << "movk x16, #" << ((additionalStackSize >> 16) & 0xFFFF) << ", lsl #16\n";
-            }
+            printLargeImmediateLoad(additionalStackSize, "x16");
 
             // 使用寄存器进行栈指针调整
             printIndent();
@@ -553,10 +550,10 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
         os << "// 恢复被调用者保存的寄存器\n";
 
         // 分离整数和浮点寄存器
-        std::vector<ARM::Register> intRegsToRestore;
-        std::vector<ARM::Register> fpRegsToRestore;
+        std::vector<int> intRegsToRestore;
+        std::vector<int> fpRegsToRestore;
 
-        for (ARM::Register reg : usedCalleeSaved) {
+        for (int reg : usedCalleeSaved) {
             if (::ARM::RegisterInfo::getType(reg) == ::ARM::RegisterType::GPR) {
                 intRegsToRestore.push_back(reg);
             } else if (::ARM::RegisterInfo::getType(reg) == ::ARM::RegisterType::FPR) {
@@ -574,13 +571,14 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
             printIndent();
             if (i + 1 < intRegsToRestore.size()) {
                 // 成对恢复
-                os << "ldp x" << static_cast<int>(intRegsToRestore[i])
-                   << ", x" << static_cast<int>(intRegsToRestore[i + 1])
+                int reg1 = intRegsToRestore[i] - RegID::PHYS_GPR_BASE;
+                int reg2 = intRegsToRestore[i + 1] - RegID::PHYS_GPR_BASE;
+                os << "ldp x" << reg1 << ", x" << reg2
                    << ", [sp, #" << offset << "]\n";
             } else {
                 // 单个恢复
-                os << "ldr x" << static_cast<int>(intRegsToRestore[i])
-                   << ", [sp, #" << offset << "]\n";
+                int reg = intRegsToRestore[i] - RegID::PHYS_GPR_BASE;
+                os << "ldr x" << reg << ", [sp, #" << offset << "]\n";
             }
             offset += 16;
         }
@@ -590,13 +588,13 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
             printIndent();
             if (i + 1 < fpRegsToRestore.size()) {
                 // 成对恢复浮点寄存器
-                int reg1 = static_cast<int>(fpRegsToRestore[i]) - static_cast<int>(ARM::Register::V0);
-                int reg2 = static_cast<int>(fpRegsToRestore[i + 1]) - static_cast<int>(ARM::Register::V0);
+                int reg1 = fpRegsToRestore[i] - RegID::PHYS_FPR_BASE;
+                int reg2 = fpRegsToRestore[i + 1] - RegID::PHYS_FPR_BASE;
                 os << "ldp d" << reg1 << ", d" << reg2
                    << ", [sp, #" << offset << "]\n";
             } else {
                 // 单个恢复浮点寄存器
-                int reg = static_cast<int>(fpRegsToRestore[i]) - static_cast<int>(ARM::Register::V0);
+                int reg = fpRegsToRestore[i] - RegID::PHYS_FPR_BASE;
                 os << "ldr d" << reg << ", [sp, #" << offset << "]\n";
             }
             offset += 16;
@@ -623,7 +621,7 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
         os << "ldp x29, x30, [sp]\n";
         printIndent();
         // 2. 再调整栈指针
-        os << "mov x16, #" << totalStackSize << "\n";
+        printLargeImmediateLoad(totalStackSize, "x16");
         printIndent();
         os << "add sp, sp, x16\n";
     }
@@ -653,23 +651,20 @@ std::string ARMAsmPrinter::formatARMMemoryOperand(const ARMOperand &memOp)
 // 寄存器名称
 std::string ARMAsmPrinter::getRegisterName(int regNum, bool isFloat)
 {
-    // 如果是虚拟寄存器，直接输出而不警告
-    ::ARM::Register reg = static_cast<::ARM::Register>(regNum);
-    
     if (isFloat)
     {
         // 浮点寄存器，使用s前缀
-        if (reg >= ::ARM::Register::V0 && reg <= ::ARM::Register::V31) {
-            // 从V0-V31转换为s0-s31
-            int index = static_cast<int>(reg) - static_cast<int>(::ARM::Register::V0);
+        if (RegisterManager::isPhysicalFPR(regNum)) {
+            // 从物理寄存器ID转换为s0-s31
+            int index = regNum - RegID::PHYS_FPR_BASE;
             return "s" + std::to_string(index);
         }
         return "s" + std::to_string(regNum);
     }
     else
     {
-        // 整数寄存器
-        return ::ARM::RegisterInfo::getName(reg);
+        // 整数寄存器，使用RegisterManager的接口
+        return RegisterManager::getPhysicalRegisterName(regNum);
     }
 }
 
@@ -703,6 +698,71 @@ std::string ARMAsmPrinter::generateTempLabel()
     return ".L" + std::to_string(tempLabelCounter++);
 }
 
+// 大立即数处理辅助函数
+void ARMAsmPrinter::printLargeImmediateLoad(int64_t imm, const std::string& destReg)
+{
+    // 使用与ARMModule::loadLargeImmediate相同的逻辑，但输出汇编字符串
+    uint64_t value;
+    bool isNegative = (imm < 0);
+    if (isNegative) {
+        value = static_cast<uint64_t>(-imm);
+    } else {
+        value = static_cast<uint64_t>(imm);
+    }
+
+    // 分解为16位段
+    uint16_t low16 = value & 0xFFFF;
+    uint16_t mid16 = (value >> 16) & 0xFFFF;
+    uint16_t high16 = (value >> 32) & 0xFFFF;
+    uint16_t top16 = (value >> 48) & 0xFFFF;
+
+    // 生成MOVZ指令加载最低的非零16位段
+    bool firstMove = true;
+
+    if (low16 != 0 || (mid16 == 0 && high16 == 0 && top16 == 0)) {
+        printIndent();
+        os << "movz " << destReg << ", #" << low16 << ", lsl #0\n";
+        firstMove = false;
+    }
+
+    // 生成MOVK指令加载其他非零16位段
+    if (mid16 != 0) {
+        printIndent();
+        if (firstMove) {
+            os << "movz " << destReg << ", #" << mid16 << ", lsl #16\n";
+        } else {
+            os << "movk " << destReg << ", #" << mid16 << ", lsl #16\n";
+        }
+        firstMove = false;
+    }
+
+    if (high16 != 0) {
+        printIndent();
+        if (firstMove) {
+            os << "movz " << destReg << ", #" << high16 << ", lsl #32\n";
+        } else {
+            os << "movk " << destReg << ", #" << high16 << ", lsl #32\n";
+        }
+        firstMove = false;
+    }
+
+    if (top16 != 0) {
+        printIndent();
+        if (firstMove) {
+            os << "movz " << destReg << ", #" << top16 << ", lsl #48\n";
+        } else {
+            os << "movk " << destReg << ", #" << top16 << ", lsl #48\n";
+        }
+        firstMove = false;
+    }
+
+    // 如果是负数，需要取反
+    if (isNegative) {
+        printIndent();
+        os << "neg " << destReg << ", " << destReg << "\n";
+    }
+}
+
 // 指令字符串对齐
 void ARMAsmPrinter::alignToColumn(int column)
 {
@@ -724,6 +784,67 @@ void ARMAsmPrinter::alignToColumn(int column)
             os << " ";
         }
     }
+}
+
+// 寄存器保护函数实现
+void ARMAsmPrinter::printCalleeSavedPreservation(ARMFunction* func) {
+    if (func->usedCalleesaved.empty()) return;
+
+    printComment("保存callee-saved寄存器");
+
+    int stackOffset = 16; // 从帧指针后开始分配
+    for (int physReg : func->usedCalleesaved) {
+        bool isFloat = RegisterManager::isPhysicalFPR(physReg);
+        printRegisterSave(physReg, stackOffset, isFloat);
+        stackOffset += 8; // 每个寄存器占8字节
+    }
+}
+
+void ARMAsmPrinter::printCalleeSavedRestoration(ARMFunction* func) {
+    if (func->usedCalleesaved.empty()) return;
+
+    printComment("恢复callee-saved寄存器");
+
+    int stackOffset = 16;
+    for (int physReg : func->usedCalleesaved) {
+        bool isFloat = RegisterManager::isPhysicalFPR(physReg);
+        printRegisterRestore(physReg, stackOffset, isFloat);
+        stackOffset += 8;
+    }
+}
+
+void ARMAsmPrinter::printRegisterSave(int physReg, int stackOffset, bool isFloat) {
+    std::string regName = getRegisterName(physReg, isFloat);
+
+    if (isValidOffset(stackOffset)) {
+        // 正常偏移量：直接使用立即数
+        printIndent();
+        os << "str " << regName << ", [sp, #" << stackOffset << "]\n";
+    } else {
+        // 大偏移量：使用临时寄存器
+        printLargeImmediateLoad(stackOffset, "x16");
+        printIndent();
+        os << "str " << regName << ", [sp, x16]\n";
+    }
+}
+
+void ARMAsmPrinter::printRegisterRestore(int physReg, int stackOffset, bool isFloat) {
+    std::string regName = getRegisterName(physReg, isFloat);
+
+    if (isValidOffset(stackOffset)) {
+        // 正常偏移量：直接使用立即数
+        printIndent();
+        os << "ldr " << regName << ", [sp, #" << stackOffset << "]\n";
+    } else {
+        // 大偏移量：使用临时寄存器
+        printLargeImmediateLoad(stackOffset, "x16");
+        printIndent();
+        os << "ldr " << regName << ", [sp, x16]\n";
+    }
+}
+
+bool ARMAsmPrinter::isValidOffset(int offset) {
+    return (offset >= -256 && offset <= 252 && (offset % 4 == 0));
 }
 
 } // namespace ARM

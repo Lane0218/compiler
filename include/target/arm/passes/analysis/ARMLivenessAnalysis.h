@@ -13,6 +13,7 @@
 #include <memory>
 #include <set>
 #include <map>
+#include <queue>
 
 namespace Target {
 namespace ARM {
@@ -71,44 +72,89 @@ public:
 
 private:
     // ===== 主要分析步骤 =====
-    
+
     /**
      * @brief 收集每个基本块的def/use集合
-     * 
+     *
      * @param func ARM函数
      * @param info 活跃性信息(输出)
      */
     void collectDefUse(ARMFunction* func, ARMLivenessInfo& info);
+
+    /**
+     * @brief 计算所有基本块的指令级活跃性
+     *
+     * @param func ARM函数
+     * @param info 活跃性信息(输入输出)
+     */
+    void computeAllInstructionLevelLiveness(ARMFunction* func, ARMLivenessInfo& info);
+
+    /**
+     * @brief 分析跨函数调用的活跃变量
+     *
+     * @param block 基本块
+     * @param blockInfo 基本块活跃性信息(输入输出)
+     */
+    void analyzeCallLiveness(ARMBasicBlock* block, BlockLivenessInfo& blockInfo);
     
     /**
-     * @brief 标准的基本块级活跃性分析
-     * 
-     * 使用标准的数据流分析算法计算每个基本块的liveIn和liveOut
-     * 
+     * @brief 使用工作列表算法的基本块级活跃性分析
+     *
+     * 使用工作列表算法计算每个基本块的liveIn和liveOut，自动处理循环
+     *
      * @param func ARM函数
      * @param cfInfo 控制流分析结果
      * @param info 活跃性信息(输入输出)
      */
-    void computeBlockLiveness(ARMFunction* func, 
-                            const ARMControlFlowInfo& cfInfo,
-                            ARMLivenessInfo& info);
+    void computeBlockLivenessWithWorklist(ARMFunction* func,
+                                        const ARMControlFlowInfo& cfInfo,
+                                        ARMLivenessInfo& info);
     
+
+    
+    // ===== 工作列表算法辅助方法 =====
+
     /**
-     * @brief 循环感知的活跃性增强
-     * 
-     * 对循环中的变量进行特殊处理，确保循环变量的活跃性正确传播
-     * 
-     * @param cfInfo 控制流分析结果
-     * @param info 活跃性信息(输入输出)
+     * @brief 初始化工作列表
+     *
+     * @param func ARM函数
+     * @param worklist 工作列表(输出)
+     * @param inWorklist 工作列表成员集合(输出)
      */
-    void enhanceLoopLiveness(const ARMControlFlowInfo& cfInfo, 
+    void initializeWorklist(ARMFunction* func,
+                          std::queue<ARMBasicBlock*>& worklist,
+                          std::set<ARMBasicBlock*>& inWorklist);
+
+    /**
+     * @brief 更新单个基本块的活跃性
+     *
+     * @param block 基本块
+     * @param cfInfo 控制流信息
+     * @param info 活跃性信息
+     * @return true 如果活跃性发生变化
+     */
+    bool updateBlockLiveness(ARMBasicBlock* block,
+                           const ARMControlFlowInfo& cfInfo,
                            ARMLivenessInfo& info);
-    
+
+    /**
+     * @brief 将前驱基本块加入工作列表
+     *
+     * @param block 当前基本块
+     * @param cfInfo 控制流信息
+     * @param worklist 工作列表
+     * @param inWorklist 工作列表成员集合
+     */
+    void addPredecessorsToWorklist(ARMBasicBlock* block,
+                                 const ARMControlFlowInfo& cfInfo,
+                                 std::queue<ARMBasicBlock*>& worklist,
+                                 std::set<ARMBasicBlock*>& inWorklist);
+
     // ===== 辅助方法 =====
-    
+
     /**
      * @brief 检查两个集合是否相等
-     * 
+     *
      * @param set1 集合1
      * @param set2 集合2
      * @return true 如果集合相等
@@ -133,61 +179,7 @@ private:
      */
     bool subtractSets(std::set<int>& result, const std::set<int>& other);
     
-    // ===== 循环处理辅助方法 =====
-    
-    /**
-     * @brief 处理循环头的活跃性
-     * 
-     * 循环头需要特殊处理，因为它的活跃变量可能来自循环体内部
-     * 
-     * @param loop 循环信息
-     * @param info 活跃性信息(输入输出)
-     */
-    void processLoopHeader(const LoopInfo& loop, ARMLivenessInfo& info);
-    
-    /**
-     * @brief 处理循环体的活跃性传播
-     * 
-     * 确保循环体内的活跃变量正确传播到循环头
-     * 
-     * @param loop 循环信息
-     * @param info 活跃性信息(输入输出)
-     */
-    void propagateLoopLiveness(const LoopInfo& loop, ARMLivenessInfo& info);
-    
-    /**
-     * @brief 检查变量是否为循环变量
-     * 
-     * 循环变量是在循环中定义并在循环中使用的变量
-     * 
-     * @param vreg 虚拟寄存器
-     * @param loop 循环信息
-     * @param info 活跃性信息
-     * @return true 如果是循环变量
-     */
-    bool isLoopVariable(int vreg, const LoopInfo& loop, const ARMLivenessInfo& info);
-    
-    // ===== 调试和验证方法 =====
-    
-    /**
-     * @brief 验证活跃性分析结果的正确性
-     * 
-     * @param func ARM函数
-     * @param cfInfo 控制流分析结果
-     * @param info 活跃性信息
-     * @return true 如果结果正确
-     */
-    bool verifyLivenessResult(ARMFunction* func, 
-                            const ARMControlFlowInfo& cfInfo,
-                            const ARMLivenessInfo& info);
-    
-    /**
-     * @brief 输出详细的分析过程信息
-     * 
-     * @param func ARM函数
-     * @param info 活跃性信息
-     */
-    void dumpAnalysisProcess(ARMFunction* func, const ARMLivenessInfo& info);
+
 };
 
 } // namespace Analysis
