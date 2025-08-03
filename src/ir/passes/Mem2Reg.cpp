@@ -471,14 +471,14 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     bool changed = false;
 
     // ====== 新增：预处理 - GEP指令替换和删除 ======
-    auto gepOptStart = std::chrono::high_resolution_clock::now();
+    /*auto gepOptStart = std::chrono::high_resolution_clock::now();
     if (optimizeAndReplaceGEPInstructions(function)) {
         changed = true;
     }
     auto gepOptEnd = std::chrono::high_resolution_clock::now();
     auto gepOptDuration = std::chrono::duration_cast<std::chrono::microseconds>(gepOptEnd - gepOptStart);
     std::cout << "[Mem2Reg] GEP指令优化耗时: " << gepOptDuration.count() << " μs" << std::endl;
-    
+    */
     // ====== 新增：预处理 - 删除没有load只有store的局部变量 ======
     auto preprocessStart = std::chrono::high_resolution_clock::now();
     std::vector<std::pair<sysy::AllocaInst*, std::vector<sysy::StoreInst*>>> toRemoveAllocas;
@@ -600,8 +600,9 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     std::map<sysy::AllocaInst*, VariableState> states;
     std::vector<sysy::AllocaInst*> multiStoreAllocas; // 存储需要完整mem2reg的alloca
     
-    // 获取支配树分析
+    // 确保支配树分析是最新的
     auto domTreeStart = std::chrono::high_resolution_clock::now();
+    passInfo->ensureFresh(function);  // 确保分析结果是最新的
     auto* domTreeInfo = passInfo->getDomTreeInfo(function);
     auto domTreeEnd = std::chrono::high_resolution_clock::now();
     auto domTreeDuration = std::chrono::duration_cast<std::chrono::microseconds>(domTreeEnd - domTreeStart);

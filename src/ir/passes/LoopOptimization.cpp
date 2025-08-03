@@ -20,38 +20,60 @@ LoopOptimizationPass::LoopOptimizationPass() : FunctionPass("LoopOptimization") 
 bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
     if (!function) return false;
     DEBUG_INFO("Running loop optimization on function: " + function->getName());
-    auto* domInfo = passInfo->getDomTreeInfo(function);
-    auto* loopInfo = passInfo->getLoopInfo(function);
-    if (!loopInfo) {
-        DEBUG_INFO("No loops found in function: " + function->getName());
-        return false;
-    }
-    auto& loops = loopInfo->getLoops();
-    if (loops.empty()) {
-        DEBUG_INFO("No loops found in function: " + function->getName());
-        return false;
-    }
-    DEBUG_INFO("Found " + std::to_string(loops.size()) + " loops in function: " + function->getName());
-    bool changed = false;
-    std::vector<IRpass::Loop> loopObjs;
-    for (auto* ptr : loops) {
-        if (ptr) loopObjs.push_back(*ptr);
-    }
-    
-    // 运行LICM优化
-    LICM(function, loopObjs);
-    
-    // 运行强度削弱优化
-    StrengthReduction(function, loopObjs);
 
-    
-    // 运行循环展开Pass
-    //runLoopUnroll(function, passInfo);
-    //passInfo->refresh(function);
-    
-    changed = true; 
-    DEBUG_INFO("Loop optimization completed for function: " + function->getName());
-    return changed;
+    // 重新计算分析信息（因为SimplifyCFG修改了CFG）
+    try {
+        // 确保分析结果是最新的
+        passInfo->ensureFresh(function);
+
+        auto* domInfo = passInfo->getDomTreeInfo(function);
+        if (!domInfo) {
+            DEBUG_INFO("Failed to compute dominance info for function: " + function->getName());
+            return false;
+        }
+
+        auto* loopInfo = passInfo->getLoopInfo(function);
+        if (!loopInfo) {
+            DEBUG_INFO("No loops found in function: " + function->getName());
+            return false;
+        }
+
+        auto& loops = loopInfo->getLoops();
+        if (loops.empty()) {
+            DEBUG_INFO("No loops found in function: " + function->getName());
+            return false;
+        }
+
+        DEBUG_INFO("Found " + std::to_string(loops.size()) + " loops in function: " + function->getName());
+
+        std::vector<IRpass::Loop> loopObjs;
+        for (auto* ptr : loops) {
+            if (ptr) {
+                loopObjs.push_back(*ptr);
+            }
+        }
+
+        if (loopObjs.empty()) {
+            DEBUG_INFO("No valid loops found");
+            return false;
+        }
+
+        // 运行LICM优化
+        LICM(function, loopObjs);
+
+        // 运行强度削弱优化
+        StrengthReduction(function, loopObjs);
+
+        DEBUG_INFO("Loop optimization completed for function: " + function->getName());
+        return true;
+
+    } catch (const std::exception& e) {
+        DEBUG_INFO("Exception in loop optimization: " + std::string(e.what()));
+        return false;
+    } catch (...) {
+        DEBUG_INFO("Unknown exception in loop optimization");
+        return false;
+    }
 }
 
 } // namespace IRpass

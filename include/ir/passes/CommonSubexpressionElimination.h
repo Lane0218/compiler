@@ -23,6 +23,8 @@ private:
 
     void reset();
 
+    void clearLoadCache();
+
     // 哈希表：表达式字符串 -> 指令
     std::unordered_map<std::string, sysy::Instruction*> exprTable;
 };
