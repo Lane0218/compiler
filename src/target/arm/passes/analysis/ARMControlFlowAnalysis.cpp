@@ -44,6 +44,9 @@ std::unique_ptr<ARMControlFlowInfo> ARMControlFlowAnalysis::analyze(ARMFunction*
     
     Utils::Debug::debug("函数 " + func->getName() + " 控制流分析完成");
 
+    // 清理Lengauer-Tarjan算法的临时数据
+    ltCleanup();
+
     // 输出详细的分析结果
     // printAnalysisResults(func, *info);
 
@@ -79,8 +82,8 @@ void ARMControlFlowAnalysis::buildCFG(ARMFunction* func, ARMControlFlowInfo& inf
 
 void ARMControlFlowAnalysis::identifyLoops(ARMFunction* func, ARMControlFlowInfo& info) {
     Utils::Debug::verbose("识别循环结构");
-    
-    // 计算支配关系
+
+    // 使用Lengauer-Tarjan算法计算支配关系
     auto dominators = computeDominators(func);
     
     // 查找所有反向边
@@ -368,75 +371,43 @@ void ARMControlFlowAnalysis::computeLoopExits(LoopInfo& loop, const ARMControlFl
 }
 
 std::map<ARMBasicBlock*, std::set<ARMBasicBlock*>> ARMControlFlowAnalysis::computeDominators(ARMFunction* func) {
-    std::map<ARMBasicBlock*, std::set<ARMBasicBlock*>> dominators;
+    Utils::Debug::verbose("使用Lengauer-Tarjan算法计算支配关系");
 
-    if (func->getBasicBlocks().empty()) {
-        return dominators;
+    if (!func || func->getBasicBlocks().empty()) {
+        Utils::Debug::error("ARMControlFlowAnalysis: 空函数或无基本块");
+        return {};
     }
 
-    ARMBasicBlock* entry = func->getBasicBlocks().front().get();
+    // 清理之前的数据
+    ltCleanup();
 
-    // 初始化：入口基本块只被自己支配，其他基本块被所有基本块支配
-    dominators[entry].insert(entry);
+    try {
+        // 第一步：DFS遍历并编号
+        ltPerformDFS(func);
 
-    std::set<ARMBasicBlock*> allBlocks;
-    for (auto& bb : func->getBasicBlocks()) {
-        allBlocks.insert(bb.get());
-        if (bb.get() != entry) {
-            dominators[bb.get()] = allBlocks;
-        }
+        // 第二步：计算半支配者
+        ltComputeSemidominators();
+
+        // 第三步：计算直接支配者
+        ltComputeImmediateDominators();
+
+        // 第四步：构建支配树
+        ltBuildTree();
+
+        // 第五步：获取支配关系映射
+        auto dominatorSets = ltGetDominatorSets();
+
+        Utils::Debug::verbose("Lengauer-Tarjan算法完成，处理了 " +
+                            std::to_string(dominatorSets.size()) + " 个基本块");
+
+        return dominatorSets;
+
+    } catch (const std::exception& e) {
+        Utils::Debug::error("Lengauer-Tarjan算法执行失败: " + std::string(e.what()));
+        ltCleanup();
+        // 返回空的支配关系映射
+        return {};
     }
-
-    // 迭代计算支配关系
-    bool changed = true;
-    while (changed) {
-        changed = false;
-
-        for (auto& bb : func->getBasicBlocks()) {
-            ARMBasicBlock* block = bb.get();
-            if (block == entry) continue;
-
-            // 计算新的支配集合：所有前驱的支配集合的交集，再加上自己
-            std::set<ARMBasicBlock*> newDominators;
-            bool hasValidPred = false;
-
-            // 找到block的前驱（使用已构建的CFG信息，避免重复计算）
-            std::vector<ARMBasicBlock*> predecessors;
-            for (auto& predBB : func->getBasicBlocks()) {
-                auto predSuccessors = getSuccessors(predBB.get());
-                if (std::find(predSuccessors.begin(), predSuccessors.end(), block) != predSuccessors.end()) {
-                    predecessors.push_back(predBB.get());
-                }
-            }
-
-            if (!predecessors.empty()) {
-                hasValidPred = true;
-                // 初始化为第一个前驱的支配集合
-                newDominators = dominators[predecessors[0]];
-
-                // 与其他前驱的支配集合求交集
-                for (size_t i = 1; i < predecessors.size(); ++i) {
-                    std::set<ARMBasicBlock*> intersection;
-                    std::set_intersection(newDominators.begin(), newDominators.end(),
-                                        dominators[predecessors[i]].begin(), dominators[predecessors[i]].end(),
-                                        std::inserter(intersection, intersection.begin()));
-                    newDominators = intersection;
-                }
-            }
-
-            if (hasValidPred) {
-                // 添加自己到支配集合中
-                newDominators.insert(block);
-
-                if (newDominators != dominators[block]) {
-                    dominators[block] = newDominators;
-                    changed = true;
-                }
-            }
-        }
-    }
-
-    return dominators;
 }
 
 void ARMControlFlowAnalysis::reverseDFS(ARMBasicBlock* start, ARMBasicBlock* end,
@@ -573,6 +544,224 @@ void ARMControlFlowAnalysis::invalidateCache() {
     successorCache_.clear();
     labelToBlockMap_.clear();
     cacheBuilt_ = false;
+}
+
+
+
+// ===== Lengauer-Tarjan算法实现 =====
+
+void ARMControlFlowAnalysis::ltPerformDFS(ARMFunction* func) {
+    Utils::Debug::verbose("LT: 执行DFS遍历和编号");
+
+    ltDfsCounter_ = 0;
+
+    // 获取入口基本块
+    ARMBasicBlock* entry = func->getBasicBlocks().front().get();
+
+    // 创建根节点
+    ltRoot_ = std::make_unique<LTDominatorNode>(entry);
+
+    // 开始DFS遍历
+    ltDfsVisit(entry, nullptr);
+
+    Utils::Debug::verbose("LT: DFS完成，访问了 " + std::to_string(ltVertex_.size()) + " 个节点");
+}
+
+void ARMControlFlowAnalysis::ltDfsVisit(ARMBasicBlock* block, LTDominatorNode* parent) {
+    // 检查是否已访问
+    if (ltBlockToNode_.find(block) != ltBlockToNode_.end()) {
+        return;
+    }
+
+    // 创建或获取节点
+    LTDominatorNode* node;
+    if (block == ltRoot_->block) {
+        // 根节点已经创建
+        node = ltRoot_.get();
+    } else {
+        // 为非根节点创建新节点
+        node = new LTDominatorNode(block);
+    }
+
+    // 设置DFS编号和初始化
+    node->dfsNum = ltDfsCounter_++;
+    node->semi = node->dfsNum;  // 初始化半支配者为自己
+    node->best = node;          // 初始化best为自己
+
+    // 建立映射关系
+    ltBlockToNode_[block] = node;
+    ltVertex_.push_back(node);
+
+    Utils::Debug::verbose("LT: 访问节点 " + block->getName() + ", DFS编号: " + std::to_string(node->dfsNum));
+
+    // 递归访问后继节点
+    auto successors = getSuccessors(block);
+    for (ARMBasicBlock* succ : successors) {
+        if (ltBlockToNode_.find(succ) == ltBlockToNode_.end()) {
+            ltDfsVisit(succ, node);
+        }
+    }
+}
+
+void ARMControlFlowAnalysis::ltComputeSemidominators() {
+    Utils::Debug::verbose("LT: 计算半支配者");
+
+    // 按DFS编号逆序处理（除了根节点）
+    for (int i = ltVertex_.size() - 1; i >= 1; --i) {
+        LTDominatorNode* w = ltVertex_[i];
+
+        // 计算w的半支配者
+        // 获取w的前驱
+        std::vector<ARMBasicBlock*> predecessors;
+        for (auto& bb : ltRoot_->block->getParent()->getBasicBlocks()) {
+            auto successors = getSuccessors(bb.get());
+            if (std::find(successors.begin(), successors.end(), w->block) != successors.end()) {
+                predecessors.push_back(bb.get());
+            }
+        }
+
+        for (ARMBasicBlock* predBlock : predecessors) {
+            auto it = ltBlockToNode_.find(predBlock);
+            if (it == ltBlockToNode_.end()) continue;
+
+            LTDominatorNode* v = it->second;
+            LTDominatorNode* u = ltEval(v);
+
+            if (u->semi < w->semi) {
+                w->semi = u->semi;
+            }
+        }
+
+        // 将w添加到其半支配者的bucket中
+        if (w->semi >= 0 && w->semi < (int)ltVertex_.size()) {
+            ltVertex_[w->semi]->bucket.push_back(w);
+        }
+
+        // 找到w在DFS树中的父节点并链接
+        LTDominatorNode* parent = nullptr;
+        for (ARMBasicBlock* predBlock : predecessors) {
+            auto it = ltBlockToNode_.find(predBlock);
+            if (it != ltBlockToNode_.end() && it->second->dfsNum < w->dfsNum) {
+                if (!parent || it->second->dfsNum > parent->dfsNum) {
+                    parent = it->second;
+                }
+            }
+        }
+
+        if (parent) {
+            ltLink(parent, w);
+
+            // 处理父节点的bucket
+            for (LTDominatorNode* v : parent->bucket) {
+                LTDominatorNode* u = ltEval(v);
+                if (u->semi < v->semi) {
+                    v->idom = u;
+                } else {
+                    v->idom = parent;
+                }
+            }
+            parent->bucket.clear();
+        }
+
+        Utils::Debug::verbose("LT: 节点 " + w->block->getName() + " 的半支配者编号: " + std::to_string(w->semi));
+    }
+}
+
+void ARMControlFlowAnalysis::ltComputeImmediateDominators() {
+    Utils::Debug::verbose("LT: 计算直接支配者");
+
+    // 按DFS编号顺序处理（除了根节点）
+    for (size_t i = 1; i < ltVertex_.size(); ++i) {
+        LTDominatorNode* w = ltVertex_[i];
+
+        if (w->idom != ltVertex_[w->semi]) {
+            w->idom = w->idom->idom;
+        }
+
+        Utils::Debug::verbose("LT: 节点 " + w->block->getName() + " 的直接支配者: " +
+                            (w->idom ? w->idom->block->getName() : "无"));
+    }
+}
+
+void ARMControlFlowAnalysis::ltBuildTree() {
+    Utils::Debug::verbose("LT: 构建支配树结构");
+
+    // 建立父子关系
+    for (size_t i = 1; i < ltVertex_.size(); ++i) {
+        LTDominatorNode* node = ltVertex_[i];
+        if (node->idom) {
+            node->parent = node->idom;
+            node->idom->children.push_back(node);
+        }
+    }
+
+    Utils::Debug::verbose("LT: 支配树结构构建完成");
+}
+
+LTDominatorNode* ARMControlFlowAnalysis::ltEval(LTDominatorNode* node) {
+    if (node->ancestor == nullptr) {
+        return node->best;
+    }
+
+    ltCompress(node);
+
+    if (node->ancestor->best->semi >= node->best->semi) {
+        return node->best;
+    } else {
+        return node->ancestor->best;
+    }
+}
+
+LTDominatorNode* ARMControlFlowAnalysis::ltCompress(LTDominatorNode* node) {
+    if (node->ancestor->ancestor != nullptr) {
+        ltCompress(node->ancestor);
+
+        if (node->ancestor->best->semi < node->best->semi) {
+            node->best = node->ancestor->best;
+        }
+
+        node->ancestor = node->ancestor->ancestor;
+    }
+
+    return node;
+}
+
+void ARMControlFlowAnalysis::ltLink(LTDominatorNode* parent, LTDominatorNode* child) {
+    child->ancestor = parent;
+}
+
+std::map<ARMBasicBlock*, std::set<ARMBasicBlock*>> ARMControlFlowAnalysis::ltGetDominatorSets() const {
+    std::map<ARMBasicBlock*, std::set<ARMBasicBlock*>> dominatorSets;
+
+    // 为每个节点计算其支配者集合
+    for (const auto& [block, node] : ltBlockToNode_) {
+        std::set<ARMBasicBlock*> dominators;
+
+        // 遍历支配树，收集所有祖先节点
+        LTDominatorNode* current = node;
+        while (current != nullptr) {
+            dominators.insert(current->block);
+            current = current->parent;
+        }
+
+        dominatorSets[block] = dominators;
+    }
+
+    return dominatorSets;
+}
+
+void ARMControlFlowAnalysis::ltCleanup() {
+    // 清理动态分配的节点（除了根节点）
+    for (auto& [block, node] : ltBlockToNode_) {
+        if (node != ltRoot_.get()) {
+            delete node;
+        }
+    }
+
+    ltVertex_.clear();
+    ltBlockToNode_.clear();
+    ltRoot_.reset();
+    ltDfsCounter_ = 0;
 }
 
 } // namespace Analysis

@@ -27,6 +27,27 @@ class ARMBasicBlock;
 namespace Analysis {
 
 /**
+ * @brief Lengauer-Tarjan算法的支配树节点
+ */
+struct LTDominatorNode {
+    ARMBasicBlock* block;                           // 对应的基本块
+    LTDominatorNode* parent;                        // 支配树中的父节点
+    std::vector<LTDominatorNode*> children;         // 支配树中的子节点
+
+    // Lengauer-Tarjan算法相关字段
+    int dfsNum;                                     // DFS编号
+    int semi;                                       // 半支配者的DFS编号
+    LTDominatorNode* idom;                          // 直接支配者
+    LTDominatorNode* ancestor;                      // 并查集中的祖先
+    LTDominatorNode* best;                          // 路径压缩中的最优节点
+    std::vector<LTDominatorNode*> bucket;           // 延迟处理的节点集合
+
+    explicit LTDominatorNode(ARMBasicBlock* bb)
+        : block(bb), parent(nullptr), dfsNum(-1), semi(-1),
+          idom(nullptr), ancestor(nullptr), best(nullptr) {}
+};
+
+/**
  * @brief ARM控制流分析器
  * 
  * 负责分析ARM函数的控制流结构，识别循环、计算基本块执行频率等
@@ -61,6 +82,28 @@ private:
      * @brief 缓存是否已构建
      */
     bool cacheBuilt_ = false;
+
+    // ===== Lengauer-Tarjan算法相关数据成员 =====
+
+    /**
+     * @brief DFS顺序的节点数组
+     */
+    std::vector<LTDominatorNode*> ltVertex_;
+
+    /**
+     * @brief 基本块到节点的映射
+     */
+    std::unordered_map<ARMBasicBlock*, LTDominatorNode*> ltBlockToNode_;
+
+    /**
+     * @brief 支配树根节点
+     */
+    std::unique_ptr<LTDominatorNode> ltRoot_;
+
+    /**
+     * @brief DFS计数器
+     */
+    int ltDfsCounter_;
     // ===== 主要分析步骤 =====
     
     /**
@@ -129,12 +172,66 @@ private:
     // ===== 支配关系计算 =====
     
     /**
-     * @brief 计算支配关系
-     * 
+     * @brief 计算支配关系（使用Lengauer-Tarjan算法）
+     *
      * @param func ARM函数
      * @return 支配关系映射 (基本块 -> 支配它的基本块集合)
      */
     std::map<ARMBasicBlock*, std::set<ARMBasicBlock*>> computeDominators(ARMFunction* func);
+
+
+
+    // ===== Lengauer-Tarjan算法相关方法 =====
+
+    /**
+     * @brief 执行DFS遍历并编号
+     */
+    void ltPerformDFS(ARMFunction* func);
+
+    /**
+     * @brief DFS递归遍历
+     */
+    void ltDfsVisit(ARMBasicBlock* block, LTDominatorNode* parent);
+
+    /**
+     * @brief 计算半支配者
+     */
+    void ltComputeSemidominators();
+
+    /**
+     * @brief 计算直接支配者
+     */
+    void ltComputeImmediateDominators();
+
+    /**
+     * @brief 构建支配树
+     */
+    void ltBuildTree();
+
+    /**
+     * @brief 路径压缩查找
+     */
+    LTDominatorNode* ltCompress(LTDominatorNode* node);
+
+    /**
+     * @brief 求值函数（用于路径压缩）
+     */
+    LTDominatorNode* ltEval(LTDominatorNode* node);
+
+    /**
+     * @brief 链接操作（并查集）
+     */
+    void ltLink(LTDominatorNode* parent, LTDominatorNode* child);
+
+    /**
+     * @brief 获取支配关系映射
+     */
+    std::map<ARMBasicBlock*, std::set<ARMBasicBlock*>> ltGetDominatorSets() const;
+
+    /**
+     * @brief 清理Lengauer-Tarjan算法的数据
+     */
+    void ltCleanup();
     
     // ===== 辅助方法 =====
 
