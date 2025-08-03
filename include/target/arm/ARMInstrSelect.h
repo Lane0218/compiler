@@ -157,6 +157,14 @@ private:
      */
     ARMOperand convertFloatOperand(const MIR::MachineOperand& mirOp, ARMFunction* func, std::vector<std::unique_ptr<ARMInstruction>>& armInsts);
 
+    /**
+     * @brief 从MIR比较操作码获取ARM条件码
+     *
+     * @param opcode MIR比较操作码
+     * @return ARM条件码
+     */
+    ARMCondition getConditionFromOpcode(MIR::MachineOpcode opcode);
+
     // 映射表，用于跟踪MIR与ARM之间的对应关系
     std::unordered_map<const MIR::MachineFunction*, ARMFunction*> functionMap;
     std::unordered_map<const MIR::MachineBasicBlock*, ARMBasicBlock*> basicBlockMap;

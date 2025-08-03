@@ -442,8 +442,9 @@ void MIRBuilder::lowerInstruction(sysy::Instruction *irInst)
             MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
             
             // 1. 先做比较操作
-            auto cmpInst = InstructionFactory::createCompare(operand, OperandFactory::createImmediate(0));
-            cmpInst->setComment("Compare with zero for NOT operation");
+            auto cmpInst = std::make_unique<MachineInstruction>(MachineOpcode::CMP_EQ);
+            cmpInst->addOperand(operand);
+            cmpInst->addOperand(OperandFactory::createImmediate(0));
             currentMBB->addInstruction(std::move(cmpInst));
             
             // 2. 使用MOVE指令根据比较结果设置
@@ -608,10 +609,19 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
         return;
     }
 
-    case MachineOpcode::CMP:
-    case MachineOpcode::FCMP:
-        // 检查比较指令的使用情况
-        // 如果比较结果只用于条件分支，不添加结果寄存器
+    case MachineOpcode::CMP_EQ:
+    case MachineOpcode::CMP_NE:
+    case MachineOpcode::CMP_LT:
+    case MachineOpcode::CMP_GT:
+    case MachineOpcode::CMP_LE:
+    case MachineOpcode::CMP_GE:
+    case MachineOpcode::FCMP_EQ:
+    case MachineOpcode::FCMP_NE:
+    case MachineOpcode::FCMP_LT:
+    case MachineOpcode::FCMP_GT:
+    case MachineOpcode::FCMP_LE:
+    case MachineOpcode::FCMP_GE:
+        // 简化的比较指令生成
         {
             bool onlyUsedForBranch = true;
 
@@ -619,52 +629,26 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
             for (auto use : binInst->getUses()) {
                 sysy::User* user = use->getUser();
                 if (auto condBrInst = dynamic_cast<sysy::CondBrInst*>(user)) {
-                    // 用于条件分支，这是正常的
                     continue;
                 } else if (auto uncondBrInst = dynamic_cast<sysy::UncondBrInst*>(user)) {
-                    // 用于无条件分支，这是正常的
                     continue;
                 } else if (auto zextInst = dynamic_cast<sysy::ZextInst*>(user)) {
-                    // 用于零扩展，说明需要存储结果
                     onlyUsedForBranch = false;
                     break;
                 } else {
-                    // 其他使用，需要存储结果
                     onlyUsedForBranch = false;
                     break;
                 }
             }
 
-            machineInst = InstructionFactory::createCompare(lhs, rhs);
+            machineInst = std::make_unique<MachineInstruction>(opcode);
+            machineInst->addOperand(lhs);
+            machineInst->addOperand(rhs);
 
             // 只有在需要存储结果时才添加结果寄存器
             if (!onlyUsedForBranch) {
                 machineInst->addOperand(result);
             }
-
-            // 添加比较类型信息到注释中
-            std::string cmpTypeStr = "unknown";
-            switch (binInst->getKind()) {
-                case sysy::Value::kICmpEQ: cmpTypeStr = "eq"; break;
-                case sysy::Value::kICmpNE: cmpTypeStr = "ne"; break;
-                case sysy::Value::kICmpLT: cmpTypeStr = "lt"; break;
-                case sysy::Value::kICmpGT: cmpTypeStr = "gt"; break;
-                case sysy::Value::kICmpLE: cmpTypeStr = "le"; break;
-                case sysy::Value::kICmpGE: cmpTypeStr = "ge"; break;
-                case sysy::Value::kFCmpEQ: cmpTypeStr = "feq"; break;
-                case sysy::Value::kFCmpNE: cmpTypeStr = "fne"; break;
-                case sysy::Value::kFCmpLT: cmpTypeStr = "flt"; break;
-                case sysy::Value::kFCmpGT: cmpTypeStr = "fgt"; break;
-                case sysy::Value::kFCmpLE: cmpTypeStr = "fle"; break;
-                case sysy::Value::kFCmpGE: cmpTypeStr = "fge"; break;
-                default: break;
-            }
-
-            std::string comment = "Compare type: " + cmpTypeStr;
-            if (onlyUsedForBranch) {
-                comment += " (branch-only)";
-            }
-            machineInst->setComment(comment);
         }
         break;
 
@@ -706,8 +690,9 @@ void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
         // 逻辑非：SysY语言中，NOT操作等价于 (x == 0)
         {
             // 1. 先做比较操作
-            auto cmpInst = InstructionFactory::createCompare(operand, OperandFactory::createImmediate(0));
-            cmpInst->setComment("Compare with zero for NOT operation");
+            auto cmpInst = std::make_unique<MachineInstruction>(MachineOpcode::CMP_EQ);
+            cmpInst->addOperand(operand);
+            cmpInst->addOperand(OperandFactory::createImmediate(0));
             currentMBB->addInstruction(std::move(cmpInst));
             
             // 2. 使用MOVE指令根据比较结果设置
@@ -1824,6 +1809,9 @@ MIR::MachineOperand MIRBuilder::getOrCreateOperand(sysy::Value *irValue)
     MIR::VRegType vregType = MIR::TypeConverter::convertIRTypeToVRegType(irValue->getType());
     int           vregId = RegisterManager::allocateMIRRegister(vregType);
     auto          operand = MIR::OperandFactory::createVirtualReg(vregId, vregType);
+
+    // 保存映射关系
+    valueToVReg[irValue] = vregId;
 
     return operand;
 }

@@ -174,9 +174,21 @@ enum class MachineOpcode
     FDIV,
     NEG, 
 
-    // 比较运算
-    CMP,
-    FCMP,
+    // 比较运算 - 整数比较
+    CMP_EQ,   // 等于
+    CMP_NE,   // 不等于
+    CMP_LT,   // 小于
+    CMP_GT,   // 大于
+    CMP_LE,   // 小于等于
+    CMP_GE,   // 大于等于
+
+    // 比较运算 - 浮点比较
+    FCMP_EQ,  // 浮点等于
+    FCMP_NE,  // 浮点不等于
+    FCMP_LT,  // 浮点小于
+    FCMP_GT,  // 浮点大于
+    FCMP_LE,  // 浮点小于等于
+    FCMP_GE,  // 浮点大于等于
 
     // 数据移动
     MOVE,
@@ -405,8 +417,18 @@ public:
                 return index == 1 || index == 2;
                 
             // 比较指令，两个操作数都是使用
-            case MachineOpcode::CMP:
-            case MachineOpcode::FCMP:
+            case MachineOpcode::CMP_EQ:
+            case MachineOpcode::CMP_NE:
+            case MachineOpcode::CMP_LT:
+            case MachineOpcode::CMP_GT:
+            case MachineOpcode::CMP_LE:
+            case MachineOpcode::CMP_GE:
+            case MachineOpcode::FCMP_EQ:
+            case MachineOpcode::FCMP_NE:
+            case MachineOpcode::FCMP_LT:
+            case MachineOpcode::FCMP_GT:
+            case MachineOpcode::FCMP_LE:
+            case MachineOpcode::FCMP_GE:
                 return index == 0 || index == 1;
                 
             // 所有分支指令的操作数都是使用操作数

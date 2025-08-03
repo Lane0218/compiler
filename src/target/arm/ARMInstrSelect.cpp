@@ -33,6 +33,32 @@ namespace ARM
         // 初始化指令选择器
     }
 
+    ARMCondition ARMInstrSelect::getConditionFromOpcode(MIR::MachineOpcode opcode)
+    {
+        switch (opcode) {
+            case MIR::MachineOpcode::CMP_EQ:
+            case MIR::MachineOpcode::FCMP_EQ:
+                return ARMCondition::EQ;
+            case MIR::MachineOpcode::CMP_NE:
+            case MIR::MachineOpcode::FCMP_NE:
+                return ARMCondition::NE;
+            case MIR::MachineOpcode::CMP_LT:
+            case MIR::MachineOpcode::FCMP_LT:
+                return ARMCondition::LT;
+            case MIR::MachineOpcode::CMP_GT:
+            case MIR::MachineOpcode::FCMP_GT:
+                return ARMCondition::GT;
+            case MIR::MachineOpcode::CMP_LE:
+            case MIR::MachineOpcode::FCMP_LE:
+                return ARMCondition::LE;
+            case MIR::MachineOpcode::CMP_GE:
+            case MIR::MachineOpcode::FCMP_GE:
+                return ARMCondition::GE;
+            default:
+                return ARMCondition::LT; // 默认值
+        }
+    }
+
     std::unique_ptr<ARMModule> ARMInstrSelect::select(const MIR::MachineModule *module)
     {
         Utils::Debug::info("开始对模块进行ARM指令选择");
@@ -383,9 +409,14 @@ ARMInstrSelect::InstructionCategory ARMInstrSelect::getInstructionCategory(MIR::
     case MIR::MachineOpcode::COPY:
         return InstructionCategory::Arithmetic;
 
-    // NEG和CMP需要特殊处理，因为它们可能是浮点或整数操作
+    // NEG和比较指令
     case MIR::MachineOpcode::NEG:
-    case MIR::MachineOpcode::CMP:
+    case MIR::MachineOpcode::CMP_EQ:
+    case MIR::MachineOpcode::CMP_NE:
+    case MIR::MachineOpcode::CMP_LT:
+    case MIR::MachineOpcode::CMP_GT:
+    case MIR::MachineOpcode::CMP_LE:
+    case MIR::MachineOpcode::CMP_GE:
         return InstructionCategory::Arithmetic;
 
     case MIR::MachineOpcode::LOAD:
@@ -412,7 +443,12 @@ ARMInstrSelect::InstructionCategory ARMInstrSelect::getInstructionCategory(MIR::
     case MIR::MachineOpcode::FSUB:
     case MIR::MachineOpcode::FMUL:
     case MIR::MachineOpcode::FDIV:
-    case MIR::MachineOpcode::FCMP:
+    case MIR::MachineOpcode::FCMP_EQ:
+    case MIR::MachineOpcode::FCMP_NE:
+    case MIR::MachineOpcode::FCMP_LT:
+    case MIR::MachineOpcode::FCMP_GT:
+    case MIR::MachineOpcode::FCMP_LE:
+    case MIR::MachineOpcode::FCMP_GE:
     case MIR::MachineOpcode::FMOV:
     case MIR::MachineOpcode::FCVT:
     case MIR::MachineOpcode::FCVTZS:
@@ -1077,121 +1113,64 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
         }
         break;
     }
-    case MIR::MachineOpcode::CMP:
+    // 整数比较指令
+    case MIR::MachineOpcode::CMP_EQ:
+    case MIR::MachineOpcode::CMP_NE:
+    case MIR::MachineOpcode::CMP_LT:
+    case MIR::MachineOpcode::CMP_GT:
+    case MIR::MachineOpcode::CMP_LE:
+    case MIR::MachineOpcode::CMP_GE:
     {
-        // 比较指令 - 需要区分整数比较和浮点比较
         if (mirInst->getNumOperands() >= 2)
         {
             const auto &op1 = mirInst->getOperand(0);
             const auto &op2 = mirInst->getOperand(1);
 
-            // 检查注释中的比较类型信息
-            std::string comment = mirInst->getComment();
-            bool        isFloatCmp = false;
+            // 整数比较，使用CMP指令
+            auto cmpInst = std::make_unique<ARMInstruction>(ARMInstrType::CMP);
 
-            Utils::Debug::info("[浮点比较检测] 比较指令注释: '" + comment + "'");
+            // 获取操作数
+            auto armOp1 = convertOperand(op1, func);
+            auto armOp2 = convertOperand(op2, func);
 
-            // 从注释中检测浮点比较类型
-            if (comment.find("Compare type: flt") != std::string::npos || comment.find("Compare type: fgt") != std::string::npos
-                || comment.find("Compare type: fle") != std::string::npos || comment.find("Compare type: fge") != std::string::npos
-                || comment.find("Compare type: feq") != std::string::npos || comment.find("Compare type: fne") != std::string::npos)
+            // ARM CMP指令要求第一个操作数必须是寄存器
+            if (armOp1.isImmediate() && !armOp2.isImmediate())
             {
-                isFloatCmp = true;
-                Utils::Debug::info("[浮点比较检测] 检测到浮点比较，将使用FCMP指令");
+                // 情况1：第一个是立即数，第二个是寄存器 -> 交换顺序
+                cmpInst->addOperand(armOp2);
+                cmpInst->addOperand(armOp1);
             }
-
-            // 如果注释检测失败，回退到操作数类型检测
-            if (!isFloatCmp)
+            else if (armOp1.isImmediate() && armOp2.isImmediate())
             {
-                isFloatCmp = (op1.getRegType() == MIR::VRegType::FLOAT) || (op2.getRegType() == MIR::VRegType::FLOAT);
-            }
+                // 情况2：两个都是立即数 -> 第一个加载到寄存器
+                int     tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
+                int64_t immValue = armOp1.getValue();
 
-            if (isFloatCmp)
-            {
-                // 浮点比较，使用FCMP指令
-                auto fcmpInst = std::make_unique<ARMInstruction>(ARMInstrType::FCMP);
-                fcmpInst->addOperand(convertFloatOperand(op1, func, armInsts));
-                fcmpInst->addOperand(convertFloatOperand(op2, func, armInsts));
-                armInsts.push_back(std::move(fcmpInst));
+                auto loadSeq = currentModule->loadLargeImmediate(immValue, tempReg, ARMRegType::INTEGER);
+                for (auto &inst : loadSeq)
+                {
+                    armInsts.push_back(std::move(inst));
+                }
+
+                auto tempRegOp = ARMOperand::createRegister(tempReg, ARMRegType::INTEGER);
+                cmpInst->addOperand(tempRegOp);
+                cmpInst->addOperand(armOp2);
             }
             else
             {
-                // 整数比较，使用CMP指令
-                auto cmpInst = std::make_unique<ARMInstruction>(ARMInstrType::CMP);
-
-                // 获取操作数
-                auto armOp1 = convertOperand(op1, func);
-                auto armOp2 = convertOperand(op2, func);
-
-                // ARM CMP指令要求第一个操作数必须是寄存器
-                if (armOp1.isImmediate() && !armOp2.isImmediate())
-                {
-                    // 情况1：第一个是立即数，第二个是寄存器 -> 交换顺序
-                    cmpInst->addOperand(armOp2);
-                    cmpInst->addOperand(armOp1);
-                }
-                else if (armOp1.isImmediate() && armOp2.isImmediate())
-                {
-                    // 情况2：两个都是立即数 -> 第一个加载到寄存器（32位整数）
-                    int     tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
-                    int64_t immValue = armOp1.getValue();
-
-                    auto loadSeq = currentModule->loadLargeImmediate(immValue, tempReg, ARMRegType::INTEGER);
-                    for (auto &inst : loadSeq)
-                    {
-                        armInsts.push_back(std::move(inst));
-                    }
-
-                    auto tempRegOp = ARMOperand::createRegister(tempReg, ARMRegType::INTEGER);
-                    cmpInst->addOperand(tempRegOp);
-                    cmpInst->addOperand(armOp2);
-                }
-                else
-                {
-                    // 情况3：第一个是寄存器 -> 正常顺序
-                    cmpInst->addOperand(armOp1);
-                    cmpInst->addOperand(armOp2);
-                }
-
-                armInsts.push_back(std::move(cmpInst));
+                // 情况3：第一个是寄存器 -> 正常顺序
+                cmpInst->addOperand(armOp1);
+                cmpInst->addOperand(armOp2);
             }
+
+            armInsts.push_back(std::move(cmpInst));
         }
 
         // 检查是否需要生成CSET指令（有结果寄存器的情况）
         if (mirInst->getNumOperands() >= 3)
         {
             auto resultReg = convertOperand(mirInst->getOperand(2), func);
-
-            // 从注释中提取比较类型
-            ARMCondition condCode = ARMCondition::LT; // 默认为小于
-            std::string  comment = mirInst->getComment();
-            if (comment.find("Compare type: ") != std::string::npos)
-            {
-                if (comment.find("eq") != std::string::npos)
-                {
-                    condCode = ARMCondition::EQ;
-                }
-                else if (comment.find("ne") != std::string::npos)
-                {
-                    condCode = ARMCondition::NE;
-                }
-                else if (comment.find("gt") != std::string::npos)
-                {
-                    condCode = ARMCondition::GT;
-                }
-                else if (comment.find("ge") != std::string::npos)
-                {
-                    condCode = ARMCondition::GE;
-                }
-                else if (comment.find("lt") != std::string::npos)
-                {
-                    condCode = ARMCondition::LT;
-                }
-                else if (comment.find("le") != std::string::npos)
-                {
-                    condCode = ARMCondition::LE;
-                }
-            }
+            ARMCondition condCode = getConditionFromOpcode(mirInst->getOpcode());
 
             auto csetInst = std::make_unique<ARMInstruction>(ARMInstrType::CSET);
             csetInst->addOperand(resultReg);
@@ -2093,21 +2072,6 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
         armInsts.push_back(std::move(fdivInst));
         break;
     }
-    case MIR::MachineOpcode::FCMP:
-    {
-        // 浮点比较
-        auto fcmpInst = std::make_unique<ARMInstruction>(ARMInstrType::FCMP);
-
-        // 添加操作数 - 使用convertFloatOperand正确处理浮点立即数
-        if (mirInst->getNumOperands() >= 2)
-        {
-            fcmpInst->addOperand(convertFloatOperand(mirInst->getOperand(0), func, armInsts)); // 源寄存器1
-            fcmpInst->addOperand(convertFloatOperand(mirInst->getOperand(1), func, armInsts)); // 源寄存器2
-        }
-
-        armInsts.push_back(std::move(fcmpInst));
-        break;
-    }
     case MIR::MachineOpcode::FMOV:
     {
         // 浮点移动
@@ -2260,6 +2224,41 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectFloatInst(con
         armInsts.push_back(std::move(fnegInst));
         break;
     }
+
+    // 浮点比较指令
+    case MIR::MachineOpcode::FCMP_EQ:
+    case MIR::MachineOpcode::FCMP_NE:
+    case MIR::MachineOpcode::FCMP_LT:
+    case MIR::MachineOpcode::FCMP_GT:
+    case MIR::MachineOpcode::FCMP_LE:
+    case MIR::MachineOpcode::FCMP_GE:
+    {
+        if (mirInst->getNumOperands() >= 2)
+        {
+            const auto &op1 = mirInst->getOperand(0);
+            const auto &op2 = mirInst->getOperand(1);
+
+            // 浮点比较，使用FCMP指令
+            auto fcmpInst = std::make_unique<ARMInstruction>(ARMInstrType::FCMP);
+            fcmpInst->addOperand(convertFloatOperand(op1, func, armInsts));
+            fcmpInst->addOperand(convertFloatOperand(op2, func, armInsts));
+            armInsts.push_back(std::move(fcmpInst));
+        }
+
+        // 检查是否需要生成CSET指令（有结果寄存器的情况）
+        if (mirInst->getNumOperands() >= 3)
+        {
+            auto resultReg = convertOperand(mirInst->getOperand(2), func);
+            ARMCondition condCode = getConditionFromOpcode(mirInst->getOpcode());
+
+            auto csetInst = std::make_unique<ARMInstruction>(ARMInstrType::CSET);
+            csetInst->addOperand(resultReg);
+            csetInst->addOperand(ARMOperand::createCondition(condCode));
+            armInsts.push_back(std::move(csetInst));
+        }
+        break;
+    }
+
     default:
         Utils::Debug::error("未处理的浮点指令: " + MIR::opcodeToString(mirInst->getOpcode()) + " (指令应该在getInstructionCategory中被正确分类)");
         // 添加NOP指令作为占位符

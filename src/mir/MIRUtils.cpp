@@ -515,14 +515,7 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createAdrpl(const Machin
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createCompare(const MachineOperand &src1, const MachineOperand &src2)
-{
-    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::CMP);
-    instr->addOperand(src1);
-    instr->addOperand(src2);
-    DEBUG_VERBOSE("InstructionFactory: created CMP instruction");
-    return instr;
-}
+
 
 std::unique_ptr<MachineInstruction> InstructionFactory::createJump(MachineBasicBlock *target)
 {
@@ -651,21 +644,33 @@ MachineOpcode InstructionMapper::mapIRInstructionToMIROpcode(sysy::Value::Kind i
     case sysy::Value::kFRem:
         return MachineOpcode::FDIV; // 暂时映射到FDIV
 
-    // 比较运算
+    // 整数比较运算
     case sysy::Value::kICmpEQ:
+        return MachineOpcode::CMP_EQ;
     case sysy::Value::kICmpNE:
+        return MachineOpcode::CMP_NE;
     case sysy::Value::kICmpLT:
+        return MachineOpcode::CMP_LT;
     case sysy::Value::kICmpGT:
+        return MachineOpcode::CMP_GT;
     case sysy::Value::kICmpLE:
+        return MachineOpcode::CMP_LE;
     case sysy::Value::kICmpGE:
-        return MachineOpcode::CMP;
+        return MachineOpcode::CMP_GE;
+
+    // 浮点比较运算
     case sysy::Value::kFCmpEQ:
+        return MachineOpcode::FCMP_EQ;
     case sysy::Value::kFCmpNE:
+        return MachineOpcode::FCMP_NE;
     case sysy::Value::kFCmpLT:
+        return MachineOpcode::FCMP_LT;
     case sysy::Value::kFCmpGT:
+        return MachineOpcode::FCMP_GT;
     case sysy::Value::kFCmpLE:
+        return MachineOpcode::FCMP_LE;
     case sysy::Value::kFCmpGE:
-        return MachineOpcode::FCMP;
+        return MachineOpcode::FCMP_GE;
 
     // 一元运算
     case sysy::Value::kNeg:
@@ -673,7 +678,7 @@ MachineOpcode InstructionMapper::mapIRInstructionToMIROpcode(sysy::Value::Kind i
     case sysy::Value::kFNeg:
         return MachineOpcode::FNEG; // 可以用SUB 0, x实现
     case sysy::Value::kNot:
-        return MachineOpcode::CMP; // 修改为使用CMP和条件分支实现
+        return MachineOpcode::CMP_EQ; // 修改为使用CMP_EQ和条件分支实现
 
     // 类型转换
     case sysy::Value::kFtoI:
