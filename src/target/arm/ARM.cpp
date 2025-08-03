@@ -178,8 +178,8 @@ size_t ARMFunction::getInstructionCount() const
 
 // ARMGlobalVariable实现
 
-ARMGlobalVariable::ARMGlobalVariable(const std::string& name, size_t size)
-    : name(name), size(size), alignment(8), isConstant(false)
+ARMGlobalVariable::ARMGlobalVariable(const std::string& name, size_t size, RegisterType type)
+    : name(name), size(size), alignment(8), isConstant(false), regType(type)
 {
 }
 

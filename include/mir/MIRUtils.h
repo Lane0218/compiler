@@ -120,10 +120,6 @@ public:
     static std::unique_ptr<MachineInstruction> createAdrp(const MachineOperand &dst, const MachineOperand &glb);
     static std::unique_ptr<MachineInstruction> createAdrpl(const MachineOperand &dst, const MachineOperand &glb);
 
-
-    // 比较指令创建
-    static std::unique_ptr<MachineInstruction> createCompare(const MachineOperand &src1, const MachineOperand &src2);
-
     // 控制流指令创建
     static std::unique_ptr<MachineInstruction> createJump(MachineBasicBlock *target);
     // 修改无条件分支方法，提供默认参数版本

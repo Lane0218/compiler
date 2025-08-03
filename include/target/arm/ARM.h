@@ -257,14 +257,19 @@ private:
     size_t size;
     size_t alignment;
     bool isConstant;
+    RegisterType regType;  // 添加类型字段
     std::vector<uint8_t> initialData;
-    
+
 public:
-    ARMGlobalVariable(const std::string& name, size_t size);
+    ARMGlobalVariable(const std::string& name, size_t size, RegisterType type);
     ~ARMGlobalVariable() = default;
-    
+
     // Basic information
     const std::string& getName() const { return name; }
+
+    // Type information
+    RegisterType getRegType() const { return regType; }
+    void setRegType(RegisterType type) { regType = type; }
     
     void setConstant(bool constant) { isConstant = constant; }
     bool getConstant() const { return isConstant; }
