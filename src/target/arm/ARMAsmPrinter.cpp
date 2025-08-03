@@ -106,6 +106,9 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
     // 打印函数序言
     Utils::Debug::verbose("生成函数序言");
     printARMFunctionPrologue(func);
+
+    // 保存callee-saved寄存器
+    printCalleeSavedPreservation(func);
     
     // 打印每个基本块
     const auto &blocks = func->getBasicBlocks();
@@ -157,6 +160,9 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
             }
         }
         
+        // 恢复callee-saved寄存器
+        printCalleeSavedRestoration(func);
+
         // 打印函数尾声
         Utils::Debug::verbose("生成函数尾声 (最后一个基本块)");
         printARMFunctionEpilogue(func);
@@ -168,7 +174,9 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
         
         indentLevel--;
     } else {
-        // 如果没有显式的返回指令，先打印函数尾声，然后添加一个ret指令
+        // 如果没有显式的返回指令，先恢复callee-saved寄存器，然后打印函数尾声
+        printCalleeSavedRestoration(func);
+
         Utils::Debug::verbose("生成函数尾声");
         printARMFunctionEpilogue(func);
         
@@ -227,9 +235,10 @@ void ARMAsmPrinter::printARMBasicBlockWithStackCheck(const ARMBasicBlock *block,
         
         if (!skipInstruction)
         {
-            // 检查是否为RET指令，如果是则先生成函数尾声
+            // 检查是否为RET指令，如果是则先恢复寄存器和生成函数尾声
             if (armInst->getType() == ::ARM::Opcode::RET) {
-                Utils::Debug::info("在基本块 " + block->getName() + " 中发现RET指令，生成函数尾声");
+                Utils::Debug::info("在基本块 " + block->getName() + " 中发现RET指令，恢复寄存器并生成函数尾声");
+                printCalleeSavedRestoration(block->getParent());
                 printARMFunctionEpilogue(block->getParent());
             }
             
@@ -267,9 +276,10 @@ void ARMAsmPrinter::printARMBasicBlock(const ARMBasicBlock *block)
         const auto& armInst = instructions[i];
         if (!armInst) continue;
         
-        // 检查是否为RET指令，如果是则先生成函数尾声
+        // 检查是否为RET指令，如果是则先恢复寄存器和生成函数尾声
         if (armInst->getType() == ::ARM::Opcode::RET) {
-            Utils::Debug::info("在基本块 " + block->getName() + " 中发现RET指令，生成函数尾声");
+            Utils::Debug::info("在基本块 " + block->getName() + " 中发现RET指令，恢复寄存器并生成函数尾声");
+            printCalleeSavedRestoration(block->getParent());
             printARMFunctionEpilogue(block->getParent());
         }
         
@@ -774,6 +784,67 @@ void ARMAsmPrinter::alignToColumn(int column)
             os << " ";
         }
     }
+}
+
+// 寄存器保护函数实现
+void ARMAsmPrinter::printCalleeSavedPreservation(ARMFunction* func) {
+    if (func->usedCalleesaved.empty()) return;
+
+    printComment("保存callee-saved寄存器");
+
+    int stackOffset = 16; // 从帧指针后开始分配
+    for (int physReg : func->usedCalleesaved) {
+        bool isFloat = RegisterManager::isPhysicalFPR(physReg);
+        printRegisterSave(physReg, stackOffset, isFloat);
+        stackOffset += 8; // 每个寄存器占8字节
+    }
+}
+
+void ARMAsmPrinter::printCalleeSavedRestoration(ARMFunction* func) {
+    if (func->usedCalleesaved.empty()) return;
+
+    printComment("恢复callee-saved寄存器");
+
+    int stackOffset = 16;
+    for (int physReg : func->usedCalleesaved) {
+        bool isFloat = RegisterManager::isPhysicalFPR(physReg);
+        printRegisterRestore(physReg, stackOffset, isFloat);
+        stackOffset += 8;
+    }
+}
+
+void ARMAsmPrinter::printRegisterSave(int physReg, int stackOffset, bool isFloat) {
+    std::string regName = getRegisterName(physReg, isFloat);
+
+    if (isValidOffset(stackOffset)) {
+        // 正常偏移量：直接使用立即数
+        printIndent();
+        os << "str " << regName << ", [sp, #" << stackOffset << "]\n";
+    } else {
+        // 大偏移量：使用临时寄存器
+        printLargeImmediateLoad(stackOffset, "x16");
+        printIndent();
+        os << "str " << regName << ", [sp, x16]\n";
+    }
+}
+
+void ARMAsmPrinter::printRegisterRestore(int physReg, int stackOffset, bool isFloat) {
+    std::string regName = getRegisterName(physReg, isFloat);
+
+    if (isValidOffset(stackOffset)) {
+        // 正常偏移量：直接使用立即数
+        printIndent();
+        os << "ldr " << regName << ", [sp, #" << stackOffset << "]\n";
+    } else {
+        // 大偏移量：使用临时寄存器
+        printLargeImmediateLoad(stackOffset, "x16");
+        printIndent();
+        os << "ldr " << regName << ", [sp, x16]\n";
+    }
+}
+
+bool ARMAsmPrinter::isValidOffset(int offset) {
+    return (offset >= -256 && offset <= 252 && (offset % 4 == 0));
 }
 
 } // namespace ARM
