@@ -339,7 +339,7 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createNeg(const MachineO
     if(type==OperandType::Immediate) {
         // 如果是立即数，直接使用 MOVE 指令
         instr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
-        long immValue = src1.getImmediate();
+        int64_t immValue = src1.getImmediate();
         auto negValue = MachineOperand::createImmediate(-immValue);
         instr->addOperand(dst);   // 第一个操作数是目标寄存器
         instr->addOperand(negValue);  // 第二个操作数是取负后的值
@@ -366,7 +366,7 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createAdd(const MachineO
     if((type1==OperandType::Immediate) && (type2==OperandType::Immediate))
     {
         instr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
-        long limm=src1.getImmediate(),rimm=src2.getImmediate();
+        int64_t limm=src1.getImmediate(),rimm=src2.getImmediate();
         auto mov_value=MachineOperand::createImmediate(limm+rimm);
         instr->addOperand(dst);
         instr->addOperand(mov_value);
@@ -397,7 +397,7 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createSub(const MachineO
     if((type1==OperandType::Immediate) && (type2==OperandType::Immediate))
     {
         instr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
-        long limm=src1.getImmediate(),rimm=src2.getImmediate();
+        int64_t limm=src1.getImmediate(),rimm=src2.getImmediate();
         auto mov_value=MachineOperand::createImmediate(limm-rimm);
         instr->addOperand(dst);
         instr->addOperand(mov_value);
@@ -422,7 +422,7 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createMul(const MachineO
     if((type1==OperandType::Immediate) && (type2==OperandType::Immediate))
     {
         instr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
-        long limm=src1.getImmediate(),rimm=src2.getImmediate();
+        int64_t limm=src1.getImmediate(),rimm=src2.getImmediate();
         auto mov_value=MachineOperand::createImmediate(limm*rimm);
         instr->addOperand(dst);
         instr->addOperand(mov_value);
@@ -453,7 +453,7 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createDiv(const MachineO
     if((type1==OperandType::Immediate) && (type2==OperandType::Immediate))
     {
         instr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
-        long limm=src1.getImmediate(),rimm=src2.getImmediate();
+        int64_t limm=src1.getImmediate(),rimm=src2.getImmediate();
         auto mov_value=MachineOperand::createImmediate(limm/rimm);
         instr->addOperand(dst);
         instr->addOperand(mov_value);

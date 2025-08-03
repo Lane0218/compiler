@@ -528,7 +528,7 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                     auto op0=armInst->getOperand(0);
                     auto op2=armInst->getOperand(2);
                     auto op1_org=armInst->getOperand(1);
-                    long offset=getVarOffset(func,op1_org.getValue());
+                    int64_t offset=getVarOffset(func,op1_org.getValue());
                     if (offset == -1 || offset == -2 || offset == -3) {
                         Utils::Debug::error("ReplaceAllocas: ADD指令获取偏移量失败，寄存器 " +
                                            std::to_string(op1_org.getValue()) + " 偏移量 " + std::to_string(offset));
@@ -556,15 +556,15 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                         auto insertAddInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::SUB);
                         int tempRegNum= RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
                         auto tempReg=ARMOperand::createRegister(tempRegNum, ARMRegType::POINTER);
-                        long imm=offset*-1;
-                        if(imm>=0&&imm<0x0FFF)
+                        int64_t imm=offset*-1;
+                        if(imm>=0&&imm<=4095)
                         {
                             auto immOprd=ARMOperand::createImmediate(imm);
                             insertAddInst->addOperand(tempReg);
                             insertAddInst->addOperand(x29Reg);
                             insertAddInst->addOperand(immOprd);
                         }
-                        else if(imm>0&&imm<0x0FFFF)
+                        else if(imm>0&&imm<=65535)
                         {
                             auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
                             auto immOprd=ARMOperand::createImmediate(imm);
@@ -628,7 +628,7 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                     auto op1=armInst->getOperand(1);
                     auto op2_org=armInst->getOperand(2);
 
-                    long offset=getVarOffset(func,op2_org.getValue());
+                    int64_t offset=getVarOffset(func,op2_org.getValue());
                     if (offset == -1 || offset == -2 || offset == -3) {
                         Utils::Debug::error("ReplaceAllocas: SUB指令获取偏移量失败，寄存器 " +
                                            std::to_string(op2_org.getValue()) + " 偏移量 " + std::to_string(offset));
@@ -644,7 +644,7 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                     else
                     {
                         // 生成正确的SUB指令：dst = x29 - abs(offset)
-                        long absOffset = abs(offset);
+                        int64_t absOffset = abs(offset);
                         if (absOffset <= 4095) {
                             // 小偏移量，直接使用SUB指令
                             auto op2_new=ARMOperand::createImmediate(absOffset);
@@ -755,15 +755,15 @@ void ARMModule::ReplaceAllocas(ARMFunction* func)
                     {
                         auto insertInst=std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::SUB);
                         auto x29Reg=ARMOperand::createRegister(RegisterManager::getPhysicalRegister(29), ARMRegType::POINTER);
-                        long imm=offset*(-1);
-                        if(imm>=0&&imm<0x0FFF)
+                        int64_t imm=offset*(-1);
+                        if(imm>=0&&imm<=4095)
                         {
                             auto immOprd=ARMOperand::createImmediate(imm);
                             insertInst->addOperand(op0);
                             insertInst->addOperand(x29Reg);
                             insertInst->addOperand(immOprd);
                         }
-                        else if(imm>0&&imm<0x0FFFF)
+                        else if(imm>0&&imm<=65535)
                         {
                             auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
                             auto immOprd=ARMOperand::createImmediate(imm);
@@ -1155,12 +1155,12 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                         auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
                         addInst->addOperand(ARMOperand::createStackPointer());
                         addInst->addOperand(ARMOperand::createStackPointer());
-                        if(additionalStackSize>=0&&additionalStackSize<=0x0FFF)
+                        if(additionalStackSize>=0&&additionalStackSize<=4095)
                         {
                             auto oprd3=ARMOperand::createImmediate(additionalStackSize);
                             addInst->addOperand(oprd3);
                         }
-                        else if(additionalStackSize>0&&additionalStackSize<=0x0FFFF)
+                        else if(additionalStackSize>0&&additionalStackSize<=65535)
                         {
                             auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
                             auto immOprd=ARMOperand::createImmediate(additionalStackSize);
@@ -1201,12 +1201,12 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
                     auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
                     subInst->addOperand(ARMOperand::createStackPointer());
                     subInst->addOperand(ARMOperand::createStackPointer());
-                    if(additionalStackSize>=0&&additionalStackSize<=0x0FFF)
+                    if(additionalStackSize>=0&&additionalStackSize<=4095)
                     {
                         auto oprd3=ARMOperand::createImmediate(additionalStackSize);
                         subInst->addOperand(oprd3);
                     }
-                    else if(additionalStackSize>0&&additionalStackSize<=0x0FFFF)
+                    else if(additionalStackSize>0&&additionalStackSize<=65535)
                     {
                         auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
                         auto immOprd=ARMOperand::createImmediate(additionalStackSize);
@@ -1491,12 +1491,12 @@ void ARMModule::addCallerSaved_and_adjustLocalVariable(ARMFunction* func)
             auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
             addInst->addOperand(ARMOperand::createStackPointer());
             addInst->addOperand(ARMOperand::createStackPointer());
-            if(additionalStackSize>=0&&additionalStackSize<=0x0FFF)
+            if(additionalStackSize>=0&&additionalStackSize<=4095)
             {
                 auto oprd3=ARMOperand::createImmediate(additionalStackSize);
                 addInst->addOperand(oprd3);
             }
-            else if(additionalStackSize>0&&additionalStackSize<=0x0FFFF)
+            else if(additionalStackSize>0&&additionalStackSize<=65535)
             {
                 auto insertMovInst = std::make_unique<ARMInstruction>(Target::ARM::ARMInstrType::MOV);
                 auto immOprd=ARMOperand::createImmediate(additionalStackSize);

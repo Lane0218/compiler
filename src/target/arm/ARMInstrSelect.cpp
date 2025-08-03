@@ -241,13 +241,13 @@ namespace ARM
     }
     case MIR::OperandType::Immediate:
     {
-        long imm = mirOp.getImmediate();
+        int64_t imm = mirOp.getImmediate();
 
         Utils::Debug::info("[立即数处理] 处理整数立即数: " + std::to_string(imm));
 
-        if (imm >= 0 && imm <= 0x0FFF)
+        if (imm >= 0 && imm <= 4095)
             return ARMOperand::createImmediate(imm);
-        else  // imm > 0x0FFF 或 imm < 0 (所有需要多指令加载的立即数)
+        else  // imm > 4095 或 imm < 0 (所有需要多指令加载的立即数)
         {
             // 处理所有大立即数（包括负数和超过12位的正数）
             int  tempRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
@@ -263,7 +263,7 @@ namespace ARM
     }
     case MIR::OperandType::FloatImmediate:
     {
-        long imm = mirOp.getImmediate();
+        int64_t imm = mirOp.getImmediate();
 
         Utils::Debug::info("[立即数处理] 处理浮点立即数: " + std::to_string(imm));
 
@@ -1825,7 +1825,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     if (isFloatConstant)
                     {
                         // 对于浮点常量，需要先将其加载到浮点寄存器
-                        long imm = paramOp.getImmediate();
+                        int64_t imm = paramOp.getImmediate();
 
                         // 创建临时整数寄存器来加载立即数（32位整数）
                         int  tempRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
@@ -2357,7 +2357,7 @@ ARMOperand ARMInstrSelect::convertFloatOperand(
 
             return ARMOperand::createRegister(tempFloatReg, ARMRegType::FLOAT);
         }
-        else if (immValue >= 1 && immValue <= 0x0FFF)
+        else if (immValue >= 1 && immValue <= 4095)
         {
             // 小立即数，可以直接使用（但需要验证ARM64 FMOV是否支持）
             Utils::Debug::info("[浮点立即数处理] 小立即数，直接使用");
