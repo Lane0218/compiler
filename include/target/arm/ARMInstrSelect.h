@@ -37,7 +37,7 @@ namespace ARM {
  */
 class ARMInstrSelect {
 public:
-    ARMInstrSelect();
+    ARMInstrSelect() = default;
     ~ARMInstrSelect() = default;
     ARMBasicBlock* curBasicBlock;
     /**
@@ -53,14 +53,7 @@ private:
     /// 当前处理的ARM模块
     ARMModule* currentModule;
 
-    /// 指令类别枚举
-    enum class InstructionCategory {
-        Arithmetic,
-        Memory,
-        ControlFlow,
-        Float,
-        Other
-    };
+
 
     /**
      * @brief 从MIR函数构建ARM函数
@@ -88,13 +81,7 @@ private:
      */
     ARMOperand convertOperand(const MIR::MachineOperand& mirOp,ARMFunction* func=0,bool alloca=0);
     
-    /**
-     * @brief 获取指令类别
-     * 
-     * @param opcode MIR操作码
-     * @return 指令类别
-     */
-    InstructionCategory getInstructionCategory(MIR::MachineOpcode opcode);
+
     
     /**
      * @brief 从MIR指令生成ARM指令
@@ -129,33 +116,42 @@ private:
     std::vector<std::unique_ptr<ARMInstruction>> selectControlFlowInst(const MIR::MachineInstruction* mirInst,ARMFunction* func);
     
     /**
-     * @brief 选择浮点指令
-     * 
+     * @brief 选择浮点算术指令
+     *
      * @param mirInst MIR指令
      * @return ARM指令序列
      */
-    std::vector<std::unique_ptr<ARMInstruction>> selectFloatInst(const MIR::MachineInstruction* mirInst,ARMFunction* func);
+    std::vector<std::unique_ptr<ARMInstruction>> selectFloatArithmeticInst(const MIR::MachineInstruction* mirInst,ARMFunction* func);
 
     /**
-     * @brief 检查立即数是否合法
-     * 
-     * @param imm 立即数值
-     * @param type 使用类型（0为整数，1为浮点）
-     * @return 是否合法
-     */
-    bool isLegalImmediate(int64_t imm, int type) const;
-
-
-
-    /**
-     * @brief 转换浮点操作数，正确处理浮点立即数
+     * @brief 选择比较指令（整数和浮点）
      *
-     * @param mirOp MIR操作数
-     * @param func ARM函数
-     * @param armInsts 指令序列（用于插入临时指令）
-     * @return ARM操作数
+     * @param mirInst MIR指令
+     * @return ARM指令序列
      */
-    ARMOperand convertFloatOperand(const MIR::MachineOperand& mirOp, ARMFunction* func, std::vector<std::unique_ptr<ARMInstruction>>& armInsts);
+    std::vector<std::unique_ptr<ARMInstruction>> selectCompareInst(const MIR::MachineInstruction* mirInst,ARMFunction* func);
+
+    /**
+     * @brief 选择数据移动指令
+     *
+     * @param mirInst MIR指令
+     * @return ARM指令序列
+     */
+    std::vector<std::unique_ptr<ARMInstruction>> selectMoveInst(const MIR::MachineInstruction* mirInst,ARMFunction* func);
+
+    /**
+     * @brief 选择类型转换指令
+     *
+     * @param mirInst MIR指令
+     * @return ARM指令序列
+     */
+    std::vector<std::unique_ptr<ARMInstruction>> selectConversionInst(const MIR::MachineInstruction* mirInst,ARMFunction* func);
+
+
+
+
+
+
 
     /**
      * @brief 从MIR比较操作码获取ARM条件码
