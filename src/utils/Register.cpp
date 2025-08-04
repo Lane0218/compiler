@@ -407,7 +407,7 @@ bool RegisterManager::isCalleeSaved(int regId) {
     if (isPhysicalGPR(regId)) {
         int physNum = regId - RegID::PHYS_GPR_BASE;
         // X19-X30 是被调用者保存寄存器
-        return physNum >= 19 && physNum <= 30;
+        return physNum >= 19 && physNum <= 28;
     } else if (isPhysicalFPR(regId)) {
         int physNum = regId - RegID::PHYS_FPR_BASE;
         // V8-V15 是被调用者保存寄存器
