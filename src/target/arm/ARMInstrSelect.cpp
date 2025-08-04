@@ -1257,7 +1257,13 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
     case MIR::MachineOpcode::CALL:
     {
         // 函数调用
-
+        int paramNum = mirInst->getNumOperands() - 1;
+        if(paramNum>8)
+        {
+            int stackParamSize=(paramNum-8)*8;
+            if(stackParamSize>func->getStackParamAreaSize())
+                func->setStackParamAreaSize(stackParamSize);
+        }
         // 处理函数调用参数，确保参数使用正确的寄存器类型
         for (size_t i = 1; i < mirInst->getNumOperands(); i++)
         {
@@ -1305,7 +1311,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                         int64_t imm = paramOp.getImmediate();
 
                         // 创建临时整数寄存器来加载立即数（32位整数）
-                        int  tempRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
+                        int tempRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
                         auto loadSeq = currentModule->loadLargeImmediate(imm, tempRegNum, ARMRegType::INTEGER);
                         for (auto &inst : loadSeq)
                         {
@@ -1365,6 +1371,104 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     movInst->addOperand(srcOp);
                     armInsts.push_back(std::move(movInst));
                 }
+            }
+            else
+            {
+                int memOffset=(paramRegIndex-8)*8;
+                auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
+
+                auto src = convertOperand(paramOp, func); // 源寄存器
+                auto dst = ARMOperand::createMemory(-33,memOffset); // 目标内存地址
+                if (dst.isMemory())
+                {
+                    int offset = dst.getOffset();
+                    // ARM64 STR指令的偏移量范围：-256到+252（4字节对齐）
+                    if (offset < -256 || offset > 252 || (offset % 4 != 0))
+                    {
+                        // 偏移量超出范围，需要分解为基址+偏移量（64位地址计算）
+                        int baseReg = dst.getValue();
+                        int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+
+                        // 1. 计算新的基址：ADD tempReg, baseReg, #offset
+                        if (offset >= -4095 && offset <= 4095)
+                        {
+                            if (offset >= 0)
+                            {
+                                auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(baseReg, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createImmediate(offset));
+                                armInsts.push_back(std::move(addInst));
+                            }
+                            else
+                            {
+                                auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+                                subInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                                subInst->addOperand(ARMOperand::createRegister(baseReg, ARMRegType::POINTER));
+                                subInst->addOperand(ARMOperand::createImmediate(-offset));
+                                armInsts.push_back(std::move(subInst));
+                            }
+                        }
+                        else
+                        {
+                            auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                            movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
+                            movInst->addOperand(ARMOperand::createImmediate(offset));
+                            armInsts.push_back(std::move(movInst));
+
+                            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                            addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                            addInst->addOperand(ARMOperand::createRegister(baseReg, ARMRegType::POINTER));
+                            addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
+                            armInsts.push_back(std::move(addInst));
+                        }
+
+                        // 2. 使用新的基址寄存器，偏移量为0
+                        dst = ARMOperand::createMemory(tempReg, 0);
+
+                        Utils::Debug::info("[大偏移量处理] STR指令偏移量 " + std::to_string(offset) + " 超出范围，分解为基址计算+零偏移访问");
+                    }
+                }
+
+                if (src.isImmediate())
+                {
+                    // 为立即数创建临时寄存器，确保与内存地址寄存器类型不同以避免冲突
+                    // 立即数使用INTEGER类型，内存地址基址寄存器通常是POINTER类型
+                    int immTempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
+                    int64_t immValue = src.getValue();
+
+                    // 使用loadLargeImmediate加载立即数到寄存器
+                    auto loadSeq = currentModule->loadLargeImmediate(immValue, immTempReg, ARMRegType::INTEGER);
+                    for (auto &inst : loadSeq)
+                    {
+                        armInsts.push_back(std::move(inst));
+                    }
+                    auto immDestRegOp = ARMOperand::createRegister(immTempReg, ARMRegType::INTEGER);
+                    strInst->addOperand(immDestRegOp);
+                }
+                else
+                {
+                    // 检查源操作数是否为内存类型，如果是则需要先加载到寄存器
+                    if (src.isMemory())
+                    {
+                        // 源操作数是内存地址，需要先加载到临时寄存器（32位整数）
+                        int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
+                        auto ldrInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
+                        ldrInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::INTEGER));
+                        ldrInst->addOperand(src);
+                        armInsts.push_back(std::move(ldrInst));
+
+                        // 使用临时寄存器作为STR的源操作数
+                        strInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::INTEGER));
+                    }
+                    else
+                    {
+                        strInst->addOperand(src);
+                    }
+                    strInst->addOperand(dst);
+                }
+
+                armInsts.push_back(std::move(strInst));
             }
         }
 

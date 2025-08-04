@@ -349,8 +349,12 @@ int ARMModule::computeStackLayout(ARMFunction* func, bool includeSpills) {
         localVarSize = (localVarSize + alignment - 1) & ~(alignment - 1);
         localVarSize += size;
     }
+    localVarSize=(localVarSize+15)&~15;
 
-    return calleeSavedSize + callerSavedSize + spillAreaSize + localVarSize;
+    int stackParamSize=0;
+    stackParamSize=func->getStackParamAreaSize();
+
+    return calleeSavedSize + callerSavedSize + spillAreaSize + localVarSize + stackParamSize;
 }
 
 int ARMModule::estimateFrameIndexOffset(ARMFunction* func, int frameIndex) {

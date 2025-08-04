@@ -126,6 +126,9 @@ private:
     int localVarAreaOffset = 0;  // 相对 FP 的偏移
     int localVarAreaSize   = 0;  // 字节数
 
+    // 栈参数区域信息
+    int stackParamAreaSize   = 0;
+
     // Stack frame information
     int stackFrameSize;
     std::unordered_map<int, int> spillSlots; // Virtual register to stack slot mapping
@@ -191,6 +194,10 @@ public:
     int getLocalVarAreaOffset() const { return localVarAreaOffset; }
     void setLocalVarAreaSize(int size) { localVarAreaSize = size; }
     int getLocalVarAreaSize() const { return localVarAreaSize; }
+
+    // StackParam area management
+    void setStackParamAreaSize(int size) { stackParamAreaSize = size; }
+    int getStackParamAreaSize() const { return stackParamAreaSize; }
     
     // 虚拟寄存器管理
     int getNextVirtualRegister() const { return 200; } // 暂时固定值，后续扩展
