@@ -1621,8 +1621,10 @@ void MIRBuilder::ensureStackParameterLoaded(sysy::Value *val) {
             MachineOperand vregOp = OperandFactory::createVirtualReg(vreg, type);
             
             int paramIndex = args[val];
-            int offset = 96 + 8 * (paramIndex - 8);
-            MachineOperand memOp = OperandFactory::createMemoryOperand(29, offset);
+            // 栈参数在调用者栈帧中，相对于FP的偏移：
+            // 第9个参数(index=8)在[FP + 16]，第10个参数在[FP + 24]，等等
+            int offset = 16 + 8 * (paramIndex - 8);
+            MachineOperand memOp = OperandFactory::createMemoryOperand(RegisterManager::getFramePointerRegister(), offset);
             
             auto loadInst = InstructionFactory::createLoad(vregOp, memOp);
             loadInst->setComment("Load stack parameter " + val->getName());
