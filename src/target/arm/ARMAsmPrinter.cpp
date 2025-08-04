@@ -401,8 +401,19 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
 
     // 2. 分配栈帧
     if (totalStack > 0) {
-        os << "sub sp, sp, #" << totalStack << "\n";
-        printIndent();
+        if (totalStack <= 4095) {
+            // 栈帧大小在ARM64立即数范围内，直接使用SUB指令
+            os << "sub sp, sp, #" << totalStack << "\n";
+            printIndent();
+        } else {
+            // 栈帧大小超出ARM64立即数范围，使用大立即数加载
+            // 使用x17作为临时寄存器
+            printLargeImmediateLoad(totalStack, "x17");
+
+            // 使用临时寄存器进行栈指针减法
+            os << "sub sp, sp, x17\n";
+            printIndent();
+        }
     }
 
     // 3. 保存 callee-saved 寄存器
@@ -521,8 +532,19 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
     printIndent();
     // 释放局部变量等
     if (totalStack > 0) {
-        os << "add sp, sp, #" << totalStack << "\n";
-        printIndent();
+        if (totalStack <= 4095) {
+            // 栈帧大小在ARM64立即数范围内，直接使用ADD指令
+            os << "add sp, sp, #" << totalStack << "\n";
+            printIndent();
+        } else {
+            // 栈帧大小超出ARM64立即数范围，使用大立即数加载
+            // 使用x17作为临时寄存器
+            printLargeImmediateLoad(totalStack, "x17");
+
+            // 使用临时寄存器进行栈指针加法
+            os << "add sp, sp, x17\n";
+            printIndent();
+        }
     }
 
     // 恢复 x29/x30 并返回
