@@ -311,7 +311,7 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
             recursiveCallArgs[callIdx] = callArgVec;
 
             for (size_t i = 0; i < callArgVec.size() && i < originalArgs.size(); ++i) {
-                // 对比函数定义参数和尾递归调用参数
+                // 对比对应位置的参数是否相同
                 std::cerr << "[TailRecElim] 对比参数 " << i << ": 函数定义参数=" << originalArgs[i]->getName()
                          << " vs 尾调用参数值=" << callArgVec[i] << std::endl;
                 if (callArgVec[i] != originalArgs[i]) {
