@@ -831,30 +831,13 @@ namespace ARM
 
         Utils::Debug::debug("处理溢出" + std::string(isFloatReg ? "浮点" : "整数") + "寄存器 " + RegPrinter::formatVReg(spilledVReg));
 
-        // 计算正确的spill区域起始偏移
-        // spill区域应该在callee-saved和caller-saved区域之后
-        int calleeSavedSize = 16; // x29, x30
-        if (!func->usedCalleesaved.empty()) {
-            int additionalRegs = func->usedCalleesaved.size();
-            calleeSavedSize += ((additionalRegs + 1) / 2) * 16;
-        }
+        // 记录溢出寄存器到模块级别，大小固定为8字节
+        func->getParent()->recordSpilledReg(func, spilledVReg, 8);
 
-        int callerSavedSize = 0;
-        if (!func->usedCallersaved.empty()) {
-            callerSavedSize = func->usedCallersaved.size() * 8;
-            callerSavedSize = (callerSavedSize + 15) & ~15; // 16B 对齐
-        }
-
-        int spillAreaStart = calleeSavedSize + callerSavedSize;
-
-        // 记录溢出寄存器到函数级别
+        // 记录溢出寄存器到函数级别（用于后续判断）
         func->spilledRegs.insert(spilledVReg);
 
-        // 设置栈槽偏移（不插入指令，指令插入在单独阶段进行）
-        func->setSpillSlot(spilledVReg, offset);
-
-        Utils::Debug::debug("为溢出寄存器 " + RegPrinter::formatVReg(spilledVReg) +
-                           " 分配栈槽偏移: " + std::to_string(offset));
+        Utils::Debug::debug("为溢出寄存器 " + RegPrinter::formatVReg(spilledVReg) + " 记录到模块级别，大小=8字节");
 
         // 标记此虚拟寄存器已处理，从溢出集合中移除
         if (isFloatReg)
@@ -921,14 +904,12 @@ namespace ARM
                         auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
                         ldrInst->addOperand(ARMOperand::createRegister(spilledVReg, regType));
 
-                        // 使用统一的大偏移量处理函数
-                        auto memOperand = handleLargeOffset(stackOffset, 29, newInstructions, func);
-                        ldrInst->addOperand(memOperand);
+                        // 使用SPILL_SLOT占位符，而不是真实偏移量
+                        ldrInst->addOperand(ARMOperand::createSpillSlotOperand(spilledVReg));
 
                         newInstructions.push_back(std::move(ldrInst));
-                        newInstructions.push_back(std::move(ldrInst));
 
-                        Utils::Debug::verbose("插入LDR: " + RegPrinter::formatVReg(spilledVReg) + " <- [x29, #" + std::to_string(stackOffset) + "]");
+                        Utils::Debug::verbose("插入LDR: " + RegPrinter::formatVReg(spilledVReg) + " <- SPILL_SLOT(" + std::to_string(spilledVReg) + ")");
                     }
                 }
 
@@ -952,14 +933,12 @@ namespace ARM
                         auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
                         strInst->addOperand(ARMOperand::createRegister(spilledVReg, regType));
 
-                        // 使用统一的大偏移量处理函数
-                        auto memOperand = handleLargeOffset(stackOffset, 29, newInstructions, func);
-                        strInst->addOperand(memOperand);
+                        // 使用SPILL_SLOT占位符，而不是真实偏移量
+                        strInst->addOperand(ARMOperand::createSpillSlotOperand(spilledVReg));
 
                         newInstructions.push_back(std::move(strInst));
-                        newInstructions.push_back(std::move(strInst));
 
-                        Utils::Debug::verbose("插入STR: " + RegPrinter::formatVReg(spilledVReg) + " -> [x29, #" + std::to_string(stackOffset) + "]");
+                        Utils::Debug::verbose("插入STR: " + RegPrinter::formatVReg(spilledVReg) + " -> SPILL_SLOT(" + std::to_string(spilledVReg) + ")");
                     }
                 }
             }
@@ -1079,84 +1058,7 @@ namespace ARM
 
 
 
-    ARMOperand ARMRegisterAllocator::handleLargeOffset(int stackOffset, int baseReg,
-                                                      std::vector<std::unique_ptr<ARMInstruction>>& newInstructions,
-                                                      ARMFunction* func)
-    {
-        // 检查偏移量是否超出ARM64 LDR/STR立即数范围（-256到+255）
-        if (abs(stackOffset) > 255)
-        {
-            // 使用x17作为临时寄存器，与ARMAsmPrinter.cpp保持一致
-            // x17的物理寄存器编号为-15（-32+17=-15）
-            int tempPhysReg = -15; // x17
 
-            Utils::Debug::verbose("处理大偏移量 " + std::to_string(stackOffset) + "，使用x17作为临时寄存器");
-
-            int absOffset = abs(stackOffset);
-
-            if (absOffset <= 4095)
-            {
-                // 偏移量在ADD/SUB立即数范围内，直接使用ADD/SUB指令
-                if (stackOffset < 0)
-                {
-                    // sub x17, x29, #absOffset
-                    auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
-                    subInst->addOperand(ARMOperand::createRegister(tempPhysReg, ARMRegType::POINTER));
-                    subInst->addOperand(ARMOperand::createRegister(29, ARMRegType::POINTER)); // x29
-                    subInst->addOperand(ARMOperand::createImmediate(absOffset));
-                    newInstructions.push_back(std::move(subInst));
-                }
-                else
-                {
-                    // add x17, x29, #stackOffset
-                    auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                    addInst->addOperand(ARMOperand::createRegister(tempPhysReg, ARMRegType::POINTER));
-                    addInst->addOperand(ARMOperand::createRegister(29, ARMRegType::POINTER)); // x29
-                    addInst->addOperand(ARMOperand::createImmediate(stackOffset));
-                    newInstructions.push_back(std::move(addInst));
-                }
-            }
-            else
-            {
-                // 偏移量超出ADD/SUB立即数范围，使用loadLargeImmediate
-                Utils::Debug::verbose("偏移量 " + std::to_string(stackOffset) + " 超出ADD/SUB范围，使用loadLargeImmediate");
-
-                // 复用ARMModule::loadLargeImmediate逻辑
-                auto loadSeq = func->getParent()->loadLargeImmediate(absOffset, tempPhysReg, ARMRegType::POINTER);
-                for (auto &loadInst : loadSeq) {
-                    newInstructions.push_back(std::move(loadInst));
-                }
-
-                // 使用临时寄存器进行ADD/SUB
-                if (stackOffset < 0)
-                {
-                    // sub x17, x29, x17
-                    auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
-                    subInst->addOperand(ARMOperand::createRegister(tempPhysReg, ARMRegType::POINTER));
-                    subInst->addOperand(ARMOperand::createRegister(29, ARMRegType::POINTER)); // x29
-                    subInst->addOperand(ARMOperand::createRegister(tempPhysReg, ARMRegType::POINTER));
-                    newInstructions.push_back(std::move(subInst));
-                }
-                else
-                {
-                    // add x17, x29, x17
-                    auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
-                    addInst->addOperand(ARMOperand::createRegister(tempPhysReg, ARMRegType::POINTER));
-                    addInst->addOperand(ARMOperand::createRegister(29, ARMRegType::POINTER)); // x29
-                    addInst->addOperand(ARMOperand::createRegister(tempPhysReg, ARMRegType::POINTER));
-                    newInstructions.push_back(std::move(addInst));
-                }
-            }
-
-            // 返回使用临时寄存器的内存操作数，偏移量为0
-            return ARMOperand::createMemory(tempPhysReg, 0);
-        }
-        else
-        {
-            // 偏移量在范围内，直接使用原始基址寄存器
-            return ARMOperand::createMemory(baseReg, stackOffset);
-        }
-    }
 
 } // namespace ARM
 } // namespace Target

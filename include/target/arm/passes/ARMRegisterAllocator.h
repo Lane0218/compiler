@@ -375,18 +375,7 @@ private:
     };
     std::vector<MoveInstruction> moveInstructions;
 
-    // 大偏移量处理辅助函数
-    /**
-     * @brief 处理大偏移量的内存访问
-     * @param stackOffset 栈偏移量
-     * @param baseReg 基址寄存器（通常是29，即x29/fp）
-     * @param newInstructions 新指令列表
-     * @param func ARM函数对象
-     * @return 返回用于内存访问的ARMOperand（可能是原始偏移量或新的基址寄存器）
-     */
-    ARMOperand handleLargeOffset(int stackOffset, int baseReg,
-                                std::vector<std::unique_ptr<ARMInstruction>>& newInstructions,
-                                ARMFunction* func);
+
 
 };
 
