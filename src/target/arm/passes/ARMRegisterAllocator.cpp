@@ -514,6 +514,31 @@ namespace ARM
                 func->usedCalleesaved.insert(physReg);
             }
         }
+
+        // 扫描函数中的所有指令，查找直接使用的物理寄存器
+        for (auto &bb : func->getBasicBlocks())
+        {
+            for (auto &inst : bb->getInstructions())
+            {
+                ARMInstruction *armInst = static_cast<ARMInstruction *>(inst.get());
+                for (const auto &op : armInst->getOperands())
+                {
+                    if (op.isRegister() && RegisterManager::isPhysicalRegister(op.getValue()))
+                    {
+                        int physReg = op.getValue();
+                        if (RegisterManager::isCalleeSaved(physReg))
+                        {
+                            // Utils::Debug::info("LJCLJC|函数 " + func->getName() + " 使用了callee-saved寄存器: " +
+                            //                   RegisterManager::getPhysicalRegisterName(physReg));
+                            func->usedCalleesaved.insert(physReg);
+                        }
+                    }
+                }
+            }
+        }
+
+        Utils::Debug::info("函数 " + func->getName() + " 总共使用了 " +
+                          std::to_string(func->usedCalleesaved.size()) + " 个callee-saved寄存器");
     }
 
     void ARMRegisterAllocator::collectUsedCallerSavedRegisters(ARMFunction *func)
@@ -528,10 +553,8 @@ namespace ARM
         // 这个函数需要知道所有使用的caller-saved寄存器来正确处理函数调用时的保存和恢复
         for (const auto &[vreg, physReg] : colorMapping)
         {
-            int regNum = static_cast<int>(physReg);
-
-            // 检查是否为caller-saved寄存器 (X0-X18对应0-18)
-            if (regNum >= 0 && regNum <= 18)
+            // 使用RegisterManager检查是否为caller-saved寄存器
+            if (RegisterManager::isCallerSaved(physReg))
             {
                 func->usedCallersaved.insert(physReg);
             }
