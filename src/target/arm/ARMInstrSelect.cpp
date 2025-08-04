@@ -436,7 +436,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                 else
                 {
                     // 立即数超出范围，使用loadLargeImmediate加载到临时寄存器
-                    int tempReg = RegisterManager::getPhysicalRegister(17); // x17
+                    int tempReg = RegisterManager::allocateARMTempRegister(RegisterType::POINTER);
                     auto loadSeq = currentModule->loadLargeImmediate(imm, tempReg, ARMRegType::POINTER);
                     for (auto &inst : loadSeq) {
                         armInsts.push_back(std::move(inst));
@@ -444,7 +444,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
 
                     addInst->addOperand(dst);
                     addInst->addOperand(src2);
-                    addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER)); // x17
+                    addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
                     armInsts.push_back(std::move(addInst));
                 }
             }
@@ -463,7 +463,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                 else
                 {
                     // 立即数超出范围，使用loadLargeImmediate加载到临时寄存器
-                    int tempReg = RegisterManager::getPhysicalRegister(17); // x17
+                    int tempReg = RegisterManager::allocateARMTempRegister(RegisterType::POINTER);
                     auto loadSeq = currentModule->loadLargeImmediate(imm, tempReg, ARMRegType::POINTER);
                     for (auto &inst : loadSeq) {
                         armInsts.push_back(std::move(inst));
@@ -471,7 +471,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
 
                     addInst->addOperand(dst);
                     addInst->addOperand(src1);
-                    addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER)); // x17
+                    addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
                     armInsts.push_back(std::move(addInst));
                 }
             }
@@ -578,17 +578,17 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     }
 
                     // 使用loadLargeImmediate加载(-imm)到临时寄存器
-                    int tempReg = RegisterManager::getPhysicalRegister(17); // x17
+                    int tempReg = RegisterManager::allocateARMTempRegister(RegisterType::POINTER);
                     auto loadSeq = currentModule->loadLargeImmediate(-imm, tempReg, ARMRegType::POINTER);
                     for (auto &inst : loadSeq) {
                         armInsts.push_back(std::move(inst));
                     }
 
-                    // ADD dst, src1, x17
+                    // ADD dst, src1, tempReg
                     auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
                     addInst->addOperand(dst);
                     addInst->addOperand(src1);
-                    addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER)); // x17
+                    addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
                     armInsts.push_back(std::move(addInst));
 
 
@@ -929,15 +929,16 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                         }
                         else
                         {
+                            int offsetTempReg = RegisterManager::allocateARMTempRegister(RegisterType::POINTER);
                             auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                            movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
+                            movInst->addOperand(ARMOperand::createRegister(offsetTempReg, ARMRegType::POINTER));
                             movInst->addOperand(ARMOperand::createImmediate(offset));
                             armInsts.push_back(std::move(movInst));
 
                             auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
                             addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
                             addInst->addOperand(ARMOperand::createRegister(baseReg, ARMRegType::POINTER));
-                            addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
+                            addInst->addOperand(ARMOperand::createRegister(offsetTempReg, ARMRegType::POINTER));
                             armInsts.push_back(std::move(addInst));
                         }
 
@@ -1000,15 +1001,16 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                     }
                     else
                     {
+                        int offsetTempReg = RegisterManager::allocateARMTempRegister(RegisterType::POINTER);
                         auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                        movInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
+                        movInst->addOperand(ARMOperand::createRegister(offsetTempReg, ARMRegType::POINTER));
                         movInst->addOperand(ARMOperand::createImmediate(offset));
                         armInsts.push_back(std::move(movInst));
 
                         auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
                         addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
                         addInst->addOperand(ARMOperand::createRegister(baseReg, ARMRegType::POINTER));
-                        addInst->addOperand(ARMOperand::createRegister(RegisterManager::getPhysicalRegister(17), ARMRegType::POINTER));
+                        addInst->addOperand(ARMOperand::createRegister(offsetTempReg, ARMRegType::POINTER));
                         armInsts.push_back(std::move(addInst));
                     }
 
