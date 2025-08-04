@@ -1245,12 +1245,37 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             if (stackArgsSize % 16 != 0)
                 stackArgsSize = (stackArgsSize + 15) & ~15;
             Utils::Debug::info("[函数调用] 分配栈空间: " + std::to_string(stackArgsSize) + " Bytes");
-            auto subSp = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+
             int sp = RegisterManager::getStackPointer();
-            subSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
-            subSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
-            subSp->addOperand(ARMOperand::createImmediate(stackArgsSize));
-            armInsts.push_back(std::move(subSp));
+
+            // 检查栈大小是否超出SUB指令的立即数范围
+            if (stackArgsSize >= 0 && stackArgsSize <= 4095) {
+                // 栈大小在范围内，直接使用SUB指令
+                auto subSp = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+                subSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
+                subSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
+                subSp->addOperand(ARMOperand::createImmediate(stackArgsSize));
+                armInsts.push_back(std::move(subSp));
+            } else {
+                // 栈大小超出范围，使用临时寄存器
+                int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+
+                // 1. 加载栈大小到临时寄存器
+                auto loadSeq = currentModule->loadLargeImmediate(stackArgsSize, tempReg, ARMRegType::POINTER);
+                for (auto &inst : loadSeq) {
+                    armInsts.push_back(std::move(inst));
+                }
+
+                // 2. SUB sp, sp, tempReg
+                auto subSp = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+                subSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
+                subSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
+                subSp->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER)); // tempReg
+                armInsts.push_back(std::move(subSp));
+
+                Utils::Debug::info("[大立即数处理] 栈空间大小 " + std::to_string(stackArgsSize) +
+                                  " 超出SUB指令范围，使用临时寄存器");
+            }
         }
         // 处理函数调用参数，确保参数使用正确的寄存器类型
         for (size_t i = 1; i <9 && i < mirInst->getNumOperands(); i++)
@@ -1366,23 +1391,50 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             const auto& paramOp = mirInst->getOperand(i);
             int stackParamIndex = i - 9;
             int stackOffset = stackParamIndex * 8;
-    
+
             Utils::Debug::info("[CALL] Stack param #" + std::to_string(i) +
                                " -> SP+" + std::to_string(stackOffset));
-    
+
             auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
             auto srcOp = convertOperand(paramOp, func);
             int sp = RegisterManager::getStackPointer();
-            
-            auto dstMem = ARMOperand::createMemory(sp, stackOffset);
-            strInst->addOperand(srcOp);
-            strInst->addOperand(dstMem);
-            armInsts.push_back(std::move(strInst));
+
+            // 检查栈偏移量是否超出ARM64立即数范围
+            // ARM64 STR指令的偏移量范围：-256到+252（8字节对齐，因为参数是8字节）
+            if (stackOffset >= -256 && stackOffset <= 252 && (stackOffset % 8 == 0)) {
+                // 偏移量在范围内，直接使用
+                auto dstMem = ARMOperand::createMemory(sp, stackOffset);
+                strInst->addOperand(srcOp);
+                strInst->addOperand(dstMem);
+                armInsts.push_back(std::move(strInst));
+            } else {
+                // 偏移量超出范围，使用临时寄存器计算地址
+                int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+
+                // 1. 加载偏移量到临时寄存器
+                auto loadSeq = currentModule->loadLargeImmediate(stackOffset, tempReg, ARMRegType::POINTER);
+                for (auto &inst : loadSeq) {
+                    armInsts.push_back(std::move(inst));
+                }
+
+                // 2. 计算目标地址：tempReg = sp + stackOffset
+                auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                addInst->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER));
+                addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                armInsts.push_back(std::move(addInst));
+
+                // 3. 存储到计算出的地址，偏移量为0
+                auto dstMem = ARMOperand::createMemory(tempReg, 0);
+                strInst->addOperand(srcOp);
+                strInst->addOperand(dstMem);
+                armInsts.push_back(std::move(strInst));
+
+                Utils::Debug::info("[大偏移量处理] 栈参数偏移量 " + std::to_string(stackOffset) +
+                                  " 超出范围，分解为基址计算+零偏移访问");
+            }
         }
 
-        // 如果需要在栈上保存参数或临时值，确保使用16字节对齐的栈操作
-        // 注意：这里只是示例，实际上我们的调用约定通常由addCallerSaved_and_adjustLocalVariable处理
-        // 但是对于临时栈操作，我们也需要确保16字节对齐
 
         // 添加调试信息，提醒栈对齐要求
         Utils::Debug::info("[函数调用] 确保栈16字节对齐 - ARM64 ABI要求");
@@ -1401,13 +1453,37 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             int stackArgsSize = numStackParams * 8;
             if (stackArgsSize % 16 != 0)
                 stackArgsSize = (stackArgsSize + 15) & ~15;
-    
-            auto addSp = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+
             int sp = RegisterManager::getStackPointer();
-            addSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
-            addSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
-            addSp->addOperand(ARMOperand::createImmediate(stackArgsSize));
-            armInsts.push_back(std::move(addSp));
+
+            // 检查栈大小是否超出ADD指令的立即数范围
+            if (stackArgsSize >= 0 && stackArgsSize <= 4095) {
+                // 栈大小在范围内，直接使用ADD指令
+                auto addSp = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                addSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
+                addSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
+                addSp->addOperand(ARMOperand::createImmediate(stackArgsSize));
+                armInsts.push_back(std::move(addSp));
+            } else {
+                // 栈大小超出范围，使用临时寄存器
+                int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+
+                // 1. 加载栈大小到临时寄存器
+                auto loadSeq = currentModule->loadLargeImmediate(stackArgsSize, tempReg, ARMRegType::POINTER);
+                for (auto &inst : loadSeq) {
+                    armInsts.push_back(std::move(inst));
+                }
+
+                // 2. ADD sp, sp, tempReg
+                auto addSp = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                addSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
+                addSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
+                addSp->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER)); // tempReg
+                armInsts.push_back(std::move(addSp));
+
+                Utils::Debug::info("[大立即数处理] 栈空间回收大小 " + std::to_string(stackArgsSize) +
+                                  " 超出ADD指令范围，使用临时寄存器");
+            }
         }
         break;
     }
