@@ -1,5 +1,5 @@
 #include "passes/SimplifyCFG.h"
-#include "utils/Debug.h"
+#include "Debug.h"
 #include "IR.h"
 #include "IRBuilder.h"
 #include "passes/IRUtils.h"

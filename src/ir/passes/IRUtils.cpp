@@ -1,5 +1,5 @@
 #include "passes/IRUtils.h"
-#include "utils/Debug.h"
+#include "Debug.h"
 #include <iostream>
 #include <string>
 #include <unordered_set>

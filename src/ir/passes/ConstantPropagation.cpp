@@ -1,5 +1,5 @@
 #include "passes/ConstantPropagation.h"
-#include "utils/Debug.h"
+#include "Debug.h"
 
 using namespace sysy;
 

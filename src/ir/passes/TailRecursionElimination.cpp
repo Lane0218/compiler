@@ -1,7 +1,7 @@
 #include "passes/TailRecursionElimination.h"
 #include "IRBuilder.h"
 #include "passes/IRUtils.h"
-#include "utils/Debug.h"
+#include "Debug.h"
 #include <algorithm>
 
 namespace IRpass {

@@ -1,5 +1,5 @@
 #include "passes/SCCP.h"
-#include "utils/Debug.h"
+#include "Debug.h"
 #include "IRPassInfo.h"
 
 

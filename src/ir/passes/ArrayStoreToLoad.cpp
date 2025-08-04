@@ -1,5 +1,5 @@
-#include "ir/passes/ArrayStoreToLoad.h"
-#include "utils/Debug.h"
+#include "passes/ArrayStoreToLoad.h"
+#include "Debug.h"
 #include <iostream>
 #include <vector>
 #include <algorithm>

@@ -1,5 +1,5 @@
 #include "passes/Mem2Reg.h"
-#include "utils/Debug.h"
+#include "Debug.h"
 #include "IR.h"
 #include "analysis/LoopAnalysis.h"
 
