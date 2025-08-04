@@ -1,0 +1,3 @@
+bash ./temp_file/shells/test_script.sh -f
+./ljc_arm.sh ./testdata/functional/
+bash ./temp_file/shells/fresh.sh
