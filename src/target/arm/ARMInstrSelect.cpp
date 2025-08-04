@@ -1342,6 +1342,29 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                         armInsts.push_back(std::move(fmovInst));
                     }
                 }
+                // 处理指针类型参数（数组、结构体指针等）
+                else
+                {
+                    Utils::Debug::info(
+                        "[函数调用] 指针参数 #" + std::to_string(paramRegIndex) + " 将使用x" + std::to_string(paramRegIndex) + " 寄存器");
+
+                    // 生成MOV指令，将参数移动到指针寄存器
+                    auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                    // 使用物理指针参数寄存器（x0, x1, x2...）
+                    int physPtrReg = RegisterManager::getPhysicalRegister(paramRegIndex, false);
+                    auto dstReg = ARMOperand::createRegister(physPtrReg, ARMRegType::POINTER);
+                    auto srcOp = convertOperand(paramOp, func);
+
+                    // 确保源操作数是POINTER类型
+                    if (srcOp.isRegister() && srcOp.getRegType() != ARMRegType::POINTER)
+                    {
+                        srcOp = ARMOperand::createRegister(srcOp.getValue(), ARMRegType::POINTER);
+                    }
+
+                    movInst->addOperand(dstReg);
+                    movInst->addOperand(srcOp);
+                    armInsts.push_back(std::move(movInst));
+                }
             }
         }
 
@@ -1787,7 +1810,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMoveInst(cons
                 {
                     // 源操作数是寄存器或内存，需要检查类型
                     // 特殊处理：如果源操作数是alloca寄存器，需要生成获取其地址的指令
-                    if (srcOp.isAllocatedRegister())
+                    if (srcOp.isAllocatedRegister() && func->isAllocaVReg(srcOp.getRegister()))
                     {
                         // 这是一个alloca寄存器，需要生成获取其地址的指令
                         // 生成SUB指令：dst = x29 - offset

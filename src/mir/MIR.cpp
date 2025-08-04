@@ -1,6 +1,7 @@
 // MIR核心数据结构
 #include "MIR.h"
 #include "Debug.h"
+#include "Register.h"
 #include <algorithm>
 #include <cassert>
 
@@ -164,7 +165,7 @@ bool MachineOperand::isRegister() const
 
 bool MachineOperand::isAllocatedRegister() const
 {
-    return type == OperandType::Register;
+    return type == OperandType::Register && RegisterManager::isAllocatedRegister(value.reg.id);
 }
 
 bool MachineOperand::isImmediate() const
