@@ -1,5 +1,5 @@
 #include "passes/StoreToLoadForwarding.h"
-#include "utils/Debug.h"
+#include "Debug.h"
 #include <iostream>
 
 namespace IRpass {

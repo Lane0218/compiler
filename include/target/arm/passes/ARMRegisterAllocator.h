@@ -271,12 +271,12 @@ private:
      * @brief 为指定的溢出寄存器插入load/store指令
      *
      * 遍历函数中的所有指令，为指定溢出寄存器的使用和定义插入相应的load/store指令。
-     * 使用原始虚拟寄存器编号，不创建临时寄存器。
+     * 使用物理寄存器处理溢出，不创建临时虚拟寄存器。
      *
      * @param func ARM函数
-     * @param spilledVReg 需要插入load/store指令的溢出寄存器
+     * @param spilledVRegs 需要插入load/store指令的所有溢出寄存器集合
      */
-    void insertSpillInstructions(ARMFunction* func, int spilledVReg);
+    void insertSpillInstructions(ARMFunction* func, const std::set<int>& spilledVRegs);
 
 
 
@@ -352,7 +352,11 @@ private:
     // 可用物理寄存器ID
     std::vector<int> availableGPRegisters;
     std::vector<int> availableFPRegisters; // 可用浮点寄存器
-    
+
+    // 溢出临时寄存器ID
+    std::vector<int> spillTempGPRegisters; // 溢出临时整数寄存器 (X19,X20,X21)
+    std::vector<int> spillTempFPRegisters; // 溢出临时浮点寄存器 (V16,V17,V18)
+
     // 溢出相关
     std::set<int> spilledVRegs;
     std::set<int> spilledFPVRegs; // 溢出的浮点寄存器

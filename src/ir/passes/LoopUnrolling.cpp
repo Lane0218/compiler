@@ -3,7 +3,7 @@
 #include "analysis/LoopAnalysis.h"
 #include "IRBuilder.h"
 #include "passes/IRUtils.h"
-#include "utils/Debug.h"
+#include "Debug.h"
 #include <vector>
 #include <unordered_map>
 #include <iostream>

@@ -1,5 +1,5 @@
 #include "passes/SCCP.h"
-#include "utils/Debug.h"
+#include "Debug.h"
 #include "IRPassInfo.h"
 
 
@@ -47,6 +47,18 @@ void SCCPAnalysis::analyze() {
     constantPropagation->clearState();
     executableBlocks.clear();
     executableEdges.clear();
+
+    // 为函数参数设置BOTTOM状态（非常数）
+    if (!function->getBasicBlocks().empty()) {
+        BasicBlock* entryBlock = function->getEntryBlock();
+        for (auto& arg : entryBlock->getArguments()) {
+            SCCPValueInfo bottomInfo;
+            bottomInfo.state = ConstantPropagationValueState::BOTTOM;
+            bottomInfo.constantValue = nullptr;
+            constantPropagation->setValueState(arg.get(), bottomInfo);
+            std::cerr << "[SCCP] 初始化函数参数: " << arg->getName() << " 为BOTTOM状态" << std::endl;
+        }
+    }
     
     // 清空工作列表
     while (!instWorkList.empty()) instWorkList.pop();
@@ -196,6 +208,12 @@ void SCCPAnalysis::processInstruction(Instruction* inst) {
 
 void SCCPAnalysis::processPhiInstruction(PhiInst* phi) {
     if (!phi) return;
+
+    // 添加调试输出
+    if (phi->getName().find("_phi") != std::string::npos) {
+        std::cerr << "[SCCP] 处理PHI节点: " << phi->getName() << std::endl;
+    }
+
     SCCPValueInfo resultInfo;
     bool hasExecutableInput = false;
     for (int i = 0; i < phi->getNumIncomings(); i++) {
@@ -205,15 +223,31 @@ void SCCPAnalysis::processPhiInstruction(PhiInst* phi) {
         if (isExecutable(incomingBB)) {
             hasExecutableInput = true;
             SCCPValueInfo incomingInfo = getValueInfo(incomingValue);
+
+            // 添加调试输出
+            if (phi->getName().find("_phi") != std::string::npos) {
+                std::cerr << "[SCCP]   incoming[" << i << "]: " << incomingValue << " from " << incomingBB->getName()
+                         << " state=" << (incomingInfo.isTop() ? "TOP" : incomingInfo.isConstant() ? "CONST" : "BOTTOM") << std::endl;
+            }
+
             resultInfo = meetValues(resultInfo, incomingInfo);
         }
     }
     if (!hasExecutableInput) {
         return; // 保持 TOP 状态
     }
+
     // 更新值状态到常量传播模块
     auto oldInfo = constantPropagation->getValueInfo(phi);
     SCCPValueInfo meetResult = meetValues(oldInfo, resultInfo);
+
+    // 添加调试输出
+    if (phi->getName().find("_phi") != std::string::npos) {
+        std::cerr << "[SCCP]   结果: " << phi->getName()
+                 << " old_state=" << (oldInfo.isTop() ? "TOP" : oldInfo.isConstant() ? "CONST" : "BOTTOM")
+                 << " new_state=" << (meetResult.isTop() ? "TOP" : meetResult.isConstant() ? "CONST" : "BOTTOM") << std::endl;
+    }
+
     if (meetResult.state != oldInfo.state ||
         meetResult.constantValue != oldInfo.constantValue) {
         constantPropagation->setValueState(phi, meetResult);

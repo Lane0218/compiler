@@ -280,6 +280,13 @@ public:
     static std::vector<int> getAvailableFPRs();
 
     /**
+     * @brief 获取专门用于溢出操作的临时寄存器ID列表
+     * @param isFloat 是否为浮点寄存器
+     * @return 溢出临时寄存器ID列表（整数：X19,X20,X21；浮点：V16,V17,V18）
+     */
+    static std::vector<int> getSpillTemporaryRegisters(bool isFloat = false);
+
+    /**
      * @brief 获取参数传递寄存器ID列表
      * @param isFloat 是否为浮点参数寄存器
      * @return 参数寄存器ID列表

@@ -1,5 +1,5 @@
 #include "passes/DeadCodeElimination.h"
-#include "utils/Debug.h"
+#include "Debug.h"
 #include <iostream>
 #include <algorithm>
 #include <queue>

@@ -14,6 +14,7 @@ set(IR_PASSES_SOURCES
     SimplifyCFG.cpp
     StoreToLoadForwarding.cpp
     ArrayStoreToLoad.cpp
+    TailRecursionElimination.cpp
     # 添加原本在loop目录下的文件
     LoopLICM.cpp
     LoopStrengthReduction.cpp
@@ -35,6 +36,7 @@ set(IR_PASSES_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/passes/SimplifyCFG.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/StoreToLoadForwarding.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/ArrayStoreToLoad.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/TailRecursionElimination.h
     # 添加原本在loop目录下的头文件
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopLICM.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopStrengthReduction.h

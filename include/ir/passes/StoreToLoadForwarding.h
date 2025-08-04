@@ -1,7 +1,7 @@
 #pragma once
 
 #include "IRPassManager.h"
-#include "ir/IR.h"
+#include "IR.h"
 #include <unordered_map>
 #include <vector>
 

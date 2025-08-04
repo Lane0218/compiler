@@ -27,6 +27,10 @@ namespace ARM
         // 初始化可用寄存器
         availableGPRegisters = RegisterManager::getAvailableGPRs();
         availableFPRegisters = RegisterManager::getAvailableFPRs();
+
+        // 初始化溢出临时寄存器
+        spillTempGPRegisters = RegisterManager::getSpillTemporaryRegisters(false);
+        spillTempFPRegisters = RegisterManager::getSpillTemporaryRegisters(true);
     }
 
     bool ARMRegisterAllocator::runOnFunction(ARMFunction *func)
@@ -88,37 +92,43 @@ namespace ARM
                 // 分配失败，处理溢出
                 if (!spilledVRegs.empty() || !spilledFPVRegs.empty())
                 {
-                    int spilledVReg = -1;
+                    // 收集所有溢出的寄存器
+                    std::set<int> allSpilledRegs;
 
-                    // 优先处理整数寄存器溢出
-                    if (!spilledVRegs.empty())
+                    // 添加整数溢出寄存器
+                    for (int spilledVReg : spilledVRegs)
                     {
-                        spilledVReg = *spilledVRegs.begin();
+                        allSpilledRegs.insert(spilledVReg);
                         Utils::Debug::debug("溢出整数寄存器 " + RegPrinter::formatVReg(spilledVReg));
                     }
-                    else if (!spilledFPVRegs.empty())
+
+                    // 添加浮点溢出寄存器
+                    for (int spilledVReg : spilledFPVRegs)
                     {
-                        spilledVReg = *spilledFPVRegs.begin();
+                        allSpilledRegs.insert(spilledVReg);
                         Utils::Debug::debug("溢出浮点寄存器 " + RegPrinter::formatVReg(spilledVReg));
                     }
 
-                    // 处理单个溢出寄存器（只分配栈槽）
-                    handleSpill(func, spilledVReg);
+                    // 为所有溢出寄存器分配栈槽
+                    for (int spilledVReg : allSpilledRegs)
+                    {
+                        handleSpill(func, spilledVReg);
+                    }
 
-                    // 插入load/store指令（只为当前溢出的寄存器）
-                    insertSpillInstructions(func, spilledVReg);
+                    // 一次性插入所有溢出寄存器的load/store指令
+                    insertSpillInstructions(func, allSpilledRegs);
 
                     // 重新分析活跃性信息（因为插入了新指令，活跃区间发生变化）
                     Analysis::ARMLivenessAnalysis livenessAnalysis;
                     livenessInfo = livenessAnalysis.analyze(func, *cfInfo);
 
-                    // 清空溢出集合，让溢出寄存器重新参与下一轮分配
-                    // 注意：不清空func->spilledRegs，因为它记录了哪些寄存器已经有栈槽
+                    // 清空溢出集合，溢出寄存器已经用物理寄存器处理，不再参与分配
                     spilledVRegs.clear();
                     spilledFPVRegs.clear();
 
                     // 重要：清空缓存，强制重新收集虚拟寄存器
                     // 因为插入了新的load/store指令，虚拟寄存器集合发生了变化
+                    // 但溢出的虚拟寄存器已经被物理寄存器替换，不会再出现在新的集合中
                     isFirstAllocation = true;
                     cachedIntVRegs.clear();
                     cachedFpVRegs.clear();
@@ -500,7 +510,7 @@ namespace ARM
             return; // 忽略物理寄存器和自干涉
         }
 
-        // 跳过已溢出的寄存器
+        // 跳过已溢出的寄存器（已经用物理寄存器处理，不再参与分配）
         if (currentFunc->spilledRegs.count(vreg1) > 0 || currentFunc->spilledRegs.count(vreg2) > 0)
         {
             return; // 已溢出的寄存器不参与干涉图构建
@@ -850,9 +860,24 @@ namespace ARM
         }
     }
 
-    void ARMRegisterAllocator::insertSpillInstructions(ARMFunction *func, int spilledVReg)
+    void ARMRegisterAllocator::insertSpillInstructions(ARMFunction *func, const std::set<int>& spilledVRegs)
     {
-        Utils::Debug::debug("开始为函数 " + func->getName() + " 插入溢出寄存器 " + RegPrinter::formatVReg(spilledVReg) + " 的load/store指令");
+        Utils::Debug::debug("开始为函数 " + func->getName() + " 插入 " + std::to_string(spilledVRegs.size()) + " 个溢出寄存器的load/store指令");
+
+        // 分类溢出寄存器
+        std::set<int> spilledIntRegs, spilledFPRegs;
+        for (int spilledVReg : spilledVRegs)
+        {
+            Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
+            if (regType == Target::ARM::ARMRegType::FLOAT)
+            {
+                spilledFPRegs.insert(spilledVReg);
+            }
+            else
+            {
+                spilledIntRegs.insert(spilledVReg);
+            }
+        }
 
         // 遍历所有基本块
         for (auto &bb : func->getBasicBlocks())
@@ -868,77 +893,141 @@ namespace ARM
                 std::set<int> defs, uses;
                 livenessAnalyzer->computeDefUse(armInst, defs, uses);
 
-                // 检查指定溢出寄存器的使用和定义
-                std::vector<int> spilledUses, spilledDefs;
+                // 检查当前指令中涉及的所有溢出寄存器
+                std::vector<int> instructionSpilledUses, instructionSpilledDefs;
                 for (int use : uses)
                 {
-                    if (use == spilledVReg)
+                    if (spilledVRegs.count(use) > 0)
                     {
-                        spilledUses.push_back(use);
+                        instructionSpilledUses.push_back(use);
                     }
                 }
                 for (int def : defs)
                 {
-                    if (def == spilledVReg)
+                    if (spilledVRegs.count(def) > 0)
                     {
-                        spilledDefs.push_back(def);
+                        instructionSpilledDefs.push_back(def);
                     }
                 }
 
                 // 为溢出寄存器的使用插入LDR指令（但不包括同时被定义的寄存器）
-                for (int spilledVReg : spilledUses)
+                std::map<int, int> spilledUseToTempReg; // 记录溢出寄存器到临时寄存器的映射
+                int intTempRegIndex = 0;
+                int fpTempRegIndex = 0;
+
+                for (int spilledVReg : instructionSpilledUses)
                 {
                     // 如果这个寄存器在同一指令中也被定义，则不需要加载
-                    bool alsoDefed = std::find(spilledDefs.begin(), spilledDefs.end(), spilledVReg) != spilledDefs.end();
+                    bool alsoDefed = std::find(instructionSpilledDefs.begin(), instructionSpilledDefs.end(), spilledVReg) != instructionSpilledDefs.end();
                     if (alsoDefed)
                     {
                         Utils::Debug::verbose("跳过LDR for vreg" + std::to_string(spilledVReg) + " (同时被定义)");
                         continue;
                     }
 
-                    int stackOffset = func->getSpillSlot(spilledVReg);
-                    if (stackOffset != -1)
                     {
                         Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
+                        bool isFloatReg = (regType == Target::ARM::ARMRegType::FLOAT);
 
-                        auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
-                        ldrInst->addOperand(ARMOperand::createRegister(spilledVReg, regType));
+                        // 选择合适的临时寄存器
+                        int tempPhysReg = -1;
+                        if (isFloatReg && fpTempRegIndex < spillTempFPRegisters.size())
+                        {
+                            tempPhysReg = spillTempFPRegisters[fpTempRegIndex];
+                            fpTempRegIndex++;
+                        }
+                        else if (!isFloatReg && intTempRegIndex < spillTempGPRegisters.size())
+                        {
+                            tempPhysReg = spillTempGPRegisters[intTempRegIndex];
+                            intTempRegIndex++;
+                        }
 
-                        // 使用SPILL_SLOT占位符，而不是真实偏移量
-                        ldrInst->addOperand(ARMOperand::createSpillSlotOperand(spilledVReg));
+                        if (tempPhysReg != -1)
+                        {
+                            spilledUseToTempReg[spilledVReg] = tempPhysReg;
 
-                        newInstructions.push_back(std::move(ldrInst));
+                            auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
+                            ldrInst->addOperand(ARMOperand::createRegister(tempPhysReg, regType));
+                            ldrInst->addOperand(ARMOperand::createSpillSlotOperand(spilledVReg));
 
-                        Utils::Debug::verbose("插入LDR: " + RegPrinter::formatVReg(spilledVReg) + " <- SPILL_SLOT(" + std::to_string(spilledVReg) + ")");
+                            newInstructions.push_back(std::move(ldrInst));
+                        }
                     }
                 }
 
-                // 复制原指令（保持不变）
+                // 复制原指令，但将溢出的虚拟寄存器替换为临时物理寄存器
                 auto newInst = std::make_unique<ARMInstruction>(armInst->getType());
+                std::map<int, int> spilledDefToTempReg; // 记录溢出定义寄存器到临时寄存器的映射
+
                 for (size_t i = 0; i < armInst->getNumOperands(); ++i)
                 {
-                    newInst->addOperand(armInst->getOperand(i));
+                    ARMOperand op = armInst->getOperand(i);
+
+                    // 替换溢出的虚拟寄存器为临时物理寄存器
+                    if (op.isRegister() && spilledVRegs.count(op.getValue()) > 0)
+                    {
+                        int spilledVReg = op.getValue();
+                        Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
+                        bool isFloatReg = (regType == Target::ARM::ARMRegType::FLOAT);
+
+                        // 检查是否为使用（已经有映射）
+                        if (spilledUseToTempReg.count(spilledVReg) > 0)
+                        {
+                            int tempPhysReg = spilledUseToTempReg[spilledVReg];
+                            op = ARMOperand::createRegister(tempPhysReg, regType);
+                        }
+                        // 检查是否为定义
+                        else if (std::find(instructionSpilledDefs.begin(), instructionSpilledDefs.end(), spilledVReg) != instructionSpilledDefs.end())
+                        {
+                            // 为定义分配临时寄存器
+                            int tempPhysReg = -1;
+                            if (isFloatReg && fpTempRegIndex < spillTempFPRegisters.size())
+                            {
+                                tempPhysReg = spillTempFPRegisters[fpTempRegIndex];
+                                fpTempRegIndex++;
+                            }
+                            else if (!isFloatReg && intTempRegIndex < spillTempGPRegisters.size())
+                            {
+                                tempPhysReg = spillTempGPRegisters[intTempRegIndex];
+                                intTempRegIndex++;
+                            }
+
+                            if (tempPhysReg != -1)
+                            {
+                                spilledDefToTempReg[spilledVReg] = tempPhysReg;
+                                op = ARMOperand::createRegister(tempPhysReg, regType);
+                            }
+                        }
+                    }
+                    // 处理内存操作数中的基址寄存器
+                    else if (op.isMemory() && spilledVRegs.count(op.getValue()) > 0)
+                    {
+                        int spilledVReg = op.getValue();
+                        if (spilledUseToTempReg.count(spilledVReg) > 0)
+                        {
+                            int tempPhysReg = spilledUseToTempReg[spilledVReg];
+                            op = ARMOperand::createMemory(tempPhysReg, op.getOffset());
+                        }
+                    }
+
+                    newInst->addOperand(op);
                 }
                 newInst->setCondition(armInst->getCondition());
                 newInstructions.push_back(std::move(newInst));
 
                 // 为溢出寄存器的定义插入STR指令
-                for (int spilledVReg : spilledDefs)
+                for (int spilledVReg : instructionSpilledDefs)
                 {
-                    int stackOffset = func->getSpillSlot(spilledVReg);
-                    if (stackOffset != -1)
+                    if (spilledDefToTempReg.count(spilledVReg) > 0)
                     {
+                        int tempPhysReg = spilledDefToTempReg[spilledVReg];
                         Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
 
                         auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
-                        strInst->addOperand(ARMOperand::createRegister(spilledVReg, regType));
-
-                        // 使用SPILL_SLOT占位符，而不是真实偏移量
+                        strInst->addOperand(ARMOperand::createRegister(tempPhysReg, regType));
                         strInst->addOperand(ARMOperand::createSpillSlotOperand(spilledVReg));
 
                         newInstructions.push_back(std::move(strInst));
-
-                        Utils::Debug::verbose("插入STR: " + RegPrinter::formatVReg(spilledVReg) + " -> SPILL_SLOT(" + std::to_string(spilledVReg) + ")");
                     }
                 }
             }
