@@ -322,8 +322,9 @@ std::vector<int> RegisterManager::getAvailableGPRs() {
     // X16-X18：平台专用寄存器，不应在编译器中使用
     // 注释：暂时不添加X16和X17到可用寄存器列表中
 
-    // 被调用者保存寄存器 (X19-X28) - 适合局部变量，跨函数调用保持
-    for (int i = 19; i <= 28; i++) {
+    // 被调用者保存寄存器 (X22-X28) - 适合局部变量，跨函数调用保持
+    // 注意：X19,X20,X21保留用于溢出操作，不参与正常寄存器分配
+    for (int i = 22; i <= 28; i++) {
         regs.push_back(getPhysicalRegister(i, false));
     }
 
@@ -333,14 +334,33 @@ std::vector<int> RegisterManager::getAvailableGPRs() {
 std::vector<int> RegisterManager::getAvailableFPRs() {
     std::vector<int> regs;
 
-    // 临时浮点寄存器 (V16-V31) - 调用者保存，适合短期使用
-    for (int i = 16; i <= 31; i++) {
+    // 临时浮点寄存器 (V19-V31) - 调用者保存，适合短期使用
+    // 注意：V16,V17,V18保留用于溢出操作，不参与正常寄存器分配
+    for (int i = 19; i <= 31; i++) {
         regs.push_back(getPhysicalRegister(i, true));
     }
 
     // 被调用者保存浮点寄存器 (V8-V15) - 适合局部变量，跨函数调用保持
     for (int i = 8; i <= 15; i++) {
         regs.push_back(getPhysicalRegister(i, true));
+    }
+
+    return regs;
+}
+
+std::vector<int> RegisterManager::getSpillTemporaryRegisters(bool isFloat) {
+    std::vector<int> regs;
+
+    if (isFloat) {
+        // 浮点溢出临时寄存器：V16, V17, V18
+        for (int i = 16; i <= 18; i++) {
+            regs.push_back(getPhysicalRegister(i, true));
+        }
+    } else {
+        // 整数溢出临时寄存器：X19, X20, X21
+        for (int i = 19; i <= 21; i++) {
+            regs.push_back(getPhysicalRegister(i, false));
+        }
     }
 
     return regs;
