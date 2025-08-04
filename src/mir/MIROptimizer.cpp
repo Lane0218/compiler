@@ -2,6 +2,7 @@
 #include "MIROptimizer.h"
 #include "Debug.h"
 #include "passes/MachinePeephole.h"
+#include "passes/ExpressionDecomposition.h"
 #include <iostream>
 #include <algorithm>
 
@@ -171,35 +172,22 @@ void MIROptimizer::clearPasses() {
 void MIROptimizer::setupPasses() {
     // 清空现有的Pass
     clearPasses();
-    
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT, 
+
+    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT,
                   "Setting up optimization passes");
-    
+
     // 添加调试信息，打印MIR指令类型
     DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT,
                   "MIR optimization will be applied on machine instructions");
-    
-    // 添加所有可用的优化Pass
-    // 用户可以通过注释下面的代码来控制需要的优化
-    
-    // 1. 基本块级优化
-    // addPass(std::make_unique<DeadMachineInstructionElimination>()); // 死代码删除
-    addPass(std::make_unique<MachinePeephole>()); // 窥孔优化
-    
-    // 2. 函数级优化
-    // addPass(std::make_unique<MachineConstantFolding>()); // 常量折叠
-    // addPass(std::make_unique<MachineBlockMerging>()); // 基本块合并
-    
-    // 3. 寄存器分配相关优化
-    // addPass(std::make_unique<RegisterCoalescing>()); // 寄存器合并
-    
-    // 4. 控制流优化
-    // addPass(std::make_unique<MachineLoopOptimization>()); // 循环优化
-    
-    // 5. 其他高级优化
-    // addPass(std::make_unique<MachineInstructionCombine>()); // 指令合并
-    
-    // 注意：上面的Pass类需要实现后才能取消注释使用
+
+    // 只启用表达式分解优化Pass，其他Pass禁用以避免段错误
+    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT, "只启用ExpressionDecomposition Pass");
+
+    // 1. 表达式分解优化 - 重新启用，用于减少寄存器压力
+    addPass(std::make_unique<ExpressionDecompositionPass>());
+
+    // 暂时禁用所有其他Pass（MachinePeephole等会导致段错误）
+    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT, "其他Pass已禁用以避免段错误");
 }
 
 // 活跃变量分析信息访问

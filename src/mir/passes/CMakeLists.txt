@@ -9,6 +9,7 @@ set(MIR_PASS_SOURCES
     MachinePeephole.cpp
     MachineBlockMerging.cpp
     RegisterCoalescing.cpp
+    ExpressionDecomposition.cpp
 )
 
 set(MIR_PASS_HEADERS
@@ -17,6 +18,7 @@ set(MIR_PASS_HEADERS
     ${CMAKE_SOURCE_DIR}/include/mir/passes/MachinePeephole.h
     ${CMAKE_SOURCE_DIR}/include/mir/passes/MachineBlockMerging.h
     ${CMAKE_SOURCE_DIR}/include/mir/passes/RegisterCoalescing.h
+    ${CMAKE_SOURCE_DIR}/include/mir/passes/ExpressionDecomposition.h
 )
 
 # 创建静态库
@@ -56,7 +58,7 @@ set_target_properties(mir_passes PROPERTIES
 
 # 为每个优化级别定义不同的Pass组合
 target_compile_definitions(mir_passes PRIVATE
-    MIR_O1_PASSES="DeadMachineInstructionElimination,MachinePeephole"
-    MIR_O2_PASSES="DeadMachineInstructionElimination,MachinePeephole,MachineConstantFolding,MachineBlockMerging"
-    MIR_O3_PASSES="DeadMachineInstructionElimination,MachinePeephole,MachineConstantFolding,MachineBlockMerging,RegisterCoalescing"
+    MIR_O1_PASSES="ExpressionDecomposition,MachinePeephole"
+    MIR_O2_PASSES="ExpressionDecomposition,DeadMachineInstructionElimination,MachinePeephole,MachineConstantFolding"
+    MIR_O3_PASSES="ExpressionDecomposition,DeadMachineInstructionElimination,MachinePeephole,MachineConstantFolding,MachineBlockMerging,RegisterCoalescing"
 )
