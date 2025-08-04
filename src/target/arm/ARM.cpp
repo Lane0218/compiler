@@ -562,9 +562,14 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
         spillAreaSize = (spillAreaSize + 15) & ~15;
     }
 
+    // 使用computeStackLayout中已经正确计算的localVarSize，避免重复计算
+    // computeStackLayout使用合理对齐（4字节变量4字节对齐），而不是强制16字节对齐
     int localVarSize = 0;
     for (int fi = 0; fi < func->getNumFrameIndices(); ++fi) {
-        localVarSize += (func->getFrameIndexSize(fi) + 15) & ~15;
+        int size = func->getFrameIndexSize(fi);
+        int alignment = (size >= 8) ? 8 : ((size >= 4) ? 4 : 1);
+        localVarSize = (localVarSize + alignment - 1) & ~(alignment - 1);
+        localVarSize += size;
     }
 
     // ====== 设置各区域偏移 ======
@@ -582,15 +587,21 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
 
     // ====== 计算FrameIndex偏移 ======
     int offset = func->getLocalVarAreaOffset();
+    Utils::Debug::info("栈布局: 函数 " + func->getName() + " 局部变量区域起始偏移: " + std::to_string(offset));
+
     for (int fi = 0; fi < func->getNumFrameIndices(); ++fi) {
         int size = func->getFrameIndexSize(fi);
         int alignment = (size >= 8) ? 8 : ((size >= 4) ? 4 : 1);
-        
-        // 对齐当前偏移
-        offset = (offset - alignment + 1) & ~(alignment - 1);
+
+        Utils::Debug::info("栈布局: FrameIndex " + std::to_string(fi) + " 大小=" + std::to_string(size) +
+                          " 对齐=" + std::to_string(alignment) + " 当前偏移=" + std::to_string(offset));
+
+        // 修复对齐计算：先减去大小，再对齐
         offset -= size;
-        
+        offset = offset & ~(alignment - 1);
+
         func->setFrameIndexOffset(fi, offset);
+        Utils::Debug::info("栈布局: FrameIndex " + std::to_string(fi) + " 最终偏移=" + std::to_string(offset));
     }
 
     // ====== 更新spill slot偏移 ======
