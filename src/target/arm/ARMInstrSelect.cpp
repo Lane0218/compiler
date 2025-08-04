@@ -172,7 +172,7 @@ namespace ARM
 
     ARMOperand ARMInstrSelect::convertOperand(const MIR::MachineOperand &mirOp, ARMFunction *func, bool alloca)
     {
-        switch (mirOp.getType())
+    switch (mirOp.getType())
         {
         case MIR::OperandType::Register:
         {
@@ -206,122 +206,99 @@ namespace ARM
             }
             return armOpr;
         }
-    }
 
-    switch (mirOp.getType()) {
-    case MIR::OperandType::Immediate:
-    {
-        int64_t imm = mirOp.getImmediate();
-        if (imm >= 0 && imm <= 4095)
-            return ARMOperand::createImmediate(imm);
-        else  // imm > 4095 或 imm < 0 (所有需要多指令加载的立即数)
+        case MIR::OperandType::Immediate:
         {
-            // 处理所有大立即数（包括负数和超过12位的正数）
-            int  tempRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
-            auto tempReg = ARMOperand::createRegister(tempRegNum, ARMRegType::INTEGER);
+            int64_t imm = mirOp.getImmediate();
+            if (imm >= 0 && imm <= 4095)
+                return ARMOperand::createImmediate(imm);
+            else  // imm > 4095 或 imm < 0 (所有需要多指令加载的立即数)
+            {
+                // 处理所有大立即数（包括负数和超过12位的正数）
+                int  tempRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
+                auto tempReg = ARMOperand::createRegister(tempRegNum, ARMRegType::INTEGER);
 
-            auto loadSeq = currentModule->loadLargeImmediate(imm, tempRegNum, ARMRegType::INTEGER);
-            for (auto &inst : loadSeq) {
+                auto loadSeq = currentModule->loadLargeImmediate(imm, tempRegNum, ARMRegType::INTEGER);
+                for (auto &inst : loadSeq) {
+                    curBasicBlock->addInstruction(std::move(inst));
+                }
+                return tempReg;
+            }
+            break;
+        }
+        case MIR::OperandType::FloatImmediate:
+        {
+            int64_t imm = mirOp.getImmediate();
+
+            // 处理浮点立即数：先加载到整数寄存器，然后转移到浮点寄存器
+
+            int tempIntRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER); // 32位整数寄存器
+            int tempFloatRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::FLOAT); // 浮点寄存器
+
+            // 先将浮点数位模式加载到整数寄存器
+            auto loadSeq = currentModule->loadLargeImmediate(static_cast<uint32_t>(imm), tempIntRegNum, ARMRegType::INTEGER);
+            for (auto &inst : loadSeq)
+            {
                 curBasicBlock->addInstruction(std::move(inst));
             }
-            return tempReg;
+
+            // 然后使用fmov指令将整数寄存器内容移动到浮点寄存器
+            auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
+            auto floatReg = ARMOperand::createRegister(tempFloatRegNum, ARMRegType::FLOAT);
+            auto intReg = ARMOperand::createRegister(tempIntRegNum, ARMRegType::INTEGER);
+            fmovInst->addOperand(floatReg);
+            fmovInst->addOperand(intReg);
+            curBasicBlock->addInstruction(std::move(fmovInst));
+
+            return floatReg;
         }
-        break;
-    }
-    case MIR::OperandType::FloatImmediate:
-    {
-        int64_t imm = mirOp.getImmediate();
-
-        // 处理浮点立即数：先加载到整数寄存器，然后转移到浮点寄存器
-
-        int tempIntRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER); // 32位整数寄存器
-        int tempFloatRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::FLOAT); // 浮点寄存器
-
-        // 先将浮点数位模式加载到整数寄存器
-        auto loadSeq = currentModule->loadLargeImmediate(static_cast<uint32_t>(imm), tempIntRegNum, ARMRegType::INTEGER);
-        for (auto &inst : loadSeq)
+        case MIR::OperandType::MemoryAddress:
         {
-            curBasicBlock->addInstruction(std::move(inst));
-        }
+            int regNum = mirOp.getMemoryBaseReg();
+            int offset = mirOp.getMemoryOffset();
 
-        // 然后使用fmov指令将整数寄存器内容移动到浮点寄存器
-        auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-        auto floatReg = ARMOperand::createRegister(tempFloatRegNum, ARMRegType::FLOAT);
-        auto intReg = ARMOperand::createRegister(tempIntRegNum, ARMRegType::INTEGER);
-        fmovInst->addOperand(floatReg);
-        fmovInst->addOperand(intReg);
-        curBasicBlock->addInstruction(std::move(fmovInst));
-
-        return floatReg;
-    }
-    case MIR::OperandType::MemoryAddress:
-    {
-        int regNum = mirOp.getMemoryBaseReg();
-        int offset = mirOp.getMemoryOffset();
-
-            // 检查是否为栈参数访问（基址寄存器为29即帧指针，且偏移量在栈参数范围内）
-            if (regNum == 29 && offset >= 16 && offset < 256) {
-                // 栈参数访问，需要转换为相对于栈指针的偏移量
-                // 在ARM64中，栈参数应该相对于SP访问，因为SP指向栈顶
-                // 栈参数在调用者的栈帧中，所以偏移量应该是相对于SP的
-                
-                // 计算栈参数的偏移量：第9个参数在SP+0，第10个参数在SP+8，等等
-                int adjustedOffset = offset - 16;
-                
-                // 使用栈指针（SP）而不是帧指针
-                regNum = 31; // SP寄存器编号
-                
-                Utils::Debug::info("[栈参数] 调整栈参数访问: FP偏移 " + std::to_string(offset) +
-                                 " -> SP偏移 " + std::to_string(adjustedOffset));
-
-            auto armOpr = ARMOperand::createMemory(regNum, adjustedOffset);
+            auto armOpr = ARMOperand::createMemory(regNum, offset);
             if (func->isAllocaVReg(regNum))
                 armOpr.setAlloca(true);
             return armOpr;
         }
-
-        auto armOpr = ARMOperand::createMemory(regNum, offset);
-        if (func->isAllocaVReg(regNum))
-            armOpr.setAlloca(true);
-        return armOpr;
-    }
-    case MIR::OperandType::BasicBlockLabel:
-    case MIR::OperandType::BasicBlock:
-    {
-        if (mirOp.getBasicBlock())
+        case MIR::OperandType::BasicBlockLabel:
+        case MIR::OperandType::BasicBlock:
         {
-            auto it = basicBlockMap.find(mirOp.getBasicBlock());
-            if (it != basicBlockMap.end() && it->second)
+            if (mirOp.getBasicBlock())
             {
-                // 使用ARM基本块的名字作为标签
-                return ARMOperand::createLabel(it->second->getName());
+                auto it = basicBlockMap.find(mirOp.getBasicBlock());
+                if (it != basicBlockMap.end() && it->second)
+                {
+                    // 使用ARM基本块的名字作为标签
+                    return ARMOperand::createLabel(it->second->getName());
+                }
             }
+            return ARMOperand::createLabel(".L_unknown");
         }
-        return ARMOperand::createLabel(".L_unknown");
-    }
-    case MIR::OperandType::GlobalSymbol:
-    {
-        // 全局符号，可能是全局变量或函数
-        if (func && func->getParent())
+        case MIR::OperandType::GlobalSymbol:
         {
-            ARMModule         *module = func->getParent();
-            ARMGlobalVariable *globalVar = module->getGlobalVariable(mirOp.getSymbolName());
-            if (globalVar)
+            // 全局符号，可能是全局变量或函数
+            if (func && func->getParent())
             {
-                // 是全局变量，使用保存的类型信息
-                RegisterType regType = globalVar->getRegType();
-                ARMRegType armRegType = static_cast<ARMRegType>(regType);
-                return ARMOperand::createSymbol(mirOp.getSymbolName(), armRegType);
+                ARMModule         *module = func->getParent();
+                ARMGlobalVariable *globalVar = module->getGlobalVariable(mirOp.getSymbolName());
+                if (globalVar)
+                {
+                    // 是全局变量，使用保存的类型信息
+                    RegisterType regType = globalVar->getRegType();
+                    ARMRegType armRegType = static_cast<ARMRegType>(regType);
+                    return ARMOperand::createSymbol(mirOp.getSymbolName(), armRegType);
+                }
             }
-        }
 
-        // 不是全局变量，可能是函数符号，使用指针类型
-        return ARMOperand::createSymbol(mirOp.getSymbolName(), ARMRegType::POINTER);
-    }
-    default:
-        Utils::Debug::warn("未处理的MIR操作数类型: " + MIR::operandTypeToString(mirOp.getType()));
-        return ARMOperand(); // 返回空操作数
-    }
+            // 不是全局变量，可能是函数符号，使用指针类型
+            return ARMOperand::createSymbol(mirOp.getSymbolName(), ARMRegType::POINTER);
+        }
+        default:
+            Utils::Debug::warn("未处理的MIR操作数类型: " + MIR::operandTypeToString(mirOp.getType()));
+            return ARMOperand(); // 返回空操作数
+        }
 }
 
 std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectInstruction(const MIR::MachineInstruction *mirInst, ARMFunction *func)
@@ -1274,7 +1251,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             armInsts.push_back(std::move(subSp));
         }
         // 处理函数调用参数，确保参数使用正确的寄存器类型
-        for (size_t i = 1; i <9; i++)
+        for (size_t i = 1; i <9 && i < mirInst->getNumOperands(); i++)
         {
             const auto &paramOp = mirInst->getOperand(i);
 
