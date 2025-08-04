@@ -76,7 +76,7 @@ namespace ARM
         }
 
         // 3. 寄存器分配（支持溢出处理）
-        int  maxAttempts = 100; // 增加最大尝试次数，支持更多溢出（处理极端复杂函数）
+        int  maxAttempts = 500; // 大幅增加最大尝试次数，支持更多溢出（处理极端复杂函数如30_many_dimensions）
         int  attempt = 1;
         bool success = false;
 
@@ -121,7 +121,6 @@ namespace ARM
                 {
                     Utils::Debug::error("寄存器分配失败但没有溢出候选");
                     success = false;
-                    exit(1);
                     break; // 跳出循环
                 }
             }
@@ -136,7 +135,7 @@ namespace ARM
         // 分配成功，开始迭代式重写和重新分配
         bool      hasNewSpillRegs = true;
         int       rewriteAttempt = 1;
-        const int maxRewriteAttempts = 10; // 防止无限循环
+        const int maxRewriteAttempts = 50; // 大幅增加重写尝试次数，防止无限循环但支持复杂函数
 
         while (hasNewSpillRegs && rewriteAttempt <= maxRewriteAttempts)
         {
@@ -937,19 +936,18 @@ namespace ARM
 
         int spillAreaStart = calleeSavedSize + callerSavedSize;
 
-        // 为溢出寄存器分配栈空间
-        // ARM64要求8字节对齐，直接按8字节递增，避免重复对齐
-        spillSlotOffset += 8;
-        int offset = -(spillAreaStart + spillSlotOffset);
-
-        // 记录溢出寄存器
+        // 记录溢出寄存器到函数级别
         func->spilledRegs.insert(spilledVReg);
 
-        // 插入load/store指令
-        func->setSpillSlot(spilledVReg, offset);
+        // 同时记录到模块级别的溢出寄存器映射中，用于栈布局计算
+        if (func->getParent()) {
+            auto module = static_cast<ARMModule*>(func->getParent());
+            module->recordSpilledReg(func, spilledVReg, 8); // ARM64寄存器统一使用8字节
+        }
 
-        Utils::Debug::debug("为溢出寄存器 " + RegPrinter::formatVReg(spilledVReg) +
-                           " 分配栈槽偏移: " + std::to_string(offset));
+        // 不再在这里计算具体偏移，而是设置一个占位符
+        // 最终偏移将在calculateStackLayout中统一计算
+        Utils::Debug::info("寄存器分配: 为溢出寄存器 vreg" + std::to_string(spilledVReg) + " 设置占位符");
 
         // 标记此虚拟寄存器已处理，从溢出集合中移除
         if (isFloatReg)
@@ -1061,24 +1059,19 @@ namespace ARM
                             continue;
                         }
 
-                        int stackOffset = func->getSpillSlot(spilledVReg);
-                        if (stackOffset != -1)
-                        {
-                            int                     tempReg = spilledRegToTempReg[spilledVReg];
-                            Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
+                        // 使用SPILL_SLOT占位符，稍后在resolveSpillSlots中替换为实际偏移
+                        int                     tempReg = spilledRegToTempReg[spilledVReg];
+                        Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
 
-                            auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
-                            ldrInst->addOperand(ARMOperand::createRegister(tempReg, regType));
+                        auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
+                        ldrInst->addOperand(ARMOperand::createRegister(tempReg, regType));
 
-                            // 使用统一的大偏移量处理函数
-                            auto memOperand = handleLargeOffset(stackOffset, 29, newInstructions, func);
-                            ldrInst->addOperand(memOperand);
+                        // 使用SPILL_SLOT占位符而不是具体偏移
+                        ldrInst->addOperand(ARMOperand::createSpillSlotOperand(spilledVReg));
 
-                            newInstructions.push_back(std::move(ldrInst));
+                        newInstructions.push_back(std::move(ldrInst));
 
-                            Utils::Debug::verbose("插入LDR: " + RegPrinter::formatVReg(tempReg) + " <- [x29, #" + std::to_string(stackOffset)
-                                + "] for " + RegPrinter::formatVReg(spilledVReg));
-                        }
+                        Utils::Debug::verbose("插入LDR: " + RegPrinter::formatVReg(tempReg) + " <- [SPILL_SLOT:" + std::to_string(spilledVReg) + "] for " + RegPrinter::formatVReg(spilledVReg));
                     }
 
                     // 复制指令并替换虚拟寄存器
@@ -1147,24 +1140,19 @@ namespace ARM
                     // 为溢出寄存器的定义插入STR指令
                     for (int spilledVReg : spilledDefs)
                     {
-                        int stackOffset = func->getSpillSlot(spilledVReg);
-                        if (stackOffset != -1)
-                        {
-                            int                     tempReg = spilledRegToTempReg[spilledVReg];
-                            Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
+                        // 使用SPILL_SLOT占位符，稍后在resolveSpillSlots中替换为实际偏移
+                        int                     tempReg = spilledRegToTempReg[spilledVReg];
+                        Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
 
-                            auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
-                            strInst->addOperand(ARMOperand::createRegister(tempReg, regType));
+                        auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
+                        strInst->addOperand(ARMOperand::createRegister(tempReg, regType));
 
-                            // 使用统一的大偏移量处理函数
-                            auto memOperand = handleLargeOffset(stackOffset, 29, newInstructions, func);
-                            strInst->addOperand(memOperand);
+                        // 使用SPILL_SLOT占位符而不是具体偏移
+                        strInst->addOperand(ARMOperand::createSpillSlotOperand(spilledVReg));
 
-                            newInstructions.push_back(std::move(strInst));
+                        newInstructions.push_back(std::move(strInst));
 
-                            Utils::Debug::verbose("插入STR: " + RegPrinter::formatVReg(tempReg) + " -> [x29, #" + std::to_string(stackOffset)
-                                + "] for " + RegPrinter::formatVReg(spilledVReg));
-                        }
+                        Utils::Debug::verbose("插入STR: " + RegPrinter::formatVReg(tempReg) + " -> [SPILL_SLOT:" + std::to_string(spilledVReg) + "] for " + RegPrinter::formatVReg(spilledVReg));
                     }
 
                     rewrittenInstructions++;

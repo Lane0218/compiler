@@ -435,7 +435,7 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
         std::sort(intRegsToSave.begin(), intRegsToSave.end());
         std::sort(fpRegsToSave.begin(), fpRegsToSave.end());
 
-        // 起始偏移（负数，从 [fp, #-16] 开始）
+        // 起始偏移（负数，从 [x29, #-16] 开始）
         int offset = func->getCalleeSavedAreaOffset();
 
         // 保存整数寄存器
@@ -445,10 +445,10 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
                 int reg1 = intRegsToSave[i] - RegID::PHYS_GPR_BASE;
                 int reg2 = intRegsToSave[i + 1] - RegID::PHYS_GPR_BASE;
                 os << "stp x" << reg1 << ", x" << reg2
-                   << ", [fp, #" << offset << "]\n";
+                   << ", [x29, #" << offset << "]\n";
             } else {
                 int reg = intRegsToSave[i] - RegID::PHYS_GPR_BASE;
-                os << "str x" << reg << ", [fp, #" << offset << "]\n";
+                os << "str x" << reg << ", [x29, #" << offset << "]\n";
             }
             offset -= 16; // 下一组向下移动
         }
@@ -460,10 +460,10 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
                 int reg1 = fpRegsToSave[i] - RegID::PHYS_FPR_BASE;
                 int reg2 = fpRegsToSave[i + 1] - RegID::PHYS_FPR_BASE;
                 os << "stp d" << reg1 << ", d" << reg2
-                   << ", [fp, #" << offset << "]\n";
+                   << ", [x29, #" << offset << "]\n";
             } else {
                 int reg = fpRegsToSave[i] - RegID::PHYS_FPR_BASE;
-                os << "str d" << reg << ", [fp, #" << offset << "]\n";
+                os << "str d" << reg << ", [x29, #" << offset << "]\n";
             }
             offset -= 16; // 下一组向下移动
         }
@@ -503,10 +503,10 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
                 int reg1 = intRegsToRestore[i] - RegID::PHYS_GPR_BASE;
                 int reg2 = intRegsToRestore[i + 1] - RegID::PHYS_GPR_BASE;
                 os << "ldp x" << reg1 << ", x" << reg2
-                   << ", [fp, #" << offset << "]\n";
+                   << ", [x29, #" << offset << "]\n";
             } else {
                 int reg = intRegsToRestore[i] - RegID::PHYS_GPR_BASE;
-                os << "ldr x" << reg << ", [fp, #" << offset << "]\n";
+                os << "ldr x" << reg << ", [x29, #" << offset << "]\n";
             }
             offset -= 16;
         }
@@ -518,10 +518,10 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
                 int reg1 = fpRegsToRestore[i] - RegID::PHYS_FPR_BASE;
                 int reg2 = fpRegsToRestore[i + 1] - RegID::PHYS_FPR_BASE;
                 os << "ldp d" << reg1 << ", d" << reg2
-                   << ", [fp, #" << offset << "]\n";
+                   << ", [x29, #" << offset << "]\n";
             } else {
                 int reg = fpRegsToRestore[i] - RegID::PHYS_FPR_BASE;
-                os << "ldr d" << reg << ", [fp, #" << offset << "]\n";
+                os << "ldr d" << reg << ", [x29, #" << offset << "]\n";
             }
             offset -= 16;
         }
