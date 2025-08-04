@@ -1256,10 +1256,25 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
     }
     case MIR::MachineOpcode::CALL:
     {
-        // 函数调用
-
+        // 参数个数（第一个是函数名，所以-1）
+        size_t numParams = mirInst->getNumOperands() - 1;
+        size_t numStackParams = (numParams > 8) ? (numParams - 8) : 0;
+    
+        // 如果有栈上传参，先分配栈空间（16字节对齐）
+        if (numStackParams > 0) {
+            int stackArgsSize = numStackParams * 8;//8Bytes
+            if (stackArgsSize % 16 != 0)
+                stackArgsSize = (stackArgsSize + 15) & ~15;
+            Utils::Debug::info("[函数调用] 分配栈空间: " + std::to_string(stackArgsSize) + " Bytes");
+            auto subSp = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+            int sp = RegisterManager::getStackPointer();
+            subSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
+            subSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
+            subSp->addOperand(ARMOperand::createImmediate(stackArgsSize));
+            armInsts.push_back(std::move(subSp));
+        }
         // 处理函数调用参数，确保参数使用正确的寄存器类型
-        for (size_t i = 1; i < mirInst->getNumOperands(); i++)
+        for (size_t i = 1; i <9; i++)
         {
             const auto &paramOp = mirInst->getOperand(i);
 
@@ -1366,6 +1381,24 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     armInsts.push_back(std::move(movInst));
                 }
             }
+            // 超过 8 个的参数用栈传递
+        }
+        for (size_t i = 9; i < mirInst->getNumOperands(); i++) {
+            const auto& paramOp = mirInst->getOperand(i);
+            int stackParamIndex = i - 9;
+            int stackOffset = stackParamIndex * 8;
+    
+            Utils::Debug::info("[CALL] Stack param #" + std::to_string(i) +
+                               " -> SP+" + std::to_string(stackOffset));
+    
+            auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
+            auto srcOp = convertOperand(paramOp, func);
+            int sp = RegisterManager::getStackPointer();
+            
+            auto dstMem = ARMOperand::createMemory(sp, stackOffset);
+            strInst->addOperand(srcOp);
+            strInst->addOperand(dstMem);
+            armInsts.push_back(std::move(strInst));
         }
 
         // 如果需要在栈上保存参数或临时值，确保使用16字节对齐的栈操作
@@ -1382,8 +1415,21 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
         {
             blInst->addOperand(convertOperand(mirInst->getOperand(0), func));
         }
-
+        
         armInsts.push_back(std::move(blInst));
+        // 调用后回收栈空间
+        if (numStackParams > 0) {
+            int stackArgsSize = numStackParams * 8;
+            if (stackArgsSize % 16 != 0)
+                stackArgsSize = (stackArgsSize + 15) & ~15;
+    
+            auto addSp = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+            int sp = RegisterManager::getStackPointer();
+            addSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
+            addSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
+            addSp->addOperand(ARMOperand::createImmediate(stackArgsSize));
+            armInsts.push_back(std::move(addSp));
+        }
         break;
     }
     case MIR::MachineOpcode::RETURN:
