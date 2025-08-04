@@ -495,12 +495,17 @@ namespace ARM
         // 清空之前的记录
         func->usedCalleesaved.clear();
 
+        Utils::Debug::debug("收集函数 " + func->getName() + " 的callee-saved寄存器");
+        Utils::Debug::debug("colorMapping大小: " + std::to_string(colorMapping.size()));
+
         // 遍历整数寄存器colorMapping，找出使用的callee-saved寄存器
         for (const auto &[vreg, physReg] : colorMapping)
         {
+            Utils::Debug::debug("虚拟寄存器 " + std::to_string(vreg) + " -> 物理寄存器 " + std::to_string(physReg));
             // 使用RegisterManager检查是否为callee-saved寄存器
             if (RegisterManager::isCalleeSaved(physReg))
             {
+                Utils::Debug::debug("发现callee-saved寄存器: " + std::to_string(physReg));
                 func->usedCalleesaved.insert(physReg);
             }
         }
@@ -511,9 +516,12 @@ namespace ARM
             // 使用RegisterManager检查是否为callee-saved寄存器
             if (RegisterManager::isCalleeSaved(physReg))
             {
+                Utils::Debug::debug("发现callee-saved浮点寄存器: " + std::to_string(physReg));
                 func->usedCalleesaved.insert(physReg);
             }
         }
+
+        Utils::Debug::debug("函数 " + func->getName() + " 使用的callee-saved寄存器数量: " + std::to_string(func->usedCalleesaved.size()));
     }
 
     void ARMRegisterAllocator::collectUsedCallerSavedRegisters(ARMFunction *func)
@@ -524,14 +532,12 @@ namespace ARM
         // 清空之前的记录
         func->usedCallersaved.clear();
 
-        // 收集所有使用的caller-saved寄存器，用于ARMModule::addCallerSaved_and_adjustLocalVariable
-        // 这个函数需要知道所有使用的caller-saved寄存器来正确处理函数调用时的保存和恢复
+        // 收集所有使用的caller-saved寄存器，用于ARMModule::addCallerSaved
+        // 只有在函数调用时可能被破坏的寄存器才需要保存和恢复
         for (const auto &[vreg, physReg] : colorMapping)
         {
-            int regNum = static_cast<int>(physReg);
-
-            // 检查是否为caller-saved寄存器 (X0-X18对应0-18)
-            if (regNum >= 0 && regNum <= 18)
+            // 使用RegisterManager检查是否为caller-saved寄存器
+            if (RegisterManager::isCallerSaved(physReg))
             {
                 func->usedCallersaved.insert(physReg);
             }
