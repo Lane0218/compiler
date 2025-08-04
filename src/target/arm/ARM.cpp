@@ -781,12 +781,16 @@ void ARMModule::resolveSpillSlots(ARMFunction* func) {
     Utils::Debug::info("解析溢出槽: 开始处理函数 " + func->getName());
 
     int resolvedCount = 0;
+    int largeOffsetCount = 0;
 
     for (auto& bb : func->getBasicBlocks()) {
+        std::vector<std::unique_ptr<ARMInstruction>> newInstructions;
+
         for (auto& inst : bb->getInstructions()) {
             ARMInstruction* armInst = static_cast<ARMInstruction*>(inst.get());
+            bool hasLargeOffset = false;
 
-            // 检查每个操作数
+            // 检查是否有需要处理的大偏移量spill slot
             for (size_t i = 0; i < armInst->getNumOperands(); ++i) {
                 ARMOperand& op = armInst->getOperand(i);
 
@@ -796,22 +800,104 @@ void ARMModule::resolveSpillSlots(ARMFunction* func) {
                     // 从函数的spill slot映射中获取实际偏移
                     int spillOffset = func->getSpillSlot(vreg);
                     if (spillOffset != -1) {
-                        // 替换为实际的内存操作数
-                        op = ARMOperand::createMemory(29, spillOffset); // x29 = FP
-                        resolvedCount++;
+                        // 检查偏移量是否超出ARM64立即数范围
+                        if (spillOffset < -256 || spillOffset > 252 || (spillOffset % 4 != 0)) {
+                            hasLargeOffset = true;
+                            largeOffsetCount++;
 
-                        Utils::Debug::verbose("解析溢出槽: vreg" + std::to_string(vreg) +
-                                            " -> [x29, #" + std::to_string(spillOffset) + "]");
+                            Utils::Debug::info("解析溢出槽: vreg" + std::to_string(vreg) +
+                                              " 偏移=" + std::to_string(spillOffset) + " 超出范围，需要分解");
+                            break;
+                        } else {
+                            // 偏移量在范围内，直接替换
+                            op = ARMOperand::createMemory(29, spillOffset); // x29 = FP
+                            resolvedCount++;
+
+                            Utils::Debug::verbose("解析溢出槽: vreg" + std::to_string(vreg) +
+                                                " -> [x29, #" + std::to_string(spillOffset) + "]");
+                        }
                     } else {
                         Utils::Debug::error("解析溢出槽失败: 找不到 vreg" + std::to_string(vreg) + " 的偏移");
                     }
                 }
             }
+
+            if (hasLargeOffset) {
+                // 处理大偏移量：将指令分解为多个指令
+                handleLargeOffsetSpillInstruction(armInst, func, newInstructions);
+            } else {
+                // 正常指令，直接添加
+                newInstructions.push_back(std::make_unique<ARMInstruction>(*armInst));
+            }
         }
+
+        // 替换基本块中的指令
+        bb->instructions.swap(newInstructions);
     }
 
     Utils::Debug::info("解析溢出槽完成: 函数 " + func->getName() +
-                      " 共解析 " + std::to_string(resolvedCount) + " 个溢出槽");
+                      " 共解析 " + std::to_string(resolvedCount) + " 个溢出槽，" +
+                      std::to_string(largeOffsetCount) + " 个大偏移量");
+}
+
+// 处理包含大偏移量spill slot的指令
+void ARMModule::handleLargeOffsetSpillInstruction(ARMInstruction* inst, ARMFunction* func,
+                                                  std::vector<std::unique_ptr<ARMInstruction>>& newInstructions) {
+    // 使用固定的临时寄存器 x16 (IP0) 来处理大偏移量
+    // x16 是调用者保存的寄存器，可以安全地用作临时寄存器
+    const int tempReg = 16; // x16
+
+    // 处理指令中的每个spill slot操作数
+    for (size_t i = 0; i < inst->getNumOperands(); ++i) {
+        ARMOperand& op = inst->getOperand(i);
+
+        if (op.isSpillSlot()) {
+            int vreg = op.getValue();
+            int spillOffset = func->getSpillSlot(vreg);
+
+            if (spillOffset != -1 && (spillOffset < -256 || spillOffset > 252 || (spillOffset % 4 != 0))) {
+                // 生成基址计算指令：ADD/SUB x16, x29, #spillOffset
+                if (spillOffset >= -4095 && spillOffset <= 4095) {
+                    if (spillOffset >= 0) {
+                        auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                        addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                        addInst->addOperand(ARMOperand::createRegister(29, ARMRegType::POINTER)); // x29 = FP
+                        addInst->addOperand(ARMOperand::createImmediate(spillOffset));
+                        newInstructions.push_back(std::move(addInst));
+                    } else {
+                        auto subInst = std::make_unique<ARMInstruction>(::ARM::Opcode::SUB);
+                        subInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                        subInst->addOperand(ARMOperand::createRegister(29, ARMRegType::POINTER)); // x29 = FP
+                        subInst->addOperand(ARMOperand::createImmediate(-spillOffset));
+                        newInstructions.push_back(std::move(subInst));
+                    }
+                } else {
+                    // 偏移量太大，需要使用MOV+ADD
+                    auto movInst = std::make_unique<ARMInstruction>(::ARM::Opcode::MOV);
+                    movInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                    movInst->addOperand(ARMOperand::createImmediate(spillOffset));
+                    newInstructions.push_back(std::move(movInst));
+
+                    auto addInst = std::make_unique<ARMInstruction>(::ARM::Opcode::ADD);
+                    addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                    addInst->addOperand(ARMOperand::createRegister(29, ARMRegType::POINTER)); // x29 = FP
+                    addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                    newInstructions.push_back(std::move(addInst));
+                }
+
+                // 将spill slot操作数替换为使用临时寄存器的内存操作数
+                op = ARMOperand::createMemory(tempReg, 0);
+
+                Utils::Debug::info("大偏移量处理: vreg" + std::to_string(vreg) +
+                                  " 偏移=" + std::to_string(spillOffset) +
+                                  " -> 使用临时寄存器 x" + std::to_string(tempReg));
+                break; // 假设每个指令只有一个spill slot操作数
+            }
+        }
+    }
+
+    // 添加修改后的原指令
+    newInstructions.push_back(std::make_unique<ARMInstruction>(*inst));
 }
 
  } // namespace ARM
