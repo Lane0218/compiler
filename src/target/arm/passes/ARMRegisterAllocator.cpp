@@ -559,8 +559,7 @@ namespace ARM
         // 只有在函数调用时可能被破坏的寄存器才需要保存和恢复
         for (const auto &[vreg, physReg] : colorMapping)
         {
-            // 使用RegisterManager检查是否为caller-saved寄存器
-            if (RegisterManager::isCallerSaved(physReg))
+
             // 使用RegisterManager检查是否为caller-saved寄存器
             if (RegisterManager::isCallerSaved(physReg))
             {
