@@ -230,16 +230,18 @@ ARMGlobalVariable* ARMModule::getGlobalVariable(const std::string& name)
 // 记录溢出寄存器，用于后续栈布局计算
 void ARMModule::recordSpilledReg(ARMFunction* func, int vreg, int size) {
     if (!func) return;
-    
+
     // 如果没有这个函数的记录，创建一个空映射
     if (spilledRegs.find(func) == spilledRegs.end()) {
         spilledRegs[func] = std::unordered_map<int, int>();
+        Utils::Debug::info("模块级别: 为函数 " + func->getName() + " 创建溢出寄存器映射");
     }
-    
+
     // 记录虚拟寄存器和其大小，后续用于分配栈空间
     spilledRegs[func][vreg] = size;
-    DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL, "函数 " + func->getName() + " 记录溢出寄存器：v" + 
-                      std::to_string(vreg) + " 大小：" + std::to_string(size));
+    Utils::Debug::info("模块级别: 函数 " + func->getName() + " 记录溢出寄存器 vreg" +
+                      std::to_string(vreg) + " 大小: " + std::to_string(size) +
+                      " (总计: " + std::to_string(spilledRegs[func].size()) + " 个)");
 }
 
 // 生成加载大立即数的指令序列
@@ -342,13 +344,25 @@ int ARMModule::computeStackLayout(ARMFunction* func, bool includeSpills) {
 
     // ====== 4. 局部变量区域 ======
     int localVarSize = 0;
-    for (int fi = 0; fi < func->getNumFrameIndices(); ++fi) {
+    int numFrameIndices = func->getNumFrameIndices();
+    Utils::Debug::info("computeStackLayout: 函数 " + func->getName() + " 有 " + std::to_string(numFrameIndices) + " 个FrameIndex");
+
+    for (int fi = 0; fi < numFrameIndices; ++fi) {
         int size = func->getFrameIndexSize(fi);
         // 合理对齐：8字节变量8字节对齐，4字节变量4字节对齐，1字节变量1字节对齐
         int alignment = (size >= 8) ? 8 : ((size >= 4) ? 4 : 1);
+        int oldLocalVarSize = localVarSize;
         localVarSize = (localVarSize + alignment - 1) & ~(alignment - 1);
         localVarSize += size;
+
+        Utils::Debug::info("computeStackLayout: FrameIndex " + std::to_string(fi) +
+                          " 大小=" + std::to_string(size) +
+                          " 对齐=" + std::to_string(alignment) +
+                          " 旧大小=" + std::to_string(oldLocalVarSize) +
+                          " 新大小=" + std::to_string(localVarSize));
     }
+
+    Utils::Debug::info("computeStackLayout: 局部变量总大小=" + std::to_string(localVarSize));
 
     return calleeSavedSize + callerSavedSize + spillAreaSize + localVarSize;
 }
@@ -633,31 +647,58 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
     func->setLocalVarAreaSize(localVarSize);
 
     // ====== 计算FrameIndex偏移 ======
-    int offset = func->getLocalVarAreaOffset();
-    Utils::Debug::info("栈布局: 函数 " + func->getName() + " 局部变量区域起始偏移: " + std::to_string(offset));
+    // 使用与computeStackLayout相同的逻辑，但是从局部变量区域的起始偏移开始向下分配
+    int baseOffset = func->getLocalVarAreaOffset();
+    Utils::Debug::info("栈布局: 函数 " + func->getName() + " 局部变量区域起始偏移: " + std::to_string(baseOffset));
 
+    int currentLocalOffset = 0; // 在局部变量区域内的相对偏移
     for (int fi = 0; fi < func->getNumFrameIndices(); ++fi) {
         int size = func->getFrameIndexSize(fi);
         int alignment = (size >= 8) ? 8 : ((size >= 4) ? 4 : 1);
 
+        // 先对齐，再分配空间（与computeStackLayout保持一致）
+        currentLocalOffset = (currentLocalOffset + alignment - 1) & ~(alignment - 1);
+
+        // 计算实际的栈偏移（相对于FP）
+        int actualOffset = baseOffset - currentLocalOffset - size;
+
+        func->setFrameIndexOffset(fi, actualOffset);
+
         Utils::Debug::info("栈布局: FrameIndex " + std::to_string(fi) + " 大小=" + std::to_string(size) +
-                          " 对齐=" + std::to_string(alignment) + " 当前偏移=" + std::to_string(offset));
+                          " 对齐=" + std::to_string(alignment) +
+                          " 局部偏移=" + std::to_string(currentLocalOffset) +
+                          " 最终偏移=" + std::to_string(actualOffset));
 
-        // 修复对齐计算：先减去大小，再对齐
-        offset -= size;
-        offset = offset & ~(alignment - 1);
-
-        func->setFrameIndexOffset(fi, offset);
-        Utils::Debug::info("栈布局: FrameIndex " + std::to_string(fi) + " 最终偏移=" + std::to_string(offset));
+        // 更新局部偏移
+        currentLocalOffset += size;
     }
 
     // ====== 更新spill slot偏移 ======
     if (spilledRegs.find(func) != spilledRegs.end()) {
         int spillOffset = func->getSpillAreaOffset();
+        Utils::Debug::info("栈布局: 开始分配溢出寄存器偏移，起始偏移: " + std::to_string(spillOffset));
+
+        // 从spill区域的起始偏移开始，向下（更负的方向）分配每个溢出寄存器
+        int currentSpillOffset = 0; // 在spill区域内的相对偏移
         for (const auto& [vreg, size] : spilledRegs[func]) {
-            spillOffset -= (size + 7) & ~7;
-            func->setSpillSlot(vreg, spillOffset);
+            // 8字节对齐
+            int alignedSize = (size + 7) & ~7;
+            currentSpillOffset += alignedSize;
+
+            // 计算实际的栈偏移（相对于FP）
+            int actualOffset = spillOffset - currentSpillOffset;
+            func->setSpillSlot(vreg, actualOffset);
+
+            Utils::Debug::info("栈布局: 溢出寄存器 " + std::to_string(vreg) +
+                              " 大小=" + std::to_string(size) +
+                              " 对齐大小=" + std::to_string(alignedSize) +
+                              " 相对偏移=" + std::to_string(currentSpillOffset) +
+                              " 最终偏移=" + std::to_string(actualOffset));
         }
+
+        Utils::Debug::info("栈布局: 溢出区域分配完成，共 " + std::to_string(spilledRegs[func].size()) + " 个寄存器");
+    } else {
+        Utils::Debug::info("栈布局: 没有溢出寄存器需要分配");
     }
 
     // ====== 打印调试信息 ======
@@ -732,6 +773,46 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
          bb->instructions.swap(newInstructions);
      }
  }
- 
+
+// 解析溢出槽占位符：将SPILL_SLOT操作数替换为实际的内存操作数
+void ARMModule::resolveSpillSlots(ARMFunction* func) {
+    if (!func) return;
+
+    Utils::Debug::info("解析溢出槽: 开始处理函数 " + func->getName());
+
+    int resolvedCount = 0;
+
+    for (auto& bb : func->getBasicBlocks()) {
+        for (auto& inst : bb->getInstructions()) {
+            ARMInstruction* armInst = static_cast<ARMInstruction*>(inst.get());
+
+            // 检查每个操作数
+            for (size_t i = 0; i < armInst->getNumOperands(); ++i) {
+                ARMOperand& op = armInst->getOperand(i);
+
+                if (op.isSpillSlot()) {
+                    int vreg = op.getValue(); // 虚拟寄存器编号
+
+                    // 从函数的spill slot映射中获取实际偏移
+                    int spillOffset = func->getSpillSlot(vreg);
+                    if (spillOffset != -1) {
+                        // 替换为实际的内存操作数
+                        op = ARMOperand::createMemory(29, spillOffset); // x29 = FP
+                        resolvedCount++;
+
+                        Utils::Debug::verbose("解析溢出槽: vreg" + std::to_string(vreg) +
+                                            " -> [x29, #" + std::to_string(spillOffset) + "]");
+                    } else {
+                        Utils::Debug::error("解析溢出槽失败: 找不到 vreg" + std::to_string(vreg) + " 的偏移");
+                    }
+                }
+            }
+        }
+    }
+
+    Utils::Debug::info("解析溢出槽完成: 函数 " + func->getName() +
+                      " 共解析 " + std::to_string(resolvedCount) + " 个溢出槽");
+}
+
  } // namespace ARM
- } // namespace Target 
+ } // namespace Target

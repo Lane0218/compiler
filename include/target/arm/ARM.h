@@ -353,6 +353,7 @@ public:
     void calculateStackLayout(ARMFunction* func);
     ARMOperand getAllocaBaseOperand(ARMFunction* func, const ARMOperand& vregOp);
     void resolveFrameIndices(ARMFunction* func);
+    void resolveSpillSlots(ARMFunction* func);
 
     void addCallerSaved(ARMFunction* func);
     int estimateFrameIndexOffset(ARMFunction* func, int frameIndex);

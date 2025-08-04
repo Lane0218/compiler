@@ -288,6 +288,19 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
             oss << label;
             break;
 
+        case ARMOperandType::FRAME_INDEX:
+            // FrameIndex占位符，应该在resolveFrameIndices中被替换
+            oss << "FI#" << value;
+            if (offset != 0) {
+                oss << "+" << offset;
+            }
+            break;
+
+        case ARMOperandType::SPILL_SLOT:
+            // SpillSlot占位符，应该在resolveSpillSlots中被替换
+            oss << "SPILL#" << value;
+            break;
+
         case ARMOperandType::NONE:
         default:
             oss << "NONE";
