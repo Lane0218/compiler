@@ -496,22 +496,46 @@ void ARMModule::resolveFrameIndices(ARMFunction* func) {
 
                 // ADD/SUB 指令需要根据正负号新建
                 if (type == ARMInstrType::ADD || type == ARMInstrType::SUB) {
-                    auto newInst = std::make_unique<ARMInstruction>(
-                        (totalOffset < 0) ? ARMInstrType::SUB : ARMInstrType::ADD);
+                    auto instrType = (totalOffset < 0) ? ARMInstrType::SUB : ARMInstrType::ADD;
+                    int absOffset = (totalOffset < 0) ? -totalOffset : totalOffset;
 
-                    // dst
-                    newInst->addOperand(inst->getOperand(0));
-                    // FP
-                    newInst->addOperand(ARMOperand::createRegister(
-                        RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
-                    // 立即数
-                    newInst->addOperand(ARMOperand::createImmediate(
-                        (totalOffset < 0) ? -totalOffset : totalOffset));
+                    if (absOffset <= 4095) {
+                        // 偏移量在ARM64立即数范围内，直接使用ADD/SUB指令
+                        auto newInst = std::make_unique<ARMInstruction>(instrType);
+                        // dst
+                        newInst->addOperand(inst->getOperand(0));
+                        // FP
+                        newInst->addOperand(ARMOperand::createRegister(
+                            RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
+                        // 立即数
+                        newInst->addOperand(ARMOperand::createImmediate(absOffset));
+                        newInsts.push_back(std::move(newInst));
+                    } else {
+                        // 偏移量超出ARM64立即数范围，使用大立即数加载
+                        // 使用x17作为临时物理寄存器（调用约定中的临时寄存器）
+                        int tempReg = 17; // x17
 
-                    newInsts.push_back(std::move(newInst));
+                        // 获取大立即数加载指令序列
+                        auto loadSeq = loadLargeImmediate(absOffset, tempReg, ARMRegType::POINTER);
+                        for (auto &loadInst : loadSeq) {
+                            newInsts.push_back(std::move(loadInst));
+                        }
+
+                        // 使用临时寄存器进行ADD/SUB
+                        auto newInst = std::make_unique<ARMInstruction>(instrType);
+                        // dst
+                        newInst->addOperand(inst->getOperand(0));
+                        // FP
+                        newInst->addOperand(ARMOperand::createRegister(
+                            RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
+                        // 临时寄存器
+                        newInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                        newInsts.push_back(std::move(newInst));
+                    }
+
                     replaced = true;
                     break; // 这条指令处理完
-                } 
+                }
                 else {
                     // 内存访问类直接用 [FP, #totalOffset]
                     op = ARMOperand::createMemory(
