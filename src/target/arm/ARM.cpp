@@ -440,9 +440,32 @@ void ARMModule::ReplaceAllocas(ARMFunction* func) {
 
                 // 2.2 op1 是 alloca_vreg（无立即数）
                 if (op1.isRegister() && func->isAllocaVReg(op1.getValue())) {
-                    op1 = ARMOperand::createRegister(
-                        RegisterManager::getFramePointerRegister(), ARMRegType::POINTER);
-                    op2 = getAllocaBaseOperand(func, inst->getOperand(1));
+                    Utils::Debug::info("[ReplaceAllocas] 处理alloca ADD指令: vreg" + std::to_string(op1.getValue()));
+                    // 这种情况下，我们需要先计算alloca的基地址，然后进行ADD操作
+                    int fi = func->getFrameIndexForVReg(op1.getValue());
+
+                    // 生成两条指令：
+                    // 1. ADD temp, x29, #frameindex_offset  (计算alloca基地址)
+                    // 2. ADD dst, temp, op2                 (原来的ADD操作)
+
+                    // 创建临时寄存器
+                    int tempReg = RegisterManager::allocateARMTempRegister(ARMRegType::POINTER);
+
+                    // 第一条指令：计算alloca基地址
+                    auto baseInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                    baseInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                    baseInst->addOperand(ARMOperand::createRegister(
+                        RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
+                    baseInst->addOperand(ARMOperand::createFIOPerand(fi, 0));
+                    newInsts.push_back(std::move(baseInst));
+
+                    // 第二条指令：原来的ADD操作
+                    auto arithInst = std::make_unique<ARMInstruction>(type);
+                    arithInst->addOperand(dst);
+                    arithInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                    arithInst->addOperand(op2);
+                    newInsts.push_back(std::move(arithInst));
+                    continue;
                 }
 
                 // 2.3 op2 是 alloca_vreg
