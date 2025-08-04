@@ -393,21 +393,31 @@ void Mem2RegPass::insertPhiNodes(sysy::AllocaInst* alloca,
                                  sysy::Function* func,
                                  IRpass::DomTreeInfo* domTreeInfo)
 {
-    // 参考Mem2RegContext::insertphi的经典算法
-    std::unordered_set<sysy::BasicBlock*> Phiset;
-    std::vector<sysy::BasicBlock*> W;
-    // 1. 收集所有定义该alloca的块（即包含store的块）
-    for (auto& bb : func->getBasicBlocks()) {
-        for (auto& inst : bb->getInstructions()) {
-            if (auto store = dynamic_cast<sysy::StoreInst*>(inst.get())) {
-                if (store->getPointer() == alloca) {
-                    W.push_back(bb.get());
-                    break;
+    // 使用预收集的store信息，避免重复遍历
+    std::unordered_set<sysy::BasicBlock*> defBlocks;
+
+    auto it = currentAllocaStoreMap.find(alloca);
+    if (it != currentAllocaStoreMap.end()) {
+        defBlocks = it->second;
+    } else {
+        // 如果没有预收集的信息，回退到原始方法
+        for (auto& bb : func->getBasicBlocks()) {
+            for (auto& inst : bb->getInstructions()) {
+                if (auto store = dynamic_cast<sysy::StoreInst*>(inst.get())) {
+                    if (store->getPointer() == alloca) {
+                        defBlocks.insert(bb.get());
+                        break;
+                    }
                 }
             }
         }
     }
-    // 2. 在所有定义块的支配边界插入phi
+
+    // 参考Mem2RegContext::insertphi的经典算法
+    std::unordered_set<sysy::BasicBlock*> Phiset;
+    std::vector<sysy::BasicBlock*> W(defBlocks.begin(), defBlocks.end());
+
+    // 在所有定义块的支配边界插入phi
     while (!W.empty()) {
         auto x = W.back();
         W.pop_back();
@@ -421,16 +431,7 @@ void Mem2RegPass::insertPhiNodes(sysy::AllocaInst* alloca,
                 Y->getInstructions().push_front(std::unique_ptr<sysy::Instruction>(phi));
                 Phiset.insert(Y);
                 // 若Y不是定义块，则加入W
-                bool isDef = false;
-                for (auto& inst : Y->getInstructions()) {
-                    if (auto store = dynamic_cast<sysy::StoreInst*>(inst.get())) {
-                        if (store->getPointer() == alloca) {
-                            isDef = true;
-                            break;
-                        }
-                    }
-                }
-                if (!isDef) {
+                if (defBlocks.find(Y) == defBlocks.end()) {
                     W.push_back(Y);
                 }
             }
@@ -617,10 +618,33 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     auto loopDuration = std::chrono::duration_cast<std::chrono::microseconds>(loopEnd - loopStart);
     std::cout << "[Mem2Reg] 循环分析耗时: " << loopDuration.count() << " μs" << std::endl;
 
+    // 预处理：一次性收集所有候选alloca的store信息，避免重复扫描
+    auto storeCollectStart = std::chrono::high_resolution_clock::now();
+    currentAllocaStoreMap.clear(); // 清空之前的数据
+    std::unordered_set<sysy::AllocaInst*> candidateSet(candidates.begin(), candidates.end());
+
+    for (auto& bb : function->getBasicBlocks()) {
+        for (auto& inst : bb->getInstructions()) {
+            if (auto store = dynamic_cast<sysy::StoreInst*>(inst.get())) {
+                auto* ptr = store->getPointer();
+                if (auto* alloca = dynamic_cast<sysy::AllocaInst*>(ptr)) {
+                    if (candidateSet.find(alloca) != candidateSet.end()) {
+                        currentAllocaStoreMap[alloca].insert(bb.get());
+                    }
+                }
+            }
+        }
+    }
+    auto storeCollectEnd = std::chrono::high_resolution_clock::now();
+    auto storeCollectDuration = std::chrono::duration_cast<std::chrono::microseconds>(storeCollectEnd - storeCollectStart);
+    std::cout << "[Mem2Reg] Store信息收集耗时: " << storeCollectDuration.count() << " μs" << std::endl;
+
     auto candidateProcessStart = std::chrono::high_resolution_clock::now();
     for (auto alloca : candidates) {
-        bool isSingleStore = hasSingleStore(alloca);
-        
+        // 使用预收集的store信息判断是否为单store
+        const auto& storeBlocks = currentAllocaStoreMap[alloca];
+        bool isSingleStore = (storeBlocks.size() <= 1);
+
         if (isSingleStore) {
             if (optimizeSingleStoreAlloca(alloca, domTreeInfo, loopInfo)) {
                 changed = true;
