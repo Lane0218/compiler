@@ -8,6 +8,7 @@
 #include <map>
 #include <stack>
 #include <unordered_set>
+#include <unordered_map>
 #include <memory>
 
 namespace sysy {
@@ -78,6 +79,10 @@ private:
     std::string getGEPKey(sysy::GetElementPtrInst* gep);
     std::string getLoadKey(sysy::LoadInst* load);
     bool optimizeAndReplaceGEPInstructions(sysy::Function* function);
+
+    // 性能优化：预收集的store信息缓存
+    std::unordered_map<sysy::AllocaInst*, std::unordered_set<sysy::BasicBlock*>> currentAllocaStoreMap;
+
 public:
     Mem2RegPass() : FunctionPass("Mem2Reg") {}
 

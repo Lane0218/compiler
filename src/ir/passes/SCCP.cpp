@@ -500,26 +500,11 @@ bool SCCP::runonfunction(sysy::Function* function) {
         }
     }
 
-    // 如果折叠了条件分支，需要重新运行SCCP分析来更新可达性
+    // 如果折叠了条件分支，CFG结构已改变，但不自动刷新分析结果
     if (foldedBranches) {
-        std::cout << "[SCCP] 折叠了常量条件分支，标记分析信息无效并重新运行分析" << std::endl;
-
-        // 标记支配树和循环分析信息无效，因为CFG结构已改变
-        if (passInfo) {
-            auto* domInfo = passInfo->getDomTreeInfo(function);
-            if (domInfo) {
-                domInfo->setValid(false);
-                std::cout << "[SCCP] 标记支配树信息无效（条件分支折叠）" << std::endl;
-            }
-
-            auto* loopInfo = passInfo->getLoopInfo(function);
-            if (loopInfo) {
-                loopInfo->setValid(false);
-                std::cout << "[SCCP] 标记循环分析信息无效（条件分支折叠）" << std::endl;
-            }
-        }
-
-        return changed; // 返回，让外层重新运行
+        std::cout << "[SCCP] 折叠了常量条件分支，CFG结构已改变" << std::endl;
+        // 注意：分析结果现在需要手动刷新，不再自动标记无效
+        return changed; // 返回，让外层决定是否需要刷新分析结果
     }
 
     // 删除死代码（不可执行的基本块）
@@ -585,30 +570,17 @@ bool SCCP::runonfunction(sysy::Function* function) {
 
     for (auto* block : blocksToDelete) {
         if (block && block->getParent()) {
-            removeBasicBlockSafe(block);
+            std::cout << "[SCCP] 删除不可达基本块: " << block->getName() << std::endl;
+            IRpass::removeBasicBlockSafe(block);
+            std::cout << "[SCCP] 成功删除不可达基本块: " << block->getName() << std::endl;
             changed = true;
         }
     }
 
-    // 如果删除了基本块，需要标记分析信息无效
+    // 如果删除了基本块，CFG结构已改变
     if (!blocksToDelete.empty()) {
-        std::cout << "[SCCP] 删除了 " << blocksToDelete.size() << " 个基本块，标记分析信息无效" << std::endl;
-
-        // 标记支配树和循环分析信息无效
-        if (passInfo) {
-            auto* domInfo = passInfo->getDomTreeInfo(function);
-            if (domInfo) {
-                domInfo->setValid(false);
-                std::cout << "[SCCP] 标记支配树信息无效" << std::endl;
-            }
-
-            auto* loopInfo = passInfo->getLoopInfo(function);
-            if (loopInfo) {
-                loopInfo->setValid(false);
-                std::cout << "[SCCP] 标记循环分析信息无效" << std::endl;
-            }
-        }
-
+        std::cout << "[SCCP] 删除了 " << blocksToDelete.size() << " 个基本块，CFG结构已改变" << std::endl;
+        // 注意：分析结果现在需要手动刷新，不再自动标记无效
         return changed;
     }
 
@@ -626,125 +598,7 @@ bool SCCP::runonfunction(sysy::Function* function) {
     return changed;
 }
 
-void SCCP::removeBasicBlockSafe(BasicBlock *block) {
-    if (!block) return;
-    
-    std::cout << "[SCCP] 删除不可达基本块: " << block->getName() << std::endl;
-    
-    // 1. 处理前驱块的终结指令
-    // 不可达基本块的前驱可能通过条件跳转指向它，但这个分支永远不会执行
-    std::vector<BasicBlock*> predecessors = block->getPredecessors(); // 复制一份，避免迭代时修改
-    
-    for (auto* pred : predecessors) {
-        if (!pred) continue;
-        
-        Instruction* terminator = pred->getTerminator();
-        if (!terminator) continue;
-        
-        if (auto* condBr = dynamic_cast<CondBrInst*>(terminator)) {
-            // 条件跳转指令
-            BasicBlock* thenBlock = condBr->getThenBlock();
-            BasicBlock* elseBlock = condBr->getElseBlock();
-            
-            if (thenBlock == block && elseBlock == block) {
-                // 两个分支都指向不可达块，这种情况很少见
-                // 可能是 br i1 undef, label %dead, label %dead
-                std::cout << "[SCCP] 条件跳转的两个分支都指向不可达块，转换为无条件跳转到第一个后继" << std::endl;
-                
-                if (!block->getSuccessors().empty()) {
-                    pred->removeInstructionSafe(terminator);
-                    IRBuilder builder(pred);
-                    BasicBlock* target = block->getSuccessors()[0];
-                    builder.createUncondBrInst(target,{});
-                    
-                    // 更新 CFG
-                    pred->removeSuccessor(block);
-                    pred->addSuccessor(target);
-                    target->addPredecessor(pred);
-                }
-                
-            } else if (thenBlock == block) {
-                // then 分支指向不可达块，转换为无条件跳转到 else 分支
-                std::cout << "[SCCP] 条件跳转的 then 分支指向不可达块，转换为无条件跳转到 else 分支" << std::endl;
-                
-                pred->removeInstructionSafe(terminator);
-                IRBuilder builder(pred);
-                builder.createUncondBrInst(elseBlock,{});
-                
-                // 更新 CFG：pred 现在只跳转到 elseBlock
-                pred->removeSuccessor(block); // 移除到 block 的连接
-                
-            } else if (elseBlock == block) {
-                // else 分支指向不可达块，转换为无条件跳转到 then 分支
-                std::cout << "[SCCP] 条件跳转的 else 分支指向不可达块，转换为无条件跳转到 then 分支" << std::endl;
-                
-                pred->removeInstructionSafe(terminator);
-                IRBuilder builder(pred);
-                builder.createUncondBrInst(thenBlock,{});
-                
-                // 更新 CFG：pred 现在只跳转到 thenBlock
-                pred->removeSuccessor(block); // 移除到 block 的连接
-            }
-            
-        } else if (auto* br = dynamic_cast<UncondBrInst*>(terminator)) {
-            // 无条件跳转指向不可达块
-            std::cout << "[WARNING] 发现无条件跳转指向不可达块: " 
-                      << pred->getName() << " -> " << block->getName() << std::endl;
-            
-            // 只有当不可达块有且仅有一个后继时，才重定向
-            if (block->getSuccessors().size() == 1) {
-                BasicBlock* target = block->getSuccessors()[0];
-                br->setOperand(0, target);
-                // 更新 CFG
-                pred->removeSuccessor(block);
-                pred->addSuccessor(target);
-                target->addPredecessor(pred);
-            } else {
-                std::cerr << "[ERROR] 无条件跳转指向不可达块，但该块有 "
-                          << block->getSuccessors().size() << " 个后继，无法自动重定向，已断开该跳转: "
-                          << pred->getName() << " -> " << block->getName() << std::endl;
-                // 断开 pred 到 block 的跳转，直接将终结指令替换为 unreachable
-                pred->removeInstructionSafe(terminator);
-                IRBuilder builder(pred);
-                builder.createUnreachableInst();
-                pred->removeSuccessor(block);
-            }
-        }
-    }
-    
-    // 2. 处理后继块中的 phi 节点
-    std::vector<BasicBlock*> successors = block->getSuccessors(); // 复制一份
-    
-    for (auto* succ : successors) {
-        if (!succ) continue;
-        // 注意：phi节点的引用已经在预清理阶段处理过了，这里跳过removePhiIncomingFrom
-        // removePhiIncomingFrom(succ, block);
-        // 更新后继块的前驱列表
-        succ->removePredecessor(block);
-    }
-    
-    // 3. 清理当前块中所有指令的use-def关系
-    for (auto& instPtr : block->getInstructions()) {
-        if (instPtr) {
-            Instruction* inst = instPtr.get();
-            // 清理所有使用关系
-            inst->dropAllUses();
-            // 清理所有操作数
-            for (int i = inst->getNumOperands() - 1; i >= 0; --i) {
-                inst->setOperand(i, nullptr);
-            }
-        }
-    }
 
-    // 4. 清理当前块的前驱后继关系
-    block->getSuccessors().clear();
-    block->getPredecessors().clear();
-
-    // 5. 从函数中移除基本块
-    block->getParent()->removeBasicBlock(block);
-    
-    std::cout << "[SCCP] 成功删除不可达基本块: " << block->getName() << std::endl;
-}
 
 bool SCCP::runOnTarget(sysy::Function* function) {
     bool changed = false;
@@ -786,97 +640,6 @@ void SCCP::replaceInstructionWithConstant(sysy::Instruction* inst, sysy::Value* 
     }
 }
 
-// 工具函数：移除块中所有phi节点来自某前驱的incoming
-void SCCP::removePhiIncomingFrom(BasicBlock* block, BasicBlock* pred) {
-    if (!block || !pred) return; // 防止空指针
-    
-    std::set<PhiInst*> phisToRemove; // 改为 set 判重
-    for (auto& instPtr : block->getInstructions()) {
-        if (auto* phi = dynamic_cast<PhiInst*>(instPtr.get())) {
-            // 检查phi节点是否还有来自pred的incoming值
-            bool hasIncoming = false;
-            for (int i = 0; i < phi->getNumIncomings(); ++i) {
-                if (phi->getIncomingBlock(i) == pred) {
-                    hasIncoming = true;
-                    break;
-                }
-            }
-            
-            if (hasIncoming) {
-                // 检查是否是自引用的情况
-                bool hasSelfReference = false;
-                for (int i = 0; i < phi->getNumIncomings(); ++i) {
-                    if (phi->getIncomingBlock(i) == pred && phi->getIncomingValue(i) == phi) {
-                        hasSelfReference = true;
-                        std::cout << "[SCCP] 检测到自引用phi节点，特殊处理: " << getNameOrPtr(phi) << std::endl;
-                        // 对于自引用的情况，直接移除操作数，不调用removeIncomingValue
-                        phi->removeOperand(i * 2);     // 移除值
-                        phi->removeOperand(i * 2);     // 移除基本块
-                        break;
-                    }
-                }
 
-                if (!hasSelfReference) {
-                    // 移除来自不可达基本块的 phi 操作数
-                    phi->removeIncomingValue(pred);
-                }
-
-                std::cout << "[SCCP] 从 phi 节点移除不可达分支: "
-                            << block->getName() << " -> " << pred->getName() << std::endl;
-                
-                // 检查 phi 节点是否还有操作数
-                if (phi->getNumIncomings() == 0) {
-                    std::cout << "[SCCP] phi 节点没有操作数了，标记删除: " 
-                                << phi->getName() << std::endl;
-                    phisToRemove.insert(phi);
-                } else if (phi->getNumIncomings() == 1) {
-                    // 如果 phi 节点只有一个操作数，可以用该操作数替换整个 phi 节点
-                    Value* singleValue = phi->getIncomingValue(0);
-                    std::string singleName = getNameOrPtr(singleValue);
-                    std::string phiName = getNameOrPtr(phi);
-
-                    std::cout << "[SCCP] phi 节点"<<phiName<<"只有一个操作数，用 "
-                                << singleName << " 替换 "
-                                <<std::endl;
-                    std::cout << "[SCCP] 调试: phi指针=" << phi << " singleValue指针=" << singleValue << std::endl;
-
-                    // 检查是否是自引用
-                    if (singleValue == phi) {
-                        std::cout << "[SCCP] 检测到自引用，phi节点"<<phiName<<"引用自己，标记删除" << std::endl;
-                        phisToRemove.insert(phi);
-                    } else {
-                        std::cout << "[SCCP] 执行替换操作" << std::endl;
-
-                        // 检查是否会形成循环引用
-                        bool hasCircularRef = false;
-                        for (auto use : phi->getUses()) {
-                            if (use->getUser() == singleValue) {
-                                std::cout << "[SCCP] 检测到循环引用: phi -> singleValue -> phi，跳过替换和删除" << std::endl;
-                                hasCircularRef = true;
-                                break;
-                            }
-                        }
-
-                        if (!hasCircularRef) {
-                            // 替换所有使用
-                            phi->replaceAllUsesWith(singleValue);
-                            phisToRemove.insert(phi);
-                        } else {
-                            // 有循环引用，不删除phi节点，保持原状
-                            std::cout << "[SCCP] 保持循环引用的phi节点不变: " << phiName << std::endl;
-                        }
-                    }
-                }
-            }
-        }
-    }
-    
-    // 删除无用的 phi 节点
-    for (auto* phi : phisToRemove) {
-        if (phi && phi->getParent() == block) {
-            block->removeInstructionSafe(phi);
-        }
-    }
-}
 
 } // namespace IRpass

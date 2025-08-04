@@ -3,14 +3,12 @@
 #include <unordered_map>
 #include <vector>
 #include <algorithm>
+#include <sstream>
 
 namespace IRpass
 {
 
-// TODO: 实现公共子表达式消除Pass
-// 暂时为空实现，避免链接错误
-
-// 判断指令是否可做CSE（这里只处理无副作用的二元运算）
+// 判断指令是否可做CSE（包括算术运算、GEP和Load指令）
 bool CSE::isCSECandidate(sysy::Instruction* inst) {
     using Kind = sysy::Value::Kind;
     switch (inst->getKind()) {
@@ -23,62 +21,167 @@ bool CSE::isCSECandidate(sysy::Instruction* inst) {
         case Kind::kFSub:
         case Kind::kFMul:
         case Kind::kFDiv:
+        case Kind::kGetElementPtr:
+        case Kind::kLoad:
             return true;
         default:
             return false;
     }
 }
 
-// 生成表达式唯一key（加法/乘法等交换律操作数排序）
+// 生成表达式唯一key
 std::string CSE::getExprKey(sysy::Instruction* inst) {
-    if (inst->getNumOperands() != 2) return "";
-    auto* op0 = inst->getOperand(0);
-    auto* op1 = inst->getOperand(1);
-    std::string kindStr = std::to_string(static_cast<int>(inst->getKind()));
-    std::vector<std::string> ops = {op0->hasName() ? op0->getName() : std::to_string((uintptr_t)op0),
-                                    op1->hasName() ? op1->getName() : std::to_string((uintptr_t)op1)};
-    // 交换律操作数排序
     using Kind = sysy::Value::Kind;
-    if (inst->getKind() == Kind::kAdd || inst->getKind() == Kind::kMul ||
-        inst->getKind() == Kind::kFAdd || inst->getKind() == Kind::kFMul) {
-        std::sort(ops.begin(), ops.end());
+    std::stringstream ss;
+
+    // 指令类型
+    ss << static_cast<int>(inst->getKind()) << "|";
+
+    switch (inst->getKind()) {
+        case Kind::kAdd:
+        case Kind::kSub:
+        case Kind::kMul:
+        case Kind::kDiv:
+        case Kind::kRem:
+        case Kind::kFAdd:
+        case Kind::kFSub:
+        case Kind::kFMul:
+        case Kind::kFDiv: {
+            // 二元运算指令
+            if (inst->getNumOperands() != 2) return "";
+            auto* op0 = inst->getOperand(0);
+            auto* op1 = inst->getOperand(1);
+            std::vector<std::string> ops = {
+                op0->hasName() ? op0->getName() : std::to_string((uintptr_t)op0),
+                op1->hasName() ? op1->getName() : std::to_string((uintptr_t)op1)
+            };
+            // 交换律操作数排序
+            if (inst->getKind() == Kind::kAdd || inst->getKind() == Kind::kMul ||
+                inst->getKind() == Kind::kFAdd || inst->getKind() == Kind::kFMul) {
+                std::sort(ops.begin(), ops.end());
+            }
+            ss << ops[0] << "|" << ops[1];
+            break;
+        }
+        case Kind::kGetElementPtr: {
+            // GEP指令：基址指针 + 所有索引
+            auto* gep = dynamic_cast<sysy::GetElementPtrInst*>(inst);
+            if (!gep) return "";
+
+            // 基址指针
+            auto* basePtr = gep->getArrPointer();
+            ss << (basePtr->hasName() ? basePtr->getName() : std::to_string((uintptr_t)basePtr));
+
+            // 所有索引
+            auto indices = gep->getIndices();
+            for (auto* index : indices) {
+                ss << "|";
+                if (auto* constant = dynamic_cast<sysy::ConstantValue*>(index)) {
+                    ss << "const_" << constant->getInt();
+                } else {
+                    ss << (index->hasName() ? index->getName() : std::to_string((uintptr_t)index));
+                }
+            }
+            break;
+        }
+        case Kind::kLoad: {
+            // Load指令：只考虑指针操作数
+            auto* load = dynamic_cast<sysy::LoadInst*>(inst);
+            if (!load || !load->getPointer()) return "";
+
+            auto* ptr = load->getPointer();
+            ss << (ptr->hasName() ? ptr->getName() : std::to_string((uintptr_t)ptr));
+            break;
+        }
+        default:
+            return "";
     }
-    return kindStr + "|" + ops[0] + "|" + ops[1];
+
+    return ss.str();
 }
 
 void CSE::reset() {
     exprTable.clear();
 }
 
+void CSE::clearLoadCache() {
+    // 清除Load指令的缓存（当遇到Store指令时）
+    auto it = exprTable.begin();
+    while (it != exprTable.end()) {
+        if (it->second->getKind() == sysy::Value::Kind::kLoad) {
+            it = exprTable.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
 bool CSE::runOnTarget(sysy::Function* function) {
     bool changed = false;
+    int eliminatedCount = 0;
     std::cout << "[CSE] 运行公共子表达式消除: " << function->getName() << std::endl;
+
     for (auto& bb : function->getBasicBlocks()) {
         reset();
         auto& instList = bb->getInstructions();
-        for (auto it = instList.begin(); it != instList.end(); ) {
+        std::vector<sysy::Instruction*> toDelete;
+
+        for (auto it = instList.begin(); it != instList.end(); ++it) {
             sysy::Instruction* inst = it->get();
-            if (!isCSECandidate(inst)) {
-                ++it;
+
+            // 检查Store指令，可能使Load缓存失效
+            if (inst->getKind() == sysy::Value::Kind::kStore) {
+                // 简单实现：清空Load相关的缓存
+                clearLoadCache();
                 continue;
             }
+
+            if (!isCSECandidate(inst)) {
+                continue;
+            }
+
             std::string key = getExprKey(inst);
             if (key.empty()) {
-                ++it;
                 continue;
             }
+
             if (exprTable.count(key)) {
-                // 替换所有use
-                std::cout << "[CSE] 替换公共子表达式: " << inst->getName() << " -> " << exprTable[key]->getName() << std::endl;
-                inst->replaceAllUsesWith(exprTable[key]);
-                it = instList.erase(it);
+                // 找到重复表达式，替换所有使用
+                sysy::Instruction* existingInst = exprTable[key];
+                std::cout << "[CSE] 消除公共子表达式: " << inst->getName()
+                         << " -> " << existingInst->getName() << std::endl;
+
+                inst->replaceAllUsesWith(existingInst);
+                toDelete.push_back(inst);
+                eliminatedCount++;
                 changed = true;
             } else {
+                // 第一次遇到这个表达式，记录它
                 exprTable[key] = inst;
-                ++it;
+            }
+        }
+
+        // 删除被消除的指令
+        for (auto* inst : toDelete) {
+            // 1. 清理操作数关系，避免悬空指针
+            for (int i = 0; i < inst->getNumOperands(); ++i) {
+                inst->setOperand(i, nullptr);
+            }
+
+            // 2. 从基本块中删除指令
+            for (auto it = instList.begin(); it != instList.end(); ++it) {
+                if (it->get() == inst) {
+                    instList.erase(it);
+                    break;
+                }
             }
         }
     }
+
+    if (eliminatedCount > 0) {
+        std::cout << "[CSE] 总共消除了 " << eliminatedCount << " 个公共子表达式" << std::endl;
+    }
+
     return changed;
 }
 

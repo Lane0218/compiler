@@ -123,6 +123,10 @@ public:
     std::vector<Loop*>& getLoops() { return loops; }
 
     void clear() override {
+        // 正确释放Loop对象的内存
+        for (auto* loop : loops) {
+            delete loop;
+        }
         loops.clear();
         headToLoop.clear();
         loopLevel.clear();
@@ -238,6 +242,12 @@ public:
     void refresh();
     void clear();
     bool isValid(sysy::Function* f);
+
+    // 确保分析结果是最新的（如果无效则刷新）
+    void ensureFresh(sysy::Function* f);
+
+    // 标记分析结果需要刷新（在CFG修改后调用）
+    void markStale(sysy::Function* f);
 
     sysy::Module* getModule() const { return mModule; }
 

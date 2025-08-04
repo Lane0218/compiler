@@ -68,13 +68,18 @@ void IRPassInfoManager::initialize() {
 LoopInfo* IRPassInfoManager::getLoopInfo(sysy::Function* f) {
     auto it = mLoopInfo.find(f);
     if (it == mLoopInfo.end()) {
-        mLoopInfo[f] = std::make_unique<LoopInfo>(f, mDomTreeInfo[f].get());
+        // 确保支配树信息存在
+        auto* domInfo = getDomTreeInfo(f);
+        mLoopInfo[f] = std::make_unique<LoopInfo>(f, domInfo);
         it = mLoopInfo.find(f);
-    }
-    if (!it->second->getValid()) {
+        // 首次创建时进行分析
         it->second->refresh();
     }
-    
+    // 移除自动刷新，改为手动控制
+    // if (!it->second->getValid()) {
+    //     it->second->refresh();
+    // }
+
     return it->second.get();
 }
 
@@ -83,12 +88,13 @@ DomTreeInfo* IRPassInfoManager::getDomTreeInfo(sysy::Function* f) {
     if (it == mDomTreeInfo.end()) {
         mDomTreeInfo[f] = std::make_unique<DomTreeInfo>(f);
         it = mDomTreeInfo.find(f);
-    } 
-    //std::cout << "[DEBUG][getDomTreeInfo] valid=" << it->second->getValid() << std::endl;
-    if (!it->second->getValid()) {
-        //std::cout << "[DEBUG][getDomTreeInfo] call refresh()" << std::endl;
+        // 首次创建时进行分析
         it->second->refresh();
     }
+    // 移除自动刷新，改为手动控制
+    // if (!it->second->getValid()) {
+    //     it->second->refresh();
+    // }
     return it->second.get();
 }
 
@@ -107,16 +113,20 @@ SideEffectInfo* IRPassInfoManager::getSideEffectInfo() {
 }
 
 void IRPassInfoManager::refresh(sysy::Function* f) {
-    auto loopIt = mLoopInfo.find(f);
-    if (loopIt != mLoopInfo.end()) {
-        loopIt->second->clear();
-        loopIt->second->refresh();
-    }
-    
+    std::cout << "[IRPassInfo] 手动刷新函数 " << f->getName() << " 的分析结果" << std::endl;
+
     auto domIt = mDomTreeInfo.find(f);
     if (domIt != mDomTreeInfo.end()) {
         domIt->second->clear();
         domIt->second->refresh();
+        std::cout << "[IRPassInfo] 刷新支配树分析完成" << std::endl;
+    }
+
+    auto loopIt = mLoopInfo.find(f);
+    if (loopIt != mLoopInfo.end()) {
+        loopIt->second->clear();
+        loopIt->second->refresh();
+        std::cout << "[IRPassInfo] 刷新循环分析完成" << std::endl;
     }
 }
 
@@ -155,9 +165,30 @@ void IRPassInfoManager::clear() {
 bool IRPassInfoManager::isValid(sysy::Function* f) {
     auto loopIt = mLoopInfo.find(f);
     auto domIt = mDomTreeInfo.find(f);
-    
+
     return (loopIt != mLoopInfo.end() && loopIt->second->getValid()) &&
            (domIt != mDomTreeInfo.end() && domIt->second->getValid());
+}
+
+void IRPassInfoManager::ensureFresh(sysy::Function* f) {
+    if (!isValid(f)) {
+        std::cout << "[IRPassInfo] 分析结果过期，刷新函数 " << f->getName() << " 的分析结果" << std::endl;
+        refresh(f);
+    }
+}
+
+void IRPassInfoManager::markStale(sysy::Function* f) {
+    std::cout << "[IRPassInfo] 标记函数 " << f->getName() << " 的分析结果为过期" << std::endl;
+
+    auto domIt = mDomTreeInfo.find(f);
+    if (domIt != mDomTreeInfo.end()) {
+        domIt->second->setValid(false);
+    }
+
+    auto loopIt = mLoopInfo.find(f);
+    if (loopIt != mLoopInfo.end()) {
+        loopIt->second->setValid(false);
+    }
 }
 
 

@@ -99,10 +99,8 @@ private:
 public:
     SCCP() : FunctionPass("SCCP") {}
     bool runonfunction(sysy::Function* function);
-    void removeBasicBlockSafe(sysy::BasicBlock *block);
     bool runOnTarget(sysy::Function* function) override;
     void replaceInstructionWithConstant(sysy::Instruction* inst, sysy::Value* constant);
-    void removePhiIncomingFrom(sysy::BasicBlock* block, sysy::BasicBlock* pred);
     std::string getNameOrPtr(sysy::Value* v) {
         std::string name = v->getName();
         if (!name.empty()) return name;
