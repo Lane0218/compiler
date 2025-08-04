@@ -2,7 +2,7 @@
 #include "analysis/LoopAnalysis.h"
 #include "analysis/DominatorTree.h"
 #include "IRPassInfo.h"
-#include "Debug.h"
+#include "utils/Debug.h"
 #include "IRBuilder.h"
 #include <iostream>
 #include <set>
@@ -57,11 +57,11 @@ void LoopPeelingContext::run(sysy::Function* func, IRPassInfoManager* tp) {
 }
 
 bool LoopPeelingContext::shouldPeel(Loop* loop) {
-    std::cout << "[LoopPeeling] Checking if loop should be peeled: " << loop->header->getName() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopPeeling] Checking if loop should be peeled: " + loop->header->getName());
     
     // 基本条件：单出口循环
     if (loop->getExits().size() != 1) {
-        std::cout << "[LoopPeeling] Reject: Multiple exits (" << loop->getExits().size() << ")" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopPeeling] Reject: Multiple exits (" + std::to_string(loop->getExits().size()) + ")");
         return false;
     }
 
@@ -77,24 +77,24 @@ bool LoopPeelingContext::shouldPeel(Loop* loop) {
             sysy::Value* incr = findIncrement(inst.get(), latch);
             if (incr && isConstantStep(incr)) {
                 hasIndVar = true;
-                std::cout << "[LoopPeeling] Found induction variable" << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopPeeling] Found induction variable");
                 break;
             }
         }
     }
     
     if (!hasIndVar) {
-        std::cout << "[LoopPeeling] Reject: No identifiable induction variable" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopPeeling] Reject: No identifiable induction variable");
         return false;
     }
 
     // 确保有前置头(preheader)
     if (!getPreheader(loop)) {
-        std::cout << "[LoopPeeling] Reject: No preheader" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopPeeling] Reject: No preheader");
         return false;
     }
     
-    std::cout << "[LoopPeeling] Loop is peelable" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopPeeling] Loop is peelable");
     return true;
 }
 
@@ -191,35 +191,35 @@ void LoopPeelingContext::peelLoop(Loop* loop, sysy::Function* func) {
 sysy::Value* LoopPeelingContext::findIncrement(sysy::Value* phi, sysy::BasicBlock* latch) {
     if (!phi || !latch) return nullptr;
     
-    std::cout << "[LoopPeeling] Looking for increment of phi in latch: " << latch->getName() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopPeeling] Looking for increment of phi in latch: " + latch->getName());
     
     for (auto& inst : latch->getInstructions()) {
         if (inst->getKind() == sysy::Value::kAdd && 
             (inst->getOperand(0) == phi || inst->getOperand(1) == phi)) {
-            std::cout << "[LoopPeeling] Found increment instruction" << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopPeeling] Found increment instruction");
             return inst.get();
         }
     }
     
-    std::cout << "[LoopPeeling] No increment found" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopPeeling] No increment found");
     return nullptr;
 }
 
 bool LoopPeelingContext::isConstantStep(sysy::Value* inst) {
     if (!inst) return false;
     
-    std::cout << "[LoopPeeling] Checking if instruction is constant step" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopPeeling] Checking if instruction is constant step");
     
     if (auto* binOp = dynamic_cast<sysy::BinaryInst*>(inst)) {
         if (binOp->getKind() == sysy::Value::kAdd) {
             bool isConst = binOp->getOperand(0)->getKind() == sysy::Value::kConstant ||
                           binOp->getOperand(1)->getKind() == sysy::Value::kConstant;
-            std::cout << "[LoopPeeling] Is constant step: " << (isConst ? "yes" : "no") << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopPeeling] Is constant step: " + std::string(isConst ? "yes" : "no"));
             return isConst;
         }
     }
     
-    std::cout << "[LoopPeeling] Not a constant step" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopPeeling] Not a constant step");
     return false;
 }
 
@@ -260,14 +260,14 @@ sysy::BasicBlock* LoopPeelingContext::getPreheader(Loop* loop) {
 void runLoopPeeling(sysy::Function* function) {
     if (!function) return;
     
-    std::cout << "[LoopPeeling] Starting loop peeling for function: " << function->getName() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopPeeling] Starting loop peeling for function: " + function->getName());
     
     // 创建分析信息管理器
     // 由于Function没有public的getParent方法，我们需要从其他地方获取Module
     // 这里我们假设Module可以通过其他方式获取，或者直接创建一个临时的
     // 为了简化，我们直接使用LoopPeelingContext而不依赖IRPassInfoManager
     
-    std::cout << "[LoopPeeling] Creating loop peeling context" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopPeeling] Creating loop peeling context");
     
     // 创建上下文并运行
     LoopPeelingContext context;
@@ -276,7 +276,7 @@ void runLoopPeeling(sysy::Function* function) {
     // 这里需要从LoopOptimizationPass中获取分析信息
     // 暂时跳过，直接运行基本的循环剥离逻辑
     
-    std::cout << "[LoopPeeling] Loop peeling completed for function: " << function->getName() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopPeeling] Loop peeling completed for function: " + function->getName());
 }
 
 } // namespace IRpass 

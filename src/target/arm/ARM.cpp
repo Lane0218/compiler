@@ -516,8 +516,8 @@ void ARMModule::resolveFrameIndices(ARMFunction* func) {
                         newInsts.push_back(std::move(newInst));
                     } else {
                         // 偏移量超出ARM64立即数范围，使用大立即数加载
-                        // 使用x17作为临时物理寄存器（调用约定中的临时寄存器）
-                        int tempReg = 17; // x17
+                        // 使用x16作为临时物理寄存器（避免与其他地方的x17冲突）
+                        int tempReg = RegisterManager::getPhysicalRegister(16); // x16
 
                         // 获取大立即数加载指令序列
                         auto loadSeq = loadLargeImmediate(absOffset, tempReg, ARMRegType::POINTER);
