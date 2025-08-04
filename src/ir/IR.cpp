@@ -525,17 +525,19 @@ void ReturnInst::print(std::ostream &os) const {
 void UncondBrInst::print(std::ostream &os) const {
   os << "br label %";
   printBlockName(os, getBlock());
-  auto args = getArguments();
-  auto b = args.begin(), e = args.end();
-  if (b != e) {
-    os << '(';
-    printOperand(os, *b);
-    for (auto arg : make_range(std::next(b), e)) {
-      os << ", ";
-      printOperand(os, arg);
-    }
-    os << ')';
-  }
+  // 在LLVM IR中，无条件跳转指令不应该带参数
+  // 参数传递通过PHI节点处理，所以这里不打印参数
+  // auto args = getArguments();
+  // auto b = args.begin(), e = args.end();
+  // if (b != e) {
+  //   os << '(';
+  //   printOperand(os, *b);
+  //   for (auto arg : make_range(std::next(b), e)) {
+  //     os << ", ";
+  //     printOperand(os, arg);
+  //   }
+  //   os << ')';
+  // }
 }
 
 void CondBrInst::print(std::ostream &os) const {
