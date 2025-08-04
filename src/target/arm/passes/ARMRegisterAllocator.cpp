@@ -922,17 +922,35 @@ namespace ARM
 
         Utils::Debug::debug("处理溢出" + std::string(isFloatReg ? "浮点" : "整数") + "寄存器 " + RegPrinter::formatVReg(spilledVReg));
 
-        // 参考旧实现的正确溢出处理逻辑
-        // 1. 为溢出寄存器分配栈空间
+        // 计算正确的spill区域起始偏移
+        // spill区域应该在callee-saved和caller-saved区域之后
+        int calleeSavedSize = 16; // x29, x30
+        if (!func->usedCalleesaved.empty()) {
+            int additionalRegs = func->usedCalleesaved.size();
+            calleeSavedSize += ((additionalRegs + 1) / 2) * 16;
+        }
+
+        int callerSavedSize = 0;
+        if (!func->usedCallersaved.empty()) {
+            callerSavedSize = func->usedCallersaved.size() * 8;
+            callerSavedSize = (callerSavedSize + 15) & ~15; // 16B 对齐
+        }
+
+        int spillAreaStart = calleeSavedSize + callerSavedSize;
+
+        // 为溢出寄存器分配栈空间
         // ARM64要求8字节对齐，直接按8字节递增，避免重复对齐
         spillSlotOffset += 8;
-        int offset = -spillSlotOffset;
+        int offset = -(spillAreaStart + spillSlotOffset);
 
-        // 2. 记录溢出寄存器
+        // 记录溢出寄存器
         func->spilledRegs.insert(spilledVReg);
 
-        // 3. 插入load/store指令（参考旧实现的正确逻辑）
+        // 插入load/store指令
         func->setSpillSlot(spilledVReg, offset);
+
+        Utils::Debug::debug("为溢出寄存器 " + RegPrinter::formatVReg(spilledVReg) +
+                           " 分配栈槽偏移: " + std::to_string(offset));
 
         // 标记此虚拟寄存器已处理，从溢出集合中移除
         if (isFloatReg)
