@@ -585,7 +585,16 @@ int main(int argc, char **argv)
         }
         Utils::Debug::info("Stack layout calculation completed");
 
-        // 3. resolveFrameIndices（RA后）：FrameIndex → [fp, offset]
+        // 3. resolveSpillSlots（RA后）：SPILL_SLOT → [fp, offset]
+        Utils::Debug::info("Resolving SpillSlots...");
+        for (auto& func : armModule->getFunctions()) {
+            if (!func->getExternal()) {
+                armModule->resolveSpillSlots(func.get());
+            }
+        }
+        Utils::Debug::info("SpillSlot resolution completed");
+
+        // 4. resolveFrameIndices（RA后）：FrameIndex → [fp, offset]
         Utils::Debug::info("Resolving FrameIndices...");
         for (auto& func : armModule->getFunctions()) {
             if (!func->getExternal()) {

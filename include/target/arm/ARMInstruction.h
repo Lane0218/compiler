@@ -56,6 +56,7 @@ enum class ARMOperandType {
     SHIFT,          // 移位操作数
     LARGEIMM,       // 大立即数
     FRAME_INDEX,    // 抽象的栈槽 ID
+    SPILL_SLOT,     // 溢出寄存器槽占位符
     NONE            // 无操作数
 };
 
@@ -107,6 +108,15 @@ public:
         op.type = ARMOperandType::FRAME_INDEX;
         op.value = fi;
         op.offset = offset;
+        return op;
+    }
+
+    // 创建SpillSlot操作数
+    static ARMOperand createSpillSlotOperand(int vreg) {
+        ARMOperand op;
+        op.type = ARMOperandType::SPILL_SLOT;
+        op.value = vreg; // 存储虚拟寄存器编号
+        op.offset = 0;
         return op;
     }
     
@@ -264,6 +274,8 @@ public:
     bool isCondition() const { return type == ARMOperandType::CONDITION; }
 
     bool isFrameIndex() const { return type == ARMOperandType::FRAME_INDEX; }
+
+    bool isSpillSlot() const { return type == ARMOperandType::SPILL_SLOT; }
 
     bool isAlloca() const { return ifAlloca; }
 

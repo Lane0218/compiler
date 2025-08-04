@@ -75,7 +75,7 @@ namespace ARM
         }
 
         // 3. 寄存器分配（支持溢出处理）
-        int  maxAttempts = 100; // 增加最大尝试次数，支持更多溢出（处理极端复杂函数）
+        int  maxAttempts = 500; // 大幅增加最大尝试次数，支持更多溢出（处理极端复杂函数如30_many_dimensions）
         int  attempt = 1;
         bool success = false;
 
@@ -130,7 +130,6 @@ namespace ARM
                 {
                     Utils::Debug::error("寄存器分配失败但没有溢出候选");
                     success = false;
-                    exit(1);
                     break; // 跳出循环
                 }
             }
@@ -848,12 +847,7 @@ namespace ARM
 
         int spillAreaStart = calleeSavedSize + callerSavedSize;
 
-        // 为溢出寄存器分配栈空间
-        // ARM64要求8字节对齐，直接按8字节递增，避免重复对齐
-        spillSlotOffset += 8;
-        int offset = -(spillAreaStart + spillSlotOffset);
-
-        // 记录溢出寄存器
+        // 记录溢出寄存器到函数级别
         func->spilledRegs.insert(spilledVReg);
 
         // 设置栈槽偏移（不插入指令，指令插入在单独阶段进行）
@@ -932,6 +926,7 @@ namespace ARM
                         ldrInst->addOperand(memOperand);
 
                         newInstructions.push_back(std::move(ldrInst));
+                        newInstructions.push_back(std::move(ldrInst));
 
                         Utils::Debug::verbose("插入LDR: " + RegPrinter::formatVReg(spilledVReg) + " <- [x29, #" + std::to_string(stackOffset) + "]");
                     }
@@ -961,6 +956,7 @@ namespace ARM
                         auto memOperand = handleLargeOffset(stackOffset, 29, newInstructions, func);
                         strInst->addOperand(memOperand);
 
+                        newInstructions.push_back(std::move(strInst));
                         newInstructions.push_back(std::move(strInst));
 
                         Utils::Debug::verbose("插入STR: " + RegPrinter::formatVReg(spilledVReg) + " -> [x29, #" + std::to_string(stackOffset) + "]");
