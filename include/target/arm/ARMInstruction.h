@@ -55,6 +55,7 @@ enum class ARMOperandType {
     CONDITION,      // 条件码操作数
     SHIFT,          // 移位操作数
     LARGEIMM,       // 大立即数
+    FRAME_INDEX,    // 抽象的栈槽 ID
     NONE            // 无操作数
 };
 
@@ -98,6 +99,15 @@ public:
     // 创建xzr寄存器操作数（零寄存器）
     static ARMOperand createZeroRegister() {
         return createRegister(RegisterManager::getPhysicalRegister(31), ARMRegType::POINTER); // x31零寄存器
+    }
+
+    // 创建FrameIndex操作数
+    static ARMOperand createFIOPerand(int fi, int offset=0) {
+        ARMOperand op;
+        op.type = ARMOperandType::FRAME_INDEX;
+        op.value = fi;
+        op.offset = offset;
+        return op;
     }
     
     // 创建立即数操作数
@@ -252,8 +262,8 @@ public:
     
     // 判断是否为条件码操作数
     bool isCondition() const { return type == ARMOperandType::CONDITION; }
-    
 
+    bool isFrameIndex() const { return type == ARMOperandType::FRAME_INDEX; }
 
     bool isAlloca() const { return ifAlloca; }
 
@@ -310,6 +320,18 @@ public:
     
     // 添加操作数
     void addOperand(const ARMOperand& operand) { operands.push_back(operand); }
+    
+    // 设置操作数
+    void setOperand(size_t index, const ARMOperand& operand) {
+        if (index < operands.size()) {
+            operands[index] = operand;
+        }
+    }
+    
+    // 获取操作数引用（用于修改）
+    ARMOperand& getOperandRef(size_t index) {
+        return operands.at(index);
+    }
     
     // 设置条件码
     void setCondition(ARMCondition cond) { condition = cond; }

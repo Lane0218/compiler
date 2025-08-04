@@ -1,6 +1,7 @@
 // MIR核心数据结构
 #include "MIR.h"
 #include "Debug.h"
+#include "Register.h"
 #include <algorithm>
 #include <cassert>
 
@@ -164,7 +165,7 @@ bool MachineOperand::isRegister() const
 
 bool MachineOperand::isAllocatedRegister() const
 {
-    return type == OperandType::Register;
+    return type == OperandType::Register && RegisterManager::isAllocatedRegister(value.reg.id);
 }
 
 bool MachineOperand::isImmediate() const
@@ -257,6 +258,10 @@ MachineInstruction::MachineInstruction(MachineOpcode op)
     case MachineOpcode::MUL:
     case MachineOpcode::FADD:
     case MachineOpcode::FMUL:
+    case MachineOpcode::CMP_EQ:
+    case MachineOpcode::CMP_NE:
+    case MachineOpcode::FCMP_EQ:
+    case MachineOpcode::FCMP_NE:
         isCommutative = true;
         break;
     default:
@@ -792,10 +797,30 @@ std::string opcodeToString(MachineOpcode opcode)
         return "fmul";
     case MachineOpcode::FDIV:
         return "fdiv";
-    case MachineOpcode::CMP:
-        return "cmp";
-    case MachineOpcode::FCMP:
-        return "fcmp";
+    case MachineOpcode::CMP_EQ:
+        return "cmp.eq";
+    case MachineOpcode::CMP_NE:
+        return "cmp.ne";
+    case MachineOpcode::CMP_LT:
+        return "cmp.lt";
+    case MachineOpcode::CMP_GT:
+        return "cmp.gt";
+    case MachineOpcode::CMP_LE:
+        return "cmp.le";
+    case MachineOpcode::CMP_GE:
+        return "cmp.ge";
+    case MachineOpcode::FCMP_EQ:
+        return "fcmp.eq";
+    case MachineOpcode::FCMP_NE:
+        return "fcmp.ne";
+    case MachineOpcode::FCMP_LT:
+        return "fcmp.lt";
+    case MachineOpcode::FCMP_GT:
+        return "fcmp.gt";
+    case MachineOpcode::FCMP_LE:
+        return "fcmp.le";
+    case MachineOpcode::FCMP_GE:
+        return "fcmp.ge";
     case MachineOpcode::MOVE:
         return "move";
     case MachineOpcode::COPY:
