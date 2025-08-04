@@ -1,6 +1,7 @@
 #include "IRPassInfo.h"
 #include "analysis/DominatorTree.h"
 #include "analysis/LoopAnalysis.h"
+#include "utils/Debug.h"
 #include <iostream>
 
 namespace IRpass {
@@ -22,7 +23,7 @@ void CallGraphInfo::performAnalysis() {
     
     // 这里需要实现调用图分析逻辑
     // 暂时留空，等待 CallGraphAnalysis 实现
-    std::cout << "CallGraph analysis not implemented yet" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "CallGraph analysis not implemented yet");
 }
 
 // SideEffectInfo 实现
@@ -31,7 +32,7 @@ void SideEffectInfo::performAnalysis() {
     
     // 这里需要实现副作用分析逻辑
     // 暂时留空，等待 SideEffectAnalysis 实现
-    std::cout << "SideEffect analysis not implemented yet" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "SideEffect analysis not implemented yet");
 }
 
 void LoopInfo::performAnalysis() {

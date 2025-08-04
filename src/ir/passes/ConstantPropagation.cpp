@@ -1,4 +1,5 @@
 #include "passes/ConstantPropagation.h"
+#include "utils/Debug.h"
 
 using namespace sysy;
 
@@ -235,7 +236,7 @@ void ConstantPropagationAnalysis::clearState() {
 void ConstantPropagationAnalysis::cleanupDeletedInstructions(const std::vector<Instruction*>& deletedInstructions) {
     if (deletedInstructions.empty()) return;
 
-    std::cout << "[ConstantPropagation] 清理已删除指令的状态" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ConstantPropagation] 清理已删除指令的状态");
 
     // 创建已删除指令的集合，用于快速查找
     std::unordered_set<Instruction*> deletedInstSet(deletedInstructions.begin(), deletedInstructions.end());
@@ -258,7 +259,7 @@ void ConstantPropagationAnalysis::cleanupDeletedInstructions(const std::vector<I
         valueState.erase(value);
     }
 
-    std::cout << "[ConstantPropagation] 清理了 " << toRemove.size() << " 个已删除指令的状态" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ConstantPropagation] 清理了 " + std::to_string(toRemove.size()) + " 个已删除指令的状态");
 }
 
 // ConstantPropagation Pass 实现
@@ -266,7 +267,7 @@ bool ConstantPropagation::runOnTarget(sysy::Function* function) {
     if (!function) return false;
 
     bool changed = false;
-    std::cout << "[ConstantPropagation] 开始常量传播: " << function->getName() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ConstantPropagation] 开始常量传播: " + function->getName());
 
     // 创建分析实例
     analysis = std::make_unique<ConstantPropagationAnalysis>(function);
@@ -311,8 +312,7 @@ bool ConstantPropagation::runOnTarget(sysy::Function* function) {
                     std::string op1 = getNameOrPtr(inst->getOperand(0));
                     std::string op2 = inst->getNumOperands() > 1 ? getNameOrPtr(inst->getOperand(1)) : "";
                     std::string constname = getNameOrPtr(newInfo.constantValue);
-                    std::cout << inst->getOpcodeName() << " " << op1 << " " << op2 << " ";
-                    std::cout << "is replace to " << constname << std::endl;
+                    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, inst->getOpcodeName() + " " + op1 + " " + op2 + " is replace to " + constname);
                     changed = true;
                 }
             } catch (...) {
@@ -330,9 +330,9 @@ bool ConstantPropagation::runOnTarget(sysy::Function* function) {
         }
     }
 
-    std::cout << "[ConstantPropagation] 完成: " << function->getName()
-              << " 替换了 " << toReplace.size() << " 个常量"
-              << (changed ? " (有变化)" : " (无变化)") << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ConstantPropagation] 完成: " + function->getName() +
+                    " 替换了 " + std::to_string(toReplace.size()) + " 个常量" +
+                    (changed ? " (有变化)" : " (无变化)"));
 
     return changed;
 }

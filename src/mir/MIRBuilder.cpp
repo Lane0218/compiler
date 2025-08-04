@@ -626,16 +626,48 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
             bool onlyUsedForBranch = true;
 
             // 检查这个比较指令的所有使用
+            // 创建uses的副本以避免在遍历过程中修改原列表
+            std::vector<sysy::Use*> usesCopy;
             for (auto use : binInst->getUses()) {
+                // 验证use的有效性
+                if (use && use->getUser() && use->getValue() == binInst) {
+                    usesCopy.push_back(use);
+                }
+            }
+
+            for (auto use : usesCopy) {
                 sysy::User* user = use->getUser();
-                if (auto condBrInst = dynamic_cast<sysy::CondBrInst*>(user)) {
-                    continue;
-                } else if (auto uncondBrInst = dynamic_cast<sysy::UncondBrInst*>(user)) {
-                    continue;
-                } else if (auto zextInst = dynamic_cast<sysy::ZextInst*>(user)) {
+
+                // 再次验证user指针的有效性
+                if (!user) {
                     onlyUsedForBranch = false;
                     break;
-                } else {
+                }
+
+                // 检查user是否已被标记为删除
+                if (auto inst = dynamic_cast<sysy::Instruction*>(user)) {
+                    if (inst->deleted) {
+                        // 跳过已删除的指令
+                        continue;
+                    }
+                }
+
+                // 使用try-catch保护dynamic_cast调用
+                try {
+                    if (dynamic_cast<sysy::CondBrInst*>(user)) {
+                        continue;
+                    } else if (dynamic_cast<sysy::UncondBrInst*>(user)) {
+                        continue;
+                    } else if (dynamic_cast<sysy::ZextInst*>(user)) {
+                        onlyUsedForBranch = false;
+                        break;
+                    } else {
+                        onlyUsedForBranch = false;
+                        break;
+                    }
+                } catch (...) {
+                    // 如果dynamic_cast失败，说明指针无效
+                    std::cerr << "[WARNING] MIRBuilder: Invalid user pointer detected, skipping" << std::endl;
                     onlyUsedForBranch = false;
                     break;
                 }

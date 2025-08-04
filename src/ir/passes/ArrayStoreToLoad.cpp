@@ -1,4 +1,5 @@
 #include "ir/passes/ArrayStoreToLoad.h"
+#include "utils/Debug.h"
 #include <iostream>
 #include <vector>
 #include <algorithm>
@@ -9,7 +10,7 @@ bool ArrayStoreToLoadPass::runOnTarget(sysy::Function* function) {
     if (!function) return false;
 
     bool changed = false;
-    std::cout << "[ArrayStoreToLoad] 开始数组Store-to-Load传播优化" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ArrayStoreToLoad] 开始数组Store-to-Load传播优化");
 
     // 遍历每个基本块
     for (auto& block : function->getBasicBlocks()) {
@@ -19,9 +20,9 @@ bool ArrayStoreToLoadPass::runOnTarget(sysy::Function* function) {
     }
 
     if (changed) {
-        std::cout << "[ArrayStoreToLoad] 数组Store-to-Load传播优化完成" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ArrayStoreToLoad] 数组Store-to-Load传播优化完成");
     } else {
-        std::cout << "[ArrayStoreToLoad] 未发现可优化的Store-to-Load模式" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ArrayStoreToLoad] 未发现可优化的Store-to-Load模式");
     }
 
     return changed;
@@ -45,7 +46,7 @@ bool ArrayStoreToLoadPass::processBasicBlock(sysy::BasicBlock* block) {
                 std::string key = getGEPKey(gep);
                 if (!key.empty()) {
                     storeMap[key] = store->getValue();
-                    std::cout << "[ArrayStoreToLoad] 记录store: " << key << std::endl;
+                    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ArrayStoreToLoad] 记录store: " + key);
                 }
             }
         } else if (auto load = dynamic_cast<sysy::LoadInst*>(inst)) {
@@ -56,8 +57,7 @@ bool ArrayStoreToLoadPass::processBasicBlock(sysy::BasicBlock* block) {
                     // 找到对应的store值，进行传播
                     sysy::Value* storeValue = storeMap[key];
                     
-                    std::cout << "[ArrayStoreToLoad] Store-to-Load传播: " << key 
-                              << " -> " << storeValue->getName() << std::endl;
+                    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ArrayStoreToLoad] Store-to-Load传播: " + key + " -> " + storeValue->getName());
                     
                     // 替换load的所有使用
                     load->replaceAllUsesWith(storeValue);

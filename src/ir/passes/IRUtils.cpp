@@ -1,4 +1,5 @@
 #include "passes/IRUtils.h"
+#include "utils/Debug.h"
 #include <iostream>
 #include <string>
 #include <unordered_set>
@@ -23,22 +24,19 @@ static std::string getNameOrPtr(sysy::Value* value) {
 // 删除指令的安全实现
 void removeInstruction(sysy::Instruction* inst) {
     if (!inst) {
-        std::cout << "[WARNING] removeInstruction: null instruction" << std::endl;
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[WARNING] removeInstruction: null instruction");
         return;
     }
     
-    std::cout << "[DEBUG] Removing instruction: " << inst;
-    if (inst->hasName()) {
-        std::cout << " (" << inst->getName() << ")";
-    }
-    std::cout << std::endl;
+    std::string instName = inst->hasName() ? " (" + inst->getName() + ")" : "";
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[DEBUG] Removing instruction: " + std::to_string(reinterpret_cast<uintptr_t>(inst)) + instName);
     
     try {
         // 1. 先处理该指令的所有使用（如果有的话）
         // 注意：通常删除指令前应该已经调用了 replaceAllUsesWith
         if (!inst->getUses().empty()) {
-            std::cout << "[WARNING] removeInstruction: instruction still has " 
-                      << inst->getUses().size() << " uses!" << std::endl;
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[WARNING] removeInstruction: instruction still has " +
+                           std::to_string(inst->getUses().size()) + " uses!");
             // 可以选择抛出异常或继续执行
         }
         
@@ -54,19 +52,19 @@ void removeInstruction(sysy::Instruction* inst) {
             for (auto it = instList.begin(); it != instList.end(); ++it) {
                 if (it->get() == inst) {
                     instList.erase(it);
-                    std::cout << "[DEBUG] Instruction successfully removed from block" << std::endl;
+                    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[DEBUG] Instruction successfully removed from block");
                     return;
                 }
             }
-            std::cout << "[ERROR] removeInstruction: instruction not found in block" << std::endl;
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_OPT, "[ERROR] removeInstruction: instruction not found in block");
         } else {
-            std::cout << "[ERROR] removeInstruction: instruction has no parent block" << std::endl;
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_OPT, "[ERROR] removeInstruction: instruction has no parent block");
         }
-        
+
     } catch (const std::exception& e) {
-        std::cout << "[ERROR] removeInstruction: exception: " << e.what() << std::endl;
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_OPT, "[ERROR] removeInstruction: exception: " + std::string(e.what()));
     } catch (...) {
-        std::cout << "[ERROR] removeInstruction: unknown exception" << std::endl;
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_OPT, "[ERROR] removeInstruction: unknown exception");
     }
 }
 
@@ -278,7 +276,7 @@ void cloneInstructions(sysy::BasicBlock* src, sysy::BasicBlock* dst, std::map<sy
 void removeBasicBlockSafe(sysy::BasicBlock* block) {
     if (!block) return;
 
-    std::cout << "[IRUtils] 删除基本块: " << block->getName() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 删除基本块: " + block->getName());
 
     // 0. 预清理：在删除基本块之前，先清理所有phi节点中对该基本块的引用
     // 这是从SCCP移植过来的关键逻辑
@@ -296,13 +294,13 @@ void removeBasicBlockSafe(sysy::BasicBlock* block) {
                     // 检查phi节点是否引用了要删除的基本块
                     for (int i = phi->getNumIncomings() - 1; i >= 0; i--) {
                         if (phi->getIncomingBlock(i) == block) {
-                            std::cout << "[IRUtils] 预清理: 从phi节点中移除要删除基本块的引用: "
-                                      << getNameOrPtr(phi) << " -> " << block->getName() << std::endl;
+                            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 预清理: 从phi节点中移除要删除基本块的引用: " +
+                                           getNameOrPtr(phi) + " -> " + block->getName());
 
                             // 检查是否是自引用的情况
                             sysy::Value* incomingValue = phi->getIncomingValue(i);
                             if (incomingValue == phi) {
-                                std::cout << "[IRUtils] 检测到自引用phi节点，特殊处理: " << getNameOrPtr(phi) << std::endl;
+                                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 检测到自引用phi节点，特殊处理: " + getNameOrPtr(phi));
                                 // 对于自引用的情况，直接移除操作数，不调用removeIncomingValue
                                 phi->removeOperand(i * 2);     // 移除值
                                 phi->removeOperand(i * 2);     // 移除基本块
@@ -319,7 +317,7 @@ void removeBasicBlockSafe(sysy::BasicBlock* block) {
         // 检查并处理变成无效的phi节点
         for (auto* phi : phisToCheck) {
             if (phi->getNumIncomings() == 0) {
-                std::cout << "[IRUtils] 预清理后phi节点变为空，删除: " << getNameOrPtr(phi) << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 预清理后phi节点变为空，删除: " + getNameOrPtr(phi));
                 // 删除空的phi节点
                 phi->dropAllUses();
                 if (phi->getParent()) {
@@ -329,14 +327,14 @@ void removeBasicBlockSafe(sysy::BasicBlock* block) {
                 // 如果phi节点只有一个incoming，可以用该值替换整个phi节点
                 sysy::Value* singleValue = phi->getIncomingValue(0);
                 if (singleValue && singleValue != phi) {
-                    std::cout << "[IRUtils] 预清理后phi节点只有一个incoming，替换: "
-                              << getNameOrPtr(phi) << " -> " << getNameOrPtr(singleValue) << std::endl;
+                    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 预清理后phi节点只有一个incoming，替换: " +
+                                    getNameOrPtr(phi) + " -> " + getNameOrPtr(singleValue));
 
                     // 检查是否会形成循环引用
                     bool hasCircularRef = false;
                     for (auto use : phi->getUses()) {
                         if (use->getUser() == singleValue) {
-                            std::cout << "[IRUtils] 检测到循环引用，保持phi节点不变: " << getNameOrPtr(phi) << std::endl;
+                            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 检测到循环引用，保持phi节点不变: " + getNameOrPtr(phi));
                             hasCircularRef = true;
                             break;
                         }
@@ -369,7 +367,7 @@ void removeBasicBlockSafe(sysy::BasicBlock* block) {
 
             if (thenBlock == block && elseBlock == block) {
                 // 两个分支都指向要删除的块
-                std::cout << "[IRUtils] 条件跳转的两个分支都指向要删除的块，转换为无条件跳转" << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 条件跳转的两个分支都指向要删除的块，转换为无条件跳转");
 
                 if (!block->getSuccessors().empty()) {
                     pred->removeInstructionSafe(terminator);
@@ -385,7 +383,7 @@ void removeBasicBlockSafe(sysy::BasicBlock* block) {
 
             } else if (thenBlock == block) {
                 // then 分支指向要删除的块，转换为无条件跳转到 else 分支
-                std::cout << "[IRUtils] 条件跳转的 then 分支指向要删除的块，转换为无条件跳转到 else 分支" << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 条件跳转的 then 分支指向要删除的块，转换为无条件跳转到 else 分支");
 
                 pred->removeInstructionSafe(terminator);
                 sysy::IRBuilder builder(pred);
@@ -396,7 +394,7 @@ void removeBasicBlockSafe(sysy::BasicBlock* block) {
 
             } else if (elseBlock == block) {
                 // else 分支指向要删除的块，转换为无条件跳转到 then 分支
-                std::cout << "[IRUtils] 条件跳转的 else 分支指向要删除的块，转换为无条件跳转到 then 分支" << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 条件跳转的 else 分支指向要删除的块，转换为无条件跳转到 then 分支");
 
                 pred->removeInstructionSafe(terminator);
                 sysy::IRBuilder builder(pred);
@@ -408,8 +406,8 @@ void removeBasicBlockSafe(sysy::BasicBlock* block) {
 
         } else if (auto* br = dynamic_cast<sysy::UncondBrInst*>(terminator)) {
             // 无条件跳转指向要删除的块
-            std::cout << "[IRUtils] 发现无条件跳转指向要删除的块: "
-                      << pred->getName() << " -> " << block->getName() << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 发现无条件跳转指向要删除的块: " +
+                            pred->getName() + " -> " + block->getName());
 
             // 只有当要删除的块有且仅有一个后继时，才重定向
             if (block->getSuccessors().size() == 1) {
@@ -473,7 +471,7 @@ void removeBasicBlockSafe(sysy::BasicBlock* block) {
     // 5. 从函数中移除基本块
     block->getParent()->removeBasicBlock(block);
 
-    std::cout << "[IRUtils] 成功删除基本块: " << block->getName() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 成功删除基本块: " + block->getName());
 }
 
 // 清理phi节点中来自指定前驱的incoming值（从SCCP移植）
@@ -498,7 +496,7 @@ void removePhiIncomingFrom(sysy::BasicBlock* block, sysy::BasicBlock* pred) {
                 for (int i = 0; i < phi->getNumIncomings(); ++i) {
                     if (phi->getIncomingBlock(i) == pred && phi->getIncomingValue(i) == phi) {
                         hasSelfReference = true;
-                        std::cout << "[IRUtils] 检测到自引用phi节点，特殊处理: " << getNameOrPtr(phi) << std::endl;
+                        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 检测到自引用phi节点，特殊处理: " + getNameOrPtr(phi));
                         // 对于自引用的情况，直接移除操作数，不调用removeIncomingValue
                         phi->removeOperand(i * 2);     // 移除值
                         phi->removeOperand(i * 2);     // 移除基本块
@@ -511,13 +509,12 @@ void removePhiIncomingFrom(sysy::BasicBlock* block, sysy::BasicBlock* pred) {
                     phi->removeIncomingValue(pred);
                 }
 
-                std::cout << "[IRUtils] 从 phi 节点移除不可达分支: "
-                            << block->getName() << " -> " << pred->getName() << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 从 phi 节点移除不可达分支: " +
+                                block->getName() + " -> " + pred->getName());
 
                 // 检查 phi 节点是否还有操作数
                 if (phi->getNumIncomings() == 0) {
-                    std::cout << "[IRUtils] phi 节点没有操作数了，标记删除: "
-                                << phi->getName() << std::endl;
+                    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] phi 节点没有操作数了，标记删除: " + phi->getName());
                     phisToRemove.insert(phi);
                 } else if (phi->getNumIncomings() == 1) {
                     // 如果 phi 节点只有一个操作数，可以用该操作数替换整个 phi 节点
@@ -525,23 +522,21 @@ void removePhiIncomingFrom(sysy::BasicBlock* block, sysy::BasicBlock* pred) {
                     std::string singleName = getNameOrPtr(singleValue);
                     std::string phiName = getNameOrPtr(phi);
 
-                    std::cout << "[IRUtils] phi 节点"<<phiName<<"只有一个操作数，用 "
-                                << singleName << " 替换 "
-                                <<std::endl;
-                    std::cout << "[IRUtils] 调试: phi指针=" << phi << " singleValue指针=" << singleValue << std::endl;
+                    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] phi 节点" + phiName + "只有一个操作数，用 " + singleName + " 替换");
+                    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 调试: phi指针=" + std::to_string(reinterpret_cast<uintptr_t>(phi)) + " singleValue指针=" + std::to_string(reinterpret_cast<uintptr_t>(singleValue)));
 
                     // 检查是否是自引用
                     if (singleValue == phi) {
-                        std::cout << "[IRUtils] 检测到自引用，phi节点"<<phiName<<"引用自己，标记删除" << std::endl;
+                        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 检测到自引用，phi节点" + phiName + "引用自己，标记删除");
                         phisToRemove.insert(phi);
                     } else {
-                        std::cout << "[IRUtils] 执行替换操作" << std::endl;
+                        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 执行替换操作");
 
                         // 检查是否会形成循环引用
                         bool hasCircularRef = false;
                         for (auto use : phi->getUses()) {
                             if (use->getUser() == singleValue) {
-                                std::cout << "[IRUtils] 检测到循环引用: phi -> singleValue -> phi，跳过替换和删除" << std::endl;
+                                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 检测到循环引用: phi -> singleValue -> phi，跳过替换和删除");
                                 hasCircularRef = true;
                                 break;
                             }
@@ -553,7 +548,7 @@ void removePhiIncomingFrom(sysy::BasicBlock* block, sysy::BasicBlock* pred) {
                             phisToRemove.insert(phi);
                         } else {
                             // 有循环引用，不删除phi节点，保持原状
-                            std::cout << "[IRUtils] 保持循环引用的phi节点不变: " << phiName << std::endl;
+                            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[IRUtils] 保持循环引用的phi节点不变: " + phiName);
                         }
                     }
                 }

@@ -3,6 +3,7 @@
 #include "analysis/LoopAnalysis.h"
 #include "IRBuilder.h"
 #include "passes/IRUtils.h"
+#include "utils/Debug.h"
 #include <vector>
 #include <unordered_map>
 #include <iostream>
@@ -19,14 +20,14 @@ void runLoopUnroll(sysy::Function* function, IRPassInfoManager* passInfo) {
 }
 
 void LoopUnrollContext::run(sysy::Function* func, IRPassInfoManager* tp) {
-    std::cout << "[LoopUnroll] 进入 LoopUnrollContext::run" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 进入 LoopUnrollContext::run");
     // 假设LoopInfo已通过其他Pass计算
     LoopInfo* lpctx = tp ? tp->getLoopInfo(func) : nullptr;
     if (!lpctx) {
         return;
     }
     auto loops = lpctx->getLoops();
-    std::cout << "[LoopUnroll] 获取到 loops 数量: " << loops.size() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 获取到 loops 数量: " + std::to_string(loops.size()));
     // 从内到外处理循环（内层优先）
     for (auto* loop : loops) {
         runInnerToOuter(loop, func);
@@ -35,22 +36,22 @@ void LoopUnrollContext::run(sysy::Function* func, IRPassInfoManager* tp) {
 
 void LoopUnrollContext::runInnerToOuter(Loop* loop, sysy::Function* func) {
     // 输出当前循环头块名
-    std::cout << "[LoopUnroll] 处理循环头块: " << loop->header->getName() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 处理循环头块: " + loop->header->getName());
     // 输出子循环信息
     auto& subLoops = loop->getSubLoops();
     if (!subLoops.empty()) {
-        std::cout << "[LoopUnroll] 子循环: ";
+        std::string subLoopNames = "[LoopUnroll] 子循环: ";
         for (auto* subLoop : subLoops) {
-            std::cout << subLoop->header->getName() << " ";
+            subLoopNames += subLoop->header->getName() + " ";
         }
-        std::cout << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, subLoopNames);
     }
     // 先递归处理所有子循环
     for (auto* subLoop : subLoops) {
         runInnerToOuter(subLoop, func);
     }
     // 再处理当前循环
-    std::cout << "[LoopUnroll] 即将处理循环，头块: " << loop->header->getName() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 即将处理循环，头块: " + loop->header->getName());
     runOnLoop(loop, func);
 }
 
@@ -85,16 +86,16 @@ bool LoopUnrollContext::isConstBound(Loop* loop) {
 }
 
 void LoopUnrollContext::runOnLoop(Loop* loop, sysy::Function* func) {
-    std::cout << "[LoopUnroll] 处理循环，头块: " << loop->header->getName() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 处理循环，头块: " + loop->header->getName());
     if (!shouldUnroll(loop)) {
-        std::cout << "[LoopUnroll] 跳过：不满足展开条件" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 跳过：不满足展开条件");
         return;
     }
     if (isConstBound(loop)) {
-        std::cout << "[LoopUnroll] 常量边界循环，尝试完全/部分展开" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 常量边界循环，尝试完全/部分展开");
         constUnroll(loop, func);
     } /*else {
-        std::cout << "[LoopUnroll] 动态边界循环，尝试部分展开" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 动态边界循环，尝试部分展开");
         dynamicUnroll(loop, func);
     }*/
 }
@@ -112,12 +113,12 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     }
 
     // 调试输出
-    std::cout << "[LoopUnroll][Debug] header: " 
-              << (header ? header->getName() : "nullptr") << " (" << header << ")" << std::endl;
-    std::cout << "[LoopUnroll][Debug] latch: " 
-              << (latch ? latch->getName() : "nullptr") << " (" << latch << ")" << std::endl;
-    std::cout << "[LoopUnroll][Debug] preheader: " 
-              << (preheader ? preheader->getName() : "nullptr") << " (" << preheader << ")" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] header: " +
+                    (header ? header->getName() : "nullptr") + " (" + std::to_string(reinterpret_cast<uintptr_t>(header)) + ")");
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] latch: " +
+                    (latch ? latch->getName() : "nullptr") + " (" + std::to_string(reinterpret_cast<uintptr_t>(latch)) + ")");
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] preheader: " +
+                    (preheader ? preheader->getName() : "nullptr") + " (" + std::to_string(reinterpret_cast<uintptr_t>(preheader)) + ")");
 
     sysy::BasicBlock* exit = loop->exits.empty() ? nullptr : *loop->exits.begin();
 
@@ -151,12 +152,12 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     if (!init || !step) return;
     int stride = step->getInt();
     int unrollFactor = getBestUnrollFactor(loop);
-    std::cout << "[LoopUnroll][Debug] 展开因子: " << unrollFactor << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] 展开因子: " + std::to_string(unrollFactor));
 
     
     // 3. 新建主循环头
     std::string newHeaderName = header->getName() + ".unrolled";
-    std::cout << "[LoopUnroll][Debug] 创建新基本块: " << newHeaderName << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] 创建新基本块: " + newHeaderName);
     sysy::BasicBlock* newHeader = func->addBasicBlock(newHeaderName);
 
     // 4. 新归纳变量
@@ -187,15 +188,15 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         }
     }
 
-    std::cout << "[LoopUnroll][Debug] loop->getBlocks() 内容: ";
+    std::string blockNames = "[LoopUnroll][Debug] loop->getBlocks() 内容: ";
     for (auto* bb : loop->getBlocks()) {
-        std::cout << bb->getName() << " ";
+        blockNames += bb->getName() + " ";
     }
-    std::cout << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, blockNames);
     
     // 9. 创建展开后的循环体
     std::string unrolledBodyName = latch->getName() + ".unrolled_body";
-    std::cout << "[LoopUnroll][Debug] 创建新基本块: " << unrolledBodyName << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] 创建新基本块: " + unrolledBodyName);
     sysy::BasicBlock* unrolledBody = func->addBasicBlock(unrolledBodyName);
     
     // 10. 设置newHeader跳转到unrolledBody
@@ -213,22 +214,22 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
             bodyBlocks.push_back(bb);
         }
     }
-    std::cout << "[LoopUnroll][Debug] 循环体基本块数量: " << bodyBlocks.size() << std::endl;
-    std::cout << "[LoopUnroll][Debug] 循环体基本块列表: ";
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] 循环体基本块数量: " + std::to_string(bodyBlocks.size()));
+    std::string bodyBlockNames = "[LoopUnroll][Debug] 循环体基本块列表: ";
     for (auto* bb : bodyBlocks) {
-        std::cout << bb->getName() << " ";
+        bodyBlockNames += bb->getName() + " ";
     }
-    std::cout << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, bodyBlockNames);
     
     // 为每个展开迭代创建指令
-    std::cout << "[LoopUnroll][Debug] ===== 开始循环展开，展开因子: " << unrollFactor << " =====" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] ===== 开始循环展开，展开因子: " + std::to_string(unrollFactor) + " =====");
     
     // 为每个迭代创建独立的 valueMap
     std::vector<std::map<sysy::Value*, sysy::Value*>> iterationValueMaps(unrollFactor);
     
     for (int i = 0; i < unrollFactor; i++) {
-        std::cout << "[LoopUnroll][Debug] ===== 展开第 " << i << " 次 =====" << std::endl;
-        std::cout << "[LoopUnroll][Debug] unrolledIV = " << unrolledIV << ", stride = " << stride << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] ===== 展开第 " + std::to_string(i) + " 次 =====");
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] unrolledIV = " + std::to_string(reinterpret_cast<uintptr_t>(unrolledIV)) + ", stride = " + std::to_string(stride));
         
         // 为当前迭代创建归纳变量值
         sysy::Value* iterIV = bodyBuilder.createBinaryInst(
@@ -236,7 +237,7 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
             unrolledIV, 
             sysy::ConstantValue::get(i * stride)
         );
-        std::cout << "[LoopUnroll][Debug] iterIV = " << iterIV << " (i = " << i << ", iv = " << unrolledIV << ", offset = " << (i * stride) << ")" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] iterIV = " + std::to_string(reinterpret_cast<uintptr_t>(iterIV)) + " (i = " + std::to_string(i) + ", iv = " + std::to_string(reinterpret_cast<uintptr_t>(unrolledIV)) + ", offset = " + std::to_string(i * stride) + ")");
         
         // 为当前迭代创建值映射
         std::map<sysy::Value*, sysy::Value*>& valueMap = iterationValueMaps[i];
@@ -244,8 +245,8 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         
         // 克隆循环体中的每个基本块
         for (sysy::BasicBlock* origBB : bodyBlocks) {
-            std::cout << "[LoopUnroll][Debug] 克隆基本块: " << origBB->getName() << " (迭代 " << i << ")" << std::endl;
-            std::cout << "[LoopUnroll][Debug] 该基本块指令数量: " << origBB->getInstructions().size() << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] 克隆基本块: " + origBB->getName() + " (迭代 " + std::to_string(i) + ")");
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] 该基本块指令数量: " + std::to_string(origBB->getInstructions().size()));
             
             std::vector<std::pair<sysy::Instruction*, sysy::Instruction*>> tempPairs;
             
@@ -253,18 +254,18 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
             int instCount = 0;
             for (auto& instPtr : origBB->getInstructions()) {
                 if (dynamic_cast<sysy::PhiInst*>(instPtr.get()) || instPtr->isTerminator()) {
-                    std::cout << "[LoopUnroll][Debug] 跳过指令: " << instPtr.get() << " (类型: " << instPtr->getKind() << ")" << std::endl;
+                    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] 跳过指令: " + std::to_string(reinterpret_cast<uintptr_t>(instPtr.get())) + " (类型: " + std::to_string(instPtr->getKind()) + ")");
                     continue;
                 }
                 
-                std::cout << "[LoopUnroll][Debug] 处理指令 " << instCount << ": " << instPtr.get() << " (类型: " << instPtr->getKind() << ")" << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] 处理指令 " + std::to_string(instCount) + ": " + std::to_string(reinterpret_cast<uintptr_t>(instPtr.get())) + " (类型: " + std::to_string(instPtr->getKind()) + ")");
                 std::unique_ptr<sysy::Instruction> newInst = IRpass::cloneInstruction(instPtr.get());
                 if (!newInst) {
-                    std::cout << "[LoopUnroll][Debug] 警告：克隆指令失败，跳过" << std::endl;
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] 警告：克隆指令失败，跳过");
                     continue;
                 }
                 sysy::Instruction* newInstRaw = newInst.get();
-                std::cout << "[LoopUnroll][Debug] 克隆指令: " << instPtr.get() << " -> " << newInstRaw << " (迭代 " << i << ", 指令 " << instCount << ")" << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] 克隆指令: " + std::to_string(reinterpret_cast<uintptr_t>(instPtr.get())) + " -> " + std::to_string(reinterpret_cast<uintptr_t>(newInstRaw)) + " (迭代 " + std::to_string(i) + ", 指令 " + std::to_string(instCount) + ")");
                 
                 // 先插入指令到unrolledBody，然后再存储指针
                 unrolledBody->getInstructions().push_back(std::move(newInst));
@@ -273,39 +274,38 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
                 
                 // 现在可以安全地存储指针，因为指令已经在unrolledBody中了
                 tempPairs.emplace_back(instPtr.get(), newInstRaw);
-                std::cout << "[LoopUnroll][Debug] 插入指令到unrolledBody: " << newInstRaw << std::endl;
-                std::cout << "[LoopUnroll][Debug] unrolledBody指令数量: " << unrolledBody->getInstructions().size() << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] 插入指令到unrolledBody: " + std::to_string(reinterpret_cast<uintptr_t>(newInstRaw)));
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] unrolledBody指令数量: " + std::to_string(unrolledBody->getInstructions().size()));
                 instCount++;
             }
             
             // 第二阶段：替换操作数
-            std::cout << "[LoopUnroll][Debug] 开始替换操作数，tempPairs大小: " << tempPairs.size() << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] 开始替换操作数，tempPairs大小: " + std::to_string(tempPairs.size()));
             for (auto& [orig, cloned] : tempPairs) {
-                std::cout << "[LoopUnroll][Debug] 替换操作数: " << orig << " -> " << cloned << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] 替换操作数: " + std::to_string(reinterpret_cast<uintptr_t>(orig)) + " -> " + std::to_string(reinterpret_cast<uintptr_t>(cloned)));
                 for (int j = 0; j < cloned->getNumOperands(); ++j) {
                     sysy::Value* operand = cloned->getOperand(j);
                     if (valueMap.count(operand)) {
-                        std::cout << "[LoopUnroll][Debug]    替换操作数 " << j << ": " << operand << " -> " << valueMap[operand] << " (迭代 " << i << ")" << std::endl;
+                        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug]    替换操作数 " + std::to_string(j) + ": " + std::to_string(reinterpret_cast<uintptr_t>(operand)) + " -> " + std::to_string(reinterpret_cast<uintptr_t>(valueMap[operand])) + " (迭代 " + std::to_string(i) + ")");
                         cloned->setOperand(j, valueMap[operand]);
                     }
                 }
                 valueMap[orig] = cloned;
-                std::cout << "[LoopUnroll][Debug]    valueMap[" << orig << "] = " << cloned << " (迭代 " << i << ")" << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug]    valueMap[" + std::to_string(reinterpret_cast<uintptr_t>(orig)) + "] = " + std::to_string(reinterpret_cast<uintptr_t>(cloned)) + " (迭代 " + std::to_string(i) + ")");
             }
         }
     }
-    std::cout << "[LoopUnroll][Debug] ===== 循环展开完成 =====" << std::endl;
-    std::cout << "[LoopUnroll][Debug] unrolledBody最终指令数量: " << unrolledBody->getInstructions().size() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] ===== 循环展开完成 =====");
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] unrolledBody最终指令数量: " + std::to_string(unrolledBody->getInstructions().size()));
     
     // 输出unrolledBody中的所有指令
-    std::cout << "[LoopUnroll][Debug] ===== unrolledBody指令列表 =====" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] ===== unrolledBody指令列表 =====");
     int instIndex = 0;
     for (auto& instPtr : unrolledBody->getInstructions()) {
-        std::cout << "[LoopUnroll][Debug] 指令 " << instIndex << ": " << instPtr.get() 
-                  << " (类型: " << instPtr->getKind() << ")" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] 指令 " + std::to_string(instIndex) + ": " + std::to_string(reinterpret_cast<uintptr_t>(instPtr.get())) + " (类型: " + std::to_string(instPtr->getKind()) + ")");
         instIndex++;
     }
-    std::cout << "[LoopUnroll][Debug] ===== unrolledBody指令列表结束 =====" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] ===== unrolledBody指令列表结束 =====");
 
     // 11. 更新归纳变量
     sysy::Value* unrolledNextIV = bodyBuilder.createBinaryInst(
@@ -342,7 +342,7 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     int remain = tripCount % unrollFactor;
     if (remain > 0) {
         // 创建 epilogue 入口块
-        std::cout << "[LoopUnroll][Debug] 创建新基本块: epilogue.entry" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] 创建新基本块: epilogue.entry");
         sysy::BasicBlock* epilogueEntry = func->addBasicBlock("epilogue.entry");
 
         // 重定向主循环出口到 epilogue 入口
@@ -369,7 +369,7 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
 
             // 创建 epilogue 体块
             std::string blockName = "epilogue.body." + std::to_string(i);
-            std::cout << "[LoopUnroll][Debug] 创建新基本块: " << blockName << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] 创建新基本块: " + blockName);
             sysy::BasicBlock* epilogueBody = func->addBasicBlock(blockName);
             epilogueBodies.push_back(epilogueBody);
 
@@ -429,7 +429,7 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     }
     
     // 检查epilogue执行后unrolledBody是否被影响
-    std::cout << "[LoopUnroll][Debug] ===== epilogue执行后unrolledBody指令数量: " << unrolledBody->getInstructions().size() << " =====" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] ===== epilogue执行后unrolledBody指令数量: " + std::to_string(unrolledBody->getInstructions().size()) + " =====");
  
     // 17. 删除原循环块
     std::vector<sysy::BasicBlock*> toDelete;
@@ -466,7 +466,7 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
 }
 
 void LoopUnrollContext::dynamicUnroll(Loop* loop, sysy::Function* func) {
-    std::cout << "[LoopUnroll] 动态边界循环展开，头块: " << loop->header->getName() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 动态边界循环展开，头块: " + loop->header->getName());
     // 简化版：部分展开（例如4次）
     BasicBlock* header = loop->header;
     BasicBlock* preheader = nullptr;
@@ -480,7 +480,7 @@ void LoopUnrollContext::dynamicUnroll(Loop* loop, sysy::Function* func) {
     BasicBlock* exit = loop->exits.empty() ? nullptr : *loop->exits.begin();
     // 创建展开后的控制流
     BasicBlock* unrolledBody = new BasicBlock();
-    std::cout << "[LoopUnroll][Debug] 创建新基本块: dynamic_unrolled_body" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll][Debug] 创建新基本块: dynamic_unrolled_body");
     func->addBasicBlock(unrolledBody);
     // 克隆循环体到新基本块
     std::map<sysy::Value*, sysy::Value*> valueMap;
