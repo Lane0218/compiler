@@ -248,7 +248,8 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
 
     std::cerr << "[TailRecElim] 创建跳转指令" << std::endl;
     try {
-        newEntryBuilder.createUncondBrInst(oldEntry, jumpArgs);
+        // 在LLVM IR中，无条件跳转不能带参数，参数通过PHI节点传递
+        newEntryBuilder.createUncondBrInst(oldEntry, {});
         std::cerr << "[TailRecElim] 跳转指令创建成功" << std::endl;
     } catch (const std::exception& e) {
         std::cerr << "[TailRecElim] 创建跳转指令时发生异常: " << e.what() << std::endl;
@@ -289,6 +290,46 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
         return false;
     }
 
+    std::cerr << "[TailRecElim] 开始分析参数变化模式" << std::endl;
+
+    // 分析哪些参数在递归调用中发生了变化
+    std::vector<bool> parameterChanges(originalArgs.size(), false);
+    std::vector<std::vector<sysy::Value*>> recursiveCallArgs(tail_call_vec.size());
+
+    try {
+        for (size_t callIdx = 0; callIdx < tail_call_vec.size(); ++callIdx) {
+            auto* tailCall = tail_call_vec[callIdx];
+            auto callArgs = tailCall->getArguments();
+
+            std::cerr << "[TailRecElim] 分析尾调用 " << callIdx << " 的参数" << std::endl;
+
+            // 将range转换为vector以便索引访问
+            std::vector<sysy::Value*> callArgVec;
+            for (auto* arg : callArgs) {
+                callArgVec.push_back(arg);
+            }
+            recursiveCallArgs[callIdx] = callArgVec;
+
+            for (size_t i = 0; i < callArgVec.size() && i < originalArgs.size(); ++i) {
+                // 对比函数定义参数和尾递归调用参数
+                std::cerr << "[TailRecElim] 对比参数 " << i << ": 函数定义参数=" << originalArgs[i]->getName()
+                         << " vs 尾调用参数值=" << callArgVec[i] << std::endl;
+                if (callArgVec[i] != originalArgs[i]) {
+                    parameterChanges[i] = true;
+                    std::cerr << "[TailRecElim] 参数 " << i << " (" << originalArgs[i]->getName()
+                             << ") 需要PHI节点: 函数参数=" << originalArgs[i]
+                             << " vs 尾调用参数=" << callArgVec[i] << std::endl;
+                } else {
+                    std::cerr << "[TailRecElim] 参数 " << i << " (" << originalArgs[i]->getName()
+                             << ") 相同，不需要PHI节点" << std::endl;
+                }
+            }
+        }
+    } catch (const std::exception& e) {
+        std::cerr << "[TailRecElim] 分析参数变化时发生异常: " << e.what() << std::endl;
+        return false;
+    }
+
     std::cerr << "[TailRecElim] 开始创建PHI节点" << std::endl;
 
     // 重要：在清除指令之前，先收集所有需要替换的参数使用
@@ -315,72 +356,57 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
         return false;
     }
 
-    // 现在可以安全地清除oldEntry中的所有指令
-    try {
-        std::cerr << "[TailRecElim] 清除oldEntry中的指令" << std::endl;
-        oldEntry->getInstructions().clear();
-        std::cerr << "[TailRecElim] oldEntry指令清除完成" << std::endl;
-    } catch (const std::exception& e) {
-        std::cerr << "[TailRecElim] 清除oldEntry指令时发生异常: " << e.what() << std::endl;
-        return false;
-    }
-
-    std::cerr << "[TailRecElim] 创建IRBuilder for oldEntry" << std::endl;
-    // 在oldEntry添加关于参数的phi
-    sysy::IRBuilder headerBuilder(oldEntry);
+    std::cerr << "[TailRecElim] 在oldEntry开头插入PHI节点" << std::endl;
+    // 在oldEntry的开头插入PHI节点，不清除原有指令
+    sysy::IRBuilder headerBuilder(oldEntry, oldEntry->getInstructions().begin());
 
     std::cerr << "[TailRecElim] 开始创建PHI节点，参数数量: " << newArgs.size() << std::endl;
-    // 按参数的正序创建PHI节点，保持参数对应关系
-    std::vector<sysy::PhiInst*> phiInsts;
+    // 只为发生变化的参数创建PHI节点，保持参数对应关系
+    std::vector<sysy::PhiInst*> phiInsts(newArgs.size(), nullptr);  // 使用nullptr占位
+    std::vector<sysy::Value*> parameterValues(newArgs.size());      // 存储每个参数对应的值
+
     try {
         for (size_t i = 0; i < newArgs.size(); ++i) {
             auto* arg = newArgs[i];
-            std::cerr << "[TailRecElim] 创建PHI节点 " << i << " for 参数: " << arg->getName() << std::endl;
 
-            auto* newPhi = headerBuilder.createPhiInst(arg->getType(), arg->getName() + "_phi");
-            std::cerr << "[TailRecElim] PHI节点创建成功，添加incoming值" << std::endl;
+            if (parameterChanges[i]) {
+                // 只为不同的参数创建PHI节点
+                std::cerr << "[TailRecElim] 创建PHI节点 " << i << " for 变化参数: " << arg->getName() << std::endl;
 
-            newPhi->addIncoming(arg, newEntry);
-            phiInsts.push_back(newPhi);
+                auto* newPhi = headerBuilder.createPhiInst(arg->getType(), arg->getName() + "_phi");
+                std::cerr << "[TailRecElim] PHI节点创建成功，添加incoming值" << std::endl;
 
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                "[TailRecElim] 为参数 " + arg->getName() + " 创建PHI节点");
+                // 添加来自newEntry的函数参数作为第一个incoming值
+                newPhi->addIncoming(arg, newEntry);
+                phiInsts[i] = newPhi;
+                parameterValues[i] = newPhi;
+
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
+                    "[TailRecElim] 为变化参数 " + arg->getName() + " 创建PHI节点");
+            } else {
+                // 相同的参数直接使用原始参数，不创建PHI节点
+                std::cerr << "[TailRecElim] 参数 " << i << " (" << arg->getName() << ") 相同，直接使用原始参数" << std::endl;
+                phiInsts[i] = nullptr;
+                parameterValues[i] = arg;
+
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
+                    "[TailRecElim] 参数 " + arg->getName() + " 相同，直接使用");
+            }
         }
-        std::cerr << "[TailRecElim] 所有PHI节点创建完成" << std::endl;
+        std::cerr << "[TailRecElim] PHI节点创建完成" << std::endl;
     } catch (const std::exception& e) {
         std::cerr << "[TailRecElim] 创建PHI节点时发生异常: " << e.what() << std::endl;
         return false;
     }
 
-    std::cerr << "[TailRecElim] 创建从oldEntry到下一个基本块的跳转" << std::endl;
-    // 在PHI节点之后，我们需要找到原始的函数体并重新连接
-    // 这里我们需要找到原来entry块的后继，并创建跳转
-    // 暂时先创建一个简单的跳转到下一个基本块
-    try {
-        if (!function->getBasicBlocks().empty()) {
-            auto bbIter = function->getBasicBlocks().begin();
-            ++bbIter; // 跳过newEntry
-            ++bbIter; // 跳过oldEntry
-            if (bbIter != function->getBasicBlocks().end()) {
-                auto* nextBB = bbIter->get();
-                std::cerr << "[TailRecElim] 创建跳转到基本块: " << nextBB->getName() << std::endl;
-                headerBuilder.createUncondBrInst(nextBB, {});
-                oldEntry->addSuccessor(nextBB);
-                nextBB->addPredecessor(oldEntry);
-                std::cerr << "[TailRecElim] 跳转创建成功" << std::endl;
-            }
-        }
-    } catch (const std::exception& e) {
-        std::cerr << "[TailRecElim] 创建跳转时发生异常: " << e.what() << std::endl;
-        return false;
-    }
+    // 不需要创建额外的跳转，保持原有的指令流
 
     std::cerr << "[TailRecElim] 开始替换参数使用" << std::endl;
-    // 使用预先收集的使用信息替换参数使用为PHI节点
+    // 使用预先收集的使用信息替换参数使用为对应的值（PHI节点或原始参数）
     try {
-        for (size_t i = 0; i < originalArgs.size() && i < phiInsts.size() && i < allUsesToReplace.size(); ++i) {
+        for (size_t i = 0; i < originalArgs.size() && i < parameterValues.size() && i < allUsesToReplace.size(); ++i) {
             auto* originalArg = originalArgs[i];
-            auto* phiNode = phiInsts[i];
+            auto* replacementValue = parameterValues[i];
             auto& usesToReplace = allUsesToReplace[i];
 
             std::cerr << "[TailRecElim] 替换参数 " << i << ": " << originalArg->getName() << std::endl;
@@ -391,8 +417,8 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
             for (auto& [user, index] : usesToReplace) {
                 // 跳过我们刚创建的PHI节点
                 bool skipThisUse = false;
-                for (auto* createdPhi : phiInsts) {
-                    if (user == createdPhi) {
+                for (size_t j = 0; j < phiInsts.size(); ++j) {
+                    if (phiInsts[j] && user == phiInsts[j]) {
                         skipThisUse = true;
                         break;
                     }
@@ -400,7 +426,7 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
 
                 if (!skipThisUse) {
                     std::cerr << "[TailRecElim] 执行替换 " << replacedCount << std::endl;
-                    user->setOperand(index, phiNode);
+                    user->setOperand(index, replacementValue);
                     ++replacedCount;
                     std::cerr << "[TailRecElim] 替换 " << replacedCount-1 << " 完成" << std::endl;
                 }
@@ -419,16 +445,19 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
 
     // 对于每一个尾调用call指令生成相应的无条件跳转指令
     for (auto tail_callInst : tail_call_vec) {
+        // 保存基本块指针，避免删除指令后指针失效
+        auto* tailCallBB = tail_callInst->getParent();
+
         // 删除所有后继连接
-        auto& successors = tail_callInst->getParent()->getSuccessors();
+        auto& successors = tailCallBB->getSuccessors();
         for (auto bbnextIter = successors.begin(); bbnextIter != successors.end();) {
             auto bbnext = *bbnextIter;
             bbnextIter++;
-            tail_callInst->getParent()->removeSuccessor(bbnext);
-            bbnext->removePredecessor(tail_callInst->getParent());
+            tailCallBB->removeSuccessor(bbnext);
+            bbnext->removePredecessor(tailCallBB);
         }
 
-        auto& curBBInsts = tail_callInst->getParent()->getInstructions();
+        auto& curBBInsts = tailCallBB->getInstructions();
         auto callInstPos = std::find_if(curBBInsts.begin(), curBBInsts.end(),
             [tail_callInst](const std::unique_ptr<sysy::Instruction>& inst) {
                 return inst.get() == tail_callInst;
@@ -436,26 +465,27 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
 
         // 为PHI节点添加来自尾调用的incoming值
         auto callArgs = tail_callInst->getArguments();
-        auto rargIter = callArgs.begin();
-        for (auto phiInst : phiInsts) {
-            if (rargIter != callArgs.end()) {
-                phiInst->addIncoming(*rargIter, tail_callInst->getParent());
-                ++rargIter;
+        std::vector<sysy::Value*> callArgVec;
+        for (auto* arg : callArgs) {
+            callArgVec.push_back(arg);
+        }
+
+        for (size_t i = 0; i < phiInsts.size() && i < callArgVec.size(); ++i) {
+            if (phiInsts[i] != nullptr) {  // 只为有PHI节点的参数添加incoming值
+                // 添加来自尾调用的参数值作为第二个incoming值
+                phiInsts[i]->addIncoming(callArgVec[i], tailCallBB);
+                std::cerr << "[TailRecElim] 为PHI节点 " << i << " 添加尾调用incoming值: " << callArgVec[i] << std::endl;
             }
         }
 
-        // 创建跳转指令，使用尾调用的参数
-        sysy::IRBuilder callBuilder(tail_callInst->getParent(), callInstPos);
-        std::vector<sysy::Value*> jumpArgs;
-        auto callArgsIter = callArgs.begin();
-        for (auto argIter = newArgs.begin(); argIter != newArgs.end() && callArgsIter != callArgs.end(); ++argIter, ++callArgsIter) {
-            jumpArgs.push_back(*callArgsIter);
-        }
-        callBuilder.createUncondBrInst(oldEntry, jumpArgs);
+        // 创建跳转指令，在LLVM IR中无条件跳转不能带参数
+        sysy::IRBuilder callBuilder(tailCallBB, callInstPos);
+        // 参数通过PHI节点传递，跳转指令不带参数
+        callBuilder.createUncondBrInst(oldEntry, {});
 
         // 建立CFG连接
-        tail_callInst->getParent()->addSuccessor(oldEntry);
-        oldEntry->addPredecessor(tail_callInst->getParent());
+        tailCallBB->addSuccessor(oldEntry);
+        oldEntry->addPredecessor(tailCallBB);
 
         // 安全删除尾调用指令和后续的返回指令
         auto nextIt = std::next(callInstPos);
@@ -465,9 +495,9 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
         }
 
         // 使用安全删除方法
-        tail_callInst->getParent()->removeInstructionSafe(tail_callInst);
+        tailCallBB->removeInstructionSafe(tail_callInst);
         if (returnInst) {
-            tail_callInst->getParent()->removeInstructionSafe(returnInst);
+            tailCallBB->removeInstructionSafe(returnInst);
         }
     }
 

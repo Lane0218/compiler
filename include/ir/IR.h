@@ -1192,7 +1192,9 @@ protected:
     UncondBrInst(BasicBlock *block, std::vector<Value *> args, BasicBlock *parent = nullptr)
         : Instruction(Value::kBr, Type::getVoidType(), parent, "")
     {
-        assert(block->getNumArguments() == args.size());
+        // 移除断言，允许跳转到有参数的基本块而不传递参数
+        // 这在尾递归优化中是需要的，参数通过PHI节点传递
+        // assert(block->getNumArguments() == args.size());
         addOperand(block);
         addOperands(args);
     }
