@@ -230,6 +230,21 @@ static bool mergeEmptyBlocks(Function* func, IRPassInfoManager* passInfo = nullp
 static bool simplifyUnconditionalJumpChains(Function* func) {
     bool changed = false;
 
+    // 预先收集所有被phi节点引用的基本块，避免重复扫描
+    std::unordered_set<BasicBlock*> phiReferencedBlocks;
+    for (auto& bb : func->getBasicBlocks()) {
+        for (auto& instPtr : bb->getInstructions()) {
+            if (auto* phi = dynamic_cast<PhiInst*>(instPtr.get())) {
+                for (int i = 0; i < phi->getNumIncomings(); ++i) {
+                    BasicBlock* incomingBlock = phi->getIncomingBlock(i);
+                    if (incomingBlock) {
+                        phiReferencedBlocks.insert(incomingBlock);
+                    }
+                }
+            }
+        }
+    }
+
     for (auto& blockPtr : func->getBasicBlockList()) {
         BasicBlock* block = blockPtr.get();
         if (!block) continue;
@@ -258,28 +273,11 @@ static bool simplifyUnconditionalJumpChains(Function* func) {
 
                 // 检查这个跳转指令是否被其他地方引用（不应该被引用）
                 if (!onlyInst->getUses().empty()) {
-                    std::cout << "[SimplifyCFG] 跳过被引用的跳转指令块: " << finalTarget->getName() << std::endl;
                     break;
                 }
 
-                // 检查这个基本块是否被任何phi节点引用
-                bool isReferencedByPhi = false;
-                for (auto& bb : func->getBasicBlocks()) {
-                    for (auto& instPtr : bb->getInstructions()) {
-                        if (auto* phi = dynamic_cast<PhiInst*>(instPtr.get())) {
-                            for (int i = 0; i < phi->getNumIncomings(); ++i) {
-                                if (phi->getIncomingBlock(i) == finalTarget) {
-                                    isReferencedByPhi = true;
-                                    break;
-                                }
-                            }
-                            if (isReferencedByPhi) break;
-                        }
-                    }
-                    if (isReferencedByPhi) break;
-                }
-                if (isReferencedByPhi) {
-                    std::cout << "[SimplifyCFG] 跳过被phi节点引用的基本块: " << finalTarget->getName() << std::endl;
+                // 使用预先收集的phi引用信息，避免重复扫描
+                if (phiReferencedBlocks.find(finalTarget) != phiReferencedBlocks.end()) {
                     break;
                 }
 
