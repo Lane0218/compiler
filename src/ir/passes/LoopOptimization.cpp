@@ -32,6 +32,9 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
             return false;
         }
 
+        // 重新分析循环信息，因为SCCP可能已经删除了一些基本块
+        passInfo->markStale(function);
+        passInfo->ensureFresh(function);
         auto* loopInfo = passInfo->getLoopInfo(function);
         if (!loopInfo) {
             DEBUG_INFO("No loops found in function: " + function->getName());

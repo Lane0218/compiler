@@ -176,15 +176,7 @@ private:
      */
     void collectUsedCallerSavedRegisters(ARMFunction* func);
 
-    /**
-     * @brief 增量更新虚拟寄存器集合
-     *
-     * 将新创建的溢出临时寄存器添加到相应的类型集合中，避免每轮重新扫描所有指令
-     *
-     * @param intVRegs 整数虚拟寄存器集合（输入输出）
-     * @param fpVRegs 浮点虚拟寄存器集合（输入输出）
-     */
-    void updateVirtualRegisterSets(std::set<int>& intVRegs, std::set<int>& fpVRegs);
+
 
 
 
@@ -275,6 +267,17 @@ private:
      */
     void handleSpill(ARMFunction* func, int spilledVReg);
 
+    /**
+     * @brief 为指定的溢出寄存器插入load/store指令
+     *
+     * 遍历函数中的所有指令，为指定溢出寄存器的使用和定义插入相应的load/store指令。
+     * 使用原始虚拟寄存器编号，不创建临时寄存器。
+     *
+     * @param func ARM函数
+     * @param spilledVReg 需要插入load/store指令的溢出寄存器
+     */
+    void insertSpillInstructions(ARMFunction* func, int spilledVReg);
+
 
 
 
@@ -355,9 +358,6 @@ private:
     std::set<int> spilledFPVRegs; // 溢出的浮点寄存器
     int spillSlotOffset;
 
-    // 溢出临时寄存器管理
-    std::set<int> newlyCreatedSpillRegs; // 本轮新创建的溢出临时寄存器
-
     // 寄存器集合缓存（用于增量更新）
     std::set<int> cachedIntVRegs;  // 缓存的整数虚拟寄存器集合
     std::set<int> cachedFpVRegs;   // 缓存的浮点虚拟寄存器集合
@@ -375,18 +375,7 @@ private:
     };
     std::vector<MoveInstruction> moveInstructions;
 
-    // 大偏移量处理辅助函数
-    /**
-     * @brief 处理大偏移量的内存访问
-     * @param stackOffset 栈偏移量
-     * @param baseReg 基址寄存器（通常是29，即x29/fp）
-     * @param newInstructions 新指令列表
-     * @param func ARM函数对象
-     * @return 返回用于内存访问的ARMOperand（可能是原始偏移量或新的基址寄存器）
-     */
-    ARMOperand handleLargeOffset(int stackOffset, int baseReg,
-                                std::vector<std::unique_ptr<ARMInstruction>>& newInstructions,
-                                ARMFunction* func);
+
 
 };
 
