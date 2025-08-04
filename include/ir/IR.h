@@ -11,6 +11,7 @@
 #include <memory>
 #include <ostream>
 #include <string>
+#include "utils/Debug.h"
 #include <type_traits>
 #include <vector>
 #include <algorithm>
@@ -1564,9 +1565,9 @@ public:
 
         for (int i = 0; i < getNumIncomings(); ++i) {
             if (getIncomingBlock(i) == block) {
-                std::cout << "[DEBUG] 找到要移除的索引: " << i << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "找到要移除的索引: " + std::to_string(i));
                 removeIncoming(i);
-                std::cout << "[DEBUG] 成功移除索引 " << i << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "成功移除索引 " + std::to_string(i));
                 break;
             }
         }
@@ -1779,13 +1780,13 @@ protected:
         // Debug: Log the initialization value
         if (init)
         {
-            std::cout << "Initializing global variable " << name << " with: ";
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "Initializing global variable " + name + " with: ");
             init->print(std::cout);
-            std::cout << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "Initializing global variable " + name + " with: ");
         }
         else
         {
-            std::cout << "No initialization value for " << name << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "No initialization value for " + name);
         }
 
         addOperands(dims);

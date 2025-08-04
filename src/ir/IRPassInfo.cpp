@@ -114,20 +114,18 @@ SideEffectInfo* IRPassInfoManager::getSideEffectInfo() {
 }
 
 void IRPassInfoManager::refresh(sysy::Function* f) {
-    std::cout << "[IRPassInfo] 手动刷新函数 " << f->getName() << " 的分析结果" << std::endl;
-
+   
     auto domIt = mDomTreeInfo.find(f);
     if (domIt != mDomTreeInfo.end()) {
         domIt->second->clear();
         domIt->second->refresh();
-        std::cout << "[IRPassInfo] 刷新支配树分析完成" << std::endl;
     }
 
     auto loopIt = mLoopInfo.find(f);
     if (loopIt != mLoopInfo.end()) {
         loopIt->second->clear();
         loopIt->second->refresh();
-        std::cout << "[IRPassInfo] 刷新循环分析完成" << std::endl;
+      
     }
 }
 
@@ -173,13 +171,13 @@ bool IRPassInfoManager::isValid(sysy::Function* f) {
 
 void IRPassInfoManager::ensureFresh(sysy::Function* f) {
     if (!isValid(f)) {
-        std::cout << "[IRPassInfo] 分析结果过期，刷新函数 " << f->getName() << " 的分析结果" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "分析结果过期，刷新函数 " + f->getName() + " 的分析结果");
         refresh(f);
     }
 }
 
 void IRPassInfoManager::markStale(sysy::Function* f) {
-    std::cout << "[IRPassInfo] 标记函数 " << f->getName() << " 的分析结果为过期" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "标记函数 " + f->getName() + " 的分析结果为过期");
 
     auto domIt = mDomTreeInfo.find(f);
     if (domIt != mDomTreeInfo.end()) {
