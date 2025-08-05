@@ -145,6 +145,21 @@ public:
     return createBinaryInst(Instruction::kRem, Type::getI32Type(), lhs, rhs,
                             name);
   }
+  BinaryInst *createShlInst(Value *lhs, Value *rhs,
+                            const std::string &name = "") {
+    return createBinaryInst(Instruction::kShl, Type::getI32Type(), lhs, rhs,
+                            name);
+  }
+  BinaryInst *createLShrInst(Value *lhs, Value *rhs,
+                             const std::string &name = "") {
+    return createBinaryInst(Instruction::kLShr, Type::getI32Type(), lhs, rhs,
+                            name);
+  }
+  BinaryInst *createAShrInst(Value *lhs, Value *rhs,
+                             const std::string &name = "") {
+    return createBinaryInst(Instruction::kAShr, Type::getI32Type(), lhs, rhs,
+                            name);
+  }
   BinaryInst *createICmpEQInst(Value *lhs, Value *rhs,
                                const std::string &name = "") {
     return createBinaryInst(Instruction::kICmpEQ, Type::getI1Type(), lhs, rhs,

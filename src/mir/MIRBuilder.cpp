@@ -494,6 +494,9 @@ void MIRBuilder::lowerInstruction(sysy::Instruction *irInst)
     case sysy::Value::kMul:
     case sysy::Value::kDiv:
     case sysy::Value::kRem:
+    case sysy::Value::kShl:
+    case sysy::Value::kLShr:
+    case sysy::Value::kAShr:
     case sysy::Value::kFAdd:
     case sysy::Value::kFSub:
     case sysy::Value::kFMul:
@@ -684,6 +687,18 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
 
         return;
     }
+
+    case MachineOpcode::SHL:
+        machineInst = InstructionFactory::createShl(result, lhs, rhs);
+        break;
+
+    case MachineOpcode::LSHR:
+        machineInst = InstructionFactory::createLShr(result, lhs, rhs);
+        break;
+
+    case MachineOpcode::ASHR:
+        machineInst = InstructionFactory::createAShr(result, lhs, rhs);
+        break;
 
     case MachineOpcode::CMP_EQ:
     case MachineOpcode::CMP_NE:
