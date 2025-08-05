@@ -353,6 +353,9 @@ public:
         kICmpGT = 0x1UL << 8,
         kICmpLE = 0x1UL << 9,
         kICmpGE = 0x1UL << 10,
+        kShl = 0x1UL << 11,    // 左移
+        kLShr = 0x1UL << 12,   // 逻辑右移
+        kAShr = 0x1UL << 13,   // 算术右移
         kFAdd = 0x1UL << 14,
         kFSub = 0x1UL << 15,
         kFMul = 0x1UL << 16,
@@ -985,6 +988,12 @@ public:
             return "sdiv";
         case kRem:
             return "rem";
+        case kShl:
+            return "shl";
+        case kLShr:
+            return "lshr";
+        case kAShr:
+            return "ashr";
         case kLoad:
             return "load";
         case kStore:
@@ -1042,7 +1051,7 @@ public:
 
     bool isBinary() const
     {
-        static constexpr uint64_t BinaryOpMask = (kAdd | kSub | kMul | kDiv | kRem) | (kICmpEQ | kICmpNE | kICmpLT | kICmpGT | kICmpLE | kICmpGE)
+        static constexpr uint64_t BinaryOpMask = (kAdd | kSub | kMul | kDiv | kRem | kShl | kLShr | kAShr) | (kICmpEQ | kICmpNE | kICmpLT | kICmpGT | kICmpLE | kICmpGE)
             | (kFAdd | kFSub | kFMul | kFDiv | kFRem) | (kFCmpEQ | kFCmpNE | kFCmpLT | kFCmpGT | kFCmpLE | kFCmpGE);
         return kind & BinaryOpMask;
     }

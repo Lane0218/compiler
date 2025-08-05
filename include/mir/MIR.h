@@ -168,6 +168,9 @@ enum class MachineOpcode
     MUL,
     DIV,
     MOD,
+    SHL,    // 左移
+    LSHR,   // 逻辑右移
+    ASHR,   // 算术右移
     FADD,
     FSUB,
     FMUL,

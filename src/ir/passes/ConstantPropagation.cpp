@@ -1,4 +1,5 @@
 #include "passes/ConstantPropagation.h"
+#include "IRBuilder.h"
 #include "Debug.h"
 
 using namespace sysy;
@@ -98,6 +99,12 @@ ConstantPropagationValueInfo ConstantPropagationAnalysis::foldBinaryInst(BinaryI
                 case Value::kRem:
                     if (rhs->getInt() == 0) { newInfo.markBottom(); return newInfo; }
                     result_val = lhs->getInt() % rhs->getInt(); break;
+                case Value::kShl:
+                    result_val = lhs->getInt() << rhs->getInt(); break;
+                case Value::kLShr:
+                    result_val = (unsigned int)lhs->getInt() >> rhs->getInt(); break;
+                case Value::kAShr:
+                    result_val = lhs->getInt() >> rhs->getInt(); break;
                 default: newInfo.markBottom(); return newInfo;
             }
             Value* result = ConstantValue::get(result_val);
@@ -556,8 +563,23 @@ Value* ConstantPropagationAnalysis::simplifyArithmeticExpression(BinaryInst* ins
                 DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
                     "[ArithmeticSimplify] div(x, " + std::to_string(rhsConst->getInt()) +
                     ") -> x >> " + std::to_string(shiftAmount) + " (除法转右移)");
-                // 注意：这里我们需要创建一个右移指令，但当前IR可能没有右移指令
-                // 暂时返回nullptr，让常量折叠处理
+
+                // 暂时禁用优化，避免崩溃
+                // TODO: 修复IRBuilder的使用
+                return nullptr;
+            }
+            break;
+
+        case Value::kRem:
+            // rem(x, 2^k) -> x & (2^k - 1) (按位与优化)
+            if (rhsConst && isPowerOfTwo(rhsConst->getInt())) {
+                int mask = rhsConst->getInt() - 1;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
+                    "[ArithmeticSimplify] rem(x, " + std::to_string(rhsConst->getInt()) +
+                    ") -> x & " + std::to_string(mask) + " (取模转按位与)");
+
+                // 我们需要按位与指令，但IR中可能没有，先返回nullptr
+                // TODO: 添加按位与指令支持
                 return nullptr;
             }
             break;

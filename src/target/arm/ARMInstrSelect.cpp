@@ -310,6 +310,9 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectInstruction(c
     case MIR::MachineOpcode::DIV:
     case MIR::MachineOpcode::MOD:
     case MIR::MachineOpcode::NEG:
+    // case MIR::MachineOpcode::SHL:
+    // case MIR::MachineOpcode::LSHR:
+    // case MIR::MachineOpcode::ASHR:
         return selectArithmeticInst(mirInst, func);
 
     // 浮点算术指令
@@ -820,6 +823,63 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
         }
         break;
     }
+    // case MIR::MachineOpcode::SHL:
+    // {
+    //     // 左移指令
+    //     auto shlInst = std::make_unique<ARMInstruction>(ARMInstrType::LSL);
+    //
+    //     if (mirInst->getNumOperands() >= 3)
+    //     {
+    //         auto dst = convertOperand(mirInst->getOperand(0), func);  // 目标寄存器
+    //         auto src1 = convertOperand(mirInst->getOperand(1), func); // 源寄存器
+    //         auto src2 = convertOperand(mirInst->getOperand(2), func); // 移位量
+    //
+    //         shlInst->addOperand(dst);
+    //         shlInst->addOperand(src1);
+    //         shlInst->addOperand(src2);
+    //     }
+    //
+    //     armInsts.push_back(std::move(shlInst));
+    //     break;
+    // }
+    // case MIR::MachineOpcode::LSHR:
+    // {
+    //     // 逻辑右移指令
+    //     auto lshrInst = std::make_unique<ARMInstruction>(ARMInstrType::LSR);
+    //
+    //     if (mirInst->getNumOperands() >= 3)
+    //     {
+    //         auto dst = convertOperand(mirInst->getOperand(0), func);  // 目标寄存器
+    //         auto src1 = convertOperand(mirInst->getOperand(1), func); // 源寄存器
+    //         auto src2 = convertOperand(mirInst->getOperand(2), func); // 移位量
+    //
+    //         lshrInst->addOperand(dst);
+    //         lshrInst->addOperand(src1);
+    //         lshrInst->addOperand(src2);
+    //     }
+    //
+    //     armInsts.push_back(std::move(lshrInst));
+    //     break;
+    // }
+    // case MIR::MachineOpcode::ASHR:
+    // {
+    //     // 算术右移指令
+    //     auto ashrInst = std::make_unique<ARMInstruction>(ARMInstrType::ASR);
+    //
+    //     if (mirInst->getNumOperands() >= 3)
+    //     {
+    //         auto dst = convertOperand(mirInst->getOperand(0), func);  // 目标寄存器
+    //         auto src1 = convertOperand(mirInst->getOperand(1), func); // 源寄存器
+    //         auto src2 = convertOperand(mirInst->getOperand(2), func); // 移位量
+    //
+    //         ashrInst->addOperand(dst);
+    //         ashrInst->addOperand(src1);
+    //         ashrInst->addOperand(src2);
+    //     }
+    //
+    //     armInsts.push_back(std::move(ashrInst));
+    //     break;
+    // }
     default:
         throw std::runtime_error("未处理的算术指令: " + MIR::opcodeToString(mirInst->getOpcode()));
     }
