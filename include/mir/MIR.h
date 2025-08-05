@@ -592,6 +592,7 @@ private:
 
 public:
     std::unordered_map<void*,int> irArgs;
+    std::unordered_map<void*,int> stackParamIndex; // 栈参数索引映射
     MachineFunction(const std::string &name);
     ~MachineFunction() = default;
 

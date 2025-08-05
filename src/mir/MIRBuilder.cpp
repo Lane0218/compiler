@@ -219,23 +219,47 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
             setupFunctionParameters(irFunc, machineFunc.get());
             auto irArgList = irFunc->getEntryBlock()->getArguments();
             int index = 0;
+            int intRegIndex = 0;    // 整数参数寄存器计数
+            int floatRegIndex = 0;  // 浮点参数寄存器计数
+
             for (auto arg = irArgList.begin(); arg != irArgList.end(); ++arg, ++index) {
-                if (index < 8) {
-                    // 前8个参数通过寄存器传递，需要初始化
-                    VRegType type = TypeConverter::convertIRTypeToVRegType((*arg)->getType());
+                VRegType type = TypeConverter::convertIRTypeToVRegType((*arg)->getType());
+                bool isFloatParam = (type == VRegType::FLOAT);
+                bool useRegister = false;
+                int physRegIndex = -1;
+
+                if (isFloatParam) {
+                    if (floatRegIndex < 8) {
+                        useRegister = true;
+                        physRegIndex = floatRegIndex;
+                        floatRegIndex++;
+                    }
+                } else {
+                    // 整数和指针参数都使用整数寄存器
+                    if (intRegIndex < 8) {
+                        useRegister = true;
+                        physRegIndex = intRegIndex;
+                        intRegIndex++;
+                    }
+                }
+
+                if (useRegister) {
+                    // 参数通过寄存器传递，需要初始化
                     int vreg = getOrCreateVirtualRegister(arg->get());
-                    MachineOperand physReg = OperandFactory::createPhysicalReg(index, type);
+                    MachineOperand physReg = OperandFactory::createPhysicalReg(physRegIndex, type);
                     MachineOperand virtReg = OperandFactory::createVirtualReg(vreg, type);
                     auto moveInst = InstructionFactory::createMove(virtReg, physReg);
-                    moveInst->setComment("Initialize parameter " + (*arg)->getName() + " from r" + std::to_string(index));
+                    moveInst->setComment("Initialize parameter " + (*arg)->getName() + " from " +
+                                       (isFloatParam ? "s" : "w") + std::to_string(physRegIndex));
 
                     currentMBB->addInstruction(std::move(moveInst));
 
                     DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
                         "Added parameter initialization: " + (*arg)->getName() +
-                        " (r" + std::to_string(index) + " -> vreg" + std::to_string(vreg) + ")");
+                        " (" + (isFloatParam ? "s" : "w") + std::to_string(physRegIndex) +
+                        " -> vreg" + std::to_string(vreg) + ")");
                 }
-                // 注意：第9个及以后的参数不在这里初始化，而是在convertValue中按需处理
+                // 注意：栈参数不在这里初始化，而是在convertValue中按需处理
             }
             isFirstBlock = false;
         }
@@ -292,24 +316,76 @@ void MIRBuilder::setupFunctionParameters(sysy::Function *irFunc, MachineFunction
     DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Setting up parameters for function: " + irFunc->getName());
     auto irArgList=irFunc->getEntryBlock()->getArguments();
     int index=0;
+    int intRegCount = 0;    // 整数参数寄存器计数
+    int floatRegCount = 0;  // 浮点参数寄存器计数
+
+    // 第一遍：计算每个参数是否使用寄存器，并按原始参数顺序分配栈索引
+    std::vector<bool> useRegisterList;
+    int stackIndex = 0;
+    int tempIntRegCount = 0;
+    int tempFloatRegCount = 0;
+
     for(auto arg=irArgList.begin();arg!=irArgList.end();++arg,++index)
     {
         machineFunc->irArgs[arg->get()]=index;
 
-        // 只为前8个参数（寄存器参数）创建虚拟寄存器
-        // 栈参数（第9个及以后）将在convertValue中直接创建为内存操作数
-        if (index < 8) {
-            VRegType type = TypeConverter::convertIRTypeToVRegType((*arg)->getType());
-            int vreg = getOrCreateVirtualRegister(arg->get());
+        VRegType type = TypeConverter::convertIRTypeToVRegType((*arg)->getType());
+        bool isFloatParam = (type == VRegType::FLOAT);
+        bool useRegister = false;
+
+        if (isFloatParam) {
+            if (tempFloatRegCount < 8) {
+                useRegister = true;
+                tempFloatRegCount++;
+            }
+        } else {
+            // 整数和指针参数都使用整数寄存器
+            if (tempIntRegCount < 8) {
+                useRegister = true;
+                tempIntRegCount++;
+            }
+        }
+
+        useRegisterList.push_back(useRegister);
+
+        if (!useRegister) {
+            // 按原始参数顺序分配栈索引
+            machineFunc->stackParamIndex[arg->get()] = stackIndex;
 
             DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
-                "Parameter " + (*arg)->getName() + " (index=" + std::to_string(index) +
-                ") -> vreg" + std::to_string(vreg));
+                "Stack parameter " + (*arg)->getName() + " (param index=" + std::to_string(index) +
+                ", type=" + (isFloatParam ? "float" : "int") +
+                ") -> stack index " + std::to_string(stackIndex) +
+                " [FP+" + std::to_string(16 + 8 * stackIndex) + "]");
+
+            stackIndex++;
+        }
+    }
+
+    // 第二遍：为寄存器参数生成调试信息
+    index = 0;
+    intRegCount = 0;
+    floatRegCount = 0;
+    for(auto arg=irArgList.begin();arg!=irArgList.end();++arg,++index)
+    {
+        VRegType type = TypeConverter::convertIRTypeToVRegType((*arg)->getType());
+        bool isFloatParam = (type == VRegType::FLOAT);
+
+        if (useRegisterList[index]) {
+            int vreg = getOrCreateVirtualRegister(arg->get());
+
+            if (isFloatParam) {
+                DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
+                    "Float parameter " + (*arg)->getName() + " (param index=" + std::to_string(index) +
+                    ") -> s" + std::to_string(floatRegCount) + " register");
+                floatRegCount++;
+            } else {
+                DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
+                    "Int parameter " + (*arg)->getName() + " (param index=" + std::to_string(index) +
+                    ") -> w" + std::to_string(intRegCount) + " register");
+                intRegCount++;
+            }
         } else {
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
-                "Stack parameter " + (*arg)->getName() + " (index=" + std::to_string(index) +
-                ") will be handled as memory operand");
-            
             // 在函数开始时加载栈参数
             ensureStackParameterLoaded(arg->get());
         }
@@ -1643,7 +1719,10 @@ MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val) {
 }
 void MIRBuilder::ensureStackParameterLoaded(sysy::Value *val) {
     auto args = currentMF->irArgs;
-    if (args.find(val) != args.end() && args[val] >= 8) {
+    auto stackParams = currentMF->stackParamIndex;
+
+    // 检查是否是栈参数
+    if (stackParams.find(val) != stackParams.end()) {
         // 检查是否已经生成了加载指令
         auto it = loadedStackParams.find(val);
         if (it == loadedStackParams.end()) {
@@ -1651,15 +1730,14 @@ void MIRBuilder::ensureStackParameterLoaded(sysy::Value *val) {
             VRegType type = TypeConverter::convertIRTypeToVRegType(val->getType());
             int vreg = getOrCreateVirtualRegister(val);
             MachineOperand vregOp = OperandFactory::createVirtualReg(vreg, type);
-            
-            int paramIndex = args[val];
-            // 栈参数在调用者栈帧中，相对于FP的偏移：
-            // 第9个参数(index=8)在[FP + 16]，第10个参数在[FP + 24]，等等
-            int offset = 16 + 8 * (paramIndex - 8);
+
+            // 使用栈参数索引计算正确的偏移
+            int stackIndex = stackParams[val];
+            int offset = 16 + 8 * stackIndex;
             MachineOperand memOp = OperandFactory::createMemoryOperand(RegisterManager::getFramePointerRegister(), offset);
-            
+
             auto loadInst = InstructionFactory::createLoad(vregOp, memOp);
-            loadInst->setComment("Load stack parameter " + val->getName());
+            loadInst->setComment("Load stack parameter " + val->getName() + " (stack index " + std::to_string(stackIndex) + ")");
             currentMBB->addInstruction(std::move(loadInst));
 
             // ✅ 关键修复：注册 vreg 到 valueToVRegMap
@@ -1698,17 +1776,19 @@ MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val)
         }
     }
     auto args=currentMF->irArgs;
+    auto stackParams = currentMF->stackParamIndex;
+
     if(args.find(val)!=args.end())
     {
         VRegType type = TypeConverter::convertIRTypeToVRegType(val->getType());
-        if(args[val]>=8)
+
+        // 检查是否是栈参数
+        if(stackParams.find(val) != stackParams.end())
         {
-            // 栈参数的偏移量计算：
-            // 第9个参数(index=8)在调用前存储在[sp]，调用后需要考虑函数栈帧大小
-            // 这里使用一个占位符偏移量，实际偏移量将在ARM指令选择阶段动态计算
-            int paramIndex = args[val];
-            int placeholderOffset = 16 + 8 * (paramIndex - 8); // 基础偏移量16字节 + 参数偏移
-            return OperandFactory::createMemoryOperand(29, placeholderOffset);
+            // 使用栈参数索引计算正确的偏移
+            int stackIndex = stackParams[val];
+            int offset = 16 + 8 * stackIndex;
+            return OperandFactory::createMemoryOperand(29, offset);
         }
         else
         {

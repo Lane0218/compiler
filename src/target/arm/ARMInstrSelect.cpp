@@ -1231,16 +1231,39 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
     }
     case MIR::MachineOpcode::CALL:
     {
-        // 参数个数（第一个是函数名，所以-1）
-        size_t numParams = mirInst->getNumOperands() - 1;
-        size_t numStackParams = (numParams > 8) ? (numParams - 8) : 0;
-    
+        // 预先计算需要多少栈空间
+        // ARM64 ABI: 整数参数和浮点参数分别计数，各自最多8个寄存器
+        int intParamCount = 0;
+        int floatParamCount = 0;
+        int stackParamCount = 0;
+
+        // 统计各类型参数数量
+        for (size_t i = 1; i < mirInst->getNumOperands(); i++) {
+            const auto &paramOp = mirInst->getOperand(i);
+            bool isFloatConstant = (paramOp.getType() == MIR::OperandType::FloatImmediate);
+
+            if (paramOp.getRegType() == MIR::VRegType::FLOAT || isFloatConstant) {
+                if (floatParamCount < 8) {
+                    floatParamCount++;
+                } else {
+                    stackParamCount++;
+                }
+            } else {
+                // 整数和指针参数都使用整数寄存器
+                if (intParamCount < 8) {
+                    intParamCount++;
+                } else {
+                    stackParamCount++;
+                }
+            }
+        }
+
         // 如果有栈上传参，先分配栈空间（16字节对齐）
-        if (numStackParams > 0) {
-            int stackArgsSize = numStackParams * 8;//8Bytes
+        if (stackParamCount > 0) {
+            int stackArgsSize = stackParamCount * 8;//8Bytes
             if (stackArgsSize % 16 != 0)
                 stackArgsSize = (stackArgsSize + 15) & ~15;
-            Utils::Debug::info("[函数调用] 分配栈空间: " + std::to_string(stackArgsSize) + " Bytes");
+            Utils::Debug::info("[函数调用] 分配栈空间: " + std::to_string(stackArgsSize) + " Bytes (栈参数数量: " + std::to_string(stackParamCount) + ")");
 
             int sp = RegisterManager::getStackPointer();
 
@@ -1274,27 +1297,27 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             }
         }
         // 处理函数调用参数，确保参数使用正确的寄存器类型
-        for (size_t i = 1; i <9 && i < mirInst->getNumOperands(); i++)
+        // ARM64 ABI: 整数参数和浮点参数分别计数，但栈参数按原始参数顺序排列
+        int intRegIndex = 0;    // 整数参数寄存器计数器 (x0-x7)
+        int floatRegIndex = 0;  // 浮点参数寄存器计数器 (s0-s7)
+
+        // 第一遍：处理寄存器参数
+        for (size_t i = 1; i < mirInst->getNumOperands(); i++)
         {
             const auto &paramOp = mirInst->getOperand(i);
+            bool isFloatConstant = (paramOp.getType() == MIR::OperandType::FloatImmediate);
 
-            int paramRegIndex = i - 1; // 参数从0开始编号
-            if (paramRegIndex < 8)
-            { // ARM64调用约定，前8个参数使用寄存器传递
-
-                // 基于MIR操作数类型判断是否为浮点常量，而不是硬编码数值
-                bool isFloatConstant = (paramOp.getType() == MIR::OperandType::FloatImmediate);
-
-                // 检查参数是否为整数类型，需要使用w寄存器
-                if (paramOp.getRegType() == MIR::VRegType::INTEGER && !isFloatConstant)
-                {
+            // 检查参数是否为整数类型，需要使用w寄存器
+            if (paramOp.getRegType() == MIR::VRegType::INTEGER && !isFloatConstant)
+            {
+                if (intRegIndex < 8) {
                     Utils::Debug::info(
-                        "[函数调用] 整数参数 #" + std::to_string(paramRegIndex) + " 将使用w" + std::to_string(paramRegIndex) + " 寄存器");
+                        "[函数调用] 整数参数 #" + std::to_string(i-1) + " 将使用w" + std::to_string(intRegIndex) + " 寄存器");
 
                     // 这里在函数调用前生成正确的mov指令，将参数移动到正确类型的寄存器
                     auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
                     // 使用物理整数参数寄存器（w0, w1, w2...）
-                    int physIntReg = RegisterManager::getPhysicalRegister(paramRegIndex, false);
+                    int physIntReg = RegisterManager::getPhysicalRegister(intRegIndex, false);
                     auto dstReg = ARMOperand::createRegister(physIntReg, ARMRegType::INTEGER);
                     auto srcOp = convertOperand(paramOp, func);
 
@@ -1307,12 +1330,15 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     movInst->addOperand(dstReg);
                     movInst->addOperand(srcOp);
                     armInsts.push_back(std::move(movInst));
+                    intRegIndex++;
                 }
-                // 检查参数是否为浮点类型，需要使用s寄存器
-                else if (paramOp.getRegType() == MIR::VRegType::FLOAT || isFloatConstant)
-                {
+            }
+            // 检查参数是否为浮点类型，需要使用s寄存器
+            else if (paramOp.getRegType() == MIR::VRegType::FLOAT || isFloatConstant)
+            {
+                if (floatRegIndex < 8) {
                     Utils::Debug::info(
-                        "[函数调用] 浮点参数 #" + std::to_string(paramRegIndex) + " 将使用s" + std::to_string(paramRegIndex) + " 寄存器");
+                        "[函数调用] 浮点参数 #" + std::to_string(i-1) + " 将使用s" + std::to_string(floatRegIndex) + " 寄存器");
 
                     if (isFloatConstant)
                     {
@@ -1330,7 +1356,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                         // 然后使用fmov指令将整数寄存器的内容移动到浮点寄存器
                         auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
                         // 使用物理浮点参数寄存器（s0, s1, s2...）
-                        int physFloatReg = RegisterManager::getPhysicalRegister(paramRegIndex, true);
+                        int physFloatReg = RegisterManager::getPhysicalRegister(floatRegIndex, true);
                         auto dstReg = ARMOperand::createRegister(physFloatReg, ARMRegType::FLOAT);
                         fmovInst->addOperand(dstReg);
                         fmovInst->addOperand(*tempRegOp);  // 使用返回的寄存器操作数
@@ -1341,7 +1367,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                         // 这里在函数调用前生成正确的fmov指令，将参数移动到正确类型的寄存器
                         auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
                         // 使用物理浮点参数寄存器（s0, s1, s2...）
-                        int physFloatReg = RegisterManager::getPhysicalRegister(paramRegIndex, true);
+                        int physFloatReg = RegisterManager::getPhysicalRegister(floatRegIndex, true);
                         auto dstReg = ARMOperand::createRegister(physFloatReg, ARMRegType::FLOAT);
                         auto srcOp = convertOperand(paramOp, func);
 
@@ -1355,17 +1381,20 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                         fmovInst->addOperand(srcOp);
                         armInsts.push_back(std::move(fmovInst));
                     }
+                    floatRegIndex++;
                 }
-                // 处理指针类型参数（数组、结构体指针等）
-                else
-                {
+            }
+            // 处理指针类型参数（数组、结构体指针等）
+            else
+            {
+                if (intRegIndex < 8) {
                     Utils::Debug::info(
-                        "[函数调用] 指针参数 #" + std::to_string(paramRegIndex) + " 将使用x" + std::to_string(paramRegIndex) + " 寄存器");
+                        "[函数调用] 指针参数 #" + std::to_string(i-1) + " 将使用x" + std::to_string(intRegIndex) + " 寄存器");
 
                     // 生成MOV指令，将参数移动到指针寄存器
                     auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
                     // 使用物理指针参数寄存器（x0, x1, x2...）
-                    int physPtrReg = RegisterManager::getPhysicalRegister(paramRegIndex, false);
+                    int physPtrReg = RegisterManager::getPhysicalRegister(intRegIndex, false);
                     auto dstReg = ARMOperand::createRegister(physPtrReg, ARMRegType::POINTER);
                     auto srcOp = convertOperand(paramOp, func);
 
@@ -1378,57 +1407,67 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     movInst->addOperand(dstReg);
                     movInst->addOperand(srcOp);
                     armInsts.push_back(std::move(movInst));
+                    intRegIndex++;
                 }
             }
-            // 超过 8 个的参数用栈传递
         }
-        for (size_t i = 9; i < mirInst->getNumOperands(); i++) {
-            const auto& paramOp = mirInst->getOperand(i);
-            int stackParamIndex = i - 9;
-            int stackOffset = stackParamIndex * 8;
 
-            Utils::Debug::info("[CALL] Stack param #" + std::to_string(i) +
-                               " -> SP+" + std::to_string(stackOffset));
+        // 第二遍：处理栈参数，按照原始参数顺序
+        intRegIndex = 0;    // 重置计数器
+        floatRegIndex = 0;  // 重置计数器
+        int currentStackIndex = 0;  // 栈参数索引
 
-            auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
-            auto srcOp = convertOperand(paramOp, func);
-            int sp = RegisterManager::getStackPointer();
+        for (size_t i = 1; i < mirInst->getNumOperands(); i++)
+        {
+            const auto &paramOp = mirInst->getOperand(i);
+            bool isFloatConstant = (paramOp.getType() == MIR::OperandType::FloatImmediate);
+            bool needsStack = false;
 
-            // 检查栈偏移量是否超出ARM64立即数范围
-            // ARM64 STR指令的偏移量范围：-256到+252（8字节对齐，因为参数是8字节）
-            if (stackOffset >= -256 && stackOffset <= 252 && (stackOffset % 8 == 0)) {
-                // 偏移量在范围内，直接使用
-                auto dstMem = ARMOperand::createMemory(sp, stackOffset);
-                strInst->addOperand(srcOp);
-                strInst->addOperand(dstMem);
-                armInsts.push_back(std::move(strInst));
-            } else {
-                // 偏移量超出范围，使用临时寄存器计算地址
-                int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
-
-                // 1. 加载偏移量到临时寄存器
-                auto [loadSeq, tempRegOp] = currentModule->loadLargeImmediate(stackOffset, tempReg, ARMRegType::POINTER);
-                for (auto &inst : loadSeq) {
-                    armInsts.push_back(std::move(inst));
+            // 判断这个参数是否需要使用栈传递
+            if (paramOp.getRegType() == MIR::VRegType::INTEGER && !isFloatConstant)
+            {
+                if (intRegIndex < 8) {
+                    intRegIndex++;  // 跳过寄存器参数
+                } else {
+                    needsStack = true;
                 }
+            }
+            else if (paramOp.getRegType() == MIR::VRegType::FLOAT || isFloatConstant)
+            {
+                if (floatRegIndex < 8) {
+                    floatRegIndex++;  // 跳过寄存器参数
+                } else {
+                    needsStack = true;
+                }
+            }
+            else  // 指针类型
+            {
+                if (intRegIndex < 8) {
+                    intRegIndex++;  // 跳过寄存器参数
+                } else {
+                    needsStack = true;
+                }
+            }
 
-                // 2. 计算目标地址：tempReg = sp + stackOffset
-                auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                addInst->addOperand(*tempRegOp);  // 使用返回的寄存器操作数
-                addInst->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER));
-                addInst->addOperand(*tempRegOp);  // 使用同一个寄存器操作数
-                armInsts.push_back(std::move(addInst));
+            // 如果需要栈传递，生成STR指令
+            if (needsStack) {
+                int stackOffset = currentStackIndex * 8;
 
-                // 3. 存储到计算出的地址，偏移量为0
-                auto dstMem = ARMOperand::createMemory(tempReg, 0);
+                Utils::Debug::info("[函数调用] 参数 #" + std::to_string(i-1) +
+                                 " 使用栈传递，栈索引=" + std::to_string(currentStackIndex) +
+                                 " 偏移=" + std::to_string(stackOffset));
+
+                auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
+                auto srcOp = convertOperand(paramOp, func);
+                int sp = RegisterManager::getStackPointer();
+
                 strInst->addOperand(srcOp);
-                strInst->addOperand(dstMem);
+                strInst->addOperand(ARMOperand::createMemory(sp, stackOffset));
                 armInsts.push_back(std::move(strInst));
-
-                Utils::Debug::info("[大偏移量处理] 栈参数偏移量 " + std::to_string(stackOffset) +
-                                  " 超出范围，分解为基址计算+零偏移访问");
+                currentStackIndex++;
             }
         }
+
 
 
         // 添加调试信息，提醒栈对齐要求
@@ -1444,8 +1483,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
         
         armInsts.push_back(std::move(blInst));
         // 调用后回收栈空间
-        if (numStackParams > 0) {
-            int stackArgsSize = numStackParams * 8;
+        if (stackParamCount > 0) {
+            int stackArgsSize = stackParamCount * 8;
             if (stackArgsSize % 16 != 0)
                 stackArgsSize = (stackArgsSize + 15) & ~15;
 
