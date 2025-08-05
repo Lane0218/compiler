@@ -272,6 +272,56 @@ void cloneInstructions(sysy::BasicBlock* src, sysy::BasicBlock* dst, std::map<sy
     }
 }
 
+// 克隆指令到指定位置
+void cloneInstructionsAt(sysy::BasicBlock* src, sysy::BasicBlock* dst,
+                         std::list<std::unique_ptr<sysy::Instruction>>::iterator insertPos,
+                         std::map<sysy::Value*, sysy::Value*>& valueMap) {
+    if (!src || !dst) return;
+
+    // 创建一个临时的IRBuilder来创建指令
+    sysy::IRBuilder builder(dst);
+
+    for (auto& inst : src->getInstructions()) {
+        if (inst->isTerminator()) break;
+        sysy::Instruction* newInst = nullptr;
+        switch (inst->getKind()) {
+            case sysy::Value::kAdd:
+            case sysy::Value::kSub:
+            case sysy::Value::kMul:
+            case sysy::Value::kDiv:
+            case sysy::Value::kRem: {
+                sysy::Value* lhs = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
+                sysy::Value* rhs = valueMap.count(inst->getOperand(1)) ? valueMap[inst->getOperand(1)] : inst->getOperand(1);
+                newInst = builder.createBinaryInst(inst->getKind(), inst->getType(), lhs, rhs);
+                break;
+            }
+            case sysy::Value::kLoad: {
+                sysy::Value* ptr = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
+                newInst = builder.createLoadInst(ptr);
+                break;
+            }
+            case sysy::Value::kStore: {
+                sysy::Value* val = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
+                sysy::Value* ptr = valueMap.count(inst->getOperand(1)) ? valueMap[inst->getOperand(1)] : inst->getOperand(1);
+                newInst = builder.createStoreInst(val, ptr);
+                break;
+            }
+            default:
+                continue;
+        }
+        if (newInst) {
+            // 从基本块末尾移除刚创建的指令
+            auto& instructions = dst->getInstructions();
+            auto lastInst = std::move(instructions.back());
+            instructions.pop_back();
+
+            // 插入到指定位置
+            instructions.insert(insertPos, std::move(lastInst));
+            valueMap[inst.get()] = newInst;
+        }
+    }
+}
+
 // 安全删除基本块（从SCCP移植过来的成熟实现）
 void removeBasicBlockSafe(sysy::BasicBlock* block) {
     if (!block) return;

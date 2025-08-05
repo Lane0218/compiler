@@ -48,6 +48,9 @@ private:
     // 检查是否为递归函数
     bool isRecursiveFunction(sysy::Function* function);
 
+    // 检查是否有调用点的所有参数都是常量
+    bool hasAllConstantArgumentCallSites(sysy::Function* function, sysy::Module* module);
+
     // 收集所有对指定函数的调用
     std::vector<sysy::CallInst*> getCallSites(sysy::Function* function, sysy::Module* module);
 
@@ -75,11 +78,17 @@ private:
     // 专门内联relu_reg函数
     bool inlineReluRegFunction(sysy::CallInst* callInst);
 
-    // 完整的函数体内联
-    bool inlineCompleteFunction(sysy::CallInst* callInst);
-
     // 严格按照你的逻辑实现函数内联
     bool inlineWithYourLogic(sysy::CallInst* call);
+
+    // 简化版函数体克隆内联
+    bool inlineWithBodyCloning(sysy::CallInst* call, sysy::Function* callee,
+                               sysy::BasicBlock* entryBB, sysy::ReturnInst* retInst,
+                               std::unordered_map<sysy::Value*, sysy::Value*>& valueMap);
+
+
+    // 完整的函数体内联
+    bool inlineCompleteFunction(sysy::CallInst* callInst);
 
 public:
     explicit FunctionInliningPass();
