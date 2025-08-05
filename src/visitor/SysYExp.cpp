@@ -2,6 +2,7 @@
 #include <charconv>
 #include <iomanip>
 #include <cmath>
+#include "utils/Debug.h"
 using namespace std;
 
 namespace sysy
@@ -55,7 +56,7 @@ std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
             Value* exp = std::any_cast<Value*>(expResult);
             return exp;
         } else {
-            std::cerr << "Unexpected expResult type: " << expResult.type().name() << std::endl;
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "Unexpected expResult type: " + std::string(expResult.type().name()));
             exit(-1);
         }
         
@@ -123,11 +124,13 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
     Value* rval = std::any_cast<Value*>(rightAny);
 
     // 调试输出：显示操作符和操作数类型
-    std::cout << "Visiting AddExp: op = '" << opStr << "'\n";
-    std::cout << "  Left operand type: " << lval->getType() 
-              << ", isConstant: " << lval->isConstant() << "\n";
-    std::cout << "  Right operand type: " << rval->getType()
-              << ", isConstant: " << rval->isConstant() << "\n";
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "Visiting AddExp: op = '" + opStr + "'");
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
+                    "  Left operand type: " + std::to_string(lval->getType()->kind) +
+                    ", isConstant: " + (lval->isConstant() ? "true" : "false"));
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
+                    "  Right operand type: " + std::to_string(rval->getType()->kind) +
+                    ", isConstant: " + (rval->isConstant() ? "true" : "false"));
 
     if(lval->isConstant() && rval->isConstant()) {
         auto* lconst = dynamic_cast<ConstantValue*>(lval);
@@ -135,7 +138,7 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 
         if (lconst && rconst) {
             // 调试输出：进入常量折叠
-            std::cout << "  Performing constant folding...\n";
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "  Performing constant folding...");
 
             if (lconst->getType()->isI32() && rconst->getType()->isI32()) {
                 int l = lconst->getInt();
@@ -143,8 +146,9 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
                 int result = isAdd ? (l + r) : (l - r);
                 
                 // 调试输出：整型操作详情
-                std::cout << "  Integer operation: " << l << " " << opStr << " " << r 
-                          << " = " << result << "\n";
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
+                               "  Integer operation: " + std::to_string(l) + " " + opStr + " " +
+                               std::to_string(r) + " = " + std::to_string(result));
                 
                 ConstantValue* res = ConstantValue::get(result);
                 // 设置常量值的名称
@@ -161,8 +165,9 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
                 float result = isAdd ? (l + r) : (l - r);
                 
                 // 调试输出：浮点操作详情
-                std::cerr << "  Float operation: " << l << " " << opStr << " " << r 
-                          << " = " << result << "\n";
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
+                               "  Float operation: " + std::to_string(l) + " " + opStr + " " +
+                               std::to_string(r) + " = " + std::to_string(result));
                 
                 ConstantValue* res = ConstantValue::get(result);
                 // 设置常量值的名称
@@ -311,18 +316,20 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
                                     "[" + std::to_string(dimIdx) + "]");
                 }
                 
-                //std::cerr << "Compile-time bounds check passed: " << varName 
-                //        << "[" << indexValue << "] (dim size: " << currentDimSize << ")" << std::endl;
+                //DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
+                //               "Compile-time bounds check passed: " + varName +
+                //               "[" + std::to_string(indexValue) + "] (dim size: " + std::to_string(currentDimSize) + ")");
             }
             else {
                 // 非常量索引，只能在运行时检查
-                std::cerr << "Runtime index for " << varName << "[" << dimIdx << "], skipping compile-time check" << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
+                               "Runtime index for " + varName + "[" + std::to_string(dimIdx) + "], skipping compile-time check");
             }
 
             indices.push_back(index);
             dimIdx++;
         }
-        //std::cerr << "Base element type: " << arrType->getBaseElementType() << std::endl;
+        //DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "Base element type: " + std::to_string(arrType->getBaseElementType()->kind));
         
         // 计算结果类型
         Type* resultType;
@@ -817,7 +824,7 @@ std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
         if (result.type() == typeid(Value*)) {
             val = std::any_cast<Value*>(result);
         } else {
-            std::cerr << "visitLOrExp returned type: " << result.type().name() << std::endl;
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "visitLOrExp returned type: " + std::string(result.type().name()));
             throw std::runtime_error("visitLOrExp returned non-Value* type");
         }
 
@@ -825,7 +832,8 @@ std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
             throw std::runtime_error("visitLOrExp returned null Value*");
         }
 
-        std::cerr << "Condition value type: " << (val->getType() ? val->getType()->kind : -1) << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
+                       "Condition value type: " + std::to_string(val->getType() ? val->getType()->kind : -1));
 
         // 如果是指针类型，需要先加载值
         val = derefIfPointer(val);
@@ -835,8 +843,8 @@ std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
     }
     catch (const std::bad_any_cast &e)
     {
-        std::cerr << "Failed to cast result to Value*: " << e.what() << std::endl;
-        std::cerr << "Result type: " << result.type().name() << std::endl;
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "Failed to cast result to Value*: " + std::string(e.what()));
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "Result type: " + std::string(result.type().name()));
         throw;
     }
 }

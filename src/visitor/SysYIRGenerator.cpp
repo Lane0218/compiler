@@ -1,6 +1,7 @@
 #include "SysYIRGenerator.h"
 using namespace std;
 #include <cxxabi.h>
+#include "utils/Debug.h"
 namespace sysy
 {
 /**
@@ -32,11 +33,11 @@ std::any SysYIRGenerator::visitModule(SysYParser::ModuleContext *ctx)
  */
 std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
 {
-    std::cerr << "===== ENTER visitCompUnit =====\n";
+    DEBUG_INFO_CAT(Utils::DebugCategory::IR_GEN, "===== ENTER visitCompUnit =====");
 
     // 进入全局作用域
     SymbolTable::GlobalScope scope(mTables);
-    std::cerr << "Global scope entered. SymbolTable address: " << &mTables << "\n";
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "Global scope entered. SymbolTable address: " + std::to_string(reinterpret_cast<uintptr_t>(&mTables)));
 
     // ===== 新增：注册运行时库函数 =====
     addPredefinedFunctions();
@@ -44,49 +45,49 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
     try
     {
         // 处理全局声明
-        std::cerr << "Processing " << ctx->decl().size() << " global declarations...\n";
+        DEBUG_INFO_CAT(Utils::DebugCategory::IR_GEN, "Processing " + std::to_string(ctx->decl().size()) + " global declarations...");
         for (auto decl : ctx->decl())
         {
-            std::cerr << "--- Processing declaration ---\n";
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "--- Processing declaration ---");
             auto result = visitDecl(decl);
 
             if (!result.has_value())
             {
-                std::cerr << "WARNING: decl returned empty value\n";
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_GEN, "decl returned empty value");
                 continue;
             }
 
             try
             {
                 auto values = std::any_cast<std::vector<Value *>>(result);
-                std::cerr << "Decl added " << values.size() << " globals:\n";
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "Decl added " + std::to_string(values.size()) + " globals:");
                 for (auto *val : values)
                 {
-                    std::cerr << "  " << val->getName() << " at " << val << " (type: "
-                              << ")\n";
+                    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
+                                   "  " + val->getName() + " at " + std::to_string(reinterpret_cast<uintptr_t>(val)));
                 }
             }
             catch (const std::bad_any_cast &e)
             {
-                std::cerr << "ERROR: Invalid decl return type: " << e.what() << "\n";
+                DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "Invalid decl return type: " + std::string(e.what()));
             }
         }
 
         // 处理函数定义
-        std::cerr << "\nProcessing " << ctx->funcDef().size() << " functions...\n";
+        DEBUG_INFO_CAT(Utils::DebugCategory::IR_GEN, "Processing " + std::to_string(ctx->funcDef().size()) + " functions...");
         for (auto funcDef : ctx->funcDef())
         {
-            std::cerr << "--- Processing function: " << funcDef->IDENT()->getText() << " ---\n";
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "--- Processing function: " + funcDef->IDENT()->getText() + " ---");
             visitFuncDef(funcDef); // 函数定义的返回值通常可忽略
         }
     }
     catch (const std::exception &e)
     {
-        std::cerr << "CRASH in visitCompUnit: " << e.what() << "\n";
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "CRASH in visitCompUnit: " + std::string(e.what()));
         throw; // 重新抛出以便外部捕获
     }
 
-    std::cerr << "===== EXIT visitCompUnit =====\n";
+    DEBUG_INFO_CAT(Utils::DebugCategory::IR_GEN, "===== EXIT visitCompUnit =====");
     return nullptr;
 }
 
@@ -245,7 +246,7 @@ std::any SysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
     {
         return Type::getFloatType();
     }
-    std::cerr << "invalid function type: " << ctx->getText() << std::endl;
+    DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "invalid function type: " + ctx->getText());
     assert(false && "invalid return type");
     return Type::getVoidType(); // 返回一个有效的类型而不是 nullptr
 }
@@ -399,8 +400,9 @@ std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
 
     // 特别关注starttime和stoptime函数调用,并重命名
     if (funcName == "starttime" || funcName == "stoptime") {
-        std::cout << "转换 " << funcName << "() 调用，位置：第" << location.line 
-                  << "行，第" << location.charPosition << "列" << std::endl;
+        DEBUG_INFO_CAT(Utils::DebugCategory::IR_GEN,
+                      "转换 " + funcName + "() 调用，位置：第" + std::to_string(location.line) +
+                      "行，第" + std::to_string(location.charPosition) + "列");
         funcName = "_sysy_" + funcName;
         // 将行号作为参数
         paramValues.push_back(ConstantValue::get(static_cast<int>(location.line)));
@@ -471,19 +473,23 @@ Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
             if(toElemType->isArray()){
                 auto toArrayType = static_cast<ArrayType*>(toElemType);
                 if(fromArrayType->getdims().size()==17||fromArrayType->getdims().size()==18){
-                    std::cerr << "  fromArray dims: [";
+                    std::string fromDims = "[";
                     for (size_t i = 0; i < fromArrayType->getdims().size(); ++i) {
-                        std::cerr << fromArrayType->getdims()[i];
-                        if (i + 1 != fromArrayType->getdims().size()) std::cerr << ", ";
+                        fromDims += std::to_string(fromArrayType->getdims()[i]);
+                        if (i + 1 != fromArrayType->getdims().size()) fromDims += ", ";
                     }
-                    std::cerr << "]  toArray dims: [";
+                    fromDims += "]";
+
+                    std::string toDims = "[";
                     for (size_t i = 0; i < toArrayType->getdims().size(); ++i) {
-                        std::cerr << toArrayType->getdims()[i];
-                        if (i + 1 != toArrayType->getdims().size()) std::cerr << ", ";
+                        toDims += std::to_string(toArrayType->getdims()[i]);
+                        if (i + 1 != toArrayType->getdims().size()) toDims += ", ";
                     }
-                    std::cerr << "]";
-                }               
-                std::cerr <<endl;
+                    toDims += "]";
+
+                    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
+                                   "  fromArray dims: " + fromDims + "  toArray dims: " + toDims);
+                }
                 if(fromArrayType->equals(toArrayType)){
                     return from;
                 }
@@ -638,11 +644,12 @@ std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx)
 
 void SysYIRGenerator::printUseRelations(Value* value) {
     if (!value) {
-        std::cout << "[ERROR] Null value pointer!" << std::endl;
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "[ERROR] Null value pointer!");
         return;
     }
 
-    std::cout << "\n=== Use Relations for " << (value->hasName() ? value->getName() : "unnamed") << " ===" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
+                   "\n=== Use Relations for " + (value->hasName() ? value->getName() : "unnamed") + " ===");
     
     // 检查类型是否有效
     auto kind = value->getKind();
@@ -665,25 +672,25 @@ void SysYIRGenerator::printUseRelations(Value* value) {
         default: kindStr = "Unknown";
     }
     
-    std::cout << "Value type: " << kindStr << " (" << kind << ")" << std::endl;
-    
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "Value type: " + kindStr + " (" + std::to_string(kind) + ")");
+
     // 打印所有使用点
-    std::cout << "Uses:" << std::endl;
-    
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "Uses:");
+
     // 获取 uses 列表的副本
     const auto& uses = value->getUses();
     if (uses.empty()) {
-        std::cout << "  No uses found" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "  No uses found");
     } else {
         for (const auto& use : uses) {
             if (!use) {
-                std::cout << "  [WARNING] Null use found!" << std::endl;
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_GEN, "  [WARNING] Null use found!");
                 continue;
             }
-            
+
             auto user = use->getUser();
             if (!user) {
-                std::cout << "  [WARNING] Null user found!" << std::endl;
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_GEN, "  [WARNING] Null user found!");
                 continue;
             }
             
@@ -706,22 +713,23 @@ void SysYIRGenerator::printUseRelations(Value* value) {
                 default: userKindStr = "Unknown";
             }
             
-            std::cout << "  - User: " << (user->hasName() ? user->getName() : "unnamed") 
-                      << " (Type: " << userKindStr << ")" << std::endl;
-            std::cout << "    Index: " << use->getIndex() << std::endl;
-            
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
+                           "  - User: " + (user->hasName() ? user->getName() : "unnamed") +
+                           " (Type: " + userKindStr + ")");
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "    Index: " + std::to_string(use->getIndex()));
+
             // 安全地打印指令信息
             if (userKind >= Value::kFirstInst && userKind <= Value::kLastInst) {
                 if (auto inst = dynamic_cast<Instruction*>(user)) {
-                    std::cout << "    Instruction: ";
-                    inst->print(std::cout);
-                    std::cout << std::endl;
+                    std::ostringstream oss;
+                    inst->print(oss);
+                    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "    Instruction: " + oss.str());
                 }
             }
         }
     }
     
-    std::cout << "=== End of Use Relations ===\n" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "=== End of Use Relations ===");
 }
 
 // 工具函数：获取语法节点的位置信息
