@@ -216,13 +216,12 @@ namespace ARM
             {
                 // 处理所有大立即数（包括负数和超过12位的正数）
                 int  tempRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
-                auto tempReg = ARMOperand::createRegister(tempRegNum, ARMRegType::INTEGER);
 
-                auto loadSeq = currentModule->loadLargeImmediate(imm, tempRegNum, ARMRegType::INTEGER);
+                auto [loadSeq, tempRegOp] = currentModule->loadLargeImmediate(imm, tempRegNum, ARMRegType::INTEGER);
                 for (auto &inst : loadSeq) {
                     curBasicBlock->addInstruction(std::move(inst));
                 }
-                return tempReg;
+                return *tempRegOp;  // 返回共享的寄存器操作数
             }
             break;
         }
@@ -236,7 +235,7 @@ namespace ARM
             int tempFloatRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::FLOAT); // 浮点寄存器
 
             // 先将浮点数位模式加载到整数寄存器
-            auto loadSeq = currentModule->loadLargeImmediate(static_cast<uint32_t>(imm), tempIntRegNum, ARMRegType::INTEGER);
+            auto [loadSeq, tempIntRegOp] = currentModule->loadLargeImmediate(static_cast<uint32_t>(imm), tempIntRegNum, ARMRegType::INTEGER);
             for (auto &inst : loadSeq)
             {
                 curBasicBlock->addInstruction(std::move(inst));
@@ -245,9 +244,8 @@ namespace ARM
             // 然后使用fmov指令将整数寄存器内容移动到浮点寄存器
             auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
             auto floatReg = ARMOperand::createRegister(tempFloatRegNum, ARMRegType::FLOAT);
-            auto intReg = ARMOperand::createRegister(tempIntRegNum, ARMRegType::INTEGER);
             fmovInst->addOperand(floatReg);
-            fmovInst->addOperand(intReg);
+            fmovInst->addOperand(*tempIntRegOp);  // 使用返回的寄存器操作数
             curBasicBlock->addInstruction(std::move(fmovInst));
 
             return floatReg;
@@ -402,7 +400,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
             {
                 // 直接加载立即数到目标寄存器
                 int64_t imm = src2.getValue();
-                auto    loadSeq = currentModule->loadLargeImmediate(imm, dst.getValue(), ARMRegType::INTEGER);
+                auto [loadSeq, dstRegOp] = currentModule->loadLargeImmediate(imm, dst.getValue(), ARMRegType::INTEGER);
                 for (auto &inst : loadSeq)
                 {
                     armInsts.push_back(std::move(inst));
@@ -437,14 +435,14 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                 {
                     // 立即数超出范围，使用loadLargeImmediate加载到临时寄存器
                     int tempReg = RegisterManager::allocateARMTempRegister(RegisterType::POINTER);
-                    auto loadSeq = currentModule->loadLargeImmediate(imm, tempReg, ARMRegType::POINTER);
+                    auto [loadSeq, tempRegOp] = currentModule->loadLargeImmediate(imm, tempReg, ARMRegType::POINTER);
                     for (auto &inst : loadSeq) {
                         armInsts.push_back(std::move(inst));
                     }
 
                     addInst->addOperand(dst);
                     addInst->addOperand(src2);
-                    addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                    addInst->addOperand(*tempRegOp);  // 使用返回的寄存器操作数
                     armInsts.push_back(std::move(addInst));
                 }
             }
@@ -464,14 +462,14 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                 {
                     // 立即数超出范围，使用loadLargeImmediate加载到临时寄存器
                     int tempReg = RegisterManager::allocateARMTempRegister(RegisterType::POINTER);
-                    auto loadSeq = currentModule->loadLargeImmediate(imm, tempReg, ARMRegType::POINTER);
+                    auto [loadSeq, tempRegOp] = currentModule->loadLargeImmediate(imm, tempReg, ARMRegType::POINTER);
                     for (auto &inst : loadSeq) {
                         armInsts.push_back(std::move(inst));
                     }
 
                     addInst->addOperand(dst);
                     addInst->addOperand(src1);
-                    addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                    addInst->addOperand(*tempRegOp);  // 使用返回的寄存器操作数
                     armInsts.push_back(std::move(addInst));
                 }
             }
@@ -579,7 +577,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
 
                     // 使用loadLargeImmediate加载(-imm)到临时寄存器
                     int tempReg = RegisterManager::allocateARMTempRegister(RegisterType::POINTER);
-                    auto loadSeq = currentModule->loadLargeImmediate(-imm, tempReg, ARMRegType::POINTER);
+                    auto [loadSeq, tempRegOp] = currentModule->loadLargeImmediate(-imm, tempReg, ARMRegType::POINTER);
                     for (auto &inst : loadSeq) {
                         armInsts.push_back(std::move(inst));
                     }
@@ -588,7 +586,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
                     addInst->addOperand(dst);
                     addInst->addOperand(src1);
-                    addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                    addInst->addOperand(*tempRegOp);  // 使用返回的寄存器操作数
                     armInsts.push_back(std::move(addInst));
 
 
@@ -675,15 +673,14 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     "[MUL指令修复] 检测到立即数操作数: " + std::to_string(immValue) + ", 将加载到临时虚拟寄存器" + RegPrinter::formatVReg(tempReg));
 
                 // 使用loadImmediate函数加载立即数到临时寄存器
-                auto loadSeq = currentModule->loadLargeImmediate(immValue, tempReg, ARMRegType::INTEGER);
+                auto [loadSeq, tempRegOp] = currentModule->loadLargeImmediate(immValue, tempReg, ARMRegType::INTEGER);
                 for (auto &inst : loadSeq)
                 {
                     armInsts.push_back(std::move(inst));
                 }
 
-                // 使用临时寄存器作为第三个操作数
-                auto tempRegOp = ARMOperand::createRegister(tempReg, ARMRegType::INTEGER);
-                mulInst->addOperand(tempRegOp);
+                // 使用临时寄存器作为第三个操作数 - 使用返回的寄存器操作数
+                mulInst->addOperand(*tempRegOp);
 
 
             }
@@ -1029,12 +1026,11 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 int64_t immValue = src.getValue();
 
                 // 使用loadLargeImmediate加载立即数到寄存器
-                auto loadSeq = currentModule->loadLargeImmediate(immValue, immTempReg, ARMRegType::INTEGER);
+                auto [loadSeq, immDestRegOp] = currentModule->loadLargeImmediate(immValue, immTempReg, ARMRegType::INTEGER);
                 for (auto &inst : loadSeq) {
                     armInsts.push_back(std::move(inst));
                 }
-                auto immDestRegOp = ARMOperand::createRegister(immTempReg, ARMRegType::INTEGER);
-                strInst->addOperand(immDestRegOp);
+                strInst->addOperand(*immDestRegOp);  // 使用返回的寄存器操作数
             }
             else
             {
@@ -1261,7 +1257,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
 
                 // 1. 加载栈大小到临时寄存器
-                auto loadSeq = currentModule->loadLargeImmediate(stackArgsSize, tempReg, ARMRegType::POINTER);
+                auto [loadSeq, tempRegOp] = currentModule->loadLargeImmediate(stackArgsSize, tempReg, ARMRegType::POINTER);
                 for (auto &inst : loadSeq) {
                     armInsts.push_back(std::move(inst));
                 }
@@ -1270,7 +1266,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 auto subSp = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
                 subSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
                 subSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
-                subSp->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER)); // tempReg
+                subSp->addOperand(*tempRegOp); // 使用返回的寄存器操作数
                 armInsts.push_back(std::move(subSp));
 
                 Utils::Debug::info("[大立即数处理] 栈空间大小 " + std::to_string(stackArgsSize) +
@@ -1325,7 +1321,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
 
                         // 创建临时整数寄存器来加载立即数（32位整数）
                         int  tempRegNum = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
-                        auto loadSeq = currentModule->loadLargeImmediate(imm, tempRegNum, ARMRegType::INTEGER);
+                        auto [loadSeq, tempRegOp] = currentModule->loadLargeImmediate(imm, tempRegNum, ARMRegType::INTEGER);
                         for (auto &inst : loadSeq)
                         {
                             armInsts.push_back(std::move(inst));
@@ -1336,9 +1332,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                         // 使用物理浮点参数寄存器（s0, s1, s2...）
                         int physFloatReg = RegisterManager::getPhysicalRegister(paramRegIndex, true);
                         auto dstReg = ARMOperand::createRegister(physFloatReg, ARMRegType::FLOAT);
-                        auto srcReg = ARMOperand::createRegister(tempRegNum, ARMRegType::INTEGER);
                         fmovInst->addOperand(dstReg);
-                        fmovInst->addOperand(srcReg);
+                        fmovInst->addOperand(*tempRegOp);  // 使用返回的寄存器操作数
                         armInsts.push_back(std::move(fmovInst));
                     }
                     else
@@ -1412,16 +1407,16 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
 
                 // 1. 加载偏移量到临时寄存器
-                auto loadSeq = currentModule->loadLargeImmediate(stackOffset, tempReg, ARMRegType::POINTER);
+                auto [loadSeq, tempRegOp] = currentModule->loadLargeImmediate(stackOffset, tempReg, ARMRegType::POINTER);
                 for (auto &inst : loadSeq) {
                     armInsts.push_back(std::move(inst));
                 }
 
                 // 2. 计算目标地址：tempReg = sp + stackOffset
                 auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                addInst->addOperand(*tempRegOp);  // 使用返回的寄存器操作数
                 addInst->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER));
-                addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                addInst->addOperand(*tempRegOp);  // 使用同一个寄存器操作数
                 armInsts.push_back(std::move(addInst));
 
                 // 3. 存储到计算出的地址，偏移量为0
@@ -1469,7 +1464,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
 
                 // 1. 加载栈大小到临时寄存器
-                auto loadSeq = currentModule->loadLargeImmediate(stackArgsSize, tempReg, ARMRegType::POINTER);
+                auto [loadSeq, tempRegOp] = currentModule->loadLargeImmediate(stackArgsSize, tempReg, ARMRegType::POINTER);
                 for (auto &inst : loadSeq) {
                     armInsts.push_back(std::move(inst));
                 }
@@ -1478,7 +1473,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 auto addSp = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
                 addSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
                 addSp->addOperand(ARMOperand::createRegister(sp, ARMRegType::POINTER)); // sp
-                addSp->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER)); // tempReg
+                addSp->addOperand(*tempRegOp); // 使用返回的寄存器操作数
                 armInsts.push_back(std::move(addSp));
 
                 Utils::Debug::info("[大立即数处理] 栈空间回收大小 " + std::to_string(stackArgsSize) +
@@ -1672,14 +1667,13 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectCompareInst(c
                 int     tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
                 int64_t immValue = armOp1.getValue();
 
-                auto loadSeq = currentModule->loadLargeImmediate(immValue, tempReg, ARMRegType::INTEGER);
+                auto [loadSeq, tempRegOp] = currentModule->loadLargeImmediate(immValue, tempReg, ARMRegType::INTEGER);
                 for (auto &inst : loadSeq)
                 {
                     armInsts.push_back(std::move(inst));
                 }
 
-                auto tempRegOp = ARMOperand::createRegister(tempReg, ARMRegType::INTEGER);
-                cmpInst->addOperand(tempRegOp);
+                cmpInst->addOperand(*tempRegOp);  // 使用返回的寄存器操作数
                 cmpInst->addOperand(armOp2);
             }
             else
@@ -1794,7 +1788,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMoveInst(cons
                         int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
 
                         // 加载浮点数位模式到临时整数寄存器
-                        auto loadSeq = currentModule->loadLargeImmediate(static_cast<uint32_t>(immValue), tempReg, ARMRegType::INTEGER);
+                        auto [loadSeq, tempRegOp] = currentModule->loadLargeImmediate(static_cast<uint32_t>(immValue), tempReg, ARMRegType::INTEGER);
                         for (auto &inst : loadSeq)
                         {
                             armInsts.push_back(std::move(inst));
@@ -1803,7 +1797,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMoveInst(cons
                         // 使用fmov指令将整数寄存器的位模式直接传输到浮点寄存器
                         auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
                         fmovInst->addOperand(dst);
-                        fmovInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::INTEGER));
+                        fmovInst->addOperand(*tempRegOp);  // 使用返回的寄存器操作数
                         armInsts.push_back(std::move(fmovInst));
                     }
                     else
@@ -1813,7 +1807,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMoveInst(cons
                         int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
 
                         // 加载立即数到临时整数寄存器
-                        auto loadSeq = currentModule->loadLargeImmediate(immValue, tempReg, ARMRegType::INTEGER);
+                        auto [loadSeq, tempRegOp] = currentModule->loadLargeImmediate(immValue, tempReg, ARMRegType::INTEGER);
                         for (auto &inst : loadSeq)
                         {
                             armInsts.push_back(std::move(inst));
@@ -1822,7 +1816,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMoveInst(cons
                         // 转换整数寄存器到浮点寄存器
                         auto scvtfInst = std::make_unique<ARMInstruction>(ARMInstrType::SCVTF);
                         scvtfInst->addOperand(dst);
-                        scvtfInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::INTEGER));
+                        scvtfInst->addOperand(*tempRegOp);  // 使用返回的寄存器操作数
                         armInsts.push_back(std::move(scvtfInst));
                     }
                 }
@@ -1869,7 +1863,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMoveInst(cons
                         int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
 
                         // 加载立即数到临时整数寄存器
-                        auto loadSeq = currentModule->loadLargeImmediate(imm, tempReg, ARMRegType::INTEGER);
+                        auto [loadSeq, tempRegOp] = currentModule->loadLargeImmediate(imm, tempReg, ARMRegType::INTEGER);
                         for (auto &inst : loadSeq)
                         {
                             armInsts.push_back(std::move(inst));
@@ -1879,9 +1873,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMoveInst(cons
                         auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
                         // 目标应该是浮点寄存器（s0而不是w0）
                         auto floatDst = ARMOperand::createRegister(dst.getValue(), ARMRegType::FLOAT);
-                        auto intSrc = ARMOperand::createRegister(tempReg, ARMRegType::INTEGER);
                         fmovInst->addOperand(floatDst);
-                        fmovInst->addOperand(intSrc);
+                        fmovInst->addOperand(*tempRegOp);  // 使用返回的寄存器操作数
                         armInsts.push_back(std::move(fmovInst));
                     }
                     else
@@ -1899,7 +1892,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMoveInst(cons
                         else
                         {
                             // 立即数超出范围，使用加载序列
-                            auto loadSeq = currentModule->loadLargeImmediate(imm, dst.getValue(), ARMRegType::INTEGER);
+                            auto [loadSeq, dstRegOp] = currentModule->loadLargeImmediate(imm, dst.getValue(), ARMRegType::INTEGER);
                             for (auto &inst : loadSeq)
                             {
                                 armInsts.push_back(std::move(inst));
@@ -2086,7 +2079,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectConversionIns
                     int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER);
 
                     // 加载立即数到临时整数寄存器
-                    auto loadSeq = currentModule->loadLargeImmediate(immValue, tempReg, ARMRegType::INTEGER);
+                    auto [loadSeq, tempRegOp] = currentModule->loadLargeImmediate(immValue, tempReg, ARMRegType::INTEGER);
                     for (auto &inst : loadSeq)
                     {
                         armInsts.push_back(std::move(inst));
@@ -2095,7 +2088,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectConversionIns
                     // 转换整数寄存器到浮点寄存器
                     auto scvtfInst = std::make_unique<ARMInstruction>(ARMInstrType::SCVTF);
                     scvtfInst->addOperand(dst);
-                    scvtfInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::INTEGER));
+                    scvtfInst->addOperand(*tempRegOp);  // 使用返回的寄存器操作数
                     armInsts.push_back(std::move(scvtfInst));
                 }
             }
