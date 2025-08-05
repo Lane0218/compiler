@@ -422,11 +422,12 @@ namespace ARM
 
         Utils::Debug::debug("收集函数 " + func->getName() + " 的callee-saved寄存器");
         Utils::Debug::debug("colorMapping大小: " + std::to_string(colorMapping.size()));
+        Utils::Debug::debug("fpColorMapping大小: " + std::to_string(fpColorMapping.size()));
 
         // 遍历整数寄存器colorMapping，找出使用的callee-saved寄存器
         for (const auto &[vreg, physReg] : colorMapping)
         {
-            Utils::Debug::debug("虚拟寄存器 " + std::to_string(vreg) + " -> 物理寄存器 " + std::to_string(physReg));
+            Utils::Debug::debug("整数虚拟寄存器 " + std::to_string(vreg) + " -> 物理寄存器 " + std::to_string(physReg));
             // 使用RegisterManager检查是否为callee-saved寄存器
             if (RegisterManager::isCalleeSaved(physReg))
             {
@@ -438,6 +439,7 @@ namespace ARM
         // 遍历浮点寄存器fpColorMapping，找出使用的callee-saved寄存器
         for (const auto &[vreg, physReg] : fpColorMapping)
         {
+            Utils::Debug::debug("浮点虚拟寄存器 " + std::to_string(vreg) + " -> 物理寄存器 " + std::to_string(physReg));
             // 使用RegisterManager检查是否为callee-saved寄存器
             if (RegisterManager::isCalleeSaved(physReg))
             {
@@ -693,6 +695,9 @@ namespace ARM
             {
                 // 将颜色索引映射到物理寄存器ID
                 int physReg = availableRegs[assignedColorIndex];
+                Utils::Debug::debug("分配" + std::string(isFloatReg ? "浮点" : "整数") + "寄存器: vreg" + std::to_string(vreg) +
+                                  " -> 颜色索引" + std::to_string(assignedColorIndex) +
+                                  " -> 物理寄存器" + std::to_string(physReg));
                 mapping[vreg] = physReg;
             }
         }
@@ -713,6 +718,9 @@ namespace ARM
             {
                 // 将颜色索引映射到物理寄存器ID
                 int physReg = availableRegs[assignedColorIndex];
+                Utils::Debug::debug("分配" + std::string(isFloatReg ? "浮点" : "整数") + "寄存器: vreg" + std::to_string(vreg) +
+                                  " -> 颜色索引" + std::to_string(assignedColorIndex) +
+                                  " -> 物理寄存器" + std::to_string(physReg));
                 mapping[vreg] = physReg;
             }
         }
