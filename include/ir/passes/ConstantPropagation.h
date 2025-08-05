@@ -78,6 +78,9 @@ public:
     ConstantPropagationValueInfo foldCmpInst(sysy::Instruction* inst);
     ConstantPropagationValueInfo foldCastInst(sysy::Instruction* inst);
     ConstantPropagationValueInfo foldLoadInst(sysy::LoadInst* inst);
+
+    // 算术表达式简化方法
+    sysy::Value* simplifyArithmeticExpression(sysy::BinaryInst* inst);
     
     // 查询方法
     bool isConstant(sysy::Value* value) const;

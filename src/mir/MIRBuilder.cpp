@@ -1297,7 +1297,7 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
         basePtr = OperandFactory::createVirtualReg(basePtr.getRegister(), RegisterType::POINTER);
     }
 
-    // 只对栈参数进行加载，全局变量已经在 createOperandFromValueAndDeglobalize 中处理
+    // 只对栈参数进行加载
     if (basePtr.isMemory()) {
         sysy::Value* baseValue = gepInst->getOperand(0);
         auto args = currentMF->irArgs;
@@ -1338,7 +1338,7 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
         "GEP: constant offset = " + std::to_string(constantOffset) + 
         ", variable offsets = " + std::to_string(varOffsets.size()));
 
-    // 处理常量偏移
+    // 处理常量偏移 - 使用专用的基地址寄存器，避免与后续计算冲突
     if (constantOffset == 0) {
         auto moveInst = InstructionFactory::createMove(result, basePtr);
         moveInst->setComment("GEP with zero constant offset");

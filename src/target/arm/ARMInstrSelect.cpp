@@ -696,18 +696,61 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
     }
     case MIR::MachineOpcode::DIV:
     {
-        // 创建DIV指令 (SDIV for signed division)
-        auto divInst = std::make_unique<ARMInstruction>(ARMInstrType::SDIV);
+        // 检查是否可以优化为右移指令 (除法转右移优化)
+        bool optimizedToShift = false;
 
-        // 添加操作数
         if (mirInst->getNumOperands() >= 3)
         {
-            divInst->addOperand(convertOperand(mirInst->getOperand(0), func)); // 目标寄存器
-            divInst->addOperand(convertOperand(mirInst->getOperand(1), func)); // 源寄存器1
-            divInst->addOperand(convertOperand(mirInst->getOperand(2), func)); // 源寄存器2
+            const auto& divisorOp = mirInst->getOperand(2);
+
+            // 检查除数是否是2的幂的立即数
+            if (divisorOp.isImmediate())
+            {
+                int divisor = divisorOp.getImmediate();
+                if (divisor > 0 && (divisor & (divisor - 1)) == 0) // 检查是否是2的幂
+                {
+                    // 计算右移位数 (log2)
+                    int shiftAmount = 0;
+                    int temp = divisor;
+                    while (temp > 1) {
+                        temp >>= 1;
+                        shiftAmount++;
+                    }
+
+                    // 使用MOV指令配合算术右移 (ASR) 替代除法
+                    // ARM语法: MOV dst, src, ASR #shift_amount
+                    auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
+                    movInst->addOperand(convertOperand(mirInst->getOperand(0), func)); // 目标寄存器
+                    movInst->addOperand(ARMOperand::createShiftedRegister(
+                        convertOperand(mirInst->getOperand(1), func).getValue(), // 源寄存器编号
+                        shiftAmount,  // 移位量
+                        1             // 移位类型：1 = ASR (算术右移)
+                    ));
+
+                    armInsts.push_back(std::move(movInst));
+                    optimizedToShift = true;
+
+                    Utils::Debug::info("ARM指令选择: 优化除法为右移 - div by " +
+                                     std::to_string(divisor) + " -> mov with asr #" + std::to_string(shiftAmount));
+                }
+            }
         }
 
-        armInsts.push_back(std::move(divInst));
+        // 如果没有优化为右移，则使用标准的除法指令
+        if (!optimizedToShift)
+        {
+            auto divInst = std::make_unique<ARMInstruction>(ARMInstrType::SDIV);
+
+            // 添加操作数
+            if (mirInst->getNumOperands() >= 3)
+            {
+                divInst->addOperand(convertOperand(mirInst->getOperand(0), func)); // 目标寄存器
+                divInst->addOperand(convertOperand(mirInst->getOperand(1), func)); // 源寄存器1
+                divInst->addOperand(convertOperand(mirInst->getOperand(2), func)); // 源寄存器2
+            }
+
+            armInsts.push_back(std::move(divInst));
+        }
         break;
     }
     case MIR::MachineOpcode::MOD:
