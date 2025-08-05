@@ -8,6 +8,7 @@
 
 #include "ARMOptimizer.h"
 #include "passes/ARMInstructionCombining.h"
+#include "passes/ARMPeepholeOptimization.h"
 #include "Debug.h"
 
 namespace Target {
@@ -87,6 +88,10 @@ void ARMOptimizer::initPasses(int optLevel) {
         // 添加指令合并Pass
         addPass(std::make_unique<ARMInstructionCombining>());
         Utils::Debug::debug("ARM优化器: 添加指令合并Pass");
+
+        // 添加窥孔优化Pass
+        addPass(std::make_unique<ARMPeepholeOptimization>());
+        Utils::Debug::debug("ARM优化器: 添加窥孔优化Pass");
     }
     
     // 可以根据需要在更高优化级别添加更多Pass

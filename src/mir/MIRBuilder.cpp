@@ -750,13 +750,10 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
             }
 
             machineInst = std::make_unique<MachineInstruction>(opcode);
+            // 比较指令总是需要结果寄存器来存储比较结果
+            machineInst->addOperand(result);
             machineInst->addOperand(lhs);
             machineInst->addOperand(rhs);
-
-            // 只有在需要存储结果时才添加结果寄存器
-            if (!onlyUsedForBranch) {
-                machineInst->addOperand(result);
-            }
         }
         break;
 
