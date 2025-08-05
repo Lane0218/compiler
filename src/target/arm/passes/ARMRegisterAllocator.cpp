@@ -164,6 +164,88 @@ namespace ARM
         return true;
     }
 
+    void ARMRegisterAllocator::addRegisterAliasInterferences(const std::set<int>& defs, const std::set<int>& uses,
+                                                           const std::set<int>& liveIn, const std::set<int>& liveOut)
+    {
+        // 检查定义的寄存器是否与活跃的寄存器存在w/x别名冲突
+        for (int defReg : defs) {
+            if (!RegisterManager::isAllocatedRegister(defReg)) continue;
+
+            Target::ARM::ARMRegType defType = RegisterManager::getRegisterType(defReg);
+
+            // 检查与活跃寄存器的别名冲突
+            for (int liveReg : liveOut) {
+                if (!RegisterManager::isAllocatedRegister(liveReg)) continue;
+                if (defReg == liveReg) continue; // 跳过自己
+
+                Target::ARM::ARMRegType liveType = RegisterManager::getRegisterType(liveReg);
+
+                // 检查是否存在w/x别名冲突的风险
+                if (hasRegisterAliasConflict(defReg, defType, liveReg, liveType)) {
+                    Utils::Debug::warn("检测到w/x寄存器别名冲突风险: vreg" + std::to_string(defReg) +
+                                     "(" + getRegTypeString(defType) + ") vs vreg" + std::to_string(liveReg) +
+                                     "(" + getRegTypeString(liveType) + ")");
+
+                    // 强制添加干涉边，防止它们被分配到同一个物理寄存器
+                    addInterference(defReg, liveReg);
+                }
+            }
+        }
+    }
+
+    bool ARMRegisterAllocator::isRegisterUsedAsAddress(int vreg, ARMBasicBlock* currentBlock)
+    {
+        // 在当前基本块中查找vreg是否被用作内存地址
+        for (auto& inst : currentBlock->getInstructions()) {
+            ARMInstruction* armInst = static_cast<ARMInstruction*>(inst.get());
+
+            // 检查指令中是否有内存操作数使用了这个寄存器
+            for (const auto& op : armInst->getOperands()) {
+                if (op.isMemory() && op.getValue() == vreg) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    bool ARMRegisterAllocator::hasRegisterAliasConflict(int reg1, Target::ARM::ARMRegType type1,
+                                                       int reg2, Target::ARM::ARMRegType type2)
+    {
+        // 如果两个寄存器类型相同，没有别名冲突
+        if (type1 == type2) return false;
+
+        // 检查INTEGER(w寄存器)和POINTER(x寄存器)之间的冲突
+        // 这是最常见的别名冲突情况
+        if ((type1 == Target::ARM::ARMRegType::INTEGER && type2 == Target::ARM::ARMRegType::POINTER) ||
+            (type1 == Target::ARM::ARMRegType::POINTER && type2 == Target::ARM::ARMRegType::INTEGER)) {
+
+            // 进一步检查：如果一个寄存器被用作地址，另一个被用作数值，
+            // 它们不能分配到同一个物理寄存器
+            bool reg1IsAddress = (type1 == Target::ARM::ARMRegType::POINTER) ||
+                               isRegisterUsedAsAddress(reg1, currentFunc->getBasicBlocks()[0].get());
+            bool reg2IsAddress = (type2 == Target::ARM::ARMRegType::POINTER) ||
+                               isRegisterUsedAsAddress(reg2, currentFunc->getBasicBlocks()[0].get());
+
+            if (reg1IsAddress || reg2IsAddress) {
+                return true; // 存在别名冲突风险
+            }
+        }
+
+        return false;
+    }
+
+    std::string ARMRegisterAllocator::getRegTypeString(Target::ARM::ARMRegType type)
+    {
+        switch (type) {
+            case Target::ARM::ARMRegType::INTEGER: return "INTEGER(w)";
+            case Target::ARM::ARMRegType::POINTER: return "POINTER(x)";
+            case Target::ARM::ARMRegType::FLOAT: return "FLOAT(s)";
+            default: return "UNKNOWN";
+        }
+    }
+
     bool ARMRegisterAllocator::performRegisterAllocation(
         ARMFunction *func, const Analysis::ARMLivenessInfo &livenessInfo, const Analysis::ARMControlFlowInfo &cfInfo)
     {
@@ -310,6 +392,9 @@ namespace ARM
                     moveInstructions.push_back({ src, dst, armInst });
                 }
             }
+
+            // 添加w/x寄存器别名冲突检测
+            addRegisterAliasInterferences(defs, uses, instructionLiveIn[i], instructionLiveOut[i]);
 
             // 添加干涉边（使用预计算的活跃性信息）
             addInterferenceEdges(i, defs, instructionLiveIn[i], instructionLiveOut[i]);
@@ -1143,7 +1228,20 @@ namespace ARM
                                 if (colorMapping.count(vreg) > 0)
                                 {
                                     int physReg = colorMapping[vreg];
-                                    op = ARMOperand::createRegister(physReg, op.getRegType());
+                                    Target::ARM::ARMRegType originalType = op.getRegType();
+                                    Target::ARM::ARMRegType vregType = RegisterManager::getRegisterType(vreg);
+
+                                    // 检查类型一致性，如果不一致则使用虚拟寄存器的类型
+                                    Target::ARM::ARMRegType finalType = originalType;
+                                    if (originalType != vregType) {
+                                        Utils::Debug::warn("寄存器类型不一致: vreg" + std::to_string(vreg) +
+                                                         " 操作数类型=" + getRegTypeString(originalType) +
+                                                         " 虚拟寄存器类型=" + getRegTypeString(vregType) +
+                                                         "，使用虚拟寄存器类型");
+                                        finalType = vregType;
+                                    }
+
+                                    op = ARMOperand::createRegister(physReg, finalType);
                                 }
                                 // 溢出寄存器保持原样，不进行替换
                             }
@@ -1155,6 +1253,11 @@ namespace ARM
                             if (colorMapping.count(baseReg) > 0)
                             {
                                 int physReg = colorMapping[baseReg];
+                                // 内存地址必须使用64位寄存器(x寄存器)
+                                // 确保内存操作数使用POINTER类型
+                                Utils::Debug::debug("内存地址寄存器vreg" + std::to_string(baseReg) +
+                                                  " 分配到物理寄存器" + std::to_string(physReg) +
+                                                  "，强制使用POINTER类型(x寄存器)");
                                 op = ARMOperand::createMemory(physReg, op.getOffset());
                             }
                             // 溢出寄存器保持原样，不进行替换

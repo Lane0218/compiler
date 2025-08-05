@@ -237,6 +237,46 @@ private:
     // ===== 辅助函数 =====
 
     /**
+     * @brief 添加w/x寄存器别名冲突检测
+     *
+     * @param defs 定义的寄存器集合
+     * @param uses 使用的寄存器集合
+     * @param liveIn 指令前活跃的寄存器
+     * @param liveOut 指令后活跃的寄存器
+     */
+    void addRegisterAliasInterferences(const std::set<int>& defs, const std::set<int>& uses,
+                                     const std::set<int>& liveIn, const std::set<int>& liveOut);
+
+    /**
+     * @brief 检查寄存器是否会被用作内存地址
+     *
+     * @param vreg 虚拟寄存器ID
+     * @param currentBlock 当前基本块
+     * @return true 如果寄存器被用作地址
+     */
+    bool isRegisterUsedAsAddress(int vreg, ARMBasicBlock* currentBlock);
+
+    /**
+     * @brief 检查两个寄存器是否存在w/x别名冲突
+     *
+     * @param reg1 第一个寄存器ID
+     * @param type1 第一个寄存器类型
+     * @param reg2 第二个寄存器ID
+     * @param type2 第二个寄存器类型
+     * @return true 如果存在别名冲突
+     */
+    bool hasRegisterAliasConflict(int reg1, Target::ARM::ARMRegType type1,
+                                int reg2, Target::ARM::ARMRegType type2);
+
+    /**
+     * @brief 获取寄存器类型的字符串表示
+     *
+     * @param type 寄存器类型
+     * @return 类型字符串
+     */
+    std::string getRegTypeString(Target::ARM::ARMRegType type);
+
+    /**
      * @brief 计算虚拟寄存器在干涉图中的度数
      *
      * @param vreg 虚拟寄存器
