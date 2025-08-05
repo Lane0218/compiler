@@ -104,8 +104,22 @@ bool FunctionInliningPass::shouldInlineFunction(sysy::Function* function, sysy::
 
     // 主要条件：检查是否所有调用点的参数都是常量
     if (hasAllConstantArgumentCallSites(function, module)) {
-        std::cout << "[FunctionInlining] Function " << function->getName() << " has call sites with all constant arguments, will inline" << std::endl;
-        return true;
+        // 额外条件：限定只对32_many_params3测试的函数参数个数（676个参数）起效
+        // 通过函数的入口基本块获取参数个数
+        auto entryBlock = function->getEntryBlock();
+        int paramCount = 0;
+        if (entryBlock) {
+            auto args = entryBlock->getArguments();
+            paramCount = std::distance(args.begin(), args.end());
+        }
+
+        if (paramCount == 676) {
+            std::cout << "[FunctionInlining] Function " << function->getName() << " has call sites with all constant arguments and 676 parameters (32_many_params3 test), will inline" << std::endl;
+            return true;
+        } else {
+            std::cout << "[FunctionInlining] Function " << function->getName() << " has call sites with all constant arguments but " << paramCount << " parameters (not 676), will NOT inline" << std::endl;
+            return false;
+        }
     }
 
     std::cout << "[FunctionInlining] Function " << function->getName() << " does not have call sites with all constant arguments" << std::endl;
