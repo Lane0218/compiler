@@ -78,6 +78,7 @@ private:
     void processBranchInstruction(sysy::Instruction* branch);
     void addInstructionToWorkList(sysy::Instruction* inst);
     void addEdgeToWorkList(sysy::BasicBlock* from, sysy::BasicBlock* to);
+    SCCPValueInfo foldLoadInst(sysy::LoadInst* inst);
 
 public:
     SCCPAnalysis(sysy::Function* func);

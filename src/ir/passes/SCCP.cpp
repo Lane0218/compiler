@@ -153,7 +153,10 @@ SCCPValueInfo SCCPAnalysis::meetValues(const SCCPValueInfo& a, const SCCPValueIn
     return constantPropagation->meetValues(a, b);
 }
 
-
+SCCPValueInfo SCCPAnalysis::foldLoadInst(LoadInst* inst) {
+    // 直接调用常量传播分析器的foldLoadInst方法
+    return constantPropagation->foldLoadInst(inst);
+}
 
 void SCCPAnalysis::processInstruction(Instruction* inst) {
     if (!inst) return;
@@ -184,8 +187,8 @@ void SCCPAnalysis::processInstruction(Instruction* inst) {
             newInfo = constantPropagation->foldUnaryInst(unary);
         }
     } else if (auto load = dynamic_cast<LoadInst*>(inst)) {
-        // Load 指令目前保守处理，未来可以结合别名分析
-        newInfo.markBottom();
+        // 尝试处理从全局常量数组的加载
+        newInfo = foldLoadInst(load);
     } else {
         // 其他指令（如 Call, Store, GEP等）保守处理
         newInfo.markBottom();

@@ -69,20 +69,33 @@ ConstantPropagationValueInfo ConstantPropagationAnalysis::foldBinaryInst(BinaryI
     ConstantPropagationValueInfo lhsInfo = getValueInfo(inst->getLhs());
     ConstantPropagationValueInfo rhsInfo = getValueInfo(inst->getRhs());
 
+    // 首先尝试算术表达式简化（不需要两个操作数都是常量）
+    Value* simplifiedResult = simplifyArithmeticExpression(inst);
+    if (simplifiedResult && simplifiedResult != inst) {
+        if (simplifiedResult->isConstant()) {
+            newInfo.setConstant(simplifiedResult);
+        } else {
+            // 如果简化结果不是常量，我们需要递归分析
+            newInfo.markBottom(); // 保守处理，标记为非常量
+        }
+        return newInfo;
+    }
+
+    // 如果算术简化没有结果，继续进行常量折叠
     if (lhsInfo.isConstant() && rhsInfo.isConstant()) {
         auto lhs = static_cast<ConstantValue*>(lhsInfo.constantValue);
         auto rhs = static_cast<ConstantValue*>(rhsInfo.constantValue);
-        
+
         if (inst->getType()->isI32()) {
             int result_val = 0;
             switch (inst->getKind()) {
                 case Value::kAdd: result_val = lhs->getInt() + rhs->getInt(); break;
                 case Value::kSub: result_val = lhs->getInt() - rhs->getInt(); break;
                 case Value::kMul: result_val = lhs->getInt() * rhs->getInt(); break;
-                case Value::kDiv: 
+                case Value::kDiv:
                     if (rhs->getInt() == 0) { newInfo.markBottom(); return newInfo; }
                     result_val = lhs->getInt() / rhs->getInt(); break;
-                case Value::kRem: 
+                case Value::kRem:
                     if (rhs->getInt() == 0) { newInfo.markBottom(); return newInfo; }
                     result_val = lhs->getInt() % rhs->getInt(); break;
                 default: newInfo.markBottom(); return newInfo;
@@ -95,7 +108,7 @@ ConstantPropagationValueInfo ConstantPropagationAnalysis::foldBinaryInst(BinaryI
                 case Value::kFAdd: result_val = lhs->getFloat() + rhs->getFloat(); break;
                 case Value::kFSub: result_val = lhs->getFloat() - rhs->getFloat(); break;
                 case Value::kFMul: result_val = lhs->getFloat() * rhs->getFloat(); break;
-                case Value::kFDiv: 
+                case Value::kFDiv:
                     if (std::fabs(rhs->getFloat()) < 1e-8f) { newInfo.markBottom(); return newInfo; }
                     result_val = lhs->getFloat() / rhs->getFloat(); break;
                 default: newInfo.markBottom(); return newInfo;
@@ -433,6 +446,127 @@ std::string ConstantPropagation::getNameOrPtr(sysy::Value* v) {
     } else {
         return addr;
     }
+}
+
+// 检查一个数是否是2的幂
+static bool isPowerOfTwo(int value) {
+    return value > 0 && (value & (value - 1)) == 0;
+}
+
+// 计算2的幂的指数（log2）
+static int log2OfPowerOfTwo(int value) {
+    if (!isPowerOfTwo(value)) return -1;
+    int log = 0;
+    while (value > 1) {
+        value >>= 1;
+        log++;
+    }
+    return log;
+}
+
+Value* ConstantPropagationAnalysis::simplifyArithmeticExpression(BinaryInst* inst) {
+    if (!inst || !inst->getType()->isI32()) {
+        return nullptr; // 只处理32位整数运算
+    }
+
+    Value* lhs = inst->getLhs();
+    Value* rhs = inst->getRhs();
+
+    // 获取右操作数的常量值（如果是常量）
+    auto* rhsConst = dynamic_cast<ConstantValue*>(rhs);
+    auto* lhsConst = dynamic_cast<ConstantValue*>(lhs);
+
+    switch (inst->getKind()) {
+        case Value::kAdd:
+            // add(x, 0) = x
+            if (rhsConst && rhsConst->getInt() == 0) {
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
+                    "[ArithmeticSimplify] add(x, 0) -> x");
+                return lhs;
+            }
+            if (lhsConst && lhsConst->getInt() == 0) {
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
+                    "[ArithmeticSimplify] add(0, x) -> x");
+                return rhs;
+            }
+            break;
+
+        case Value::kSub:
+            // sub(x, 0) = x
+            if (rhsConst && rhsConst->getInt() == 0) {
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
+                    "[ArithmeticSimplify] sub(x, 0) -> x");
+                return lhs;
+            }
+            // sub(x, x) = 0 (如果x是同一个值)
+            if (lhs == rhs) {
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
+                    "[ArithmeticSimplify] sub(x, x) -> 0");
+                return ConstantValue::get(0);
+            }
+            break;
+
+        case Value::kMul:
+            // mul(x, 0) = 0
+            if (rhsConst && rhsConst->getInt() == 0) {
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
+                    "[ArithmeticSimplify] mul(x, 0) -> 0");
+                return ConstantValue::get(0);
+            }
+            if (lhsConst && lhsConst->getInt() == 0) {
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
+                    "[ArithmeticSimplify] mul(0, x) -> 0");
+                return ConstantValue::get(0);
+            }
+            // mul(x, 1) = x
+            if (rhsConst && rhsConst->getInt() == 1) {
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
+                    "[ArithmeticSimplify] mul(x, 1) -> x");
+                return lhs;
+            }
+            if (lhsConst && lhsConst->getInt() == 1) {
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
+                    "[ArithmeticSimplify] mul(1, x) -> x");
+                return rhs;
+            }
+            break;
+
+        case Value::kDiv:
+            // div(0, x) = 0 (x != 0)
+            if (lhsConst && lhsConst->getInt() == 0) {
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
+                    "[ArithmeticSimplify] div(0, x) -> 0");
+                return ConstantValue::get(0);
+            }
+            // div(x, 1) = x
+            if (rhsConst && rhsConst->getInt() == 1) {
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
+                    "[ArithmeticSimplify] div(x, 1) -> x");
+                return lhs;
+            }
+            // div(x, x) = 1 (如果x是同一个值且x != 0)
+            if (lhs == rhs) {
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
+                    "[ArithmeticSimplify] div(x, x) -> 1");
+                return ConstantValue::get(1);
+            }
+            // div(x, 2^k) -> x >> k (右移优化) - 这是关键优化！
+            if (rhsConst && isPowerOfTwo(rhsConst->getInt())) {
+                int shiftAmount = log2OfPowerOfTwo(rhsConst->getInt());
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
+                    "[ArithmeticSimplify] div(x, " + std::to_string(rhsConst->getInt()) +
+                    ") -> x >> " + std::to_string(shiftAmount) + " (除法转右移)");
+                // 注意：这里我们需要创建一个右移指令，但当前IR可能没有右移指令
+                // 暂时返回nullptr，让常量折叠处理
+                return nullptr;
+            }
+            break;
+
+        default:
+            break;
+    }
+
+    return nullptr; // 没有找到可以简化的模式
 }
 
 } // namespace IRpass

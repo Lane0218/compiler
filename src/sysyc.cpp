@@ -535,14 +535,14 @@ int main(int argc, char **argv)
 
         
         // 添加ARM指令级优化
-        // if (optLevel & OPT_ASM) {
-        //     Utils::Debug::info("Starting ARM instruction-level optimization...");
-        //     Target::ARM::ARMOptimizer armOptimizer;
-        //     armOptimizer.optimize(armModule.get());
-        //     Utils::Debug::info("ARM instruction-level optimization completed");
-        // } else {
-        //     Utils::Debug::info("ARM instruction-level optimization skipped (disabled)");
-        // }
+        if (optLevel & OPT_ASM) {
+            Utils::Debug::info("Starting ARM instruction-level optimization...");
+            Target::ARM::ARMOptimizer armOptimizer;
+            armOptimizer.optimize(armModule.get(), 1); // 使用优化级别1
+            Utils::Debug::info("ARM instruction-level optimization completed");
+        } else {
+            Utils::Debug::info("ARM instruction-level optimization skipped (disabled)");
+        }
 
         // 1. ReplaceAllocas（RA前）：vreg → FrameIndex
         Utils::Debug::info("Replacing allocas with FrameIndex...");
