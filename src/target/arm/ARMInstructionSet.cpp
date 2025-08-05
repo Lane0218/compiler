@@ -28,7 +28,6 @@ const std::unordered_map<Opcode, std::string> InstructionSet::opcodeNames = {
     // 1. 核心整数指令
     { Opcode::ADD, "ADD" }, { Opcode::SUB, "SUB" }, { Opcode::MUL, "MUL" }, { Opcode::SDIV, "SDIV" },
     { Opcode::MOV, "MOV" }, {Opcode::NEG, "NEG" },
-    { Opcode::LSL, "LSL" }, { Opcode::LSR, "LSR" }, { Opcode::ASR, "ASR" },
     { Opcode::MOVZ, "MOVZ" }, { Opcode::MOVK, "MOVK" }, { Opcode::MOVN, "MOVN" },
     { Opcode::LDR, "LDR" },
     { Opcode::STR, "STR" }, { Opcode::CMP, "CMP" }, { Opcode::CSET, "CSET" }, { Opcode::CBNZ, "CBNZ" },
@@ -165,9 +164,6 @@ bool InstructionSet::isArithmetic(Opcode op)
     case Opcode::MUL:
     case Opcode::SDIV:
     case Opcode::NEG:
-    case Opcode::LSL:
-    case Opcode::LSR:
-    case Opcode::ASR:
     case Opcode::MOV:
     case Opcode::MOVZ:
     case Opcode::MOVK:
@@ -235,9 +231,6 @@ int InstructionSet::getDefaultOperandCount(Opcode op)
     case Opcode::SUB:
     case Opcode::MUL:
     case Opcode::SDIV:
-    case Opcode::LSL:
-    case Opcode::LSR:
-    case Opcode::ASR:
     case Opcode::FADD:
     case Opcode::FSUB:
     case Opcode::FMUL:

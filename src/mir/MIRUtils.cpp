@@ -469,36 +469,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createDiv(const MachineO
     return instr;
 }
 
-std::unique_ptr<MachineInstruction> InstructionFactory::createShl(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
-{
-    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::SHL);
-    instr->addOperand(dst);
-    instr->addOperand(src1);
-    instr->addOperand(src2);
-    DEBUG_VERBOSE("InstructionFactory: created SHL instruction");
-    return instr;
-}
-
-std::unique_ptr<MachineInstruction> InstructionFactory::createLShr(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
-{
-    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::LSHR);
-    instr->addOperand(dst);
-    instr->addOperand(src1);
-    instr->addOperand(src2);
-    DEBUG_VERBOSE("InstructionFactory: created LSHR instruction");
-    return instr;
-}
-
-std::unique_ptr<MachineInstruction> InstructionFactory::createAShr(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
-{
-    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::ASHR);
-    instr->addOperand(dst);
-    instr->addOperand(src1);
-    instr->addOperand(src2);
-    DEBUG_VERBOSE("InstructionFactory: created ASHR instruction");
-    return instr;
-}
-
 std::unique_ptr<MachineInstruction> InstructionFactory::createMove(const MachineOperand &dst, const MachineOperand &src)
 {
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
@@ -661,12 +631,6 @@ MachineOpcode InstructionMapper::mapIRInstructionToMIROpcode(sysy::Value::Kind i
         return MachineOpcode::DIV;
     case sysy::Value::kRem:
         return MachineOpcode::MOD;
-    case sysy::Value::kShl:
-        return MachineOpcode::SHL;
-    case sysy::Value::kLShr:
-        return MachineOpcode::LSHR;
-    case sysy::Value::kAShr:
-        return MachineOpcode::ASHR;
 
     // 浮点算术运算
     case sysy::Value::kFAdd:
