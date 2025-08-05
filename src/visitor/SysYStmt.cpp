@@ -1,5 +1,5 @@
 #include "SysYIRGenerator.h"
-#include "utils/Debug.h"
+#include "Debug.h"
 using namespace std;
 namespace sysy
 {

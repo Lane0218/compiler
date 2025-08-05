@@ -2,7 +2,7 @@
 #include <charconv>
 #include <iomanip>
 #include <cmath>
-#include "utils/Debug.h"
+#include "Debug.h"
 using namespace std;
 
 namespace sysy

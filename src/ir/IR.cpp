@@ -16,7 +16,7 @@
 #include <vector>
 #include <iomanip>
 #include <cstring>
-#include "utils/Debug.h"
+#include "Debug.h"
 using namespace std;
 
 int tmp_num=0;

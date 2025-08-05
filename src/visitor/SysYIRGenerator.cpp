@@ -1,7 +1,7 @@
 #include "SysYIRGenerator.h"
 using namespace std;
 #include <cxxabi.h>
-#include "utils/Debug.h"
+#include "Debug.h"
 namespace sysy
 {
 /**

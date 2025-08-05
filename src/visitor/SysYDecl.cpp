@@ -3,7 +3,7 @@
 #include <functional> // 提供 std::multiplies
 #include <variant>
 #include <iostream>
-#include "utils/Debug.h"
+#include "Debug.h"
 namespace sysy
 {
 

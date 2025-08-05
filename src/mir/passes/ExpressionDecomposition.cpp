@@ -1,4 +1,4 @@
-#include "mir/passes/ExpressionDecomposition.h"
+#include "passes/ExpressionDecomposition.h"
 #include "Register.h"
 #include "Debug.h"
 #include <algorithm>
