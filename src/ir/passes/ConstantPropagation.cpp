@@ -190,6 +190,73 @@ ConstantPropagationValueInfo ConstantPropagationAnalysis::foldCastInst(Instructi
     return newInfo;
 }
 
+ConstantPropagationValueInfo ConstantPropagationAnalysis::foldLoadInst(LoadInst* inst) {
+    ConstantPropagationValueInfo newInfo;
+
+    // 获取加载的指针
+    Value* ptr = inst->getPointer();
+    if (!ptr) {
+        newInfo.markBottom();
+        return newInfo;
+    }
+
+    // 检查是否是从全局常量数组加载
+    if (auto gep = dynamic_cast<GetElementPtrInst*>(ptr)) {
+        // GEP指令：检查基址是否是全局常量数组
+        Value* base = gep->getArrPointer();
+        if (auto globalVar = dynamic_cast<GlobalValue*>(base)) {
+            if (globalVar->isConstant() && globalVar->init()) {
+                // 尝试计算常量索引
+                if (gep->getNumIndices() == 2) {
+                    Value* index1 = gep->getIndex(0);  // 通常是0
+                    Value* index2 = gep->getIndex(1);  // 数组索引
+
+                    // 检查索引是否都是常量
+                    if (auto idx1 = dynamic_cast<ConstantValue*>(index1)) {
+                        if (auto idx2 = dynamic_cast<ConstantValue*>(index2)) {
+                            if (idx1->getType()->isI32() && idx2->getType()->isI32() &&
+                                idx1->getInt() == 0) {
+
+                                // 获取数组初始值
+                                if (auto arrayInit = dynamic_cast<ConstantArrayValue*>(globalVar->init())) {
+                                    int arrayIndex = idx2->getInt();
+                                    if (arrayIndex >= 0 && arrayIndex < static_cast<int>(arrayInit->getElements().size())) {
+                                        // 从常量数组中获取元素
+                                        Value* element = arrayInit->getElements()[arrayIndex];
+                                        if (element && element->isConstant()) {
+                                            newInfo.setConstant(element);
+                                            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
+                                                "[ConstantPropagation] 常量数组访问: " + globalVar->getName() +
+                                                "[" + std::to_string(arrayIndex) + "] -> " + element->getName());
+                                            return newInfo;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // 检查是否直接从全局常量加载
+    else if (auto globalVar = dynamic_cast<GlobalValue*>(ptr)) {
+        if (globalVar->isConstant() && globalVar->init()) {
+            Value* initValue = globalVar->init();
+            if (initValue && initValue->isConstant()) {
+                newInfo.setConstant(initValue);
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
+                    "[ConstantPropagation] 全局常量加载: " + globalVar->getName() + " -> " + initValue->getName());
+                return newInfo;
+            }
+        }
+    }
+
+    // 其他情况保守处理
+    newInfo.markBottom();
+    return newInfo;
+}
+
 bool ConstantPropagationAnalysis::isConstant(Value* value) const {
     // 优先使用 Value 类自带的判断，处理天生就是常量的值
     if (value->isConstant()) {
@@ -299,6 +366,9 @@ bool ConstantPropagation::runOnTarget(sysy::Function* function) {
                     } else {
                         newInfo = analysis->foldUnaryInst(unary);
                     }
+                } else if (auto load = dynamic_cast<LoadInst*>(inst)) {
+                    // 尝试处理从全局常量数组的加载
+                    newInfo = analysis->foldLoadInst(load);
                 } else {
                     // 其他指令保守处理
                     newInfo.markBottom();

@@ -959,9 +959,11 @@ namespace ARM
                 auto newInst = std::make_unique<ARMInstruction>(armInst->getType());
                 std::map<int, int> spilledDefToTempReg; // 记录溢出定义寄存器到临时寄存器的映射
 
-                // 特殊处理NEG指令：确保源寄存器和目标寄存器使用同一个临时寄存器
+                // 特殊处理NEG和ADD指令：确保源寄存器和目标寄存器使用同一个临时寄存器
                 bool isNegInstruction = (armInst->getType() == ARMInstrType::NEG);
-                std::map<int, int> negInstructionTempRegMapping; // NEG指令的临时寄存器映射
+                bool isAddInstruction = (armInst->getType() == ARMInstrType::ADD);
+                bool needsSameRegMapping = isNegInstruction || isAddInstruction;
+                std::map<int, int> sameRegInstructionTempRegMapping; // 需要相同寄存器映射的指令
 
                 for (size_t i = 0; i < armInst->getNumOperands(); ++i)
                 {
@@ -974,10 +976,10 @@ namespace ARM
                         Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
                         bool isFloatReg = (regType == Target::ARM::ARMRegType::FLOAT);
 
-                        // 对于NEG指令，确保同一个虚拟寄存器的所有操作数使用同一个临时寄存器
-                        if (isNegInstruction && negInstructionTempRegMapping.count(spilledVReg) > 0)
+                        // 对于需要相同寄存器映射的指令，确保同一个虚拟寄存器的所有操作数使用同一个临时寄存器
+                        if (needsSameRegMapping && sameRegInstructionTempRegMapping.count(spilledVReg) > 0)
                         {
-                            int tempPhysReg = negInstructionTempRegMapping[spilledVReg];
+                            int tempPhysReg = sameRegInstructionTempRegMapping[spilledVReg];
                             op = ARMOperand::createRegister(tempPhysReg, regType);
                         }
                         // 检查是否为使用（已经有映射）
@@ -986,10 +988,10 @@ namespace ARM
                             int tempPhysReg = spilledUseToTempReg[spilledVReg];
                             op = ARMOperand::createRegister(tempPhysReg, regType);
 
-                            // 对于NEG指令，记录这个映射
-                            if (isNegInstruction)
+                            // 对于需要相同寄存器映射的指令，记录这个映射
+                            if (needsSameRegMapping)
                             {
-                                negInstructionTempRegMapping[spilledVReg] = tempPhysReg;
+                                sameRegInstructionTempRegMapping[spilledVReg] = tempPhysReg;
                             }
                         }
                         // 检查是否为定义
@@ -1013,10 +1015,10 @@ namespace ARM
                                 spilledDefToTempReg[spilledVReg] = tempPhysReg;
                                 op = ARMOperand::createRegister(tempPhysReg, regType);
 
-                                // 对于NEG指令，记录这个映射
-                                if (isNegInstruction)
+                                // 对于需要相同寄存器映射的指令，记录这个映射
+                                if (needsSameRegMapping)
                                 {
-                                    negInstructionTempRegMapping[spilledVReg] = tempPhysReg;
+                                    sameRegInstructionTempRegMapping[spilledVReg] = tempPhysReg;
                                 }
                             }
                         }

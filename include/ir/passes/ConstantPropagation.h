@@ -77,6 +77,7 @@ public:
     ConstantPropagationValueInfo foldUnaryInst(sysy::UnaryInst* inst);
     ConstantPropagationValueInfo foldCmpInst(sysy::Instruction* inst);
     ConstantPropagationValueInfo foldCastInst(sysy::Instruction* inst);
+    ConstantPropagationValueInfo foldLoadInst(sysy::LoadInst* inst);
     
     // 查询方法
     bool isConstant(sysy::Value* value) const;
