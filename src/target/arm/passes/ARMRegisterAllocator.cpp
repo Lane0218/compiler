@@ -927,11 +927,11 @@ namespace ARM
                 {
                     // 如果这个寄存器在同一指令中也被定义，则不需要加载
                     bool alsoDefed = std::find(instructionSpilledDefs.begin(), instructionSpilledDefs.end(), spilledVReg) != instructionSpilledDefs.end();
-                    if (alsoDefed)
-                    {
-                        Utils::Debug::verbose("跳过LDR for vreg" + std::to_string(spilledVReg) + " (同时被定义)");
-                        continue;
-                    }
+                    // if (alsoDefed)
+                    // {
+                    //     Utils::Debug::verbose("跳过LDR for vreg" + std::to_string(spilledVReg) + " (同时被定义)");
+                    //     continue;
+                    // }
 
                     {
                         Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
