@@ -361,8 +361,9 @@ public:
     int estimateFrameIndexOffset(ARMFunction* func, int frameIndex);
     int computeStackLayout(ARMFunction* func, bool includeSpills);
 
-    // 大立即数加载
-    std::vector<std::unique_ptr<ARMInstruction>> loadLargeImmediate(int64_t imm, int destReg, ARMRegType regType = ARMRegType::POINTER);
+    // 大立即数加载 - 返回指令序列和目标寄存器操作数
+    std::pair<std::vector<std::unique_ptr<ARMInstruction>>, std::shared_ptr<ARMOperand>>
+    loadLargeImmediate(int64_t imm, int destReg, ARMRegType regType = ARMRegType::POINTER);
     
     // 寄存器宽度管理
     void recordRegWidthCheck() { regWidthStats.totalChecks++; }

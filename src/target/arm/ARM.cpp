@@ -244,9 +244,13 @@ void ARMModule::recordSpilledReg(ARMFunction* func, int vreg, int size) {
                       " (总计: " + std::to_string(spilledRegs[func].size()) + " 个)");
 }
 
-// 生成加载大立即数的指令序列
-std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64_t imm, int destReg, ARMRegType regType) {
+// 生成加载大立即数的指令序列 - 返回指令序列和目标寄存器操作数
+std::pair<std::vector<std::unique_ptr<ARMInstruction>>, std::shared_ptr<ARMOperand>>
+ARMModule::loadLargeImmediate(int64_t imm, int destReg, ARMRegType regType) {
     std::vector<std::unique_ptr<ARMInstruction>> instructions;
+
+    // 创建共享的目标寄存器操作数 - 这个对象会被所有指令和调用方共享
+    auto regOp = std::make_shared<ARMOperand>(ARMOperand::createRegister(destReg, regType));
 
     // 处理负数
     uint64_t value;
@@ -268,7 +272,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64
 
     if (low16 != 0 || (mid16 == 0 && high16 == 0 && top16 == 0)) {
         auto movzInst = std::make_unique<ARMInstruction>(ARMInstrType::MOVZ);
-        movzInst->addOperand(ARMOperand::createRegister(destReg, regType));
+        movzInst->addOperand(*regOp);  // 使用共享的寄存器操作数
         movzInst->addOperand(ARMOperand::createImmediate(low16));
         movzInst->addOperand(ARMOperand::createImmediate(0)); // lsl #0
         instructions.push_back(std::move(movzInst));
@@ -279,7 +283,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64
     if (mid16 != 0) {
         ARMInstrType instrType = firstMove ? ARMInstrType::MOVZ : ARMInstrType::MOVK;
         auto movInst = std::make_unique<ARMInstruction>(instrType);
-        movInst->addOperand(ARMOperand::createRegister(destReg, regType));
+        movInst->addOperand(*regOp);  // 使用共享的寄存器操作数
         movInst->addOperand(ARMOperand::createImmediate(mid16));
         movInst->addOperand(ARMOperand::createImmediate(16)); // lsl #16
         instructions.push_back(std::move(movInst));
@@ -289,7 +293,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64
     if (high16 != 0) {
         ARMInstrType instrType = firstMove ? ARMInstrType::MOVZ : ARMInstrType::MOVK;
         auto movInst = std::make_unique<ARMInstruction>(instrType);
-        movInst->addOperand(ARMOperand::createRegister(destReg, regType));
+        movInst->addOperand(*regOp);  // 使用共享的寄存器操作数
         movInst->addOperand(ARMOperand::createImmediate(high16));
         movInst->addOperand(ARMOperand::createImmediate(32)); // lsl #32
         instructions.push_back(std::move(movInst));
@@ -299,22 +303,22 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMModule::loadLargeImmediate(int64
     if (top16 != 0) {
         ARMInstrType instrType = firstMove ? ARMInstrType::MOVZ : ARMInstrType::MOVK;
         auto movInst = std::make_unique<ARMInstruction>(instrType);
-        movInst->addOperand(ARMOperand::createRegister(destReg, regType));
+        movInst->addOperand(*regOp);  // 使用共享的寄存器操作数
         movInst->addOperand(ARMOperand::createImmediate(top16));
         movInst->addOperand(ARMOperand::createImmediate(48)); // lsl #48
         instructions.push_back(std::move(movInst));
         firstMove = false;
     }
 
-    // 如果是负数，需要取反
+    // 如果是负数，需要取反 - 关键修复：使用同一个寄存器对象
     if (isNegative) {
         auto negInst = std::make_unique<ARMInstruction>(ARMInstrType::NEG);
-        negInst->addOperand(ARMOperand::createRegister(destReg, regType));
-        negInst->addOperand(ARMOperand::createRegister(destReg, regType));
+        negInst->addOperand(*regOp);  // 目标寄存器：使用共享的寄存器操作数
+        negInst->addOperand(*regOp);  // 源寄存器：使用同一个共享的寄存器操作数！
         instructions.push_back(std::move(negInst));
     }
 
-    return instructions;
+    return {std::move(instructions), regOp};
 }
 
 // 统一的栈布局计算函数
@@ -552,8 +556,8 @@ void ARMModule::resolveFrameIndices(ARMFunction* func) {
                         // 使用x16作为临时物理寄存器（避免与其他地方的x17冲突）
                         int tempReg = RegisterManager::getPhysicalRegister(16); // x16
 
-                        // 获取大立即数加载指令序列
-                        auto loadSeq = loadLargeImmediate(absOffset, tempReg, ARMRegType::POINTER);
+                        // 获取大立即数加载指令序列和寄存器操作数
+                        auto [loadSeq, tempRegOp] = loadLargeImmediate(absOffset, tempReg, ARMRegType::POINTER);
                         for (auto &loadInst : loadSeq) {
                             newInsts.push_back(std::move(loadInst));
                         }
@@ -565,8 +569,8 @@ void ARMModule::resolveFrameIndices(ARMFunction* func) {
                         // FP
                         newInst->addOperand(ARMOperand::createRegister(
                             RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
-                        // 临时寄存器
-                        newInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                        // 临时寄存器 - 使用返回的寄存器操作数
+                        newInst->addOperand(*tempRegOp);
                         newInsts.push_back(std::move(newInst));
                     }
 
@@ -755,18 +759,18 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
                          int tempReg = RegisterManager::getPhysicalRegister(16); // x16
                          int absOffset = -offset; // 转为正数
 
-                         // 生成大立即数加载指令序列
-                         auto loadSeq = loadLargeImmediate(absOffset, tempReg, ARMRegType::POINTER);
+                         // 生成大立即数加载指令序列和寄存器操作数
+                         auto [loadSeq, tempRegOp] = loadLargeImmediate(absOffset, tempReg, ARMRegType::POINTER);
                          for (auto &loadInst : loadSeq) {
                              newInstructions.push_back(std::move(loadInst));
                          }
 
                          // 生成地址计算指令：SUB tempReg, FP, tempReg
                          auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
-                         subInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                         subInst->addOperand(*tempRegOp);  // 使用返回的寄存器操作数
                          subInst->addOperand(ARMOperand::createRegister(
                              RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
-                         subInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                         subInst->addOperand(*tempRegOp);  // 使用同一个寄存器操作数
                          newInstructions.push_back(std::move(subInst));
 
                          // 生成STR指令，使用临时寄存器作为基址，偏移量为0
@@ -797,18 +801,18 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
                          int tempReg = RegisterManager::getPhysicalRegister(16); // x16
                          int absOffset = -offset; // 转为正数
 
-                         // 生成大立即数加载指令序列
-                         auto loadSeq = loadLargeImmediate(absOffset, tempReg, ARMRegType::POINTER);
+                         // 生成大立即数加载指令序列和寄存器操作数
+                         auto [loadSeq, tempRegOp] = loadLargeImmediate(absOffset, tempReg, ARMRegType::POINTER);
                          for (auto &loadInst : loadSeq) {
                              newInstructions.push_back(std::move(loadInst));
                          }
 
                          // 生成地址计算指令：SUB tempReg, FP, tempReg
                          auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
-                         subInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                         subInst->addOperand(*tempRegOp);  // 使用返回的寄存器操作数
                          subInst->addOperand(ARMOperand::createRegister(
                              RegisterManager::getFramePointerRegister(), ARMRegType::POINTER));
-                         subInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                         subInst->addOperand(*tempRegOp);  // 使用同一个寄存器操作数
                          newInstructions.push_back(std::move(subInst));
 
                          // 生成LDR指令，使用临时寄存器作为基址，偏移量为0
