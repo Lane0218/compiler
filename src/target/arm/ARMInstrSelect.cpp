@@ -1227,13 +1227,16 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             auto armTrueTarget = convertOperand(trueTarget, func);
             auto armFalseTarget = convertOperand(falseTarget, func);
 
-            // 标准条件分支处理
-            auto condBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::BCOND);
-            condBranchInst->addOperand(armTrueTarget); // 条件满足时跳转到真分支
-            condBranchInst->setCondition(armCond);
+            // 基于寄存器值的条件分支处理
+            // 使用CBNZ检查条件寄存器是否非零（即条件是否为真）
+            auto armCondition = convertOperand(condition, func);
+
+            auto condBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::CBNZ);
+            condBranchInst->addOperand(armCondition);     // 条件寄存器
+            condBranchInst->addOperand(armTrueTarget);    // 条件为真时跳转的目标
             armInsts.push_back(std::move(condBranchInst));
 
-            // 创建无条件分支到假分支
+            // 创建无条件分支到假分支（条件为假时执行）
             auto uncondBranchInst = std::make_unique<ARMInstruction>(ARMInstrType::B);
             uncondBranchInst->addOperand(armFalseTarget);
             armInsts.push_back(std::move(uncondBranchInst));
@@ -1724,10 +1727,11 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectCompareInst(c
     case MIR::MachineOpcode::CMP_LE:
     case MIR::MachineOpcode::CMP_GE:
     {
-        if (mirInst->getNumOperands() >= 2)
+        if (mirInst->getNumOperands() >= 3)
         {
-            const auto &op1 = mirInst->getOperand(0);
-            const auto &op2 = mirInst->getOperand(1);
+            // MIR操作数顺序：[result, lhs, rhs]
+            const auto &op1 = mirInst->getOperand(1);  // lhs
+            const auto &op2 = mirInst->getOperand(2);  // rhs
 
             // 整数比较，使用CMP指令
             auto cmpInst = std::make_unique<ARMInstruction>(ARMInstrType::CMP);
@@ -1771,7 +1775,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectCompareInst(c
         // 检查是否需要生成CSET指令（有结果寄存器的情况）
         if (mirInst->getNumOperands() >= 3)
         {
-            auto resultReg = convertOperand(mirInst->getOperand(2), func);
+            auto resultReg = convertOperand(mirInst->getOperand(0), func);  // result是第0个操作数
             ARMCondition condCode = getConditionFromOpcode(mirInst->getOpcode());
 
             auto csetInst = std::make_unique<ARMInstruction>(ARMInstrType::CSET);
@@ -1790,10 +1794,11 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectCompareInst(c
     case MIR::MachineOpcode::FCMP_LE:
     case MIR::MachineOpcode::FCMP_GE:
     {
-        if (mirInst->getNumOperands() >= 2)
+        if (mirInst->getNumOperands() >= 3)
         {
-            const auto &op1 = mirInst->getOperand(0);
-            const auto &op2 = mirInst->getOperand(1);
+            // MIR操作数顺序：[result, lhs, rhs]
+            const auto &op1 = mirInst->getOperand(1);  // lhs
+            const auto &op2 = mirInst->getOperand(2);  // rhs
 
             // 浮点比较，使用FCMP指令
             auto fcmpInst = std::make_unique<ARMInstruction>(ARMInstrType::FCMP);
@@ -1805,7 +1810,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectCompareInst(c
         // 检查是否需要生成CSET指令（有结果寄存器的情况）
         if (mirInst->getNumOperands() >= 3)
         {
-            auto resultReg = convertOperand(mirInst->getOperand(2), func);
+            auto resultReg = convertOperand(mirInst->getOperand(0), func);  // result是第0个操作数
             ARMCondition condCode = getConditionFromOpcode(mirInst->getOpcode());
 
             auto csetInst = std::make_unique<ARMInstruction>(ARMInstrType::CSET);

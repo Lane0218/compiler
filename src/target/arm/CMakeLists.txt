@@ -11,6 +11,7 @@ set(ARM_SRCS
     # ARMRegisterAllocator.cpp  # 旧版本，已被passes/ARMRegisterAllocator.cpp替代
     ARMOptimizer.cpp
     passes/ARMInstructionCombining.cpp
+    passes/ARMPeepholeOptimization.cpp
     # 新的分析和寄存器分配模块
     passes/analysis/ARMAnalysisInfo.cpp
     passes/analysis/ARMControlFlowAnalysis.cpp
