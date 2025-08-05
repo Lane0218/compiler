@@ -917,7 +917,6 @@ namespace ARM
                         instructionSpilledDefs.push_back(def);
                     }
                 }
-
                 // 为溢出寄存器的使用插入LDR指令（但不包括同时被定义的寄存器）
                 std::map<int, int> spilledUseToTempReg; // 记录溢出寄存器到临时寄存器的映射
                 int intTempRegIndex = 0;
@@ -926,13 +925,6 @@ namespace ARM
                 for (int spilledVReg : instructionSpilledUses)
                 {
                     // 如果这个寄存器在同一指令中也被定义，则不需要加载
-                    bool alsoDefed = std::find(instructionSpilledDefs.begin(), instructionSpilledDefs.end(), spilledVReg) != instructionSpilledDefs.end();
-                    // if (alsoDefed)
-                    // {
-                    //     Utils::Debug::verbose("跳过LDR for vreg" + std::to_string(spilledVReg) + " (同时被定义)");
-                    //     continue;
-                    // }
-
                     {
                         Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
                         bool isFloatReg = (regType == Target::ARM::ARMRegType::FLOAT);
@@ -949,6 +941,10 @@ namespace ARM
                             tempPhysReg = spillTempGPRegisters[intTempRegIndex];
                             intTempRegIndex++;
                         }
+
+                        // DEBUG: 输出临时寄存器分配信息
+                        Utils::Debug::debug("为vreg" + std::to_string(spilledVReg) +
+                                          " 分配临时寄存器: " + std::to_string(tempPhysReg));
 
                         if (tempPhysReg != -1)
                         {
@@ -989,17 +985,30 @@ namespace ARM
                         {
                             int tempPhysReg = sameRegInstructionTempRegMapping[spilledVReg];
                             op = ARMOperand::createRegister(tempPhysReg, regType);
+
+                            // 检查这个寄存器是否同时也是定义，如果是，也要记录到spilledDefToTempReg
+                            if (std::find(instructionSpilledDefs.begin(), instructionSpilledDefs.end(), spilledVReg) != instructionSpilledDefs.end())
+                            {
+                                spilledDefToTempReg[spilledVReg] = tempPhysReg;
+                            }
                         }
                         // 检查是否为使用（已经有映射）
                         else if (spilledUseToTempReg.count(spilledVReg) > 0)
                         {
                             int tempPhysReg = spilledUseToTempReg[spilledVReg];
+
                             op = ARMOperand::createRegister(tempPhysReg, regType);
 
                             // 对于需要相同寄存器映射的指令，记录这个映射
                             if (needsSameRegMapping)
                             {
                                 sameRegInstructionTempRegMapping[spilledVReg] = tempPhysReg;
+                            }
+
+                            // 检查这个寄存器是否同时也是定义，如果是，也要记录到spilledDefToTempReg
+                            if (std::find(instructionSpilledDefs.begin(), instructionSpilledDefs.end(), spilledVReg) != instructionSpilledDefs.end())
+                            {
+                                spilledDefToTempReg[spilledVReg] = tempPhysReg;
                             }
                         }
                         // 检查是否为定义
@@ -1021,6 +1030,7 @@ namespace ARM
                             if (tempPhysReg != -1)
                             {
                                 spilledDefToTempReg[spilledVReg] = tempPhysReg;
+
                                 op = ARMOperand::createRegister(tempPhysReg, regType);
 
                                 // 对于需要相同寄存器映射的指令，记录这个映射
