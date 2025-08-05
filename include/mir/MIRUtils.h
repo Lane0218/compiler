@@ -113,10 +113,6 @@ public:
     static std::unique_ptr<MachineInstruction> createMul(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
     static std::unique_ptr<MachineInstruction> createDiv(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
     static std::unique_ptr<MachineInstruction> createNeg(const MachineOperand &dst, const MachineOperand &src);
-    // 位移指令创建
-    static std::unique_ptr<MachineInstruction> createShl(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
-    static std::unique_ptr<MachineInstruction> createLShr(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
-    static std::unique_ptr<MachineInstruction> createAShr(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
     // 数据移动指令创建
     static std::unique_ptr<MachineInstruction> createMove(const MachineOperand &dst, const MachineOperand &src);
     static std::unique_ptr<MachineInstruction> createLoad(const MachineOperand &dst, const MachineOperand &addr);
