@@ -57,6 +57,7 @@
 temp_file/log/
 temp_file/my_mid/
 temp_file/testLOG/
+*.actual
 # CMake生成文件
 **/CMakeCache.txt
 **/CMakeFiles/
@@ -72,6 +73,8 @@ temp_file/testLOG/
 doxygen
 test_statistics.csv
 temp_file/test_results/test_output
+temp_file/test_results/gcc_performance_cache.txt
+temp_file/test_results/gcc_benchmark_statistics.csv
 
 # 例外规则
 !/.vscode*
