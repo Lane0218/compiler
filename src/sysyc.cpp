@@ -184,7 +184,19 @@ void parseArgs(int argc, char **argv)
     
     // 创建输出目录（如果不禁用）
     if (!argNoOutputDir) {
-        outputDir = fs::path(baseFileName);
+        // 检查是否为testdata下的文件，如果是则保持目录结构
+        if (argInputFile.find("testdata/") == 0) {
+            // 提取testdata/之后的路径部分
+            string relativePath = argInputFile.substr(9); // 去掉"testdata/"前缀
+            fs::path inputPath(relativePath);
+            string category = inputPath.parent_path().string(); // 如"performance"、"functional"等
+            outputDir = fs::path(category) / baseFileName;
+            Utils::Debug::info("Detected testdata structure, using category: " + category);
+        } else {
+            // 非testdata文件，使用原有逻辑
+            outputDir = fs::path(baseFileName);
+        }
+
         if (!ensureDirectoryExists(outputDir)) {
             cerr << "Error: Failed to create output directory: " << outputDir << endl;
             exit(EXIT_FAILURE);
@@ -538,7 +550,7 @@ int main(int argc, char **argv)
         if (optLevel & OPT_ASM) {
             Utils::Debug::info("Starting ARM instruction-level optimization...");
             Target::ARM::ARMOptimizer armOptimizer;
-            armOptimizer.optimize(armModule.get(), 1); // 使用优化级别1
+            //armOptimizer.optimize(armModule.get(), 1); // 使用优化级别1
             Utils::Debug::info("ARM instruction-level optimization completed");
         } else {
             Utils::Debug::info("ARM instruction-level optimization skipped (disabled)");

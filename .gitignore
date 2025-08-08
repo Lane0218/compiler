@@ -68,6 +68,11 @@ temp_file/testLOG/
 **/compile_commands.json
 **/CPack*.cmake
 
+# Markdown文件规则
+*.md
+!doc/**/*.md
+!README.md
+
 # 其他
 .cache
 doxygen

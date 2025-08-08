@@ -107,7 +107,18 @@ done
 # 从测试文件路径提取基础文件名（不包含路径和后缀）
 BASE_NAME=$(basename "$TEST_FILE" .sy)
 DIR_NAME=$(dirname "$TEST_FILE")
-OUTPUT_DIR="./${BASE_NAME}"
+
+# 提取testdata后的目录结构（与编译器逻辑保持一致）
+if [[ "$TEST_FILE" == testdata/* ]]; then
+    # 提取testdata/之后的路径部分
+    RELATIVE_PATH="${TEST_FILE#testdata/}"
+    # 提取目录部分（如performance、functional等）
+    TEST_CATEGORY=$(dirname "$RELATIVE_PATH")
+    OUTPUT_DIR="./${TEST_CATEGORY}/${BASE_NAME}"
+else
+    # 如果不是testdata下的文件，保持原有逻辑
+    OUTPUT_DIR="./${BASE_NAME}"
+fi
 
 # 检测是否为性能测试用例
 IS_PERFORMANCE_TEST=false
