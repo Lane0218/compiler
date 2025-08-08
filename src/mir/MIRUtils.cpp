@@ -20,7 +20,6 @@ MIR::VRegType TypeConverter::convertIRTypeToVRegType(sysy::Type *irType)
         return MIR::VRegType::INTEGER;
     }
 
-    // Utils::Debug::verbose("TypeConverter", "Converting type: " + irType->print(std::ostream & os));
 
     switch (irType->getKind())
     {

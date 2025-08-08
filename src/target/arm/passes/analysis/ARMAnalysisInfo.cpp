@@ -69,22 +69,11 @@ void ARMControlFlowInfo::setBlockLoop(ARMBasicBlock* block, LoopInfo* loop) {
 }
 
 void ARMControlFlowInfo::dump() const {
-    Utils::Debug::debug("=== ARM控制流分析结果 ===");
     
     for (const auto& [block, info] : blockInfoMap) {
-        Utils::Debug::debug("基本块: " + block->getName());
-        Utils::Debug::debug("  前驱: " + std::to_string(info.predecessors.size()) + " 个");
-        Utils::Debug::debug("  后继: " + std::to_string(info.successors.size()) + " 个");
-        Utils::Debug::debug("  执行频率: " + std::to_string(info.executionFrequency));
-        Utils::Debug::debug("  循环嵌套层级: " + std::to_string(info.loopNestingLevel));
-        Utils::Debug::debug("  是否循环头: " + std::string(info.isLoopHeader ? "是" : "否"));
     }
     
-    Utils::Debug::debug("识别到 " + std::to_string(loops.size()) + " 个循环:");
     for (const auto& loop : loops) {
-        Utils::Debug::debug("循环头: " + loop->header->getName() + 
-                          ", 嵌套层级: " + std::to_string(loop->nestingLevel) +
-                          ", 包含 " + std::to_string(loop->blocks.size()) + " 个基本块");
     }
 }
 
@@ -162,42 +151,35 @@ std::set<int> ARMLivenessInfo::getAllVirtualRegisters() const {
 }
 
 void ARMLivenessInfo::dump() const {
-    Utils::Debug::debug("=== ARM活跃性分析结果 ===");
     
     for (const auto& [block, info] : blockInfoMap) {
-        Utils::Debug::debug("基本块: " + block->getName());
         
         // 输出defs
         std::string defsStr = "  定义: ";
         for (int def : info.defs) {
             defsStr += RegPrinter::formatVReg(def) + " ";
         }
-        Utils::Debug::debug(defsStr);
 
         // 输出uses
         std::string usesStr = "  使用: ";
         for (int use : info.uses) {
             usesStr += RegPrinter::formatVReg(use) + " ";
         }
-        Utils::Debug::debug(usesStr);
 
         // 输出liveIn
         std::string liveInStr = "  活跃输入: ";
         for (int liveIn : info.liveIn) {
             liveInStr += RegPrinter::formatVReg(liveIn) + " ";
         }
-        Utils::Debug::debug(liveInStr);
 
         // 输出liveOut
         std::string liveOutStr = "  活跃输出: ";
         for (int liveOut : info.liveOut) {
             liveOutStr += RegPrinter::formatVReg(liveOut) + " ";
         }
-        Utils::Debug::debug(liveOutStr);
 
         // 输出指令级活跃性信息（如果存在）
         if (!info.instructionLiveIn.empty()) {
-            Utils::Debug::debug("  指令级活跃性: " + std::to_string(info.instructionLiveIn.size()) + " 条指令");
         }
 
         // 输出跨函数调用活跃变量（如果存在）
@@ -206,7 +188,6 @@ void ARMLivenessInfo::dump() const {
             for (int vreg : info.crossCallLiveVRegs) {
                 crossCallStr += RegPrinter::formatVReg(vreg) + " ";
             }
-            Utils::Debug::debug(crossCallStr);
         }
     }
 }

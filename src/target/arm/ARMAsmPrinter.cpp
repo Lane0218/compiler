@@ -61,28 +61,23 @@ void ARMAsmPrinter::printARMModule(ARMModule *module)
     os << "// Module: " << module->getName() << "\n\n";
     
     // 打印全局数据部分
-    Utils::Debug::debug("生成全局数据段");
     printARMGlobalData(module);
     
     // 打印每个函数
     const auto &functions = module->getFunctions();
-    Utils::Debug::info("总共有 " + std::to_string(functions.size()) + " 个函数需要生成");
     
     for (const auto &func : functions)
     {
         if (!func->getExternal())
         {
-            Utils::Debug::debug("生成函数: " + func->getName());
             printARMFunction(func.get());
         }
         else
         {
-            Utils::Debug::debug("跳过外部函数: " + func->getName());
             os << ".extern " << func->getName() << "\n";
         }
     }
     
-    Utils::Debug::info("ARM汇编生成完成");
 }
 
 // ARM函数打印
@@ -95,7 +90,6 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
     
     // 如果是外部函数，只需声明
     if (func->getExternal()) {
-        Utils::Debug::verbose("生成外部函数声明: " + func->getName());
         os << ".extern " << func->getName() << "\n";
         return;
     }
@@ -104,7 +98,6 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
     os << func->getName() << ":\n";
     
     // 打印函数序言
-    Utils::Debug::verbose("生成函数序言");
     printARMFunctionPrologue(func);
 
     // 保存callee-saved寄存器
@@ -112,7 +105,6 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
     
     // 打印每个基本块
     const auto &blocks = func->getBasicBlocks();
-    Utils::Debug::verbose("函数 " + func->getName() + " 包含 " + std::to_string(blocks.size()) + " 个基本块");
     
     // 检查函数是否有尾部的返回指令
     bool hasReturnInst = false;
@@ -131,7 +123,6 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
     // 打印所有基本块，除了最后一个（如果有返回指令）
     for (size_t i = 0; i < blocks.size() - (hasReturnInst ? 1 : 0); ++i) {
         const auto &block = blocks[i];
-        Utils::Debug::verbose("生成基本块: " + block->getName());
         
         // 检查基本块内的栈指针操作，避免与函数序言重复
         if (i == 0) {
@@ -145,7 +136,6 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
     
     // 如果最后一个基本块有返回指令，特殊处理
     if (hasReturnInst && lastBlock) {
-        Utils::Debug::verbose("生成带返回指令的最后基本块: " + lastBlock->getName());
         
         // 打印基本块标签
         std::string whole_label=lastBlock->getName();
@@ -164,7 +154,6 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
         //printCalleeSavedRestoration(func);
 
         // 打印函数尾声
-        Utils::Debug::verbose("生成函数尾声 (最后一个基本块)");
         printARMFunctionEpilogue(func);
         
         // 最后打印返回指令
@@ -177,7 +166,6 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
         // 如果没有显式的返回指令，先恢复callee-saved寄存器，然后打印函数尾声
         //printCalleeSavedRestoration(func);
 
-        Utils::Debug::verbose("生成函数尾声");
         printARMFunctionEpilogue(func);
         
         // 添加返回指令
@@ -188,7 +176,6 @@ void ARMAsmPrinter::printARMFunction(ARMFunction *func)
     // 打印函数大小指示符
     os << ".size " << func->getName() << ", .-" << func->getName() << "\n";
     
-    Utils::Debug::verbose("函数 " + func->getName() + " 生成完成");
 }
 
 // 打印基本块但避免栈指针重复操作
@@ -206,8 +193,6 @@ void ARMAsmPrinter::printARMBasicBlockWithStackCheck(const ARMBasicBlock *block,
     // 打印每条指令，跳过重复的栈操作
     indentLevel++;
     
-    Utils::Debug::verbose("基本块 " + block->getName() + " 包含 " + 
-                     std::to_string(block->getInstructionCount()) + " 条指令");
     
     // 遍历基本块中的所有ARM指令
     const auto& instructions = block->getInstructions();
@@ -230,14 +215,12 @@ void ARMAsmPrinter::printARMBasicBlockWithStackCheck(const ARMBasicBlock *block,
         {
             // 这是一个重复的栈帧调整，跳过它
             skipInstruction = true;
-            Utils::Debug::verbose("跳过重复的栈指针调整指令");
         }
         
         if (!skipInstruction)
         {
             // 检查是否为RET指令，如果是则先恢复寄存器和生成函数尾声
             if (armInst->getType() == ::ARM::Opcode::RET) {
-                Utils::Debug::info("在基本块 " + block->getName() + " 中发现RET指令，恢复寄存器并生成函数尾声");
                 //printCalleeSavedRestoration(block->getParent());
                 printARMFunctionEpilogue(block->getParent());
             }
@@ -248,7 +231,6 @@ void ARMAsmPrinter::printARMBasicBlockWithStackCheck(const ARMBasicBlock *block,
     
     indentLevel--;
     
-    Utils::Debug::verbose("基本块 " + block->getName() + " 生成完成");
 }
 
 // ARM基本块打印
@@ -266,8 +248,6 @@ void ARMAsmPrinter::printARMBasicBlock(const ARMBasicBlock *block)
     // 打印每条指令
     indentLevel++;
     
-    Utils::Debug::verbose("基本块 " + block->getName() + " 包含 " + 
-                     std::to_string(block->getInstructionCount()) + " 条指令");
     
     // 遍历基本块中的所有ARM指令
     const auto& instructions = block->getInstructions();
@@ -278,7 +258,6 @@ void ARMAsmPrinter::printARMBasicBlock(const ARMBasicBlock *block)
         
         // 检查是否为RET指令，如果是则先恢复寄存器和生成函数尾声
         if (armInst->getType() == ::ARM::Opcode::RET) {
-            Utils::Debug::info("在基本块 " + block->getName() + " 中发现RET指令，恢复寄存器并生成函数尾声");
             //printCalleeSavedRestoration(block->getParent());
             printARMFunctionEpilogue(block->getParent());
         }
@@ -289,7 +268,6 @@ void ARMAsmPrinter::printARMBasicBlock(const ARMBasicBlock *block)
     
     indentLevel--;
     
-    Utils::Debug::verbose("基本块 " + block->getName() + " 生成完成");
 }
 
 // ARM指令打印

@@ -56,9 +56,7 @@ void ARMLivenessAnalysis::collectDefUse(ARMFunction* func, ARMLivenessInfo& info
             for (int use : instUses) {
                 if (RegisterManager::isAllocatedRegister(use) && blockInfo.defs.find(use) == blockInfo.defs.end()) {
                     blockInfo.uses.insert(use);
-                    Utils::Debug::verbose("    添加use: vreg" + std::to_string(use) + " (在此指令前尚未定义)");
                 } else if (use >= 100) {
-                    Utils::Debug::verbose("    跳过use: vreg" + std::to_string(use) + " (在此指令前已定义)");
                 }
             }
 
@@ -66,7 +64,6 @@ void ARMLivenessAnalysis::collectDefUse(ARMFunction* func, ARMLivenessInfo& info
             for (int def : instDefs) {
                 if (RegisterManager::isAllocatedRegister(def)) {
                     blockInfo.defs.insert(def);
-                    Utils::Debug::verbose("    添加def: vreg" + std::to_string(def));
                 }
             }
 
@@ -113,8 +110,6 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
     const auto& operands = inst->getOperands();
 
     // 调试：输出指令信息
-    Utils::Debug::verbose("    分析指令: " + inst->toString() + " (类型: " + std::to_string(static_cast<int>(inst->getType())) + ")");
-    Utils::Debug::verbose("      操作数数量: " + std::to_string(operands.size()));
 
     // 根据指令类型进行精确的def/use分析
     switch (inst->getType()) {
@@ -125,11 +120,9 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
             if (operands.size() >= 2) {
                 if (RegisterManager::isAllocatedRegister(operands[0].getValue()) && operands[0].isRegister()) {
                     defs.insert(operands[0].getValue());
-                    Utils::Debug::verbose("      MOV def: vreg" + std::to_string(operands[0].getValue()));
                 }
                 if (RegisterManager::isAllocatedRegister(operands[1].getValue()) && operands[1].isRegister()) {
                     uses.insert(operands[1].getValue());
-                    Utils::Debug::verbose("      MOV use: vreg" + std::to_string(operands[1].getValue()));
                 }
             }
             break;
@@ -143,15 +136,12 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
             if (operands.size() >= 3) {
                 if (RegisterManager::isAllocatedRegister(operands[0].getValue()) && operands[0].isRegister()) {
                     defs.insert(operands[0].getValue());
-                    Utils::Debug::verbose("      ALU def: vreg" + std::to_string(operands[0].getValue()));
                 }
                 if (RegisterManager::isAllocatedRegister(operands[1].getValue()) && operands[1].isRegister()) {
                     uses.insert(operands[1].getValue());
-                    Utils::Debug::verbose("      ALU use1: vreg" + std::to_string(operands[1].getValue()));
                 }
                 if (RegisterManager::isAllocatedRegister(operands[2].getValue()) && operands[2].isRegister()) {
                     uses.insert(operands[2].getValue());
-                    Utils::Debug::verbose("      ALU use2: vreg" + std::to_string(operands[2].getValue()));
                 }
             }
             break;
@@ -163,7 +153,6 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
                 // 第一个操作数是目标寄存器（def）
                 if (RegisterManager::isAllocatedRegister(operands[0].getValue()) && operands[0].isRegister()) {
                     defs.insert(operands[0].getValue());
-                    Utils::Debug::verbose("      LDR def: vreg" + std::to_string(operands[0].getValue()));
                 }
 
                 // 第二个操作数是内存操作数，需要提取基址寄存器
@@ -171,12 +160,10 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
                     int baseReg = operands[1].getValue();
                     if (RegisterManager::isAllocatedRegister(baseReg)) { // 虚拟寄存器
                         uses.insert(baseReg);
-                        Utils::Debug::verbose("      LDR use (base): vreg" + std::to_string(baseReg));
                     }
                 } else if (RegisterManager::isAllocatedRegister(operands[1].getValue()) && operands[1].isRegister()) {
                     // 兼容性处理：如果第二个操作数直接是寄存器
                     uses.insert(operands[1].getValue());
-                    Utils::Debug::verbose("      LDR use (direct): vreg" + std::to_string(operands[1].getValue()));
                 }
             }
             break;
@@ -354,7 +341,6 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
 
             // 注意：caller-saved寄存器的预着色处理在干扰图构建阶段进行
             // 这里只处理虚拟寄存器的def/use关系
-            Utils::Debug::verbose("BL指令: 处理函数调用，参数数量=" + std::to_string(operands.size()));
             break;
         }
 

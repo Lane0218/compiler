@@ -41,7 +41,6 @@ namespace ARM
             return false;
         }
 
-        Utils::Debug::debug("开始为函数 " + func->getName() + " 分配寄存器");
 
         // 设置当前函数
         currentFunc = func;
@@ -99,14 +98,12 @@ namespace ARM
                     for (int spilledVReg : spilledVRegs)
                     {
                         allSpilledRegs.insert(spilledVReg);
-                        Utils::Debug::debug("溢出整数寄存器 " + RegPrinter::formatVReg(spilledVReg));
                     }
 
                     // 添加浮点溢出寄存器
                     for (int spilledVReg : spilledFPVRegs)
                     {
                         allSpilledRegs.insert(spilledVReg);
-                        Utils::Debug::debug("溢出浮点寄存器 " + RegPrinter::formatVReg(spilledVReg));
                     }
 
                     // 为所有溢出寄存器分配栈槽
@@ -160,7 +157,6 @@ namespace ARM
         // 收集使用的caller-saved寄存器信息
         collectUsedCallerSavedRegisters(func);
 
-        Utils::Debug::debug("函数 " + func->getName() + " 寄存器分配成功");
         return true;
     }
 
@@ -255,7 +251,6 @@ namespace ARM
         if (isFirstAllocation)
         {
             // 第一轮：完全扫描所有指令
-            Utils::Debug::debug("第一轮分配：完全扫描收集虚拟寄存器");
             collectVirtualRegistersWithTypes(func, intVRegs, fpVRegs);
 
             // 缓存结果
@@ -266,7 +261,6 @@ namespace ARM
         else
         {
             // 后续轮次：使用缓存（不再需要增量更新，因为不创建临时寄存器）
-            Utils::Debug::debug("后续轮次：使用缓存");
             intVRegs = cachedIntVRegs;
             fpVRegs = cachedFpVRegs;
         }
@@ -505,18 +499,13 @@ namespace ARM
         // 清空之前的记录
         func->usedCalleesaved.clear();
 
-        Utils::Debug::debug("收集函数 " + func->getName() + " 的callee-saved寄存器");
-        Utils::Debug::debug("colorMapping大小: " + std::to_string(colorMapping.size()));
-        Utils::Debug::debug("fpColorMapping大小: " + std::to_string(fpColorMapping.size()));
 
         // 遍历整数寄存器colorMapping，找出使用的callee-saved寄存器
         for (const auto &[vreg, physReg] : colorMapping)
         {
-            Utils::Debug::debug("整数虚拟寄存器 " + std::to_string(vreg) + " -> 物理寄存器 " + std::to_string(physReg));
             // 使用RegisterManager检查是否为callee-saved寄存器
             if (RegisterManager::isCalleeSaved(physReg))
             {
-                Utils::Debug::debug("发现callee-saved寄存器: " + std::to_string(physReg));
                 func->usedCalleesaved.insert(physReg);
             }
         }
@@ -524,11 +513,9 @@ namespace ARM
         // 遍历浮点寄存器fpColorMapping，找出使用的callee-saved寄存器
         for (const auto &[vreg, physReg] : fpColorMapping)
         {
-            Utils::Debug::debug("浮点虚拟寄存器 " + std::to_string(vreg) + " -> 物理寄存器 " + std::to_string(physReg));
             // 使用RegisterManager检查是否为callee-saved寄存器
             if (RegisterManager::isCalleeSaved(physReg))
             {
-                Utils::Debug::debug("发现callee-saved浮点寄存器: " + std::to_string(physReg));
                 func->usedCalleesaved.insert(physReg);
             }
         }
@@ -546,8 +533,6 @@ namespace ARM
                         int physReg = op.getValue();
                         if (RegisterManager::isCalleeSaved(physReg))
                         {
-                            // Utils::Debug::info("LJCLJC|函数 " + func->getName() + " 使用了callee-saved寄存器: " +
-                            //                   RegisterManager::getPhysicalRegisterName(physReg));
                             func->usedCalleesaved.insert(physReg);
                         }
                     }
@@ -555,8 +540,6 @@ namespace ARM
             }
         }
 
-        Utils::Debug::info("函数 " + func->getName() + " 总共使用了 " +
-                          std::to_string(func->usedCalleesaved.size()) + " 个callee-saved寄存器");
     }
 
     void ARMRegisterAllocator::collectUsedCallerSavedRegisters(ARMFunction *func)
@@ -774,15 +757,11 @@ namespace ARM
             {
                 // 无法分配颜色，需要溢出
                 spilledSet.insert(vreg);
-                Utils::Debug::debug("选择" + std::string(isFloatReg ? "浮点" : "") + "虚拟寄存器 " + RegPrinter::formatVReg(vreg) + " 进行溢出");
             }
             else
             {
                 // 将颜色索引映射到物理寄存器ID
                 int physReg = availableRegs[assignedColorIndex];
-                Utils::Debug::debug("分配" + std::string(isFloatReg ? "浮点" : "整数") + "寄存器: vreg" + std::to_string(vreg) +
-                                  " -> 颜色索引" + std::to_string(assignedColorIndex) +
-                                  " -> 物理寄存器" + std::to_string(physReg));
                 mapping[vreg] = physReg;
             }
         }
@@ -797,15 +776,11 @@ namespace ARM
             {
                 // 无法分配颜色，需要溢出
                 spilledSet.insert(vreg);
-                Utils::Debug::debug("选择" + std::string(isFloatReg ? "浮点" : "") + "虚拟寄存器 " + RegPrinter::formatVReg(vreg) + " 进行溢出");
             }
             else
             {
                 // 将颜色索引映射到物理寄存器ID
                 int physReg = availableRegs[assignedColorIndex];
-                Utils::Debug::debug("分配" + std::string(isFloatReg ? "浮点" : "整数") + "寄存器: vreg" + std::to_string(vreg) +
-                                  " -> 颜色索引" + std::to_string(assignedColorIndex) +
-                                  " -> 物理寄存器" + std::to_string(physReg));
                 mapping[vreg] = physReg;
             }
         }
@@ -932,7 +907,6 @@ namespace ARM
         Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
         bool                    isFloatReg = (regType == Target::ARM::ARMRegType::FLOAT);
 
-        Utils::Debug::debug("处理溢出" + std::string(isFloatReg ? "浮点" : "整数") + "寄存器 " + RegPrinter::formatVReg(spilledVReg));
 
         // 记录溢出寄存器到模块级别，大小固定为8字节
         func->getParent()->recordSpilledReg(func, spilledVReg, 8);
@@ -940,7 +914,6 @@ namespace ARM
         // 记录溢出寄存器到函数级别（用于后续判断）
         func->spilledRegs.insert(spilledVReg);
 
-        Utils::Debug::debug("为溢出寄存器 " + RegPrinter::formatVReg(spilledVReg) + " 记录到模块级别，大小=8字节");
 
         // 标记此虚拟寄存器已处理，从溢出集合中移除
         if (isFloatReg)
@@ -955,7 +928,6 @@ namespace ARM
 
     void ARMRegisterAllocator::insertSpillInstructions(ARMFunction *func, const std::set<int>& spilledVRegs)
     {
-        Utils::Debug::debug("开始为函数 " + func->getName() + " 插入 " + std::to_string(spilledVRegs.size()) + " 个溢出寄存器的load/store指令");
 
         // 分类溢出寄存器
         std::set<int> spilledIntRegs, spilledFPRegs;
@@ -1028,8 +1000,6 @@ namespace ARM
                         }
 
                         // DEBUG: 输出临时寄存器分配信息
-                        Utils::Debug::debug("为vreg" + std::to_string(spilledVReg) +
-                                          " 分配临时寄存器: " + std::to_string(tempPhysReg));
 
                         if (tempPhysReg != -1)
                         {
@@ -1163,12 +1133,10 @@ namespace ARM
             bb->instructions.swap(newInstructions);
         }
 
-        Utils::Debug::debug("溢出指令插入完成");
     }
 
     void ARMRegisterAllocator::rewriteFunction(ARMFunction *func)
     {
-        Utils::Debug::debug("开始重写函数 " + func->getName() + "，替换成功分配的虚拟寄存器");
 
         int totalInstructions = 0;
         int rewrittenInstructions = 0;
@@ -1255,9 +1223,6 @@ namespace ARM
                                 int physReg = colorMapping[baseReg];
                                 // 内存地址必须使用64位寄存器(x寄存器)
                                 // 确保内存操作数使用POINTER类型
-                                Utils::Debug::debug("内存地址寄存器vreg" + std::to_string(baseReg) +
-                                                  " 分配到物理寄存器" + std::to_string(physReg) +
-                                                  "，强制使用POINTER类型(x寄存器)");
                                 op = ARMOperand::createMemory(physReg, op.getOffset());
                             }
                             // 溢出寄存器保持原样，不进行替换
@@ -1287,7 +1252,6 @@ namespace ARM
             bb->instructions.swap(newInstructions);
         }
 
-        Utils::Debug::debug("重写完成: 总指令数=" + std::to_string(totalInstructions) + ", 重写指令数=" + std::to_string(rewrittenInstructions));
     }
 
 

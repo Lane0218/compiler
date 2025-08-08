@@ -95,8 +95,6 @@ bool InstructionSet::isFloatingPoint(Opcode op)
     case Opcode::FCVTZS:
         return true;
     default:
-        Utils::Debug::verbose("InstructionSet::isFloatingPoint中未分类的指令: " +
-                             std::to_string(static_cast<int>(op)));
         return false;
     }
 }
@@ -113,8 +111,6 @@ bool InstructionSet::isVector(Opcode op)
     case Opcode::VFDIV:
         return true;
     default:
-        Utils::Debug::verbose("InstructionSet::isVector中未分类的指令: " +
-                             std::to_string(static_cast<int>(op)));
         return false;
     }
 }
@@ -131,8 +127,6 @@ bool InstructionSet::isControlFlow(Opcode op)
     case Opcode::RET:
         return true;
     default:
-        Utils::Debug::verbose("InstructionSet::isControlFlow中未分类的指令: " +
-                             std::to_string(static_cast<int>(op)));
         return false;
     }
 }
@@ -150,8 +144,6 @@ bool InstructionSet::isMemoryOperation(Opcode op)
     case Opcode::ADRP:
         return true;
     default:
-        Utils::Debug::verbose("InstructionSet::isMemoryOperation中未分类的指令: " +
-                             std::to_string(static_cast<int>(op)));
         return false;
     }
 }
@@ -185,8 +177,6 @@ bool InstructionSet::isArithmetic(Opcode op)
     case Opcode::VFDIV:
         return true;
     default:
-        Utils::Debug::verbose("InstructionSet::isArithmetic中未分类的指令: " +
-                             std::to_string(static_cast<int>(op)));
         return false;
     }
 }

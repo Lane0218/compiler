@@ -174,7 +174,6 @@ void MIRBuilder::lowerFunctions(sysy::Module *irModule)
 
 std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *irFunc)
 {
-    Utils::Debug::info("Converting function: " + irFunc->getName());
 
     // 创建机器函数
     auto machineFunc = std::make_unique<MIR::MachineFunction>(irFunc->getName());
@@ -183,14 +182,11 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
     // 传递外部函数属性
     if (irFunc->isExternal()) {
         machineFunc->setExternal(true);
-        Utils::Debug::debug("Marked function " + irFunc->getName() + " as external");
     }
 
     // 预先创建所有基本块
-    Utils::Debug::debug("IR->MIR: Pre-creating all basic blocks");
     for (auto &bb : irFunc->getBasicBlocks())
     {
-        Utils::Debug::verbose("IR->MIR: Pre-creating BB: " + bb->getName());
         getOrCreateBasicBlock(bb.get());
     }
 
@@ -200,7 +196,6 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
     bool isFirstBlock = true;
     for (auto &bb : irFunc->getBasicBlocks())
     {
-        Utils::Debug::debug("IR->MIR: Converting BB: " + bb->getName());
         auto mirBB = getOrCreateBasicBlock(bb.get());
         currentMBB = mirBB;
 
@@ -254,7 +249,6 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
         // 遍历并转换基本块中的每条指令
         for (auto &inst : bb->getInstructions())
         {
-            Utils::Debug::verbose("IR->MIR: Converting instruction");
             // 处理指令
             lowerInstruction(inst.get());
         }
@@ -290,11 +284,9 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
         if (totalStackSize % 16 != 0) {
             totalStackSize = ((totalStackSize / 16) + 1) * 16;
         }
-        Utils::Debug::info("Function " + irFunc->getName() + " stack frame size: " + std::to_string(totalStackSize));
         machineFunc->setStackFrameSize(totalStackSize);
     }
 
-    Utils::Debug::debug("IR->MIR: Function conversion complete");
     return machineFunc;
 }
 
@@ -1007,7 +999,6 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
         DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "Call instruction has no function");
         return;
     }
-    DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, calledFunc->getName());
 
     // 直接把所有参数按顺序作为 CALL 的操作数存进去
     std::vector<MachineOperand> callOperands;
@@ -1594,7 +1585,6 @@ MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val) {
     auto it = valueToVReg.find(val);
     if (it != valueToVReg.end())
     {
-        DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "remeet:"+std::to_string((long)(void*)val) +" "+ val->getName());
         VRegType type = TypeConverter::convertIRTypeToVRegType(val->getType());
         return OperandFactory::createVirtualReg(it->second, type);
     }
@@ -1654,90 +1644,6 @@ void MIRBuilder::ensureStackParameterLoaded(sysy::Value *val) {
     }
 }
 
-// 在每次调用createOperandFromValue之前调用ensureStackParameterLoaded
-/*
-MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val)
-{
-    if (!val)
-    {
-        DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Null value in createOperandFromValue");
-        return OperandFactory::createImmediate(0);
-    }
-
-    if(sysy::dyncast<sysy::GlobalValue>(val))
-    {
-        return MachineOperand::createSymbol(val->getName());
-    }
-
-    // 检查是否是常量
-    if (isConstant(val))
-    {
-        if (val->getType()->getKind() == sysy::Type::kFloat)
-        {
-            return OperandFactory::createFloatImmediate(getConstantFloatValue(val));
-        }
-        else
-        {
-            return OperandFactory::createImmediate(getConstantValue(val));
-        }
-    }
-    auto args=currentMF->irArgs;
-    auto stackParams = currentMF->stackParamIndex;
-
-    if(args.find(val)!=args.end())
-    {
-        VRegType type = TypeConverter::convertIRTypeToVRegType(val->getType());
-
-        // 检查是否是栈参数
-        if(stackParams.find(val) != stackParams.end())
-        {
-            // 使用栈参数索引计算正确的偏移
-            int stackIndex = stackParams[val];
-            int offset = 16 + 8 * stackIndex;
-            return OperandFactory::createMemoryOperand(29, offset);
-        }
-        else
-        {
-            // 为函数参数创建虚拟寄存器，而不是直接使用物理寄存器
-            int vreg = getOrCreateVirtualRegister(val);
-            return OperandFactory::createVirtualReg(vreg, type);
-        }
-    }
-
-    // 检查是否已有虚拟寄存器
-    auto it = valueToVReg.find(val);
-    if (it != valueToVReg.end())
-    {
-        VRegType type = TypeConverter::convertIRTypeToVRegType(val->getType());
-        return OperandFactory::createVirtualReg(it->second, type);
-    }
-
-    // 处理基本块标签
-    if (auto *block = sysy::dyncast<sysy::BasicBlock>(val))
-    {
-        MachineBasicBlock *machineBlock = getOrCreateBasicBlock(block);
-        return OperandFactory::createBlockLabel(machineBlock);
-    }
-
-    // 处理函数
-    if (auto *func = sysy::dyncast<sysy::Function>(val))
-    {
-        return OperandFactory::createFunctionLabel(func->getName());
-    }
-
-    // 创建新的虚拟寄存器
-    int vreg = getOrCreateVirtualRegister(val);
-    if (vreg >= 0)
-    {
-        VRegType type = TypeConverter::convertIRTypeToVRegType(val->getType());
-        return OperandFactory::createVirtualReg(vreg, type);
-    }
-
-    DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, "Failed to create operand for value, using immediate 0");
-    return OperandFactory::createImmediate(0);
-}
-*/
-
 MachineOperand MIRBuilder::createOperandFromValueAndDeglobalize(sysy::Value *val)
 {
     MachineOperand mchOprd = createOperandFromValue(val);
@@ -1769,12 +1675,10 @@ MIR::MachineBasicBlock *MIRBuilder::getOrCreateBasicBlock(sysy::BasicBlock *irBB
         throw std::runtime_error("Null basic block in getOrCreateBasicBlock");
     }
 
-    Utils::Debug::verbose("IR->MIR: Getting/creating machine BB for: " + irBB->getName());
 
     auto it = basicBlockMap.find(irBB);
     if (it != basicBlockMap.end())
     {
-        Utils::Debug::verbose("IR->MIR: Found existing machine BB: " + it->second->getName());
         return it->second;
     }
 
@@ -1782,7 +1686,6 @@ MIR::MachineBasicBlock *MIRBuilder::getOrCreateBasicBlock(sysy::BasicBlock *irBB
     auto  machineBB = std::make_unique<MIR::MachineBasicBlock>(irBB->getName());
     auto *result = machineBB.get();
 
-    Utils::Debug::debug("IR->MIR: Created new machine BB: " + irBB->getName());
 
     if (!currentMF)
     {
@@ -1815,7 +1718,6 @@ MIR::MachineOperand MIRBuilder::getOrCreateOperand(sysy::Value *irValue)
         }
     }
 
-    Utils::Debug::error("!!!!!" + std::to_string(reinterpret_cast<uintptr_t>(irValue)));
 
     // 处理其他类型的值（寄存器、全局变量等）
     auto it = valueToVReg.find(irValue);
