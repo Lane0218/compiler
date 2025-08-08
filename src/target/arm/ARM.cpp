@@ -719,17 +719,12 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
  {
      if (!func || func->usedCallersaved.empty()) return;
 
-     DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL,
-         "为函数 " + func->getName() + " 补全 CallerSaved，数量: " +
-         std::to_string(func->usedCallersaved.size()));
 
      // 从 calculateStackLayout() 计算好的偏移获取位置
      int callerSavedSize   = func->getCallerSavedAreaSize();
      int callerSavedOffset = func->getCallerSavedAreaOffset(); // 相对 FP 的偏移
 
      if (callerSavedSize <= 0) {
-         DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL,
-             "函数 " + func->getName() + " caller-saved 区域大小为 0，跳过处理");
          return;
      }
 

@@ -67,7 +67,6 @@ void SCCPAnalysis::analyze() {
     // 标记入口基本块为可执行
     if (!function->getBasicBlocks().empty()) {
         BasicBlock* entry = function->getEntryBlock();
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "插入 entry block: " + std::to_string(reinterpret_cast<uintptr_t>(entry)) + " name=" + entry->getName());
         executableBlocks.insert(entry);
 
         // 先处理 phi 指令
@@ -274,9 +273,7 @@ void SCCPAnalysis::processBranchInstruction(Instruction* branch) {
         addEdgeToWorkList(branch->getParent(), target);
     } else if (branch->getKind() == Value::kCondBr) {
         // 条件分支
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SCCP] 处理条件分支: " + branch->getParent()->getName());
         if(branch->getParent()->getName()=="if.cond.1"){
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "1");
         }
         auto condBr = static_cast<CondBrInst*>(branch);
         Value* condition = condBr->getCondition();
@@ -317,7 +314,6 @@ void SCCPAnalysis::cleanupAfterBlockDeletion(const std::vector<BasicBlock*>& del
                                              const std::vector<Instruction*>& deletedInstructions) {
     if (deletedBlocks.empty()) return;
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SCCP] 清理删除基本块后的分析状态");
 
     // 1. 清理工作列表中指向已删除基本块的边
     std::queue<std::pair<BasicBlock*, BasicBlock*>> cleanEdgeWorkList;
@@ -390,8 +386,6 @@ void SCCPAnalysis::cleanupAfterBlockDeletion(const std::vector<BasicBlock*>& del
         constantPropagation->cleanupDeletedInstructions(deletedInstructions);
     }
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SCCP] 清理完成，剩余指令工作列表: " + std::to_string(instWorkList.size()) +
-                    ", 边工作列表: " + std::to_string(edgeWorkList.size()));
 }
 
 bool SCCPAnalysis::isConstant(Value* value) const {
@@ -407,7 +401,6 @@ bool SCCP::runonfunction(sysy::Function* function) {
     if (!function) return false;
 
     bool changed = false;
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SCCP] 开始稀疏条件常量传播: " + function->getName());
     
     // 运行 SCCP 分析
     sccpAnalysis = std::make_unique<SCCPAnalysis>(function);
@@ -422,7 +415,6 @@ bool SCCP::runonfunction(sysy::Function* function) {
         if (!block) continue;
         // 跳过不可执行的基本块
         if (executableBlocks.find(block.get()) == executableBlocks.end()) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SCCP] 跳过不可执行基本块: " + block->getName());
             continue;
         }
         
@@ -442,7 +434,6 @@ bool SCCP::runonfunction(sysy::Function* function) {
                         // 检查是否有来自循环回边的值（即依赖于phi自身的值）
                         if (isValueDependentOnPhi(incomingValue, phi)) {
                             isLoopPhi = true;
-                            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SCCP] 检测到循环phi节点，跳过常量替换: " + getNameOrPtr(phi));
                             break;
                         }
                     }
@@ -453,7 +444,6 @@ bool SCCP::runonfunction(sysy::Function* function) {
                         if (constValue && constValue != inst) {
                             toReplace.push_back({inst, constValue});
                             std::string constname = getNameOrPtr(constValue);
-                            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "phi " + getNameOrPtr(phi) + " is replace to " + constname);
                             changed = true;
                         }
                     }
@@ -466,7 +456,6 @@ bool SCCP::runonfunction(sysy::Function* function) {
                             std::string op1 = getNameOrPtr(inst->getOperand(0));
                             std::string op2 = getNameOrPtr(inst->getOperand(1));
                             std::string constname = getNameOrPtr(constValue);
-                            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, inst->getOpcodeName() + " " + op1 + " " + op2 + " is replace to " + constname);
                             changed = true;
                         }
                     }
@@ -526,9 +515,6 @@ bool SCCP::runonfunction(sysy::Function* function) {
                         block->removeInstructionSafe(lastInst.get());
                         builder.createUncondBrInst(target, {});
 
-                        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SCCP] 将常量条件分支替换为无条件跳转: " +
-                                        std::string(condValue ? "true" : "false") + " -> " + target->getName() +
-                                        "，移除到 " + unused->getName() + " 的边");
                         changed = true;
                         foldedBranches = true;
                     }
@@ -539,7 +525,6 @@ bool SCCP::runonfunction(sysy::Function* function) {
 
     // 如果折叠了条件分支，CFG结构已改变，但不自动刷新分析结果
     if (foldedBranches) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SCCP] 折叠了常量条件分支，CFG结构已改变");
         // 注意：分析结果现在需要手动刷新，不再自动标记无效
         return changed; // 返回，让外层决定是否需要刷新分析结果
     }
@@ -575,13 +560,10 @@ bool SCCP::runonfunction(sysy::Function* function) {
                     // 检查phi节点是否引用了不可达基本块
                     for (int i = phi->getNumIncomings() - 1; i >= 0; i--) {
                         if (phi->getIncomingBlock(i) == blockToDelete) {
-                            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SCCP] 预清理: 从phi节点中移除不可达基本块引用: " +
-                                            getNameOrPtr(phi) + " -> " + blockToDelete->getName());
 
                             // 检查是否是自引用的情况
                             Value* incomingValue = phi->getIncomingValue(i);
                             if (incomingValue == phi) {
-                                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SCCP] 检测到自引用phi节点，特殊处理: " + getNameOrPtr(phi));
                                 // 对于自引用的情况，直接移除操作数，不调用removeIncomingValue
                                 phi->removeOperand(i * 2);     // 移除值
                                 phi->removeOperand(i * 2);     // 移除基本块
@@ -599,7 +581,6 @@ bool SCCP::runonfunction(sysy::Function* function) {
     // 检查并处理变成无效的phi节点
     for (auto* phi : phisToCheck) {
         if (phi->getNumIncomings() == 0) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SCCP] 预清理后phi节点变为空，标记删除: " + getNameOrPtr(phi));
             // 将空的phi节点替换为undef或者删除
             // 这里我们暂时跳过，让后续的优化处理
         }
@@ -607,16 +588,13 @@ bool SCCP::runonfunction(sysy::Function* function) {
 
     for (auto* block : blocksToDelete) {
         if (block && block->getParent()) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SCCP] 删除不可达基本块: " + block->getName());
             IRpass::removeBasicBlockSafe(block);
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SCCP] 成功删除不可达基本块: " + block->getName());
             changed = true;
         }
     }
 
     // 如果删除了基本块，CFG结构已改变
     if (!blocksToDelete.empty()) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SCCP] 删除了 " + std::to_string(blocksToDelete.size()) + " 个基本块，CFG结构已改变");
         // 注意：分析结果现在需要手动刷新，不再自动标记无效
         return changed;
     }
@@ -627,10 +605,6 @@ bool SCCP::runonfunction(sysy::Function* function) {
     //IRpass::printCFG(function, fout);
     //fout.close();
     // 然后用 dot -Tpng myfunc_cfg.dot -o myfunc_cfg.png 可视化
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SCCP] 完成: " + function->getName() +
-                    " 替换了 " + std::to_string(toReplace.size()) + " 个常量" +
-                    " 删除了 " + std::to_string(blocksToDelete.size()) + " 个死基本块" +
-                    (changed ? " (有变化)" : " (无变化)"));
     
     return changed;
 }
@@ -655,7 +629,6 @@ bool SCCP::runOnTarget(sysy::Function* function) {
 
         // 限制最大迭代次数以避免无限循环
         if (rounds >= 10) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SCCP] 达到最大迭代次数限制 (" + std::to_string(rounds) + " 轮)，停止SCCP");
             break;
         }
 

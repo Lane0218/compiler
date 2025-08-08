@@ -19,7 +19,6 @@ MIRBuilder::MIRBuilder()
     , totalBasicBlocksGenerated(0)
     , totalFunctionsGenerated(0)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "MIRBuilder created");
 }
 
 // ============================================================================
@@ -34,7 +33,6 @@ std::unique_ptr<MachineModule> MIRBuilder::lowerModule(sysy::Module *irModule)
         return nullptr;
     }
 
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "Starting IR to MIR conversion for module");
 
     // 重置状态
     reset();
@@ -53,7 +51,6 @@ std::unique_ptr<MachineModule> MIRBuilder::lowerModule(sysy::Module *irModule)
         // 3. 构建控制流图
         finalizeControlFlowGraph();
 
-        DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "IR to MIR conversion completed successfully");
 
         // 打印统计信息
         if (Utils::Debug::shouldPrint(Utils::DebugLevel::INFO))
@@ -76,7 +73,6 @@ std::unique_ptr<MachineModule> MIRBuilder::lowerModule(sysy::Module *irModule)
 
 void MIRBuilder::lowerGlobalVariables(sysy::Module *irModule)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Converting global variables");
 
     // 根据实际IR系统，使用getGlobalValues()
     for (auto &pair : *irModule->getGlobalValues())
@@ -96,9 +92,6 @@ void MIRBuilder::lowerGlobalVariables(sysy::Module *irModule)
             size_t size = TypeConverter::getTypeSize(actualType);
 
             // 调试信息：打印全局变量的类型和大小
-            DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "Global variable: " + globalVar->getName() +
-                          ", IR type kind: " + std::to_string(globalVar->getType()->getKind()) +
-                          ", calculated size: " + std::to_string(size));
 
             auto machineGlobal = std::make_unique<MachineGlobalVariable>(globalVar->getName(), type, size);
 
@@ -154,14 +147,12 @@ void MIRBuilder::lowerGlobalVariables(sysy::Module *irModule)
 
             machineModule->addGlobalVariable(std::move(machineGlobal));
 
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converted global variable: " + globalVar->getName());
         }
     }
 }
 
 void MIRBuilder::lowerFunctions(sysy::Module *irModule)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Converting functions");
 
     // 根据实际IR系统，遍历函数map
     for (auto &pair : *irModule->getFunctions())
@@ -254,10 +245,6 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
 
                     currentMBB->addInstruction(std::move(moveInst));
 
-                    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
-                        "Added parameter initialization: " + (*arg)->getName() +
-                        " (" + (isFloatParam ? "s" : "w") + std::to_string(physRegIndex) +
-                        " -> vreg" + std::to_string(vreg) + ")");
                 }
                 // 注意：栈参数不在这里初始化，而是在convertValue中按需处理
             }
@@ -313,7 +300,6 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
 
 void MIRBuilder::setupFunctionParameters(sysy::Function *irFunc, MachineFunction *machineFunc)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Setting up parameters for function: " + irFunc->getName());
     auto irArgList=irFunc->getEntryBlock()->getArguments();
     int index=0;
     int intRegCount = 0;    // 整数参数寄存器计数
@@ -352,11 +338,6 @@ void MIRBuilder::setupFunctionParameters(sysy::Function *irFunc, MachineFunction
             // 按原始参数顺序分配栈索引
             machineFunc->stackParamIndex[arg->get()] = stackIndex;
 
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
-                "Stack parameter " + (*arg)->getName() + " (param index=" + std::to_string(index) +
-                ", type=" + (isFloatParam ? "float" : "int") +
-                ") -> stack index " + std::to_string(stackIndex) +
-                " [FP+" + std::to_string(16 + 8 * stackIndex) + "]");
 
             stackIndex++;
         }
@@ -375,14 +356,8 @@ void MIRBuilder::setupFunctionParameters(sysy::Function *irFunc, MachineFunction
             int vreg = getOrCreateVirtualRegister(arg->get());
 
             if (isFloatParam) {
-                DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
-                    "Float parameter " + (*arg)->getName() + " (param index=" + std::to_string(index) +
-                    ") -> s" + std::to_string(floatRegCount) + " register");
                 floatRegCount++;
             } else {
-                DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
-                    "Int parameter " + (*arg)->getName() + " (param index=" + std::to_string(index) +
-                    ") -> w" + std::to_string(intRegCount) + " register");
                 intRegCount++;
             }
         } else {
@@ -396,14 +371,11 @@ void MIRBuilder::setupFunctionParameters(sysy::Function *irFunc, MachineFunction
     {
         VRegType vregType = TypeConverter::convertIRTypeToVRegType(paramType);
         machineFunc->addParameterType(vregType);
-        DEBUG_VERBOSE_CAT(
-            Utils::DebugCategory::MIR_GEN, "Parameter type " + TypeConverter::getIRTypeName(paramType) + " -> v" );
     }
 }
 
 void MIRBuilder::lowerBasicBlocks(sysy::Function *irFunc)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Converting basic blocks for function: " + irFunc->getName());
 
     // 转换每个基本块的内容
     for (auto &irBB : irFunc->getBasicBlocks())
@@ -420,7 +392,6 @@ void MIRBuilder::lowerBasicBlocks(sysy::Function *irFunc)
 
 void MIRBuilder::buildControlFlowGraph(sysy::Function *irFunc)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Building control flow graph for function: " + irFunc->getName());
 
     for (auto &irBB : irFunc->getBasicBlocks())
     {
@@ -446,7 +417,6 @@ void MIRBuilder::buildControlFlowGraph(sysy::Function *irFunc)
 
 void MIRBuilder::lowerInstructions(sysy::BasicBlock *irBB)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting instructions in block: " + irBB->getName());
 
     for (auto &irInst : irBB->getInstructions())
     {
@@ -484,7 +454,6 @@ void MIRBuilder::lowerInstruction(sysy::Instruction *irInst)
 
     auto kind = irInst->getKind();
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting instruction of kind: " + std::to_string(static_cast<uint64_t>(kind)));
 
     switch (irInst->getKind())
     {
@@ -562,11 +531,9 @@ void MIRBuilder::lowerInstruction(sysy::Instruction *irInst)
         lowerReturnInst(static_cast<sysy::ReturnInst *>(irInst));
         break;
     case sysy::Value::kBr:
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "kBr instruction found!!!!");
         lowerBranchInst(irInst);
         break;
     case sysy::Value::kCondBr:
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "kCondBr instruction found!!!!");
         lowerBranchInst(irInst);
         break;
     case sysy::Value::kCall:
@@ -617,7 +584,6 @@ MachineOperand MIRBuilder::materializeImmediateIfNeeded(const MachineOperand &op
 
 void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting binary instruction");
 
     // 统一处理 lhs
     MachineOperand lhs = createOperandFromValueAndDeglobalize(binInst->getOperand(0));
@@ -775,7 +741,6 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
 
 void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting unary instruction");
 
     MachineOperand operand = createOperandFromValue(unInst->getOperand(0));
     int            resultReg = getOrCreateVirtualRegister(unInst);
@@ -879,7 +844,6 @@ void MIRBuilder::lowerUnaryInst(sysy::Instruction *unInst)
 
 void MIRBuilder::lowerZextInst(sysy::ZextInst *zextInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting zext instruction");
 
     // 获取源操作数
     MachineOperand source = createOperandFromValue(zextInst->getValue());
@@ -908,14 +872,10 @@ void MIRBuilder::lowerZextInst(sysy::ZextInst *zextInst)
         currentMBB->addInstruction(std::move(moveInst));
     }
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
-        "Generated zext: " + zextInst->getValue()->getName() +
-        " -> " + zextInst->getName());
 }
 
 void MIRBuilder::lowerLoadInst(sysy::LoadInst *loadInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting load instruction");
 
     // 根据实际IR系统，LoadInst的第一个操作数是地址
     auto operand1=loadInst->getOperand(0);
@@ -965,7 +925,6 @@ void MIRBuilder::lowerLoadInst(sysy::LoadInst *loadInst)
 
 void MIRBuilder::lowerStoreInst(sysy::StoreInst *storeInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting store instruction");
 
     // 根据实际IR系统，StoreInst的操作数顺序：value, address
     MachineOperand value = createOperandFromValue(storeInst->getOperand(0));
@@ -1012,7 +971,6 @@ void MIRBuilder::lowerStoreInst(sysy::StoreInst *storeInst)
 
 void MIRBuilder::lowerAllocaInst(sysy::AllocaInst *allocaInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting alloca instruction");
 
     int            resultReg = getOrCreateVirtualRegister(allocaInst);
     VRegType       regType = VRegType::POINTER;
@@ -1041,7 +999,6 @@ void MIRBuilder::lowerAllocaInst(sysy::AllocaInst *allocaInst)
 }
 void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting call instruction");
 
     // 获取被调用函数
     sysy::Function *calledFunc = callInst->getCallee();
@@ -1095,7 +1052,6 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
 
 void MIRBuilder::lowerReturnInst(sysy::ReturnInst *retInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting return instruction");
 
     if (!currentMBB)
     {
@@ -1134,11 +1090,9 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
         return;
     }
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting branch instruction");
 
     // ✅ 2. 检查指令类型
     auto kind = irInst->getKind();
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Branch instruction kind111: " + std::to_string(static_cast<uint64_t>(kind)));
 
     // ✅ 3. 安全的类型转换和处理
     try
@@ -1146,7 +1100,6 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
         if (kind == sysy::Value::kBr)
         {
             // 无条件分支处理
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Processing unconditional branch");
 
             // ✅ 使用原有的方法名
             auto target = irInst->getTargetBlock();
@@ -1156,7 +1109,6 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
                 return;
             }
 
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Branch target: " + target->getName());
 
             // ✅ 使用正确的方法名
             auto *targetMBB = getOrCreateBasicBlock(target);
@@ -1173,12 +1125,10 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
             jumpInstr->setComment("unconditional branch");
 
             currentMBB->addInstruction(std::move(jumpInstr));
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Added unconditional jump instruction");
         }
         else if (kind == sysy::Value::kCondBr)
         {
             // 条件分支处理
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Processing conditional branch");
 
             // ✅ 获取条件操作数
             auto condition = getOrCreateOperand(irInst->getOperand(0));
@@ -1197,7 +1147,6 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
                 if (auto* icmpInst = dynamic_cast<sysy::BinaryInst*>(condVal)) {
                     if (icmpInst->isCmp()) {
                         auto cmpKind = icmpInst->getKind();
-                        DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "条件分支比较类型: " + std::to_string(static_cast<int>(cmpKind)));
                         
                         switch (cmpKind) {
                             case sysy::Value::kICmpEQ:
@@ -1242,7 +1191,6 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
                 return;
             }
 
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "True target: " + trueBB->getName() + ", False target: " + falseBB->getName());
 
             // ✅ 获取目标MBB
             auto *trueMBB = getOrCreateBasicBlock(trueBB);
@@ -1265,7 +1213,6 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
             branchInstr->setComment("conditional branch type=" + std::to_string(condType));
 
             currentMBB->addInstruction(std::move(branchInstr));
-            DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "添加条件分支指令，比较类型=" + std::to_string(condType));
         }
         else
         {
@@ -1283,8 +1230,6 @@ void MIRBuilder::lowerBranchInst(sysy::Instruction *irInst)
 }
 void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, 
-        "Converting GetElementPtr instruction: " + gepInst->getName());
 
     // 处理基址指针
     MachineOperand basePtr = createOperandFromValueAndDeglobalize(gepInst->getOperand(0));
@@ -1310,8 +1255,6 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
             currentMBB->addInstruction(std::move(loadInst));
 
             basePtr = lhsr;
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
-                "Loaded stack parameter for GEP: " + basePtr.toString());
         }
     }
 
@@ -1331,9 +1274,6 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
     int constantOffset = gepInst->offsetInfo_->constantOffset;
     const auto& varOffsets = gepInst->offsetInfo_->varOffsets;
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, 
-        "GEP: constant offset = " + std::to_string(constantOffset) + 
-        ", variable offsets = " + std::to_string(varOffsets.size()));
 
     // 处理常量偏移 - 使用专用的基地址寄存器，避免与后续计算冲突
     if (constantOffset == 0) {
@@ -1356,9 +1296,6 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
         sysy::Value* indexValue = gepInst->getIndex(indexPos);
         MachineOperand indexOp = createOperandFromValue(indexValue);
 
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, 
-            "GEP: processing variable index[" + std::to_string(indexPos) + 
-            "] with stride " + std::to_string(stride));
 
         if (stride == 1) {
             auto addInst = InstructionFactory::createAdd(result, result, indexOp);
@@ -1381,14 +1318,11 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
         }
     }
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, 
-        "GEP lowering completed: " + gepInst->getName());
 }
 
 /*
 void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting GetElementPtr instruction");
 
     // 根据实际IR系统，第一个操作数是基址指针
     MachineOperand basePtr = createOperandFromValueAndDeglobalize(gepInst->getOperand(0));
@@ -1412,9 +1346,6 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
 
             basePtr = lhsr;
 
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN,
-                "Generated load instruction for stack parameter " + baseValue->getName() +
-                " in GEP: " + basePtr.toString() + " -> " + lhsr.toString());
         } else {
             // 对于其他内存操作数，使用原来的逻辑
             int            lhsrReg = getOrCreateVirtualRegister(baseValue);
@@ -1431,14 +1362,9 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
     std::vector<size_t> dimensions = gepInst->getDims();
     std::vector<sysy::Value *> indices = gepInst->getIndices();
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "GEP: dimensions.size()=" +
-                     std::to_string(dimensions.size()) + ", indices.size()=" +
-                     std::to_string(indices.size()));
 
     // 打印维度信息用于调试
     for (size_t i = 0; i < dimensions.size(); ++i) {
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "  dimension[" +
-                         std::to_string(i) + "] = " + std::to_string(dimensions[i]));
     }
 
     // 计算偏移量
@@ -1456,9 +1382,6 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
         arrayIndexStart = indices.size() - dimensions.size();
     }
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "  arrayIndexStart = " + std::to_string(arrayIndexStart) +
-                     " (indices.size()=" + std::to_string(indices.size()) +
-                     ", dimensions.size()=" + std::to_string(dimensions.size()) + ")");
 
     for (int i = 0; i < indices.size(); ++i) {
         int stride;
@@ -1474,8 +1397,6 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
             for (int j = 0; j < dimensions.size(); ++j) {
                 stride *= dimensions[j];
             }
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "  index[" + std::to_string(i) +
-                             "] (pointer offset) stride = " + std::to_string(stride));
         } else {
             // 数组维度索引
             int dimIndex;
@@ -1489,30 +1410,21 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
             for (int j = dimIndex + 1; j < dimensions.size(); ++j) {
                 stride *= dimensions[j];
             }
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "  index[" + std::to_string(i) +
-                             "] (array dim " + std::to_string(dimIndex) + ") stride = " + std::to_string(stride));
         }
 
         if (indices[i]->isConstant()) {
             // 常量索引：直接计算偏移
             int indexValue = sysy::dyncast<sysy::ConstantValue>(indices[i])->getInt();
             constantOffset += indexValue * stride;
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "  constant index[" +
-                             std::to_string(i) + "] = " + std::to_string(indexValue) +
-                             ", offset += " + std::to_string(indexValue * stride));
         } else {
             // 变量索引：记录用于后续计算
 
             // 特殊处理：对于二维数组[6][50]的第一个维度索引，强制使用正确的步长
             if (dimensions.size() == 2 && dimensions[0] == 6 && dimensions[1] == 50 && i == 1) {
                 stride = 50 * 4; // 强制使用正确的行步长
-                DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "  FIXED: variable index[" +
-                                 std::to_string(i) + "] for [6][50] array, stride = " + std::to_string(stride));
             }
 
             variableOffsets.push_back({indices[i], stride});
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "  variable index[" +
-                             std::to_string(i) + "], stride = " + std::to_string(stride));
         }
     }
 
@@ -1565,7 +1477,6 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
 
 void MIRBuilder::lowerPhiInst(sysy::PhiInst *phiInst)
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Converting phi instruction");
 
     // 首先为phi指令本身创建虚拟寄存器
     auto result = getOrCreateVirtualRegister(phiInst);
@@ -1589,7 +1500,6 @@ void MIRBuilder::lowerPhiInst(sysy::PhiInst *phiInst)
 
 void MIRBuilder::processPendingPhis()
 {
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Processing " + std::to_string(pendingPhis.size()) + " pending phi instructions");
 
     for (const auto& phiInfo : pendingPhis) {
         for (const auto& incoming : phiInfo.incomings) {
@@ -1630,7 +1540,6 @@ int MIRBuilder::getOrCreateVirtualRegister(sysy::Value *val)
     int      vreg = RegisterManager::allocateMIRRegister(regType);
     valueToVReg[val] = vreg;
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Created virtual register r" + std::to_string(vreg) + " for value: " + val->getName());
 
     return vreg;
 }
@@ -1981,13 +1890,11 @@ void MIRBuilder::addControlFlowEdge(MachineBasicBlock *from, MachineBasicBlock *
     {
         from->addSuccessor(to);
         to->addPredecessor(from);
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "Added control flow edge: " + from->getName() + " -> " + to->getName());
     }
 }
 
 void MIRBuilder::finalizeControlFlowGraph()
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Finalizing control flow graph");
 
     // 验证控制流图的完整性
     for (auto &func : machineModule->getFunctions())
@@ -2070,16 +1977,9 @@ void MIRBuilder::validateInstruction(sysy::Instruction *irInst)
 
 void MIRBuilder::printStatistics() const
 {
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "=== MIRBuilder Statistics ===");
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "Functions generated: " + std::to_string(totalFunctionsGenerated));
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "Basic blocks generated: " + std::to_string(totalBasicBlocksGenerated));
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "Instructions generated: " + std::to_string(totalInstructionsGenerated));
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "Virtual registers created: " + std::to_string(valueToVReg.size()));
 
     if (machineModule)
     {
-        DEBUG_INFO_CAT(
-            Utils::DebugCategory::MIR_GEN, "Total virtual registers in module: " + std::to_string(machineModule->getTotalVirtualRegisterCount()));
     }
 }
 
@@ -2089,7 +1989,6 @@ void MIRBuilder::printStatistics() const
 
 void MIRBuilder::reset()
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "Resetting MIRBuilder state");
 
     machineModule.reset();
     valueToVReg.clear();

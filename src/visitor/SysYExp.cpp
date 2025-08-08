@@ -124,13 +124,6 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
     Value* rval = std::any_cast<Value*>(rightAny);
 
     // 调试输出：显示操作符和操作数类型
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "Visiting AddExp: op = '" + opStr + "'");
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
-                    "  Left operand type: " + std::to_string(lval->getType()->kind) +
-                    ", isConstant: " + (lval->isConstant() ? "true" : "false"));
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
-                    "  Right operand type: " + std::to_string(rval->getType()->kind) +
-                    ", isConstant: " + (rval->isConstant() ? "true" : "false"));
 
     if(lval->isConstant() && rval->isConstant()) {
         auto* lconst = dynamic_cast<ConstantValue*>(lval);
@@ -138,7 +131,6 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 
         if (lconst && rconst) {
             // 调试输出：进入常量折叠
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "  Performing constant folding...");
 
             if (lconst->getType()->isI32() && rconst->getType()->isI32()) {
                 int l = lconst->getInt();
@@ -146,9 +138,6 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
                 int result = isAdd ? (l + r) : (l - r);
                 
                 // 调试输出：整型操作详情
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
-                               "  Integer operation: " + std::to_string(l) + " " + opStr + " " +
-                               std::to_string(r) + " = " + std::to_string(result));
                 
                 ConstantValue* res = ConstantValue::get(result);
                 // 设置常量值的名称
@@ -165,9 +154,6 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
                 float result = isAdd ? (l + r) : (l - r);
                 
                 // 调试输出：浮点操作详情
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
-                               "  Float operation: " + std::to_string(l) + " " + opStr + " " +
-                               std::to_string(r) + " = " + std::to_string(result));
                 
                 ConstantValue* res = ConstantValue::get(result);
                 // 设置常量值的名称
@@ -316,20 +302,14 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
                                     "[" + std::to_string(dimIdx) + "]");
                 }
                 
-                //DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
-                //               "Compile-time bounds check passed: " + varName +
-                //               "[" + std::to_string(indexValue) + "] (dim size: " + std::to_string(currentDimSize) + ")");
             }
             else {
                 // 非常量索引，只能在运行时检查
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
-                               "Runtime index for " + varName + "[" + std::to_string(dimIdx) + "], skipping compile-time check");
             }
 
             indices.push_back(index);
             dimIdx++;
         }
-        //DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "Base element type: " + std::to_string(arrType->getBaseElementType()->kind));
         
         // 计算结果类型
         Type* resultType;
@@ -832,8 +812,6 @@ std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
             throw std::runtime_error("visitLOrExp returned null Value*");
         }
 
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
-                       "Condition value type: " + std::to_string(val->getType() ? val->getType()->kind : -1));
 
         // 如果是指针类型，需要先加载值
         val = derefIfPointer(val);

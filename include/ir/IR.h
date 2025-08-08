@@ -1565,9 +1565,7 @@ public:
 
         for (int i = 0; i < getNumIncomings(); ++i) {
             if (getIncomingBlock(i) == block) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "找到要移除的索引: " + std::to_string(i));
                 removeIncoming(i);
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "成功移除索引 " + std::to_string(i));
                 break;
             }
         }
@@ -1780,13 +1778,10 @@ protected:
         // Debug: Log the initialization value
         if (init)
         {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "Initializing global variable " + name + " with: ");
             init->print(std::cout);
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "Initializing global variable " + name + " with: ");
         }
         else
         {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "No initialization value for " + name);
         }
 
         addOperands(dims);

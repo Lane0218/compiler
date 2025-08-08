@@ -208,15 +208,9 @@ void Value::replaceAllUsesWith(Value *value) {
     }
 
     if (this == value) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                       "[SCCP] 跳过自引用替换: " + this->getName() + " 已经是目标值");
         return;
     }
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                   "replaceAllUsesWith: 替换 " + this->getName() +
-                   " (ptr=" + std::to_string(reinterpret_cast<uintptr_t>(this)) + ") 为 " +
-                   value->getName() + " (ptr=" + std::to_string(reinterpret_cast<uintptr_t>(value)) + ")");
 
     // 复制 uses 列表，避免迭代器失效
     std::vector<Use*> usesCopy(uses.begin(), uses.end());
@@ -233,10 +227,6 @@ void Value::replaceAllUsesWith(Value *value) {
             continue;
         }
 
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                       "替换使用者: " + user->getName() +
-                       " (ptr=" + std::to_string(reinterpret_cast<uintptr_t>(user)) +
-                       ") 索引=" + std::to_string(use->getIndex()));
 
         // 检查是否会导致自引用
         if (user == value) {
@@ -837,7 +827,6 @@ void User::removeOperand(int index) {
     // 检查是否是自引用的情况
     Value* value = it->getValue();
     if (value == this) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "removeOperand: 检测到自引用，安全处理");
         // 对于自引用的情况，直接从uses列表中移除，不调用removeUse
         auto& uses = const_cast<std::list<Use*>&>(value->getUses());
         auto useIt = std::find(uses.begin(), uses.end(), &(*it));
@@ -937,16 +926,9 @@ void PhiInst::removeIncoming(int idx) {
 }
 
 void PhiInst::setIncomingValue(int idx, Value* v) {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
-                   "PhiInst::setIncomingValue] this=" + std::to_string(reinterpret_cast<uintptr_t>(this)) +
-                   " idx=" + std::to_string(idx) + " value=" + std::to_string(reinterpret_cast<uintptr_t>(v)));
     int base = idx * 2;
     setOperand(base, v); // 直接用 User/Instruction 的 setOperand
     for (int i = 0; i < getNumIncomings(); ++i) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
-                       "  now: #" + std::to_string(i) + " block=" +
-                       std::to_string(reinterpret_cast<uintptr_t>(getIncomingBlock(i))) +
-                       " value=" + std::to_string(reinterpret_cast<uintptr_t>(getIncomingValue(i))));
     }
 }
 void Value::dropAllUses() {
