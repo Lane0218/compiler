@@ -29,6 +29,22 @@ bool CSE::isCSECandidate(sysy::Instruction* inst) {
     }
 }
 
+// 检查Load指令是否来自全局变量
+bool CSE::isGlobalLoad(sysy::Instruction* inst) {
+    if (inst->getKind() != sysy::Value::Kind::kLoad) {
+        return false;
+    }
+    
+    auto* load = dynamic_cast<sysy::LoadInst*>(inst);
+    if (!load || !load->getPointer()) {
+        return false;
+    }
+    
+    // 检查指针是否是全局变量
+    auto* ptr = load->getPointer();
+    return dynamic_cast<sysy::GlobalValue*>(ptr) != nullptr;
+}
+
 // 生成表达式唯一key
 std::string CSE::getExprKey(sysy::Instruction* inst) {
     using Kind = sysy::Value::Kind;
@@ -116,6 +132,23 @@ void CSE::clearLoadCache() {
     }
 }
 
+// 清除全局变量相关的Load缓存
+void CSE::clearGlobalLoadCache() {
+    auto it = exprTable.begin();
+    while (it != exprTable.end()) {
+        if (isGlobalLoad(it->second)) {
+            it = exprTable.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+// 检查指令是否是函数调用
+bool CSE::isFunctionCall(sysy::Instruction* inst) {
+    return inst->getKind() == sysy::Value::Kind::kCall;
+}
+
 bool CSE::runOnTarget(sysy::Function* function) {
     bool changed = false;
     int eliminatedCount = 0;
@@ -135,7 +168,19 @@ bool CSE::runOnTarget(sysy::Function* function) {
                 continue;
             }
 
+            // 检查函数调用，可能修改全局变量，需要清除全局Load缓存
+            if (isFunctionCall(inst)) {
+                clearGlobalLoadCache();
+                continue;
+            }
+
             if (!isCSECandidate(inst)) {
+                continue;
+            }
+
+            // 对于全局变量的Load指令，需要更谨慎的处理
+            if (isGlobalLoad(inst)) {
+                // 全局变量的Load指令不进行CSE优化，直接跳过
                 continue;
             }
 
