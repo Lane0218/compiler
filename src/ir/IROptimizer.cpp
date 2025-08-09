@@ -51,8 +51,6 @@ void IROptimizer::setupDefaultPasses() {
     passManager->addPass(std::make_unique<SimplifyCFG>()); // 简化控制流图 - 必须在循环优化前运行以清理CFG
     passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
     passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
-    
-
 
 }
 void IROptimizer::printOptimizationSummary() const {
