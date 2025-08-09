@@ -8,8 +8,6 @@ namespace IRpass {
 
 TailRecursionEliminationPass::TailRecursionEliminationPass()
     : FunctionPass("TailRecursionElimination") {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-        "[TailRecElim] TailRecursionEliminationPass 构造函数被调用");
 }
 
 bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
@@ -21,8 +19,6 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
     }
 
     std::cerr << "[TailRecElim] 函数有效，开始分析: " << function->getName() << std::endl;
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-        "[TailRecElim] 分析函数: " + function->getName());
 
     bool isChange = false;
     std::vector<sysy::CallInst*> tail_call_vec;
@@ -41,8 +37,6 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
                     if (callInstPtr->getCallee() == function && isTailRecursiveCall(callInstPtr, function)) {
                         tail_call_vec.push_back(callInstPtr);
                         std::cerr << "[TailRecElim] 发现尾递归调用！" << std::endl;
-                        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                            "[TailRecElim] 发现尾递归调用");
                     }
                 }
             }
@@ -55,8 +49,6 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
     std::cerr << "[TailRecElim] 收集完成，找到 " << tail_call_vec.size() << " 个尾递归调用" << std::endl;
 
     if (tail_call_vec.empty()) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-            "[TailRecElim] 函数 " + function->getName() + " 中没有尾递归调用");
         return false;
     }
 
@@ -84,9 +76,6 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
 
     std::cerr << "[TailRecElim] 函数有 " << originalArgs.size() << " 个参数" << std::endl;
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-        "[TailRecElim] 函数 " + function->getName() + " 中发现 " +
-        std::to_string(tail_call_vec.size()) + " 个尾递归调用");
 
     // 检查参数是否被直接使用，还是通过alloca间接使用
     std::cerr << "[TailRecElim] 开始检查参数使用方式" << std::endl;
@@ -101,8 +90,6 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
 
             std::cerr << "[TailRecElim] 检查参数 " << i << ": " << arg->getName() << std::endl;
 
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                "[TailRecElim] 检查参数 " + arg->getName() + " 的使用");
 
             std::cerr << "[TailRecElim] 获取参数 " << arg->getName() << " 的使用列表" << std::endl;
             auto uses = arg->getUses();
@@ -129,8 +116,6 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
                 if (user->getKind() == sysy::Value::kStore) {
                     hasIndirectParamUsage = true;
                     std::cerr << "[TailRecElim] 参数 " << arg->getName() << " 被store指令使用" << std::endl;
-                    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                        "[TailRecElim] 参数 " + arg->getName() + " 被store指令使用");
                     break;
                 }
                 ++j;
@@ -139,8 +124,6 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
         }
     } catch (const std::exception& e) {
         std::cerr << "[TailRecElim] 检查参数使用时发生异常: " << e.what() << std::endl;
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-            "[TailRecElim] 检查参数使用时发生异常: " + std::string(e.what()));
         return false;
     }
 
@@ -148,8 +131,6 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
 
     if (hasIndirectParamUsage) {
         std::cerr << "[TailRecElim] 函数使用间接参数访问，跳过优化" << std::endl;
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-            "[TailRecElim] 函数 " + function->getName() + " 使用间接参数访问，暂时跳过优化");
         return false;
     }
 
@@ -381,16 +362,12 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
                 phiInsts[i] = newPhi;
                 parameterValues[i] = newPhi;
 
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                    "[TailRecElim] 为变化参数 " + arg->getName() + " 创建PHI节点");
             } else {
                 // 相同的参数直接使用原始参数，不创建PHI节点
                 std::cerr << "[TailRecElim] 参数 " << i << " (" << arg->getName() << ") 相同，直接使用原始参数" << std::endl;
                 phiInsts[i] = nullptr;
                 parameterValues[i] = arg;
 
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                    "[TailRecElim] 参数 " + arg->getName() + " 相同，直接使用");
             }
         }
         std::cerr << "[TailRecElim] PHI节点创建完成" << std::endl;
@@ -433,9 +410,6 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
             }
 
             std::cerr << "[TailRecElim] 参数 " << originalArg->getName() << " 替换了 " << replacedCount << " 个使用" << std::endl;
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                "[TailRecElim] 替换了参数 " + originalArg->getName() + " 的 " +
-                std::to_string(replacedCount) + " 个使用");
         }
         std::cerr << "[TailRecElim] 参数使用替换完成" << std::endl;
     } catch (const std::exception& e) {
@@ -504,8 +478,6 @@ bool TailRecursionEliminationPass::runOnTarget(sysy::Function* function) {
     if (isChange) {
         functionsOptimized++;
         tailCallsEliminated += tail_call_vec.size();
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-            "[TailRecElim] 成功优化函数: " + function->getName());
 
         // 标记分析信息为过期
         if (passInfo) {
@@ -520,19 +492,13 @@ bool TailRecursionEliminationPass::isTailRecursiveCall(sysy::CallInst* callInst,
                                                       sysy::Function* function) {
     // 检查是否调用自身
     if (callInst->getCallee() != function) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-            "[TailRecElim] 调用的不是自身函数");
         return false;
     }
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-        "[TailRecElim] 发现自递归调用，检查是否为尾递归");
 
     // 检查是否是最后一个指令（在返回指令之前）
     bool isTail = isLastInstructionBeforeReturn(callInst);
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-        "[TailRecElim] 尾递归检查结果: " + std::string(isTail ? "是" : "否"));
 
     return isTail;
 }

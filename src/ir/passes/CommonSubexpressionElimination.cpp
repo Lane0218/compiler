@@ -119,7 +119,6 @@ void CSE::clearLoadCache() {
 bool CSE::runOnTarget(sysy::Function* function) {
     bool changed = false;
     int eliminatedCount = 0;
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[CSE] 运行公共子表达式消除: " + function->getName());
 
     for (auto& bb : function->getBasicBlocks()) {
         reset();
@@ -148,7 +147,6 @@ bool CSE::runOnTarget(sysy::Function* function) {
             if (exprTable.count(key)) {
                 // 找到重复表达式，替换所有使用
                 sysy::Instruction* existingInst = exprTable[key];
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[CSE] 消除公共子表达式: " + inst->getName() + " -> " + existingInst->getName());
 
                 inst->replaceAllUsesWith(existingInst);
                 toDelete.push_back(inst);
@@ -178,7 +176,6 @@ bool CSE::runOnTarget(sysy::Function* function) {
     }
 
     if (eliminatedCount > 0) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[CSE] 总共消除了 " + std::to_string(eliminatedCount) + " 个公共子表达式");
     }
 
     return changed;

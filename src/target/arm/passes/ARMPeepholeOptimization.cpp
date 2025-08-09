@@ -7,7 +7,6 @@
 namespace Target::ARM {
 
 bool ARMPeepholeOptimization::runOnFunction(ARMFunction* function) {
-    Utils::Debug::debug("窥孔优化函数: " + function->getName());
 
     // 重置统计信息
     optimizedInstructions = 0;
@@ -23,13 +22,6 @@ bool ARMPeepholeOptimization::runOnFunction(ARMFunction* function) {
     }
 
     if (changed) {
-        Utils::Debug::info("函数 " + function->getName() + " 窥孔优化完成:");
-        Utils::Debug::info("  - 优化指令总数: " + std::to_string(optimizedInstructions));
-        Utils::Debug::info("  - 消除load/store对: " + std::to_string(removedLoadStores));
-        Utils::Debug::info("  - 优化除法为右移: " + std::to_string(optimizedDivisions));
-        Utils::Debug::info("  - 优化取模为按位与: " + std::to_string(optimizedModulos));
-        Utils::Debug::info("  - 消除冗余move: " + std::to_string(removedMoves));
-        Utils::Debug::info("  - 优化数组访问: " + std::to_string(optimizedArrayAccesses));
     }
 
     return changed;
@@ -57,7 +49,6 @@ bool ARMPeepholeOptimization::runOnBasicBlock(ARMBasicBlock* bb) {
     }
     
     if (iterations >= maxIterations) {
-        Utils::Debug::info("窥孔优化达到最大迭代次数限制");
     }
 
     return iterations > 1; // 如果进行了优化迭代，返回true
@@ -74,7 +65,6 @@ bool ARMPeepholeOptimization::optimizeLoadStorePairs(ARMBasicBlock* bb) {
         // 模式1: str reg, [addr]; ldr reg, [addr] -> 消除
         if (isStoreInstruction(inst1) && isLoadInstruction(inst2)) {
             if (isRedundantLoadStore(inst1, inst2)) {
-                Utils::Debug::debug("消除冗余load/store对: " + inst1->toString() + " + " + inst2->toString());
                 
                 // 移除load指令，保留store指令
                 instructions.erase(instructions.begin() + i + 1);
@@ -89,7 +79,6 @@ bool ARMPeepholeOptimization::optimizeLoadStorePairs(ARMBasicBlock* bb) {
         if (isStoreInstruction(inst1) && isStoreInstruction(inst2)) {
             if (getMemoryOperand(inst1) == getMemoryOperand(inst2) &&
                 getSourceRegister(inst1) == getSourceRegister(inst2)) {
-                Utils::Debug::debug("消除重复store: " + inst2->toString());
                 
                 instructions.erase(instructions.begin() + i + 1);
                 removedLoadStores++;
@@ -105,13 +94,11 @@ bool ARMPeepholeOptimization::optimizeLoadStorePairs(ARMBasicBlock* bb) {
 
 bool ARMPeepholeOptimization::optimizeDivisionToShift(ARMBasicBlock* bb) {
     // 暂时禁用除法优化，因为需要添加LSR指令到Opcode枚举
-    Utils::Debug::debug("除法优化暂时禁用");
     return false;
 }
 
 bool ARMPeepholeOptimization::optimizeModuloToAnd(ARMBasicBlock* bb) {
     // 暂时禁用取模优化，因为需要添加AND指令到Opcode枚举
-    Utils::Debug::debug("取模优化暂时禁用");
     return false;
 }
 
@@ -124,7 +111,6 @@ bool ARMPeepholeOptimization::optimizeRedundantMoves(ARMBasicBlock* bb) {
         auto inst2 = instructions[i + 1].get();
         
         if (isRedundantMove(inst1, inst2)) {
-            Utils::Debug::debug("消除冗余move: " + inst1->toString() + " + " + inst2->toString());
             
             // 移除两条冗余的move指令
             instructions.erase(instructions.begin() + i, instructions.begin() + i + 2);
@@ -156,7 +142,6 @@ bool ARMPeepholeOptimization::optimizeArrayAccess(ARMBasicBlock* bb) {
                 
                 if (inst1->toString() == inst3->toString() && 
                     inst2->toString() == inst4->toString()) {
-                    Utils::Debug::debug("发现重复的数组基地址计算，可以优化");
                     // 这里可以标记为可优化，但实际优化需要更复杂的分析
                     optimizedArrayAccesses++;
                     break;

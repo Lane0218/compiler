@@ -66,7 +66,6 @@ static bool mergeEmptyBlocks(Function* func, IRPassInfoManager* passInfo = nullp
 
         // 只处理单前驱的空块，避免复杂的phi节点处理
         if (preds.size() != 1) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 跳过多前驱空块: " + block->getName() + " (前驱数: " + std::to_string(preds.size()) + ")");
             continue;
         }
 
@@ -96,14 +95,12 @@ static bool mergeEmptyBlocks(Function* func, IRPassInfoManager* passInfo = nullp
             // 如果phi节点同时引用空块和其前驱，则不能安全合并
             if (hasIncomingFromBlock && hasIncomingFromPred) {
                 canSafelyMerge = false;
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 跳过空块合并: " + block->getName() + " -> " + succ->getName() + " (会导致phi节点冲突)");
                 break;
             }
         }
 
         if (!canSafelyMerge) continue;
 
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 发现可合并的单前驱空块: " + block->getName() + " -> " + succ->getName() + " (前驱: " + pred->getName() + ")");
 
         bool allPredsUpdated = true;
 
@@ -139,7 +136,6 @@ static bool mergeEmptyBlocks(Function* func, IRPassInfoManager* passInfo = nullp
         // 只有在所有前驱都成功更新后才继续
         if (!allPredsUpdated) continue;
 
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 合并空块: " + block->getName() + " -> " + succ->getName());
 
         // 更新CFG连接：将所有前驱重新连接到后继
         for (auto* pred : preds) {
@@ -175,7 +171,6 @@ static bool mergeEmptyBlocks(Function* func, IRPassInfoManager* passInfo = nullp
                     phi->removeIncoming(i);
                     phi->addIncoming(value, pred);
 
-                    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 更新phi节点incoming: " + block->getName() + " -> " + pred->getName());
                     break;
                 }
             }
@@ -206,7 +201,6 @@ static bool mergeEmptyBlocks(Function* func, IRPassInfoManager* passInfo = nullp
 
     // 安全删除基本块
     for (auto* block : toDelete) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 删除已合并的空基本块: " + block->getName());
 
         // 在这个阶段，所有的CFG连接和phi节点都应该已经更新完毕
         // 直接删除基本块即可
@@ -287,7 +281,6 @@ static bool simplifyUnconditionalJumpChains(Function* func) {
 
             // 如果找到了不同的最终目标，更新跳转
             if (finalTarget && finalTarget != target && finalTarget != block) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 简化跳转链: " + block->getName() + " -> " + target->getName() + " -> ... -> " + finalTarget->getName());
 
                 // 收集跳转链中的中间块（用于后续清理）
                 std::vector<BasicBlock*> intermediateBlocks;
@@ -396,7 +389,6 @@ static bool simplifyUnconditionalJumpChains(Function* func) {
             }
 
             if (finalThenTarget && finalThenTarget != thenTarget && finalThenTarget != block) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 简化then分支跳转链: " + block->getName() + " -> " + thenTarget->getName() + " -> ... -> " + finalThenTarget->getName());
 
                 condbr->setOperand(1, finalThenTarget);
                 block->removeSuccessor(thenTarget);
@@ -482,7 +474,6 @@ static bool simplifyUnconditionalJumpChains(Function* func) {
             }
 
             if (finalElseTarget && finalElseTarget != elseTarget && finalElseTarget != block) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 简化else分支跳转链: " + block->getName() + " -> " + elseTarget->getName() + " -> ... -> " + finalElseTarget->getName());
 
                 condbr->setOperand(2, finalElseTarget);
                 block->removeSuccessor(elseTarget);
@@ -554,7 +545,6 @@ static bool removeUnreachableBlocks(Function* func, IRPassInfoManager* passInfo 
         if (!found) toDelete.push_back(block);
     }
     for (auto* block : toDelete) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 移除不可达块: " + block->getName());
 
         // 1. 清理后继块中的phi引用
         for (auto* succ : block->getSuccessors()) {
@@ -593,7 +583,6 @@ static bool removeUnreachableBlocks(Function* func, IRPassInfoManager* passInfo 
                         if (operand) {
                             // 直接检查指针是否在待删除集合中，避免dynamic_cast悬空指针
                             if (toDeleteInsts.count(static_cast<sysy::Instruction*>(operand))) {
-                                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 清理对已删除指令的引用");
                                 instPtr->setOperand(i, nullptr);
                             }
                         }
@@ -700,14 +689,12 @@ static bool removeSingleIncomingPhi(Function* func) {
 
         // 检查是否有使用者
         if (phi->getUses().empty()) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 删除无使用者的phi节点: " + phi->getName());
             block->removeInstructionSafe(phi);
             changed = true;
             continue;
         }
 
         // 安全地替换使用者
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 替换单incoming phi节点: " + phi->getName() + " -> " + replacement->getName());
 
         try {
             // 创建使用者列表的副本
@@ -754,7 +741,6 @@ static bool foldConstantBranches(Function* func) {
         bool condTrue = cval->getBool();
         BasicBlock* target = condTrue ? condbr->getThenBlock() : condbr->getElseBlock();
         BasicBlock* removed = condTrue ? condbr->getElseBlock() : condbr->getThenBlock();
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 恒定条件分支折叠: " + block->getName() + " 到 " + target->getName());
         // 替换为无条件跳转
         auto& insts = block->getInstructions();
         insts.pop_back();
@@ -797,7 +783,6 @@ static bool simplifyRedundantConditionalBranches(Function* func) {
 
         // 如果then和else分支都跳转到同一个目标
         if (thenBlock == elseBlock) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 发现冗余条件分支: " + block->getName() + " (then和else都跳转到 " + thenBlock->getName() + ")");
 
             // 替换为无条件跳转
             auto& insts = block->getInstructions();
@@ -823,7 +808,6 @@ static bool simplifyRedundantConditionalBranches(Function* func) {
 }
 
 bool SimplifyCFG::runOnTarget(Function* func) {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 运行简化控制流图: " + func->getName());
     bool changed = false;
     bool localChanged;
 
@@ -835,7 +819,6 @@ bool SimplifyCFG::runOnTarget(Function* func) {
         localChanged = false;
         iteration++;
 
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 迭代 " + std::to_string(iteration) + "/" + std::to_string(maxIterations));
 
         // 执行所有CFG优化，不分层
         localChanged |= foldConstantBranches(func);
@@ -847,12 +830,10 @@ bool SimplifyCFG::runOnTarget(Function* func) {
         changed |= localChanged;
 
         if (iteration >= maxIterations) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 达到最大迭代次数，停止优化");
             break;
         }
     } while (localChanged);
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[SimplifyCFG] 完成简化控制流图: " + func->getName());
     return changed;
 }
 

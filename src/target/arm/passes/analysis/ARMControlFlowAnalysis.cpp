@@ -23,7 +23,6 @@ std::unique_ptr<ARMControlFlowInfo> ARMControlFlowAnalysis::analyze(ARMFunction*
         return nullptr;
     }
 
-    Utils::Debug::debug("开始对函数 " + func->getName() + " 进行控制流分析");
 
     // 清空缓存，确保每次分析都从干净状态开始
     invalidateCache();
@@ -42,7 +41,6 @@ std::unique_ptr<ARMControlFlowInfo> ARMControlFlowAnalysis::analyze(ARMFunction*
     // 4. 计算基本块执行频率
     computeBlockFrequency(func, *info);
     
-    Utils::Debug::debug("函数 " + func->getName() + " 控制流分析完成");
 
     // 清理Lengauer-Tarjan算法的临时数据
     ltCleanup();
@@ -58,7 +56,6 @@ std::unique_ptr<ARMControlFlowInfo> ARMControlFlowAnalysis::analyze(ARMFunction*
 }
 
 void ARMControlFlowAnalysis::buildCFG(ARMFunction* func, ARMControlFlowInfo& info) {
-    Utils::Debug::verbose("构建控制流图");
     
     // 遍历所有基本块，建立前驱后继关系
     for (auto& bb : func->getBasicBlocks()) {
@@ -76,12 +73,9 @@ void ARMControlFlowAnalysis::buildCFG(ARMFunction* func, ARMControlFlowInfo& inf
         }
     }
     
-    Utils::Debug::verbose("控制流图构建完成，共 " + 
-                        std::to_string(func->getBasicBlocks().size()) + " 个基本块");
 }
 
 void ARMControlFlowAnalysis::identifyLoops(ARMFunction* func, ARMControlFlowInfo& info) {
-    Utils::Debug::verbose("识别循环结构");
 
     // 使用Lengauer-Tarjan算法计算支配关系
     auto dominators = computeDominators(func);
@@ -96,7 +90,6 @@ void ARMControlFlowAnalysis::identifyLoops(ARMFunction* func, ARMControlFlowInfo
         for (ARMBasicBlock* succ : blockInfo.successors) {
             if (isBackEdge(block, succ, dominators)) {
                 backEdges.push_back({block, succ});
-                Utils::Debug::verbose("发现反向边: " + block->getName() + " -> " + succ->getName());
             }
         }
     }
@@ -111,17 +104,13 @@ void ARMControlFlowAnalysis::identifyLoops(ARMFunction* func, ARMControlFlowInfo
         // 计算循环出口
         computeLoopExits(*loop, info);
         
-        Utils::Debug::verbose("识别到循环，头: " + header->getName() + 
-                            ", 包含 " + std::to_string(loop->blocks.size()) + " 个基本块");
         
         info.addLoop(std::move(loop));
     }
     
-    Utils::Debug::verbose("循环识别完成，共识别到 " + std::to_string(info.getLoops().size()) + " 个循环");
 }
 
 void ARMControlFlowAnalysis::computeLoopNesting(ARMControlFlowInfo& info) {
-    Utils::Debug::verbose("计算循环嵌套层级");
 
     auto& loops = const_cast<std::vector<std::unique_ptr<LoopInfo>>&>(info.getLoops());
 
@@ -160,8 +149,6 @@ void ARMControlFlowAnalysis::computeLoopNesting(ARMControlFlowInfo& info) {
 
         if (bestParent) {
             currentLoop->parentLoop = bestParent;
-            Utils::Debug::verbose("建立嵌套关系: " + currentLoop->header->getName() +
-                                " 嵌套在 " + bestParent->header->getName() + " 中");
         }
     }
 
@@ -179,12 +166,10 @@ void ARMControlFlowAnalysis::computeLoopNesting(ARMControlFlowInfo& info) {
             }
             loop->nestingLevel = level;
         }
-        Utils::Debug::verbose("循环 " + loop->header->getName() + " 嵌套层级: " + std::to_string(loop->nestingLevel));
     }
 }
 
 void ARMControlFlowAnalysis::computeBlockFrequency(ARMFunction* func, ARMControlFlowInfo& info) {
-    Utils::Debug::verbose("计算基本块执行频率");
     
     // 基于循环嵌套层级的频率计算：循环内的基本块频率更高
     for (auto& bb : func->getBasicBlocks()) {
@@ -203,7 +188,6 @@ void ARMControlFlowAnalysis::computeBlockFrequency(ARMFunction* func, ARMControl
         blockInfo.executionFrequency = frequency;
     }
     
-    Utils::Debug::verbose("基本块执行频率计算完成");
 }
 
 
@@ -371,7 +355,6 @@ void ARMControlFlowAnalysis::computeLoopExits(LoopInfo& loop, const ARMControlFl
 }
 
 std::map<ARMBasicBlock*, std::set<ARMBasicBlock*>> ARMControlFlowAnalysis::computeDominators(ARMFunction* func) {
-    Utils::Debug::verbose("使用Lengauer-Tarjan算法计算支配关系");
 
     if (!func || func->getBasicBlocks().empty()) {
         Utils::Debug::error("ARMControlFlowAnalysis: 空函数或无基本块");
@@ -397,8 +380,6 @@ std::map<ARMBasicBlock*, std::set<ARMBasicBlock*>> ARMControlFlowAnalysis::compu
         // 第五步：获取支配关系映射
         auto dominatorSets = ltGetDominatorSets();
 
-        Utils::Debug::verbose("Lengauer-Tarjan算法完成，处理了 " +
-                            std::to_string(dominatorSets.size()) + " 个基本块");
 
         return dominatorSets;
 
@@ -428,12 +409,8 @@ void ARMControlFlowAnalysis::reverseDFS(ARMBasicBlock* start, ARMBasicBlock* end
 }
 
 void ARMControlFlowAnalysis::printAnalysisResults(ARMFunction* func, const ARMControlFlowInfo& info) {
-    Utils::Debug::info("=== ARM控制流分析详细结果 ===");
-    Utils::Debug::info("函数: " + func->getName());
-    Utils::Debug::info("基本块总数: " + std::to_string(func->getBasicBlocks().size()));
 
     // 1. 打印基本块的前驱后继关系
-    Utils::Debug::info("--- 基本块前驱后继关系 ---");
     for (auto& bb : func->getBasicBlocks()) {
         ARMBasicBlock* block = bb.get();
         const auto& blockInfo = info.getBlockInfo(block);
@@ -452,55 +429,38 @@ void ARMControlFlowAnalysis::printAnalysisResults(ARMFunction* func, const ARMCo
         }
         if (succStr.empty()) succStr = "无";
 
-        Utils::Debug::info("  " + block->getName() + ":");
-        Utils::Debug::info("    前驱: [" + predStr + "]");
-        Utils::Debug::info("    后继: [" + succStr + "]");
-        Utils::Debug::info("    执行频率: " + std::to_string(blockInfo.executionFrequency));
-        Utils::Debug::info("    循环嵌套层级: " + std::to_string(blockInfo.loopNestingLevel));
-        Utils::Debug::info("    是否循环头: " + std::string(blockInfo.isLoopHeader ? "是" : "否"));
     }
 
     // 2. 打印循环信息
     const auto& loops = info.getLoops();
-    Utils::Debug::info("--- 循环结构分析 ---");
-    Utils::Debug::info("识别到的循环数量: " + std::to_string(loops.size()));
 
     for (size_t i = 0; i < loops.size(); ++i) {
         const auto& loop = loops[i];
-        Utils::Debug::info("  循环 " + std::to_string(i + 1) + ":");
-        Utils::Debug::info("    循环头: " + loop->header->getName());
-        Utils::Debug::info("    嵌套层级: " + std::to_string(loop->nestingLevel));
 
         std::string blocksStr = "";
         for (auto it = loop->blocks.begin(); it != loop->blocks.end(); ++it) {
             if (it != loop->blocks.begin()) blocksStr += ", ";
             blocksStr += (*it)->getName();
         }
-        Utils::Debug::info("    包含基本块: [" + blocksStr + "]");
 
         std::string latchesStr = "";
         for (auto it = loop->latches.begin(); it != loop->latches.end(); ++it) {
             if (it != loop->latches.begin()) latchesStr += ", ";
             latchesStr += (*it)->getName();
         }
-        Utils::Debug::info("    回边源: [" + latchesStr + "]");
 
         std::string exitsStr = "";
         for (auto it = loop->exits.begin(); it != loop->exits.end(); ++it) {
             if (it != loop->exits.begin()) exitsStr += ", ";
             exitsStr += (*it)->getName();
         }
-        Utils::Debug::info("    出口基本块: [" + exitsStr + "]");
 
         if (loop->parentLoop) {
-            Utils::Debug::info("    父循环头: " + loop->parentLoop->header->getName());
         } else {
-            Utils::Debug::info("    父循环: 无");
         }
     }
 
     // 3. 打印循环嵌套层级统计
-    Utils::Debug::info("--- 循环嵌套层级统计 ---");
     std::map<int, int> nestingLevelCount;
     for (auto& bb : func->getBasicBlocks()) {
         const auto& blockInfo = info.getBlockInfo(bb.get());
@@ -508,11 +468,8 @@ void ARMControlFlowAnalysis::printAnalysisResults(ARMFunction* func, const ARMCo
     }
 
     for (const auto& pair : nestingLevelCount) {
-        Utils::Debug::info("  嵌套层级 " + std::to_string(pair.first) + ": " +
-                          std::to_string(pair.second) + " 个基本块");
     }
 
-    Utils::Debug::info("=== 控制流分析结果输出完成 ===");
 }
 
 void ARMControlFlowAnalysis::buildLabelMap(ARMFunction* func) {
@@ -551,7 +508,6 @@ void ARMControlFlowAnalysis::invalidateCache() {
 // ===== Lengauer-Tarjan算法实现 =====
 
 void ARMControlFlowAnalysis::ltPerformDFS(ARMFunction* func) {
-    Utils::Debug::verbose("LT: 执行DFS遍历和编号");
 
     ltDfsCounter_ = 0;
 
@@ -564,7 +520,6 @@ void ARMControlFlowAnalysis::ltPerformDFS(ARMFunction* func) {
     // 开始DFS遍历
     ltDfsVisit(entry, nullptr);
 
-    Utils::Debug::verbose("LT: DFS完成，访问了 " + std::to_string(ltVertex_.size()) + " 个节点");
 }
 
 void ARMControlFlowAnalysis::ltDfsVisit(ARMBasicBlock* block, LTDominatorNode* parent) {
@@ -592,7 +547,6 @@ void ARMControlFlowAnalysis::ltDfsVisit(ARMBasicBlock* block, LTDominatorNode* p
     ltBlockToNode_[block] = node;
     ltVertex_.push_back(node);
 
-    Utils::Debug::verbose("LT: 访问节点 " + block->getName() + ", DFS编号: " + std::to_string(node->dfsNum));
 
     // 递归访问后继节点
     auto successors = getSuccessors(block);
@@ -604,7 +558,6 @@ void ARMControlFlowAnalysis::ltDfsVisit(ARMBasicBlock* block, LTDominatorNode* p
 }
 
 void ARMControlFlowAnalysis::ltComputeSemidominators() {
-    Utils::Debug::verbose("LT: 计算半支配者");
 
     // 按DFS编号逆序处理（除了根节点）
     for (int i = ltVertex_.size() - 1; i >= 1; --i) {
@@ -663,12 +616,10 @@ void ARMControlFlowAnalysis::ltComputeSemidominators() {
             parent->bucket.clear();
         }
 
-        Utils::Debug::verbose("LT: 节点 " + w->block->getName() + " 的半支配者编号: " + std::to_string(w->semi));
     }
 }
 
 void ARMControlFlowAnalysis::ltComputeImmediateDominators() {
-    Utils::Debug::verbose("LT: 计算直接支配者");
 
     // 按DFS编号顺序处理（除了根节点）
     for (size_t i = 1; i < ltVertex_.size(); ++i) {
@@ -678,13 +629,10 @@ void ARMControlFlowAnalysis::ltComputeImmediateDominators() {
             w->idom = w->idom->idom;
         }
 
-        Utils::Debug::verbose("LT: 节点 " + w->block->getName() + " 的直接支配者: " +
-                            (w->idom ? w->idom->block->getName() : "无"));
     }
 }
 
 void ARMControlFlowAnalysis::ltBuildTree() {
-    Utils::Debug::verbose("LT: 构建支配树结构");
 
     // 建立父子关系
     for (size_t i = 1; i < ltVertex_.size(); ++i) {
@@ -695,7 +643,6 @@ void ARMControlFlowAnalysis::ltBuildTree() {
         }
     }
 
-    Utils::Debug::verbose("LT: 支配树结构构建完成");
 }
 
 LTDominatorNode* ARMControlFlowAnalysis::ltEval(LTDominatorNode* node) {

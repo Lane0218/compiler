@@ -23,7 +23,6 @@ void CallGraphInfo::performAnalysis() {
     
     // 这里需要实现调用图分析逻辑
     // 暂时留空，等待 CallGraphAnalysis 实现
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "CallGraph analysis not implemented yet");
 }
 
 // SideEffectInfo 实现
@@ -32,7 +31,6 @@ void SideEffectInfo::performAnalysis() {
     
     // 这里需要实现副作用分析逻辑
     // 暂时留空，等待 SideEffectAnalysis 实现
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "SideEffect analysis not implemented yet");
 }
 
 void LoopInfo::performAnalysis() {
@@ -171,13 +169,11 @@ bool IRPassInfoManager::isValid(sysy::Function* f) {
 
 void IRPassInfoManager::ensureFresh(sysy::Function* f) {
     if (!isValid(f)) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "分析结果过期，刷新函数 " + f->getName() + " 的分析结果");
         refresh(f);
     }
 }
 
 void IRPassInfoManager::markStale(sysy::Function* f) {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "标记函数 " + f->getName() + " 的分析结果为过期");
 
     auto domIt = mDomTreeInfo.find(f);
     if (domIt != mDomTreeInfo.end()) {

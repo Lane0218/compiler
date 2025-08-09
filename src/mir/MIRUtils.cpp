@@ -20,7 +20,6 @@ MIR::VRegType TypeConverter::convertIRTypeToVRegType(sysy::Type *irType)
         return MIR::VRegType::INTEGER;
     }
 
-    // Utils::Debug::verbose("TypeConverter", "Converting type: " + irType->print(std::ostream & os));
 
     switch (irType->getKind())
     {
@@ -62,10 +61,6 @@ size_t TypeConverter::getTypeSize(sysy::Type *irType)
     if (!irType) return 0;
 
     // 调试信息：打印类型信息
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "getTypeSize called with type kind: " +
-                  std::to_string(irType->getKind()) +
-                  ", isArray: " + (irType->isArray() ? "true" : "false") +
-                  ", isPointer: " + (irType->isPointer() ? "true" : "false"));
 
     switch (irType->getKind()) {
     case sysy::Type::kArray: {
@@ -85,10 +80,6 @@ size_t TypeConverter::getTypeSize(sysy::Type *irType)
         dimStr += "]";
 
         size_t totalSize = elemSize * total;
-        DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "Array type size calculation: elemSize=" +
-                      std::to_string(elemSize) + ", dims=" + dimStr +
-                      ", total_elements=" + std::to_string(total) +
-                      ", total_size=" + std::to_string(totalSize));
 
         return totalSize;
     }
@@ -191,39 +182,33 @@ std::string TypeConverter::getIRTypeName(sysy::Type *irType)
 
 MachineOperand OperandFactory::createVirtualReg(int regId, VRegType type)
 {
-    DEBUG_VERBOSE("OperandFactory: creating virtual register " + RegPrinter::formatVReg(regId) + " (" + TypeConverter::getTypeName(type) + ")");
     return MachineOperand::createRegister(regId, type);
 }
 
 MachineOperand OperandFactory::createTempVirtualReg(VRegType type)
 {
     int tempId = RegisterManager::allocateMIRTempRegister(type);
-    DEBUG_VERBOSE("OperandFactory: creating temporary virtual register " + RegPrinter::formatVReg(tempId) + " (" + TypeConverter::getTypeName(type) + ")");
     return MachineOperand::createRegister(tempId, type);
 }
 
 MachineOperand OperandFactory::createPhysicalReg(int regId, VRegType type)
 {
-    DEBUG_VERBOSE("OperandFactory: creating physical register r" + std::to_string(regId) + " (" + TypeConverter::getTypeName(type) + ")");
     bool isFloat = (type == VRegType::FLOAT);
     return MachineOperand::createRegister(RegisterManager::getPhysicalRegister(regId, isFloat), type);
 }
 
 MachineOperand OperandFactory::createImmediate(int32_t value)
 {
-    DEBUG_VERBOSE("OperandFactory: creating immediate #" + std::to_string(value));
     return MachineOperand::createImmediate(static_cast<int64_t>(value));
 }
 
 MachineOperand OperandFactory::createImmediate(int64_t value)
 {
-    DEBUG_VERBOSE("OperandFactory: creating immediate #" + std::to_string(value));
     return MachineOperand::createImmediate(value);
 }
 
 MachineOperand OperandFactory::createFloatImmediate(float value)
 {
-    DEBUG_VERBOSE("OperandFactory: creating float immediate #" + std::to_string(value));
     // 将float转换为int64_t存储（需要特殊处理）
     union
     {
@@ -236,7 +221,6 @@ MachineOperand OperandFactory::createFloatImmediate(float value)
 
 MachineOperand OperandFactory::createDoubleImmediate(double value)
 {
-    DEBUG_VERBOSE("OperandFactory: creating double immediate #" + std::to_string(value));
     // 将double转换为int64_t存储（需要特殊处理）
     union
     {
@@ -250,36 +234,30 @@ MachineOperand OperandFactory::createDoubleImmediate(double value)
 MachineOperand OperandFactory::createMemoryOperand(int baseReg, int offset,int isVir)
 {
     if(!isVir) {
-        DEBUG_VERBOSE("OperandFactory: creating memory operand [x" + std::to_string(baseReg) + " + " + std::to_string(offset) + "]");
         return MachineOperand::createMemory(offset,baseReg);
     } else {
-        DEBUG_VERBOSE("OperandFactory: creating memory operand [" + RegPrinter::formatVReg(baseReg) + " + " + std::to_string(offset) + "]");
         return MachineOperand::createMemory(offset,baseReg);
     }
 }
 
 MachineOperand OperandFactory::createStackSlot(int offset)
 {
-    DEBUG_VERBOSE("OperandFactory: creating stack slot [sp + " + std::to_string(offset) + "]");
     return MachineOperand::createMemory(offset);
 }
 
 MachineOperand OperandFactory::createGlobalAddress(const std::string &name)
 {
-    DEBUG_VERBOSE("OperandFactory: creating global address @" + name);
     return MachineOperand::createSymbol(name);
 }
 
 MachineOperand OperandFactory::createBlockLabel(MachineBasicBlock *block)
 {
     std::string blockName = block ? block->getName() : "null";
-    DEBUG_VERBOSE("OperandFactory: creating block label " + blockName);
     return MachineOperand::createLabel(block);
 }
 
 MachineOperand OperandFactory::createFunctionLabel(const std::string &funcName)
 {
-    DEBUG_VERBOSE("OperandFactory: creating function label @" + funcName);
     return MachineOperand::createSymbol(funcName);
 }
 
@@ -351,7 +329,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createNeg(const MachineO
         instr->addOperand(dst);   // 第一个操作数是目标寄存器
         instr->addOperand(src1);  // 第二个操作数是要取负的源操作数
     }
-    DEBUG_VERBOSE("InstructionFactory: created SUB instruction");
     return instr;
     
     return instr;
@@ -384,7 +361,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createAdd(const MachineO
         instr->addOperand(src1);
         instr->addOperand(src2);
     }
-    DEBUG_VERBOSE("InstructionFactory: created ADD instruction");
     return instr;
 }
 
@@ -409,7 +385,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createSub(const MachineO
         instr->addOperand(src1);
         instr->addOperand(src2);
     }
-    DEBUG_VERBOSE("InstructionFactory: created SUB instruction");
     return instr;
 }
 
@@ -440,7 +415,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createMul(const MachineO
         instr->addOperand(src1);
         instr->addOperand(src2);
     }
-    DEBUG_VERBOSE("InstructionFactory: created MUL instruction");
     return instr;
 }
 
@@ -465,7 +439,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createDiv(const MachineO
         instr->addOperand(src1);
         instr->addOperand(src2);
     }
-    DEBUG_VERBOSE("InstructionFactory: created DIV instruction");
     return instr;
 }
 
@@ -474,7 +447,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createMove(const Machine
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
     instr->addOperand(dst);
     instr->addOperand(src);
-    DEBUG_VERBOSE("InstructionFactory: created MOVE instruction");
     return instr;
 }
 
@@ -483,7 +455,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createLoad(const Machine
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::LOAD);
     instr->addOperand(dst);
     instr->addOperand(addr);
-    DEBUG_VERBOSE("InstructionFactory: created LOAD instruction");
     return instr;
 }
 
@@ -492,7 +463,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createStore(const Machin
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::STORE);
     instr->addOperand(src);
     instr->addOperand(addr);
-    DEBUG_VERBOSE("InstructionFactory: created STORE instruction");
     return instr;
 }
 
@@ -501,7 +471,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createAdrp(const Machine
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::ADRP);
     instr->addOperand(dst);
     instr->addOperand(glb);
-    DEBUG_VERBOSE("InstructionFactory: created ADRP instruction");
     return instr;
 }
 
@@ -511,7 +480,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createAdrpl(const Machin
     instr->addOperand(dst);
     instr->addOperand(dst);
     instr->addOperand(glb);
-    DEBUG_VERBOSE("InstructionFactory: created ADRPL instruction");
     return instr;
 }
 
@@ -521,7 +489,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createJump(MachineBasicB
 {
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::JUMP);
     instr->addOperand(OperandFactory::createBlockLabel(target));
-    DEBUG_VERBOSE("InstructionFactory: created JUMP instruction to " + (target ? target->getName() : "null"));
     return instr;
 }
 
@@ -536,7 +503,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createBranch(MachineBasi
 {
     auto instr = std::make_unique<MachineInstruction>(condition);
     instr->addOperand(OperandFactory::createBlockLabel(target));
-    DEBUG_VERBOSE("InstructionFactory: created conditional branch instruction to " + (target ? target->getName() : "null"));
     return instr;
 }
 
@@ -550,7 +516,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createCall(const std::st
         instr->addOperand(arg);
     }
 
-    DEBUG_VERBOSE("InstructionFactory: created CALL instruction to " + funcName + " with " + std::to_string(args.size()) + " arguments");
     return instr;
 }
 
@@ -558,14 +523,12 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createReturn(const Machi
 {
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::RETURN);
     instr->addOperand(value);
-    DEBUG_VERBOSE("InstructionFactory: created RETURN instruction with value");
     return instr;
 }
 
 std::unique_ptr<MachineInstruction> InstructionFactory::createReturn()
 {
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::RETURN);
-    DEBUG_VERBOSE("InstructionFactory: created RETURN instruction (void)");
     return instr;
 }
 
@@ -574,7 +537,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createIntToFloat(const M
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::FCVT);
     instr->addOperand(dst);
     instr->addOperand(src);
-    DEBUG_VERBOSE("InstructionFactory: created FCVT instruction");
     return instr;
 }
 
@@ -583,7 +545,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createFloatToInt(const M
     auto instr = std::make_unique<MachineInstruction>(MachineOpcode::FCVTZS);
     instr->addOperand(dst);
     instr->addOperand(src);
-    DEBUG_VERBOSE("InstructionFactory: created FCVTZS instruction");
     return instr;
 }
 
@@ -596,7 +557,6 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createWithComment(
         instr->addOperand(operand);
     }
     instr->setComment(comment);
-    DEBUG_VERBOSE("InstructionFactory: created instruction with comment: " + comment);
     return instr;
 }
 
@@ -739,11 +699,9 @@ void DebugPrinter::printModule(const MachineModule *module, bool verbose)
 {
     if (!module)
     {
-        DEBUG_INFO("DebugPrinter: null module");
         return;
     }
 
-    DEBUG_INFO("=== MIR Module: " + module->getName() + " ===");
 
     if (verbose)
     {
@@ -754,16 +712,13 @@ void DebugPrinter::printModule(const MachineModule *module, bool verbose)
     const auto &globals = module->getGlobalVariables();
     if (!globals.empty())
     {
-        DEBUG_INFO("Global Variables (" + std::to_string(globals.size()) + "):");
         for (const auto &global : globals)
         {
-            DEBUG_INFO("  " + global->toString());
         }
     }
 
     // 打印函数
     const auto &functions = module->getFunctions();
-    DEBUG_INFO("Functions (" + std::to_string(functions.size()) + "):");
     for (const auto &func : functions)
     {
         printFunction(func.get(), verbose);
@@ -774,11 +729,9 @@ void DebugPrinter::printFunction(const MachineFunction *function, bool verbose)
 {
     if (!function)
     {
-        DEBUG_INFO("DebugPrinter: null function");
         return;
     }
 
-    DEBUG_INFO("--- Function: " + function->getName() + " ---");
 
     if (verbose)
     {
@@ -798,11 +751,9 @@ void DebugPrinter::printBasicBlock(const MachineBasicBlock *block, bool verbose)
 {
     if (!block)
     {
-        DEBUG_INFO("DebugPrinter: null basic block");
         return;
     }
 
-    DEBUG_INFO("  Block: " + block->getName());
 
     if (verbose)
     {
@@ -819,7 +770,6 @@ void DebugPrinter::printBasicBlock(const MachineBasicBlock *block, bool verbose)
                     predNames += ", ";
                 predNames += preds[i]->getName();
             }
-            DEBUG_INFO("    Predecessors: " + predNames);
         }
 
         if (!succs.empty())
@@ -831,7 +781,6 @@ void DebugPrinter::printBasicBlock(const MachineBasicBlock *block, bool verbose)
                     succNames += ", ";
                 succNames += succs[i]->getName();
             }
-            DEBUG_INFO("    Successors: " + succNames);
         }
     }
 
@@ -847,27 +796,22 @@ void DebugPrinter::printInstruction(const MachineInstruction *instruction, bool 
 {
     if (!instruction)
     {
-        DEBUG_INFO("DebugPrinter: null instruction");
         return;
     }
 
     std::string instrStr = "    " + formatInstruction(instruction, 2);
-    DEBUG_INFO(instrStr);
 
     if (verbose)
     {
         // 打印指令属性
         if (instruction->getTerminator())
         {
-            DEBUG_VERBOSE("      [Terminator]");
         }
         if (instruction->getSideEffect())
         {
-            DEBUG_VERBOSE("      [Side Effect]");
         }
         if (instruction->getCommutative())
         {
-            DEBUG_VERBOSE("      [Commutative]");
         }
     }
 }
@@ -875,14 +819,11 @@ void DebugPrinter::printInstruction(const MachineInstruction *instruction, bool 
 void DebugPrinter::printOperand(const MachineOperand &operand, bool verbose)
 {
     std::string operandStr = formatOperand(operand);
-    DEBUG_INFO("Operand: " + operandStr);
 
     if (verbose)
     {
-        DEBUG_VERBOSE("  Type: " + operandTypeToString(operand.getType()));
         if (operand.isRegister())
         {
-            DEBUG_VERBOSE("  RegType: " + vregTypeToString(operand.getRegType()));
         }
     }
 }
@@ -892,12 +833,6 @@ void DebugPrinter::printModuleStatistics(const MachineModule *module)
     if (!module)
         return;
 
-    DEBUG_INFO("Module Statistics:");
-    DEBUG_INFO("  Functions: " + std::to_string(module->getFunctionCount()));
-    DEBUG_INFO("  Global Variables: " + std::to_string(module->getGlobalVariableCount()));
-    DEBUG_INFO("  Total Instructions: " + std::to_string(module->getTotalInstructionCount()));
-    DEBUG_INFO("  Total Basic Blocks: " + std::to_string(module->getTotalBasicBlockCount()));
-    DEBUG_INFO("  Total Registers: " + std::to_string(module->getTotalVirtualRegisterCount()));
 }
 
 void DebugPrinter::printFunctionStatistics(const MachineFunction *function)
@@ -905,11 +840,6 @@ void DebugPrinter::printFunctionStatistics(const MachineFunction *function)
     if (!function)
         return;
 
-    DEBUG_INFO("Function Statistics:");
-    DEBUG_INFO("  Basic Blocks: " + std::to_string(function->getBasicBlockCount()));
-    DEBUG_INFO("  Instructions: " + std::to_string(function->getInstructionCount()));
-    DEBUG_INFO("  Registers: " + std::to_string(function->getVirtualRegisterCount()));
-    DEBUG_INFO("  Stack Frame Size: " + std::to_string(function->getStackFrameSize()) + " bytes");
 }
 
 void DebugPrinter::printVirtualRegisterUsage(const MachineFunction *function)
@@ -919,7 +849,6 @@ void DebugPrinter::printVirtualRegisterUsage(const MachineFunction *function)
 
     // TODO: 重新实现此函数以使用 RegisterManager 接口
     // 虚拟寄存器管理已转移到 RegisterManager
-    DEBUG_INFO("Virtual register usage printing temporarily disabled - needs reimplementation with RegisterManager");
     return;
 
 }
@@ -929,7 +858,6 @@ void DebugPrinter::printControlFlowGraph(const MachineFunction *function)
     if (!function)
         return;
 
-    DEBUG_INFO("Control Flow Graph for " + function->getName() + ":");
 
     const auto &blocks = function->getBasicBlocks();
     for (const auto &block : blocks)
@@ -944,11 +872,9 @@ void DebugPrinter::printControlFlowGraph(const MachineFunction *function)
                     succNames += ", ";
                 succNames += succs[i]->getName();
             }
-            DEBUG_INFO("  " + block->getName() + " -> " + succNames);
         }
         else
         {
-            DEBUG_INFO("  " + block->getName() + " -> [exit]");
         }
     }
 }

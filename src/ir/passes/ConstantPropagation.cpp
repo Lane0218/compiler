@@ -238,9 +238,6 @@ ConstantPropagationValueInfo ConstantPropagationAnalysis::foldLoadInst(LoadInst*
                                         Value* element = arrayInit->getElements()[arrayIndex];
                                         if (element && element->isConstant()) {
                                             newInfo.setConstant(element);
-                                            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                                                "[ConstantPropagation] 常量数组访问: " + globalVar->getName() +
-                                                "[" + std::to_string(arrayIndex) + "] -> " + element->getName());
                                             return newInfo;
                                         }
                                     }
@@ -258,8 +255,6 @@ ConstantPropagationValueInfo ConstantPropagationAnalysis::foldLoadInst(LoadInst*
             Value* initValue = globalVar->init();
             if (initValue && initValue->isConstant()) {
                 newInfo.setConstant(initValue);
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                    "[ConstantPropagation] 全局常量加载: " + globalVar->getName() + " -> " + initValue->getName());
                 return newInfo;
             }
         }
@@ -316,7 +311,6 @@ void ConstantPropagationAnalysis::clearState() {
 void ConstantPropagationAnalysis::cleanupDeletedInstructions(const std::vector<Instruction*>& deletedInstructions) {
     if (deletedInstructions.empty()) return;
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ConstantPropagation] 清理已删除指令的状态");
 
     // 创建已删除指令的集合，用于快速查找
     std::unordered_set<Instruction*> deletedInstSet(deletedInstructions.begin(), deletedInstructions.end());
@@ -339,7 +333,6 @@ void ConstantPropagationAnalysis::cleanupDeletedInstructions(const std::vector<I
         valueState.erase(value);
     }
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ConstantPropagation] 清理了 " + std::to_string(toRemove.size()) + " 个已删除指令的状态");
 }
 
 // ConstantPropagation Pass 实现
@@ -347,7 +340,6 @@ bool ConstantPropagation::runOnTarget(sysy::Function* function) {
     if (!function) return false;
 
     bool changed = false;
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ConstantPropagation] 开始常量传播: " + function->getName());
 
     // 创建分析实例
     analysis = std::make_unique<ConstantPropagationAnalysis>(function);
@@ -395,7 +387,6 @@ bool ConstantPropagation::runOnTarget(sysy::Function* function) {
                     std::string op1 = getNameOrPtr(inst->getOperand(0));
                     std::string op2 = inst->getNumOperands() > 1 ? getNameOrPtr(inst->getOperand(1)) : "";
                     std::string constname = getNameOrPtr(newInfo.constantValue);
-                    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, inst->getOpcodeName() + " " + op1 + " " + op2 + " is replace to " + constname);
                     changed = true;
                 }
             } catch (...) {
@@ -413,9 +404,6 @@ bool ConstantPropagation::runOnTarget(sysy::Function* function) {
         }
     }
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ConstantPropagation] 完成: " + function->getName() +
-                    " 替换了 " + std::to_string(toReplace.size()) + " 个常量" +
-                    (changed ? " (有变化)" : " (无变化)"));
 
     return changed;
 }
@@ -480,13 +468,9 @@ Value* ConstantPropagationAnalysis::simplifyArithmeticExpression(BinaryInst* ins
         case Value::kAdd:
             // add(x, 0) = x
             if (rhsConst && rhsConst->getInt() == 0) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                    "[ArithmeticSimplify] add(x, 0) -> x");
                 return lhs;
             }
             if (lhsConst && lhsConst->getInt() == 0) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                    "[ArithmeticSimplify] add(0, x) -> x");
                 return rhs;
             }
             break;
@@ -494,14 +478,10 @@ Value* ConstantPropagationAnalysis::simplifyArithmeticExpression(BinaryInst* ins
         case Value::kSub:
             // sub(x, 0) = x
             if (rhsConst && rhsConst->getInt() == 0) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                    "[ArithmeticSimplify] sub(x, 0) -> x");
                 return lhs;
             }
             // sub(x, x) = 0 (如果x是同一个值)
             if (lhs == rhs) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                    "[ArithmeticSimplify] sub(x, x) -> 0");
                 return ConstantValue::get(0);
             }
             break;
@@ -509,24 +489,16 @@ Value* ConstantPropagationAnalysis::simplifyArithmeticExpression(BinaryInst* ins
         case Value::kMul:
             // mul(x, 0) = 0
             if (rhsConst && rhsConst->getInt() == 0) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                    "[ArithmeticSimplify] mul(x, 0) -> 0");
                 return ConstantValue::get(0);
             }
             if (lhsConst && lhsConst->getInt() == 0) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                    "[ArithmeticSimplify] mul(0, x) -> 0");
                 return ConstantValue::get(0);
             }
             // mul(x, 1) = x
             if (rhsConst && rhsConst->getInt() == 1) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                    "[ArithmeticSimplify] mul(x, 1) -> x");
                 return lhs;
             }
             if (lhsConst && lhsConst->getInt() == 1) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                    "[ArithmeticSimplify] mul(1, x) -> x");
                 return rhs;
             }
             break;
@@ -534,28 +506,19 @@ Value* ConstantPropagationAnalysis::simplifyArithmeticExpression(BinaryInst* ins
         case Value::kDiv:
             // div(0, x) = 0 (x != 0)
             if (lhsConst && lhsConst->getInt() == 0) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                    "[ArithmeticSimplify] div(0, x) -> 0");
                 return ConstantValue::get(0);
             }
             // div(x, 1) = x
             if (rhsConst && rhsConst->getInt() == 1) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                    "[ArithmeticSimplify] div(x, 1) -> x");
                 return lhs;
             }
             // div(x, x) = 1 (如果x是同一个值且x != 0)
             if (lhs == rhs) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                    "[ArithmeticSimplify] div(x, x) -> 1");
                 return ConstantValue::get(1);
             }
             // div(x, 2^k) -> x >> k (右移优化) - 这是关键优化！
             if (rhsConst && isPowerOfTwo(rhsConst->getInt())) {
                 int shiftAmount = log2OfPowerOfTwo(rhsConst->getInt());
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,
-                    "[ArithmeticSimplify] div(x, " + std::to_string(rhsConst->getInt()) +
-                    ") -> x >> " + std::to_string(shiftAmount) + " (除法转右移)");
                 // 注意：这里我们需要创建一个右移指令，但当前IR可能没有右移指令
                 // 暂时返回nullptr，让常量折叠处理
                 return nullptr;

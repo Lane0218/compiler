@@ -9,7 +9,6 @@ namespace MIR {
 bool ExpressionDecompositionPass::runOnFunction(MachineFunction* func) {
     if (!func) return false;
 
-    Utils::Debug::info("[ExpressionDecomposition] 开始对函数 " + func->getName() + " 进行表达式分解优化");
 
     bool changed = false;
     resetStatistics();
@@ -22,16 +21,12 @@ bool ExpressionDecompositionPass::runOnFunction(MachineFunction* func) {
 
         for (auto& inst : instructions) {
             if (isLargeExpression(inst.get())) {
-                Utils::Debug::info("[ExpressionDecomposition] 发现需要分解的大表达式");
                 expressionsDecomposed++;
                 // 暂时不做实际分解，只统计
             }
         }
     }
 
-    Utils::Debug::info("[ExpressionDecomposition] 优化完成: 分解了 " +
-                      std::to_string(expressionsDecomposed) + " 个表达式，创建了 " +
-                      std::to_string(tempVariablesCreated) + " 个临时变量");
 
     return changed; // 返回false，表示没有修改
 }
@@ -244,9 +239,6 @@ void ExpressionDecompositionPass::resetStatistics() {
 }
 
 void ExpressionDecompositionPass::printStatistics() const {
-    Utils::Debug::info("[ExpressionDecomposition] 统计信息:");
-    Utils::Debug::info("  分解的表达式数量: " + std::to_string(expressionsDecomposed));
-    Utils::Debug::info("  创建的临时变量数量: " + std::to_string(tempVariablesCreated));
 }
 
 } // namespace MIR

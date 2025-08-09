@@ -19,7 +19,6 @@ LoopOptimizationPass::LoopOptimizationPass() : FunctionPass("LoopOptimization") 
 // 实现循环优化Pass
 bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
     if (!function) return false;
-    DEBUG_INFO("Running loop optimization on function: " + function->getName());
 
     // 重新计算分析信息（因为SimplifyCFG修改了CFG）
     try {
@@ -28,7 +27,6 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
 
         auto* domInfo = passInfo->getDomTreeInfo(function);
         if (!domInfo) {
-            DEBUG_INFO("Failed to compute dominance info for function: " + function->getName());
             return false;
         }
 
@@ -37,17 +35,14 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
         passInfo->ensureFresh(function);
         auto* loopInfo = passInfo->getLoopInfo(function);
         if (!loopInfo) {
-            DEBUG_INFO("No loops found in function: " + function->getName());
             return false;
         }
 
         auto& loops = loopInfo->getLoops();
         if (loops.empty()) {
-            DEBUG_INFO("No loops found in function: " + function->getName());
             return false;
         }
 
-        DEBUG_INFO("Found " + std::to_string(loops.size()) + " loops in function: " + function->getName());
 
         std::vector<IRpass::Loop> loopObjs;
         for (auto* ptr : loops) {
@@ -57,7 +52,6 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
         }
 
         if (loopObjs.empty()) {
-            DEBUG_INFO("No valid loops found");
             return false;
         }
 
@@ -67,14 +61,11 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
         // 运行强度削弱优化
         StrengthReduction(function, loopObjs);
 
-        DEBUG_INFO("Loop optimization completed for function: " + function->getName());
         return true;
 
     } catch (const std::exception& e) {
-        DEBUG_INFO("Exception in loop optimization: " + std::string(e.what()));
         return false;
     } catch (...) {
-        DEBUG_INFO("Unknown exception in loop optimization");
         return false;
     }
 }

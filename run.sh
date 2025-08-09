@@ -1,6 +1,26 @@
 #!/bin/bash
 
 # =============================================
+# 性能测试相关函数
+# =============================================
+
+# 从缓存中获取GCC基准时间
+get_gcc_benchmark_time() {
+    local basename="$1"
+
+    # 检查缓存文件中是否已有该测试用例的数据
+    if [ -f "$GCC_CACHE_FILE" ] && grep -q "^$basename:" "$GCC_CACHE_FILE"; then
+        # 从缓存中读取时间
+        local cached_time=$(grep "^$basename:" "$GCC_CACHE_FILE" | cut -d: -f2)
+        echo "$cached_time"
+        return 0
+    else
+        echo "NOT_FOUND"
+        return 1
+    fi
+}
+
+# =============================================
 # 检查命令行参数
 # =============================================
 if [ $# -lt 1 ]; then
@@ -25,10 +45,31 @@ fi
 # 从测试文件路径提取基础文件名（不包含路径和后缀）
 BASE_NAME=$(basename "$TEST_FILE" .sy)
 DIR_NAME=$(dirname "$TEST_FILE")
-OUTPUT_DIR="./${BASE_NAME}"
+
+# 提取testdata后的目录结构（与编译器逻辑保持一致）
+if [[ "$TEST_FILE" == testdata/* ]]; then
+    # 提取testdata/之后的路径部分
+    RELATIVE_PATH="${TEST_FILE#testdata/}"
+    # 提取目录部分（如performance、functional等）
+    TEST_CATEGORY=$(dirname "$RELATIVE_PATH")
+    OUTPUT_DIR="./${TEST_CATEGORY}/${BASE_NAME}"
+else
+    # 如果不是testdata下的文件，保持原有逻辑
+    OUTPUT_DIR="./${BASE_NAME}"
+fi
+
+# 检测是否为性能测试用例
+IS_PERFORMANCE_TEST=false
+if [[ "$TEST_FILE" == *"/performance/"* ]]; then
+    IS_PERFORMANCE_TEST=true
+fi
 
 # 确保输出目录存在
 mkdir -p "$OUTPUT_DIR"
+
+# GCC缓存文件路径
+GCC_CACHE_FILE="temp_file/test_results/gcc_performance_cache.txt"
+mkdir -p temp_file/test_results
 
 # =============================================
 # 复制源文件和预期输出文件到输出目录
@@ -117,14 +158,32 @@ fi
 
 # 捕获程序输出和返回码
 ACTUAL_OUTPUT_FILE="${OUTPUT_DIR}/${BASE_NAME}.actual"
-if [ -f "${OUTPUT_DIR}/${BASE_NAME}.in" ]; then
-    # 如果有输入文件，使用输入文件
-    qemu-aarch64 "$OUTPUT_BIN" < "${OUTPUT_DIR}/${BASE_NAME}.in" > "$ACTUAL_OUTPUT_FILE" 2>/dev/null
+
+# 性能测试需要测量时间
+if [ "$IS_PERFORMANCE_TEST" = true ]; then
+    # 性能测试：测量执行时间
+    START_TIME=$(date +%s.%N)
+    if [ -f "${OUTPUT_DIR}/${BASE_NAME}.in" ]; then
+        # 如果有输入文件，使用输入文件
+        qemu-aarch64 "$OUTPUT_BIN" < "${OUTPUT_DIR}/${BASE_NAME}.in" > "$ACTUAL_OUTPUT_FILE" 2>/dev/null
+    else
+        # 没有输入文件，直接运行
+        qemu-aarch64 "$OUTPUT_BIN" > "$ACTUAL_OUTPUT_FILE" 2>/dev/null
+    fi
+    RETURN_CODE=$?
+    END_TIME=$(date +%s.%N)
+    OUR_EXECUTION_TIME=$(echo "$END_TIME - $START_TIME" | bc -l)
 else
-    # 没有输入文件，直接运行
-    qemu-aarch64 "$OUTPUT_BIN" > "$ACTUAL_OUTPUT_FILE" 2>/dev/null
+    # 功能测试：不测量时间
+    if [ -f "${OUTPUT_DIR}/${BASE_NAME}.in" ]; then
+        # 如果有输入文件，使用输入文件
+        qemu-aarch64 "$OUTPUT_BIN" < "${OUTPUT_DIR}/${BASE_NAME}.in" > "$ACTUAL_OUTPUT_FILE" 2>/dev/null
+    else
+        # 没有输入文件，直接运行
+        qemu-aarch64 "$OUTPUT_BIN" > "$ACTUAL_OUTPUT_FILE" 2>/dev/null
+    fi
+    RETURN_CODE=$?
 fi
-RETURN_CODE=$?
 
 # 将返回码追加到输出文件
 echo "$RETURN_CODE" >> "$ACTUAL_OUTPUT_FILE"
@@ -147,15 +206,36 @@ if [ -f "$EXPECTED_OUTPUT_FILE" ]; then
     COMPARISON_RESULT=$?
 
     # 无论结果如何，都显示预期输出和实际输出
-    echo -e "${COLOR_INFO}预期输出:${COLOR_RESET}"
-    cat "$EXPECTED_OUTPUT_FILE" | sed 's/^/  /'
-    echo -e "\n${COLOR_INFO}实际输出:${COLOR_RESET}"
-    cat "$ACTUAL_OUTPUT_FILE" | sed 's/^/  /'
-    echo ""
+    # echo -e "${COLOR_INFO}预期输出:${COLOR_RESET}"
+    # cat "$EXPECTED_OUTPUT_FILE" | sed 's/^/  /'
+    # echo -e "\n${COLOR_INFO}实际输出:${COLOR_RESET}"
+    # cat "$ACTUAL_OUTPUT_FILE" | sed 's/^/  /'
+    # echo ""
 
     # 根据对比结果显示测试状态
     if [ $COMPARISON_RESULT -eq 1 ]; then
-        echo -e "✅ ${COLOR_SUCCESS}测试通过！${COLOR_RESET}"
+        echo -e "✅ ${COLOR_SUCCESS}测试通过${COLOR_RESET}"
+
+        # 如果是性能测试且输出正确，进行性能分析
+        if [ "$IS_PERFORMANCE_TEST" = true ]; then
+            echo ""
+            echo -e "${COLOR_INFO}====== 性能分析 ======${COLOR_RESET}"
+            echo -e "${COLOR_INFO}我们编译器执行时间: ${COLOR_RESET}${OUR_EXECUTION_TIME}s"
+
+            # 从缓存中获取GCC基准时间
+            GCC_TIME=$(get_gcc_benchmark_time "$BASE_NAME")
+
+            if [ "$GCC_TIME" = "NOT_FOUND" ]; then
+                echo -e "${COLOR_WARNING}未找到GCC基准数据，请先运行: ./bench.sh -g${COLOR_RESET}"
+            else
+                echo -e "${COLOR_INFO}GCC基准执行时间: ${COLOR_RESET}${GCC_TIME}s"
+
+                # 计算性能得分：100 / (我们的时间 / GCC时间)
+                PERFORMANCE_SCORE=$(echo "scale=2; 100 / ($OUR_EXECUTION_TIME / $GCC_TIME)" | bc -l)
+                echo -e "${COLOR_SUCCESS}性能得分: ${PERFORMANCE_SCORE}${COLOR_RESET}"
+            fi
+            echo -e "${COLOR_INFO}========================${COLOR_RESET}"
+        fi
     else
         echo -e "❌ ${COLOR_ERROR}测试失败！${COLOR_RESET}"
     fi
