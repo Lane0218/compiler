@@ -259,7 +259,7 @@ get_gcc_performance() {
 
         if [ -f "$infile" ]; then
             # 有输入文件
-            if timeout 300 qemu-aarch64 "$gcc_output" < "$infile" >/dev/null 2>&1; then
+            if timeout 300 qemu-aarch64-static "$gcc_output" < "$infile" >/dev/null 2>&1; then
                 local end_time=$(date +%s.%N)
                 local run_time=$(echo "$end_time - $start_time" | bc -l)
                 total_time=$(echo "$total_time + $run_time" | bc -l)
@@ -267,7 +267,7 @@ get_gcc_performance() {
             fi
         else
             # 无输入文件
-            if timeout 300 qemu-aarch64 "$gcc_output" >/dev/null 2>&1; then
+            if timeout 300 qemu-aarch64-static "$gcc_output" >/dev/null 2>&1; then
                 local end_time=$(date +%s.%N)
                 local run_time=$(echo "$end_time - $start_time" | bc -l)
                 total_time=$(echo "$total_time + $run_time" | bc -l)
@@ -505,10 +505,10 @@ find_and_test_syfiles() {
 
             if [ -f "$infile" ]; then
                 # 如果有输入文件，使用输入文件
-                qemu-aarch64 "temp_file/test_results/test_output" < "$infile" > "$actual_output_file" 2>/dev/null
+                qemu-aarch64-static "temp_file/test_results/test_output" < "$infile" > "$actual_output_file" 2>/dev/null
             else
                 # 没有输入文件，直接运行
-                qemu-aarch64 "temp_file/test_results/test_output" > "$actual_output_file" 2>/dev/null
+                qemu-aarch64-static "temp_file/test_results/test_output" > "$actual_output_file" 2>/dev/null
             fi
             local return_code=$?
             local end_time=$(date +%s.%N)

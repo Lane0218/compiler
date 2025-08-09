@@ -9,8 +9,9 @@
 #include "passes/ArrayStoreToLoad.h"
 #include "passes/TailRecursionElimination.h"
 #include "passes/FunctionInlining.h"
+#include "passes/AutoParallelization.h"
 #include "Debug.h"
-
+#include <iostream>
 
 namespace IRpass
 {
@@ -26,9 +27,7 @@ bool IROptimizer::optimize(sysy::Module *module) {
     if (!passManager) {
         passManager = std::make_unique<IRPassManager>(module);
     }
-    if (!infoManager) {
-        infoManager = std::make_unique<IRPassInfoManager>(module);
-    }
+    // 注意：不需要单独创建infoManager，IRPassManager已经创建了
     // 2. 设置默认Pass
     setupDefaultPasses();
 
@@ -45,12 +44,17 @@ void IROptimizer::setupDefaultPasses() {
     passManager->addPass(std::make_unique<ArrayStoreToLoadPass>()); // 数组Store-to-Load传播
     passManager->addPass(std::make_unique<TailRecursionEliminationPass>()); // 尾递归优化 - 重新启用
     passManager->addPass(std::make_unique<FunctionInliningPass>()); // 函数内联优化 - 在常量传播之前运行
-    passManager->addPass(std::make_unique<CSE>()); // 公共子表达式消除
-    passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
-    //passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
-    passManager->addPass(std::make_unique<SimplifyCFG>()); // 简化控制流图 - 必须在循环优化前运行以清理CFG
-    passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
-    passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
+    //passManager->addPass(std::make_unique<CSE>()); // 公共子表达式消除
+    //passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
+    //passManager->addPass(std::make_unique<SimplifyCFG>()); // 简化控制流图 - 必须在循环优化前运行以清理CFG
+    //passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
+
+    // 添加自动并行化Pass - 在其他循环优化之后运行
+    // passManager->addPass(std::make_unique<SimpleAutoParallelizationPass>());
+
+    //passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
+
+
 
 }
 void IROptimizer::printOptimizationSummary() const {
