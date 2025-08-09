@@ -12,6 +12,8 @@ set(ARM_SRCS
     ARMOptimizationManager.cpp
     ARMPreRegAllocOptimizer.cpp
     ARMPostRegAllocOptimizer.cpp
+    # 寄存器分配前优化Pass
+    passes/preOpt/ARMInstructionCombining.cpp
     # 分析和寄存器分配模块（保留）
     passes/analysis/ARMAnalysisInfo.cpp
     passes/analysis/ARMControlFlowAnalysis.cpp

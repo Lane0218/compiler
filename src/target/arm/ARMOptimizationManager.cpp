@@ -66,10 +66,8 @@ bool ARMOptimizationManager::runPreRegAllocOptimization(ARMModule* module, int o
 
     auto startTime = std::chrono::high_resolution_clock::now();
 
-    // 暂时返回true，等待具体实现
-    // 使用optLevel避免未使用参数警告
-    bool success = true; // preRegAllocOptimizer->optimize(module, optLevel);
-    (void)optLevel; // 避免未使用参数警告
+    bool success = false;
+    success |= preRegAllocOptimizer->optimize(module, optLevel);
 
     auto endTime = std::chrono::high_resolution_clock::now();
 

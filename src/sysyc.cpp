@@ -455,7 +455,7 @@ int main(int argc, char **argv)
         // MIR优化
         if (optLevel & OPT_MIR) {
             MIR::MIROptimizer mirOptimizer;
-            mirOptimizer.optimize(machineModule.get());
+            //mirOptimizer.optimize(machineModule.get());
         }
 
 
@@ -501,12 +501,14 @@ int main(int argc, char **argv)
         // 1. 寄存器分配前优化
         if (optLevel & OPT_ASM) {
             Utils::Debug::debug("开始ARM寄存器分配前优化");
-            bool preOptSuccess = armOptManager.runPreRegAllocOptimization(armModule.get(), 1);
+            bool preOptSuccess=false;
+            preOptSuccess = armOptManager.runPreRegAllocOptimization(armModule.get(), 1);
             if (!preOptSuccess) {
                 Utils::Debug::warn("ARM寄存器分配前优化部分失败，继续执行");
             }
         }
 
+        {
         // 2. ReplaceAllocas（RA前）：vreg → FrameIndex
         for (auto& func : armModule->getFunctions()) {
             if (!func->getExternal()) {
@@ -558,6 +560,7 @@ int main(int argc, char **argv)
                 // 调用ARMModule的栈布局计算方法
                 armModule->addCallerSaved(func.get());
             }
+        }
         }
 
         // 3. 寄存器分配后优化

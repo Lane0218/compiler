@@ -238,6 +238,14 @@ if [ -f "$EXPECTED_OUTPUT_FILE" ]; then
         fi
     else
         echo -e "❌ ${COLOR_ERROR}测试失败！${COLOR_RESET}"
+        echo ""
+        echo -e "${COLOR_INFO}====== 测试结果对比 ======${COLOR_RESET}"
+        echo -e "${COLOR_INFO}预期输出:${COLOR_RESET}"
+        cat "$EXPECTED_OUTPUT_FILE" | sed 's/^/  /'
+        echo ""
+        echo -e "${COLOR_INFO}实际输出:${COLOR_RESET}"
+        cat "$ACTUAL_OUTPUT_FILE" | sed 's/^/  /'
+        echo -e "${COLOR_INFO}========================${COLOR_RESET}"
     fi
 
     rm -f "$ACTUAL_NORMALIZED" "$EXPECTED_NORMALIZED"

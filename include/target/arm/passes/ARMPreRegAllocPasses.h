@@ -17,44 +17,7 @@
 namespace Target {
 namespace ARM {
 
-/**
- * @brief ARM指令合并Pass (寄存器分配前版本)
- *
- * 专注于ARM特有的指令合并优化，避免与IR阶段重复：
- * - ARM寻址模式优化 (base+offset, indexed addressing)
- * - ARM条件执行指令合并
- * - ARM特有的指令形式优化 (如MADD, MSUB等)
- */
-class ARMPreRegAllocInstructionCombining : public PreRegAllocPass {
-public:
-    bool runOnFunction(ARMFunction* func) override;
-    std::string getName() const override {
-        return "ARMPreRegAllocInstructionCombining";
-    }
-    int getMinOptLevel() const override { return 1; }
-    int getPriority() const override { return 10; }
-
-private:
-    /**
-     * @brief 优化ARM寻址模式
-     */
-    bool optimizeAddressingModes(ARMBasicBlock* block);
-
-    /**
-     * @brief 合并ARM条件执行指令
-     */
-    bool combineConditionalInstructions(ARMBasicBlock* block);
-
-    /**
-     * @brief 生成ARM复合指令 (MADD, MSUB等)
-     */
-    bool generateCompoundInstructions(ARMBasicBlock* block);
-
-    /**
-     * @brief 检查是否可以使用ARM条件执行
-     */
-    bool canUseConditionalExecution(const ARMInstruction* inst) const;
-};
+// 注意：ARMPreRegAllocInstructionCombining 现在在 preOpt/ARMInstructionCombining.h 中定义
 
 /**
  * @brief ARM窥孔优化Pass (寄存器分配前版本)

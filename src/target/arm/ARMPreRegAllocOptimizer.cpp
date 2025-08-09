@@ -5,6 +5,7 @@
 
 #include "ARMPreRegAllocOptimizer.h"
 #include "passes/ARMPreRegAllocPasses.h"
+#include "passes/preOpt/ARMInstructionCombining.h"
 #include "Debug.h"
 #include <algorithm>
 
@@ -172,8 +173,7 @@ void ARMPreRegAllocOptimizer::updateInvalidatedPasses(const std::vector<std::str
 
 // PreRegAllocPassFactory 实现
 std::unique_ptr<PreRegAllocPass> PreRegAllocPassFactory::createInstructionCombining() {
-    // 暂时返回nullptr，等待具体实现
-    return nullptr;
+    return std::make_unique<ARMPreRegAllocInstructionCombining>();
 }
 
 std::unique_ptr<PreRegAllocPass> PreRegAllocPassFactory::createPeepholeOptimization() {
