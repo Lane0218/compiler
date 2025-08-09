@@ -60,12 +60,10 @@ Type *safeResolveType(SysYParser::BTypeContext *btype)
 
     if (btype->INT())
     {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "Resolved type: INT");
         return Type::getI32Type();
     }
     else if (btype->FLOAT())
     {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "Resolved type: FLOAT");
         return Type::getFloatType();
     }
     else
@@ -95,10 +93,6 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
         dimStr += std::to_string(dim) + " ";
     }
     dimStr += "]";
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
-                    "Processing variable: " + name +
-                    ", isConst: " + (isConst ? "true" : "false") +
-                    ", dimensions: " + dimStr);
 
 
     // 1. 安全获取基本类型（增加调试输出）
@@ -145,7 +139,6 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                     if (baseType->isFloat())
                     {
                         initValue = ConstantValue::get(static_cast<float>(val));
-                        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "Created float constant: " + std::to_string(val) + ".0");
                     }
                     else
                     {
@@ -529,10 +522,6 @@ std::any SysYIRGenerator::processConstDef(
         dimStr += std::to_string(dim) + " ";
     }
     dimStr += "]";
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
-                    "Processing const variable: " + name +
-                    ", isConst: " + (isConst ? "true" : "false") +
-                    ", dimensions: " + dimStr);
     // 1. 安全获取基本类型（增加调试输出）
     Type *baseType = safeResolveType(btype);
     if (!baseType)
@@ -577,7 +566,6 @@ std::any SysYIRGenerator::processConstDef(
                     if (baseType->isFloat())
                     {
                         initValue = ConstantValue::get(static_cast<float>(val));
-                        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "Created const float constant: " + std::to_string(val) + ".0");
                     }
                     else
                     {
@@ -939,7 +927,6 @@ std::any SysYIRGenerator::processArrayInit(
 {
     std::string dimStr = "";
     for (auto d : staticDims) dimStr += std::to_string(d) + " ";
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "Array dimensions: " + dimStr);
 
     // 预计算维度步长
     std::vector<size_t> strides(staticDims.size(), 1);
@@ -1031,8 +1018,6 @@ std::any SysYIRGenerator::processArrayInit(
     for (auto val : init) {
         if (val) filled++;
     }
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
-                    "Filled elements: " + std::to_string(filled) + "/" + std::to_string(total));
 
     // 填充剩余零值（保险）
     
@@ -1049,7 +1034,6 @@ std::any SysYIRGenerator::processArrayInit(
 std::any SysYIRGenerator:: processConstArrayInit(SysYParser::ConstInitValContext *ctx, Type *elemType, SysYIRGenerator *generator, const std::vector<size_t> &staticDims){
         std::string dimStr = "";
     for (auto d : staticDims) dimStr += std::to_string(d) + " ";
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "Const array dimensions: " + dimStr);
 
     // 预计算维度步长
     std::vector<size_t> strides(staticDims.size(), 1);
@@ -1134,8 +1118,6 @@ std::any SysYIRGenerator:: processConstArrayInit(SysYParser::ConstInitValContext
     for (auto val : init) {
         if (val) filled++;
     }
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN,
-                    "Const array filled elements: " + std::to_string(filled) + "/" + std::to_string(total));
 
 
     
@@ -1263,7 +1245,6 @@ std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
                 // 将 GlobalValue* 转换为 Value*，假设 GlobalValue 继承自 Value
                 auto globalValue = std::any_cast<GlobalValue*>(result);
                 vs.push_back(globalValue);  // 将 GlobalValue* 添加到 vs 中
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "Added to vs: " + std::to_string(vs.size()) + " globals.");
             } else {
                 // 如果类型不匹配，打印调试信息
                 DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN,
@@ -1286,11 +1267,9 @@ std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
         }
 
         // 打印所有全局变量
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "\n[DEBUG] Current global variables in module:");
         // Note: module->print() output is redirected to debug system
         std::ostringstream oss;
         module->print(oss);
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, oss.str());
     }
     catch (...)
     {
@@ -1336,7 +1315,6 @@ std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx)
                     if (baseType->isFloat())
                     {
                         initValue = ConstantValue::get(static_cast<float>(val));
-                        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "Created float constant: " + std::to_string(val) + ".0");
                     }
                     else
                     {

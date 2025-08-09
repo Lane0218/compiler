@@ -8,7 +8,6 @@ bool StoreToLoadForwarding::runOnTarget(sysy::Function* function) {
     if (!function) return false;
     
     bool changed = false;
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[StoreToLoadForwarding] 开始Store-to-Load转发优化: " + function->getName());
     
     // 重置统计信息
     forwardedLoads = 0;
@@ -28,7 +27,6 @@ bool StoreToLoadForwarding::runOnTarget(sysy::Function* function) {
     }
     
     if (forwardedLoads > 0) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[StoreToLoadForwarding] 完成: " + function->getName() + " 转发了 " + std::to_string(forwardedLoads) + " 个load指令");
     }
     
     return changed;
@@ -75,9 +73,6 @@ void StoreToLoadForwarding::processStoreInstruction(sysy::StoreInst* store) {
         // 记录这个store指令的地址和值
         storeMap[storeAddr] = storeValue;
         
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[StoreToLoadForwarding] 记录store: 地址=" +
-                        (storeAddr->hasName() ? storeAddr->getName() : "unnamed") +
-                        " 值=" + (storeValue->hasName() ? storeValue->getName() : "unnamed"));
     }
 }
 
@@ -97,7 +92,6 @@ bool StoreToLoadForwarding::processLoadInstruction(sysy::LoadInst* load) {
 
         // 检查类型兼容性（简单检查）
         if (load->getType() != storeValue->getType()) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[StoreToLoadForwarding] 类型不匹配，跳过转发");
             return false;
         }
 
@@ -105,9 +99,6 @@ bool StoreToLoadForwarding::processLoadInstruction(sysy::LoadInst* load) {
         toReplace.push_back({load, storeValue});
         forwardedLoads++;
 
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[StoreToLoadForwarding] 找到可转发的load: " +
-                        (load->hasName() ? load->getName() : "unnamed") + " -> " +
-                        (storeValue->hasName() ? storeValue->getName() : "unnamed"));
 
         return true;
     }
@@ -135,9 +126,6 @@ void StoreToLoadForwarding::performReplacements() {
             // 标记load指令为可删除（实际删除由DCE处理）
             eliminatedInstructions++;
             
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[StoreToLoadForwarding] 执行替换: " +
-                            (loadInst->hasName() ? loadInst->getName() : "unnamed") + " -> " +
-                            (storeValue->hasName() ? storeValue->getName() : "unnamed"));
         }
     }
     
@@ -150,9 +138,6 @@ void StoreToLoadForwarding::reset() {
 }
 
 void StoreToLoadForwarding::printStatistics() const {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "Store-to-Load转发统计:");
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "转发的load指令数: " + std::to_string(forwardedLoads));
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "消除的指令数: " + std::to_string(eliminatedInstructions));
 }
 
 void StoreToLoadForwarding::resetStatistics() {

@@ -7,12 +7,12 @@ step() {
 
 # 第一步：配置项目
 step 1 "CMake 配置项目"
-cmake -S . -B build || { echo -e "\033[1;31m✗ 配置失败\033[0m"; exit 1; }
+cmake -S . -B build 2> /dev/null  || { echo -e "\033[1;31m✗ 配置失败\033[0m"; exit 1; }
 echo -e "\033[1;32m✓ 配置成功\033[0m"
 
 # 第二步：构建项目
 step 2 "构建项目"
-cmake --build build || { echo -e "\033[1;31m✗ 构建失败\033[0m"; exit 1; }
+cmake --build build 2> /dev/null  || { echo -e "\033[1;31m✗ 构建失败\033[0m"; exit 1; }
 echo -e "\033[1;32m✓ 构建成功\033[0m"
 
 echo -e "\n\033[1;35m所有步骤执行完成 ✔\033[0m"

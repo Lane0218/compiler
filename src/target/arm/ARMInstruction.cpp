@@ -320,9 +320,6 @@ void ARMInstruction::replaceVirtualRegisters(const std::map<int, int>& regMappin
                 // 保留原始寄存器类型
                 ARMRegType originalType = op.getRegType();
                 op = ARMOperand::createRegister(physReg, originalType);
-                Utils::Debug::info("[寄存器映射] 虚拟寄存器 vreg" + std::to_string(vregNum) +
-                                " -> 物理寄存器 " + std::to_string(physReg) +
-                                ", 类型: " + op.getRegTypeName());
             }
         }
         // 处理内存操作数中的基址寄存器
@@ -334,9 +331,6 @@ void ARMInstruction::replaceVirtualRegisters(const std::map<int, int>& regMappin
                     int physReg = it->second; // 现在直接是物理寄存器ID
                     // 创建新的内存操作数，使用物理寄存器作为基址
                     op = ARMOperand::createMemory(physReg, op.getOffset());
-                    Utils::Debug::info("[内存基址映射] 虚拟寄存器 vreg" + std::to_string(baseReg) +
-                                    " -> 物理寄存器 " + std::to_string(physReg) +
-                                    " (内存操作数基址)");
                 }
             }
         }
@@ -350,8 +344,6 @@ void ARMInstruction::replaceVirtualRegisters(const std::map<int, int>& regMappin
             ARMRegType dstType = operands[0].getRegType();
             ARMRegType srcType = operands[1].getRegType();
             
-            Utils::Debug::info("[MOV指令类型检查] 目标寄存器类型=" + operands[0].getRegTypeName() + 
-                            ", 源寄存器类型=" + operands[1].getRegTypeName());
             
             // 记录检查发生
             if (ARMModule* module = getParentFunction() ? getParentFunction()->getParent() : nullptr) {
@@ -382,7 +374,6 @@ void ARMInstruction::replaceVirtualRegisters(const std::map<int, int>& regMappin
                 
                 // 对于整数操作，应该确保一致使用32位寄存器（w）
                 if (dstType == ARMRegType::INTEGER) {
-                    Utils::Debug::info("[整数操作] 确保使用32位寄存器(w)进行整数操作");
                 }
             }
         }

@@ -18,7 +18,6 @@ FunctionInliningPass::FunctionInliningPass()
 bool FunctionInliningPass::runOnTarget(sysy::Module* module) {
     if (!module) return false;
 
-    DEBUG_INFO("Running function inlining optimization");
     std::cout << "[FunctionInlining] Starting function inlining optimization" << std::endl;
 
     bool changed = false;
@@ -62,23 +61,18 @@ bool FunctionInliningPass::runOnTarget(sysy::Module* module) {
                 madeProgress = true;
                 functionsInlined++;
 
-                DEBUG_INFO("Inlined function: " + func->getName());
 
                 // 删除已内联的函数（如果没有其他引用）
                 auto callSites = getCallSites(func, module);
                 if (callSites.empty()) {
                     // 从模块中移除函数
                     functions->erase(func->getName());
-                    DEBUG_INFO("Removed inlined function: " + func->getName());
                 }
             }
         }
     }
 
     if (changed) {
-        DEBUG_INFO("Function inlining completed. Functions inlined: " +
-                  std::to_string(functionsInlined) +
-                  ", Call sites inlined: " + std::to_string(callSitesInlined));
     }
 
     return changed;
@@ -247,7 +241,6 @@ bool FunctionInliningPass::inlineCallSite(sysy::CallInst* callInst) {
         return false;
     }
 
-    DEBUG_INFO("Inlining call to " + callee->getName() + " in " + caller->getName());
     std::cout << "[FunctionInlining] Attempting to inline " << callee->getName() << " into " << caller->getName() << std::endl;
 
     // 使用你的真正函数体内联逻辑

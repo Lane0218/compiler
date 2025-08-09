@@ -371,9 +371,6 @@ public:
     void recordRegWidthFixed() { regWidthStats.fixedCount++; }
     const RegisterWidthStats& getRegWidthStats() const { return regWidthStats; }
     void printRegWidthStats() const {
-        Utils::Debug::info("寄存器宽度检查统计: 总检查次数=" + std::to_string(regWidthStats.totalChecks) + 
-                         ", 发现不匹配=" + std::to_string(regWidthStats.mismatchCount) + 
-                         ", 已修复=" + std::to_string(regWidthStats.fixedCount));
     }
     
     // No copy constructor or assignment

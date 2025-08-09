@@ -20,7 +20,6 @@ bool ARMInstructionCombining::runOnFunction(ARMFunction* func) {
         return false;
     }
     
-    Utils::Debug::info("ARMInstructionCombining: 开始优化函数 " + func->getName());
     
     bool changed = false;
     
@@ -32,9 +31,7 @@ bool ARMInstructionCombining::runOnFunction(ARMFunction* func) {
     }
     
     if (changed) {
-        Utils::Debug::info("ARMInstructionCombining: 函数 " + func->getName() + " 中的指令已合并优化");
     } else {
-        Utils::Debug::info("ARMInstructionCombining: 函数 " + func->getName() + " 中未发现可合并的指令序列");
     }
     
     return changed;
@@ -45,8 +42,6 @@ bool ARMInstructionCombining::combineInstructions(ARMBasicBlock* bb) {
         return false;
     }
     
-    Utils::Debug::debug("检查基本块 " + bb->getName() + " 中的指令合并机会");
-    Utils::Debug::debug("该基本块包含 " + std::to_string(bb->getInstructions().size()) + " 条指令");
     
     bool changed = false;
     
@@ -79,8 +74,6 @@ bool ARMInstructionCombining::combineInstructions(ARMBasicBlock* bb) {
         auto& inst2 = bb->getInstructions()[i + 1];
         auto armInst2 = static_cast<ARMInstruction*>(inst2.get());
         
-        Utils::Debug::verbose("检查指令 " + std::to_string(i) + " 和 " + 
-                            std::to_string(i + 1) + " 是否可合并");
         
         // 尝试合并MOV指令
         std::unique_ptr<ARMInstruction> combined = tryCombinemovInstructions(armInst1, armInst2);
@@ -92,9 +85,6 @@ bool ARMInstructionCombining::combineInstructions(ARMBasicBlock* bb) {
         
         if (combined) {
             // 合并成功，用新指令替换两条原指令
-            Utils::Debug::debug("ARMInstructionCombining: 在基本块 " + bb->getName() + 
-                              " 中合并指令 " + std::to_string(i) + " 和 " + 
-                              std::to_string(i + 1));
             
             bb->removeInstruction(i + 1); // 先删除第二条指令
             bb->removeInstruction(i);      // 再删除第一条指令
@@ -108,9 +98,7 @@ bool ARMInstructionCombining::combineInstructions(ARMBasicBlock* bb) {
     }
     
     if (changed) {
-        Utils::Debug::debug("基本块 " + bb->getName() + " 中有指令被合并");
     } else {
-        Utils::Debug::debug("基本块 " + bb->getName() + " 中没有找到可合并的指令");
     }
     
     return changed;
@@ -143,8 +131,6 @@ bool ARMInstructionCombining::removeRedundantSelfMoves(ARMBasicBlock* bb) {
             
             // 检查是否是自我赋值 (MOV X, X)
             if (dst.isRegister() && src.isRegister() && dst.getValue() == src.getValue()) {
-                Utils::Debug::info("找到冗余的自我赋值指令: MOV X, X");
-                Utils::Debug::info("  X=" + std::to_string(dst.getValue()));
                 toRemove.push_back(i);
                 changed = true;
             }
@@ -153,12 +139,10 @@ bool ARMInstructionCombining::removeRedundantSelfMoves(ARMBasicBlock* bb) {
     
     // 从后向前移除指令，以避免索引失效问题
     for (auto it = toRemove.rbegin(); it != toRemove.rend(); ++it) {
-        Utils::Debug::debug("ARMInstructionCombining: 移除冗余的自我赋值指令，索引 " + std::to_string(*it));
         bb->removeInstruction(*it);
     }
     
     if (changed) {
-        Utils::Debug::debug("基本块 " + bb->getName() + " 中有冗余的自我赋值指令被移除");
     }
     
     return changed;
@@ -229,10 +213,6 @@ bool ARMInstructionCombining::optimizeNonAdjacentMoves(ARMBasicBlock* bb) {
                     }
                     
                     if (safeToRemove) {
-                        Utils::Debug::info("找到冗余的MOV指令对: MOV X, Y; [其他指令]; MOV Y, X");
-                        Utils::Debug::info("  X=" + std::to_string(inst1Dst.getValue()) + 
-                                         ", Y=" + std::to_string(inst1Src.getValue()));
-                        Utils::Debug::info("  指令索引: " + std::to_string(i) + " 和 " + std::to_string(j));
                         
                         // 移除第二条MOV指令
                         bb->removeInstruction(j);
@@ -318,17 +298,12 @@ bool ARMInstructionCombining::optimizeRegisterTransferAroundStackOps(ARMBasicBlo
             mov1Dst.getValue() == mov2Src.getValue() &&
             mov1Src.getValue() == mov2Dst.getValue()) {
             
-            Utils::Debug::info("找到可优化的寄存器传输与栈操作模式:");
-            Utils::Debug::info("  MOV X, Y; [栈操作]; MOV Y, X");
-            Utils::Debug::info("  X=" + std::to_string(mov1Dst.getValue()) + 
-                              ", Y=" + std::to_string(mov1Src.getValue()));
             
             // 移除两个MOV指令，只保留栈操作
             // 先移除后面的MOV指令，以避免索引失效
             bb->removeInstruction(i + 2);
             bb->removeInstruction(i);
             
-            Utils::Debug::debug("ARMInstructionCombining: 移除冗余的寄存器传输指令，只保留栈操作");
             changed = true;
             
             // 索引已经改变，需要重新检查当前位置
@@ -346,13 +321,9 @@ std::unique_ptr<ARMInstruction> ARMInstructionCombining::tryCombinemovInstructio
     }
     
     // 添加更多调试输出，查看指令的实际状态
-    Utils::Debug::verbose("检查两条MOV指令是否可合并: ");
-    Utils::Debug::verbose("  指令1: MOV 类型");
-    Utils::Debug::verbose("  指令2: MOV 类型");
     
     // 检查是否有足够的操作数
     if (inst1->getNumOperands() < 2 || inst2->getNumOperands() < 2) {
-        Utils::Debug::verbose("  操作数数量不足，无法合并");
         return nullptr;
     }
     
@@ -361,14 +332,6 @@ std::unique_ptr<ARMInstruction> ARMInstructionCombining::tryCombinemovInstructio
     const auto& inst2Dst = inst2->getOperand(0);
     const auto& inst2Src = inst2->getOperand(1);
     
-    Utils::Debug::verbose("  指令1目标: " + std::to_string(inst1Dst.getValue()) + 
-                         (inst1Dst.isRegister() ? " (寄存器)" : " (非寄存器)"));
-    Utils::Debug::verbose("  指令1源: " + std::to_string(inst1Src.getValue()) + 
-                         (inst1Src.isRegister() ? " (寄存器)" : " (非寄存器)"));
-    Utils::Debug::verbose("  指令2目标: " + std::to_string(inst2Dst.getValue()) + 
-                         (inst2Dst.isRegister() ? " (寄存器)" : " (非寄存器)"));
-    Utils::Debug::verbose("  指令2源: " + std::to_string(inst2Src.getValue()) + 
-                         (inst2Src.isRegister() ? " (寄存器)" : " (非寄存器)"));
     
     // 检查模式：MOV X, Y; MOV Y, Z -> MOV X, Z
     if (inst2Src.isRegister() && inst1Dst.isRegister() &&
@@ -377,22 +340,15 @@ std::unique_ptr<ARMInstruction> ARMInstructionCombining::tryCombinemovInstructio
         
         // 检查是否会生成自我赋值MOV X, X，如果是则跳过
         if (inst1Dst.getValue() == inst2Src.getValue()) {
-            Utils::Debug::info("检测到合并后会产生自我赋值 MOV X, X，跳过该优化");
-            Utils::Debug::info("  X=" + std::to_string(inst1Dst.getValue()));
             return nullptr;
         }
         
-        Utils::Debug::info("找到可合并的MOV指令序列: MOV X, Y; MOV Y, Z -> MOV X, Z");
-        Utils::Debug::info("  X=" + std::to_string(inst1Dst.getValue()) + 
-                          ", Y=" + std::to_string(inst1Src.getValue()) + 
-                          ", Z=" + std::to_string(inst2Src.getValue()));
         
         // 创建新的MOV指令：MOV X, Z
         auto newInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
         newInst->addOperand(inst1Dst); // 目标寄存器X
         newInst->addOperand(inst2Src); // 源寄存器Z
         
-        Utils::Debug::debug("ARMInstructionCombining: 合并MOV指令序列");
         return newInst;
     }
     
@@ -403,26 +359,18 @@ std::unique_ptr<ARMInstruction> ARMInstructionCombining::tryCombinemovInstructio
         
         // 检查是否会生成自我赋值MOV Y, Y，如果是则跳过
         if (inst2Dst.getValue() == inst1Src.getValue()) {
-            Utils::Debug::info("检测到合并后会产生自我赋值 MOV Y, Y，跳过该优化");
-            Utils::Debug::info("  Y=" + std::to_string(inst2Dst.getValue()));
             return nullptr;
         }
         
-        Utils::Debug::info("找到可合并的MOV指令序列: MOV X, Z; MOV Y, X -> MOV Y, Z");
-        Utils::Debug::info("  X=" + std::to_string(inst1Dst.getValue()) + 
-                          ", Y=" + std::to_string(inst2Dst.getValue()) + 
-                          ", Z=" + std::to_string(inst1Src.getValue()));
         
         // 创建新的MOV指令：MOV Y, Z
         auto newInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
         newInst->addOperand(inst2Dst); // 目标寄存器Y
         newInst->addOperand(inst1Src); // 源寄存器Z
         
-        Utils::Debug::debug("ARMInstructionCombining: 合并MOV指令序列 (模式2)");
         return newInst;
     }
     
-    Utils::Debug::verbose("  MOV指令不符合合并条件");
     return nullptr;
 }
 
@@ -466,7 +414,6 @@ std::unique_ptr<ARMInstruction> ARMInstructionCombining::tryCombineMemoryInstruc
                 int baseOffset = std::min(inst1Mem.getOffset(), inst2Mem.getOffset());
                 newInst->addOperand(ARMOperand::createMemory(inst1Mem.getValue(), baseOffset));
                 
-                Utils::Debug::debug("ARMInstructionCombining: 合并LDR/STR指令为LDP/STP");
                 return newInst;
             }
         }

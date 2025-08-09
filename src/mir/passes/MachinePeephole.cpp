@@ -14,18 +14,11 @@ bool MachinePeephole::runOnBasicBlock(MachineBasicBlock* block) {
         return false;
     }
     
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT, 
-                  "Running MachinePeephole on block: " + block->getName());
     
     // 输出基本块中的指令信息，帮助调试
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT,
-                  "Block contains " + std::to_string(block->getInstructionCount()) + " instructions");
     
     for (size_t i = 0; i < block->getInstructionCount(); ++i) {
         auto* instr = block->getInstructions()[i].get();
-        DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT,
-                      "Instruction " + std::to_string(i) + ": " + instr->toString() + 
-                      " (opcode: " + std::to_string(static_cast<int>(instr->getOpcode())) + ")");
     }
     
     // 只应用有效的窥孔优化
@@ -61,8 +54,6 @@ bool MachinePeephole::optimizeTrivialArithmetic(MachineBasicBlock* block) {
                 trivialArithmeticOptimized++;
                 changed = true;
                 
-                DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT, 
-                              "Optimized trivial ADD to MOVE");
             }
         }
         // 检查是否是乘法指令
@@ -85,8 +76,6 @@ bool MachinePeephole::optimizeTrivialArithmetic(MachineBasicBlock* block) {
                 trivialArithmeticOptimized++;
                 changed = true;
                 
-                DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT, 
-                              "Optimized trivial MUL to MOVE");
             }
         }
     }

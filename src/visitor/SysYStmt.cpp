@@ -278,7 +278,6 @@ std::any SysYIRGenerator::visitContinueStmt(SysYParser::ContinueStmtContext *ctx
 
 std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_GEN, "=== visitIfStmt DEBUG ===");
     auto *func = builder.getBasicBlock()->getParent();
     static int ifCounter = 0;
     int currentIfID = ifCounter++;

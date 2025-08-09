@@ -51,7 +51,6 @@ MachineOperand MachineOperand::createRegister(int regId, VRegType regType)
 
     // 统一的寄存器编号系统，无需特殊处理
     // 栈指针使用专用编号-33，通过RegisterManager::getStackPointer()获取
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建寄存器操作数: " + RegPrinter::formatVReg(regId) + " (" + vregTypeToString(regType) + ")");
 
     return operand;
 }
@@ -63,7 +62,6 @@ MachineOperand MachineOperand::createImmediate(int64_t imm)
     operand.regType = VRegType::INTEGER;
     operand.value.immediate = imm;
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建立即数操作数: #" + std::to_string(imm));
     return operand;
 }
 
@@ -74,7 +72,6 @@ MachineOperand MachineOperand::createFloatImmediate(int64_t imm)
     operand.regType = VRegType::FLOAT;
     operand.value.immediate = imm;
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建浮点立即数操作数: #" + std::to_string(imm));
     return operand;
 }
 
@@ -88,7 +85,6 @@ MachineOperand MachineOperand::createMemory(int offset,int baseReg)
 
     // 统一的寄存器编号系统，无需特殊处理
     // 栈指针使用专用编号-33，通过RegisterManager::getStackPointer()获取
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建内存操作数: [" + RegPrinter::formatVReg(baseReg) + ",#" + std::to_string(offset) + "]");
     return operand;
 }
 
@@ -99,7 +95,6 @@ MachineOperand MachineOperand::createLabel(MachineBasicBlock *block)
     operand.regType = VRegType::POINTER;
     operand.value.basicBlock = block;
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建标签操作数: " + (block ? block->getName() : "null"));
     return operand;
 }
 
@@ -111,7 +106,6 @@ MachineOperand MachineOperand::createSymbol(const std::string &name)
     // 注意：这里需要处理字符串存储
     operand.symbolName=name.c_str();
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "创建符号操作数: " + operand.symbolName);
     return operand;
 }
 
@@ -122,7 +116,6 @@ MachineOperand MachineOperand::createBasicBlock(MachineBasicBlock *bb)
     operand.regType = VRegType::POINTER;
     operand.value.basicBlock = bb;
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建基本块操作数: " + (bb ? bb->getName() : "null"));
     return operand;
 }
 
@@ -268,20 +261,17 @@ MachineInstruction::MachineInstruction(MachineOpcode op)
         break;
     }
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建机器指令: " + getOpcodeName());
 }
 
 void MachineInstruction::addOperand(const MachineOperand &operand)
 {
     operands.push_back(operand);
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "添加操作数: " + operand.toString());
 }
 
 void MachineInstruction::setOperand(size_t index, const MachineOperand &operand)
 {
     assert(index < operands.size());
     operands[index] = operand;
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "设置操作数[" + std::to_string(index) + "]: " + operand.toString());
 }
 
 std::string MachineInstruction::getOpcodeName() const
@@ -319,14 +309,12 @@ MachineBasicBlock::MachineBasicBlock(const std::string &name)
     : name(name)
     , parent(nullptr)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "创建机器基本块: " + name);
 }
 
 void MachineBasicBlock::addInstruction(std::unique_ptr<MachineInstruction> instr)
 {
     instr->setParent(this);
     instructions.push_back(std::move(instr));
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "添加指令到基本块 " + name + ": " + instructions.back()->toString());
 }
 
 void MachineBasicBlock::addInstructionBeforeTerminator(std::unique_ptr<MachineInstruction> instr)
@@ -346,7 +334,6 @@ void MachineBasicBlock::addInstructionBeforeTerminator(std::unique_ptr<MachineIn
     }
 
     instructions.insert(insertPos, std::move(instr));
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "添加指令到基本块 " + name + " 终结指令前");
 }
 
 void MachineBasicBlock::insertInstruction(size_t pos, std::unique_ptr<MachineInstruction> instr)
@@ -354,13 +341,11 @@ void MachineBasicBlock::insertInstruction(size_t pos, std::unique_ptr<MachineIns
     assert(pos <= instructions.size());
     instr->setParent(this);
     instructions.insert(instructions.begin() + pos, std::move(instr));
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "在位置 " + std::to_string(pos) + " 插入指令到基本块 " + name);
 }
 
 void MachineBasicBlock::removeInstruction(size_t pos)
 {
     assert(pos < instructions.size());
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "从基本块 " + name + " 删除位置 " + std::to_string(pos) + " 的指令");
     instructions.erase(instructions.begin() + pos);
 }
 
@@ -379,7 +364,6 @@ void MachineBasicBlock::addPredecessor(MachineBasicBlock *pred)
     if (std::find(predecessors.begin(), predecessors.end(), pred) == predecessors.end())
     {
         predecessors.push_back(pred);
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "添加前驱块: " + pred->getName() + " -> " + name);
     }
 }
 
@@ -388,7 +372,6 @@ void MachineBasicBlock::addSuccessor(MachineBasicBlock *succ)
     if (std::find(successors.begin(), successors.end(), succ) == successors.end())
     {
         successors.push_back(succ);
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "添加后继块: " + name + " -> " + succ->getName());
     }
 }
 
@@ -398,7 +381,6 @@ void MachineBasicBlock::removePredecessor(MachineBasicBlock *pred)
     if (it != predecessors.end())
     {
         predecessors.erase(it);
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "移除前驱块: " + pred->getName() + " -> " + name);
     }
 }
 
@@ -408,7 +390,6 @@ void MachineBasicBlock::removeSuccessor(MachineBasicBlock *succ)
     if (it != successors.end())
     {
         successors.erase(it);
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "移除后继块: " + name + " -> " + succ->getName());
     }
 }
 
@@ -463,14 +444,12 @@ MachineFunction::MachineFunction(const std::string &name)
     , isExternal(false)
     , stackFrameSize(0)
 {
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "创建机器函数: " + name);
 }
 
 void MachineFunction::addBasicBlock(std::unique_ptr<MachineBasicBlock> block)
 {
     block->setParent(this);
     basicBlocks.push_back(std::move(block));
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "添加基本块到函数 " + name + ": " + basicBlocks.back()->getName());
 }
 
 const std::vector<std::unique_ptr<MachineBasicBlock>> &MachineFunction::getBasicBlocks() const
@@ -560,7 +539,6 @@ MachineGlobalVariable::MachineGlobalVariable(const std::string &name, VRegType t
     , size(size)
     , alignment(4)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "创建全局变量: " + name + " (" + vregTypeToString(type) + ")");
 }
 
 std::string MachineGlobalVariable::toString() const
@@ -610,14 +588,12 @@ std::string MachineGlobalVariable::toString() const
 MachineModule::MachineModule(const std::string &name)
     : name(name)
 {
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "创建机器模块: " + name);
 }
 
 void MachineModule::addFunction(std::unique_ptr<MachineFunction> function)
 {
     function->setParent(this);
     functions.push_back(std::move(function));
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "添加函数到模块 " + name + ": " + functions.back()->getName());
 }
 
 const std::vector<std::unique_ptr<MachineFunction>> &MachineModule::getFunctions() const
@@ -645,7 +621,6 @@ MachineFunction *MachineModule::getFunction(const std::string &funcName)
 void MachineModule::addGlobalVariable(std::unique_ptr<MachineGlobalVariable> globalVar)
 {
     globalVariables.push_back(std::move(globalVar));
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "添加全局变量到模块 " + name + ": " + globalVariables.back()->getName());
 }
 
 const std::vector<std::unique_ptr<MachineGlobalVariable>> &MachineModule::getGlobalVariables() const

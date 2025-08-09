@@ -56,7 +56,6 @@ namespace ARM
 
     std::unique_ptr<ARMModule> ARMInstrSelect::select(const MIR::MachineModule *module)
     {
-        Utils::Debug::info("开始对模块进行ARM指令选择");
 
         // 创建ARM模块
         auto armModule = std::make_unique<ARMModule>(module->getName());
@@ -93,7 +92,6 @@ namespace ARM
             }
         }
 
-        Utils::Debug::info("ARM指令选择完成，模块包含 " + std::to_string(armModule->getFunctionCount()) + " 个函数");
 
         return armModule;
     }
@@ -101,7 +99,6 @@ namespace ARM
     std::unique_ptr<ARMFunction> ARMInstrSelect::selectFunction(const MIR::MachineFunction *mirFunc, ARMModule *module)
     {
 
-        Utils::Debug::info("对函数 " + mirFunc->getName() + " 进行ARM指令选择");
 
         // 创建ARM函数
         auto armFunc = std::make_unique<ARMFunction>(mirFunc->getName());
@@ -115,7 +112,6 @@ namespace ARM
         // 如果是外部函数，不需要进一步处理
         if (mirFunc->getExternal())
         {
-            Utils::Debug::info("函数 " + mirFunc->getName() + " 是外部函数，跳过处理");
             return armFunc;
         }
 
@@ -165,7 +161,6 @@ namespace ARM
             }
         }
 
-        Utils::Debug::info("函数 " + mirFunc->getName() + " ARM指令选择完成，包含 " + std::to_string(armFunc->getBasicBlockCount()) + " 个基本块");
 
         return armFunc;
     }
@@ -199,7 +194,6 @@ namespace ARM
                 {
                     // 使用FrameIndex系统，这里只是标记为alloca
                     armOpr.setAlloca(true);
-                    Utils::Debug::debug("record alloca: " + std::to_string(regNum));
                 }
                 else if (func->isAllocaVReg(regNum))
                     armOpr.setAlloca(true);
@@ -669,8 +663,6 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                 int     tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::INTEGER); // 创建临时虚拟寄存器
                 int64_t immValue = op2.getImmediate();
 
-                Utils::Debug::info(
-                    "[MUL指令修复] 检测到立即数操作数: " + std::to_string(immValue) + ", 将加载到临时虚拟寄存器" + RegPrinter::formatVReg(tempReg));
 
                 // 使用loadImmediate函数加载立即数到临时寄存器
                 auto [loadSeq, tempRegOp] = currentModule->loadLargeImmediate(immValue, tempReg, ARMRegType::INTEGER);
@@ -730,8 +722,6 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                     armInsts.push_back(std::move(movInst));
                     optimizedToShift = true;
 
-                    Utils::Debug::info("ARM指令选择: 优化除法为右移 - div by " +
-                                     std::to_string(divisor) + " -> mov with asr #" + std::to_string(shiftAmount));
                 }
             }
         }
@@ -985,7 +975,6 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                         // 2. 使用新的基址寄存器，偏移量为0
                         src = ARMOperand::createMemory(tempReg, 0);
 
-                        Utils::Debug::info("[大偏移量处理] LDR指令偏移量 " + std::to_string(offset) + " 超出范围，分解为基址计算+零偏移访问");
                     }
                 }
 
@@ -1057,7 +1046,6 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                     // 2. 使用新的基址寄存器，偏移量为0
                     dst = ARMOperand::createMemory(tempReg, 0);
 
-                    Utils::Debug::info("[大偏移量处理] STR指令偏移量 " + std::to_string(offset) + " 超出范围，分解为基址计算+零偏移访问");
                 }
             }
 
@@ -1309,7 +1297,6 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             int stackArgsSize = stackParamCount * 8;//8Bytes
             if (stackArgsSize % 16 != 0)
                 stackArgsSize = (stackArgsSize + 15) & ~15;
-            Utils::Debug::info("[函数调用] 分配栈空间: " + std::to_string(stackArgsSize) + " Bytes (栈参数数量: " + std::to_string(stackParamCount) + ")");
 
             int sp = RegisterManager::getStackPointer();
 
@@ -1338,8 +1325,6 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 subSp->addOperand(*tempRegOp); // 使用返回的寄存器操作数
                 armInsts.push_back(std::move(subSp));
 
-                Utils::Debug::info("[大立即数处理] 栈空间大小 " + std::to_string(stackArgsSize) +
-                                  " 超出SUB指令范围，使用临时寄存器");
             }
         }
         // 处理函数调用参数，确保参数使用正确的寄存器类型
@@ -1357,8 +1342,6 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             if (paramOp.getRegType() == MIR::VRegType::INTEGER && !isFloatConstant)
             {
                 if (intRegIndex < 8) {
-                    Utils::Debug::info(
-                        "[函数调用] 整数参数 #" + std::to_string(i-1) + " 将使用w" + std::to_string(intRegIndex) + " 寄存器");
 
                     // 这里在函数调用前生成正确的mov指令，将参数移动到正确类型的寄存器
                     auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
@@ -1383,8 +1366,6 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             else if (paramOp.getRegType() == MIR::VRegType::FLOAT || isFloatConstant)
             {
                 if (floatRegIndex < 8) {
-                    Utils::Debug::info(
-                        "[函数调用] 浮点参数 #" + std::to_string(i-1) + " 将使用s" + std::to_string(floatRegIndex) + " 寄存器");
 
                     if (isFloatConstant)
                     {
@@ -1434,8 +1415,6 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             else
             {
                 if (intRegIndex < 8) {
-                    Utils::Debug::info(
-                        "[函数调用] 指针参数 #" + std::to_string(i-1) + " 将使用x" + std::to_string(intRegIndex) + " 寄存器");
 
                     // 生成MOV指令，将参数移动到指针寄存器
                     auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
@@ -1499,9 +1478,6 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             if (needsStack) {
                 int stackOffset = currentStackIndex * 8;
 
-                Utils::Debug::info("[函数调用] 参数 #" + std::to_string(i-1) +
-                                 " 使用栈传递，栈索引=" + std::to_string(currentStackIndex) +
-                                 " 偏移=" + std::to_string(stackOffset));
 
                 auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
                 auto srcOp = convertOperand(paramOp, func);
@@ -1517,7 +1493,6 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
 
 
         // 添加调试信息，提醒栈对齐要求
-        Utils::Debug::info("[函数调用] 确保栈16字节对齐 - ARM64 ABI要求");
 
         auto blInst = std::make_unique<ARMInstruction>(ARMInstrType::BL);
 
@@ -1561,8 +1536,6 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 addSp->addOperand(*tempRegOp); // 使用返回的寄存器操作数
                 armInsts.push_back(std::move(addSp));
 
-                Utils::Debug::info("[大立即数处理] 栈空间回收大小 " + std::to_string(stackArgsSize) +
-                                  " 超出ADD指令范围，使用临时寄存器");
             }
         }
         break;
@@ -1582,10 +1555,6 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             bool       isFloatReturn = (operand.getRegType() == MIR::VRegType::FLOAT);
             ARMRegType returnRegType = isIntegerReturn ? ARMRegType::INTEGER : ARMRegType::POINTER;
 
-            Utils::Debug::info(std::string("[RETURN] 返回值类型: ")
-                + (isIntegerReturn      ? "整数(w0)"
-                        : isFloatReturn ? "浮点(s->x0)"
-                                        : "地址/其他(x0)"));
 
             // 内存值（变量引用）处理
             if (operand.isMemory())
@@ -1608,15 +1577,12 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     {
                         // 将x0-x7映射到变量寄存器x19/x20
                         baseReg = 19 + (baseReg % 2);
-                        Utils::Debug::debug("返回值处理: 将参数寄存器映射到变量寄存器x" + std::to_string(baseReg));
                     }
                     else if (RegisterManager::isMIRRegister(baseReg))
                     {
                         // 对于MIR虚拟寄存器，使用简单的映射策略
                         int relativeId = baseReg - RegID::MIR_BASE;
                         baseReg = 19 + (relativeId % 2);
-                        Utils::Debug::debug(
-                            "返回值处理: 将虚拟寄存器" + RegPrinter::formatVReg(baseReg) + "映射到变量寄存器x" + std::to_string(baseReg));
                     }
                 }
 
@@ -1644,7 +1610,6 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 if (isFloatReturn)
                 {
                     // 浮点返回值：使用FMOV指令移动到浮点返回寄存器s0
-                    Utils::Debug::info("[RETURN] 浮点寄存器到浮点返回寄存器s0移动");
                     auto       fmovRet = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
                     ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0, true), ARMRegType::FLOAT); // s0
                     fmovRet->addOperand(returnRegOp); // s0
@@ -1673,7 +1638,6 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 if (isFloatReturn)
                 {
                     // 浮点返回值：需要特殊处理，不能直接使用MOV指令
-                    Utils::Debug::info("[RETURN] 浮点返回值，使用FMOV指令");
 
                     // 转换操作数（convertOperand已经能正确处理浮点立即数）
                     ARMOperand srcOp = convertOperand(operand, func);
