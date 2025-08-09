@@ -8,8 +8,12 @@ set(ARM_SRCS
     ARMInstruction.cpp
     ARMRegisterInfo.cpp
     ARMInstructionSet.cpp
-    # ARMRegisterAllocator.cpp  # 旧版本，已被passes/ARMRegisterAllocator.cpp替代
-    ARMOptimizer.cpp
+    # 新的两阶段优化架构
+    ARMOptimizationManager.cpp
+    ARMPreRegAllocOptimizer.cpp
+    ARMPostRegAllocOptimizer.cpp
+    # 保留旧的优化器作为备份（已移动到backup文件夹）
+    # ARMOptimizer.cpp
     passes/ARMInstructionCombining.cpp
     passes/ARMPeepholeOptimization.cpp
     # 新的分析和寄存器分配模块

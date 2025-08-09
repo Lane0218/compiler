@@ -39,6 +39,10 @@
 **/bin/
 **/lib/
 
+# 备份和临时文件夹
+backup/
+ignore/
+
 # 保留.gitkeep文件以保持目录结构
 !testdata/.gitkeep
 
