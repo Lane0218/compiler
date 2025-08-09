@@ -48,7 +48,7 @@ std::unique_ptr<ARMControlFlowInfo> ARMControlFlowAnalysis::analyze(ARMFunction*
     // 输出详细的分析结果
     // printAnalysisResults(func, *info);
 
-    if (Utils::Debug::shouldPrint(Utils::DebugLevel::VERBOSE)) {
+    if (Utils::Debug::shouldPrint(Utils::DebugLevel::DEBUG)) {
         info->dump();
     }
 

@@ -25,6 +25,15 @@ private:
 
     void clearLoadCache();
 
+    // 检查Load指令是否来自全局变量
+    bool isGlobalLoad(sysy::Instruction* inst);
+
+    // 清除全局变量相关的Load缓存
+    void clearGlobalLoadCache();
+
+    // 检查指令是否是函数调用
+    bool isFunctionCall(sysy::Instruction* inst);
+
     // 哈希表：表达式字符串 -> 指令
     std::unordered_map<std::string, sysy::Instruction*> exprTable;
 };

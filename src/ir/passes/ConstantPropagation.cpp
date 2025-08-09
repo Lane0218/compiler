@@ -74,11 +74,17 @@ ConstantPropagationValueInfo ConstantPropagationAnalysis::foldBinaryInst(BinaryI
     if (simplifiedResult && simplifiedResult != inst) {
         if (simplifiedResult->isConstant()) {
             newInfo.setConstant(simplifiedResult);
+            return newInfo;
         } else {
-            // 如果简化结果不是常量，我们需要递归分析
-            newInfo.markBottom(); // 保守处理，标记为非常量
+            // 如果简化结果不是常量，我们需要递归分析简化后的值
+            // 而不是直接标记为非常量
+            ConstantPropagationValueInfo simplifiedInfo = getValueInfo(simplifiedResult);
+            if (simplifiedInfo.isConstant()) {
+                newInfo.setConstant(simplifiedInfo.constantValue);
+                return newInfo;
+            }
+            // 如果简化后的值仍然不是常量，继续下面的常量折叠逻辑
         }
-        return newInfo;
     }
 
     // 如果算术简化没有结果，继续进行常量折叠

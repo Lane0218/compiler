@@ -178,10 +178,6 @@ namespace ARM
 
                 // 检查是否存在w/x别名冲突的风险
                 if (hasRegisterAliasConflict(defReg, defType, liveReg, liveType)) {
-                    Utils::Debug::warn("检测到w/x寄存器别名冲突风险: vreg" + std::to_string(defReg) +
-                                     "(" + getRegTypeString(defType) + ") vs vreg" + std::to_string(liveReg) +
-                                     "(" + getRegTypeString(liveType) + ")");
-
                     // 强制添加干涉边，防止它们被分配到同一个物理寄存器
                     addInterference(defReg, liveReg);
                 }
@@ -575,7 +571,11 @@ namespace ARM
 
     void ARMRegisterAllocator::addInterference(int vreg1, int vreg2)
     {
-        if (vreg1 == vreg2 || !RegisterManager::isAllocatedRegister(vreg1) || !RegisterManager::isAllocatedRegister(vreg2))
+        // if (vreg1 == vreg2 || !RegisterManager::isAllocatedRegister(vreg1) || !RegisterManager::isAllocatedRegister(vreg2))
+        // {
+        //     return; // 忽略物理寄存器和自干涉
+        // }
+        if (vreg1 == vreg2)
         {
             return; // 忽略物理寄存器和自干涉
         }
