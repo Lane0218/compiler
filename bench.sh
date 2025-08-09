@@ -229,7 +229,9 @@ get_gcc_performance() {
         echo '#include <stdio.h>'
         echo '#include <sys/time.h>'
         echo 'int getint();'
+        echo 'float getfloat();'
         echo 'void putint(int a);'
+        echo 'void putfloat(float a);'
         echo 'void putch(int a);'
         echo 'void _sysy_starttime(int lineno);'
         echo 'void _sysy_stoptime(int lineno);'
@@ -257,7 +259,7 @@ get_gcc_performance() {
 
         if [ -f "$infile" ]; then
             # 有输入文件
-            if timeout 60 qemu-aarch64 "$gcc_output" < "$infile" >/dev/null 2>&1; then
+            if timeout 300 qemu-aarch64 "$gcc_output" < "$infile" >/dev/null 2>&1; then
                 local end_time=$(date +%s.%N)
                 local run_time=$(echo "$end_time - $start_time" | bc -l)
                 total_time=$(echo "$total_time + $run_time" | bc -l)
@@ -265,7 +267,7 @@ get_gcc_performance() {
             fi
         else
             # 无输入文件
-            if timeout 60 qemu-aarch64 "$gcc_output" >/dev/null 2>&1; then
+            if timeout 300 qemu-aarch64 "$gcc_output" >/dev/null 2>&1; then
                 local end_time=$(date +%s.%N)
                 local run_time=$(echo "$end_time - $start_time" | bc -l)
                 total_time=$(echo "$total_time + $run_time" | bc -l)
@@ -308,7 +310,9 @@ run_gcc_benchmark() {
         echo '#include <stdio.h>'
         echo '#include <sys/time.h>'
         echo 'int getint();'
+        echo 'float getfloat();'
         echo 'void putint(int a);'
+        echo 'void putfloat(float a);'
         echo 'void putch(int a);'
         echo 'void _sysy_starttime(int lineno);'
         echo 'void _sysy_stoptime(int lineno);'
@@ -336,7 +340,7 @@ run_gcc_benchmark() {
 
         if [ -f "$infile" ]; then
             # 有输入文件
-            if timeout 60 qemu-aarch64 "$gcc_output" < "$infile" >/dev/null 2>&1; then
+            if timeout 300 qemu-aarch64 "$gcc_output" < "$infile" >/dev/null 2>&1; then
                 local end_time=$(date +%s.%N)
                 local run_time=$(echo "$end_time - $start_time" | bc -l)
                 total_time=$(echo "$total_time + $run_time" | bc -l)
@@ -344,7 +348,7 @@ run_gcc_benchmark() {
             fi
         else
             # 无输入文件
-            if timeout 60 qemu-aarch64 "$gcc_output" >/dev/null 2>&1; then
+            if timeout 300 qemu-aarch64 "$gcc_output" >/dev/null 2>&1; then
                 local end_time=$(date +%s.%N)
                 local run_time=$(echo "$end_time - $start_time" | bc -l)
                 total_time=$(echo "$total_time + $run_time" | bc -l)
