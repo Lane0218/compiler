@@ -359,7 +359,8 @@ void cloneInstructionsAt(sysy::BasicBlock* src, sysy::BasicBlock* dst,
 
     // 批量插入所有指令到指定位置之前
     auto& instructions = dst->getInstructions();
-    for (auto it = instructionsToInsert.rbegin(); it != instructionsToInsert.rend(); ++it) {
+    // 修复：使用正向插入，保持指令的原始顺序
+    for (auto it = instructionsToInsert.begin(); it != instructionsToInsert.end(); ++it) {
         // 设置正确的父块
         (*it)->setParent(dst);
         instructions.insert(insertPos, std::move(*it));
