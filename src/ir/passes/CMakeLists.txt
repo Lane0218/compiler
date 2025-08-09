@@ -21,6 +21,8 @@ set(IR_PASSES_SOURCES
     LoopOptimization.cpp
     LoopPeeling.cpp
     LoopUnrolling.cpp
+    # 添加自动并行化Pass
+    AutoParallelization.cpp
 )
 
 set(IR_PASSES_HEADERS
@@ -42,6 +44,8 @@ set(IR_PASSES_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopStrengthReduction.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopOptimization.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopPeeling.h
+    # 添加自动并行化Pass头文件
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/AutoParallelization.h
 )
 
 # 创建静态库
