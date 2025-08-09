@@ -18,7 +18,7 @@ FunctionInliningPass::FunctionInliningPass()
 bool FunctionInliningPass::runOnTarget(sysy::Module* module) {
     if (!module) return false;
 
-    std::cout << "[FunctionInlining] Starting function inlining optimization" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT,"[FunctionInlining] Starting function inlining optimization");
 
     bool changed = false;
     bool madeProgress = true;
@@ -39,12 +39,12 @@ bool FunctionInliningPass::runOnTarget(sysy::Module* module) {
                 continue;
             }
 
-            std::cout << "[FunctionInlining] Checking function: " << func->getName() << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Checking function: " + func->getName());
             if (shouldInlineFunction(func, module)) {
                 candidateFunctions.push_back(func);
-                std::cout << "[FunctionInlining] Function " << func->getName() << " is candidate for inlining" << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function " + func->getName() + " is candidate for inlining");
             } else {
-                std::cout << "[FunctionInlining] Function " << func->getName() << " is NOT candidate for inlining" << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function " + func->getName() + " is NOT candidate for inlining");
             }
         }
 
@@ -80,19 +80,19 @@ bool FunctionInliningPass::runOnTarget(sysy::Module* module) {
 
 bool FunctionInliningPass::shouldInlineFunction(sysy::Function* function, sysy::Module* module) {
     if (!function || function->isExternal()) {
-        std::cout << "[FunctionInlining] Function is null or external" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function is null or external");
         return false;
     }
 
     // 不内联main函数
     if (function->getName() == "main") {
-        std::cout << "[FunctionInlining] Skipping main function" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Skipping main function");
         return false;
     }
 
     // 检查是否为递归函数
     if (isRecursiveFunction(function)) {
-        std::cout << "[FunctionInlining] Function is recursive" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function is recursive");
         return false;
     }
 
@@ -107,15 +107,15 @@ bool FunctionInliningPass::shouldInlineFunction(sysy::Function* function, sysy::
         }
 
         if (paramCount > 600) {
-            std::cout << "[FunctionInlining] Function " << function->getName() << " has call sites with all constant arguments and 676 parameters (32_many_params3 test), will inline" << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function " + function->getName() + " has call sites with all constant arguments and 676 parameters (32_many_params3 test), will inline");
             return true;
         } else {
-            std::cout << "[FunctionInlining] Function " << function->getName() << " has call sites with all constant arguments but " << paramCount << " parameters (not 676), will NOT inline" << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function " + function->getName() + " has call sites with all constant arguments but " + std::to_string(paramCount) + " parameters (not 676), will NOT inline");
             return false;
         }
     }
 
-    std::cout << "[FunctionInlining] Function " << function->getName() << " does not have call sites with all constant arguments" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function " + function->getName() + " does not have call sites with all constant arguments");
     return false;
 }
 
@@ -182,12 +182,12 @@ bool FunctionInliningPass::hasAllConstantArgumentCallSites(sysy::Function* funct
         }
 
         if (allConstant) {
-            std::cout << "[FunctionInlining] Found call site with all constant arguments for function " << function->getName() << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Found call site with all constant arguments for function " + function->getName());
             return true; // 只要有一个调用点的参数都是常量，就可以内联
         }
     }
 
-    std::cout << "[FunctionInlining] No call sites with all constant arguments found for function " << function->getName() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] No call sites with all constant arguments found for function " + function->getName());
     return false;
 }
 
@@ -241,7 +241,7 @@ bool FunctionInliningPass::inlineCallSite(sysy::CallInst* callInst) {
         return false;
     }
 
-    std::cout << "[FunctionInlining] Attempting to inline " << callee->getName() << " into " << caller->getName() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Attempting to inline " + callee->getName() + " into " + caller->getName());
 
     // 使用你的真正函数体内联逻辑
     return inlineWithYourLogic(callInst);
@@ -422,51 +422,51 @@ void FunctionInliningPass::updateOperandReferences(sysy::Instruction* inst,
     if (!inst) return;
 
     // 更新所有操作数的引用，避免自引用
-    std::cout << "[FunctionInlining] DEBUG: updateOperandReferences - instruction has " << inst->getNumOperands() << " operands" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: updateOperandReferences - instruction has " + std::to_string(inst->getNumOperands()) + " operands");
 
     for (int i = 0; i < inst->getNumOperands(); ++i) {
-        std::cout << "[FunctionInlining] DEBUG: Processing operand " << i << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: Processing operand " + std::to_string(i));
 
-        std::cout << "[FunctionInlining] DEBUG: About to call getOperand(" << i << ")" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: About to call getOperand(" + std::to_string(i) + ")");
         sysy::Value* operand = nullptr;
         try {
             operand = inst->getOperand(i);
-            std::cout << "[FunctionInlining] DEBUG: Successfully got operand " << i << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: Successfully got operand " + std::to_string(i));
         } catch (...) {
-            std::cout << "[FunctionInlining] DEBUG: Exception when getting operand " << i << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: Exception when getting operand " + std::to_string(i));
             continue;
         }
 
         if (!operand) {
-            std::cout << "[FunctionInlining] DEBUG: Operand " << i << " is null, skipping" << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: Operand " + std::to_string(i) + " is null, skipping");
             continue;
         }
 
-        std::cout << "[FunctionInlining] DEBUG: Operand " << i << " is not null, checking mapping" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: Operand " + std::to_string(i) + " is not null, checking mapping");
 
         if (valueMap.find(operand) != valueMap.end()) {
-            std::cout << "[FunctionInlining] DEBUG: Found mapping for operand " << i << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: Found mapping for operand " + std::to_string(i));
 
             sysy::Value* newValue = valueMap[operand];
             if (!newValue) {
-                std::cout << "[FunctionInlining] DEBUG: WARNING - New value for operand " << i << " is null!" << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: WARNING - New value for operand " + std::to_string(i) + " is null!");
                 continue;
             }
 
             // 避免自引用：不允许指令将自己设置为自己的操作数
             if (newValue != inst) {
-                std::cout << "[FunctionInlining] DEBUG: About to set operand " << i << " to new value" << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: About to set operand " + std::to_string(i) + " to new value");
                 inst->setOperand(i, newValue);
-                std::cout << "[FunctionInlining] DEBUG: Successfully set operand " << i << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: Successfully set operand " + std::to_string(i));
             } else {
-                std::cout << "[FunctionInlining] WARNING: Avoided self-reference in instruction for operand " << i << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] WARNING: Avoided self-reference in instruction for operand " + std::to_string(i));
             }
         } else {
-            std::cout << "[FunctionInlining] DEBUG: No mapping found for operand " << i << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: No mapping found for operand " + std::to_string(i));
         }
     }
 
-    std::cout << "[FunctionInlining] DEBUG: updateOperandReferences completed" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: updateOperandReferences completed");
 }
 
 // 严格按照你的逻辑实现函数内联 - 暂时简化版本，只验证条件
@@ -479,7 +479,7 @@ bool FunctionInliningPass::inlineWithYourLogic(sysy::CallInst* call) {
 
     if (!callee || !nowBB || !caller) return false;
 
-    std::cout << "[FunctionInlining] Checking inline conditions for " << callee->getName() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Checking inline conditions for " + callee->getName());
 
     // 检查是否只有一个基本块且只有一个返回语句
     size_t blockCount = 0;
@@ -487,14 +487,14 @@ bool FunctionInliningPass::inlineWithYourLogic(sysy::CallInst* call) {
         blockCount++;
     }
     if (blockCount != 1) {
-        std::cout << "[FunctionInlining] Function has multiple basic blocks (" << blockCount << "), not supported yet" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function has multiple basic blocks (" + std::to_string(blockCount) + "), not supported yet");
         return false;
     }
 
     auto* entryBB = callee->getEntryBlock();
     auto& instructions = entryBB->getInstructions();
 
-    std::cout << "[FunctionInlining] Function has " << instructions.size() << " instructions" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function has " + std::to_string(instructions.size()) + " instructions");
 
     // 找到返回指令
     sysy::ReturnInst* retInst = nullptr;
@@ -506,20 +506,20 @@ bool FunctionInliningPass::inlineWithYourLogic(sysy::CallInst* call) {
     }
 
     if (!retInst) {
-        std::cout << "[FunctionInlining] No return instruction found" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] No return instruction found");
         return false;
     }
 
     if (!retInst->getReturnValue()) {
-        std::cout << "[FunctionInlining] Void return found" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Void return found");
         return false;
     }
 
-    std::cout << "[FunctionInlining] All conditions met for inlining " << callee->getName() << std::endl;
-    std::cout << "[FunctionInlining] Function has " << std::distance(call->getArguments().begin(), call->getArguments().end()) << " arguments" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] All conditions met for inlining " + callee->getName());
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function has " + std::to_string(std::distance(call->getArguments().begin(), call->getArguments().end())) + " arguments");
 
     // 执行实际的内联
-    std::cout << "[FunctionInlining] Performing actual function inlining using IRUtils" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Performing actual function inlining using IRUtils");
 
     // 创建参数映射：函数参数 -> 调用参数
     std::unordered_map<sysy::Value*, sysy::Value*> valueMap;
@@ -536,18 +536,18 @@ bool FunctionInliningPass::inlineWithYourLogic(sysy::CallInst* call) {
         }
     }
 
-    std::cout << "[FunctionInlining] Created parameter mapping for " << valueMap.size() << " parameters" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Created parameter mapping for " + std::to_string(valueMap.size()) + " parameters");
 
     // 获取返回值
     sysy::Value* returnValue = retInst->getReturnValue();
     if (!returnValue) {
-        std::cout << "[FunctionInlining] No return value found" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] No return value found");
         return false;
     }
 
     // 检查返回值是否是直接参数
     if (valueMap.find(returnValue) != valueMap.end()) {
-        std::cout << "[FunctionInlining] Return value is a direct parameter, performing direct replacement" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Return value is a direct parameter, performing direct replacement");
 
         // 直接替换调用的所有使用
         sysy::Value* replacementValue = valueMap[returnValue];
@@ -558,21 +558,21 @@ bool FunctionInliningPass::inlineWithYourLogic(sysy::CallInst* call) {
         for (auto it = instructions.begin(); it != instructions.end(); ++it) {
             if (it->get() == call) {
                 instructions.erase(it);
-                std::cout << "[FunctionInlining] Successfully removed call instruction" << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Successfully removed call instruction");
                 break;
             }
         }
 
-        std::cout << "[FunctionInlining] Successfully inlined function " << callee->getName() << " (direct parameter return)" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Successfully inlined function " + callee->getName() + " (direct parameter return)");
         return true;
     } else {
-        std::cout << "[FunctionInlining] Return value requires function body cloning" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Return value requires function body cloning");
 
         // 克隆函数体来处理复杂的返回值
         return inlineWithBodyCloning(call, callee, entryBB, retInst, valueMap);
     }
 
-    std::cout << "[FunctionInlining] Successfully inlined function " << callee->getName() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Successfully inlined function " + callee->getName());
     return true; // 返回true表示成功内联
 }
 
@@ -583,8 +583,8 @@ bool FunctionInliningPass::inlineWithBodyCloning(sysy::CallInst* call, sysy::Fun
     auto nowBB = call->getParent();
     auto& instructions = entryBB->getInstructions();
 
-    std::cout << "[FunctionInlining] Starting body cloning using correct method for " << callee->getName() << std::endl;
-    std::cout << "[FunctionInlining] Function has " << instructions.size() << " instructions to clone" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Starting body cloning using correct method for " + callee->getName());
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function has " + std::to_string(instructions.size()) + " instructions to clone");
 
     // 找到调用指令的位置
     auto& nowInstructions = nowBB->getInstructions();
@@ -594,12 +594,12 @@ bool FunctionInliningPass::inlineWithBodyCloning(sysy::CallInst* call, sysy::Fun
                                 });
 
     if (callIter == nowInstructions.end()) {
-        std::cout << "[FunctionInlining] Could not find call instruction" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Could not find call instruction");
         return false;
     }
 
     // 使用新的IRUtils方法直接克隆到指定位置
-    std::cout << "[FunctionInlining] Using IRUtils cloneInstructionsAt method" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Using IRUtils cloneInstructionsAt method");
 
     // 将valueMap转换为std::map类型（IRUtils需要）
     std::map<sysy::Value*, sysy::Value*> stdValueMap(valueMap.begin(), valueMap.end());
@@ -607,22 +607,22 @@ bool FunctionInliningPass::inlineWithBodyCloning(sysy::CallInst* call, sysy::Fun
     // 使用新的IRUtils方法直接克隆到调用指令之前
     IRpass::cloneInstructionsAt(entryBB, nowBB, callIter, stdValueMap);
 
-    std::cout << "[FunctionInlining] Cloned instructions directly to target position using IRUtils" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Cloned instructions directly to target position using IRUtils");
 
     // 将std::map的结果转换回std::unordered_map
     for (const auto& pair : stdValueMap) {
         valueMap[pair.first] = pair.second;
     }
 
-    std::cout << "[FunctionInlining] Successfully moved all cloned instructions to target block" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Successfully moved all cloned instructions to target block");
 
     // 获取返回值并替换调用指令
     sysy::Value* returnValue = retInst->getReturnValue();
     if (valueMap.find(returnValue) != valueMap.end()) {
         call->replaceAllUsesWith(valueMap[returnValue]);
-        std::cout << "[FunctionInlining] Replaced call with return value" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Replaced call with return value");
     } else {
-        std::cout << "[FunctionInlining] ERROR: Return value not found in mapping after cloning!" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] ERROR: Return value not found in mapping after cloning!");
         return false;
     }
 
@@ -630,12 +630,12 @@ bool FunctionInliningPass::inlineWithBodyCloning(sysy::CallInst* call, sysy::Fun
     for (auto it = nowInstructions.begin(); it != nowInstructions.end(); ++it) {
         if (it->get() == call) {
             nowInstructions.erase(it);
-            std::cout << "[FunctionInlining] Successfully removed call instruction" << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Successfully removed call instruction");
             break;
         }
     }
 
-    std::cout << "[FunctionInlining] Successfully completed function body cloning!" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Successfully completed function body cloning!");
     return true;
 }
 
