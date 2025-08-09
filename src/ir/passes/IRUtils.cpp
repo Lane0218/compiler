@@ -311,6 +311,41 @@ void cloneInstructionsAt(sysy::BasicBlock* src, sysy::BasicBlock* dst,
                 newInst = builder.createBinaryInst(inst->getKind(), inst->getType(), lhs, rhs);
                 break;
             }
+            // 添加浮点运算指令
+            case sysy::Value::kFAdd:
+            case sysy::Value::kFSub:
+            case sysy::Value::kFMul:
+            case sysy::Value::kFDiv:
+            case sysy::Value::kFRem: {
+                sysy::Value* lhs = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
+                sysy::Value* rhs = valueMap.count(inst->getOperand(1)) ? valueMap[inst->getOperand(1)] : inst->getOperand(1);
+                newInst = builder.createBinaryInst(inst->getKind(), inst->getType(), lhs, rhs);
+                break;
+            }
+            // 添加整数比较指令
+            case sysy::Value::kICmpEQ:
+            case sysy::Value::kICmpNE:
+            case sysy::Value::kICmpLT:
+            case sysy::Value::kICmpGT:
+            case sysy::Value::kICmpLE:
+            case sysy::Value::kICmpGE: {
+                sysy::Value* lhs = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
+                sysy::Value* rhs = valueMap.count(inst->getOperand(1)) ? valueMap[inst->getOperand(1)] : inst->getOperand(1);
+                newInst = builder.createBinaryInst(inst->getKind(), inst->getType(), lhs, rhs);
+                break;
+            }
+            // 添加浮点比较指令
+            case sysy::Value::kFCmpEQ:
+            case sysy::Value::kFCmpNE:
+            case sysy::Value::kFCmpLT:
+            case sysy::Value::kFCmpGT:
+            case sysy::Value::kFCmpLE:
+            case sysy::Value::kFCmpGE: {
+                sysy::Value* lhs = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
+                sysy::Value* rhs = valueMap.count(inst->getOperand(1)) ? valueMap[inst->getOperand(1)] : inst->getOperand(1);
+                newInst = builder.createBinaryInst(inst->getKind(), inst->getType(), lhs, rhs);
+                break;
+            }
             case sysy::Value::kLoad: {
                 sysy::Value* ptr = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
                 newInst = builder.createLoadInst(ptr);
@@ -339,6 +374,75 @@ void cloneInstructionsAt(sysy::BasicBlock* src, sysy::BasicBlock* dst,
                 // 处理取负指令
                 sysy::Value* operand = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
                 newInst = builder.createNegInst(operand);
+                break;
+            }
+            case sysy::Value::kNot: {
+                // 处理逻辑非指令
+                sysy::Value* operand = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
+                newInst = builder.createNotInst(operand);
+                break;
+            }
+            case sysy::Value::kFNeg: {
+                // 处理浮点取负指令
+                sysy::Value* operand = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
+                newInst = builder.createFNegInst(operand);
+                break;
+            }
+            case sysy::Value::kFtoI: {
+                // 处理浮点转整数指令
+                sysy::Value* operand = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
+                newInst = builder.createFtoIInst(operand);
+                break;
+            }
+            case sysy::Value::kIToF: {
+                // 处理整数转浮点指令
+                sysy::Value* operand = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
+                newInst = builder.createItoFInst(operand);
+                break;
+            }
+            case sysy::Value::kZext: {
+                // 处理零扩展指令
+                sysy::Value* operand = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
+                newInst = builder.createZextInst(operand, inst->getType());
+                break;
+            }
+            case sysy::Value::kGetElementPtr: {
+                // 处理gep指令
+                sysy::Value* ptr = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
+                std::vector<sysy::Value*> indices;
+                for (size_t i = 1; i < inst->getNumOperands(); ++i) {
+                    sysy::Value* index = valueMap.count(inst->getOperand(i)) ? valueMap[inst->getOperand(i)] : inst->getOperand(i);
+                    indices.push_back(index);
+                }
+                newInst = builder.createGetElementPtrInst(inst->getType(), ptr, indices);
+                break;
+            }
+            case sysy::Value::kAlloca: {
+                // 处理alloca指令
+                auto* allocaInst = dynamic_cast<sysy::AllocaInst*>(inst.get());
+                if (allocaInst) {
+                    // 获取维度信息
+                    std::vector<sysy::Value*> dims;
+                    for (size_t i = 0; i < allocaInst->getNumOperands(); ++i) {
+                        sysy::Value* dim = valueMap.count(inst->getOperand(i)) ? valueMap[inst->getOperand(i)] : inst->getOperand(i);
+                        dims.push_back(dim);
+                    }
+                    newInst = builder.createAllocaInst(inst->getType(), dims);
+                }
+                break;
+            }
+            case sysy::Value::kPhi: {
+                // 处理Phi指令
+                auto* phiInst = dynamic_cast<sysy::PhiInst*>(inst.get());
+                if (phiInst) {
+                    newInst = builder.createPhiInst(inst->getType(), inst->getName());
+                    // Phi指令的操作数需要在后续处理中设置
+                }
+                break;
+            }
+            case sysy::Value::kMemset: {
+                // 处理Memset指令 - 暂时跳过，因为IRBuilder中没有对应方法
+                // 如果需要支持，可以在这里添加特殊处理
                 break;
             }
             default:
