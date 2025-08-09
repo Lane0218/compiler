@@ -15,9 +15,7 @@ enum class DebugLevel
     NONE = 0, // 无调试输出
     ERROR = 1, // 只输出错误
     WARN = 2, // 输出警告和错误
-    INFO = 3, // 输出信息、警告和错误
-    DEBUG = 4, // 输出所有调试信息
-    VERBOSE = 5 // 输出详细调试信息
+    DEBUG = 3, // 输出所有调试信息
 };
 
 // 调试类别
@@ -63,16 +61,12 @@ public:
     // 便捷函数
     static void error(const std::string &msg);
     static void warn(const std::string &msg);
-    static void info(const std::string &msg);
     static void debug(const std::string &msg);
-    static void verbose(const std::string &msg);
 
     // 带类别的便捷函数
     static void error(DebugCategory category, const std::string &msg);
     static void warn(DebugCategory category, const std::string &msg);
-    static void info(DebugCategory category, const std::string &msg);
     static void debug(DebugCategory category, const std::string &msg);
-    static void verbose(DebugCategory category, const std::string &msg);
 
     // 格式化输出
     template <typename... Args> static void printf(DebugLevel level, const std::string &format, Args... args);
@@ -103,23 +97,11 @@ private:
 // 便捷宏定义
 #define DEBUG_ERROR(msg)   Utils::Debug::error(msg)
 #define DEBUG_WARN(msg)    Utils::Debug::warn(msg)
-#define DEBUG_INFO(msg)    Utils::Debug::info(msg)
 #define DEBUG_DEBUG(msg)   Utils::Debug::debug(msg)
-#define DEBUG_VERBOSE(msg) Utils::Debug::verbose(msg)
 
 #define DEBUG_ERROR_CAT(cat, msg)   Utils::Debug::error(cat, msg)
 #define DEBUG_WARN_CAT(cat, msg)    Utils::Debug::warn(cat, msg)
-#define DEBUG_INFO_CAT(cat, msg)    Utils::Debug::info(cat, msg)
 #define DEBUG_DEBUG_CAT(cat, msg)   Utils::Debug::debug(cat, msg)
-#define DEBUG_VERBOSE_CAT(cat, msg) Utils::Debug::verbose(cat, msg)
-
-// 条件调试宏
-#define DEBUG_IF(condition, level, msg)                                                                                                              \
-    do                                                                                                                                               \
-    {                                                                                                                                                \
-        if (condition)                                                                                                                               \
-            Utils::Debug::print(level, msg);                                                                                                         \
-    } while (0)
 
 } // namespace Utils
 

@@ -35,7 +35,6 @@ static string argInputFile;
 static string argOutputFile;
 static string argLogFile;
 static bool   argDebug = false;
-static bool   argVerbose = false;
 static string baseFileName; // 用于存储输入文件的基本名称（不包含扩展名）
 static fs::path outputDir;  // 用于存储输出目录路径
 static bool   argNoOutputDir = false; // 禁用创建输出目录
@@ -138,10 +137,8 @@ void parseArgs(int argc, char **argv)
             argOutputFile = optarg;
             break;
         case 'd':
-            argDebug = true;
-            break;
         case 'v':
-            argVerbose = true;
+            argDebug = true;
             break;
         case 'l':
             argLogFile = optarg;
@@ -206,18 +203,9 @@ void parseArgs(int argc, char **argv)
 
 void setupDebug()
 {
-    // 设置调试级别
-    if (argVerbose)
-    {
-        Utils::Debug::setDebugLevel(Utils::DebugLevel::VERBOSE);
-    }
-    else if (argDebug)
+    if (argDebug)
     {
         Utils::Debug::setDebugLevel(Utils::DebugLevel::DEBUG);
-    }
-    else
-    {
-        Utils::Debug::setDebugLevel(Utils::DebugLevel::INFO);
     }
 
     // 设置日志文件
@@ -225,7 +213,7 @@ void setupDebug()
     {
         Utils::Debug::setLogFile(argLogFile);
     }
-    else if (argDebug || argVerbose) // 只在启用调试或详细模式时自动创建日志文件
+    else if (argDebug) // 只在启用调试或详细模式时自动创建日志文件
     {
         // 如果没有指定日志文件，但启用了调试，使用默认的日志文件名
         fs::path logPath = outputDir / (baseFileName + ".log");
@@ -468,7 +456,6 @@ int main(int argc, char **argv)
         if (optLevel & OPT_MIR) {
             MIR::MIROptimizer mirOptimizer;
             mirOptimizer.optimize(machineModule.get());
-        } else {
         }
 
 
@@ -512,8 +499,7 @@ int main(int argc, char **argv)
         if (optLevel & OPT_ASM) {
             Target::ARM::ARMOptimizer armOptimizer;
             //armOptimizer.optimize(armModule.get(), 1); // 使用优化级别1
-        } else {
-        }
+        } 
 
         // 1. ReplaceAllocas（RA前）：vreg → FrameIndex
         for (auto& func : armModule->getFunctions()) {
@@ -536,7 +522,6 @@ int main(int argc, char **argv)
         }
         
         if (!regAllocSuccess) {
-        } else {
         }
        
 
@@ -598,7 +583,6 @@ int main(int argc, char **argv)
         if (optLevel & OPT_ASM) {
             // 这里可以添加汇编优化的实现
             // 目前先简单复制原始汇编代码
-        } else {
         }
         
         // 保存优化后的汇编代码
