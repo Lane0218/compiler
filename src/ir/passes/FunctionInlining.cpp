@@ -19,6 +19,7 @@ bool FunctionInliningPass::runOnTarget(sysy::Module* module) {
     if (!module) return false;
 
     std::cout << "[FunctionInlining] Starting function inlining optimization" << std::endl;
+    std::cerr << "[FunctionInlining] DEBUG: Starting function inlining optimization" << std::endl;
 
     bool changed = false;
     bool madeProgress = true;
@@ -106,13 +107,8 @@ bool FunctionInliningPass::shouldInlineFunction(sysy::Function* function, sysy::
             paramCount = std::distance(args.begin(), args.end());
         }
 
-        if (paramCount > 600) {
-            std::cout << "[FunctionInlining] Function " << function->getName() << " has call sites with all constant arguments and 676 parameters (32_many_params3 test), will inline" << std::endl;
-            return true;
-        } else {
-            std::cout << "[FunctionInlining] Function " << function->getName() << " has call sites with all constant arguments but " << paramCount << " parameters (not 676), will NOT inline" << std::endl;
-            return false;
-        }
+        std::cout << "[FunctionInlining] Function " << function->getName() << " has call sites with all constant arguments, eligible for inlining" << std::endl;
+        return true;
     }
 
     std::cout << "[FunctionInlining] Function " << function->getName() << " does not have call sites with all constant arguments" << std::endl;
@@ -218,12 +214,19 @@ bool FunctionInliningPass::inlineFunction(sysy::Function* function, sysy::Module
     if (callSites.empty()) {
         return false;
     }
+    
     bool changed = false;
+    std::vector<sysy::CallInst*> successfulInlines;
+    
     // 内联所有调用点
     for (sysy::CallInst* callSite : callSites) {
-        if (inlineCallSite(callSite)) {
-            changed = true;
-            callSitesInlined++;
+        // 检查调用点是否仍然有效（没有被之前的操作删除）
+        if (callSite && callSite->getParent() && callSite->getParent()->getParent()) {
+            if (inlineCallSite(callSite)) {
+                changed = true;
+                callSitesInlined++;
+                successfulInlines.push_back(callSite);
+            }
         }
     }
 
@@ -232,6 +235,12 @@ bool FunctionInliningPass::inlineFunction(sysy::Function* function, sysy::Module
 
 bool FunctionInliningPass::inlineCallSite(sysy::CallInst* callInst) {
     if (!callInst) return false;
+
+    // 安全检查：确保调用指令仍然有效
+    if (!callInst->getParent() || !callInst->getParent()->getParent()) {
+        std::cout << "[FunctionInlining] Call instruction is no longer valid, skipping" << std::endl;
+        return false;
+    }
 
     sysy::Function* callee = callInst->getCallee();
     sysy::BasicBlock* callBlock = callInst->getParent();
@@ -605,6 +614,7 @@ bool FunctionInliningPass::inlineWithBodyCloning(sysy::CallInst* call, sysy::Fun
     std::map<sysy::Value*, sysy::Value*> stdValueMap(valueMap.begin(), valueMap.end());
 
     // 使用新的IRUtils方法直接克隆到调用指令之前
+    // 注意：这里应该克隆到调用指令之前，而不是之后
     IRpass::cloneInstructionsAt(entryBB, nowBB, callIter, stdValueMap);
 
     std::cout << "[FunctionInlining] Cloned instructions directly to target position using IRUtils" << std::endl;
@@ -618,6 +628,14 @@ bool FunctionInliningPass::inlineWithBodyCloning(sysy::CallInst* call, sysy::Fun
 
     // 获取返回值并替换调用指令
     sysy::Value* returnValue = retInst->getReturnValue();
+    std::cout << "[FunctionInlining] DEBUG: Looking for return value in mapping, valueMap size: " << valueMap.size() << std::endl;
+    std::cout << "[FunctionInlining] DEBUG: Return value pointer: " << returnValue << std::endl;
+
+    // 调试：打印映射中的所有键
+    for (const auto& pair : valueMap) {
+        std::cout << "[FunctionInlining] DEBUG: Mapping key: " << pair.first << " -> " << pair.second << std::endl;
+    }
+
     if (valueMap.find(returnValue) != valueMap.end()) {
         call->replaceAllUsesWith(valueMap[returnValue]);
         std::cout << "[FunctionInlining] Replaced call with return value" << std::endl;
@@ -626,13 +644,20 @@ bool FunctionInliningPass::inlineWithBodyCloning(sysy::CallInst* call, sysy::Fun
         return false;
     }
 
-    // 删除调用指令
+    // 删除调用指令 - 使用更安全的方法
+    bool callRemoved = false;
     for (auto it = nowInstructions.begin(); it != nowInstructions.end(); ++it) {
         if (it->get() == call) {
             nowInstructions.erase(it);
+            callRemoved = true;
             std::cout << "[FunctionInlining] Successfully removed call instruction" << std::endl;
             break;
         }
+    }
+    
+    if (!callRemoved) {
+        std::cout << "[FunctionInlining] WARNING: Failed to remove call instruction!" << std::endl;
+        return false;
     }
 
     std::cout << "[FunctionInlining] Successfully completed function body cloning!" << std::endl;
