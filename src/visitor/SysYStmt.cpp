@@ -35,7 +35,7 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
         if (expResult.has_value())
         {
             exp = std::any_cast<Value *>(expResult);
-            cerr<<"expResult:"<<exp->getType()->kind<<endl;
+            // cerr<<"expResult:"<<exp->getType()->kind<<endl;
         }
     }
     // 获取当前基本块
