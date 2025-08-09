@@ -53,7 +53,7 @@ std::unique_ptr<MachineModule> MIRBuilder::lowerModule(sysy::Module *irModule)
 
 
         // 打印统计信息
-        if (Utils::Debug::shouldPrint(Utils::DebugLevel::INFO))
+        if (Utils::Debug::shouldPrint(Utils::DebugLevel::DEBUG))
         {
             printStatistics();
         }

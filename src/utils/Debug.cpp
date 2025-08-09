@@ -9,7 +9,7 @@ namespace Utils
 {
 
 // 静态成员初始化
-DebugLevel                     Debug::currentLevel = DebugLevel::INFO;
+DebugLevel                     Debug::currentLevel = DebugLevel::DEBUG;
 std::unique_ptr<std::ofstream> Debug::logFile = nullptr;
 bool                           Debug::enableConsole = true;
 bool                           Debug::enableFile = false;
@@ -79,19 +79,9 @@ void Debug::warn(const std::string &msg)
     print(DebugLevel::WARN, msg);
 }
 
-void Debug::info(const std::string &msg)
-{
-    print(DebugLevel::INFO, msg);
-}
-
 void Debug::debug(const std::string &msg)
 {
     print(DebugLevel::DEBUG, msg);
-}
-
-void Debug::verbose(const std::string &msg)
-{
-    print(DebugLevel::VERBOSE, msg);
 }
 
 void Debug::error(DebugCategory category, const std::string &msg)
@@ -104,19 +94,10 @@ void Debug::warn(DebugCategory category, const std::string &msg)
     print(DebugLevel::WARN, category, msg);
 }
 
-void Debug::info(DebugCategory category, const std::string &msg)
-{
-    print(DebugLevel::INFO, category, msg);
-}
 
 void Debug::debug(DebugCategory category, const std::string &msg)
 {
     print(DebugLevel::DEBUG, category, msg);
-}
-
-void Debug::verbose(DebugCategory category, const std::string &msg)
-{
-    print(DebugLevel::VERBOSE, category, msg);
 }
 
 std::string Debug::levelToString(DebugLevel level)
@@ -129,12 +110,8 @@ std::string Debug::levelToString(DebugLevel level)
         return "ERROR";
     case DebugLevel::WARN:
         return "WARN";
-    case DebugLevel::INFO:
-        return "INFO";
     case DebugLevel::DEBUG:
         return "DEBUG";
-    case DebugLevel::VERBOSE:
-        return "VERBOSE";
     default:
         return "UNKNOWN";
     }
