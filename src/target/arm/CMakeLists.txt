@@ -12,11 +12,7 @@ set(ARM_SRCS
     ARMOptimizationManager.cpp
     ARMPreRegAllocOptimizer.cpp
     ARMPostRegAllocOptimizer.cpp
-    # 保留旧的优化器作为备份（已移动到backup文件夹）
-    # ARMOptimizer.cpp
-    passes/ARMInstructionCombining.cpp
-    passes/ARMPeepholeOptimization.cpp
-    # 新的分析和寄存器分配模块
+    # 分析和寄存器分配模块（保留）
     passes/analysis/ARMAnalysisInfo.cpp
     passes/analysis/ARMControlFlowAnalysis.cpp
     passes/analysis/ARMLivenessAnalysis.cpp
