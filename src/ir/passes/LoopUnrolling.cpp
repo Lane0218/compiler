@@ -890,49 +890,21 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         // 现在修复exit块，创建PHI节点来合并主循环和epilogue的结果
         if (newSumPhi && currentEpiSum) {
             DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 在exit块中创建PHI节点合并主循环和epilogue结果");
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] newSumPhi地址: " + std::to_string(reinterpret_cast<uintptr_t>(newSumPhi)));
 
-            // 保存exit块中的原始指令（除了返回指令）
-            std::vector<std::unique_ptr<sysy::Instruction>> originalInstructions;
+            // 清空exit块中的所有指令
             auto& exitInsts = exit->getInstructions();
+            exitInsts.clear();
 
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块原始指令数量: " + std::to_string(exitInsts.size()));
-
-            // 保存所有指令，包括返回指令
-            auto it = exitInsts.begin();
-            while (it != exitInsts.end()) {
-                originalInstructions.push_back(std::move(*it));
-                it = exitInsts.erase(it);
-            }
-
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 保存的原始指令数量: " + std::to_string(originalInstructions.size()));
-
-            // 在exit块开头创建PHI节点
+            // 在exit块开头创建PHI节点来合并主循环和epilogue的结果
             IRBuilder exitBuilder(exit);
             sysy::PhiInst* finalSumPhi = exitBuilder.createPhiInst(newSumPhi->getType());
             finalSumPhi->addIncoming(newSumPhi, newHeader);  // 来自主循环
             finalSumPhi->addIncoming(currentEpiSum, epilogueBlock);  // 来自epilogue
 
-            // 恢复原始指令，但是更新其中对第二个循环结果的引用
-            for (auto& inst : originalInstructions) {
-                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 处理原始指令，操作数数量: " + std::to_string(inst->getNumOperands()));
+            // 直接创建返回指令，返回合并后的PHI节点值
+            exitBuilder.createReturnInst(finalSumPhi);
 
-                // 更新指令中对第二个循环结果的引用
-                for (int i = 0; i < inst->getNumOperands(); ++i) {
-                    sysy::Value* operand = inst->getOperand(i);
-                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 检查操作数 " + std::to_string(i) + "，地址: " + std::to_string(reinterpret_cast<uintptr_t>(operand)));
-
-                    // 将对第二个循环原始PHI节点的引用更新为合并后的PHI节点
-                    // sumPhi是第二个循环的原始sum PHI节点，应该替换为finalSumPhi
-                    if (operand == sumPhi) {
-                        inst->setOperand(i, finalSumPhi);
-                        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 更新指令操作数：原始sumPhi -> 合并PHI");
-                    }
-                }
-                exit->getInstructions().push_back(std::move(inst));
-            }
-
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块PHI节点和原始指令恢复成功");
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块重建完成：创建PHI节点合并结果并返回");
         }
 
         // 手动排列基本块顺序，确保epilogue在exit之前
