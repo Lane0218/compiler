@@ -5,14 +5,14 @@ set(IR_ANALYSIS_SOURCES
     IRLivenessAnalysis.cpp
     DominatorTree.cpp
     LoopAnalysis.cpp
-    # ParallelizabilityAnalysis.cpp  # 暂时禁用，等待修复编译错误
+    ParallelizabilityAnalysis.cpp
 )
 
 set(IR_ANALYSIS_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/analysis/DominatorTree.h
     ${CMAKE_SOURCE_DIR}/include/ir/analysis/IRLivenessAnalysis.h
     ${CMAKE_SOURCE_DIR}/include/ir/analysis/LoopAnalysis.h
-    ${CMAKE_SOURCE_DIR}/include/ir/passes/Parallelization/ParallelizabilityAnalysis.h
+    ${CMAKE_SOURCE_DIR}/include/ir/analysis/ParallelizabilityAnalysis.h
 )
 
 # 创建静态库

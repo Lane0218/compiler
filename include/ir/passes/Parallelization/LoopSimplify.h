@@ -8,8 +8,8 @@
 
 namespace IRpass {
 
-// 循环信息结构（重命名避免冲突）
-struct ParallelParallelLoopInfo {
+// 循环信息结构
+struct ParallelLoopInfo {
     sysy::BasicBlock* header;           // 循环头
     sysy::BasicBlock* preheader;       // 前置块
     sysy::BasicBlock* latch;           // 回边块
