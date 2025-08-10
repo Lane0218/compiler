@@ -308,17 +308,35 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         }
     }
 
+    // 从归纳变量PHI节点的incoming value分析步长
     sysy::ConstantValue* step = nullptr;
-    for (auto& instPtr : latch->getInstructions()) {
-        if (auto* binOp = dynamic_cast<sysy::BinaryInst*>(instPtr.get())) {
-            if (binOp->getKind() == sysy::Value::kAdd) {
-                if (binOp->getOperand(1)->getKind() == sysy::Value::kConstant) {
-                    step = dynamic_cast<sysy::ConstantValue*>(binOp->getOperand(1));
-                    break;
-                }
+
+    // 找到来自latch的incoming value
+    sysy::Value* latchIncoming = nullptr;
+    for (int i = 0; i < iv->getNumIncomings(); ++i) {
+        if (iv->getIncomingBlock(i) == latch) {
+            latchIncoming = iv->getIncomingValue(i);
+            break;
+        }
+    }
+
+    if (!latchIncoming) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 未找到来自latch的incoming value，跳过");
+        return;
+    }
+
+    // 分析latchIncoming是如何从iv计算出来的
+    if (auto* binOp = dynamic_cast<sysy::BinaryInst*>(latchIncoming)) {
+        if (binOp->getKind() == sysy::Value::kAdd) {
+            // 检查是否是 iv + constant 的形式
+            if (binOp->getOperand(0) == iv && binOp->getOperand(1)->getKind() == sysy::Value::kConstant) {
+                step = dynamic_cast<sysy::ConstantValue*>(binOp->getOperand(1));
+            } else if (binOp->getOperand(1) == iv && binOp->getOperand(0)->getKind() == sysy::Value::kConstant) {
+                step = dynamic_cast<sysy::ConstantValue*>(binOp->getOperand(0));
             }
         }
     }
+
     if (!step) {
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步长不是常量，跳过");
         return;
@@ -379,41 +397,43 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     func->insertBasicBlockBefore(newHeader, header);
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 新循环头创建成功，插入在原header之前");
 
-    // 4. 新归纳变量和其他PHI变量
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤4: 创建新PHI变量");
-    IRBuilder builder(newHeader);
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] IRBuilder创建成功");
-
-    // 创建归纳变量PHI
-    sysy::PhiInst* newIV = builder.createPhiInst(init->getType());
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 新归纳变量PHI指令创建成功");
-    newIV->addIncoming(init, preheader);
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 新归纳变量PHI指令添加incoming成功");
-
-    // 创建sum变量PHI
-    sysy::PhiInst* newSumPhi = nullptr;
-    if (sumPhi) {
-        newSumPhi = builder.createPhiInst(sumPhi->getType());
-        sysy::Value* sumInitValue = phiInitValues[sumPhi];
-        newSumPhi->addIncoming(sumInitValue, preheader);
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 新sum变量PHI指令创建成功");
-    }
-
-    // 4.5. 复制原循环头中的非PHI、非终结指令
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始复制原循环头中的非PHI、非终结指令");
+    // 4. 使用cloneInstructionsAt复制原循环头中的所有指令
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤4: 复制原循环头中的所有指令");
     std::map<sysy::Value*, sysy::Value*> headerValueMap;
 
-    // 建立PHI节点的映射关系
-    headerValueMap[iv] = newIV;
-    if (sumPhi && newSumPhi) {
-        headerValueMap[sumPhi] = newSumPhi;
-    }
-
-    // 直接使用cloneInstructionsAt复制原循环头中的非PHI、非终结指令
+    // 使用cloneInstructionsAt复制原循环头中的所有指令（包括PHI指令）
     auto insertPos = newHeader->getInstructions().end();
     IRpass::cloneInstructionsAt(header, newHeader, insertPos, headerValueMap);
 
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 原循环头指令复制完成");
+
+    // 从复制的指令中找到新的归纳变量PHI、其他PHI变量和比较指令
+    sysy::PhiInst* newIV = nullptr;
+    sysy::PhiInst* newSumPhi = nullptr;
+    sysy::Instruction* newCmp = nullptr;
+
+    for (auto& pair : headerValueMap) {
+        if (pair.first == iv) {
+            newIV = dynamic_cast<sysy::PhiInst*>(pair.second);
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到新归纳变量PHI");
+        } else if (sumPhi && pair.first == sumPhi) {
+            newSumPhi = dynamic_cast<sysy::PhiInst*>(pair.second);
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到新sum变量PHI");
+        } else if (pair.first == cmp) {
+            newCmp = dynamic_cast<sysy::Instruction*>(pair.second);
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到新比较指令");
+        }
+    }
+
+    if (!newIV) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 错误：未找到新归纳变量PHI");
+        return;
+    }
+
+    if (!newCmp) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 错误：未找到新比较指令");
+        return;
+    }
 
     // 5. 步长增量
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤5: 计算步长增量");
@@ -450,6 +470,30 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到整数终值: " + std::to_string(endConst->getInt()));
     }
 
+    // 6.5. 修改复制的比较指令中的常量值，避免创建额外的展开条件检查
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤6.5: 修改比较指令中的常量值");
+    if (remain > 0) {
+        // 有epilogue的情况：需要修改比较指令中的终值
+        // 原条件：i < 10，新条件：i < 8 (主循环处理前8次迭代，剩余2次由epilogue处理)
+        // 计算公式：endConst - endConst % unrollFactor
+        int mainLoopIterations = endConst->getInt() - (endConst->getInt() % unrollFactor);
+        sysy::ConstantValue* newEndValue = sysy::ConstantValue::get(mainLoopIterations);
+
+        // 找到比较指令中的常量操作数并替换
+        for (int i = 0; i < newCmp->getNumOperands(); ++i) {
+            sysy::Value* operand = newCmp->getOperand(i);
+            if (operand && operand->getKind() == sysy::Value::kConstant) {
+                sysy::ConstantValue* constOperand = dynamic_cast<sysy::ConstantValue*>(operand);
+                if (constOperand && constOperand->isI32() && constOperand->getInt() == endConst->getInt()) {
+                    newCmp->setOperand(i, newEndValue);
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 修改比较指令操作数 " + std::to_string(i) +
+                                  " 从 " + std::to_string(endConst->getInt()) + " 到 " + std::to_string(newEndValue->getInt()));
+                    break;
+                }
+            }
+        }
+    }
+
     // 8. 重定向preheader到新循环 - 在创建完整结构后再处理
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤8: 准备重定向preheader");
     auto* preTerm = preheader->getTerminator();
@@ -465,7 +509,7 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
 
     // 9. 创建展开后的循环体 - 在原latch位置插入
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤9: 创建展开后的循环体");
-    std::string unrolledBodyName = latch->getName() + ".unrolled_body";
+    std::string unrolledBodyName = latch->getName() + ".unrolled";
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 展开体名称: " + unrolledBodyName);
     sysy::BasicBlock* unrolledBody = new sysy::BasicBlock(unrolledBodyName);
     func->insertBasicBlockBefore(unrolledBody, latch);
@@ -625,43 +669,10 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     // 重新获取builder来操作newHeader
     IRBuilder headerBuilder(newHeader);
 
-    // 对于部分展开，需要修改条件检查
-    // 原条件：i <= end
-    // 新条件：i + unrollFactor <= end + 1，即检查是否还有足够的迭代次数
-    sysy::Value* condition;
-    if (remain > 0) {
-        // 有epilogue的情况：检查是否还有足够的迭代次数执行完整的展开块
-        sysy::ConstantValue* unrollFactorConst = sysy::ConstantValue::get(unrollFactor);
-        sysy::Value* nextIVAfterUnroll = headerBuilder.createBinaryInst(
-            sysy::Value::kAdd,
-            newIV->getType(),
-            newIV,
-            unrollFactorConst
-        );
-
-        // 检查 nextIVAfterUnroll <= endConst + 1
-        // 注意：此时endConst已经通过类型检查，确保是整数类型
-        // 但需要再次确认，因为isFloatLoop可能在步长检查后被修改
-        if (!endConst->isI32() && !endConst->isInt()) {
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 终值不是整数类型，无法创建epilogue条件，跳过");
-            return;
-        }
-        sysy::ConstantValue* endPlusOne = sysy::ConstantValue::get(endConst->getInt() + 1);
-        condition = headerBuilder.createBinaryInst(
-            sysy::Value::kICmpLE,
-            cmp->getType(),
-            nextIVAfterUnroll,
-            endPlusOne
-        );
-    } else {
-        // 没有epilogue的情况：使用原条件
-        condition = headerBuilder.createBinaryInst(
-            cmp->getKind(),
-            cmp->getType(),
-            newIV,
-            endConst
-        );
-    }
+    // 对于部分展开，直接使用修改后的比较指令作为条件
+    // 原条件：i < 10，修改后条件：i < 8 (当unrollFactor=8时)
+    sysy::Value* condition = newCmp;
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 使用修改后的比较指令作为条件");
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 条件检查创建成功");
 
     // 调试：检查关键变量的状态 - 分步检查避免段错误
@@ -679,10 +690,31 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     if (remain > 0) {
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始创建epilogue块");
         // 使用唯一的命名避免重名问题
-        std::string epilogueName = header->getName() + ".epilogue_" + std::to_string(unrollFactor);
+        std::string epilogueName = header->getName() + ".epilogue";
         epilogueBlock = new sysy::BasicBlock(epilogueName);
-        func->insertBasicBlockBefore(epilogueBlock, exit);
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue块创建结果：" + std::string(epilogueBlock ? "成功" : "失败") + "，插入在exit之前");
+
+        // 找到unrolledBody的下一个块，然后在其之前插入epilogue
+        // 这样epilogue就会在unrolledBody之后
+        sysy::BasicBlock* nextBlock = nullptr;
+        auto blocks = func->getBasicBlocks();
+        for (auto it = blocks.begin(); it != blocks.end(); ++it) {
+            if (it->get() == unrolledBody) {
+                auto nextIt = std::next(it);
+                if (nextIt != blocks.end()) {
+                    nextBlock = nextIt->get();
+                }
+                break;
+            }
+        }
+
+        if (nextBlock) {
+            func->insertBasicBlockBefore(epilogueBlock, nextBlock);
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue块创建结果：成功，插入在" + nextBlock->getName() + "之前");
+        } else {
+            // 如果unrolledBody是最后一个块，直接添加到末尾
+            func->addBasicBlock(epilogueBlock);
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue块创建结果：成功，添加到函数末尾");
+        }
 
         if (!epilogueBlock) {
             DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 创建epilogue块失败，使用原条件分支");
@@ -747,6 +779,28 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     header->removePredecessor(preheader);
     newHeader->addPredecessor(preheader);
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] preheader重定向完成");
+
+    // 步骤14.5: 更新其他可能指向原header的epilogue块
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤14.5: 更新其他epilogue块的跳转目标");
+    for (auto& blockPtr : func->getBasicBlocks()) {
+        auto* block = blockPtr.get();
+        if (block->getName().find(".epilogue") != std::string::npos) {
+            auto* term = block->getTerminator();
+            if (term && term->getKind() == sysy::Value::kBr) {
+                auto* uncondBr = static_cast<sysy::UncondBrInst*>(term);
+                if (uncondBr->getOperand(0) == header) {
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 更新epilogue块 " + block->getName() + " 的跳转目标");
+                    uncondBr->setOperand(0, newHeader);
+                    // 更新前驱/后继关系
+                    block->removeSuccessor(header);
+                    block->addSuccessor(newHeader);
+                    header->removePredecessor(block);
+                    newHeader->addPredecessor(block);
+                }
+            }
+        }
+    }
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue块跳转目标更新完成");
 
     // 15. 不需要单独的latch块，直接在body中处理跳转
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤15: 跳转处理完成");
@@ -1243,14 +1297,17 @@ int LoopUnrollContext::estimateTripCount(Loop* loop) {
     // 2. 判断是否为比较指令
     auto* cmp = dynamic_cast<sysy::BinaryInst*>(cond);
     if (!cmp || cmp->getKind() < sysy::Value::kICmpEQ || cmp->getKind() > sysy::Value::kICmpGE) return -1;
-    // 3. 找到PHI归纳变量
+    // 3. 找到PHI归纳变量 - 应该是在比较指令中使用的PHI
     sysy::PhiInst* iv = nullptr;
-    for (auto& instPtr : header->getInstructions()) {
-        if (auto* phi = dynamic_cast<sysy::PhiInst*>(instPtr.get())) {
+
+    // 检查比较指令的操作数，找到对应的PHI节点
+    for (int i = 0; i < 2; ++i) {
+        if (auto* phi = dynamic_cast<sysy::PhiInst*>(cmp->getOperand(i))) {
             iv = phi;
             break;
         }
     }
+
     if (!iv) return -1;
     // 4. 获取初值 - 根据incoming block来确定
     sysy::ConstantValue* init = nullptr;
@@ -1300,18 +1357,32 @@ int LoopUnrollContext::estimateTripCount(Loop* loop) {
         if (!endConst->isI32() && !endConst->isInt()) return -1;
         end = static_cast<double>(endConst->getInt());
     }
-    // 6. 获取步长
+    // 6. 从归纳变量PHI节点的incoming value分析步长
     sysy::ConstantValue* stepConst = nullptr;
-    for (auto& instPtr : latch->getInstructions()) {
-        if (auto* binOp = dynamic_cast<sysy::BinaryInst*>(instPtr.get())) {
-            if (binOp->getKind() == sysy::Value::kAdd) {
-                if (binOp->getOperand(1)->getKind() == sysy::Value::kConstant) {
-                    stepConst = dynamic_cast<sysy::ConstantValue*>(binOp->getOperand(1));
-                    break;
-                }
+
+    // 找到来自latch的incoming value
+    sysy::Value* latchIncoming = nullptr;
+    for (int i = 0; i < iv->getNumIncomings(); ++i) {
+        if (iv->getIncomingBlock(i) == latch) {
+            latchIncoming = iv->getIncomingValue(i);
+            break;
+        }
+    }
+
+    if (!latchIncoming) return -1;
+
+    // 分析latchIncoming是如何从iv计算出来的
+    if (auto* binOp = dynamic_cast<sysy::BinaryInst*>(latchIncoming)) {
+        if (binOp->getKind() == sysy::Value::kAdd) {
+            // 检查是否是 iv + constant 的形式
+            if (binOp->getOperand(0) == iv && binOp->getOperand(1)->getKind() == sysy::Value::kConstant) {
+                stepConst = dynamic_cast<sysy::ConstantValue*>(binOp->getOperand(1));
+            } else if (binOp->getOperand(1) == iv && binOp->getOperand(0)->getKind() == sysy::Value::kConstant) {
+                stepConst = dynamic_cast<sysy::ConstantValue*>(binOp->getOperand(0));
             }
         }
     }
+
     if (!stepConst) return -1;
 
     // 检查步长类型，需要与循环类型匹配
