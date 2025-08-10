@@ -52,6 +52,7 @@ enum class Opcode
     ADD, // 整数加法
     SUB, // 整数减法
     MUL, // 整数乘法
+    MADD, // 乘加指令 (Multiply-Add): Rd = (Rn × Rm) + Ra
     SDIV, // 有符号整数除法
     NEG, // 取负
     
