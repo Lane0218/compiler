@@ -115,9 +115,8 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
 
     bool changed = false;
 
-    // 暂时禁用MADD生成，深入分析语义错误原因
-    // TODO: 修复MADD优化的语义正确性问题
-    return false;
+    // 重新启用MADD生成，测试修复后的isRegisterUsedAfter方法
+    // TODO: 继续完善MADD优化的语义正确性
 
     // 查找MUL + ADD模式生成MADD指令
     for (size_t i = 0; i + 1 < bb->getInstructions().size(); i++) {
@@ -136,6 +135,19 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
             addInst->getType() == ARMInstrType::ADD &&
             mulInst->getNumOperands() >= 3 &&
             addInst->getNumOperands() >= 3) {
+
+            // 非常保守的安全检查：只在基本块末尾且没有后继块时进行优化
+            // 这避免了所有跨基本块的复杂性
+            if (i + 2 < bb->getInstructions().size()) {
+                // 如果ADD指令后面还有其他指令，跳过优化
+                continue;
+            }
+
+            const auto& successors = bb->getSuccessors();
+            if (!successors.empty()) {
+                // 如果有后继基本块，跳过优化
+                continue;
+            }
 
             const auto& mulDst = mulInst->getOperand(0);   // rx
             const auto& mulSrc1 = mulInst->getOperand(1);  // r1
@@ -271,7 +283,7 @@ bool ARMPreRegAllocInstructionCombining::isRegisterUsedAfter(ARMBasicBlock* bb, 
         return false;
     }
 
-    // 检查从startIndex开始的所有后续指令
+    // 检查从startIndex开始的当前基本块内的后续指令
     for (size_t i = startIndex; i < bb->getInstructions().size(); i++) {
         auto& inst = bb->getInstructions()[i];
         if (!inst) {
@@ -280,13 +292,31 @@ bool ARMPreRegAllocInstructionCombining::isRegisterUsedAfter(ARMBasicBlock* bb, 
 
         auto* armInst = static_cast<ARMInstruction*>(inst.get());
 
-        // 检查指令的所有操作数
+        // 检查指令是否使用了该寄存器（作为源操作数）
+        // 注意：我们需要区分def和use，只关心use
         for (size_t j = 0; j < armInst->getNumOperands(); j++) {
             const auto& operand = armInst->getOperand(j);
             if (operand.isRegister() && operand.getValue() == regId) {
-                return true;
+                // 对于大多数指令，第一个操作数是目标（def），其他是源（use）
+                // 但这个简化的分析可能不够精确
+                if (j == 0) {
+                    // 如果寄存器被重新定义，那么之前的值就不再需要了
+                    // 但为了安全起见，我们仍然认为它被"使用"了
+                    return true;
+                } else {
+                    // 寄存器作为源操作数被使用
+                    return true;
+                }
             }
         }
+    }
+
+    // 检查后继基本块（保守策略：如果有后继块，就认为寄存器可能被使用）
+    const auto& successors = bb->getSuccessors();
+    if (!successors.empty()) {
+        // 为了安全起见，如果有后继基本块，我们保守地认为寄存器可能被使用
+        // 这是一个简化的策略，避免复杂的跨基本块分析
+        return true;
     }
 
     return false;
