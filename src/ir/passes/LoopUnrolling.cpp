@@ -124,14 +124,49 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         }
     }
 
-
-
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] header: " + (header ? header->getName() : "null"));
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] latch: " + (latch ? latch->getName() : "null"));
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] preheader: " + (preheader ? preheader->getName() : "null"));
 
     sysy::BasicBlock* exit = loop->exits.empty() ? nullptr : *loop->exits.begin();
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit: " + (exit ? exit->getName() : "null"));
+
+    // 检查循环体结构：只允许简单的单块循环体
+    // 循环应该只包含header和一个latch块
+    if (loop->getBlocks().size() > 2) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 循环包含多个基本块(" +
+                       std::to_string(loop->getBlocks().size()) + ")，跳过展开以避免复杂性");
+        return;
+    }
+
+    // 检查是否包含break语句（有从循环内部直接到exit的跳转）
+    bool hasComplexControlFlow = false;
+    for (auto* block : loop->getBlocks()) {
+        if (block == header) continue; // 跳过header，它的exit跳转是正常的循环退出条件
+        auto* term = block->getTerminator();
+        if (term) {
+            // 检查是否有条件分支（除了简单的跳回header）
+            if (term->getKind() == sysy::Value::kCondBr) {
+                hasComplexControlFlow = true;
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 检测到循环体内的条件分支在块: " + block->getName());
+                break;
+            }
+            // 检查是否有跳转到exit（break语句）
+            for (int i = 0; i < term->getNumOperands(); ++i) {
+                if (term->getOperand(i) == exit) {
+                    hasComplexControlFlow = true;
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 检测到break语句在块: " + block->getName());
+                    break;
+                }
+            }
+        }
+        if (hasComplexControlFlow) break;
+    }
+
+    if (hasComplexControlFlow) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 循环包含复杂控制流，跳过展开以避免复杂性");
+        return;
+    }
 
     if (!header || !latch || !preheader || !exit) {
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 循环结构不完整，跳过展开");
@@ -179,7 +214,17 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 初值不是常量，跳过");
         return;
     }
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到初值: " + std::to_string(init->getInt()));
+    // 检查初值类型，支持整数和浮点数循环
+    bool isFloatLoop = false;
+    if (init->isI32() || init->isInt()) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到整数初值: " + std::to_string(init->getInt()));
+    } else if (init->isFloat()) {
+        isFloatLoop = true;
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到浮点数初值: " + std::to_string(init->getFloat()));
+    } else {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 初值类型不支持，跳过");
+        return;
+    }
 
     // 提前分析所有PHI变量
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 分析原循环中的所有PHI变量");
@@ -221,7 +266,39 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步长不是常量，跳过");
         return;
     }
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到步长: " + std::to_string(step->getInt()));
+    // 检查步长类型，需要与循环类型匹配
+    if (isFloatLoop) {
+        if (!step->isFloat()) {
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 浮点数循环的步长不是浮点数类型，跳过");
+            return;
+        }
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到浮点数步长: " + std::to_string(step->getFloat()));
+    } else {
+        if (!step->isI32() && !step->isInt()) {
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 整数循环的步长不是整数类型，跳过");
+            return;
+        }
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到整数步长: " + std::to_string(step->getInt()));
+    }
+
+    // 如果步长是浮点数，无论初值类型如何，都将循环标记为浮点数循环
+    if (step->isFloat()) {
+        isFloatLoop = true;
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 检测到浮点数步长，将循环标记为浮点数循环");
+    }
+
+    // 对于浮点数循环，暂时跳过展开（需要更复杂的处理）
+    if (isFloatLoop) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 浮点数循环展开暂未完全实现，跳过");
+        return;
+    }
+
+    // 确保步长是整数类型再调用getInt()
+    if (!step->isI32() && !step->isInt()) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步长不是整数类型，无法获取整数值，跳过");
+        return;
+    }
+
     int stride = step->getInt();
     int unrollFactor = getBestUnrollFactor(loop);
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 展开因子: " + std::to_string(unrollFactor));
@@ -285,7 +362,20 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 终值不是常量，跳过");
         return;
     }
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到终值: " + std::to_string(endConst->getInt()));
+    // 检查终值类型，需要与循环类型匹配
+    if (isFloatLoop) {
+        if (!endConst->isFloat()) {
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 浮点数循环的终值不是浮点数类型，跳过");
+            return;
+        }
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到浮点数终值: " + std::to_string(endConst->getFloat()));
+    } else {
+        if (!endConst->isI32() && !endConst->isInt()) {
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 整数循环的终值不是整数类型，跳过");
+            return;
+        }
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到整数终值: " + std::to_string(endConst->getInt()));
+    }
 
     // 8. 重定向preheader到新循环 - 在创建完整结构后再处理
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤8: 准备重定向preheader");
@@ -477,6 +567,12 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         );
 
         // 检查 nextIVAfterUnroll <= endConst + 1
+        // 注意：此时endConst已经通过类型检查，确保是整数类型
+        // 但需要再次确认，因为isFloatLoop可能在步长检查后被修改
+        if (!endConst->isI32() && !endConst->isInt()) {
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 终值不是整数类型，无法创建epilogue条件，跳过");
+            return;
+        }
         sysy::ConstantValue* endPlusOne = sysy::ConstantValue::get(endConst->getInt() + 1);
         condition = headerBuilder.createBinaryInst(
             sysy::Value::kICmpLE,
@@ -634,6 +730,12 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         IRBuilder epiBuilder(epilogueBlock);
 
         // 计算epilogue的起始IV值
+        // 注意：此时init已经通过类型检查，确保是整数类型
+        // 但需要再次确认，因为isFloatLoop可能在步长检查后被修改
+        if (!init->isI32() && !init->isInt()) {
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 初值不是整数类型，无法创建epilogue，跳过");
+            goto skip_epilogue;
+        }
         int start = init->getInt();
         int startVal = start + unrollFactor * (tripCount / unrollFactor) * stride;
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue起始IV值: " + std::to_string(startVal));
@@ -1000,7 +1102,18 @@ int LoopUnrollContext::estimateTripCount(Loop* loop) {
     // 4. 获取初值
     auto* init = dynamic_cast<sysy::ConstantValue*>(iv->getIncomingValue(0));
     if (!init) return -1;
-    int64_t start = init->getInt();
+
+    // 检查初值类型，支持整数和浮点数循环
+    bool isFloatLoop = false;
+    double start = 0.0;
+    if (init->isI32() || init->isInt()) {
+        start = static_cast<double>(init->getInt());
+    } else if (init->isFloat()) {
+        isFloatLoop = true;
+        start = static_cast<double>(init->getFloat());
+    } else {
+        return -1; // 不支持的类型
+    }
     // 5. 获取终值
     sysy::ConstantValue* endConst = nullptr;
     if (cmp->getOperand(0) == iv && cmp->getOperand(1)->getKind() == sysy::Value::kConstant) {
@@ -1009,7 +1122,16 @@ int LoopUnrollContext::estimateTripCount(Loop* loop) {
         endConst = dynamic_cast<sysy::ConstantValue*>(cmp->getOperand(0));
     }
     if (!endConst) return -1;
-    int64_t end = endConst->getInt();
+
+    // 检查终值类型，需要与循环类型匹配
+    double end = 0.0;
+    if (isFloatLoop) {
+        if (!endConst->isFloat()) return -1;
+        end = static_cast<double>(endConst->getFloat());
+    } else {
+        if (!endConst->isI32() && !endConst->isInt()) return -1;
+        end = static_cast<double>(endConst->getInt());
+    }
     // 6. 获取步长
     sysy::ConstantValue* stepConst = nullptr;
     for (auto& instPtr : latch->getInstructions()) {
@@ -1023,27 +1145,49 @@ int LoopUnrollContext::estimateTripCount(Loop* loop) {
         }
     }
     if (!stepConst) return -1;
-    int64_t step = stepConst->getInt();
-    if (step == 0) return -1;
+
+    // 检查步长类型，需要与循环类型匹配
+    double step = 0.0;
+    if (isFloatLoop) {
+        if (!stepConst->isFloat()) return -1;
+        step = static_cast<double>(stepConst->getFloat());
+    } else {
+        if (!stepConst->isI32() && !stepConst->isInt()) return -1;
+        step = static_cast<double>(stepConst->getInt());
+    }
+    if (step == 0.0) return -1;
+
     // 7. 根据比较类型计算trip count
-    int64_t tripCount = -1;
+    double tripCount = -1.0;
     switch (cmp->getKind()) {
         case sysy::Value::kICmpLT:
-            tripCount = (end - start + step - 1) / step;
+        case sysy::Value::kFCmpLT:
+            tripCount = (end - start) / step;
             break;
         case sysy::Value::kICmpLE:
+        case sysy::Value::kFCmpLE:
             tripCount = (end - start + step) / step;
             break;
         case sysy::Value::kICmpGT:
-            tripCount = (start - end + step - 1) / step;
+        case sysy::Value::kFCmpGT:
+            tripCount = (start - end) / step;
             break;
         case sysy::Value::kICmpGE:
+        case sysy::Value::kFCmpGE:
             tripCount = (start - end + step) / step;
             break;
         default:
             return -1;
     }
-    if (tripCount <= 0) return -1;
+
+    if (tripCount <= 0.0) return -1;
+
+    // 对于浮点数循环，由于精度问题，我们保守估计
+    if (isFloatLoop) {
+        // 浮点数循环的迭代次数估计可能不准确，限制最大值
+        return static_cast<int>(std::min(tripCount, 100.0));
+    }
+
     return static_cast<int>(tripCount);
 }
 
@@ -1090,6 +1234,18 @@ void LoopUnrollContext::fullUnroll(Loop* loop, sysy::Function* func, int tripCou
         return;
     }
 
+    // 检查初值类型，支持整数和浮点数循环
+    bool isFloatLoop = false;
+    if (init->isI32() || init->isInt()) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：找到整数初值");
+    } else if (init->isFloat()) {
+        isFloatLoop = true;
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：找到浮点数初值");
+    } else {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：初值类型不支持");
+        return;
+    }
+
     // 获取步长
     sysy::ConstantValue* step = nullptr;
     for (auto& instPtr : latch->getInstructions()) {
@@ -1104,6 +1260,25 @@ void LoopUnrollContext::fullUnroll(Loop* loop, sysy::Function* func, int tripCou
     }
     if (!step) {
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：步长不是常量");
+        return;
+    }
+
+    // 检查步长类型，需要与循环类型匹配
+    if (isFloatLoop) {
+        if (!step->isFloat()) {
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：浮点数循环的步长不是浮点数类型");
+            return;
+        }
+    } else {
+        if (!step->isI32() && !step->isInt()) {
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：整数循环的步长不是整数类型");
+            return;
+        }
+    }
+
+    // 对于浮点数循环，暂时跳过完全展开（需要更复杂的处理）
+    if (isFloatLoop) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：浮点数循环暂未完全实现，跳过");
         return;
     }
 
@@ -1125,6 +1300,12 @@ void LoopUnrollContext::fullUnroll(Loop* loop, sysy::Function* func, int tripCou
     }
 
     // 展开所有迭代
+    // 注意：此时init已经通过类型检查，确保是整数类型
+    // 但需要再次确认，因为可能存在类型不一致的情况
+    if (!init->isI32() && !init->isInt()) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：初值不是整数类型，跳过");
+        return;
+    }
     int currentIV = init->getInt();
     for (int i = 0; i < tripCount; i++) {
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开迭代 " + std::to_string(i) + ", IV=" + std::to_string(currentIV));
@@ -1152,6 +1333,12 @@ void LoopUnrollContext::fullUnroll(Loop* loop, sysy::Function* func, int tripCou
             }
         }
 
+        // 注意：此时step已经通过类型检查，确保是整数类型
+        // 但需要再次确认，因为可能存在类型不一致的情况
+        if (!step->isI32() && !step->isInt()) {
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：步长不是整数类型，跳过剩余迭代");
+            break;
+        }
         currentIV += step->getInt();
     }
 
