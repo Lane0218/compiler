@@ -10,6 +10,11 @@
 #include "passes/TailRecursionElimination.h"
 #include "passes/FunctionInlining.h"
 #include "passes/AutoParallelization.h"
+// 暂时禁用并行化Pass的头文件包含，等待修复编译错误
+// #include "passes/Parallelization/LoopSimplify.h"
+// #include "passes/Parallelization/ParallelizabilityAnalysis.h"
+// #include "passes/Parallelization/LoopBodyExtract.h"
+// #include "passes/Parallelization/LoopParallel.h"
 #include "Debug.h"
 #include <iostream>
 
@@ -44,15 +49,23 @@ void IROptimizer::setupDefaultPasses() {
     passManager->addPass(std::make_unique<ArrayStoreToLoadPass>()); // 数组Store-to-Load传播
     passManager->addPass(std::make_unique<TailRecursionEliminationPass>()); // 尾递归优化 - 重新启用
     passManager->addPass(std::make_unique<FunctionInliningPass>()); // 函数内联优化 - 在常量传播之前运行
-    //passManager->addPass(std::make_unique<CSE>()); // 公共子表达式消除
-    //passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
-    //passManager->addPass(std::make_unique<SimplifyCFG>()); // 简化控制流图 - 必须在循环优化前运行以清理CFG
-    //passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
+    passManager->addPass(std::make_unique<CSE>()); // 公共子表达式消除
+    passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
+    passManager->addPass(std::make_unique<SimplifyCFG>()); // 简化控制流图 - 必须在循环优化前运行以清理CFG
+    passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
 
-    // 添加自动并行化Pass - 在其他循环优化之后运行
-    // passManager->addPass(std::make_unique<SimpleAutoParallelizationPass>());
+    // 添加完整的并行化Pass管线（暂时禁用，等待修复编译错误）
+    std::cout << "[IROptimizer] Parallelization passes available but disabled for compilation" << std::endl;
+    // passManager->addPass(std::make_unique<LoopSimplifyPass>());           // 循环规范化
+    // passManager->addPass(std::make_unique<ParallelizabilityAnalysisPass>()); // 并行化分析
+    // passManager->addPass(std::make_unique<LoopBodyExtractPass>());        // 循环体提取
+    // passManager->addPass(std::make_unique<ParallelBodyExtractPass>());    // 并行体提取
+    // passManager->addPass(std::make_unique<LoopParallelPass>());           // 并行调度生成
 
-    //passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
+    // 保留原有的简单并行化作为备选
+    //passManager->addPass(std::make_unique<SimpleAutoParallelizationPass>());
+
+    passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
 
 
 
