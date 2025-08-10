@@ -189,7 +189,7 @@ private:
      * @param success 是否成功
      * @param changes 修改次数
      */
-    void logOptimizationEnd(const std::string& stage, bool success, int changes);
+    void logOptimizationEnd(const std::string& stage, bool success);
 
     /// 寄存器分配前优化器
     std::unique_ptr<ARMPreRegAllocOptimizer> preRegAllocOptimizer;
@@ -202,8 +202,6 @@ private:
     
     /// 优化统计信息
     struct {
-        int preRegAllocChanges = 0;   ///< 寄存器分配前优化修改次数
-        int postRegAllocChanges = 0;  ///< 寄存器分配后优化修改次数
         int totalFunctionsOptimized = 0; ///< 优化的函数总数
         double preRegAllocTime = 0.0;     ///< 寄存器分配前优化耗时
         double postRegAllocTime = 0.0;    ///< 寄存器分配后优化耗时

@@ -17,7 +17,7 @@
 namespace Target {
 namespace ARM {
 
-// 注意：ARMPreRegAllocInstructionCombining 现在在 preOpt/ARMInstructionCombining.h 中定义
+// 注意：ARMPreRegAllocInstructionCombining 现在在 preOpt/ARMPreRegAllocInstructionCombining.h 中定义
 
 /**
  * @brief ARM窥孔优化Pass (寄存器分配前版本)
