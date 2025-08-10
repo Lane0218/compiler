@@ -49,7 +49,7 @@ void MIRBuilder::lowerFunction(Function* irFunc) {
 ```cpp
 // 在 MIRBuilder.cpp 中
 void MIRBuilder::lowerInstruction(Instruction* inst) {
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, 
+    DEBUG_WARN_CAT(Utils::DebugCategory::MIR_GEN, 
                    "转换指令: " + inst->getOpcodeName());
     
     switch (inst->getOpcode()) {
@@ -103,7 +103,7 @@ MIR::VRegType MIRBuilder::getVRegTypeFromIRType(Type* irType) {
 ```cpp
 // 在 RegisterAllocator.cpp 中
 void RegisterAllocator::allocateRegister(int virtualReg) {
-    DEBUG_INFO_CAT(Utils::DebugCategory::REG_ALLOC, 
+    DEBUG_WARN_CAT(Utils::DebugCategory::REG_ALLOC, 
                    "分配虚拟寄存器: v" + std::to_string(virtualReg));
     
     // 检查可用的物理寄存器
@@ -121,7 +121,7 @@ void RegisterAllocator::allocateRegister(int virtualReg) {
     int physReg = availableRegs[0];
     allocation[virtualReg] = physReg;
     
-    DEBUG_INFO_CAT(Utils::DebugCategory::REG_ALLOC, 
+    DEBUG_WARN_CAT(Utils::DebugCategory::REG_ALLOC, 
                    "v" + std::to_string(virtualReg) + " -> r" + std::to_string(physReg));
 }
 ```
@@ -130,7 +130,7 @@ void RegisterAllocator::allocateRegister(int virtualReg) {
 ```cpp
 // 在 ARMAsmPrinter.cpp 中
 std::string ARMAsmPrinter::printFunction(const MIR::MachineFunction* func) {
-    DEBUG_INFO_CAT(Utils::DebugCategory::ASM_PRINT, 
+    DEBUG_WARN_CAT(Utils::DebugCategory::ASM_PRINT, 
                    "输出函数: " + func->getName());
     
     std::ostringstream oss;
@@ -150,7 +150,7 @@ std::string ARMAsmPrinter::printFunction(const MIR::MachineFunction* func) {
         }
     }
     
-    DEBUG_INFO_CAT(Utils::DebugCategory::ASM_PRINT, 
+    DEBUG_WARN_CAT(Utils::DebugCategory::ASM_PRINT, 
                    "函数输出完成，共 " + 
                    std::to_string(func->getInstructionCount()) + " 条指令");
     
@@ -174,7 +174,7 @@ void MIRBuilder::processInstructions(const std::vector<Instruction*>& instructio
         
         // 每处理100条指令输出一次进度
         if (i % 100 == 0) {
-            DEBUG_INFO_CAT(Utils::DebugCategory::IR_TO_MIR, 
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_TO_MIR, 
                            "已处理 " + std::to_string(i) + "/" + 
                            std::to_string(instructions.size()) + " 条指令");
         }
@@ -192,7 +192,7 @@ void MIRBuilder::processInstructions(const std::vector<Instruction*>& instructio
 void Backend::compile(Module* module) {
     auto startTime = std::chrono::high_resolution_clock::now();
     
-    DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL, "开始编译模块");
+    DEBUG_WARN_CAT(Utils::DebugCategory::INST_SEL, "开始编译模块");
     
     // IR to MIR
     auto mirStart = std::chrono::high_resolution_clock::now();
@@ -201,7 +201,7 @@ void Backend::compile(Module* module) {
     auto mirEnd = std::chrono::high_resolution_clock::now();
     
     auto mirTime = std::chrono::duration_cast<std::chrono::milliseconds>(mirEnd - mirStart);
-    DEBUG_INFO_CAT(Utils::DebugCategory::INST_SEL, 
+    DEBUG_WARN_CAT(Utils::DebugCategory::INST_SEL, 
                    "IR->MIR 转换耗时: " + std::to_string(mirTime.count()) + "ms");
 }
 ```

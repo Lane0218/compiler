@@ -340,7 +340,7 @@ TransformResult SimpleLoopTransformer::parallelizeLoop(IRpass::Loop* loop, sysy:
         return result;
     }
 
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_OPT,
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT,
                   "Starting loop parallelization with " + std::to_string(numThreads) + " threads");
 
     // 简化实现：暂时不进行实际的循环克隆
@@ -357,7 +357,7 @@ TransformResult SimpleLoopTransformer::parallelizeLoop(IRpass::Loop* loop, sysy:
     result.parallelLoops.push_back(loop);
 
     // 3. 记录并行化信息
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_OPT,
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT,
                   "Loop marked for parallelization: " + loop->header->getName() +
                   " with " + std::to_string(analysis.iterationCount) + " iterations");
 
@@ -570,7 +570,7 @@ void SimpleCodeGenerator::generateThreadManagement(const TransformResult& result
     // 简化实现：在函数开头添加注释标记，表示这个函数包含并行循环
     // 实际的线程管理代码将在后续的代码生成阶段处理
 
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_OPT,
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT,
                   "Generated thread management for " + std::to_string(result.numThreads) + " threads");
 
     // 为每个并行循环添加标记
@@ -679,7 +679,7 @@ bool SimpleAutoParallelizer::transformLoop(IRpass::Loop* loop, sysy::Function* f
     // 1. 分析循环
     auto analysis = analyzeLoop(loop);
     if (!analysis.canParallelize) {
-        DEBUG_INFO_CAT(Utils::DebugCategory::IR_OPT,
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT,
                       "Cannot parallelize loop: " + analysis.reason);
         return false;
     }
@@ -698,7 +698,7 @@ bool SimpleAutoParallelizer::transformLoop(IRpass::Loop* loop, sysy::Function* f
     // 4. 修复SSA
     fixSSAAfterParallelization(result, func);
 
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_OPT,
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT,
                   "Successfully parallelized loop with " + std::to_string(result.numThreads) + " threads");
 
     return true;
@@ -750,7 +750,7 @@ bool SimpleAutoParallelizationPass::runOnTarget(sysy::Function* function) {
         return false;
     }
 
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_OPT,
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT,
                   "SimpleAutoParallelizationPass: Processing function " + func->getName());
 
     bool changed = false;
@@ -766,7 +766,7 @@ bool SimpleAutoParallelizationPass::runOnTarget(sysy::Function* function) {
     auto loops = loopInfo->getLoops();
     totalLoopsAnalyzed += loops.size();
 
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_OPT,
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT,
                   "Analyzing " + std::to_string(loops.size()) + " loops for parallelization in function: " + func->getName());
 
     std::cout << "[AutoParallel] Processing function " << func->getName()
@@ -777,13 +777,13 @@ bool SimpleAutoParallelizationPass::runOnTarget(sysy::Function* function) {
         if (!loop) continue;
 
         if (parallelizer.quickParallelCheck(loop)) {
-            DEBUG_INFO_CAT(Utils::DebugCategory::IR_OPT,
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT,
                           "Loop passed quick parallel check, attempting transformation");
 
             if (parallelizer.transformLoop(loop, func)) {
                 changed = true;
                 loopsParallelized++;
-                DEBUG_INFO_CAT(Utils::DebugCategory::IR_OPT,
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT,
                               "Successfully parallelized loop");
             } else {
                 DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT,
@@ -791,7 +791,7 @@ bool SimpleAutoParallelizationPass::runOnTarget(sysy::Function* function) {
             }
         } else {
             auto analysis = parallelizer.analyzer.analyzeParallelizability(loop);
-            DEBUG_INFO_CAT(Utils::DebugCategory::IR_OPT,
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT,
                           "Loop cannot be parallelized: " + analysis.reason);
         }
     }
@@ -809,16 +809,16 @@ bool SimpleAutoParallelizationPass::runOnTarget(sysy::Function* function) {
 }
 
 void SimpleAutoParallelizationPass::printStatistics() const {
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_OPT,
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT,
                   "Auto-parallelization statistics:");
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_OPT,
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT,
                   "  Total loops analyzed: " + std::to_string(totalLoopsAnalyzed));
-    DEBUG_INFO_CAT(Utils::DebugCategory::IR_OPT,
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT,
                   "  Loops parallelized: " + std::to_string(loopsParallelized));
 
     if (totalLoopsAnalyzed > 0) {
         double percentage = (double)loopsParallelized / totalLoopsAnalyzed * 100.0;
-        DEBUG_INFO_CAT(Utils::DebugCategory::IR_OPT,
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT,
                       "  Parallelization rate: " + std::to_string(percentage) + "%");
     }
 }
