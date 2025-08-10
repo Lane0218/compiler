@@ -190,6 +190,13 @@ private:
 class PostRegAllocPassFactory {
 public:
     /**
+     * @brief 创建指令合并优化Pass (寄存器分配后版本)
+     *
+     * @return 指令合并优化Pass
+     */
+    static std::unique_ptr<PostRegAllocPass> createInstructionCombining();
+
+    /**
      * @brief 创建机器码窥孔优化Pass (寄存器分配后版本)
      *
      * @return 机器码窥孔优化Pass

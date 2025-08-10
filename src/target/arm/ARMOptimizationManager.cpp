@@ -74,10 +74,7 @@ bool ARMOptimizationManager::runPreRegAllocOptimization(ARMModule* module, int o
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(endTime - startTime);
     stats.preRegAllocTime = duration.count() / 1000.0;
 
-    // 统计修改次数（这里需要从优化器获取）
-    // stats.preRegAllocChanges = preRegAllocOptimizer->getChangeCount();
-
-    logOptimizationEnd("PreRegAlloc", success, stats.preRegAllocChanges);
+    logOptimizationEnd("PreRegAlloc", success);
     return success;
 }
 
@@ -98,10 +95,7 @@ bool ARMOptimizationManager::runPostRegAllocOptimization(ARMModule* module, int 
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(endTime - startTime);
     stats.postRegAllocTime = duration.count() / 1000.0;
 
-    // 统计修改次数
-    // stats.postRegAllocChanges = postRegAllocOptimizer->getChangeCount();
-
-    logOptimizationEnd("PostRegAlloc", success, stats.postRegAllocChanges);
+    logOptimizationEnd("PostRegAlloc", success);
     return success;
 }
 
@@ -116,15 +110,10 @@ void ARMOptimizationManager::reset() {
 std::string ARMOptimizationManager::getOptimizationStats() const {
     std::ostringstream oss;
     oss << "=== ARM优化统计信息 ===\n";
-    oss << "寄存器分配前优化:\n";
-    oss << "  - 修改次数: " << stats.preRegAllocChanges << "\n";
-    oss << "  - 耗时: " << stats.preRegAllocTime << "s\n";
-    oss << "寄存器分配后优化:\n";
-    oss << "  - 修改次数: " << stats.postRegAllocChanges << "\n";
-    oss << "  - 耗时: " << stats.postRegAllocTime << "s\n";
-    oss << "总计:\n";
-    oss << "  - 优化函数数: " << stats.totalFunctionsOptimized << "\n";
-    oss << "  - 总耗时: " << (stats.preRegAllocTime + stats.postRegAllocTime) << "s\n";
+    oss << "寄存器分配前优化耗时: " << stats.preRegAllocTime << "s\n";
+    oss << "寄存器分配后优化耗时: " << stats.postRegAllocTime << "s\n";
+    oss << "优化函数总数: " << stats.totalFunctionsOptimized << "\n";
+    oss << "总耗时: " << (stats.preRegAllocTime + stats.postRegAllocTime) << "s\n";
     return oss.str();
 }
 
@@ -190,11 +179,10 @@ void ARMOptimizationManager::logOptimizationStart(const std::string& stage, cons
     }
 }
 
-void ARMOptimizationManager::logOptimizationEnd(const std::string& stage, bool success, int changes) {
+void ARMOptimizationManager::logOptimizationEnd(const std::string& stage, bool success) {
     if (config.enableVerboseLogging) {
         std::string result = success ? "成功" : "失败";
-        Utils::Debug::debug(stage + " 优化" + result + "，共进行 " +
-                          std::to_string(changes) + " 次修改");
+        Utils::Debug::debug(stage + " 优化" + result);
     }
 }
 
