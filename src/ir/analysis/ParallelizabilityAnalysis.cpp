@@ -1,169 +1,135 @@
 #include "ir/analysis/ParallelizabilityAnalysis.h"
-#include "ir/IRPassManager.h"
-#include "ir/IR.h"
-#include "ir/analysis/LoopAnalysis.h"
 #include <algorithm>
-#include <unordered_map>
 #include <unordered_set>
 
 namespace IRpass {
 
-// 判断 Load/Store/PHI/Binary
-inline bool isLoad(const Instruction* I)  { 
-    return I && I->getKind() == Value::kLoad;  
-}
-inline bool isStore(const Instruction* I) { 
-    return I && I->getKind() == Value::kStore; 
-}
-inline bool isPhi(const Instruction* I)   { 
-    return I && I->getKind() == Value::kPhi;   
-}
-inline bool isBinary(const Instruction* I){ 
-    return I && I->isBinary(); 
+// 辅助函数
+inline bool isLoadInst(const sysy::Instruction* inst) {
+    return inst && inst->getKind() == sysy::Value::kLoad;
 }
 
-// 取 load/store 的地址与下标表达式
-const Value* getAddrOperand(const Instruction* I) {
-    if (isLoad(I))  return I->getOperand(0);
-    if (isStore(I)) return I->getOperand(1);
+inline bool isStoreInst(const sysy::Instruction* inst) {
+    return inst && inst->getKind() == sysy::Value::kStore;
+}
+
+inline bool isPhiInst(const sysy::Instruction* inst) {
+    return inst && inst->getKind() == sysy::Value::kPhi;
+}
+
+inline bool isBinaryInst(const sysy::Instruction* inst) {
+    return inst && inst->isBinary();
+}
+
+// 获取内存操作的地址操作数
+const sysy::Value* getAddressOperand(const sysy::Instruction* inst) {
+    if (isLoadInst(inst)) return inst->getOperand(0);
+    if (isStoreInst(inst)) return inst->getOperand(1);
     return nullptr;
 }
 
-const Value* getIndexExpr(const Instruction* I) {
-    // 典型 IR：addr 可能是 GEP/ArrayIndex；这里尝试从地址拿"线性函数"
-    const Value* addr = getAddrOperand(I);
-    // 简化：直接返回 addr（外层分析再尝试识别线性）
-    return addr;
-}
-
-// 是否数组/内存对象的基址（全局/alloca/函数形参数组基址）
-bool looksLikeArrayBase(const Value* V) {
-    if (!V) return false;
-    // 检查是否为全局变量
-    if (V->getKind() == Value::kGlobal) return true;
-    // 检查是否为alloca指令
-    if (V->getKind() == Value::kAlloca) return true;
-    // 检查是否为函数参数
-    if (V->getKind() == Value::kArgument) return true;
-    return false;
-}
-
-// 从地址表达式里尽量抽"基址"
-const Value* extractBase(const Value* addr) {
+// 提取基址
+const sysy::Value* extractBase(const sysy::Value* addr) {
     if (!addr) return nullptr;
-    // 如果有 GEP/ArrayIndex，可在此剥一层得到 base
-    if (addr->getKind() == Value::kGetElementPtr) {
-        // 对于GEP指令，第一个操作数是基址
-        if (const auto* gep = dynamic_cast<const GetElementPtrInst*>(addr)) {
+    
+    // 处理GEP指令
+    if (addr->getKind() == sysy::Value::kGetElementPtr) {
+        if (const auto* gep = dynamic_cast<const sysy::GetElementPtrInst*>(addr)) {
             return gep->getOperand(0);
         }
     }
-    if (looksLikeArrayBase(addr)) return addr;
-    return addr; // 兜底
-}
-
-// 简单的"线性(i)"判定（i 为归纳变量）
-bool isAffineOfIndVar(const Value* expr, const std::unordered_set<const Value*>& indVars) {
-    if (!expr) return false;
-    if (indVars.count(expr)) return true;
-    if (expr->getKind() == Value::kConstant) return true;
-    if (const auto* I = dynamic_cast<const Instruction*>(expr)) {
-        if (!isBinary(I)) return false;
-        auto* op0 = I->getOperand(0);
-        auto* op1 = I->getOperand(1);
-        // 只接受"线性组合"：常量 + 归纳（或再一层线性）
-        return (isAffineOfIndVar(op0, indVars) && op1->getKind() == Value::kConstant)
-            || (isAffineOfIndVar(op1, indVars) && op0->getKind() == Value::kConstant);
+    
+    // 检查是否为数组基址（全局变量、alloca、函数参数）
+    if (addr->getKind() == sysy::Value::kGlobal ||
+        addr->getKind() == sysy::Value::kAlloca ||
+        addr->getKind() == sysy::Value::kArgument) {
+        return addr;
     }
-    return false;
+    
+    return addr;
 }
 
-} // namespace IRpass
+//==================== ParallelizabilityAnalysisPass ====================
 
-// -------------------------- Public 接口 -------------------------- //
+bool ParallelizabilityAnalysisPass::runOnTarget(sysy::Function* function) {
+    loopResults_.clear();
+    if (!function) return false;
 
-bool ParallelizabilityAnalysisPass::runOnTarget(Function* F) {
-    loopInfo_.clear();
-    if (!F) return false;
-
-    // 从 LoopAnalysis 拿循环列表
-    // 需要先获取LoopInfo
-    auto* loopInfo = F->getAnalysis<IRpass::LoopInfo>();
+    // 获取循环分析结果
+    auto* loopInfo = passInfo->getLoopInfo(function);
     if (!loopInfo) return false;
     
+    // 分析每个循环
     auto loops = loopInfo->getLoops();
-    for (const auto* L : loops) {
-        auto info = analyzeLoop(*L);
-        loopInfo_.emplace(L->header, std::move(info));
+    for (const auto* loop : loops) {
+        auto result = analyzeLoop(*loop);
+        loopResults_[loop->header] = std::move(result);
     }
-    if (loopInfo_.empty())
-        return runFallbackAnalysis(F);
-    return true;
+    
+    return !loopResults_.empty();
 }
 
-std::optional<ParallelizationInfo>
-ParallelizabilityAnalysisPass::getParallelizationInfo(const BasicBlock* loopHeader) const {
-    auto it = loopInfo_.find(loopHeader);
-    if (it == loopInfo_.end()) return std::nullopt;
-    return it->second;
+std::optional<ParallelizationInfo> 
+ParallelizabilityAnalysisPass::getLoopInfo(const sysy::BasicBlock* loopHeader) const {
+    auto it = loopResults_.find(loopHeader);
+    return (it != loopResults_.end()) ? std::make_optional(it->second) : std::nullopt;
 }
 
-// -------------------------- 核心分析实现 -------------------------- //
-
-ParallelizationInfo ParallelizabilityAnalysisPass::analyzeLoop(const IRpass::Loop& L) {
-    ParallelizationInfo R;
-
-    // 1) 归纳/归约识别（保守）
-    R.inductionVars = detectInductionVariables(L);
-    std::unordered_set<const Value*> indSet(R.inductionVars.begin(), R.inductionVars.end());
-    R.reductionVars = detectReductionVariables(L);
-
-    // 2) 访问收集
-    R.accesses = collectMemoryAccesses(L);
-
-    // 3) 依赖分析
-    R.deps = analyzeDependencies(L, R.accesses);
-
-    // 有环携带 RAW/Anti/Output 依赖则不可并行（Reduction 除外）
-    bool carriedBad = false;
-    for (const auto& e : R.deps) {
-        if (e.type == DependenceType::Reduction) continue;
-        if (e.type != DependenceType::None) { carriedBad = true; break; }
+ParallelizationInfo ParallelizabilityAnalysisPass::analyzeLoop(const IRpass::Loop& loop) {
+    ParallelizationInfo info;
+    
+    // 1. 收集内存访问
+    info.accesses = collectMemoryAccesses(loop);
+    
+    // 2. 分析依赖关系
+    info.dependencies = analyzeDependencies(info.accesses, loop);
+    
+    // 3. 识别变量类型
+    info.inductionVars = findInductionVars(loop);
+    info.reductionVars = findReductionVars(loop);
+    
+    // 4. 判断是否可并行化
+    bool hasCarriedDep = std::any_of(info.dependencies.begin(), info.dependencies.end(),
+        [](const DepEdge& edge) {
+            return edge.type != DependenceType::None && edge.type != DependenceType::Reduction;
+        });
+    
+    // 5. 计算收益和选择策略
+    info.benefitScore = calculateBenefit(info);
+    info.strategy = selectStrategy(info);
+    
+    // 6. 最终决策
+    info.isParallelizable = !hasCarriedDep && info.strategy != ParallelStrategy::None;
+    
+    // 7. 记录原因
+    if (!info.isParallelizable) {
+        if (hasCarriedDep) {
+            info.reasons.push_back("存在循环携带依赖");
+        }
+        if (info.strategy == ParallelStrategy::None) {
+            info.reasons.push_back("无合适的并行化策略");
+        }
     }
-
-    // 4) 迭代次数估计
-    R.estimatedIterations = estimateIterationCount(L);
-
-    // 5) 收益估计 & 策略
-    R.benefitScore = calculateParallelizationBenefit(L, R);
-    R.strategy = selectStrategy(R);
-
-    R.isParallelizable = (!carriedBad) &&
-                         (R.strategy != ParallelizationInfo::Strategy::None);
-
-    if (!R.isParallelizable) {
-        if (carriedBad) R.nonParallelReasons.emplace_back("Loop-carried dependence detected.");
-        if (R.strategy == ParallelizationInfo::Strategy::None) R.nonParallelReasons.emplace_back("No profitable strategy.");
-    }
-    return R;
+    
+    return info;
 }
 
-// -------------------------- 私有方法实现 -------------------------- //
-
-std::vector<MemoryAccess> ParallelizabilityAnalysisPass::collectMemoryAccesses(const IRpass::Loop& loop) {
+std::vector<MemoryAccess> 
+ParallelizabilityAnalysisPass::collectMemoryAccesses(const IRpass::Loop& loop) {
     std::vector<MemoryAccess> accesses;
     int accessId = 0;
     
     for (auto* bb : loop.getBlocks()) {
-        for (auto& inst : *bb) {
-            if (isLoad(&inst) || isStore(&inst)) {
+        for (auto& instPtr : *bb) { // instPtr 是 unique_ptr<Instruction>
+            auto* inst = instPtr.get(); // 转成 Instruction*
+            if (isLoadInst(inst) || isStoreInst(inst)) {
                 MemoryAccess access;
                 access.id = accessId++;
-                access.inst = &inst;
-                access.isRead = isLoad(&inst);
-                access.isWrite = isStore(&inst);
-                access.base = extractBaseAddress(&inst);
-                access.index = extractIndexExpression(&inst);
+                access.inst = inst;
+                access.isRead = isLoadInst(inst);
+                access.isWrite = isStoreInst(inst);
+                access.base = extractBase(getAddressOperand(inst));
+                access.index = getAddressOperand(inst);  // 简化：直接用地址作为索引
                 accesses.push_back(access);
             }
         }
@@ -172,28 +138,37 @@ std::vector<MemoryAccess> ParallelizabilityAnalysisPass::collectMemoryAccesses(c
     return accesses;
 }
 
-std::set<DepEdge> ParallelizabilityAnalysisPass::analyzeDependencies(const IRpass::Loop& loop,
-                                                                    const std::vector<MemoryAccess>& accs) {
+std::set<DepEdge> 
+ParallelizabilityAnalysisPass::analyzeDependencies(const std::vector<MemoryAccess>& accesses,
+                                                   const IRpass::Loop& loop) {
     std::set<DepEdge> deps;
     
-    for (size_t i = 0; i < accs.size(); ++i) {
-        for (size_t j = i + 1; j < accs.size(); ++j) {
-            const auto& a = accs[i];
-            const auto& b = accs[j];
+    for (size_t i = 0; i < accesses.size(); ++i) {
+        for (size_t j = i + 1; j < accesses.size(); ++j) {
+            const auto& a = accesses[i];
+            const auto& b = accesses[j];
             
-            if (hasLoopCarriedDependence(a, b, loop)) {
+            if (hasLoopCarriedDep(a, b, loop)) {
                 DepEdge edge;
-                edge.a = a.id;
-                edge.b = b.id;
+                edge.from_id = a.id;
+                edge.to_id = b.id;
                 
-                // 简单的依赖类型判断
-                if (a.isWrite && b.isRead) edge.type = DependenceType::Flow;
-                else if (a.isRead && b.isWrite) edge.type = DependenceType::Anti;
-                else if (a.isWrite && b.isWrite) edge.type = DependenceType::Output;
-                else edge.type = DependenceType::None;
+                // 确定依赖类型
+                if (a.isWrite && b.isRead) {
+                    edge.type = DependenceType::Flow;
+                } else if (a.isRead && b.isWrite) {
+                    edge.type = DependenceType::Anti;
+                } else if (a.isWrite && b.isWrite) {
+                    edge.type = DependenceType::Output;
+                }
                 
+                // 检查是否为归约模式
                 if (edge.type != DependenceType::None) {
-                    edge.distance = analyzeDependenceDistance(a, b);
+                    // 简化的归约检测
+                    if (a.base == b.base && 
+                        (isReductionVar(a.inst, loop) || isReductionVar(b.inst, loop))) {
+                        edge.type = DependenceType::Reduction;
+                    }
                     deps.insert(edge);
                 }
             }
@@ -203,41 +178,15 @@ std::set<DepEdge> ParallelizabilityAnalysisPass::analyzeDependencies(const IRpas
     return deps;
 }
 
-bool ParallelizabilityAnalysisPass::hasLoopCarriedDependence(const MemoryAccess& a,
-                                                            const MemoryAccess& b,
-                                                            const IRpass::Loop& loop) const {
-    // 简化实现：检查是否有相同的基址
-    if (a.base == b.base) {
-        // 如果索引表达式涉及归纳变量，可能存在循环携带依赖
-        if (a.index && b.index) {
-            // 检查索引是否涉及归纳变量
-            std::vector<const Value*> indVars;
-            for (auto* bb : loop.getBlocks()) {
-                for (auto& inst : *bb) {
-                    if (isPhi(&inst)) {
-                        indVars.push_back(&inst);
-                    }
-                }
-            }
-            
-            std::unordered_set<const Value*> indSet(indVars.begin(), indVars.end());
-            if (isAffineOfIndVar(a.index, indSet) || isAffineOfIndVar(b.index, indSet)) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-std::vector<const Value*> ParallelizabilityAnalysisPass::detectInductionVariables(const IRpass::Loop& loop) const {
-    std::vector<const Value*> indVars;
+std::vector<const sysy::Value*> 
+ParallelizabilityAnalysisPass::findInductionVars(const IRpass::Loop& loop) {
+    std::vector<const sysy::Value*> indVars;
     
     for (auto* bb : loop.getBlocks()) {
-        for (auto& inst : *bb) {
-            if (isPhi(&inst)) {
-                if (isInductionVariable(&inst, loop)) {
-                    indVars.push_back(&inst);
-                }
+        for (auto& instPtr : *bb) { // instPtr 是 unique_ptr<Instruction>
+            auto* inst = instPtr.get(); // 转成 Instruction*
+            if (isPhiInst(inst) && isInductionVar(inst, loop)) {
+                indVars.push_back(inst);
             }
         }
     }
@@ -245,15 +194,15 @@ std::vector<const Value*> ParallelizabilityAnalysisPass::detectInductionVariable
     return indVars;
 }
 
-std::vector<const Value*> ParallelizabilityAnalysisPass::detectReductionVariables(const IRpass::Loop& loop) const {
-    std::vector<const Value*> redVars;
+std::vector<const sysy::Value*> 
+ParallelizabilityAnalysisPass::findReductionVars(const IRpass::Loop& loop) {
+    std::vector<const sysy::Value*> redVars;
     
     for (auto* bb : loop.getBlocks()) {
-        for (auto& inst : *bb) {
-            if (isBinary(&inst)) {
-                if (isReductionPattern(&inst, loop)) {
-                    redVars.push_back(&inst);
-                }
+        for (auto& instPtr : *bb) { // instPtr 是 unique_ptr<Instruction>
+            auto* inst = instPtr.get(); // 转成 Instruction*
+            if (isBinaryInst(inst) && isReductionVar(inst, loop)) {
+                redVars.push_back(inst);
             }
         }
     }
@@ -261,77 +210,66 @@ std::vector<const Value*> ParallelizabilityAnalysisPass::detectReductionVariable
     return redVars;
 }
 
-std::optional<int64_t> ParallelizabilityAnalysisPass::estimateIterationCount(const IRpass::Loop& loop) const {
-    // 简化实现：返回一个保守的估计
-    // 实际实现应该分析循环边界条件
-    return std::nullopt;
-}
-
-double ParallelizabilityAnalysisPass::calculateParallelizationBenefit(const IRpass::Loop& loop,
-                                                                     const ParallelizationInfo& info) const {
-    // 简化实现：基于循环大小和依赖情况计算收益
+double ParallelizabilityAnalysisPass::calculateBenefit(const ParallelizationInfo& info) {
     double benefit = 0.0;
     
+    // 基于迭代次数的收益
     if (info.estimatedIterations) {
-        benefit += *info.estimatedIterations * 0.1; // 每个迭代的收益
+        benefit += *info.estimatedIterations * 0.1;
+    } else {
+        benefit += 100.0;  // 默认假设有一定收益
     }
     
-    // 减少依赖的惩罚
-    for (const auto& dep : info.deps) {
+    // 依赖的惩罚
+    for (const auto& dep : info.dependencies) {
         if (dep.type != DependenceType::None && dep.type != DependenceType::Reduction) {
-            benefit -= 10.0; // 每个坏依赖的惩罚
+            benefit -= 50.0;
         }
     }
     
-    return benefit;
+    return std::max(0.0, benefit);
 }
 
-ParallelizationInfo::Strategy ParallelizabilityAnalysisPass::selectStrategy(const ParallelizationInfo& info) const {
-    if (info.reductionVars.empty()) {
-        return ParallelizationInfo::Strategy::SimpleParallel;
-    } else {
-        return ParallelizationInfo::Strategy::ReductionParallel;
+ParallelStrategy ParallelizabilityAnalysisPass::selectStrategy(const ParallelizationInfo& info) {
+    if (info.benefitScore < 10.0) {
+        return ParallelStrategy::None;
     }
+    
+    if (!info.reductionVars.empty()) {
+        return ParallelStrategy::ReductionParallel;
+    }
+    
+    return ParallelStrategy::SimpleParallel;
 }
 
-bool ParallelizabilityAnalysisPass::isArrayAccess(const Instruction* inst) const {
-    if (!inst) return false;
-    return isLoad(inst) || isStore(inst);
+bool ParallelizabilityAnalysisPass::hasLoopCarriedDep(const MemoryAccess& a, 
+                                                      const MemoryAccess& b, 
+                                                      const IRpass::Loop& loop) {
+    // 简化实现：相同基址且涉及归纳变量的访问可能有循环携带依赖
+    if (a.base != b.base) return false;
+    
+    // 检查索引是否涉及循环变量
+    auto indVars = findInductionVars(loop);
+    std::unordered_set<const sysy::Value*> indSet(indVars.begin(), indVars.end());
+    
+    // 简化检查：如果任一访问的基址是循环变量相关的，则可能有依赖
+    return !indVars.empty();
 }
 
-const Value* ParallelizabilityAnalysisPass::extractBaseAddress(const Instruction* inst) const {
-    if (!inst) return nullptr;
-    return getAddrOperand(inst);
+bool ParallelizabilityAnalysisPass::isInductionVar(const sysy::Value* v, const IRpass::Loop& loop) {
+    if (!isPhiInst(dynamic_cast<const sysy::Instruction*>(v))) return false;
+    
+    // 检查PHI是否在循环头中
+    return dynamic_cast<const sysy::Instruction*>(v)->getParent() == loop.header;
 }
 
-const Value* ParallelizabilityAnalysisPass::extractIndexExpression(const Instruction* inst) const {
-    if (!inst) return nullptr;
-    return getIndexExpr(inst);
-}
-
-bool ParallelizabilityAnalysisPass::isInductionVariable(const Value* v, const IRpass::Loop& loop) const {
-    if (!v) return false;
+bool ParallelizabilityAnalysisPass::isReductionVar(const sysy::Value* v, const IRpass::Loop& loop) {
+    const auto* inst = dynamic_cast<const sysy::Instruction*>(v);
+    if (!inst || !isBinaryInst(inst)) return false;
     
-    // 检查是否为PHI指令
-    if (v->getKind() != Value::kPhi) return false;
-    
-    // 简化实现：检查PHI指令是否在循环头中
-    return loop.header == v->getParent();
-}
-
-bool ParallelizabilityAnalysisPass::isReductionPattern(const Value* v, const IRpass::Loop& loop) const {
-    if (!v) return false;
-    
-    // 简化实现：检查是否为二元运算
-    if (v->getKind() != Value::kAdd && v->getKind() != Value::kMul) return false;
-    
-    // 检查操作数是否涉及循环变量
-    const auto* inst = dynamic_cast<const Instruction*>(v);
-    if (!inst) return false;
-    
+    // 简化检查：二元运算且操作数有循环内定义的值
     for (int i = 0; i < inst->getNumOperands(); ++i) {
-        auto* op = inst->getOperand(i);
-        if (isDefinedInLoop(op, loop)) {
+        if (isDefinedInLoop(inst->getOperand(i), loop)) {
             return true;
         }
     }
@@ -339,60 +277,12 @@ bool ParallelizabilityAnalysisPass::isReductionPattern(const Value* v, const IRp
     return false;
 }
 
-bool ParallelizabilityAnalysisPass::isLoopInvariant(const Value* v, const IRpass::Loop& loop) const {
-    if (!v) return false;
-    
-    // 简化实现：检查值是否在循环外定义
-    return !isDefinedInLoop(v, loop);
-}
-
-bool ParallelizabilityAnalysisPass::isDefinedInLoop(const Value* v, const IRpass::Loop& loop) const {
-    if (!v) return false;
-    
-    const auto* inst = dynamic_cast<const Instruction*>(v);
+bool ParallelizabilityAnalysisPass::isDefinedInLoop(const sysy::Value* v, const IRpass::Loop& loop) {
+    const auto* inst = dynamic_cast<const sysy::Instruction*>(v);
     if (!inst) return false;
     
     auto* parent = inst->getParent();
-    if (!parent) return false;
-    
-    return loop.getBlocks().count(parent) > 0;
+    return parent && loop.getBlocks().count(parent) > 0;
 }
 
-bool ParallelizabilityAnalysisPass::isUsedOutsideLoop(const Value* v, const IRpass::Loop& loop) const {
-    if (!v) return false;
-    
-    // 检查所有使用
-    for (const auto& use : v->getUses()) {
-        auto* user = use->getUser();
-        if (const auto* inst = dynamic_cast<const Instruction*>(user)) {
-            auto* parent = inst->getParent();
-            if (parent && loop.getBlocks().count(parent) == 0) {
-                return true;
-            }
-        }
-    }
-    
-    return false;
-}
-
-int ParallelizabilityAnalysisPass::analyzeDependenceDistance(const MemoryAccess& a,
-                                                             const MemoryAccess& b) const {
-    // 简化实现：返回-1表示未知距离
-    return -1;
-}
-
-bool ParallelizabilityAnalysisPass::runFallbackAnalysis(Function* function) {
-    // 兜底分析：当循环分析失败时的保守路径
-    // 简化实现：返回false表示没有进行任何优化
-    return false;
-}
-
-const char* ParallelizabilityAnalysisPass::toString(ParallelizationInfo::Strategy s) {
-    switch (s) {
-        case ParallelizationInfo::Strategy::None: return "None";
-        case ParallelizationInfo::Strategy::SimpleParallel: return "SimpleParallel";
-        case ParallelizationInfo::Strategy::ReductionParallel: return "ReductionParallel";
-        case ParallelizationInfo::Strategy::PipelineParallel: return "PipelineParallel";
-        default: return "Unknown";
-    }
-}
+} // namespace IRpass

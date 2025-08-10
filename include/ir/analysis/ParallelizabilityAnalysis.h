@@ -14,120 +14,103 @@ namespace IRpass {
 
 // 依赖类型
 enum class DependenceType {
-    None,   // 无依赖
-    Flow,   // RAW
-    Anti,   // WAR
-    Output, // WAW
-    Reduction
+    None,       // 无依赖
+    Flow,       // RAW (Read After Write)
+    Anti,       // WAR (Write After Read)
+    Output,     // WAW (Write After Write)
+    Reduction   // 归约依赖
 };
 
-// 内存访问信息（稳定ID + 只读视图）
+// 内存访问信息
 struct MemoryAccess {
-    int                 id = -1;                  // 稳定ID（由收集阶段赋值）
-    const sysy::Instruction* inst = nullptr;      // 发生访问的指令
-    const sysy::Value*  base = nullptr;           // 基址（数组/对象）
-    const sysy::Value*  index = nullptr;          // 简化后的索引表达式(可选)
-    bool                isRead = false;
-    bool                isWrite = false;
+    int id = -1;                              // 访问的唯一ID
+    const sysy::Instruction* inst = nullptr;  // 对应的指令
+    const sysy::Value* base = nullptr;        // 数组基址
+    const sysy::Value* index = nullptr;       // 索引表达式
+    bool isRead = false;
+    bool isWrite = false;
 };
 
 // 依赖边
 struct DepEdge {
-    int a = -1; // access id
-    int b = -1; // access id
+    int from_id = -1;
+    int to_id = -1;
     DependenceType type = DependenceType::None;
-    // 依赖距离（可选；不可判定时为 std::nullopt）
-    std::optional<int> distance;
-    // 严格弱序，便于放进 std::set
-    bool operator<(const DepEdge& o) const {
-        if (a != o.a) return a < o.a;
-        if (b != o.b) return b < o.b;
-        return static_cast<int>(type) < static_cast<int>(o.type);
+    std::optional<int> distance;  // 依赖距离，未知时为nullopt
+    
+    bool operator<(const DepEdge& other) const {
+        if (from_id != other.from_id) return from_id < other.from_id;
+        if (to_id != other.to_id) return to_id < other.to_id;
+        return static_cast<int>(type) < static_cast<int>(other.type);
     }
 };
 
-// 并行化信息
-struct ParallelizationInfo {
-    bool isParallelizable = false;
-    std::vector<const sysy::Value*> inductionVars;
-    std::vector<const sysy::Value*> reductionVars;
-
-    std::vector<MemoryAccess> accesses;   // 所有访问（含稳定ID）
-    std::set<DepEdge>         deps;       // 依赖边集合
-
-    std::optional<int64_t>    estimatedIterations; // 不可静态确定则 empty
-    double                    benefitScore = 0.0;
-
-    enum class Strategy {
-        None,
-        SimpleParallel,     // 纯并行
-        ReductionParallel,  // 含归约
-        PipelineParallel
-    } strategy = Strategy::None;
-
-    // 调试信息（可选）
-    std::vector<std::string> nonParallelReasons;
+// 并行化策略
+enum class ParallelStrategy {
+    None,
+    SimpleParallel,     // 纯并行
+    ReductionParallel,  // 含归约的并行
+    PipelineParallel    // 流水线并行
 };
 
-// 并行化可行性分析 Pass
+// 并行化分析结果
+struct ParallelizationInfo {
+    bool isParallelizable = false;
+    ParallelStrategy strategy = ParallelStrategy::None;
+    
+    // 变量分类
+    std::vector<const sysy::Value*> inductionVars;  // 归纳变量
+    std::vector<const sysy::Value*> reductionVars;  // 归约变量
+    
+    // 依赖分析
+    std::vector<MemoryAccess> accesses;  // 内存访问
+    std::set<DepEdge> dependencies;      // 依赖边
+    
+    // 收益评估
+    std::optional<int64_t> estimatedIterations;
+    double benefitScore = 0.0;
+    
+    // 调试信息
+    std::vector<std::string> reasons;  // 不可并行的原因
+};
+
+// 并行化可行性分析Pass
 class ParallelizabilityAnalysisPass : public GenericPass<sysy::Function> {
 public:
-    ParallelizabilityAnalysisPass()
+    ParallelizabilityAnalysisPass() 
         : GenericPass<sysy::Function>("ParallelizabilityAnalysis") {}
 
     bool runOnTarget(sysy::Function* function) override;
-
-    // 查询某个循环头的分析结果（若无则返回空）
-    std::optional<ParallelizationInfo> getParallelizationInfo(const sysy::BasicBlock* loopHeader) const;
-
-    // 全部分析结果
-    const std::map<const sysy::BasicBlock*, ParallelizationInfo>& getAllLoopInfo() const {
-        return loopInfo_;
+    
+    // 获取循环的并行化信息
+    std::optional<ParallelizationInfo> getLoopInfo(const sysy::BasicBlock* loopHeader) const;
+    
+    // 获取所有循环的分析结果
+    const std::map<const sysy::BasicBlock*, ParallelizationInfo>& getAllResults() const {
+        return loopResults_;
     }
 
 private:
-    // 以循环头基本块为 key（LoopAnalysis 一般能给到）
-    std::map<const sysy::BasicBlock*, ParallelizationInfo> loopInfo_;
-
-    // —— 内部分析 —— //
+    std::map<const sysy::BasicBlock*, ParallelizationInfo> loopResults_;
+    
+    // 核心分析方法
     ParallelizationInfo analyzeLoop(const IRpass::Loop& loop);
-
     std::vector<MemoryAccess> collectMemoryAccesses(const IRpass::Loop& loop);
-    std::set<DepEdge> analyzeDependencies(const IRpass::Loop& loop,
-                                          const std::vector<MemoryAccess>& accs);
-    bool hasLoopCarriedDependence(const MemoryAccess& a,
-                                  const MemoryAccess& b,
-                                  const IRpass::Loop& loop) const;
-
-    std::vector<const sysy::Value*> detectInductionVariables(const IRpass::Loop& loop) const;
-    std::vector<const sysy::Value*> detectReductionVariables(const IRpass::Loop& loop) const;
-
-    std::optional<int64_t> estimateIterationCount(const IRpass::Loop& loop) const;
-    double calculateParallelizationBenefit(const IRpass::Loop& loop,
-                                           const ParallelizationInfo& info) const;
-
-    ParallelizationInfo::Strategy selectStrategy(const ParallelizationInfo& info) const;
-
-    // 辅助
-    bool isArrayAccess(const sysy::Instruction* inst) const;
-    const sysy::Value* extractBaseAddress(const sysy::Instruction* inst) const;
-    const sysy::Value* extractIndexExpression(const sysy::Instruction* inst) const;
-
-    bool isInductionVariable(const sysy::Value* v, const IRpass::Loop& loop) const;
-    bool isReductionPattern(const sysy::Value* v, const IRpass::Loop& loop) const;
-    bool isLoopInvariant(const sysy::Value* v, const IRpass::Loop& loop) const;
-
-    bool isDefinedInLoop(const sysy::Value* v, const IRpass::Loop& loop) const;
-    bool isUsedOutsideLoop(const sysy::Value* v, const IRpass::Loop& loop) const;
-
-    int  analyzeDependenceDistance(const MemoryAccess& a,
-                                   const MemoryAccess& b) const; // -1 表示未知
-
-    // 兜底（分析失败时的保守路径）
-    bool runFallbackAnalysis(sysy::Function* function);
-
-    // 调试
-    static const char* toString(ParallelizationInfo::Strategy s);
+    std::set<DepEdge> analyzeDependencies(const std::vector<MemoryAccess>& accesses, const IRpass::Loop& loop);
+    
+    // 变量分析
+    std::vector<const sysy::Value*> findInductionVars(const IRpass::Loop& loop);
+    std::vector<const sysy::Value*> findReductionVars(const IRpass::Loop& loop);
+    
+    // 收益评估
+    double calculateBenefit(const ParallelizationInfo& info);
+    ParallelStrategy selectStrategy(const ParallelizationInfo& info);
+    
+    // 辅助方法
+    bool hasLoopCarriedDep(const MemoryAccess& a, const MemoryAccess& b, const IRpass::Loop& loop);
+    bool isInductionVar(const sysy::Value* v, const IRpass::Loop& loop);
+    bool isReductionVar(const sysy::Value* v, const IRpass::Loop& loop);
+    bool isDefinedInLoop(const sysy::Value* v, const IRpass::Loop& loop);
 };
 
 } // namespace IRpass
