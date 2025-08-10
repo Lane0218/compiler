@@ -33,11 +33,22 @@ void LoopUnrollContext::run(sysy::Function* func, IRPassInfoManager* tp) {
     }
     auto loops = lpctx->getLoops();
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到 " + std::to_string(loops.size()) + " 个循环");
-    // 从内到外处理循环（内层优先）
+
+    // 只处理顶层循环（没有父循环的循环），子循环会在递归中处理
+    std::vector<Loop*> topLevelLoops;
     for (auto* loop : loops) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始处理循环: " + loop->header->getName());
+        if (loop->getParent() == nullptr) {
+            topLevelLoops.push_back(loop);
+        }
+    }
+
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到 " + std::to_string(topLevelLoops.size()) + " 个顶层循环");
+
+    // 从内到外处理循环（内层优先）
+    for (auto* loop : topLevelLoops) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始处理顶层循环: " + loop->header->getName());
         runInnerToOuter(loop, func);
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完成处理循环: " + loop->header->getName());
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完成处理顶层循环: " + loop->header->getName());
     }
 }
 
@@ -71,7 +82,33 @@ void LoopUnrollContext::runInnerToOuter(Loop* loop, sysy::Function* func) {
 bool LoopUnrollContext::shouldUnroll(Loop* loop) {
     // 实际实现中考虑循环规模、嵌套深度等启发式规则
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 检查是否应该展开循环");
-    return true; // 重新启用展开
+
+    // 调试：打印循环包含的所有基本块
+    std::string blockNames = "[LoopUnroll][Debug] 循环 " + loop->header->getName() + " 包含的基本块: ";
+    for (sysy::BasicBlock* block : loop->getBlocks()) {
+        blockNames += block->getName() + " ";
+    }
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, blockNames);
+
+    // 只允许简单的单块循环体：header + 一个latch块
+    if (loop->getBlocks().size() > 2) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 循环包含多个基本块(" +
+                       std::to_string(loop->getBlocks().size()) + ")，跳过展开以避免复杂控制流");
+        return false;
+    }
+
+    // 检查循环体内是否有复杂控制流（条件分支等）
+    for (sysy::BasicBlock* block : loop->getBlocks()) {
+        if (block == loop->header) continue; // 跳过header，header的条件分支是正常的
+
+        auto* term = block->getTerminator();
+        if (term && term->getKind() == sysy::Value::kCondBr) {
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 检测到循环体内的条件分支在块: " + block->getName() + "，跳过展开");
+            return false;
+        }
+    }
+
+    return true;
 }
 
 bool LoopUnrollContext::isConstBound(Loop* loop) {
@@ -209,7 +246,16 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         return;
     }
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到PHI归纳变量");
-    auto* init = dynamic_cast<sysy::ConstantValue*>(iv->getIncomingValue(0));
+
+    // 找到来自preheader的初值，而不是简单使用索引0
+    sysy::ConstantValue* init = nullptr;
+    for (int i = 0; i < iv->getNumIncomings(); ++i) {
+        if (iv->getIncomingBlock(i) == preheader) {
+            init = dynamic_cast<sysy::ConstantValue*>(iv->getIncomingValue(i));
+            break;
+        }
+    }
+
     if (!init) {
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 初值不是常量，跳过");
         return;
@@ -234,19 +280,30 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
 
     for (auto& instPtr : header->getInstructions()) {
         if (auto* phi = dynamic_cast<sysy::PhiInst*>(instPtr.get())) {
-            // 获取从preheader来的初值
-            sysy::Value* initValue = phi->getIncomingValue(0);
-            phiInitValues[phi] = initValue;
+            // 根据incoming block来确定初值和更新值
+            sysy::Value* initValue = nullptr;
+            sysy::Value* updateValue = nullptr;
 
-            // 获取从latch来的更新值（PHI节点的第二个incoming值）
-            sysy::Value* updateValue = phi->getIncomingValue(1);
-            phiUpdateValues[phi] = updateValue;
+            for (int i = 0; i < phi->getNumIncomings(); ++i) {
+                if (phi->getIncomingBlock(i) == preheader) {
+                    initValue = phi->getIncomingValue(i);
+                } else if (phi->getIncomingBlock(i) == latch) {
+                    updateValue = phi->getIncomingValue(i);
+                }
+            }
 
-            if (phi != iv) {
-                sumPhi = phi;  // 非归纳变量的PHI，应该是sum
-                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 记录sum变量PHI");
+            if (initValue && updateValue) {
+                phiInitValues[phi] = initValue;
+                phiUpdateValues[phi] = updateValue;
+
+                if (phi != iv) {
+                    sumPhi = phi;  // 非归纳变量的PHI，应该是sum
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 记录sum变量PHI");
+                } else {
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 记录归纳变量PHI初值");
+                }
             } else {
-                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 记录归纳变量PHI初值");
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 警告：PHI节点缺少初值或更新值");
             }
         }
     }
@@ -312,15 +369,15 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     sysy::BasicBlock* epilogueBlock = nullptr;
 
 
-    // 3. 新建主循环头
+    // 3. 新建主循环头 - 在原header位置插入
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤3: 创建新循环头");
     std::string newHeaderName = header->getName() + ".unrolled";
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 新循环头名称: " + newHeaderName);
 
-    // 使用独立构造函数创建基本块，然后添加到函数中
+    // 使用独立构造函数创建基本块，在原header位置之前插入
     sysy::BasicBlock* newHeader = new sysy::BasicBlock(newHeaderName);
-    func->addBasicBlock(newHeader);
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 新循环头创建成功");
+    func->insertBasicBlockBefore(newHeader, header);
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 新循环头创建成功，插入在原header之前");
 
     // 4. 新归纳变量和其他PHI变量
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤4: 创建新PHI变量");
@@ -390,13 +447,13 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     }
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, blockNames);
 
-    // 9. 创建展开后的循环体 - 为所有迭代创建一个统一的基本块
+    // 9. 创建展开后的循环体 - 在原latch位置插入
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤9: 创建展开后的循环体");
     std::string unrolledBodyName = latch->getName() + ".unrolled_body";
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 展开体名称: " + unrolledBodyName);
     sysy::BasicBlock* unrolledBody = new sysy::BasicBlock(unrolledBodyName);
-    func->addBasicBlock(unrolledBody);
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 展开体创建成功");
+    func->insertBasicBlockBefore(unrolledBody, latch);
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 展开体创建成功，插入在原latch之前");
 
     // 10. 在newHeader中创建条件检查和分支（暂时不设置跳转目标）
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤10: 在newHeader中创建条件检查");
@@ -605,9 +662,11 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     // 如果需要epilogue，先创建epilogue块
     if (remain > 0) {
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始创建epilogue块");
-        // 先创建epilogue块，稍后会重新排列基本块顺序
-        epilogueBlock = func->addBasicBlock("epilogue.unrolled");
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue块创建结果：" + std::string(epilogueBlock ? "成功" : "失败"));
+        // 使用唯一的命名避免重名问题
+        std::string epilogueName = header->getName() + ".epilogue_" + std::to_string(unrollFactor);
+        epilogueBlock = new sysy::BasicBlock(epilogueName);
+        func->insertBasicBlockBefore(epilogueBlock, exit);
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue块创建结果：" + std::string(epilogueBlock ? "成功" : "失败") + "，插入在exit之前");
 
         if (!epilogueBlock) {
             DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 创建epilogue块失败，使用原条件分支");
@@ -647,36 +706,8 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     }
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 条件分支创建成功");
 
-    // 14. 修复exit块的返回值
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤14: 修复exit块返回值");
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit存在: " + std::string(exit ? "是" : "否"));
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] newSumPhi存在: " + std::string(newSumPhi ? "是" : "否"));
-
-    if (exit) {
-        // 检查exit块的终结指令
-        auto* exitTerm = exit->getTerminator();
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit终结指令存在: " + std::string(exitTerm ? "是" : "否"));
-        if (exitTerm) {
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit终结指令类型: " + std::to_string(exitTerm->getKind()));
-            if (exitTerm->getKind() == sysy::Value::kReturn) {
-                auto* retInst = static_cast<sysy::ReturnInst*>(exitTerm);
-                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 返回指令有返回值: " + std::string(retInst->hasReturnValue() ? "是" : "否"));
-
-                // 无论如何都修复返回值，使用newSumPhi
-                if (newSumPhi) {
-                    // 创建新的返回指令，返回sum的最终值
-                    IRBuilder exitBuilder(exit);
-                    // 删除原来的返回指令
-                    exit->getInstructions().pop_back();
-                    // 创建新的返回指令，返回newSumPhi
-                    exitBuilder.createReturnInst(newSumPhi);
-                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 修复exit块返回值为sum变量");
-                } else {
-                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] newSumPhi为空，无法修复返回值");
-                }
-            }
-        }
-    }
+    // 14. 修复exit块的返回值 - 延迟到epilogue处理完成后
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤14: 延迟修复exit块返回值到epilogue处理完成后");
 
     // 手动建立前驱/后继关系
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 建立前驱/后继关系");
@@ -750,18 +781,19 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
 
         // 直接在epilogueBlock中展开剩余的迭代
         std::map<sysy::Value*, sysy::Value*> epiValueMap;
+
+        // 初始化epilogue的起始值
+        sysy::Value* currentEpiIV = newIV;  // 使用主循环的最终IV值
+        sysy::Value* currentEpiSum = newSumPhi;  // 使用主循环的最终sum值
+
         for (int i = 0; i < remain; ++i) {
-            int currentIV = startVal + i * stride;
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue迭代 " + std::to_string(i) + ", IV=" + std::to_string(currentIV));
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue迭代 " + std::to_string(i));
 
-            sysy::ConstantValue* constIV = sysy::ConstantValue::get(currentIV);
-            if (!constIV) {
-                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 创建常量值失败，跳过epilogue处理");
-                goto skip_epilogue;
+            // 为当前迭代设置变量值
+            epiValueMap[iv] = currentEpiIV;
+            if (sumPhi) {
+                epiValueMap[sumPhi] = currentEpiSum;
             }
-
-            // 为当前迭代设置归纳变量值
-            epiValueMap[iv] = constIV;
 
             // 克隆循环体中的每个基本块（使用与unrolled_body相同的方法）
             for (sysy::BasicBlock* origBB : bodyBlocks) {
@@ -770,6 +802,19 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
                 // 使用cloneInstructionsAt函数在末尾插入指令
                 auto insertPos = epilogueBlock->getInstructions().end();
                 IRpass::cloneInstructionsAt(origBB, epilogueBlock, insertPos, epiValueMap);
+            }
+
+            // 更新当前变量值为下一次迭代做准备
+            for (auto& [origPhi, _] : phiInitValues) {
+                sysy::Value* origUpdateValue = phiUpdateValues[origPhi];
+                if (epiValueMap.count(origUpdateValue)) {
+                    sysy::Value* clonedUpdateValue = epiValueMap[origUpdateValue];
+                    if (origPhi == iv) {
+                        currentEpiIV = clonedUpdateValue;
+                    } else if (origPhi == sumPhi) {
+                        currentEpiSum = clonedUpdateValue;
+                    }
+                }
             }
         }
 
@@ -782,24 +827,77 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
 
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue展开完成，共展开 " + std::to_string(remain) + " 次迭代");
 
-        // 重新排列基本块顺序，确保epilogue在exit之前
-        std::vector<sysy::BasicBlock*> newOrder;
-        for (auto& blockPtr : func->getBasicBlocks()) {
-            sysy::BasicBlock* block = blockPtr.get();
-            if (block != epilogueBlock && block != exit) {
-                newOrder.push_back(block);
-            }
-        }
-        // 先添加epilogue，再添加exit
-        newOrder.push_back(epilogueBlock);
-        newOrder.push_back(exit);
+        // 现在修复exit块，创建PHI节点来合并主循环和epilogue的结果
+        if (newSumPhi && currentEpiSum) {
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 在exit块中创建PHI节点合并主循环和epilogue结果");
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] newSumPhi地址: " + std::to_string(reinterpret_cast<uintptr_t>(newSumPhi)));
 
-        func->reorderBasicBlocks(newOrder);
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 基本块重新排列完成");
+            // 保存exit块中的原始指令（除了返回指令）
+            std::vector<std::unique_ptr<sysy::Instruction>> originalInstructions;
+            auto& exitInsts = exit->getInstructions();
+
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块原始指令数量: " + std::to_string(exitInsts.size()));
+
+            // 保存所有指令，包括返回指令
+            auto it = exitInsts.begin();
+            while (it != exitInsts.end()) {
+                originalInstructions.push_back(std::move(*it));
+                it = exitInsts.erase(it);
+            }
+
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 保存的原始指令数量: " + std::to_string(originalInstructions.size()));
+
+            // 在exit块开头创建PHI节点
+            IRBuilder exitBuilder(exit);
+            sysy::PhiInst* finalSumPhi = exitBuilder.createPhiInst(newSumPhi->getType());
+            finalSumPhi->addIncoming(newSumPhi, newHeader);  // 来自主循环
+            finalSumPhi->addIncoming(currentEpiSum, epilogueBlock);  // 来自epilogue
+
+            // 恢复原始指令，但是更新其中对第二个循环结果的引用
+            for (auto& inst : originalInstructions) {
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 处理原始指令，操作数数量: " + std::to_string(inst->getNumOperands()));
+
+                // 更新指令中对第二个循环结果的引用
+                for (int i = 0; i < inst->getNumOperands(); ++i) {
+                    sysy::Value* operand = inst->getOperand(i);
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 检查操作数 " + std::to_string(i) + "，地址: " + std::to_string(reinterpret_cast<uintptr_t>(operand)));
+
+                    // 将对第二个循环原始PHI节点的引用更新为合并后的PHI节点
+                    // sumPhi是第二个循环的原始sum PHI节点，应该替换为finalSumPhi
+                    if (operand == sumPhi) {
+                        inst->setOperand(i, finalSumPhi);
+                        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 更新指令操作数：原始sumPhi -> 合并PHI");
+                    }
+                }
+                exit->getInstructions().push_back(std::move(inst));
+            }
+
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块PHI节点和原始指令恢复成功");
+        }
+
+        // 手动排列基本块顺序，确保epilogue在exit之前
+        // 不使用自动重排，而是手动控制插入位置
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 手动调整epilogue块位置");
     }
 
 skip_epilogue:
-    
+
+    // 如果没有epilogue，直接修复exit块返回主循环结果
+    if (remain == 0 && newSumPhi) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 没有epilogue，修复exit块返回主循环结果");
+
+        auto* exitTerm = exit->getTerminator();
+        if (exitTerm && exitTerm->getKind() == sysy::Value::kReturn) {
+            // 删除原来的返回指令
+            exit->getInstructions().pop_back();
+
+            // 创建新的返回指令，返回主循环的sum值
+            IRBuilder exitBuilder(exit);
+            exitBuilder.createReturnInst(newSumPhi);
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块返回指令修复成功（无epilogue）");
+        }
+    }
+
     // 检查epilogue执行后unrolledBody是否被影响
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue处理完成");
 
@@ -829,6 +927,76 @@ skip_epilogue:
 
     // 批量删除循环基本块的安全方法
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始批量删除循环基本块");
+
+    // 0. 更新所有引用了要删除块中值的指令
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 更新所有引用了要删除块中值的指令");
+
+    // 创建值映射表：从原值到新值的映射
+    std::map<sysy::Value*, sysy::Value*> valueMapping;
+
+    // 映射header中的PHI节点到newHeader中的对应PHI节点
+    if (header && newHeader) {
+        auto& headerInsts = header->getInstructions();
+        auto& newHeaderInsts = newHeader->getInstructions();
+
+        // 假设PHI节点在开头，按顺序映射
+        auto newHeaderIt = newHeaderInsts.begin();
+        for (auto& inst : headerInsts) {
+            if (inst->getKind() == sysy::Value::kPhi) {
+                // 找到newHeader中对应的PHI节点
+                while (newHeaderIt != newHeaderInsts.end()) {
+                    if ((*newHeaderIt)->getKind() == sysy::Value::kPhi) {
+                        valueMapping[inst.get()] = (*newHeaderIt).get();
+                        ++newHeaderIt;
+                        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 映射PHI节点：原 -> 新");
+                        break;
+                    }
+                    ++newHeaderIt;
+                }
+            }
+        }
+    }
+
+    // 遍历所有基本块，更新引用了要删除块中值的指令
+    for (auto& block : func->getBasicBlocks()) {
+        if (!block) continue;
+
+        // 跳过要删除的基本块
+        if (std::find(toDelete.begin(), toDelete.end(), block.get()) != toDelete.end()) {
+            continue;
+        }
+
+        for (auto& inst : block->getInstructions()) {
+            // 更新指令的操作数
+            for (int i = 0; i < inst->getNumOperands(); ++i) {
+                sysy::Value* operand = inst->getOperand(i);
+                if (valueMapping.count(operand)) {
+                    inst->setOperand(i, valueMapping[operand]);
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 更新指令操作数：原值 -> 新值");
+                }
+            }
+
+            // 特别处理PHI节点
+            if (inst->getKind() == sysy::Value::kPhi) {
+                auto* phi = static_cast<sysy::PhiInst*>(inst.get());
+
+                // 检查是否有来自header的incoming
+                for (int i = 0; i < phi->getNumIncomings(); ++i) {
+                    if (phi->getIncomingBlock(i) == header) {
+                        // 将来自header的incoming更新为来自newHeader
+                        sysy::Value* incomingValue = phi->getIncomingValue(i);
+                        if (valueMapping.count(incomingValue)) {
+                            incomingValue = valueMapping[incomingValue];
+                        }
+                        phi->removeIncoming(i);
+                        phi->addIncoming(incomingValue, newHeader);
+                        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 更新PHI节点：header -> newHeader");
+                        break;
+                    }
+                }
+            }
+        }
+    }
 
     // 1. 先清理所有PHI节点中对要删除基本块的引用
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 清理PHI节点中的引用");
@@ -939,36 +1107,9 @@ skip_epilogue:
 
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 原循环块删除完成");
 
-    // 18. 重新排列基本块顺序
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤18: 重新排列基本块顺序");
-
-    // 收集所有剩余的基本块，按正确顺序排列
-    std::vector<sysy::BasicBlock*> orderedBlocks;
-
-    // 首先添加entry块（如果存在）
-    for (auto& block : func->getBasicBlocks()) {
-        if (block->getName() == "entry") {
-            orderedBlocks.push_back(block.get());
-            break;
-        }
-    }
-
-    // 然后添加新的循环头
-    orderedBlocks.push_back(newHeader);
-
-    // 然后添加新的循环体
-    orderedBlocks.push_back(unrolledBody);
-
-    // 最后添加exit块和其他块
-    for (auto& block : func->getBasicBlocks()) {
-        if (block.get() != newHeader && block.get() != unrolledBody && block->getName() != "entry") {
-            orderedBlocks.push_back(block.get());
-        }
-    }
-
-    // 重新排列基本块
-    func->reorderBasicBlocks(orderedBlocks);
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 基本块重新排列完成");
+    // 18. 基本块顺序已通过正确插入位置控制
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤18: 基本块顺序已通过插入位置控制");
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 新块已在正确位置插入，无需额外重排");
 
     // 19. 验证生成的IR
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤19: 验证生成的IR");
@@ -1099,8 +1240,23 @@ int LoopUnrollContext::estimateTripCount(Loop* loop) {
         }
     }
     if (!iv) return -1;
-    // 4. 获取初值
-    auto* init = dynamic_cast<sysy::ConstantValue*>(iv->getIncomingValue(0));
+    // 4. 获取初值 - 根据incoming block来确定
+    sysy::ConstantValue* init = nullptr;
+    sysy::BasicBlock* preheader = nullptr;
+    for (auto* pred : header->getPredecessors()) {
+        if (loop->blocks.count(pred) == 0) {
+            preheader = pred;
+            break;
+        }
+    }
+    if (!preheader) return -1;
+
+    for (int i = 0; i < iv->getNumIncomings(); ++i) {
+        if (iv->getIncomingBlock(i) == preheader) {
+            init = dynamic_cast<sysy::ConstantValue*>(iv->getIncomingValue(i));
+            break;
+        }
+    }
     if (!init) return -1;
 
     // 检查初值类型，支持整数和浮点数循环

@@ -1705,12 +1705,36 @@ public:
     // 新增：添加已创建的基本块（裸指针版本，会转换为unique_ptr）
     BasicBlock *addBasicBlock(BasicBlock *block) {
         if (!block) return nullptr;
-        
+
         // 设置父函数
         block->setParent(this);
-        
+
         blocks.push_back(std::unique_ptr<BasicBlock>(block));
         return block;
+    }
+
+    // 新增：在指定基本块之前插入新基本块
+    BasicBlock *insertBasicBlockBefore(BasicBlock *newBlock, BasicBlock *beforeBlock) {
+        if (!newBlock || !beforeBlock) return nullptr;
+
+        // 设置父函数
+        newBlock->setParent(this);
+
+        // 找到beforeBlock的位置
+        auto it = std::find_if(blocks.begin(), blocks.end(),
+            [beforeBlock](const std::unique_ptr<BasicBlock>& ptr) {
+                return ptr.get() == beforeBlock;
+            });
+
+        if (it != blocks.end()) {
+            // 在找到的位置之前插入新块
+            blocks.insert(it, std::unique_ptr<BasicBlock>(newBlock));
+        } else {
+            // 如果没找到，就添加到末尾
+            blocks.push_back(std::unique_ptr<BasicBlock>(newBlock));
+        }
+
+        return newBlock;
     }
 
     // 新增：按指定顺序重新排列基本块
