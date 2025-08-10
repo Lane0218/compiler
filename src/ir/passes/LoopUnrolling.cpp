@@ -409,44 +409,9 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         headerValueMap[sumPhi] = newSumPhi;
     }
 
-    // 手动复制原循环头中的非PHI、非终结指令
-    for (auto& instPtr : header->getInstructions()) {
-        sysy::Instruction* inst = instPtr.get();
-
-        // 跳过PHI节点（已经创建了新的）和终结指令（稍后单独处理）
-        if (inst->getKind() == sysy::Value::kPhi || inst->isTerminator()) {
-            continue;
-        }
-
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 复制指令类型: " + std::to_string(static_cast<int>(inst->getKind())));
-
-        // 根据指令类型手动复制
-        if (inst->getKind() >= sysy::Value::kICmpEQ && inst->getKind() <= sysy::Value::kICmpGE) {
-            // 比较指令
-            auto* binInst = static_cast<sysy::BinaryInst*>(inst);
-            sysy::Value* op0 = binInst->getOperand(0);
-            sysy::Value* op1 = binInst->getOperand(1);
-
-            // 更新操作数引用
-            if (headerValueMap.count(op0)) {
-                op0 = headerValueMap[op0];
-            }
-            if (headerValueMap.count(op1)) {
-                op1 = headerValueMap[op1];
-            }
-
-            sysy::Value* newInst = builder.createBinaryInst(
-                static_cast<sysy::Value::Kind>(inst->getKind()),
-                binInst->getType(),
-                op0,
-                op1
-            );
-
-            headerValueMap[inst] = newInst;
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 复制比较指令成功");
-        }
-        // 可以根据需要添加其他指令类型的处理
-    }
+    // 直接使用cloneInstructionsAt复制原循环头中的非PHI、非终结指令
+    auto insertPos = newHeader->getInstructions().end();
+    IRpass::cloneInstructionsAt(header, newHeader, insertPos, headerValueMap);
 
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 原循环头指令复制完成");
 
@@ -791,18 +756,8 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 估算的迭代次数: " + std::to_string(tripCount));
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 剩余迭代次数: " + std::to_string(remain));
 
-    // 保存原始循环体块的指令，在删除之前
-    std::vector<std::unique_ptr<sysy::Instruction>> savedBodyInstructions;
-    for (sysy::BasicBlock* bb : loop->getBlocks()) {
-        if (bb != header && bb != latch) {
-            for (auto& instPtr : bb->getInstructions()) {
-                if (!dynamic_cast<sysy::PhiInst*>(instPtr.get()) && !instPtr->isTerminator()) {
-                    savedBodyInstructions.push_back(IRpass::cloneInstruction(instPtr.get()));
-                }
-            }
-        }
-    }
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 保存了 " + std::to_string(savedBodyInstructions.size()) + " 条原始指令");
+    // 不需要保存原始循环体块的指令，因为我们直接使用cloneInstructionsAt
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 跳过保存原始指令，直接使用cloneInstructionsAt");
 
     if (remain > 0 && epilogueBlock) {
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 填充epilogue展开，剩余迭代: " + std::to_string(remain));
@@ -1212,13 +1167,9 @@ void LoopUnrollContext::dynamicUnroll(Loop* loop, sysy::Function* func) {
     func->addBasicBlock(unrolledBody);
     // 克隆循环体到新基本块
     std::map<sysy::Value*, sysy::Value*> valueMap;
-    for (auto& instPtr : header->getInstructions()) {
-        if (!dynamic_cast<sysy::PhiInst*>(instPtr.get())) {
-            // 用工具函数克隆单条指令
-            IRBuilder builder(unrolledBody);
-            auto newInst = IRpass::cloneInstruction(instPtr.get());
-        }
-    }
+    // 使用cloneInstructionsAt替代单条指令克隆
+    auto insertPos = unrolledBody->getInstructions().end();
+    IRpass::cloneInstructionsAt(header, unrolledBody, insertPos, valueMap);
     // 重写控制流
     auto* preTerm = preheader->getTerminator();
     if (preTerm->getKind() == sysy::Value::kBr) {
@@ -1504,15 +1455,11 @@ void LoopUnrollContext::fullUnroll(Loop* loop, sysy::Function* func, int tripCou
     func->addBasicBlock(unrolledBlock);
     IRBuilder builder(unrolledBlock);
 
-    // 保存循环体指令
-    std::vector<std::unique_ptr<sysy::Instruction>> bodyInstructions;
+    // 获取循环体基本块
+    std::vector<sysy::BasicBlock*> bodyBlocks;
     for (sysy::BasicBlock* bb : loop->getBlocks()) {
         if (bb != header) {
-            for (auto& instPtr : bb->getInstructions()) {
-                if (!dynamic_cast<sysy::PhiInst*>(instPtr.get()) && !instPtr->isTerminator()) {
-                    bodyInstructions.push_back(IRpass::cloneInstruction(instPtr.get()));
-                }
-            }
+            bodyBlocks.push_back(bb);
         }
     }
 
@@ -1530,24 +1477,10 @@ void LoopUnrollContext::fullUnroll(Loop* loop, sysy::Function* func, int tripCou
         std::map<sysy::Value*, sysy::Value*> valueMap;
         valueMap[iv] = sysy::ConstantValue::get(currentIV);
 
-        // 克隆循环体指令
-        for (auto& savedInst : bodyInstructions) {
-            if (!savedInst) continue;
-            std::unique_ptr<sysy::Instruction> newInst = IRpass::cloneInstruction(savedInst.get());
-            if (newInst) {
-                sysy::Instruction* newInstRaw = newInst.get();
-                unrolledBlock->getInstructions().push_back(std::move(newInst));
-                newInstRaw->setParent(unrolledBlock);
-
-                // 替换操作数
-                for (int j = 0; j < newInstRaw->getNumOperands(); ++j) {
-                    sysy::Value* operand = newInstRaw->getOperand(j);
-                    if (valueMap.count(operand)) {
-                        newInstRaw->setOperand(j, valueMap[operand]);
-                    }
-                }
-                valueMap[savedInst.get()] = newInstRaw;
-            }
+        // 使用cloneInstructionsAt克隆循环体指令
+        for (sysy::BasicBlock* origBB : bodyBlocks) {
+            auto insertPos = unrolledBlock->getInstructions().end();
+            IRpass::cloneInstructionsAt(origBB, unrolledBlock, insertPos, valueMap);
         }
 
         // 注意：此时step已经通过类型检查，确保是整数类型
