@@ -115,8 +115,8 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
 
     bool changed = false;
 
-    // 暂时禁用MADD生成，因为需要处理寄存器大小一致性问题
-    // TODO: 修复寄存器大小匹配问题后重新启用
+    // 暂时禁用MADD生成，因为引入了语义错误
+    // TODO: 修复MADD优化的语义正确性问题
     return false;
 
     // 查找MUL + ADD模式生成MADD指令
@@ -154,6 +154,24 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
             // 检查是否有立即数操作数，如果有则跳过
             if (mulSrc1.isImmediate() || mulSrc2.isImmediate() ||
                 addSrc1.isImmediate() || addSrc2.isImmediate()) {
+                continue;
+            }
+
+            // 简化策略：只处理纯32位整数寄存器的情况，避免复杂的扩展操作
+            // 检查所有寄存器都是32位整数寄存器
+            if (mulDst.getRegType() != ARMRegType::INTEGER ||
+                mulSrc1.getRegType() != ARMRegType::INTEGER ||
+                mulSrc2.getRegType() != ARMRegType::INTEGER ||
+                addDst.getRegType() != ARMRegType::INTEGER ||
+                addSrc1.getRegType() != ARMRegType::INTEGER ||
+                addSrc2.getRegType() != ARMRegType::INTEGER) {
+                continue;
+            }
+
+            // 检查ADD指令是否使用了扩展操作符（如UXTW），如果有则跳过
+            // 因为MADD指令不支持扩展操作符，需要保持原有的扩展语义
+            if (addInst->getNumOperands() > 3) {
+                // 如果ADD指令有超过3个操作数，可能包含扩展操作符
                 continue;
             }
 
