@@ -206,11 +206,11 @@ if [ -f "$EXPECTED_OUTPUT_FILE" ]; then
     COMPARISON_RESULT=$?
 
     # 无论结果如何，都显示预期输出和实际输出
-    echo -e "${COLOR_INFO}预期输出:${COLOR_RESET}"
-    cat "$EXPECTED_OUTPUT_FILE" | sed 's/^/  /'
-    echo -e "\n${COLOR_INFO}实际输出:${COLOR_RESET}"
-    cat "$ACTUAL_OUTPUT_FILE" | sed 's/^/  /'
-    echo ""
+    # echo -e "${COLOR_INFO}预期输出:${COLOR_RESET}"
+    # cat "$EXPECTED_OUTPUT_FILE" | sed 's/^/  /'
+    # echo -e "\n${COLOR_INFO}实际输出:${COLOR_RESET}"
+    # cat "$ACTUAL_OUTPUT_FILE" | sed 's/^/  /'
+    # echo ""
 
     # 根据对比结果显示测试状态
     if [ $COMPARISON_RESULT -eq 1 ]; then

@@ -5,7 +5,7 @@
 
 #include "ARMPreRegAllocOptimizer.h"
 #include "passes/ARMPreRegAllocPasses.h"
-#include "passes/preOpt/ARMInstructionCombining.h"
+#include "passes/preOpt/ARMPreRegAllocInstructionCombining.h"
 #include "Debug.h"
 #include <algorithm>
 

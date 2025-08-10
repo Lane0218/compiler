@@ -22,7 +22,7 @@ Debug 模块为编译器开发者提供了统一的调试输出接口，帮助�
 
 void MIRBuilder::lowerFunction(Function* irFunc) {
     // 信息级别输出
-    Utils::Debug::info("开始转换函数: " + irFunc->getName());
+    DEBUG_DEBUG("开始转换函数: " + irFunc->getName());
     
     // 调试级别输出
     Utils::Debug::debug("函数参数数量: " + std::to_string(irFunc->getParameterCount()));

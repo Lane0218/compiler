@@ -84,6 +84,8 @@ void ARMPostRegAllocOptimizer::initDefaultPasses(int optLevel) {
 
     if (optLevel >= 1) {
         // 基础优化Pass
+        // 指令合并应该在其他优化之前进行
+        addPass(PostRegAllocPassFactory::createInstructionCombining());
         addPass(PostRegAllocPassFactory::createPostRegAllocMachineCodePeephole());
         if (stackOptimizationEnabled) {
             addPass(PostRegAllocPassFactory::createStackOptimization());
@@ -190,6 +192,10 @@ bool ARMPostRegAllocOptimizer::isStackLayoutFinalized(const ARMFunction* func) c
 }
 
 // PostRegAllocPassFactory 实现
+std::unique_ptr<PostRegAllocPass> PostRegAllocPassFactory::createInstructionCombining() {
+    return std::make_unique<ARMPostRegAllocInstructionCombining>();
+}
+
 std::unique_ptr<PostRegAllocPass> PostRegAllocPassFactory::createPostRegAllocMachineCodePeephole() {
     // 暂时返回nullptr，等待具体实现
     return nullptr;

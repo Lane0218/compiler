@@ -26,7 +26,7 @@ namespace ARM
 // 操作码名称映射
 const std::unordered_map<Opcode, std::string> InstructionSet::opcodeNames = {
     // 1. 核心整数指令
-    { Opcode::ADD, "ADD" }, { Opcode::SUB, "SUB" }, { Opcode::MUL, "MUL" }, { Opcode::SDIV, "SDIV" },
+    { Opcode::ADD, "ADD" }, { Opcode::SUB, "SUB" }, { Opcode::MUL, "MUL" }, { Opcode::MADD, "MADD" }, { Opcode::SDIV, "SDIV" },
     { Opcode::MOV, "MOV" }, {Opcode::NEG, "NEG" },
     { Opcode::MOVZ, "MOVZ" }, { Opcode::MOVK, "MOVK" }, { Opcode::MOVN, "MOVN" },
     { Opcode::LDR, "LDR" },
@@ -154,6 +154,7 @@ bool InstructionSet::isArithmetic(Opcode op)
     case Opcode::ADD:
     case Opcode::SUB:
     case Opcode::MUL:
+    case Opcode::MADD:
     case Opcode::SDIV:
     case Opcode::NEG:
     case Opcode::MOV:
@@ -216,6 +217,10 @@ int InstructionSet::getDefaultOperandCount(Opcode op)
 {
     switch (op)
     {
+    // 四操作数指令
+    case Opcode::MADD:
+        return 4;
+
     // 三操作数指令
     case Opcode::ADD:
     case Opcode::SUB:

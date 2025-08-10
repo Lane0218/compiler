@@ -10,6 +10,7 @@
 #define ARM_POST_REG_ALLOC_PASSES_H
 
 #include "passes/ARMPassNew.h"
+#include "passes/postOpt/ARMPostRegAllocInstructionCombining.h"
 #include "ARM.h"
 #include <unordered_map>
 #include <unordered_set>
