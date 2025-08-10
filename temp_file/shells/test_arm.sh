@@ -45,10 +45,10 @@ exec_output_file=$(mktemp)
 
 if [ -t 0 ]; then
     # 没有输入数据
-    timeout $EXEC_TIMEOUT qemu-aarch64-static "temp_file/test_results/test_output" >"$exec_output_file" 2>"$exec_error_file"
+    timeout $EXEC_TIMEOUT qemu-aarch64 "temp_file/test_results/test_output" >"$exec_output_file" 2>"$exec_error_file"
 else
     # 有输入数据
-    timeout $EXEC_TIMEOUT qemu-aarch64-static "temp_file/test_results/test_output" >"$exec_output_file" 2>"$exec_error_file"
+    timeout $EXEC_TIMEOUT qemu-aarch64 "temp_file/test_results/test_output" >"$exec_output_file" 2>"$exec_error_file"
 fi
 
 exec_exit_code=$?
