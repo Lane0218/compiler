@@ -93,13 +93,23 @@ private:
 
     /**
      * @brief 生成ARM复合指令
-     * 
+     *
      * 生成MADD, MSUB等复合指令
-     * 
+     *
      * @param bb ARM基本块
      * @return true 如果优化了任何指令
      */
     bool generateCompoundInstructions(ARMBasicBlock* bb);
+
+    /**
+     * @brief 检查寄存器在指定位置之后是否还被使用
+     *
+     * @param bb 基本块
+     * @param startIndex 开始检查的指令索引
+     * @param regId 寄存器ID
+     * @return true 如果寄存器在之后还被使用
+     */
+    bool isRegisterUsedAfter(ARMBasicBlock* bb, size_t startIndex, int regId);
 };
 
 } // namespace ARM

@@ -109,9 +109,142 @@ bool ARMPreRegAllocInstructionCombining::combineConditionalInstructions(ARMBasic
 }
 
 bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBlock* bb) {
-    // TODO: 实现ARM复合指令生成
-    // 生成MADD, MSUB等复合指令
-    (void)bb; // 避免未使用参数警告
+    if (!bb || bb->getInstructions().size() < 2) {
+        return false;
+    }
+
+    bool changed = false;
+
+    // 暂时禁用MADD生成，因为需要处理寄存器大小一致性问题
+    // TODO: 修复寄存器大小匹配问题后重新启用
+    return false;
+
+    // 查找MUL + ADD模式生成MADD指令
+    for (size_t i = 0; i + 1 < bb->getInstructions().size(); i++) {
+        auto& inst1 = bb->getInstructions()[i];
+        auto& inst2 = bb->getInstructions()[i + 1];
+
+        if (!inst1 || !inst2) {
+            continue;
+        }
+
+        auto* mulInst = static_cast<ARMInstruction*>(inst1.get());
+        auto* addInst = static_cast<ARMInstruction*>(inst2.get());
+
+        // 检查是否为MUL + ADD模式
+        if (mulInst->getType() == ARMInstrType::MUL &&
+            addInst->getType() == ARMInstrType::ADD &&
+            mulInst->getNumOperands() >= 3 &&
+            addInst->getNumOperands() >= 3) {
+
+            const auto& mulDst = mulInst->getOperand(0);   // rx
+            const auto& mulSrc1 = mulInst->getOperand(1);  // r1
+            const auto& mulSrc2 = mulInst->getOperand(2);  // r2
+
+            const auto& addDst = addInst->getOperand(0);   // r0
+            const auto& addSrc1 = addInst->getOperand(1);  // 第一个加数
+            const auto& addSrc2 = addInst->getOperand(2);  // 第二个加数
+
+            // 确保所有操作数都是寄存器（不包含常量）
+            if (!mulDst.isRegister() || !mulSrc1.isRegister() || !mulSrc2.isRegister() ||
+                !addDst.isRegister() || !addSrc1.isRegister() || !addSrc2.isRegister()) {
+                continue;
+            }
+
+            // 检查是否有立即数操作数，如果有则跳过
+            if (mulSrc1.isImmediate() || mulSrc2.isImmediate() ||
+                addSrc1.isImmediate() || addSrc2.isImmediate()) {
+                continue;
+            }
+
+            // 模式1: MUL rx, r1, r2; ADD r0, rx, r3 -> MADD r0, r1, r2, r3
+            if (addSrc1.getValue() == mulDst.getValue()) {
+                // 检查MUL的目标寄存器在ADD之后是否还被使用
+                if (!isRegisterUsedAfter(bb, i + 2, mulDst.getValue())) {
+                    // 创建MADD指令: MADD r0, r1, r2, r3
+                    auto maddInst = std::make_unique<ARMInstruction>(ARMInstrType::MADD);
+                    maddInst->addOperand(addDst);   // r0 (目标)
+                    maddInst->addOperand(mulSrc1);  // r1 (第一个乘数)
+                    maddInst->addOperand(mulSrc2);  // r2 (第二个乘数)
+                    maddInst->addOperand(addSrc2);  // r3 (累加器)
+
+                    // 替换两条指令为一条MADD指令
+                    bb->removeInstruction(i + 1); // 删除ADD指令
+                    bb->removeInstruction(i);     // 删除MUL指令
+                    bb->insertInstruction(i, std::move(maddInst)); // 插入MADD指令
+
+                    changed = true;
+
+                    Utils::Debug::debug(std::string("ARMPreRegAllocInstructionCombining: 生成MADD指令 (模式1) ") +
+                                      "MUL + ADD -> MADD r" + std::to_string(static_cast<int>(addDst.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(mulSrc1.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(mulSrc2.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(addSrc2.getValue())));
+
+                    // 重新检查当前位置
+                    i--;
+                    continue;
+                }
+            }
+
+            // 模式2: MUL rx, r1, r2; ADD r0, r3, rx -> MADD r0, r1, r2, r3
+            if (addSrc2.getValue() == mulDst.getValue()) {
+                // 检查MUL的目标寄存器在ADD之后是否还被使用
+                if (!isRegisterUsedAfter(bb, i + 2, mulDst.getValue())) {
+                    // 创建MADD指令: MADD r0, r1, r2, r3
+                    auto maddInst = std::make_unique<ARMInstruction>(ARMInstrType::MADD);
+                    maddInst->addOperand(addDst);   // r0 (目标)
+                    maddInst->addOperand(mulSrc1);  // r1 (第一个乘数)
+                    maddInst->addOperand(mulSrc2);  // r2 (第二个乘数)
+                    maddInst->addOperand(addSrc1);  // r3 (累加器)
+
+                    // 替换两条指令为一条MADD指令
+                    bb->removeInstruction(i + 1); // 删除ADD指令
+                    bb->removeInstruction(i);     // 删除MUL指令
+                    bb->insertInstruction(i, std::move(maddInst)); // 插入MADD指令
+
+                    changed = true;
+
+                    Utils::Debug::debug(std::string("ARMPreRegAllocInstructionCombining: 生成MADD指令 (模式2) ") +
+                                      "MUL + ADD -> MADD r" + std::to_string(static_cast<int>(addDst.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(mulSrc1.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(mulSrc2.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(addSrc1.getValue())));
+
+                    // 重新检查当前位置
+                    i--;
+                    continue;
+                }
+            }
+        }
+    }
+
+    return changed;
+}
+
+bool ARMPreRegAllocInstructionCombining::isRegisterUsedAfter(ARMBasicBlock* bb, size_t startIndex, int regId) {
+    if (!bb || startIndex >= bb->getInstructions().size()) {
+        return false;
+    }
+
+    // 检查从startIndex开始的所有后续指令
+    for (size_t i = startIndex; i < bb->getInstructions().size(); i++) {
+        auto& inst = bb->getInstructions()[i];
+        if (!inst) {
+            continue;
+        }
+
+        auto* armInst = static_cast<ARMInstruction*>(inst.get());
+
+        // 检查指令的所有操作数
+        for (size_t j = 0; j < armInst->getNumOperands(); j++) {
+            const auto& operand = armInst->getOperand(j);
+            if (operand.isRegister() && operand.getValue() == regId) {
+                return true;
+            }
+        }
+    }
+
     return false;
 }
 
