@@ -6,7 +6,7 @@
             "type": "cppdbg",
             "request": "launch",
             "program": "${workspaceFolder}/build/bin/compiler",  // 可执行文件路径
-            "args": ["${workspaceFolder}/testdata/functional/32_while_if_test2.sy", "-s", "opt-ir"],        // 运行参数
+            "args": ["${workspaceFolder}/testdata/performance/if-combine2.sy", "-s", "opt-ir"],        // 运行参数
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",                      // 工作目录
             "environment": [],

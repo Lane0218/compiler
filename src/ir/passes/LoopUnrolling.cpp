@@ -399,6 +399,57 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 新sum变量PHI指令创建成功");
     }
 
+    // 4.5. 复制原循环头中的非PHI、非终结指令
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始复制原循环头中的非PHI、非终结指令");
+    std::map<sysy::Value*, sysy::Value*> headerValueMap;
+
+    // 建立PHI节点的映射关系
+    headerValueMap[iv] = newIV;
+    if (sumPhi && newSumPhi) {
+        headerValueMap[sumPhi] = newSumPhi;
+    }
+
+    // 手动复制原循环头中的非PHI、非终结指令
+    for (auto& instPtr : header->getInstructions()) {
+        sysy::Instruction* inst = instPtr.get();
+
+        // 跳过PHI节点（已经创建了新的）和终结指令（稍后单独处理）
+        if (inst->getKind() == sysy::Value::kPhi || inst->isTerminator()) {
+            continue;
+        }
+
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 复制指令类型: " + std::to_string(static_cast<int>(inst->getKind())));
+
+        // 根据指令类型手动复制
+        if (inst->getKind() >= sysy::Value::kICmpEQ && inst->getKind() <= sysy::Value::kICmpGE) {
+            // 比较指令
+            auto* binInst = static_cast<sysy::BinaryInst*>(inst);
+            sysy::Value* op0 = binInst->getOperand(0);
+            sysy::Value* op1 = binInst->getOperand(1);
+
+            // 更新操作数引用
+            if (headerValueMap.count(op0)) {
+                op0 = headerValueMap[op0];
+            }
+            if (headerValueMap.count(op1)) {
+                op1 = headerValueMap[op1];
+            }
+
+            sysy::Value* newInst = builder.createBinaryInst(
+                static_cast<sysy::Value::Kind>(inst->getKind()),
+                binInst->getType(),
+                op0,
+                op1
+            );
+
+            headerValueMap[inst] = newInst;
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 复制比较指令成功");
+        }
+        // 可以根据需要添加其他指令类型的处理
+    }
+
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 原循环头指令复制完成");
+
     // 5. 步长增量
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤5: 计算步长增量");
     sysy::ConstantValue* strideIncrement = sysy::ConstantValue::get(stride * unrollFactor);
@@ -934,7 +985,14 @@ skip_epilogue:
     // 创建值映射表：从原值到新值的映射
     std::map<sysy::Value*, sysy::Value*> valueMapping;
 
-    // 映射header中的PHI节点到newHeader中的对应PHI节点
+    // 使用之前创建的headerValueMap来建立完整的值映射
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 使用headerValueMap建立完整的值映射");
+    for (auto& [origValue, newValue] : headerValueMap) {
+        valueMapping[origValue] = newValue;
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 映射值：原值 -> 新值");
+    }
+
+    // 额外映射header中的PHI节点到newHeader中的对应PHI节点（如果headerValueMap中没有）
     if (header && newHeader) {
         auto& headerInsts = header->getInstructions();
         auto& newHeaderInsts = newHeader->getInstructions();
@@ -943,15 +1001,18 @@ skip_epilogue:
         auto newHeaderIt = newHeaderInsts.begin();
         for (auto& inst : headerInsts) {
             if (inst->getKind() == sysy::Value::kPhi) {
-                // 找到newHeader中对应的PHI节点
-                while (newHeaderIt != newHeaderInsts.end()) {
-                    if ((*newHeaderIt)->getKind() == sysy::Value::kPhi) {
-                        valueMapping[inst.get()] = (*newHeaderIt).get();
+                // 如果还没有映射，则添加映射
+                if (valueMapping.count(inst.get()) == 0) {
+                    // 找到newHeader中对应的PHI节点
+                    while (newHeaderIt != newHeaderInsts.end()) {
+                        if ((*newHeaderIt)->getKind() == sysy::Value::kPhi) {
+                            valueMapping[inst.get()] = (*newHeaderIt).get();
+                            ++newHeaderIt;
+                            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 额外映射PHI节点：原 -> 新");
+                            break;
+                        }
                         ++newHeaderIt;
-                        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 映射PHI节点：原 -> 新");
-                        break;
                     }
-                    ++newHeaderIt;
                 }
             }
         }
