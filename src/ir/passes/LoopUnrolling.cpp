@@ -887,24 +887,20 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
 
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue展开完成，共展开 " + std::to_string(remain) + " 次迭代");
 
-        // 现在修复exit块，创建PHI节点来合并主循环和epilogue的结果
+        // 现在修复exit块，直接使用epilogue的结果
         if (newSumPhi && currentEpiSum) {
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 在exit块中创建PHI节点合并主循环和epilogue结果");
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 修复exit块，使用epilogue的结果");
 
             // 清空exit块中的所有指令
             auto& exitInsts = exit->getInstructions();
             exitInsts.clear();
 
-            // 在exit块开头创建PHI节点来合并主循环和epilogue的结果
+            // 直接创建返回指令，返回epilogue的结果
+            // 因为只有epilogue块跳转到exit块，所以不需要PHI节点
             IRBuilder exitBuilder(exit);
-            sysy::PhiInst* finalSumPhi = exitBuilder.createPhiInst(newSumPhi->getType());
-            finalSumPhi->addIncoming(newSumPhi, newHeader);  // 来自主循环
-            finalSumPhi->addIncoming(currentEpiSum, epilogueBlock);  // 来自epilogue
+            exitBuilder.createReturnInst(currentEpiSum);
 
-            // 直接创建返回指令，返回合并后的PHI节点值
-            exitBuilder.createReturnInst(finalSumPhi);
-
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块重建完成：创建PHI节点合并结果并返回");
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块重建完成：直接返回epilogue结果");
         }
 
         // 手动排列基本块顺序，确保epilogue在exit之前
