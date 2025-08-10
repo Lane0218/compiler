@@ -124,6 +124,8 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         }
     }
 
+
+
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] header: " + (header ? header->getName() : "null"));
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] latch: " + (latch ? latch->getName() : "null"));
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] preheader: " + (preheader ? preheader->getName() : "null"));
@@ -223,6 +225,14 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     int stride = step->getInt();
     int unrollFactor = getBestUnrollFactor(loop);
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 展开因子: " + std::to_string(unrollFactor));
+
+    // 计算剩余迭代次数，用于后续的条件检查
+    int tripCount = estimateTripCount(loop);
+    int remain = tripCount % unrollFactor;
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 迭代次数: " + std::to_string(tripCount) + ", 剩余: " + std::to_string(remain));
+
+    // 声明epilogueBlock变量，稍后在需要时创建
+    sysy::BasicBlock* epilogueBlock = nullptr;
 
 
     // 3. 新建主循环头
@@ -452,23 +462,93 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     // 重新获取builder来操作newHeader
     IRBuilder headerBuilder(newHeader);
 
-    // 创建条件检查（使用归纳变量PHI）
-    sysy::Value* condition = headerBuilder.createBinaryInst(
-        cmp->getKind(),
-        cmp->getType(),
-        newIV,  // 使用归纳变量PHI
-        endConst
-    );
+    // 对于部分展开，需要修改条件检查
+    // 原条件：i <= end
+    // 新条件：i + unrollFactor <= end + 1，即检查是否还有足够的迭代次数
+    sysy::Value* condition;
+    if (remain > 0) {
+        // 有epilogue的情况：检查是否还有足够的迭代次数执行完整的展开块
+        sysy::ConstantValue* unrollFactorConst = sysy::ConstantValue::get(unrollFactor);
+        sysy::Value* nextIVAfterUnroll = headerBuilder.createBinaryInst(
+            sysy::Value::kAdd,
+            newIV->getType(),
+            newIV,
+            unrollFactorConst
+        );
+
+        // 检查 nextIVAfterUnroll <= endConst + 1
+        sysy::ConstantValue* endPlusOne = sysy::ConstantValue::get(endConst->getInt() + 1);
+        condition = headerBuilder.createBinaryInst(
+            sysy::Value::kICmpLE,
+            cmp->getType(),
+            nextIVAfterUnroll,
+            endPlusOne
+        );
+    } else {
+        // 没有epilogue的情况：使用原条件
+        condition = headerBuilder.createBinaryInst(
+            cmp->getKind(),
+            cmp->getType(),
+            newIV,
+            endConst
+        );
+    }
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 条件检查创建成功");
 
-    // 创建条件分支
-    headerBuilder.createCondBrInst(
-        condition,
-        unrolledBody,  // 继续循环，跳到unrolledBody
-        exit,          // 退出循环
-        {},
-        {}
-    );
+    // 调试：检查关键变量的状态 - 分步检查避免段错误
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始检查变量状态");
+
+    bool conditionValid = (condition != nullptr);
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] condition指针检查完成");
+
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 调试：condition=" + std::string(conditionValid ? "有效" : "空"));
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 调试：unrolledBody=" + std::string(unrolledBody ? "有效" : "空"));
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 调试：exit=" + std::string(exit ? "有效" : "空"));
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 调试：remain=" + std::to_string(remain));
+
+    // 如果需要epilogue，先创建epilogue块
+    if (remain > 0) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始创建epilogue块");
+        // 先创建epilogue块，稍后会重新排列基本块顺序
+        epilogueBlock = func->addBasicBlock("epilogue.unrolled");
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue块创建结果：" + std::string(epilogueBlock ? "成功" : "失败"));
+
+        if (!epilogueBlock) {
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 创建epilogue块失败，使用原条件分支");
+            // 如果创建失败，使用原条件分支
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 准备创建条件分支：condition->unrolledBody,exit");
+            headerBuilder.createCondBrInst(
+                condition,
+                unrolledBody,
+                exit,
+                {},
+                {}
+            );
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 条件分支创建完成（无epilogue）");
+        } else {
+            // 有epilogue：false分支跳转到epilogue
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 准备创建条件分支：condition->unrolledBody,epilogue");
+            headerBuilder.createCondBrInst(
+                condition,
+                unrolledBody,     // 继续主循环
+                epilogueBlock,    // 跳转到epilogue
+                {},
+                {}
+            );
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 条件分支创建完成（有epilogue）");
+        }
+    } else {
+        // 没有epilogue：false分支跳转到exit
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 准备创建条件分支：condition->unrolledBody,exit（无剩余）");
+        headerBuilder.createCondBrInst(
+            condition,
+            unrolledBody,  // 继续循环，跳到unrolledBody
+            exit,          // 退出循环
+            {},
+            {}
+        );
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 条件分支创建完成（无剩余）");
+    }
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 条件分支创建成功");
 
     // 14. 修复exit块的返回值
@@ -528,98 +608,95 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     // 15. 不需要单独的latch块，直接在body中处理跳转
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤15: 跳转处理完成");
 
-    // 16. epilogue loop
+    // 16. epilogue loop - 在删除原始循环块之前创建
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤16: 处理epilogue循环");
-    int tripCount = estimateTripCount(loop);
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 估算的迭代次数: " + std::to_string(tripCount));
-    int remain = tripCount % unrollFactor;
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 剩余迭代次数: " + std::to_string(remain));
-    if (remain > 0) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 需要创建epilogue循环");
-        // 创建 epilogue 入口块
-        sysy::BasicBlock* epilogueEntry = func->addBasicBlock("epilogue.entry");
 
-        // 重定向主循环出口到 epilogue 入口
-        // 修改unrolledBody的跳转，从exit改为epilogueEntry
-        auto* bodyTerm = unrolledBody->getTerminator();
-        for (int i = 0; i < bodyTerm->getNumOperands(); ++i) {
-            if (bodyTerm->getOperand(i) == exit) {
-                bodyTerm->setOperand(i, epilogueEntry);
+    // 保存原始循环体块的指令，在删除之前
+    std::vector<std::unique_ptr<sysy::Instruction>> savedBodyInstructions;
+    for (sysy::BasicBlock* bb : loop->getBlocks()) {
+        if (bb != header && bb != latch) {
+            for (auto& instPtr : bb->getInstructions()) {
+                if (!dynamic_cast<sysy::PhiInst*>(instPtr.get()) && !instPtr->isTerminator()) {
+                    savedBodyInstructions.push_back(IRpass::cloneInstruction(instPtr.get()));
+                }
             }
         }
+    }
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 保存了 " + std::to_string(savedBodyInstructions.size()) + " 条原始指令");
 
-        IRBuilder epiBuilder(epilogueEntry);
+    if (remain > 0 && epilogueBlock) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 填充epilogue展开，剩余迭代: " + std::to_string(remain));
 
-        // 假设 tripCount 是常量
+        // 条件分支的重定向已在主循环条件创建时处理
+
+        IRBuilder epiBuilder(epilogueBlock);
+
+        // 计算epilogue的起始IV值
         int start = init->getInt();
         int startVal = start + unrollFactor * (tripCount / unrollFactor) * stride;
-        // 这里假设 startVal = start + unrollFactor * (tripCount / unrollFactor) * stride;
-        // 你可以在主循环展开时记录最后一次IV的值
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue起始IV值: " + std::to_string(startVal));
 
-        std::vector<sysy::BasicBlock*> epilogueBodies;
-        for (int i = 0; i < remain; ++i) {
-            int currentIV = startVal + i * stride;
-            sysy::ConstantValue* constIV = sysy::ConstantValue::get(currentIV);
-
-            // 创建 epilogue 体块
-            std::string blockName = "epilogue.body." + std::to_string(i);
-            sysy::BasicBlock* epilogueBody = func->addBasicBlock(blockName);
-            epilogueBodies.push_back(epilogueBody);
-
-            // 克隆循环体并替换IV
-            std::map<sysy::Value*, sysy::Value*> epiValueMap;
-            epiValueMap[iv] = constIV;
-            // 使用独立的IRBuilder来避免影响unrolledBody
-            IRBuilder epiBodyBuilder(epilogueBody);
-            for (sysy::BasicBlock* bb : loop->getBlocks()) {
-                if (bb == header || bb == latch) continue;
-                // 手动克隆指令，避免使用cloneInstructions函数
-                std::vector<std::pair<sysy::Instruction*, sysy::Instruction*>> epiTempPairs;
-                for (auto& instPtr : bb->getInstructions()) {
-                    if (dynamic_cast<sysy::PhiInst*>(instPtr.get()) || instPtr->isTerminator()) continue;
-                    std::unique_ptr<sysy::Instruction> newInst = IRpass::cloneInstruction(instPtr.get());
-                    if (newInst) {
-                        sysy::Instruction* newInstRaw = newInst.get();
-                        
-                        // 先插入指令到epilogueBody，然后再存储指针
-                        epilogueBody->getInstructions().push_back(std::move(newInst));
-                        // 设置指令的父块
-                        newInstRaw->setParent(epilogueBody);
-                        
-                        // 现在可以安全地存储指针，因为指令已经在epilogueBody中了
-                        epiTempPairs.emplace_back(instPtr.get(), newInstRaw);
-                    }
-                }
-                // 替换操作数
-                for (auto& [orig, cloned] : epiTempPairs) {
-                    for (int j = 0; j < cloned->getNumOperands(); ++j) {
-                        sysy::Value* operand = cloned->getOperand(j);
-                        if (epiValueMap.count(operand)) {
-                            cloned->setOperand(j, epiValueMap[operand]);
-                        }
-                    }
-                    epiValueMap[orig] = cloned;
-                }
-            }
-
-            // 连接控制流
-            if (i == 0) {
-                epiBuilder.createUncondBrInst(epilogueBody, {});
-            } else {
-                auto* prevBody = epilogueBodies[i-1];
-                prevBody->getTerminator()->setOperand(0, epilogueBody);
-            }
-
-            // 设置当前块终结指令
-            if (i == remain - 1) {
-                epiBodyBuilder.createUncondBrInst(exit, {});
-            } else {
-                // 下一块在下次循环中连接
+        // 获取循环体基本块（参考unrolled_body的做法）
+        std::vector<sysy::BasicBlock*> bodyBlocks;
+        for (sysy::BasicBlock* bb : loop->getBlocks()) {
+            if (bb != header) {
+                bodyBlocks.push_back(bb);
             }
         }
-        // 如果 tripCount 不是常量，可以用小型尾循环（如你伪代码 else 分支）
-        // 这里只实现常量完全展开的情况
+
+        // 直接在epilogueBlock中展开剩余的迭代
+        std::map<sysy::Value*, sysy::Value*> epiValueMap;
+        for (int i = 0; i < remain; ++i) {
+            int currentIV = startVal + i * stride;
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue迭代 " + std::to_string(i) + ", IV=" + std::to_string(currentIV));
+
+            sysy::ConstantValue* constIV = sysy::ConstantValue::get(currentIV);
+            if (!constIV) {
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 创建常量值失败，跳过epilogue处理");
+                goto skip_epilogue;
+            }
+
+            // 为当前迭代设置归纳变量值
+            epiValueMap[iv] = constIV;
+
+            // 克隆循环体中的每个基本块（使用与unrolled_body相同的方法）
+            for (sysy::BasicBlock* origBB : bodyBlocks) {
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue克隆基本块: " + origBB->getName());
+
+                // 使用cloneInstructionsAt函数在末尾插入指令
+                auto insertPos = epilogueBlock->getInstructions().end();
+                IRpass::cloneInstructionsAt(origBB, epilogueBlock, insertPos, epiValueMap);
+            }
+        }
+
+        // epilogue展开完成，创建跳转到exit
+        epiBuilder.createUncondBrInst(exit, {});
+
+        // 更新前驱/后继关系
+        epilogueBlock->addSuccessor(exit);
+        exit->addPredecessor(epilogueBlock);
+
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue展开完成，共展开 " + std::to_string(remain) + " 次迭代");
+
+        // 重新排列基本块顺序，确保epilogue在exit之前
+        std::vector<sysy::BasicBlock*> newOrder;
+        for (auto& blockPtr : func->getBasicBlocks()) {
+            sysy::BasicBlock* block = blockPtr.get();
+            if (block != epilogueBlock && block != exit) {
+                newOrder.push_back(block);
+            }
+        }
+        // 先添加epilogue，再添加exit
+        newOrder.push_back(epilogueBlock);
+        newOrder.push_back(exit);
+
+        func->reorderBasicBlocks(newOrder);
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 基本块重新排列完成");
     }
+
+skip_epilogue:
     
     // 检查epilogue执行后unrolledBody是否被影响
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue处理完成");
@@ -877,13 +954,9 @@ int LoopUnrollContext::getBestUnrollFactor(Loop* loop) {
     // 3. 基于ARM优化的启发式规则
     int factor = 1;
     
-    // 小循环体且迭代次数少：完全展开 (ARM友好)
+    // 小循环体且迭代次数少：部分展开 (ARM友好)
     if (loopSize <= 15) {  // 降低阈值
-        if (tripCount > 0 && tripCount <= 12) { // 提高完全展开上限
-            factor = tripCount;
-        } else {
-            factor = tripCount > 0 ? std::min(4, tripCount) : 4; // 保守部分展开
-        }
+        factor = tripCount > 0 ? std::min(8, tripCount) : 8; // 最大8次展开
     }
     // 中等循环体：部分展开 (降低寄存器压力)
     else if (loopSize <= 50) {  // 显著降低阈值
@@ -893,7 +966,7 @@ int LoopUnrollContext::getBestUnrollFactor(Loop* loop) {
     else {
         factor = tripCount > 0 ? std::min(2, tripCount) : 2; // 最大2次
     }
-    // 保证返回值为2的幂（1,2,4,8...）
+    // 对于部分展开，保证返回值为2的幂（1,2,4,8...）
     if (factor < 1) return 1;
     int pow2 = 1;
     while (pow2 * 2 <= factor) pow2 *= 2;
@@ -979,5 +1052,152 @@ int LoopUnrollContext::estimateTripCount(Loop* loop) {
 
 
 
-} // namespace IRpass 
+void LoopUnrollContext::fullUnroll(Loop* loop, sysy::Function* func, int tripCount) {
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始完全展开，迭代次数: " + std::to_string(tripCount));
+
+    sysy::BasicBlock* header = loop->header;
+    sysy::BasicBlock* latch = loop->latches.empty() ? nullptr : *loop->latches.begin();
+    sysy::BasicBlock* preheader = nullptr;
+    for (auto* pred : header->getPredecessors()) {
+        if (loop->blocks.count(pred) == 0) {
+            preheader = pred;
+            break;
+        }
+    }
+    sysy::BasicBlock* exit = loop->exits.empty() ? nullptr : *loop->exits.begin();
+
+    if (!header || !latch || !preheader || !exit) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：循环结构不完整");
+        return;
+    }
+
+    // 获取归纳变量信息
+    sysy::PhiInst* iv = nullptr;
+    for (auto& instPtr : header->getInstructions()) {
+        if (auto* phi = dynamic_cast<sysy::PhiInst*>(instPtr.get())) {
+            iv = phi;
+            break;
+        }
+    }
+    if (!iv) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：未找到归纳变量");
+        return;
+    }
+
+    auto* init = dynamic_cast<sysy::ConstantValue*>(iv->getIncomingValue(0));
+    if (!init) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：初值不是常量");
+        return;
+    }
+
+    // 获取步长
+    sysy::ConstantValue* step = nullptr;
+    for (auto& instPtr : latch->getInstructions()) {
+        if (auto* binOp = dynamic_cast<sysy::BinaryInst*>(instPtr.get())) {
+            if (binOp->getKind() == sysy::Value::kAdd) {
+                if (binOp->getOperand(1)->getKind() == sysy::Value::kConstant) {
+                    step = dynamic_cast<sysy::ConstantValue*>(binOp->getOperand(1));
+                    break;
+                }
+            }
+        }
+    }
+    if (!step) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：步长不是常量");
+        return;
+    }
+
+    // 创建完全展开的基本块
+    sysy::BasicBlock* unrolledBlock = new sysy::BasicBlock(header->getName() + ".fully_unrolled");
+    func->addBasicBlock(unrolledBlock);
+    IRBuilder builder(unrolledBlock);
+
+    // 保存循环体指令
+    std::vector<std::unique_ptr<sysy::Instruction>> bodyInstructions;
+    for (sysy::BasicBlock* bb : loop->getBlocks()) {
+        if (bb != header) {
+            for (auto& instPtr : bb->getInstructions()) {
+                if (!dynamic_cast<sysy::PhiInst*>(instPtr.get()) && !instPtr->isTerminator()) {
+                    bodyInstructions.push_back(IRpass::cloneInstruction(instPtr.get()));
+                }
+            }
+        }
+    }
+
+    // 展开所有迭代
+    int currentIV = init->getInt();
+    for (int i = 0; i < tripCount; i++) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开迭代 " + std::to_string(i) + ", IV=" + std::to_string(currentIV));
+
+        std::map<sysy::Value*, sysy::Value*> valueMap;
+        valueMap[iv] = sysy::ConstantValue::get(currentIV);
+
+        // 克隆循环体指令
+        for (auto& savedInst : bodyInstructions) {
+            if (!savedInst) continue;
+            std::unique_ptr<sysy::Instruction> newInst = IRpass::cloneInstruction(savedInst.get());
+            if (newInst) {
+                sysy::Instruction* newInstRaw = newInst.get();
+                unrolledBlock->getInstructions().push_back(std::move(newInst));
+                newInstRaw->setParent(unrolledBlock);
+
+                // 替换操作数
+                for (int j = 0; j < newInstRaw->getNumOperands(); ++j) {
+                    sysy::Value* operand = newInstRaw->getOperand(j);
+                    if (valueMap.count(operand)) {
+                        newInstRaw->setOperand(j, valueMap[operand]);
+                    }
+                }
+                valueMap[savedInst.get()] = newInstRaw;
+            }
+        }
+
+        currentIV += step->getInt();
+    }
+
+    // 创建跳转到exit
+    builder.createUncondBrInst(exit, {});
+
+    // 重定向preheader到完全展开的块
+    auto* preTerm = preheader->getTerminator();
+    for (int i = 0; i < preTerm->getNumOperands(); ++i) {
+        if (preTerm->getOperand(i) == header) {
+            preTerm->setOperand(i, unrolledBlock);
+        }
+    }
+
+    // 更新前驱/后继关系
+    preheader->removeSuccessor(header);
+    preheader->addSuccessor(unrolledBlock);
+    header->removePredecessor(preheader);
+    unrolledBlock->addPredecessor(preheader);
+    unrolledBlock->addSuccessor(exit);
+    exit->addPredecessor(unrolledBlock);
+
+    // 删除原循环块
+    std::vector<sysy::BasicBlock*> toDelete;
+    for (sysy::BasicBlock* bb : loop->getBlocks()) {
+        if (bb != preheader && bb != exit) {
+            toDelete.push_back(bb);
+        }
+    }
+
+    for (auto* bb : toDelete) {
+        if (bb) {
+            bb->clearPredecessors();
+            auto successors = bb->getSuccessors();
+            for (auto* succ : successors) {
+                bb->removeSuccessor(succ);
+            }
+            auto* parent = bb->getParent();
+            if (parent) {
+                parent->removeBasicBlock(bb);
+            }
+        }
+    }
+
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开完成");
+}
+
+} // namespace IRpass
 
