@@ -115,7 +115,7 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
 
     bool changed = false;
 
-    // 暂时禁用MADD生成，因为引入了语义错误
+    // 暂时禁用MADD生成，深入分析语义错误原因
     // TODO: 修复MADD优化的语义正确性问题
     return false;
 
@@ -175,10 +175,26 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
                 continue;
             }
 
+            // 额外的安全检查：确保MUL的源操作数不会与ADD的目标操作数产生冲突
+            // 这可以避免在MADD指令中同一个寄存器既作为源又作为目标时的潜在问题
+            if (mulSrc1.getValue() == addDst.getValue() || mulSrc2.getValue() == addDst.getValue()) {
+                // 如果MUL的源操作数与ADD的目标操作数相同，跳过优化
+                // 因为这可能导致寄存器依赖问题
+                continue;
+            }
+
             // 模式1: MUL rx, r1, r2; ADD r0, rx, r3 -> MADD r0, r1, r2, r3
             if (addSrc1.getValue() == mulDst.getValue()) {
                 // 检查MUL的目标寄存器在ADD之后是否还被使用
                 if (!isRegisterUsedAfter(bb, i + 2, mulDst.getValue())) {
+
+                    Utils::Debug::debug(std::string("发现MADD模式1: ") +
+                                      "MUL r" + std::to_string(static_cast<int>(mulDst.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(mulSrc1.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(mulSrc2.getValue())) +
+                                      "; ADD r" + std::to_string(static_cast<int>(addDst.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(addSrc1.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(addSrc2.getValue())));
                     // 创建MADD指令: MADD r0, r1, r2, r3
                     auto maddInst = std::make_unique<ARMInstruction>(ARMInstrType::MADD);
                     maddInst->addOperand(addDst);   // r0 (目标)
@@ -187,9 +203,10 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
                     maddInst->addOperand(addSrc2);  // r3 (累加器)
 
                     // 替换两条指令为一条MADD指令
-                    bb->removeInstruction(i + 1); // 删除ADD指令
-                    bb->removeInstruction(i);     // 删除MUL指令
-                    bb->insertInstruction(i, std::move(maddInst)); // 插入MADD指令
+                    // 注意：必须从后往前删除，避免索引变化问题
+                    bb->removeInstruction(i + 1); // 先删除ADD指令（索引较大的）
+                    bb->removeInstruction(i);     // 再删除MUL指令（索引较小的）
+                    bb->insertInstruction(i, std::move(maddInst)); // 在原MUL位置插入MADD指令
 
                     changed = true;
 
@@ -209,6 +226,14 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
             if (addSrc2.getValue() == mulDst.getValue()) {
                 // 检查MUL的目标寄存器在ADD之后是否还被使用
                 if (!isRegisterUsedAfter(bb, i + 2, mulDst.getValue())) {
+
+                    Utils::Debug::debug(std::string("发现MADD模式2: ") +
+                                      "MUL r" + std::to_string(static_cast<int>(mulDst.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(mulSrc1.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(mulSrc2.getValue())) +
+                                      "; ADD r" + std::to_string(static_cast<int>(addDst.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(addSrc1.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(addSrc2.getValue())));
                     // 创建MADD指令: MADD r0, r1, r2, r3
                     auto maddInst = std::make_unique<ARMInstruction>(ARMInstrType::MADD);
                     maddInst->addOperand(addDst);   // r0 (目标)
@@ -217,9 +242,10 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
                     maddInst->addOperand(addSrc1);  // r3 (累加器)
 
                     // 替换两条指令为一条MADD指令
-                    bb->removeInstruction(i + 1); // 删除ADD指令
-                    bb->removeInstruction(i);     // 删除MUL指令
-                    bb->insertInstruction(i, std::move(maddInst)); // 插入MADD指令
+                    // 注意：必须从后往前删除，避免索引变化问题
+                    bb->removeInstruction(i + 1); // 先删除ADD指令（索引较大的）
+                    bb->removeInstruction(i);     // 再删除MUL指令（索引较小的）
+                    bb->insertInstruction(i, std::move(maddInst)); // 在原MUL位置插入MADD指令
 
                     changed = true;
 
