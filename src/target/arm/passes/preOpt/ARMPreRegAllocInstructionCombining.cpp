@@ -115,8 +115,8 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
 
     bool changed = false;
 
-    // 重新启用MADD生成，测试修复后的isRegisterUsedAfter方法
-    // TODO: 继续完善MADD优化的语义正确性
+    // 暂时禁用MADD生成，验证正确版本
+    return false;
 
     // 查找MUL + ADD模式生成MADD指令
     for (size_t i = 0; i + 1 < bb->getInstructions().size(); i++) {
@@ -136,26 +136,16 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
             mulInst->getNumOperands() >= 3 &&
             addInst->getNumOperands() >= 3) {
 
-            // 非常保守的安全检查：只在基本块末尾且没有后继块时进行优化
-            // 这避免了所有跨基本块的复杂性
-            if (i + 2 < bb->getInstructions().size()) {
-                // 如果ADD指令后面还有其他指令，跳过优化
-                continue;
-            }
+            // 取消过于保守的策略，允许在基本块内部进行MADD优化
+            // 但保留寄存器大小一致性检查
 
-            const auto& successors = bb->getSuccessors();
-            if (!successors.empty()) {
-                // 如果有后继基本块，跳过优化
-                continue;
-            }
+            const auto mulDst = mulInst->getOperand(0);   // rx
+            const auto mulSrc1 = mulInst->getOperand(1);  // r1
+            const auto mulSrc2 = mulInst->getOperand(2);  // r2
 
-            const auto& mulDst = mulInst->getOperand(0);   // rx
-            const auto& mulSrc1 = mulInst->getOperand(1);  // r1
-            const auto& mulSrc2 = mulInst->getOperand(2);  // r2
-
-            const auto& addDst = addInst->getOperand(0);   // r0
-            const auto& addSrc1 = addInst->getOperand(1);  // 第一个加数
-            const auto& addSrc2 = addInst->getOperand(2);  // 第二个加数
+            const auto addDst = addInst->getOperand(0);   // r0
+            const auto addSrc1 = addInst->getOperand(1);  // 第一个加数
+            const auto addSrc2 = addInst->getOperand(2);  // 第二个加数
 
             // 确保所有操作数都是寄存器（不包含常量）
             if (!mulDst.isRegister() || !mulSrc1.isRegister() || !mulSrc2.isRegister() ||
@@ -208,6 +198,8 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
                                       ", r" + std::to_string(static_cast<int>(addSrc1.getValue())) +
                                       ", r" + std::to_string(static_cast<int>(addSrc2.getValue())));
                     // 创建MADD指令: MADD r0, r1, r2, r3
+                    Utils::Debug::debug("准备创建MADD指令，addDst寄存器ID: " + std::to_string(static_cast<int>(addDst.getValue())));
+
                     auto maddInst = std::make_unique<ARMInstruction>(ARMInstrType::MADD);
                     maddInst->addOperand(addDst);   // r0 (目标)
                     maddInst->addOperand(mulSrc1);  // r1 (第一个乘数)
@@ -215,18 +207,24 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
                     maddInst->addOperand(addSrc2);  // r3 (累加器)
 
                     // 替换两条指令为一条MADD指令
-                    // 注意：必须从后往前删除，避免索引变化问题
-                    bb->removeInstruction(i + 1); // 先删除ADD指令（索引较大的）
-                    bb->removeInstruction(i);     // 再删除MUL指令（索引较小的）
-                    bb->insertInstruction(i, std::move(maddInst)); // 在原MUL位置插入MADD指令
+                    // 新策略：先插入MADD指令，再删除原有指令，避免寄存器映射问题
+                    bb->insertInstruction(i, std::move(maddInst)); // 先在原MUL位置插入MADD指令
+                    bb->removeInstruction(i + 2); // 删除ADD指令（现在在i+2位置）
+                    bb->removeInstruction(i + 1); // 删除MUL指令（现在在i+1位置）
+
+                    // 使用已插入的MADD指令进行调试输出
+                    auto* insertedMaddInst = static_cast<ARMInstruction*>(bb->getInstructions()[i].get());
+                    const auto& maddOp0 = insertedMaddInst->getOperand(0); // 目标寄存器
+                    const auto& maddOp1 = insertedMaddInst->getOperand(1); // 第一个乘数
+                    const auto& maddOp2 = insertedMaddInst->getOperand(2); // 第二个乘数
+                    const auto& maddOp3 = insertedMaddInst->getOperand(3); // 累加器
+                    Utils::Debug::debug(std::string("ARMPreRegAllocInstructionCombining: 生成MADD指令 (模式1) ") +
+                                      "MUL + ADD -> MADD r" + std::to_string(static_cast<int>(maddOp0.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(maddOp1.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(maddOp2.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(maddOp3.getValue())));
 
                     changed = true;
-
-                    Utils::Debug::debug(std::string("ARMPreRegAllocInstructionCombining: 生成MADD指令 (模式1) ") +
-                                      "MUL + ADD -> MADD r" + std::to_string(static_cast<int>(addDst.getValue())) +
-                                      ", r" + std::to_string(static_cast<int>(mulSrc1.getValue())) +
-                                      ", r" + std::to_string(static_cast<int>(mulSrc2.getValue())) +
-                                      ", r" + std::to_string(static_cast<int>(addSrc2.getValue())));
 
                     // 重新检查当前位置
                     i--;
@@ -246,6 +244,9 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
                                       "; ADD r" + std::to_string(static_cast<int>(addDst.getValue())) +
                                       ", r" + std::to_string(static_cast<int>(addSrc1.getValue())) +
                                       ", r" + std::to_string(static_cast<int>(addSrc2.getValue())));
+
+                    Utils::Debug::debug("准备创建MADD指令，addDst寄存器ID: " + std::to_string(static_cast<int>(addDst.getValue())));
+
                     // 创建MADD指令: MADD r0, r1, r2, r3
                     auto maddInst = std::make_unique<ARMInstruction>(ARMInstrType::MADD);
                     maddInst->addOperand(addDst);   // r0 (目标)
@@ -253,20 +254,23 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
                     maddInst->addOperand(mulSrc2);  // r2 (第二个乘数)
                     maddInst->addOperand(addSrc1);  // r3 (累加器)
 
-                    // 替换两条指令为一条MADD指令
-                    // 注意：必须从后往前删除，避免索引变化问题
-                    bb->removeInstruction(i + 1); // 先删除ADD指令（索引较大的）
-                    bb->removeInstruction(i);     // 再删除MUL指令（索引较小的）
-                    bb->insertInstruction(i, std::move(maddInst)); // 在原MUL位置插入MADD指令
+                    bb->insertInstruction(i, std::move(maddInst)); // 先在原MUL位置插入MADD指令
+                    bb->removeInstruction(i + 2); // 删除ADD指令（现在在i+2位置）
+                    bb->removeInstruction(i + 1); // 删除MUL指令（现在在i+1位置）
+
+                    // 使用已插入的MADD指令进行调试输出
+                    auto* insertedMaddInst = static_cast<ARMInstruction*>(bb->getInstructions()[i].get());
+                    const auto& maddOp0 = insertedMaddInst->getOperand(0); // 目标寄存器
+                    const auto& maddOp1 = insertedMaddInst->getOperand(1); // 第一个乘数
+                    const auto& maddOp2 = insertedMaddInst->getOperand(2); // 第二个乘数
+                    const auto& maddOp3 = insertedMaddInst->getOperand(3); // 累加器
+                    Utils::Debug::debug(std::string("ARMPreRegAllocInstructionCombining: 生成MADD指令 (模式2) ") +
+                                      "MUL + ADD -> MADD r" + std::to_string(static_cast<int>(maddOp0.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(maddOp1.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(maddOp2.getValue())) +
+                                      ", r" + std::to_string(static_cast<int>(maddOp3.getValue())));
 
                     changed = true;
-
-                    Utils::Debug::debug(std::string("ARMPreRegAllocInstructionCombining: 生成MADD指令 (模式2) ") +
-                                      "MUL + ADD -> MADD r" + std::to_string(static_cast<int>(addDst.getValue())) +
-                                      ", r" + std::to_string(static_cast<int>(mulSrc1.getValue())) +
-                                      ", r" + std::to_string(static_cast<int>(mulSrc2.getValue())) +
-                                      ", r" + std::to_string(static_cast<int>(addSrc1.getValue())));
-
                     // 重新检查当前位置
                     i--;
                     continue;
