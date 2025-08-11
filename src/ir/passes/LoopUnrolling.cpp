@@ -386,6 +386,13 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     // 声明epilogueBlock变量，稍后在需要时创建
     sysy::BasicBlock* epilogueBlock = nullptr;
 
+    // 保存exit块的原始终结指令类型，用于后续判断
+    bool exitWasReturnInst = false;
+    auto* originalExitTerm = exit->getTerminator();
+    if (originalExitTerm && originalExitTerm->getKind() == sysy::Value::kReturn) {
+        exitWasReturnInst = true;
+    }
+
 
     // 3. 新建主循环头 - 在原header位置插入
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤3: 创建新循环头");
@@ -802,6 +809,8 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     }
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue块跳转目标更新完成");
 
+
+
     // 15. 不需要单独的latch块，直接在body中处理跳转
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤15: 跳转处理完成");
 
@@ -877,7 +886,6 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
                 }
             }
         }
-
         // epilogue展开完成，创建跳转到exit
         epiBuilder.createUncondBrInst(exit, {});
 
@@ -885,44 +893,82 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         epilogueBlock->addSuccessor(exit);
         exit->addPredecessor(epilogueBlock);
 
+
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue展开完成，共展开 " + std::to_string(remain) + " 次迭代");
 
-        // 现在修复exit块，直接使用epilogue的结果
+        // 现在修复exit块，但要保持原有的控制流结构
         if (newSumPhi && currentEpiSum) {
             DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 修复exit块，使用epilogue的结果");
 
-            // 清空exit块中的所有指令
-            auto& exitInsts = exit->getInstructions();
-            exitInsts.clear();
-
-            // 直接创建返回指令，返回epilogue的结果
-            // 因为只有epilogue块跳转到exit块，所以不需要PHI节点
-            IRBuilder exitBuilder(exit);
-            exitBuilder.createReturnInst(currentEpiSum);
-
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块重建完成：直接返回epilogue结果");
+            if (exitWasReturnInst) {
+                // 如果原来就是返回指令，则创建新的返回指令
+                auto& exitInsts = exit->getInstructions();
+                exitInsts.clear();
+                IRBuilder exitBuilder(exit);
+                exitBuilder.createReturnInst(currentEpiSum);
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块重建完成：返回epilogue结果");
+            } else {
+                // 如果原来不是返回指令，保持原有的控制流结构
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块不是函数退出点，保持原有控制流");
+            }
         }
 
         // 手动排列基本块顺序，确保epilogue在exit之前
         // 不使用自动重排，而是手动控制插入位置
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 手动调整epilogue块位置");
+
+        // 修复后续块的phi节点，将来自原header的incoming改为来自epilogue
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 修复后续块的phi节点");
+
+        // 直接检查epilogue的后继块中的phi指令
+        for (auto* successorBlock : epilogueBlock->getSuccessors()) {
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 检查epilogue后继块: " + successorBlock->getName());
+
+            // 检查该块中的phi节点
+            for (auto& instPtr : successorBlock->getInstructions()) {
+                if (auto* phi = dynamic_cast<sysy::PhiInst*>(instPtr.get())) {
+                    // 检查phi节点是否有来自原header的incoming
+                    for (int i = 0; i < phi->getNumIncomings(); ++i) {
+                        if (phi->getIncomingBlock(i) == header) {
+                            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 修复phi节点：将incoming从 " + header->getName() + " 改为 " + epilogueBlock->getName());
+
+                            // 获取incoming值
+                            sysy::Value* incomingValue = phi->getIncomingValue(i);
+
+                            // 移除原来的incoming
+                            phi->removeIncoming(i);
+
+                            // 添加新的incoming，来自epilogue
+                            phi->addIncoming(incomingValue, epilogueBlock);
+
+                            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] phi节点修复完成");
+                            break; // 每个phi节点只会有一个来自header的incoming
+                        }
+                    }
+                }
+            }
+        }
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 后续块phi节点修复完成");
     }
 
 skip_epilogue:
 
-    // 如果没有epilogue，直接修复exit块返回主循环结果
+    // 如果没有epilogue，检查是否需要修复exit块
     if (remain == 0 && newSumPhi) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 没有epilogue，修复exit块返回主循环结果");
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 没有epilogue，检查exit块");
 
-        auto* exitTerm = exit->getTerminator();
-        if (exitTerm && exitTerm->getKind() == sysy::Value::kReturn) {
-            // 删除原来的返回指令
-            exit->getInstructions().pop_back();
-
-            // 创建新的返回指令，返回主循环的sum值
+        if (exitWasReturnInst) {
+            // 只有当exit块原来就是返回指令时，才修复返回值
+            auto* exitTerm = exit->getTerminator();
+            if (exitTerm) {
+                exit->getInstructions().pop_back();
+            }
             IRBuilder exitBuilder(exit);
             exitBuilder.createReturnInst(newSumPhi);
             DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块返回指令修复成功（无epilogue）");
+        } else {
+            // 如果exit块不是返回指令，保持原有控制流
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块不是函数退出点，保持原有控制流（无epilogue）");
         }
     }
 
