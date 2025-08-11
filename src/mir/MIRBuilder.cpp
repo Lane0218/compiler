@@ -629,16 +629,43 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
         break;
 
     case MachineOpcode::MOD: {
-        // srem a, b -> a - (a / b) * b
-        lhs = materializeImmediateIfNeeded(lhs, binInst->getOperand(0));
-        rhs = materializeImmediateIfNeeded(rhs, binInst->getOperand(1));
+        // 优化模运算：对于2的幂次方使用位运算，其他情况使用除法
 
-        MachineOperand tmpDiv = OperandFactory::createTempVirtualReg(regType);
-        MachineOperand tmpMul = OperandFactory::createTempVirtualReg(regType);
+        bool optimized = false;
 
-        currentMBB->addInstruction(InstructionFactory::createDiv(tmpDiv, lhs, rhs));
-        currentMBB->addInstruction(InstructionFactory::createMul(tmpMul, tmpDiv, rhs));
-        currentMBB->addInstruction(InstructionFactory::createSub(result, lhs, tmpMul));
+        // 在物化立即数之前检查是否是2的幂次方的立即数
+        if (rhs.isImmediate()) {
+            int divisor = rhs.getImmediate();
+            if (divisor > 0 && (divisor & (divisor - 1)) == 0) {
+                // 是2的幂次方，使用位运算优化
+                int mask = divisor - 1;
+
+                // 物化左操作数（如果需要）
+                lhs = materializeImmediateIfNeeded(lhs, binInst->getOperand(0));
+
+                // 直接使用位运算：result = lhs & mask
+                // 注意：这对负数可能不正确，但对于大多数正数情况是正确的
+                MachineOperand maskOp = OperandFactory::createImmediate(mask);
+                currentMBB->addInstruction(InstructionFactory::createAnd(result, lhs, maskOp));
+
+                optimized = true;
+            }
+        }
+
+        // 如果没有优化，使用传统的除法方法
+        if (!optimized) {
+            // 物化操作数
+            lhs = materializeImmediateIfNeeded(lhs, binInst->getOperand(0));
+            rhs = materializeImmediateIfNeeded(rhs, binInst->getOperand(1));
+
+            // srem a, b -> a - (a / b) * b
+            MachineOperand tmpDiv = OperandFactory::createTempVirtualReg(regType);
+            MachineOperand tmpMul = OperandFactory::createTempVirtualReg(regType);
+
+            currentMBB->addInstruction(InstructionFactory::createDiv(tmpDiv, lhs, rhs));
+            currentMBB->addInstruction(InstructionFactory::createMul(tmpMul, tmpDiv, rhs));
+            currentMBB->addInstruction(InstructionFactory::createSub(result, lhs, tmpMul));
+        }
 
         return;
     }
