@@ -34,10 +34,14 @@ private:
     void runOnLoop(Loop* loop, sysy::Function* func);
     void constUnroll(Loop* loop, sysy::Function* func);
     void dynamicUnroll(Loop* loop, sysy::Function* func);
+    void fullUnroll(Loop* loop, sysy::Function* func, int tripCount);
     bool isConstBound(Loop* loop);
     void runInnerToOuter(Loop* loop, sysy::Function* func);
     int getBestUnrollFactor(Loop* loop);
-    int estimateTripCount(Loop* loop); // <--- add this declaration
+    int estimateTripCount(Loop* loop);
+
+    // 辅助函数：计算部分展开的新终值
+    int calculateNewEndValue(sysy::Value::Kind cmpKind, int startValue, int mainLoopIterations);
 
 };
 

@@ -200,9 +200,19 @@ void SCCPAnalysis::processInstruction(Instruction* inst) {
     if (meetResult.state != oldInfo.state ||
         meetResult.constantValue != oldInfo.constantValue) {
         constantPropagation->setValueState(inst, meetResult);
+        // 创建使用列表的副本以避免迭代器失效
+        std::vector<Use*> usesCopy;
         for (auto& use : inst->getUses()) {
-            if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
-                addInstructionToWorkList(userInst);
+            usesCopy.push_back(use);
+        }
+        for (auto use : usesCopy) {
+            if(use && use->getUser()){
+                if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
+                    // 验证指令是否仍然有效（在其基本块中）
+                    if (userInst->getParent()) {
+                        addInstructionToWorkList(userInst);
+                    }
+                }
             }
         }
     }
@@ -253,8 +263,13 @@ void SCCPAnalysis::processPhiInstruction(PhiInst* phi) {
     if (meetResult.state != oldInfo.state ||
         meetResult.constantValue != oldInfo.constantValue) {
         constantPropagation->setValueState(phi, meetResult);
+        // 创建使用列表的副本以避免迭代器失效
+        std::vector<Use*> usesCopy;
         for (auto& use : phi->getUses()) {
-            if(use&&use->getUser()){
+            usesCopy.push_back(use);
+        }
+        for (auto use : usesCopy) {
+            if(use && use->getUser()){
                 if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
                     addInstructionToWorkList(userInst);
                 }

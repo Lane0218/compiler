@@ -846,6 +846,17 @@ void User::removeOperand(int index) {
     }
 }
 
+void User::clearAllOperands() {
+    // 清理所有操作数的使用关系
+    for (auto& use : operands) {
+        Value* value = use.getValue();
+        if (value && value != this && value->getKind() != kUnreachable) {
+            value->removeUse(&use);
+        }
+    }
+    operands.clear();
+}
+
 CallInst::CallInst(Function *callee, const std::vector<Value *> &args,
                    BasicBlock *parent, const std::string &name)
     : Instruction(kCall, callee->getReturnType(), parent, name) {

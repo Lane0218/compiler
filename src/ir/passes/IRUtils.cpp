@@ -290,12 +290,12 @@ void cloneInstructionsAt(sysy::BasicBlock* src, sysy::BasicBlock* dst,
                          std::map<sysy::Value*, sysy::Value*>& valueMap) {
     if (!src || !dst) return;
 
-    // 创建一个临时基本块用于IRBuilder，避免直接在目标块上操作
-    auto tempBlock = std::make_unique<sysy::BasicBlock>("temp_for_cloning");
-    sysy::IRBuilder builder(tempBlock.get());
+    // 直接使用目标基本块创建IRBuilder
+    // 注意：IRBuilder会将指令添加到基本块的末尾，我们稍后需要重新排列
+    sysy::IRBuilder builder(dst);
 
-    // 收集所有需要克隆的指令
-    std::vector<std::unique_ptr<sysy::Instruction>> instructionsToInsert;
+    // 记录插入前的指令数量，以便稍后重新排列
+    size_t originalInstructionCount = dst->getInstructions().size();
 
     for (auto& inst : src->getInstructions()) {
         if (inst->isTerminator()) break;
@@ -435,8 +435,18 @@ void cloneInstructionsAt(sysy::BasicBlock* src, sysy::BasicBlock* dst,
                 // 处理Phi指令
                 auto* phiInst = dynamic_cast<sysy::PhiInst*>(inst.get());
                 if (phiInst) {
-                    newInst = builder.createPhiInst(inst->getType(), inst->getName());
-                    // Phi指令的操作数需要在后续处理中设置
+                    auto* newPhiInst = builder.createPhiInst(inst->getType(), inst->getName());
+
+                    // 复制PHI指令的incoming值，但不立即添加incoming
+                    // 在循环展开等场景中，incoming block的映射关系需要在外部处理
+                    // 这里只创建空的PHI节点，incoming值由调用者负责添加
+
+                    // 注释：原来的代码直接复制incoming会导致循环展开时PHI节点的incoming关系错误
+                    // 因为在循环展开时，基本块的引用关系已经发生变化
+                    // 例如：原来的latch块在展开后变成了unrolledBody块
+                    // 所以这里只创建PHI节点，不复制incoming关系
+
+                    newInst = newPhiInst;
                 }
                 break;
             }
@@ -445,29 +455,45 @@ void cloneInstructionsAt(sysy::BasicBlock* src, sysy::BasicBlock* dst,
                 // 如果需要支持，可以在这里添加特殊处理
                 break;
             }
+            case sysy::Value::kUnreachable: {
+                // 处理Unreachable指令
+                newInst = builder.createUnreachableInst();
+                break;
+            }
             default:
                 continue;
         }
         if (newInst) {
-            // 从临时基本块中移除指令并设置父块为nullptr
-            auto& tempInstructions = tempBlock->getInstructions();
-            auto lastInst = std::move(tempInstructions.back());
-            tempInstructions.pop_back();
-            newInst->setParent(nullptr);
-
-            // 将指令添加到待插入列表
-            instructionsToInsert.push_back(std::move(lastInst));
+            // IRBuilder已经将指令添加到目标基本块，只需要更新值映射
             valueMap[inst.get()] = newInst;
         }
     }
 
-    // 批量插入所有指令到指定位置之前
+    // 如果insertPos不是末尾，需要重新排列指令
     auto& instructions = dst->getInstructions();
-    // 修复：使用正向插入，保持指令的原始顺序
-    for (auto it = instructionsToInsert.begin(); it != instructionsToInsert.end(); ++it) {
-        // 设置正确的父块
-        (*it)->setParent(dst);
-        instructions.insert(insertPos, std::move(*it));
+    size_t newInstructionCount = instructions.size();
+
+    if (newInstructionCount > originalInstructionCount && insertPos != instructions.end()) {
+        // 将新添加的指令移动到指定位置
+        size_t numNewInstructions = newInstructionCount - originalInstructionCount;
+
+        // 将末尾的新指令移动到insertPos位置
+        auto startIt = instructions.end();
+        std::advance(startIt, -static_cast<int>(numNewInstructions));
+
+        // 创建临时容器保存新指令
+        std::vector<std::unique_ptr<sysy::Instruction>> newInstructions;
+        for (auto it = startIt; it != instructions.end(); ++it) {
+            newInstructions.push_back(std::move(*it));
+        }
+
+        // 删除末尾的新指令
+        instructions.erase(startIt, instructions.end());
+
+        // 在指定位置插入新指令
+        for (auto& inst : newInstructions) {
+            instructions.insert(insertPos, std::move(inst));
+        }
     }
 }
 
