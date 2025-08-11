@@ -1032,29 +1032,37 @@ skip_condition_modification:
 
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue展开完成，共展开 " + std::to_string(remain) + " 次迭代");
 
-        // 现在修复exit块，但要保持原有的控制流结构
-        if (newSumPhi && currentEpiSum) {
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 修复exit块，使用epilogue的结果");
+        // 现在修复exit块，通过值映射更新引用的值，保持原有的控制流结构
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 修复exit块，更新值映射");
 
-            if (exitWasReturnInst) {
-                // 如果原来就是返回指令，则创建新的返回指令
-                auto& exitInsts = exit->getInstructions();
-                exitInsts.clear();
-                IRBuilder exitBuilder(exit);
+        // 创建exit块的值映射，将原循环中的值映射到epilogue的最终计算值
+        // exit块从epilogue跳转过来，应该使用epilogue中的最终计算值
+        std::map<sysy::Value*, sysy::Value*> exitValueMap = epiValueMap;
 
-                // 检查函数返回类型，决定是否传入返回值
-                if (func->getReturnType()->isVoid()) {
-                    exitBuilder.createReturnInst(nullptr);
-                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块重建完成：void函数返回");
-                } else {
-                    exitBuilder.createReturnInst(currentEpiSum);
-                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块重建完成：返回epilogue结果");
-                }
-            } else {
-                // 如果原来不是返回指令，保持原有的控制流结构
-                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块不是函数退出点，保持原有控制流");
+        // 确保PHI变量映射到epilogue的最终值（覆盖epiValueMap中可能的旧值）
+        for (auto& [origPhi, _] : phiInitValues) {
+            if (origPhi == iv) {
+                exitValueMap[origPhi] = currentEpiIV;
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 映射归纳变量到epilogue最终值");
+            } else if (origPhi == sumPhi) {
+                exitValueMap[origPhi] = currentEpiSum;
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 映射累积变量到epilogue最终值");
             }
         }
+
+        // 更新exit块中所有指令的操作数
+        for (auto& instPtr : exit->getInstructions()) {
+            auto* inst = instPtr.get();
+            for (int i = 0; i < inst->getNumOperands(); ++i) {
+                sysy::Value* operand = inst->getOperand(i);
+                if (exitValueMap.count(operand)) {
+                    inst->setOperand(i, exitValueMap[operand]);
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 更新exit块指令操作数");
+                }
+            }
+        }
+
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块值映射更新完成");
 
         // 手动排列基本块顺序，确保epilogue在exit之前
         // 不使用自动重排，而是手动控制插入位置
@@ -1096,30 +1104,38 @@ skip_condition_modification:
 
 skip_epilogue:
 
-    // 如果没有epilogue，检查是否需要修复exit块
-    if (remain == 0 && newSumPhi) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 没有epilogue，检查exit块");
+    // 如果没有epilogue，通过值映射修复exit块
+    if (remain == 0) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 没有epilogue，修复exit块");
 
-        if (exitWasReturnInst) {
-            // 只有当exit块原来就是返回指令时，才修复返回值
-            auto* exitTerm = exit->getTerminator();
-            if (exitTerm) {
-                exit->getInstructions().pop_back();
-            }
-            IRBuilder exitBuilder(exit);
+        // 创建exit块的值映射，将原循环中的PHI节点映射到新循环头中的PHI节点
+        // exit块从新循环头跳转过来，应该使用新循环头中的PHI节点
+        std::map<sysy::Value*, sysy::Value*> exitValueMap;
 
-            // 检查函数返回类型，决定是否传入返回值
-            if (func->getReturnType()->isVoid()) {
-                exitBuilder.createReturnInst(nullptr);
-                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块返回指令修复成功（void函数，无epilogue）");
-            } else {
-                exitBuilder.createReturnInst(newSumPhi);
-                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块返回指令修复成功（无epilogue）");
+        // 映射原循环PHI变量到新循环头中的对应PHI节点
+        for (auto& [origPhi, _] : phiInitValues) {
+            if (origPhi == iv && newIV) {
+                exitValueMap[origPhi] = newIV;
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 映射归纳变量到新循环头PHI节点（无epilogue）");
+            } else if (origPhi == sumPhi && newSumPhi) {
+                exitValueMap[origPhi] = newSumPhi;
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 映射累积变量到新循环头PHI节点（无epilogue）");
             }
-        } else {
-            // 如果exit块不是返回指令，保持原有控制流
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块不是函数退出点，保持原有控制流（无epilogue）");
         }
+
+        // 更新exit块中所有指令的操作数
+        for (auto& instPtr : exit->getInstructions()) {
+            auto* inst = instPtr.get();
+            for (int i = 0; i < inst->getNumOperands(); ++i) {
+                sysy::Value* operand = inst->getOperand(i);
+                if (exitValueMap.count(operand)) {
+                    inst->setOperand(i, exitValueMap[operand]);
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 更新exit块指令操作数（无epilogue）");
+                }
+            }
+        }
+
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块值映射更新完成（无epilogue）");
     }
 
     // 检查epilogue执行后unrolledBody是否被影响
