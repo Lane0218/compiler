@@ -962,8 +962,15 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
                 auto& exitInsts = exit->getInstructions();
                 exitInsts.clear();
                 IRBuilder exitBuilder(exit);
-                exitBuilder.createReturnInst(currentEpiSum);
-                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块重建完成：返回epilogue结果");
+
+                // 检查函数返回类型，决定是否传入返回值
+                if (func->getReturnType()->isVoid()) {
+                    exitBuilder.createReturnInst(nullptr);
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块重建完成：void函数返回");
+                } else {
+                    exitBuilder.createReturnInst(currentEpiSum);
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块重建完成：返回epilogue结果");
+                }
             } else {
                 // 如果原来不是返回指令，保持原有的控制流结构
                 DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块不是函数退出点，保持原有控制流");
@@ -1021,8 +1028,15 @@ skip_epilogue:
                 exit->getInstructions().pop_back();
             }
             IRBuilder exitBuilder(exit);
-            exitBuilder.createReturnInst(newSumPhi);
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块返回指令修复成功（无epilogue）");
+
+            // 检查函数返回类型，决定是否传入返回值
+            if (func->getReturnType()->isVoid()) {
+                exitBuilder.createReturnInst(nullptr);
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块返回指令修复成功（void函数，无epilogue）");
+            } else {
+                exitBuilder.createReturnInst(newSumPhi);
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块返回指令修复成功（无epilogue）");
+            }
         } else {
             // 如果exit块不是返回指令，保持原有控制流
             DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] exit块不是函数退出点，保持原有控制流（无epilogue）");

@@ -566,6 +566,8 @@ bool FunctionInliningPass::inlineWithYourLogic(sysy::CallInst* call) {
         auto& instructions = nowBB->getInstructions();
         for (auto it = instructions.begin(); it != instructions.end(); ++it) {
             if (it->get() == call) {
+                // 在删除指令之前，清理其所有操作数的使用关系
+                call->clearAllOperands();
                 instructions.erase(it);
                 DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Successfully removed call instruction");
                 break;
@@ -648,6 +650,8 @@ bool FunctionInliningPass::inlineWithBodyCloning(sysy::CallInst* call, sysy::Fun
     bool callRemoved = false;
     for (auto it = nowInstructions.begin(); it != nowInstructions.end(); ++it) {
         if (it->get() == call) {
+            // 在删除指令之前，清理其所有操作数的使用关系
+            call->clearAllOperands();
             nowInstructions.erase(it);
             callRemoved = true;
             std::cout << "[FunctionInlining] Successfully removed call instruction" << std::endl;

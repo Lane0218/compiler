@@ -933,6 +933,7 @@ public:
     void setOperand(int index, Value *value);
     //void replaceOperand(int index, Value *value);
     void removeOperand(int index);
+    void clearAllOperands();
 }; // class User
 
 /*!
