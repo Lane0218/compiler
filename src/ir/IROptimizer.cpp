@@ -9,7 +9,7 @@
 #include "passes/ArrayStoreToLoad.h"
 #include "passes/TailRecursionElimination.h"
 #include "passes/FunctionInlining.h"
-#include "passes/AutoParallelization.h"
+// #include "passes/AutoParallelization.h"  // 文件不存在，暂时注释
 // 暂时禁用并行化Pass的头文件包含，等待修复编译错误
 // #include "passes/Parallelization/LoopSimplify.h"
 // #include "passes/Parallelization/ParallelizabilityAnalysis.h"

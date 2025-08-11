@@ -3,7 +3,7 @@
 #include "ir/IRPassManager.h"
 #include "ir/IR.h"
 #include "ir/passes/Parallelization/LoopSimplify.h"
-#include "ir/passes/Parallelization/ParallelizabilityAnalysis.h"
+#include "ir/analysis/ParallelizabilityAnalysis.h"
 #include <vector>
 #include <map>
 #include <set>
@@ -12,11 +12,11 @@ namespace IRpass {
 
 // 循环体提取信息
 struct ExtractedParallelLoopInfo {
-    sysy::Function* loopBodyFunction;      // 提取的循环体函数
-    sysy::Function* parallelBodyFunction;  // 并行执行函数
+    sysy::Function* loopBodyFunction = nullptr;      // 提取的循环体函数
+    sysy::Function* parallelBodyFunction = nullptr;  // 并行执行函数
     std::vector<sysy::Value*> capturedVars; // 捕获的变量
     std::vector<sysy::Type*> paramTypes;    // 参数类型
-    ParallelLoopInfo originalLoop;                  // 原始循环信息
+    const LoopInfo* originalLoop = nullptr;          // 原始循环信息指针
     ParallelizationInfo parallelInfo;      // 并行化信息
 };
 
@@ -36,25 +36,25 @@ private:
     std::vector<ExtractedParallelLoopInfo> extractedLoops;
     
     // 提取单个循环体
-    ExtractedParallelLoopInfo extractLoopBody(const ParallelLoopInfo& loop, const ParallelizationInfo& parallelInfo,
+    ExtractedParallelLoopInfo extractLoopBody(const LoopInfo& loop, const ParallelizationInfo& parallelInfo,
                                      sysy::Module* module);
 
     // 分析需要捕获的变量
-    std::vector<sysy::Value*> analyzeCapturedVariables(const ParallelLoopInfo& loop);
+    std::vector<sysy::Value*> analyzeCapturedVariables(const LoopInfo& loop);
 
     // 创建循环体函数
-    sysy::Function* createLoopBodyFunction(const ParallelLoopInfo& loop,
+    sysy::Function* createLoopBodyFunction(const LoopInfo& loop,
                                           const std::vector<sysy::Value*>& capturedVars,
                                           sysy::Module* module);
 
     // 创建并行体函数
     sysy::Function* createParallelBodyFunction(sysy::Function* loopBodyFunc,
-                                              const ParallelLoopInfo& originalLoop,
+                                              const LoopInfo& originalLoop,
                                               const ParallelizationInfo& parallelInfo,
                                               sysy::Module* module);
 
     // 克隆循环体到新函数
-    void cloneLoopBodyToFunction(const ParallelLoopInfo& loop, sysy::Function* targetFunc,
+    void cloneLoopBodyToFunction(const LoopInfo& loop, sysy::Function* targetFunc,
                                 const std::vector<sysy::Value*>& capturedVars);
     
     // 生成并行体代码
@@ -67,8 +67,8 @@ private:
                                  const ParallelizationInfo& parallelInfo);
     
     // 辅助函数
-    std::string generateLoopBodyName(const ParallelLoopInfo& loop);
-    std::string generateParallelBodyName(const ParallelLoopInfo& loop);
+    std::string generateLoopBodyName(const LoopInfo& loop);
+    std::string generateParallelBodyName(const LoopInfo& loop);
     
     // 值映射和指令克隆
     std::unique_ptr<sysy::Instruction> cloneInstruction(const sysy::Instruction* original,
@@ -78,11 +78,11 @@ private:
                            sysy::Value* oldValue, sysy::Value* newValue);
     
     // 参数传递分析
-    bool needsParameterPassing(sysy::Value* value, const ParallelLoopInfo& loop);
+    bool needsParameterPassing(sysy::Value* value, const LoopInfo& loop);
     sysy::Type* getParameterType(sysy::Value* value);
 
     // 循环边界处理
-    void extractLoopBounds(const ParallelLoopInfo& loop, sysy::Function* parallelFunc,
+    void extractLoopBounds(const LoopInfo& loop, sysy::Function* parallelFunc,
                           sysy::Value*& startParam, sysy::Value*& endParam);
 };
 

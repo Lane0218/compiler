@@ -49,11 +49,11 @@ private:
     ParallelConfig config;
     
     // 并行化单个循环
-    bool parallelizeLoop(const ParallelLoopInfo& loop, const ExtractedParallelLoopInfo& extractedInfo,
+    bool parallelizeLoop(const LoopInfo& loop, const ExtractedParallelLoopInfo& extractedInfo,
                         sysy::Function* function, sysy::Module* module);
 
     // 生成并行调度代码
-    void generateParallelSchedulingCode(const ParallelLoopInfo& originalLoop,
+    void generateParallelSchedulingCode(const LoopInfo& originalLoop,
                                        const ExtractedParallelLoopInfo& extractedInfo,
                                        sysy::Function* function,
                                        sysy::Module* module);
@@ -73,7 +73,7 @@ private:
     
     // 计算线程数和分块大小
     void generateChunkCalculation(sysy::BasicBlock* setupBlock,
-                                 const ParallelLoopInfo& loop,
+                                 const LoopInfo& loop,
                                  sysy::Value*& numThreads,
                                  sysy::Value*& chunkSize,
                                  sysy::Value*& totalIters);
@@ -99,12 +99,12 @@ private:
     
     // 辅助函数
     sysy::Function* getRuntimeFunction(const std::string& name, sysy::Module* module);
-    sysy::Value* calculateTotalIterations(const ParallelLoopInfo& loop, sysy::BasicBlock* insertBlock);
+    sysy::Value* calculateTotalIterations(const LoopInfo& loop, sysy::BasicBlock* insertBlock);
 
-    void redirectControlFlow(const ParallelLoopInfo& originalLoop, sysy::BasicBlock* newEntryBlock,
+    void redirectControlFlow(const LoopInfo& originalLoop, sysy::BasicBlock* newEntryBlock,
                             sysy::Function* function);
 
-    void removeOriginalLoop(const ParallelLoopInfo& loop, sysy::Function* function);
+    void removeOriginalLoop(const LoopInfo& loop, sysy::Function* function);
     
     // 运行时函数名称
     static const std::string GET_NUM_THREADS_FUNC;
@@ -124,10 +124,10 @@ public:
 
 private:
     // 分析是否应该进行循环交换
-    bool shouldInterchange(const ParallelLoopInfo& outerLoop, const ParallelLoopInfo& innerLoop);
+    bool shouldInterchange(const LoopInfo& outerLoop, const LoopInfo& innerLoop);
 
     // 执行循环交换
-    bool interchangeLoops(ParallelLoopInfo& outerLoop, ParallelLoopInfo& innerLoop, sysy::Function* function);
+    bool interchangeLoops(LoopInfo& outerLoop, LoopInfo& innerLoop, sysy::Function* function);
     
     // 分析内存访问模式
     struct AccessPattern {
@@ -136,16 +136,16 @@ private:
         int stride;
     };
 
-    AccessPattern analyzeMemoryAccessPattern(const ParallelLoopInfo& loop);
+    AccessPattern analyzeMemoryAccessPattern(const LoopInfo& loop);
 
     // 估算缓存命中率
     double estimateCacheHitRate(const AccessPattern& pattern);
 
     // 验证交换的合法性
-    bool isInterchangeLegal(const ParallelLoopInfo& outerLoop, const ParallelLoopInfo& innerLoop);
+    bool isInterchangeLegal(const LoopInfo& outerLoop, const LoopInfo& innerLoop);
 
     // 更新循环嵌套结构
-    void updateLoopNesting(ParallelLoopInfo& outerLoop, ParallelLoopInfo& innerLoop);
+    void updateLoopNesting(LoopInfo& outerLoop, LoopInfo& innerLoop);
 };
 
 } // namespace IRpass

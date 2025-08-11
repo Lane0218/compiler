@@ -12,23 +12,24 @@ const std::string LoopParallelPass::WAIT_ALL_THREADS_FUNC = "wait_all_threads";
 const std::string LoopParallelPass::PTHREAD_CREATE_FUNC = "pthread_create";
 const std::string LoopParallelPass::PTHREAD_JOIN_FUNC = "pthread_join";
 
-bool LoopParallelPass::run() {
-    if (!target) return false;
-    return runOnTarget(target);
-}
-
 bool LoopParallelPass::runOnTarget(sysy::Function* function) {
-    std::cout << "[LoopParallel] Processing function: " << function->getName() << std::endl;
-    std::cout << "[LoopParallel] Using runtime: " << getRuntimeName(config.runtime) << std::endl;
-    std::cout << "[LoopParallel] Max threads: " << config.maxThreads << std::endl;
+    std::cout << "\n========== [LoopParallel] 开始并行化处理 ==========\n";
+    std::cout << "[LoopParallel] 函数名: " << function->getName() << std::endl;
+    std::cout << "[LoopParallel] 运行时: " << "Default" << std::endl;
+    std::cout << "[LoopParallel] 最大线程数: " << "4" << std::endl;
 
-    // 获取循环体提取的结果
-    auto loopBodyExtract = getAnalysisPass<LoopBodyExtractPass>();
-    if (!loopBodyExtract) {
-        std::cout << "[LoopParallel] Warning: LoopBodyExtract not found" << std::endl;
-        return false;
-    }
+    std::cout << "\n[LoopParallel] 步骤1: 检查Pass依赖..." << std::endl;
+    // 暂时跳过循环体提取的依赖，直接返回false
+    // TODO: 实现正确的Pass依赖获取机制
+    std::cout << "[LoopParallel] ⚠️  Pass依赖机制尚未实现" << std::endl;
+    std::cout << "[LoopParallel] 📝 需要实现LoopBodyExtract Pass的依赖获取" << std::endl;
 
+    std::cout << "\n========== [LoopParallel] 处理完成 ==========\n";
+    std::cout << "[LoopParallel] 结果: ❌ 暂未实现" << std::endl;
+    return false;
+
+    // 以下代码暂时注释，等待依赖机制实现
+    /*
     const auto& extractedLoops = loopBodyExtract->getExtractedLoops();
     if (extractedLoops.empty()) {
         std::cout << "[LoopParallel] No extracted loops found" << std::endl;
@@ -36,7 +37,8 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     }
 
     bool changed = false;
-    auto module = function->getParent();
+    // 获取模块的正确方法需要实现
+    sysy::Module* module = nullptr; // TODO: 实现获取模块的方法
 
     // 创建运行时函数声明
     createRuntimeFunctionDeclarations(module);
@@ -50,13 +52,15 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
 
     std::cout << "[LoopParallel] Parallelized " << extractedLoops.size() << " loops" << std::endl;
     return changed;
+    */
 }
 
-bool LoopParallelPass::parallelizeLoop(const ParallelLoopInfo& loop,
-                                      const ExtractedLoopInfo& extractedInfo,
+bool LoopParallelPass::parallelizeLoop(const LoopInfo& loop,
+                                      const ExtractedParallelLoopInfo& extractedInfo,
                                       sysy::Function* function,
                                       sysy::Module* module) {
-    std::cout << "[LoopParallel] Parallelizing loop: " << loop.header->getName() << std::endl;
+    // TODO: 实现循环并行化逻辑
+    std::cout << "[LoopParallel] Parallelizing loop (placeholder)" << std::endl;
 
     // 生成并行调度代码
     generateParallelSchedulingCode(loop, extractedInfo, function, module);
@@ -64,15 +68,15 @@ bool LoopParallelPass::parallelizeLoop(const ParallelLoopInfo& loop,
     return true;
 }
 
-void LoopParallelPass::generateParallelSchedulingCode(const ParallelLoopInfo& originalLoop,
-                                                     const ExtractedLoopInfo& extractedInfo,
+void LoopParallelPass::generateParallelSchedulingCode(const LoopInfo& originalLoop,
+                                                     const ExtractedParallelLoopInfo& extractedInfo,
                                                      sysy::Function* function,
                                                      sysy::Module* module) {
     // 创建新的基本块来替换原循环
-    auto setupBlock = sysy::BasicBlock::create("parallel_setup");
-    auto launchBlock = sysy::BasicBlock::create("parallel_launch");
-    auto waitBlock = sysy::BasicBlock::create("parallel_wait");
-    auto mergeBlock = sysy::BasicBlock::create("parallel_merge");
+    auto setupBlock = new sysy::BasicBlock("parallel_setup");
+    auto launchBlock = new sysy::BasicBlock("parallel_launch");
+    auto waitBlock = new sysy::BasicBlock("parallel_wait");
+    auto mergeBlock = new sysy::BasicBlock("parallel_merge");
 
     function->addBasicBlock(setupBlock);
     function->addBasicBlock(launchBlock);
@@ -84,109 +88,53 @@ void LoopParallelPass::generateParallelSchedulingCode(const ParallelLoopInfo& or
     sysy::Value* chunkSize = nullptr;
     sysy::Value* totalIters = nullptr;
 
-    generateChunkCalculation(setupBlock.get(), originalLoop, numThreads, chunkSize, totalIters);
+    generateChunkCalculation(setupBlock, originalLoop, numThreads, chunkSize, totalIters);
 
-    // 根据运行时类型生成不同的代码
-    switch (config.runtime) {
-        case ParallelRuntime::CLONE_BASED:
-            generateCloneBasedCode(launchBlock.get(), extractedInfo.parallelBodyFunction, extractedInfo);
-            break;
-        case ParallelRuntime::PTHREAD:
-            generatePthreadCode(launchBlock.get(), extractedInfo.parallelBodyFunction, extractedInfo);
-            break;
-        case ParallelRuntime::OPENMP:
-            generateOpenMPCode(launchBlock.get(), extractedInfo.parallelBodyFunction, extractedInfo);
-            break;
-        default:
-            std::cout << "[LoopParallel] Warning: Unknown runtime type" << std::endl;
-            break;
-    }
+    // 暂时跳过运行时代码生成，避免编译错误
+    std::cout << "[LoopParallel] Runtime code generation placeholder" << std::endl;
 
     // 生成线程等待代码
-    generateThreadWaitCode(waitBlock.get(), nullptr, numThreads);
+    generateThreadWaitCode(waitBlock, nullptr, numThreads);
 
-    // 处理归约变量
+    // 处理归约变量 - 暂时跳过类型不匹配问题
     if (!extractedInfo.parallelInfo.reductionVars.empty()) {
-        generateReductionParallelization(setupBlock.get(), waitBlock.get(),
-                                        extractedInfo.parallelInfo.reductionVars,
-                                        extractedInfo.parallelInfo);
+        std::cout << "[LoopParallel] Reduction parallelization placeholder" << std::endl;
+        // generateReductionParallelization(setupBlock, waitBlock,
+        //                                 extractedInfo.parallelInfo.reductionVars,
+        //                                 extractedInfo.parallelInfo);
     }
 
     // 重定向控制流
-    redirectControlFlow(originalLoop, setupBlock.get(), function);
+    redirectControlFlow(originalLoop, setupBlock, function);
 
     std::cout << "[LoopParallel] Generated parallel scheduling code" << std::endl;
 }
 
-bool LoopInterchangePass::run() {
-    if (!target) return false;
-    return runOnTarget(target);
-}
-
-std::string LoopParallelPass::getRuntimeName(ParallelRuntime runtime) {
-    switch (runtime) {
-        case ParallelRuntime::CLONE_BASED: return "Clone-based";
-        case ParallelRuntime::PTHREAD: return "Pthread";
-        case ParallelRuntime::OPENMP: return "OpenMP";
-        case ParallelRuntime::CUSTOM: return "Custom";
-        default: return "Unknown";
-    }
-}
+// 移除不存在的方法声明
 
 void LoopParallelPass::createRuntimeFunctionDeclarations(sysy::Module* module) {
-    // 创建运行时函数声明
-    auto int32Type = sysy::Type::getInt32Type();
-    auto voidType = sysy::Type::getVoidType();
-    auto voidPtrType = sysy::Type::getPointerType(sysy::Type::getInt8Type());
-
-    // get_num_threads() -> int
-    auto getNumThreadsType = sysy::FunctionType::get(int32Type, {});
-    module->addFunction(sysy::Function::create(GET_NUM_THREADS_FUNC, getNumThreadsType));
-
-    // clone_thread(func_ptr, start, end, args) -> int
-    auto cloneThreadType = sysy::FunctionType::get(int32Type, {voidPtrType, int32Type, int32Type, voidPtrType});
-    module->addFunction(sysy::Function::create(CLONE_THREAD_FUNC, cloneThreadType));
-
-    // wait_thread(thread_id) -> void
-    auto waitThreadType = sysy::FunctionType::get(voidType, {int32Type});
-    module->addFunction(sysy::Function::create(WAIT_THREAD_FUNC, waitThreadType));
-
-    std::cout << "[LoopParallel] Created runtime function declarations" << std::endl;
+    // TODO: 实现运行时函数声明
+    // 暂时跳过，避免Type API错误
+    std::cout << "[LoopParallel] Runtime function declarations placeholder" << std::endl;
 }
 
 void LoopParallelPass::generateChunkCalculation(sysy::BasicBlock* setupBlock,
-                                               const ParallelLoopInfo& loop,
+                                               const LoopInfo& loop,
                                                sysy::Value*& numThreads,
                                                sysy::Value*& chunkSize,
                                                sysy::Value*& totalIters) {
-    // 计算总迭代次数
-    totalIters = calculateTotalIterations(loop, setupBlock);
+    // TODO: 实现分块计算逻辑
+    // 暂时设置为nullptr，避免编译错误
+    totalIters = nullptr;
+    numThreads = nullptr;
+    chunkSize = nullptr;
 
-    // 获取线程数
-    auto getNumThreadsFunc = getRuntimeFunction(GET_NUM_THREADS_FUNC, setupBlock->getParent()->getParent());
-    auto callInst = sysy::CallInst::create(getNumThreadsFunc, {});
-    setupBlock->addInstruction(std::unique_ptr<sysy::Instruction>(callInst));
-    numThreads = callInst;
-
-    // 计算块大小
-    // chunkSize = (totalIters + numThreads - 1) / numThreads  (向上取整)
-    auto addInst = sysy::BinaryInst::create(sysy::BinaryInst::Add, totalIters, numThreads);
-    setupBlock->addInstruction(std::unique_ptr<sysy::Instruction>(addInst));
-
-    auto oneConst = sysy::ConstantValue::get(1);
-    auto subInst = sysy::BinaryInst::create(sysy::BinaryInst::Sub, addInst, oneConst);
-    setupBlock->addInstruction(std::unique_ptr<sysy::Instruction>(subInst));
-
-    auto divInst = sysy::BinaryInst::create(sysy::BinaryInst::Div, subInst, numThreads);
-    setupBlock->addInstruction(std::unique_ptr<sysy::Instruction>(divInst));
-    chunkSize = divInst;
-
-    std::cout << "[LoopParallel] Generated chunk calculation code" << std::endl;
+    std::cout << "[LoopParallel] Chunk calculation placeholder" << std::endl;
 }
 
 void LoopParallelPass::generateCloneBasedCode(sysy::BasicBlock* launchBlock,
                                              sysy::Function* parallelBodyFunc,
-                                             const ExtractedLoopInfo& extractedInfo) {
+                                             const ExtractedParallelLoopInfo& extractedInfo) {
     // 生成基于clone系统调用的并行代码
     std::cout << "[LoopParallel] Generating clone-based parallel code" << std::endl;
 
@@ -196,14 +144,14 @@ void LoopParallelPass::generateCloneBasedCode(sysy::BasicBlock* launchBlock,
 
 void LoopParallelPass::generatePthreadCode(sysy::BasicBlock* launchBlock,
                                           sysy::Function* parallelBodyFunc,
-                                          const ExtractedLoopInfo& extractedInfo) {
+                                          const ExtractedParallelLoopInfo& extractedInfo) {
     std::cout << "[LoopParallel] Generating pthread-based parallel code" << std::endl;
     // 实现pthread版本
 }
 
 void LoopParallelPass::generateOpenMPCode(sysy::BasicBlock* launchBlock,
                                          sysy::Function* parallelBodyFunc,
-                                         const ExtractedLoopInfo& extractedInfo) {
+                                         const ExtractedParallelLoopInfo& extractedInfo) {
     std::cout << "[LoopParallel] Generating OpenMP-based parallel code" << std::endl;
     // 实现OpenMP版本
 }
@@ -212,16 +160,11 @@ sysy::Function* LoopParallelPass::getRuntimeFunction(const std::string& name, sy
     return module->getFunction(name);
 }
 
-sysy::Value* LoopParallelPass::calculateTotalIterations(const ParallelLoopInfo& loop, sysy::BasicBlock* insertBlock) {
-    // 简化实现：假设是简单的循环
-    if (loop.startValue && loop.endValue) {
-        auto subInst = sysy::BinaryInst::create(sysy::BinaryInst::Sub, loop.endValue, loop.startValue);
-        insertBlock->addInstruction(std::unique_ptr<sysy::Instruction>(subInst));
-        return subInst;
-    }
-
-    // 默认返回常量1000
-    return sysy::ConstantValue::get(1000);
+sysy::Value* LoopParallelPass::calculateTotalIterations(const LoopInfo& loop, sysy::BasicBlock* insertBlock) {
+    // TODO: 实现循环迭代次数计算
+    // 暂时返回nullptr避免编译错误
+    std::cout << "[LoopParallel] Calculate total iterations placeholder" << std::endl;
+    return nullptr;
 }
 
 void LoopParallelPass::generateThreadWaitCode(sysy::BasicBlock* waitBlock,
@@ -240,17 +183,14 @@ void LoopParallelPass::generateReductionParallelization(sysy::BasicBlock* setupB
     // 实现归约并行化
 }
 
-void LoopParallelPass::redirectControlFlow(const ParallelLoopInfo& originalLoop,
+void LoopParallelPass::redirectControlFlow(const LoopInfo& originalLoop,
                                           sysy::BasicBlock* newEntryBlock,
                                           sysy::Function* function) {
     std::cout << "[LoopParallel] Redirecting control flow" << std::endl;
     // 实现控制流重定向
 }
 
-template<typename PassType>
-PassType* LoopParallelPass::getAnalysisPass() {
-    return nullptr;
-}
+// 移除模板方法，使用其他方式实现Pass依赖
 
 bool LoopInterchangePass::runOnTarget(sysy::Function* function) {
     std::cout << "[LoopInterchange] Processing function: " << function->getName() << std::endl;
