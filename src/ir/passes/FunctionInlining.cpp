@@ -54,6 +54,30 @@ bool FunctionInliningPass::runOnTarget(Module* module) {
                 ++functionsInlined_;
             }
         }
+        
+        // 4) 清理无调用者（且未取地址）的函数
+        {
+            auto* fmap = module->getFunctions();
+            std::vector<std::string> toErase;
+            toErase.reserve(fmap->size());
+            for (auto& kv : *fmap) {
+                auto* f = kv.second;
+                if (!f || f->isExternal()) continue;
+                if (f->getName() == "main") continue;
+
+                // 没有调用点 && 没被取地址 => 可删
+                if (getCallSites(f, module).empty() && !isAddressTaken(f, module)) {
+                    toErase.push_back(kv.first);
+                }
+            }
+            if (!toErase.empty()) {
+                for (auto& name : toErase) {
+                    fmap->erase(name);
+                }
+                changed = true;
+                // 注意：删完函数后，下一轮 while 还能继续触发更多内联/清理
+            }
+        }
     }
 
     return changed;
@@ -62,6 +86,9 @@ bool FunctionInliningPass::runOnTarget(Module* module) {
 // ========== 选择策略 ==========
 
 bool FunctionInliningPass::shouldInline(Function* f, Module* m) {
+    // 首先检查是否有副作用，有副作用的函数不内联
+    if (hasSideEffects(f)) return false;
+
     const int sz = functionSize(f);
     if (sz <= SMALL_FUNC_THRESHOLD) return true;           // 小函数直接内联
     if (isLeaf(f) && sz <= LEAF_FUNC_THRESHOLD) return true; // 叶子函数稍放宽
@@ -265,5 +292,86 @@ bool FunctionInliningPass::cloneSingleBlockBody(Function* callee,
 
     return true;
 }
+
+// 检查函数是否有副作用
+bool FunctionInliningPass::hasSideEffects(sysy::Function* f) {
+    for (auto& bb : f->getBasicBlocks()) {
+        for (auto& instUP : bb->getInstructions()) {
+            auto* inst = instUP.get();
+            auto kind = inst->getKind();
+
+            // Store指令 - 修改内存
+            if (kind == sysy::Value::kStore) {
+                return true;
+            }
+
+            // 函数调用 - 可能有副作用
+            if (kind == sysy::Value::kCall) {
+                auto* call = dynamic_cast<sysy::CallInst*>(inst);
+                if (call) {
+                    auto* callee = call->getCallee();
+                    // 外部函数调用（如putint, getint等）通常有副作用
+                    if (callee && callee->isExternal()) {
+                        return true;
+                    }
+                    // 递归调用其他可能有副作用的函数
+                    if (callee && callee != f && hasSideEffects(callee)) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    return false;
+}
+
+// 获取函数的所有调用点
+std::vector<sysy::CallInst*> FunctionInliningPass::getCallSites(sysy::Function* f, sysy::Module* m) {
+    std::vector<sysy::CallInst*> callSites;
+
+    for (auto& kv : *m->getFunctions()) {
+        auto* userF = kv.second;
+        if (!userF || userF->isExternal()) continue;
+
+        for (auto& bb : userF->getBasicBlocks()) {
+            for (auto& instUP : bb->getInstructions()) {
+                auto* inst = instUP.get();
+                if (auto* ci = dynamic_cast<sysy::CallInst*>(inst)) {
+                    if (ci->getCallee() == f) {
+                        callSites.push_back(ci);
+                    }
+                }
+            }
+        }
+    }
+
+    return callSites;
+}
+
+// 简易：判断函数是否被“取地址/当作值使用”（非直接作为 call 的 callee）
+bool FunctionInliningPass::isAddressTaken(sysy::Function* f, sysy::Module* m) {
+    for (auto& kv : *m->getFunctions()) {
+        auto* userF = kv.second;
+        if (!userF || userF->isExternal()) continue;
+        for (auto& bb : userF->getBasicBlocks()) {
+            for (auto& instUP : bb->getInstructions()) {
+                auto* inst = instUP.get();
+                // 逐一检查操作数里是否出现了 f
+                for (int i = 0; i < inst->getNumOperands(); ++i) {
+                    auto* op = inst->getOperand(i);
+                    if (op == f) {
+                        // 如果是正常的直接调用，不算“取地址”
+                        if (auto* ci = dynamic_cast<sysy::CallInst*>(inst)) {
+                            if (ci->getCallee() == f) continue;
+                        }
+                        return true; // 其它位置出现即视为 address-taken
+                    }
+                }
+            }
+        }
+    }
+    return false;
+}
+
 
 } // namespace IRpass

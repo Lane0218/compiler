@@ -36,6 +36,7 @@ private:
     int  functionSize(sysy::Function* f) const;
     bool isLeaf(sysy::Function* f) const;                    // 无内部非外部调用
     bool isDirectRecursive(sysy::Function* f) const;         // 直接递归
+    bool hasSideEffects(sysy::Function* f);                  // 检查是否有副作用
     std::vector<sysy::CallInst*> callSites(sysy::Function* f, sysy::Module* m) const;
 
     // —— 执行 —— 
@@ -44,6 +45,8 @@ private:
     bool cloneSingleBlockBody(sysy::Function* callee,
                               sysy::CallInst* call,
                               std::unordered_map<sysy::Value*, sysy::Value*>& vmap);
+    std::vector<sysy::CallInst*> getCallSites(sysy::Function* f, sysy::Module* m);
+    bool isAddressTaken(sysy::Function* f, sysy::Module* m);
 };
 
 } // namespace IRpass
