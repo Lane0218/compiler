@@ -2498,6 +2498,8 @@ bool ARMInstructionScheduling::applySchedulingResults(ARMBasicBlock* block, Depe
     }
 
     // 按调度顺序重新排列指令
+    int reorderedCount = 0;  // 统计真正重排的指令数量
+
     for (size_t i = 0; i < sortedNodes.size(); ++i) {
         ScheduleNode* node = sortedNodes[i];
         if (!node || !node->instruction) {
@@ -2514,17 +2516,29 @@ bool ARMInstructionScheduling::applySchedulingResults(ARMBasicBlock* block, Depe
 
         size_t originalIndex = it->second;
 
-        // 获取指令类型的可读名称
-        std::string instName = ::ARM::InstructionSet::getOpcodeName(node->instruction->getType());
+        // 只有当新位置与原位置不同时才输出重排信息
+        if (i != originalIndex) {
+            // 获取指令类型的可读名称
+            std::string instName = ::ARM::InstructionSet::getOpcodeName(node->instruction->getType());
 
-        Utils::Debug::debug("ARMInstructionScheduling: 重排指令 " + std::to_string(i) +
-                           " - " + instName +
-                           " (类型:" + std::to_string(static_cast<int>(node->instruction->getType())) + ")" +
-                           ", 调度时间: " + std::to_string(node->scheduleTime) +
-                           ", 原位置: " + std::to_string(originalIndex));
+            Utils::Debug::debug("ARMInstructionScheduling: 重排指令 " + std::to_string(i) +
+                               " - " + instName +
+                               " (类型:" + std::to_string(static_cast<int>(node->instruction->getType())) + ")" +
+                               ", 调度时间: " + std::to_string(node->scheduleTime) +
+                               ", 原位置: " + std::to_string(originalIndex));
+            reorderedCount++;
+        }
 
         // 移动指令到新序列
         newInstructions.push_back(std::move(instructions[originalIndex]));
+    }
+
+    // 输出总结性日志
+    if (reorderedCount > 0) {
+        Utils::Debug::debug("ARMInstructionScheduling: 指令重排完成，共重排了 " +
+                           std::to_string(reorderedCount) + " 条指令");
+    } else {
+        Utils::Debug::debug("ARMInstructionScheduling: 指令顺序已是最优，无需重排");
     }
 
     Utils::Debug::debug("ARMInstructionScheduling: 新指令序列包含 " + std::to_string(newInstructions.size()) + " 条指令");
