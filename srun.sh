@@ -205,6 +205,12 @@ if [ "$SKIP_COMPILE" = true ]; then
     fi
     echo -e "${COLOR_INFO}跳过编译，使用现有汇编文件: $OUTPUT_ASM${COLOR_RESET}"
 else
+    # 清理旧的汇编文件，确保使用最新编译结果
+    if [ -f "$OUTPUT_ASM" ]; then
+        echo -e "${COLOR_INFO}清理旧的汇编文件: $OUTPUT_ASM${COLOR_RESET}"
+        rm -f "$OUTPUT_ASM"
+    fi
+
     if ./build/bin/compiler --enable-all-opt "$TEST_FILE" -v > "$LOG_FILE" 2>&1
     then
        echo -e "✅ ${COLOR_SUCCESS}编译成功${COLOR_RESET}"
@@ -212,6 +218,14 @@ else
        echo -e "❌ ${COLOR_ERROR}编译失败${COLOR_RESET}"
        exit 1
     fi
+fi
+
+# =============================================
+# 清理旧的可执行文件
+# =============================================
+if [ -f "$OUTPUT_BIN" ]; then
+    echo -e "${COLOR_INFO}清理旧的可执行文件: $OUTPUT_BIN${COLOR_RESET}"
+    rm -f "$OUTPUT_BIN"
 fi
 
 # =============================================
@@ -352,4 +366,4 @@ echo -e "${COLOR_INFO}========================${COLOR_RESET}"
 # =============================================
 # 清理资源（调试时暂时保留文件）
 # =============================================
-# rm -f "$OUTPUT_BIN" "$ACTUAL_OUTPUT_FILE"
+rm -f "$OUTPUT_BIN" "$ACTUAL_OUTPUT_FILE"
