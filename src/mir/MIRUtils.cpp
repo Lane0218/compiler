@@ -432,13 +432,94 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createDiv(const MachineO
         instr->addOperand(dst);
         instr->addOperand(mov_value);
     }
-    else 
+    else
     {
         instr = std::make_unique<MachineInstruction>(MachineOpcode::DIV);
         instr->addOperand(dst);
         instr->addOperand(src1);
         instr->addOperand(src2);
     }
+    return instr;
+}
+
+std::unique_ptr<MachineInstruction> InstructionFactory::createAnd(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
+{
+    OperandType type1,type2;
+    type1=src1.getType();
+    type2=src2.getType();
+    std::unique_ptr<MIR::MachineInstruction> instr;
+    if((type1==OperandType::Immediate) && (type2==OperandType::Immediate))
+    {
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
+        int64_t limm=src1.getImmediate(),rimm=src2.getImmediate();
+        auto mov_value=MachineOperand::createImmediate(limm & rimm);
+        instr->addOperand(dst);
+        instr->addOperand(mov_value);
+    }
+    else
+    {
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::AND);
+        instr->addOperand(dst);
+        instr->addOperand(src1);
+        instr->addOperand(src2);
+    }
+    return instr;
+}
+
+std::unique_ptr<MachineInstruction> InstructionFactory::createOr(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
+{
+    OperandType type1,type2;
+    type1=src1.getType();
+    type2=src2.getType();
+    std::unique_ptr<MIR::MachineInstruction> instr;
+    if((type1==OperandType::Immediate) && (type2==OperandType::Immediate))
+    {
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
+        int64_t limm=src1.getImmediate(),rimm=src2.getImmediate();
+        auto mov_value=MachineOperand::createImmediate(limm | rimm);
+        instr->addOperand(dst);
+        instr->addOperand(mov_value);
+    }
+    else
+    {
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::OR);
+        instr->addOperand(dst);
+        instr->addOperand(src1);
+        instr->addOperand(src2);
+    }
+    return instr;
+}
+
+std::unique_ptr<MachineInstruction> InstructionFactory::createXor(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
+{
+    OperandType type1,type2;
+    type1=src1.getType();
+    type2=src2.getType();
+    std::unique_ptr<MIR::MachineInstruction> instr;
+    if((type1==OperandType::Immediate) && (type2==OperandType::Immediate))
+    {
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
+        int64_t limm=src1.getImmediate(),rimm=src2.getImmediate();
+        auto mov_value=MachineOperand::createImmediate(limm ^ rimm);
+        instr->addOperand(dst);
+        instr->addOperand(mov_value);
+    }
+    else
+    {
+        instr = std::make_unique<MachineInstruction>(MachineOpcode::XOR);
+        instr->addOperand(dst);
+        instr->addOperand(src1);
+        instr->addOperand(src2);
+    }
+    return instr;
+}
+
+std::unique_ptr<MachineInstruction> InstructionFactory::createCmp(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2)
+{
+    auto instr = std::make_unique<MachineInstruction>(MachineOpcode::CMP_EQ); // 默认比较相等
+    instr->addOperand(dst);
+    instr->addOperand(src1);
+    instr->addOperand(src2);
     return instr;
 }
 

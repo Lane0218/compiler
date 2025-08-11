@@ -172,7 +172,12 @@ enum class MachineOpcode
     FSUB,
     FMUL,
     FDIV,
-    NEG, 
+    NEG,
+
+    // 位运算
+    AND,
+    OR,
+    XOR,
 
     // 比较运算 - 整数比较
     CMP_EQ,   // 等于
@@ -345,6 +350,11 @@ public:
                 case MachineOpcode::DIV:
                 case MachineOpcode::MOD:
                 case MachineOpcode::NEG:
+
+                // 位运算指令
+                case MachineOpcode::AND:
+                case MachineOpcode::OR:
+                case MachineOpcode::XOR:
                 
                 // 浮点算术运算指令
                 case MachineOpcode::FADD:
@@ -410,6 +420,9 @@ public:
             case MachineOpcode::MUL:
             case MachineOpcode::DIV:
             case MachineOpcode::MOD:
+            case MachineOpcode::AND:
+            case MachineOpcode::OR:
+            case MachineOpcode::XOR:
             case MachineOpcode::FADD:
             case MachineOpcode::FSUB:
             case MachineOpcode::FMUL:

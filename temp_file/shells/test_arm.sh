@@ -45,10 +45,10 @@ exec_output_file=$(mktemp)
 
 if [ -t 0 ]; then
     # 没有输入数据
-    timeout $EXEC_TIMEOUT qemu-aarch64 "temp_file/test_results/test_output" >"$exec_output_file" 2>"$exec_error_file"
+    timeout $EXEC_TIMEOUT qemu-aarch64-static "temp_file/test_results/test_output" >"$exec_output_file" 2>"$exec_error_file"
 else
     # 有输入数据
-    timeout $EXEC_TIMEOUT qemu-aarch64 "temp_file/test_results/test_output" >"$exec_output_file" 2>"$exec_error_file"
+    timeout $EXEC_TIMEOUT qemu-aarch64-static "temp_file/test_results/test_output" >"$exec_output_file" 2>"$exec_error_file"
 fi
 
 exec_exit_code=$?
@@ -68,11 +68,11 @@ fi
 grep -v "^TOTAL:" "$exec_error_file" >&2
 rm -f "$exec_error_file"
 
-# 输出程序的stdout内容 + 退出码，合并为一行用于比较
+# 输出程序的stdout内容 + 退出码，按照run.sh的格式
 {
     cat "$exec_output_file"
     echo "$exec_exit_code"
-} | tr -d '\r' | tr -d '\n'
+} | tr -d '\r'
 rm -f "$exec_output_file"
 
 # 清理临时文件

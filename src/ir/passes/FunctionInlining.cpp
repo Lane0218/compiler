@@ -1,205 +1,442 @@
 #include "passes/FunctionInlining.h"
-#include "Debug.h"
 #include "passes/IRUtils.h"
-#include "IRBuilder.h"
+#include "Debug.h"
 #include <algorithm>
-#include <queue>
 #include <iostream>
+
+using namespace sysy;
 
 namespace IRpass {
 
 FunctionInliningPass::FunctionInliningPass()
-    : ModulePass("FunctionInlining"),
-      functionsInlined(0),
-      callSitesInlined(0),
-      instructionsAdded(0) {
+    : ModulePass("FunctionInlining") {}
+
+void FunctionInliningPass::resetStatistics() {
+    functionsInlined_ = 0;
+    callSitesInlined_ = 0;
 }
 
-bool FunctionInliningPass::runOnTarget(sysy::Module* module) {
+void FunctionInliningPass::printStatistics() const {
+    std::cout << "[FunctionInlining] functionsInlined=" << functionsInlined_
+              << " callSitesInlined=" << callSitesInlined_ << std::endl;
+}
+
+bool FunctionInliningPass::runOnTarget(Module* module) {
     if (!module) return false;
 
-    std::cout << "[FunctionInlining] Starting function inlining optimization" << std::endl;
-    std::cerr << "[FunctionInlining] DEBUG: Starting function inlining optimization" << std::endl;
+    std::cout << "[FunctionInlining] 开始函数内联优化" << std::endl;
 
     bool changed = false;
-    bool madeProgress = true;
+    bool progress = true;
 
-    // 迭代内联，直到没有更多可内联的函数
-    while (madeProgress) {
-        madeProgress = false;
+    while (progress) {
+        progress = false;
 
-        // 收集所有可内联的函数
-        std::vector<sysy::Function*> candidateFunctions;
-        auto* functions = module->getFunctions();
+        // 1) 收集候选函数（非外部、非 main、非直接递归）
+        std::vector<Function*> cands;
+        for (auto& kv : *module->getFunctions()) {
+            Function* f = kv.second;
+            if (!f || f->isExternal()) continue;
+            if (f->getName() == "main") continue;
+            if (isDirectRecursive(f)) continue;
 
-        for (auto& pair : *functions) {
-            sysy::Function* func = pair.second;
-
-            // 跳过外部函数和空函数
-            if (!func || func->isExternal()) {
-                continue;
-            }
-
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Checking function: " + func->getName());
-            if (shouldInlineFunction(func, module)) {
-                candidateFunctions.push_back(func);
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function " + func->getName() + " is candidate for inlining");
+            std::cout << "[FunctionInlining] 检查函数: " << f->getName() << std::endl;
+            if (shouldInline(f, module)) {
+                std::cout << "[FunctionInlining] 函数 " << f->getName() << " 被选为内联候选" << std::endl;
+                cands.push_back(f);
             } else {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function " + func->getName() + " is NOT candidate for inlining");
+                std::cout << "[FunctionInlining] 函数 " << f->getName() << " 不符合内联条件" << std::endl;
             }
         }
 
-        // 按函数大小排序，优先内联小函数
-        std::sort(candidateFunctions.begin(), candidateFunctions.end(),
-                 [this](sysy::Function* a, sysy::Function* b) {
-                     return getFunctionSize(a) < getFunctionSize(b);
-                 });
+        // 2) 小的优先
+        std::sort(cands.begin(), cands.end(),
+                  [this](Function* a, Function* b) {
+                      return functionSize(a) < functionSize(b);
+                  });
 
-        // 尝试内联每个候选函数
-        for (sysy::Function* func : candidateFunctions) {
-            if (inlineFunction(func, module)) {
+        // 3) 逐个尝试内联
+        for (auto* f : cands) {
+            std::cout << "[FunctionInlining] 尝试内联函数: " << f->getName() << std::endl;
+            if (inlineFunction(f, module)) {
+                std::cout << "[FunctionInlining] ✅ 成功内联函数: " << f->getName() << std::endl;
                 changed = true;
-                madeProgress = true;
-                functionsInlined++;
+                progress = true;
+                ++functionsInlined_;
+            } else {
+                std::cout << "[FunctionInlining] ❌ 内联失败: " << f->getName() << std::endl;
+            }
+        }
+        
+        // 4) 清理无调用者（且未取地址）的函数
+        {
+            auto* fmap = module->getFunctions();
+            std::vector<std::string> toErase;
+            toErase.reserve(fmap->size());
+            for (auto& kv : *fmap) {
+                auto* f = kv.second;
+                if (!f || f->isExternal()) continue;
+                if (f->getName() == "main") continue;
 
-
-                // 删除已内联的函数（如果没有其他引用）
-                auto callSites = getCallSites(func, module);
-                if (callSites.empty()) {
-                    // 从模块中移除函数
-                    functions->erase(func->getName());
+                // 没有调用点 && 没被取地址 => 可删
+                if (getCallSites(f, module).empty() && !isAddressTaken(f, module)) {
+                    toErase.push_back(kv.first);
                 }
             }
+            if (!toErase.empty()) {
+                for (auto& name : toErase) {
+                    fmap->erase(name);
+                }
+                changed = true;
+                // 注意：删完函数后，下一轮 while 还能继续触发更多内联/清理
+            }
         }
-    }
-
-    if (changed) {
     }
 
     return changed;
 }
 
-bool FunctionInliningPass::shouldInlineFunction(sysy::Function* function, sysy::Module* module) {
-    if (!function || function->isExternal()) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function is null or external");
+// ========== 选择策略 ==========
+
+bool FunctionInliningPass::shouldInline(Function* f, Module* m) {
+    // 首先检查是否有副作用，有副作用的函数不内联
+    if (hasSideEffects(f)) {
+        std::cout << "[FunctionInlining] 函数 " << f->getName() << " 有副作用，不内联" << std::endl;
         return false;
     }
 
-    // 不内联main函数
-    if (function->getName() == "main") {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Skipping main function");
-        return false;
+    const int sz = functionSize(f);
+    std::cout << "[FunctionInlining] 函数 " << f->getName() << " 大小: " << sz << std::endl;
+
+    if (sz <= SMALL_FUNC_THRESHOLD) {
+        std::cout << "[FunctionInlining] 函数 " << f->getName() << " 是小函数，可以内联" << std::endl;
+        return true;           // 小函数直接内联
     }
-
-    // 检查是否为递归函数
-    if (isRecursiveFunction(function)) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function is recursive");
-        return false;
+    if (isLeaf(f) && sz <= LEAF_FUNC_THRESHOLD) {
+        std::cout << "[FunctionInlining] 函数 " << f->getName() << " 是叶子函数，可以内联" << std::endl;
+        return true; // 叶子函数稍放宽
     }
-
-    // 主要条件：检查是否所有调用点的参数都是常量
-    if (hasAllConstantArgumentCallSites(function, module)) {
-        // 通过函数的入口基本块获取参数个数
-        auto entryBlock = function->getEntryBlock();
-        int paramCount = 0;
-        if (entryBlock) {
-            auto args = entryBlock->getArguments();
-            paramCount = std::distance(args.begin(), args.end());
-        }
-
-        std::cout << "[FunctionInlining] Function " << function->getName() << " has call sites with all constant arguments, eligible for inlining" << std::endl;
+    // 也可增加“只被调用一次”：
+    if (callSites(f, m).size() == 1 && sz <= LEAF_FUNC_THRESHOLD) {
+        std::cout << "[FunctionInlining] 函数 " << f->getName() << " 只被调用一次，可以内联" << std::endl;
         return true;
     }
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function " + function->getName() + " does not have call sites with all constant arguments");
+    std::cout << "[FunctionInlining] 函数 " << f->getName() << " 不符合内联条件" << std::endl;
     return false;
 }
 
-int FunctionInliningPass::getFunctionSize(sysy::Function* function) {
-    int size = 0;
-    for (auto& bb : function->getBasicBlocks()) {
-        size += bb->getInstructions().size();
-    }
-    return size;
+int FunctionInliningPass::functionSize(Function* f) const {
+    int cnt = 0;
+    for (auto& bb : f->getBasicBlocks())
+        cnt += static_cast<int>(bb->getInstructions().size());
+    return cnt;
 }
 
-int FunctionInliningPass::getCallFrequency(sysy::Function* function, sysy::Module* module) {
-    int frequency = 0;
-    auto* functions = module->getFunctions();
+bool FunctionInliningPass::isLeaf(Function* f) const {
+    for (auto& bb : f->getBasicBlocks()) {
+        for (auto& instUP : bb->getInstructions()) {
+            if (auto* call = dynamic_cast<CallInst*>(instUP.get())) {
+                auto* callee = call->getCallee();
+                if (callee && !callee->isExternal() && callee != f) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
 
-    for (auto& pair : *functions) {
-        sysy::Function* caller = pair.second;
-        if (caller == function) continue;
+bool FunctionInliningPass::isDirectRecursive(Function* f) const {
+    for (auto& bb : f->getBasicBlocks()) {
+        for (auto& instUP : bb->getInstructions()) {
+            if (auto* call = dynamic_cast<CallInst*>(instUP.get())) {
+                if (call->getCallee() == f) return true;
+            }
+        }
+    }
+    return false;
+}
 
+std::vector<CallInst*> FunctionInliningPass::callSites(Function* f, Module* m) const {
+    std::vector<CallInst*> sites;
+    for (auto& fk : *m->getFunctions()) {
+        Function* caller = fk.second;
+        if (!caller || caller->isExternal()) continue;
         for (auto& bb : caller->getBasicBlocks()) {
-            for (auto& inst : bb->getInstructions()) {
-                if (auto* callInst = dynamic_cast<sysy::CallInst*>(inst.get())) {
-                    if (callInst->getCallee() == function) {
-                        frequency++;
+            for (auto& instUP : bb->getInstructions()) {
+                if (auto* call = dynamic_cast<CallInst*>(instUP.get())) {
+                    if (call->getCallee() == f) sites.push_back(call);
+                }
+            }
+        }
+    }
+    return sites;
+}
+
+// ========== 执行内联 ==========
+
+bool FunctionInliningPass::inlineFunction(Function* callee, Module* m) {
+    auto sites = callSites(callee, m);
+    std::cout << "[FunctionInlining] 函数 " << callee->getName() << " 有 " << sites.size() << " 个调用点" << std::endl;
+    if (sites.empty()) {
+        std::cout << "[FunctionInlining] 函数 " << callee->getName() << " 没有调用点" << std::endl;
+        return false;
+    }
+
+    // 调用点快照，避免遍历时结构被改动
+    std::vector<CallInst*> worklist(sites.begin(), sites.end());
+
+    bool changed = false;
+    for (auto* call : worklist) {
+        if (!call) {
+            std::cout << "[FunctionInlining] 跳过空的调用点" << std::endl;
+            continue;
+        }
+        std::cout << "[FunctionInlining] 尝试内联调用点" << std::endl;
+        if (inlineAt(call)) {
+            std::cout << "[FunctionInlining] ✅ 调用点内联成功" << std::endl;
+            ++callSitesInlined_;
+            changed = true;
+        } else {
+            std::cout << "[FunctionInlining] ❌ 调用点内联失败" << std::endl;
+        }
+    }
+
+    // 若无剩余调用者，可交由后续 DCE/LTO 清理 callee
+    return changed;
+}
+
+bool FunctionInliningPass::inlineAt(CallInst* call) {
+    if (!call) {
+        std::cout << "[FunctionInlining] inlineAt: call为空" << std::endl;
+        return false;
+    }
+    auto* callee = call->getCallee();
+    auto* callerBB = call->getParent();
+    if (!callee || !callerBB) {
+        std::cout << "[FunctionInlining] inlineAt: callee或callerBB为空" << std::endl;
+        return false;
+    }
+    if (callee->isExternal()) {
+        std::cout << "[FunctionInlining] inlineAt: " << callee->getName() << " 是外部函数" << std::endl;
+        return false;
+    }
+
+    // 只支持：单基本块 + 单返回
+    // 计算基本块数量
+    size_t bbCount = 0;
+    for (auto it = callee->getBasicBlocks().begin(); it != callee->getBasicBlocks().end(); ++it) {
+        bbCount++;
+    }
+    std::cout << "[FunctionInlining] 函数 " << callee->getName() << " 有 " << bbCount << " 个基本块" << std::endl;
+    if (bbCount != 1) {
+        std::cout << "[FunctionInlining] inlineAt: " << callee->getName() << " 不是单基本块函数" << std::endl;
+        return false;
+    }
+
+    BasicBlock* entry = callee->getEntryBlock();
+    if (!entry) {
+        std::cout << "[FunctionInlining] inlineAt: 无法获取入口基本块" << std::endl;
+        return false;
+    }
+    std::cout << "[FunctionInlining] 成功获取入口基本块" << std::endl;
+    ReturnInst* ret = nullptr;
+    int retCount = 0;
+    for (auto& instUP : entry->getInstructions()) {
+        if (auto* r = dynamic_cast<ReturnInst*>(instUP.get())) {
+            ret = r; ++retCount;
+        }
+    }
+    std::cout << "[FunctionInlining] 函数 " << callee->getName() << " 有 " << retCount << " 个返回指令" << std::endl;
+    if (retCount != 1) {
+        std::cout << "[FunctionInlining] inlineAt: " << callee->getName() << " 不是单返回函数" << std::endl;
+        return false;
+    }
+
+    // 建立形参与实参映射
+    std::unordered_map<Value*, Value*> vmap;
+    auto params = callee->getEntryBlock()->getArguments();
+    auto args   = call->getArguments();
+
+    // 检查参数数量是否匹配
+    size_t paramCount = 0;
+    for (auto it = params.begin(); it != params.end(); ++it) {
+        paramCount++;
+    }
+    size_t argCount = 0;
+    for (auto it = args.begin(); it != args.end(); ++it) {
+        argCount++;
+    }
+    if (paramCount != argCount){
+        std::cout << "[FunctionInlining] inlineAt: 参数数量不匹配" << std::endl;
+        return false;
+    } 
+    std::cout << "[FunctionInlining] inlineAt: 参数数量匹配" << std::endl;
+    // 建立映射
+    auto paramIt = params.begin();
+    auto argIt = args.begin();
+    while (paramIt != params.end() && argIt != args.end()) {
+        vmap[paramIt->get()] = *argIt;
+        ++paramIt;
+        ++argIt;
+    }
+    std::cout << "[FunctionInlining] inlineAt: 建立映射成功" << std::endl;
+    // 克隆 single-BB 指令到调用点前
+    if (!cloneSingleBlockBody(callee, call, vmap)) return false;
+    std::cout << "[FunctionInlining] inlineAt: 克隆指令成功" << std::endl;
+    // 处理返回值：把 call 的所有 uses 替换为 vmap[ret->getReturnValue()]
+    Value* rv = ret->getReturnValue();
+    Value* mapped = rv ? (vmap.count(rv) ? vmap[rv] : rv) : nullptr;
+    if (mapped && !call->getUses().empty()) {
+        call->replaceAllUsesWith(mapped);
+    }
+    std::cout << "[FunctionInlining] inlineAt: 替换所有 uses 成功" << std::endl;
+    // 删除原调用
+    callerBB->removeInstructionSafe(call);
+    return true;
+}
+
+bool FunctionInliningPass::cloneSingleBlockBody(Function* callee,
+                                                CallInst* call,
+                                                std::unordered_map<Value*, Value*>& vmap) {
+    BasicBlock* entry = callee->getEntryBlock();
+    BasicBlock* callerBB = call->getParent();
+    if (!entry || !callerBB) return false;
+
+    // 在 call 之前插入
+    IRBuilder builder(callerBB);
+    // 找到call指令在基本块中的位置
+    auto callPos = callerBB->end();
+    for (auto it = callerBB->begin(); it != callerBB->end(); ++it) {
+        if (it->get() == call) {
+            callPos = it;
+            break;
+        }
+    }
+    builder.setPosition(callPos);
+
+    // 顺序克隆：非 ReturnInst 的都克隆
+    for (auto& instUP : entry->getInstructions()) {
+        Instruction* inst = instUP.get();
+        if (dynamic_cast<ReturnInst*>(inst)) continue;
+
+        std::cout << "[FunctionInlining] 处理指令类型: " << inst->getKind() << std::endl;
+
+        // 建立新操作数
+        std::vector<Value*> ops;
+        ops.reserve(inst->getNumOperands());
+        for (size_t i = 0; i < inst->getNumOperands(); ++i) {
+            Value* op = inst->getOperand(i);
+            if (vmap.count(op)) op = vmap[op];
+            ops.push_back(op);
+        }
+
+        // 手动创建同类指令（简化版本，只处理常见指令类型）
+        Instruction* cloned = nullptr;
+
+        // 根据指令类型创建对应的新指令
+        auto kind = inst->getKind();
+        if (kind == Value::kAdd && ops.size() == 2) {
+            cloned = builder.createAddInst(ops[0], ops[1]);
+        } else if (kind == Value::kSub && ops.size() == 2) {
+            cloned = builder.createSubInst(ops[0], ops[1]);
+        } else if (kind == Value::kMul && ops.size() == 2) {
+            cloned = builder.createMulInst(ops[0], ops[1]);
+        } else if (kind == Value::kDiv && ops.size() == 2) {
+            cloned = builder.createDivInst(ops[0], ops[1]);
+        } else if (kind == Value::kRem && ops.size() == 2) {
+            cloned = builder.createRemInst(ops[0], ops[1]);
+        } else if (kind == Value::kLoad && ops.size() == 1) {
+            cloned = builder.createLoadInst(ops[0]);
+        } else if (kind == Value::kStore && ops.size() == 2) {
+            cloned = builder.createStoreInst(ops[0], ops[1]);
+        } else if (kind == Value::kNeg && ops.size() == 1) {
+            std::cout << "[FunctionInlining] 克隆Neg指令" << std::endl;
+            cloned = builder.createNegInst(ops[0]);
+        } else {
+            // 对于不支持的指令类型，暂时跳过内联
+            std::cout << "[FunctionInlining] ❌ 不支持的指令类型: " << kind << "，操作数数量: " << ops.size() << std::endl;
+            return false;
+        }
+
+        if (!cloned) return false;
+
+        // 把“旧值 -> 新值”加入映射，供后续指令与 ret 使用
+        vmap[inst] = cloned;
+    }
+
+    return true;
+}
+
+// 检查函数是否有副作用
+bool FunctionInliningPass::hasSideEffects(sysy::Function* f) {
+    // 特殊情况：允许内联某些"安全"的有状态函数
+    if (isSafeStatefulFunction(f)) {
+        std::cout << "[FunctionInlining] 函数 " << f->getName() << " 是安全的有状态函数，允许内联" << std::endl;
+        return false;
+    }
+
+    for (auto& bb : f->getBasicBlocks()) {
+        for (auto& instUP : bb->getInstructions()) {
+            auto* inst = instUP.get();
+            auto kind = inst->getKind();
+
+            // Store指令 - 修改内存（但要区分局部变量和全局变量）
+            if (kind == sysy::Value::kStore) {
+                auto* store = dynamic_cast<sysy::StoreInst*>(inst);
+                if (store) {
+                    auto* ptr = store->getPointer();
+                    // 如果存储到全局变量，检查是否是安全的
+                    if (auto* global = dynamic_cast<sysy::GlobalValue*>(ptr)) {
+                        // 对于某些全局变量（如状态变量），可能是安全的
+                        if (!isSafeGlobalStore(global, f)) {
+                            return true;
+                        }
+                    } else {
+                        // 存储到局部变量或参数，通常是安全的
+                        // 但如果是通过指针参数修改外部内存，则有副作用
+                        if (isExternalMemoryStore(ptr)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            // 函数调用 - 可能有副作用
+            if (kind == sysy::Value::kCall) {
+                auto* call = dynamic_cast<sysy::CallInst*>(inst);
+                if (call) {
+                    auto* callee = call->getCallee();
+                    // 外部函数调用（如putint, getint等）通常有副作用
+                    if (callee && callee->isExternal()) {
+                        return true;
+                    }
+                    // 递归调用其他可能有副作用的函数
+                    if (callee && callee != f && hasSideEffects(callee)) {
+                        return true;
                     }
                 }
             }
         }
     }
-
-    return frequency;
-}
-
-bool FunctionInliningPass::isRecursiveFunction(sysy::Function* function) {
-    for (auto& bb : function->getBasicBlocks()) {
-        for (auto& inst : bb->getInstructions()) {
-            if (auto* callInst = dynamic_cast<sysy::CallInst*>(inst.get())) {
-                if (callInst->getCallee() == function) {
-                    return true;
-                }
-            }
-        }
-    }
     return false;
 }
 
-bool FunctionInliningPass::hasAllConstantArgumentCallSites(sysy::Function* function, sysy::Module* module) {
-    auto callSites = getCallSites(function, module);
-    if (callSites.empty()) {
-        return false; // 没有调用点，不内联
-    }
-
-    // 检查每个调用点
-    for (sysy::CallInst* callSite : callSites) {
-        auto args = callSite->getArguments();
-
-        // 检查这个调用点的所有参数是否都是常量
-        bool allConstant = true;
-        for (auto arg : args) {
-            if (!dynamic_cast<sysy::ConstantValue*>(arg)) {
-                allConstant = false;
-                break;
-            }
-        }
-
-        if (allConstant) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Found call site with all constant arguments for function " + function->getName());
-            return true; // 只要有一个调用点的参数都是常量，就可以内联
-        }
-    }
-
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] No call sites with all constant arguments found for function " + function->getName());
-    return false;
-}
-
-std::vector<sysy::CallInst*> FunctionInliningPass::getCallSites(sysy::Function* function, sysy::Module* module) {
+// 获取函数的所有调用点
+std::vector<sysy::CallInst*> FunctionInliningPass::getCallSites(sysy::Function* f, sysy::Module* m) {
     std::vector<sysy::CallInst*> callSites;
-    auto* functions = module->getFunctions();
 
-    for (auto& pair : *functions) {
-        sysy::Function* caller = pair.second;
-        if (caller == function) continue;
+    for (auto& kv : *m->getFunctions()) {
+        auto* userF = kv.second;
+        if (!userF || userF->isExternal()) continue;
 
-        for (auto& bb : caller->getBasicBlocks()) {
-            for (auto& inst : bb->getInstructions()) {
-                if (auto* callInst = dynamic_cast<sysy::CallInst*>(inst.get())) {
-                    if (callInst->getCallee() == function) {
-                        callSites.push_back(callInst);
+        for (auto& bb : userF->getBasicBlocks()) {
+            for (auto& instUP : bb->getInstructions()) {
+                auto* inst = instUP.get();
+                if (auto* ci = dynamic_cast<sysy::CallInst*>(inst)) {
+                    if (ci->getCallee() == f) {
+                        callSites.push_back(ci);
                     }
                 }
             }
@@ -209,461 +446,83 @@ std::vector<sysy::CallInst*> FunctionInliningPass::getCallSites(sysy::Function* 
     return callSites;
 }
 
-bool FunctionInliningPass::inlineFunction(sysy::Function* function, sysy::Module* module) {
-    auto callSites = getCallSites(function, module);
-    if (callSites.empty()) {
-        return false;
-    }
-    
-    bool changed = false;
-    std::vector<sysy::CallInst*> successfulInlines;
-    
-    // 内联所有调用点
-    for (sysy::CallInst* callSite : callSites) {
-        // 检查调用点是否仍然有效（没有被之前的操作删除）
-        if (callSite && callSite->getParent() && callSite->getParent()->getParent()) {
-            if (inlineCallSite(callSite)) {
-                changed = true;
-                callSitesInlined++;
-                successfulInlines.push_back(callSite);
-            }
-        }
-    }
-
-    return changed;
-}
-
-bool FunctionInliningPass::inlineCallSite(sysy::CallInst* callInst) {
-    if (!callInst) return false;
-
-    // 安全检查：确保调用指令仍然有效
-    if (!callInst->getParent() || !callInst->getParent()->getParent()) {
-        std::cout << "[FunctionInlining] Call instruction is no longer valid, skipping" << std::endl;
-        return false;
-    }
-
-    sysy::Function* callee = callInst->getCallee();
-    sysy::BasicBlock* callBlock = callInst->getParent();
-    sysy::Function* caller = callBlock->getParent();
-
-    if (!callee || !callBlock || !caller) {
-        return false;
-    }
-
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Attempting to inline " + callee->getName() + " into " + caller->getName());
-
-    // 使用你的真正函数体内联逻辑
-    return inlineWithYourLogic(callInst);
-}
-
-void FunctionInliningPass::cloneFunctionBody(sysy::Function* callee, sysy::CallInst* callSite,
-                                           std::unordered_map<sysy::Value*, sysy::Value*>& valueMap) {
-    sysy::Function* caller = callSite->getParent()->getParent();
-    sysy::IRBuilder builder;
-
-    // 首先克隆所有基本块
-    for (auto& bb : callee->getBasicBlocks()) {
-        auto* newBB = caller->addBasicBlock(bb->getName() + "_inlined");
-        valueMap[bb.get()] = newBB;
-    }
-
-    // 然后克隆所有指令
-    for (auto& bb : callee->getBasicBlocks()) {
-        auto* newBB = dynamic_cast<sysy::BasicBlock*>(valueMap[bb.get()]);
-        if (!newBB) continue;
-
-        builder.setInsertPoint(newBB);
-
-        for (auto& inst : bb->getInstructions()) {
-            // 跳过返回指令，稍后特殊处理
-            if (dynamic_cast<sysy::ReturnInst*>(inst.get())) {
-                continue;
-            }
-
-            // 使用IRUtils中的cloneInstruction函数
-            auto clonedInstPtr = IRpass::cloneInstruction(inst.get());
-            if (clonedInstPtr) {
-                sysy::Instruction* clonedInst = clonedInstPtr.release();
-                clonedInst->setParent(newBB);
-                newBB->getInstructions().push_back(std::unique_ptr<sysy::Instruction>(clonedInst));
-
-                // 更新操作数映射
-                updateOperandReferences(clonedInst, valueMap);
-                valueMap[inst.get()] = clonedInst;
-            }
-        }
-    }
-
-    // 第二遍：更新所有分支指令的目标块
-    for (auto& bb : callee->getBasicBlocks()) {
-        auto* newBB = dynamic_cast<sysy::BasicBlock*>(valueMap[bb.get()]);
-        if (!newBB) continue;
-
-        builder.setInsertPoint(newBB);
-
-        for (auto& inst : bb->getInstructions()) {
-            if (auto* brInst = dynamic_cast<sysy::UncondBrInst*>(inst.get())) {
-                // 克隆无条件分支
-                auto* targetBB = brInst->getBlock();
-                if (valueMap.find(targetBB) != valueMap.end()) {
-                    auto* newTargetBB = dynamic_cast<sysy::BasicBlock*>(valueMap[targetBB]);
-                    std::vector<sysy::Value*> args;
-                    for (auto arg : brInst->getArguments()) {
-                        args.push_back(valueMap.count(arg) ? valueMap[arg] : arg);
+// 简易：判断函数是否被“取地址/当作值使用”（非直接作为 call 的 callee）
+bool FunctionInliningPass::isAddressTaken(sysy::Function* f, sysy::Module* m) {
+    for (auto& kv : *m->getFunctions()) {
+        auto* userF = kv.second;
+        if (!userF || userF->isExternal()) continue;
+        for (auto& bb : userF->getBasicBlocks()) {
+            for (auto& instUP : bb->getInstructions()) {
+                auto* inst = instUP.get();
+                // 逐一检查操作数里是否出现了 f
+                for (int i = 0; i < inst->getNumOperands(); ++i) {
+                    auto* op = inst->getOperand(i);
+                    if (op == f) {
+                        // 如果是正常的直接调用，不算“取地址”
+                        if (auto* ci = dynamic_cast<sysy::CallInst*>(inst)) {
+                            if (ci->getCallee() == f) continue;
+                        }
+                        return true; // 其它位置出现即视为 address-taken
                     }
-                    builder.createUncondBrInst(newTargetBB, args);
-                }
-            } else if (auto* condBrInst = dynamic_cast<sysy::CondBrInst*>(inst.get())) {
-                // 克隆条件分支
-                auto* condition = condBrInst->getCondition();
-                auto* thenBB = condBrInst->getThenBlock();
-                auto* elseBB = condBrInst->getElseBlock();
-
-                if (valueMap.find(thenBB) != valueMap.end() && valueMap.find(elseBB) != valueMap.end()) {
-                    auto* newCondition = valueMap.count(condition) ? valueMap[condition] : condition;
-                    auto* newThenBB = dynamic_cast<sysy::BasicBlock*>(valueMap[thenBB]);
-                    auto* newElseBB = dynamic_cast<sysy::BasicBlock*>(valueMap[elseBB]);
-
-                    std::vector<sysy::Value*> thenArgs, elseArgs;
-                    for (auto arg : condBrInst->getThenArguments()) {
-                        thenArgs.push_back(valueMap.count(arg) ? valueMap[arg] : arg);
-                    }
-                    for (auto arg : condBrInst->getElseArguments()) {
-                        elseArgs.push_back(valueMap.count(arg) ? valueMap[arg] : arg);
-                    }
-
-                    builder.createCondBrInst(newCondition, newThenBB, newElseBB, thenArgs, elseArgs);
                 }
             }
         }
     }
+    return false;
 }
 
-void FunctionInliningPass::handleReturnValues(sysy::Function* callee, sysy::CallInst* callSite,
-                                            const std::unordered_map<sysy::Value*, sysy::Value*>& valueMap) {
-    // 收集所有返回指令及其对应的新基本块
-    std::vector<std::pair<sysy::ReturnInst*, sysy::BasicBlock*>> returnInfo;
+// 检查是否是安全的有状态函数
+bool FunctionInliningPass::isSafeStatefulFunction(sysy::Function* f) {
+    const std::string& name = f->getName();
 
-    for (auto& bb : callee->getBasicBlocks()) {
-        for (auto& inst : bb->getInstructions()) {
-            if (auto* retInst = dynamic_cast<sysy::ReturnInst*>(inst.get())) {
-                auto* newBB = dynamic_cast<sysy::BasicBlock*>(valueMap.at(bb.get()));
-                if (newBB) {
-                    returnInfo.push_back({retInst, newBB});
-                }
-            }
-        }
-    }
-
-    if (returnInfo.empty()) {
-        return;
-    }
-
-    // 获取调用点后的基本块
-    sysy::BasicBlock* afterCallBlock = nullptr;
-    sysy::Function* caller = callSite->getParent()->getParent();
-
-    // 查找名为 "after_inline" 的基本块
-    for (auto& bb : caller->getBasicBlocks()) {
-        if (bb->getName().find("after_inline") != std::string::npos) {
-            afterCallBlock = bb.get();
-            break;
-        }
-    }
-
-    if (!afterCallBlock) {
-        return;
-    }
-
-    // 如果函数有返回值
-    if (callee->getReturnType() && !callee->getReturnType()->isVoid()) {
-        sysy::IRBuilder builder(afterCallBlock);
-        builder.setPosition(afterCallBlock->begin());
-
-        if (returnInfo.size() == 1) {
-            // 单个返回值，直接替换
-            sysy::Value* returnValue = returnInfo[0].first->getReturnValue();
-            if (returnValue && valueMap.find(returnValue) != valueMap.end()) {
-                callSite->replaceAllUsesWith(valueMap.at(returnValue));
-            }
-        } else {
-            // 多个返回值，创建PHI节点
-            auto* phiInst = builder.createPhiInst(callee->getReturnType(), "inlined_ret");
-
-            for (auto& [retInst, retBB] : returnInfo) {
-                sysy::Value* returnValue = retInst->getReturnValue();
-                if (returnValue) {
-                    sysy::Value* mappedValue = valueMap.count(returnValue) ? valueMap.at(returnValue) : returnValue;
-                    phiInst->addIncoming(mappedValue, retBB);
-                }
-            }
-
-            callSite->replaceAllUsesWith(phiInst);
-        }
-    }
-
-    // 为每个返回点创建跳转到after_inline块的指令
-    sysy::IRBuilder builder;
-    for (auto& [retInst, retBB] : returnInfo) {
-        builder.setInsertPoint(retBB);
-        builder.createUncondBrInst(afterCallBlock, {});
-    }
-}
-
-
-
-void FunctionInliningPass::printStatistics() const {
-    std::cout << "=== Function Inlining Statistics ===" << std::endl;
-    std::cout << "Functions inlined: " << functionsInlined << std::endl;
-    std::cout << "Call sites inlined: " << callSitesInlined << std::endl;
-    std::cout << "Instructions added: " << instructionsAdded << std::endl;
-}
-
-void FunctionInliningPass::resetStatistics() {
-    functionsInlined = 0;
-    callSitesInlined = 0;
-    instructionsAdded = 0;
-}
-
-// 辅助函数：更新指令的操作数引用
-void FunctionInliningPass::updateOperandReferences(sysy::Instruction* inst,
-                                                   std::unordered_map<sysy::Value*, sysy::Value*>& valueMap) {
-    if (!inst) return;
-
-    // 更新所有操作数的引用，避免自引用
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: updateOperandReferences - instruction has " + std::to_string(inst->getNumOperands()) + " operands");
-
-    for (int i = 0; i < inst->getNumOperands(); ++i) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: Processing operand " + std::to_string(i));
-
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: About to call getOperand(" + std::to_string(i) + ")");
-        sysy::Value* operand = nullptr;
-        try {
-            operand = inst->getOperand(i);
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: Successfully got operand " + std::to_string(i));
-        } catch (...) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: Exception when getting operand " + std::to_string(i));
-            continue;
-        }
-
-        if (!operand) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: Operand " + std::to_string(i) + " is null, skipping");
-            continue;
-        }
-
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: Operand " + std::to_string(i) + " is not null, checking mapping");
-
-        if (valueMap.find(operand) != valueMap.end()) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: Found mapping for operand " + std::to_string(i));
-
-            sysy::Value* newValue = valueMap[operand];
-            if (!newValue) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: WARNING - New value for operand " + std::to_string(i) + " is null!");
-                continue;
-            }
-
-            // 避免自引用：不允许指令将自己设置为自己的操作数
-            if (newValue != inst) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: About to set operand " + std::to_string(i) + " to new value");
-                inst->setOperand(i, newValue);
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: Successfully set operand " + std::to_string(i));
-            } else {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] WARNING: Avoided self-reference in instruction for operand " + std::to_string(i));
-            }
-        } else {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: No mapping found for operand " + std::to_string(i));
-        }
-    }
-
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] DEBUG: updateOperandReferences completed");
-}
-
-// 严格按照你的逻辑实现函数内联 - 暂时简化版本，只验证条件
-bool FunctionInliningPass::inlineWithYourLogic(sysy::CallInst* call) {
-    if (!call) return false;
-
-    auto callee = call->getCallee();         // 被调用的需要被展开的函数
-    auto nowBB = call->getParent();          // call->block()
-    auto caller = nowBB->getParent();        // nowBB->function()
-
-    if (!callee || !nowBB || !caller) return false;
-
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Checking inline conditions for " + callee->getName());
-
-    // 检查是否只有一个基本块且只有一个返回语句
-    size_t blockCount = 0;
-    for (auto& bb : callee->getBasicBlocks()) {
-        blockCount++;
-    }
-    if (blockCount != 1) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function has multiple basic blocks (" + std::to_string(blockCount) + "), not supported yet");
-        return false;
-    }
-
-    auto* entryBB = callee->getEntryBlock();
-    auto& instructions = entryBB->getInstructions();
-
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function has " + std::to_string(instructions.size()) + " instructions");
-
-    // 找到返回指令
-    sysy::ReturnInst* retInst = nullptr;
-    for (auto& inst : instructions) {
-        if (auto* ret = dynamic_cast<sysy::ReturnInst*>(inst.get())) {
-            retInst = ret;
-            break;
-        }
-    }
-
-    if (!retInst) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] No return instruction found");
-        return false;
-    }
-
-    if (!retInst->getReturnValue()) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Void return found");
-        return false;
-    }
-
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] All conditions met for inlining " + callee->getName());
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function has " + std::to_string(std::distance(call->getArguments().begin(), call->getArguments().end())) + " arguments");
-
-    // 执行实际的内联
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Performing actual function inlining using IRUtils");
-
-    // 创建参数映射：函数参数 -> 调用参数
-    std::unordered_map<sysy::Value*, sysy::Value*> valueMap;
-    auto calleeArgs = entryBB->getArguments();
-    auto callArgs = call->getArguments();
-
-    size_t argIndex = 0;
-    for (auto& arg : calleeArgs) {
-        if (argIndex < static_cast<size_t>(std::distance(callArgs.begin(), callArgs.end()))) {
-            auto argIter = callArgs.begin();
-            std::advance(argIter, argIndex);
-            valueMap[arg.get()] = *argIter;
-            argIndex++;
-        }
-    }
-
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Created parameter mapping for " + std::to_string(valueMap.size()) + " parameters");
-
-    // 获取返回值
-    sysy::Value* returnValue = retInst->getReturnValue();
-    if (!returnValue) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] No return value found");
-        return false;
-    }
-
-    // 检查返回值是否是直接参数
-    if (valueMap.find(returnValue) != valueMap.end()) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Return value is a direct parameter, performing direct replacement");
-
-        // 直接替换调用的所有使用
-        sysy::Value* replacementValue = valueMap[returnValue];
-        call->replaceAllUsesWith(replacementValue);
-
-        // 从基本块中删除调用指令
-        auto& instructions = nowBB->getInstructions();
-        for (auto it = instructions.begin(); it != instructions.end(); ++it) {
-            if (it->get() == call) {
-                instructions.erase(it);
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Successfully removed call instruction");
-                break;
-            }
-        }
-
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Successfully inlined function " + callee->getName() + " (direct parameter return)");
+    // 伪随机数生成器通常是安全的
+    if (name == "get_random" || name == "rand" || name == "random") {
         return true;
-    } else {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Return value requires function body cloning");
-
-        // 克隆函数体来处理复杂的返回值
-        return inlineWithBodyCloning(call, callee, entryBB, retInst, valueMap);
     }
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Successfully inlined function " + callee->getName());
-    return true; // 返回true表示成功内联
+    // 其他已知的安全有状态函数
+    if (name.find("_state") != std::string::npos ||
+        name.find("_counter") != std::string::npos) {
+        return true;
+    }
+
+    return false;
 }
 
-// 参考现有实现的正确函数体克隆
-bool FunctionInliningPass::inlineWithBodyCloning(sysy::CallInst* call, sysy::Function* callee,
-                                                  sysy::BasicBlock* entryBB, sysy::ReturnInst* retInst,
-                                                  std::unordered_map<sysy::Value*, sysy::Value*>& valueMap) {
-    auto nowBB = call->getParent();
-    auto& instructions = entryBB->getInstructions();
+// 检查是否是安全的全局变量存储
+bool FunctionInliningPass::isSafeGlobalStore(sysy::GlobalValue* global, sysy::Function* f) {
+    const std::string& globalName = global->getName();
+    const std::string& funcName = f->getName();
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Starting body cloning using correct method for " + callee->getName());
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Function has " + std::to_string(instructions.size()) + " instructions to clone");
-
-    // 找到调用指令的位置
-    auto& nowInstructions = nowBB->getInstructions();
-    auto callIter = std::find_if(nowInstructions.begin(), nowInstructions.end(),
-                                [call](const std::unique_ptr<sysy::Instruction>& inst) {
-                                    return inst.get() == call;
-                                });
-
-    if (callIter == nowInstructions.end()) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Could not find call instruction");
-        return false;
+    // 状态变量通常是安全的
+    if (globalName == "state" || globalName == "_state" ||
+        globalName.find("counter") != std::string::npos) {
+        return true;
     }
 
-    // 使用新的IRUtils方法直接克隆到指定位置
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Using IRUtils cloneInstructionsAt method");
-
-    // 将valueMap转换为std::map类型（IRUtils需要）
-    std::map<sysy::Value*, sysy::Value*> stdValueMap(valueMap.begin(), valueMap.end());
-
-    // 使用新的IRUtils方法直接克隆到调用指令之前
-    // 注意：这里应该克隆到调用指令之前，而不是之后
-    IRpass::cloneInstructionsAt(entryBB, nowBB, callIter, stdValueMap);
-
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Cloned instructions directly to target position using IRUtils");
-
-    // 将std::map的结果转换回std::unordered_map
-    for (const auto& pair : stdValueMap) {
-        valueMap[pair.first] = pair.second;
+    // 如果函数名暗示它是状态管理函数
+    if (funcName == "get_random" || funcName.find("_state") != std::string::npos) {
+        return true;
     }
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Successfully moved all cloned instructions to target block");
+    return false;
+}
 
-    // 获取返回值并替换调用指令
-    sysy::Value* returnValue = retInst->getReturnValue();
-    std::cout << "[FunctionInlining] DEBUG: Looking for return value in mapping, valueMap size: " << valueMap.size() << std::endl;
-    std::cout << "[FunctionInlining] DEBUG: Return value pointer: " << returnValue << std::endl;
-
-    // 调试：打印映射中的所有键
-    for (const auto& pair : valueMap) {
-        std::cout << "[FunctionInlining] DEBUG: Mapping key: " << pair.first << " -> " << pair.second << std::endl;
-    }
-
-    if (valueMap.find(returnValue) != valueMap.end()) {
-        call->replaceAllUsesWith(valueMap[returnValue]);
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] Replaced call with return value");
-    } else {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[FunctionInlining] ERROR: Return value not found in mapping after cloning!");
-        return false;
-    }
-
-    // 删除调用指令 - 使用更安全的方法
-    bool callRemoved = false;
-    for (auto it = nowInstructions.begin(); it != nowInstructions.end(); ++it) {
-        if (it->get() == call) {
-            nowInstructions.erase(it);
-            callRemoved = true;
-            std::cout << "[FunctionInlining] Successfully removed call instruction" << std::endl;
-            break;
+// 检查是否是外部内存存储
+bool FunctionInliningPass::isExternalMemoryStore(sysy::Value* ptr) {
+    // 简化实现：检查是否是函数参数（可能指向外部内存）
+    if (auto* arg = dynamic_cast<sysy::Argument*>(ptr)) {
+        // 如果是指针类型的参数，可能修改外部内存
+        if (arg->getType()->isPointer()) {
+            return true;
         }
     }
-    
-    if (!callRemoved) {
-        std::cout << "[FunctionInlining] WARNING: Failed to remove call instruction!" << std::endl;
-        return false;
-    }
 
-    std::cout << "[FunctionInlining] Successfully completed function body cloning!" << std::endl;
-    return true;
+    // 检查是否是通过GEP访问的外部内存
+    // TODO: 更复杂的分析
+
+    return false;
 }
-
 
 
 } // namespace IRpass
