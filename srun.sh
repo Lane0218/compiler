@@ -294,19 +294,19 @@ if [ -f "$EXPECTED_OUTPUT_FILE" ]; then
         if [ "$IS_PERFORMANCE_TEST" = true ]; then
             echo ""
             echo -e "${COLOR_INFO}====== 性能分析 ======${COLOR_RESET}"
-            echo -e "${COLOR_INFO}我们编译器执行时间: ${COLOR_RESET}${OUR_EXECUTION_TIME}s"
 
             # 从缓存中获取GCC基准时间
             GCC_TIME=$(get_gcc_benchmark_time "$BASE_NAME")
 
             if [ "$GCC_TIME" = "NOT_FOUND" ]; then
                 echo -e "${COLOR_WARNING}未找到GCC基准数据，请先运行: ./bench.sh -g${COLOR_RESET}"
+                echo -e "${COLOR_INFO}我们编译器执行时间: ${COLOR_RESET}${OUR_EXECUTION_TIME}s"
             else
-                echo -e "${COLOR_INFO}GCC基准执行时间: ${COLOR_RESET}${GCC_TIME}s"
-
                 # 计算性能得分：100 / (我们的时间 / GCC时间)
                 PERFORMANCE_SCORE=$(echo "scale=2; 100 / ($OUR_EXECUTION_TIME / $GCC_TIME)" | bc -l)
-                echo -e "${COLOR_SUCCESS}性能得分: ${PERFORMANCE_SCORE}${COLOR_RESET}"
+
+                # 输出格式与bench.sh保持一致
+                echo -e "${COLOR_SUCCESS}✅ ${BASE_NAME}\t\t\t(我们: ${OUR_EXECUTION_TIME}s, GCC: ${GCC_TIME}s, 得分: ${PERFORMANCE_SCORE})${COLOR_RESET}"
             fi
             echo -e "${COLOR_INFO}========================${COLOR_RESET}"
         fi

@@ -448,6 +448,25 @@ void BinaryInst::print(std::ostream &os) const {
   case kRem:
     os << "srem";
     break;
+  // Bitwise operations
+  case kAnd:
+    os << "and";
+    break;
+  case kOr:
+    os << "or";
+    break;
+  case kXor:
+    os << "xor";
+    break;
+  case kShl:
+    os << "shl";
+    break;
+  case kAShr:
+    os << "ashr";
+    break;
+  case kLShr:
+    os << "lshr";
+    break;
   case kICmpEQ:
     os << "icmp eq";
     break;

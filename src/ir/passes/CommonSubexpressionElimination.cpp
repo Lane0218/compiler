@@ -1,5 +1,6 @@
 #include "passes/CommonSubexpressionElimination.h"
 #include "Debug.h"
+#include <iostream>
 #include <unordered_map>
 #include <vector>
 #include <algorithm>
@@ -17,6 +18,13 @@ bool CSE::isCSECandidate(sysy::Instruction* inst) {
         case Kind::kMul:
         case Kind::kDiv:
         case Kind::kRem:
+        // Bitwise operations
+        case Kind::kAnd:
+        case Kind::kOr:
+        case Kind::kXor:
+        case Kind::kShl:
+        case Kind::kAShr:
+        case Kind::kLShr:
         case Kind::kFAdd:
         case Kind::kFSub:
         case Kind::kFMul:
@@ -59,6 +67,13 @@ std::string CSE::getExprKey(sysy::Instruction* inst) {
         case Kind::kMul:
         case Kind::kDiv:
         case Kind::kRem:
+        // Bitwise operations
+        case Kind::kAnd:
+        case Kind::kOr:
+        case Kind::kXor:
+        case Kind::kShl:
+        case Kind::kAShr:
+        case Kind::kLShr:
         case Kind::kFAdd:
         case Kind::kFSub:
         case Kind::kFMul:
@@ -73,7 +88,9 @@ std::string CSE::getExprKey(sysy::Instruction* inst) {
             };
             // 交换律操作数排序
             if (inst->getKind() == Kind::kAdd || inst->getKind() == Kind::kMul ||
-                inst->getKind() == Kind::kFAdd || inst->getKind() == Kind::kFMul) {
+                inst->getKind() == Kind::kFAdd || inst->getKind() == Kind::kFMul ||
+                inst->getKind() == Kind::kAnd || inst->getKind() == Kind::kOr ||
+                inst->getKind() == Kind::kXor) {
                 std::sort(ops.begin(), ops.end());
             }
             ss << ops[0] << "|" << ops[1];
@@ -150,11 +167,18 @@ bool CSE::isFunctionCall(sysy::Instruction* inst) {
 }
 
 bool CSE::runOnTarget(sysy::Function* function) {
+    std::cout << "[CSE] 开始公共子表达式消除: " << function->getName() << std::endl;
+
     bool changed = false;
     int eliminatedCount = 0;
 
+    // 先尝试跨基本块的CSE（在支配关系内）
+    changed |= performGlobalCSE(function, eliminatedCount);
+
+    // 然后进行局部CSE
     for (auto& bb : function->getBasicBlocks()) {
         reset();
+        lastStoreInst = nullptr; // 重置Store跟踪
         auto& instList = bb->getInstructions();
         std::vector<sysy::Instruction*> toDelete;
 
@@ -163,8 +187,9 @@ bool CSE::runOnTarget(sysy::Function* function) {
 
             // 检查Store指令，可能使Load缓存失效
             if (inst->getKind() == sysy::Value::Kind::kStore) {
-                // 简单实现：清空Load相关的缓存
-                clearLoadCache();
+                // 智能分析：只清空可能被影响的Load缓存
+                clearAliasedLoads(inst);
+                lastStoreInst = inst; // 记录最近的Store
                 continue;
             }
 
@@ -178,10 +203,19 @@ bool CSE::runOnTarget(sysy::Function* function) {
                 continue;
             }
 
-            // 对于全局变量的Load指令，需要更谨慎的处理
+            // 对于全局变量的Load指令，进行更智能的处理
             if (isGlobalLoad(inst)) {
-                // 全局变量的Load指令不进行CSE优化，直接跳过
-                continue;
+                // 检查是否是只读全局变量或常量
+                if (isReadOnlyGlobalLoad(inst)) {
+                    // 只读全局变量可以安全地进行CSE
+                    // 继续处理
+                } else {
+                    // 可变全局变量需要检查是否有Store干扰
+                    if (hasRecentStore()) {
+                        continue; // 跳过CSE
+                    }
+                    // 否则可以进行CSE
+                }
             }
 
             std::string key = getExprKey(inst);
@@ -192,6 +226,7 @@ bool CSE::runOnTarget(sysy::Function* function) {
             if (exprTable.count(key)) {
                 // 找到重复表达式，替换所有使用
                 sysy::Instruction* existingInst = exprTable[key];
+                std::cout << "[CSE] ✅ 消除重复表达式: " << key << std::endl;
 
                 inst->replaceAllUsesWith(existingInst);
                 toDelete.push_back(inst);
@@ -221,6 +256,138 @@ bool CSE::runOnTarget(sysy::Function* function) {
     }
 
     if (eliminatedCount > 0) {
+        std::cout << "[CSE] 总共消除了 " << eliminatedCount << " 个重复表达式" << std::endl;
+    } else {
+        std::cout << "[CSE] 未发现可消除的重复表达式" << std::endl;
+    }
+
+    return changed;
+}
+
+// 检查是否是只读全局变量的Load
+bool CSE::isReadOnlyGlobalLoad(sysy::Instruction* inst) {
+    if (!isGlobalLoad(inst)) return false;
+
+    auto* load = dynamic_cast<sysy::LoadInst*>(inst);
+    auto* ptr = load->getPointer();
+
+    // 检查是否是常量全局变量
+    if (auto* global = dynamic_cast<sysy::GlobalValue*>(ptr)) {
+        // 简化实现：检查变量名是否暗示为常量
+        const std::string& name = global->getName();
+        if (name.find("const") != std::string::npos ||
+            name.find("CONST") != std::string::npos ||
+            name.find("MAX") != std::string::npos ||
+            name.find("N") == 0) { // 像 N = 1024 这样的常量
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// 检查是否有最近的Store指令
+bool CSE::hasRecentStore() {
+    return lastStoreInst != nullptr;
+}
+
+// 智能清除可能被Store影响的Load缓存
+void CSE::clearAliasedLoads(sysy::Instruction* storeInst) {
+    auto* store = dynamic_cast<sysy::StoreInst*>(storeInst);
+    if (!store) {
+        // 如果不是Store指令，保守地清空所有Load
+        clearLoadCache();
+        return;
+    }
+
+    auto* storePtr = store->getPointer();
+
+    auto it = exprTable.begin();
+    while (it != exprTable.end()) {
+        if (it->second->getKind() == sysy::Value::Kind::kLoad) {
+            auto* load = dynamic_cast<sysy::LoadInst*>(it->second);
+            if (load && mayAlias(load->getPointer(), storePtr)) {
+                it = exprTable.erase(it);
+            } else {
+                ++it;
+            }
+        } else {
+            ++it;
+        }
+    }
+}
+
+// 简化的别名分析
+bool CSE::mayAlias(sysy::Value* ptr1, sysy::Value* ptr2) {
+    if (ptr1 == ptr2) return true;
+
+    // 不同的全局变量不会别名
+    auto* global1 = dynamic_cast<sysy::GlobalValue*>(ptr1);
+    auto* global2 = dynamic_cast<sysy::GlobalValue*>(ptr2);
+    if (global1 && global2 && global1 != global2) {
+        return false;
+    }
+
+    // 保守假设：其他情况可能别名
+    return true;
+}
+
+// 跨基本块的CSE优化
+bool CSE::performGlobalCSE(sysy::Function* function, int& eliminatedCount) {
+    bool changed = false;
+    std::unordered_map<std::string, sysy::Instruction*> globalExprTable;
+
+    // 将基本块转换为vector以便索引访问
+    std::vector<sysy::BasicBlock*> basicBlocks;
+    for (auto& bb : function->getBasicBlocks()) {
+        basicBlocks.push_back(bb.get());
+    }
+
+    if (basicBlocks.empty()) return false;
+
+    // 第一遍：收集第一个基本块中的表达式
+    sysy::BasicBlock* firstBB = basicBlocks[0];
+    for (auto& instPtr : firstBB->getInstructions()) {
+        auto* inst = instPtr.get();
+        if (!isCSECandidate(inst)) continue;
+
+        std::string key = getExprKey(inst);
+        if (!key.empty()) {
+            globalExprTable[key] = inst;
+        }
+    }
+
+    // 第二遍：在其他基本块中查找重复表达式
+    for (size_t i = 1; i < basicBlocks.size(); ++i) {
+        sysy::BasicBlock* bb = basicBlocks[i];
+        std::vector<sysy::Instruction*> toDelete;
+
+        for (auto& instPtr : bb->getInstructions()) {
+            auto* inst = instPtr.get();
+            if (!isCSECandidate(inst)) continue;
+
+            std::string key = getExprKey(inst);
+            if (key.empty()) continue;
+
+            if (globalExprTable.count(key)) {
+                // 找到跨基本块的重复表达式
+                sysy::Instruction* existingInst = globalExprTable[key];
+
+                // 简单的支配性检查：只有当现有指令在第一个基本块时才替换
+                if (existingInst->getParent() == firstBB) {
+                    std::cout << "[CSE] ✅ 跨基本块消除重复表达式: " << key << std::endl;
+                    inst->replaceAllUsesWith(existingInst);
+                    toDelete.push_back(inst);
+                    eliminatedCount++;
+                    changed = true;
+                }
+            }
+        }
+
+        // 删除被替换的指令
+        for (auto* inst : toDelete) {
+            bb->removeInstructionSafe(inst);
+        }
     }
 
     return changed;

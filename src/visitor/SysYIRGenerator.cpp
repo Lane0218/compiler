@@ -645,6 +645,13 @@ void SysYIRGenerator::printUseRelations(Value* value) {
         case Value::kMul: kindStr = "Mul"; break;
         case Value::kDiv: kindStr = "Div"; break;
         case Value::kRem: kindStr = "Rem"; break;
+        // Bitwise operations
+        case Value::kAnd: kindStr = "And"; break;
+        case Value::kOr: kindStr = "Or"; break;
+        case Value::kXor: kindStr = "Xor"; break;
+        case Value::kShl: kindStr = "Shl"; break;
+        case Value::kAShr: kindStr = "AShr"; break;
+        case Value::kLShr: kindStr = "LShr"; break;
         case Value::kAlloca: kindStr = "Alloca"; break;
         case Value::kLoad: kindStr = "Load"; break;
         case Value::kStore: kindStr = "Store"; break;
@@ -683,6 +690,13 @@ void SysYIRGenerator::printUseRelations(Value* value) {
                 case Value::kMul: userKindStr = "Mul"; break;
                 case Value::kDiv: userKindStr = "Div"; break;
                 case Value::kRem: userKindStr = "Rem"; break;
+                // Bitwise operations
+                case Value::kAnd: userKindStr = "And"; break;
+                case Value::kOr: userKindStr = "Or"; break;
+                case Value::kXor: userKindStr = "Xor"; break;
+                case Value::kShl: userKindStr = "Shl"; break;
+                case Value::kAShr: userKindStr = "AShr"; break;
+                case Value::kLShr: userKindStr = "LShr"; break;
                 case Value::kAlloca: userKindStr = "Alloca"; break;
                 case Value::kLoad: userKindStr = "Load"; break;
                 case Value::kStore: userKindStr = "Store"; break;
