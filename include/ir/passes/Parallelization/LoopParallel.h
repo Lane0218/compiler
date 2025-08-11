@@ -59,22 +59,6 @@ private:
     ParallelConfig config;
     ParallelizationStats stats;
 
-    // === 阶段1：循环规范化和分析 ===
-    bool analyzeAndSimplifyLoops(sysy::Function* function);
-    bool simplifyLoop(const LoopInfo& loop, sysy::Function* function);
-    bool analyzeParallelizability(const LoopInfo& loop, ParallelizationInfo& info);
-
-    // === 阶段2：循环体提取 ===
-    bool extractParallelizableLoops(sysy::Function* function, sysy::Module* module);
-    ExtractedParallelLoopInfo extractLoopBody(const LoopInfo& loop,
-                                             const ParallelizationInfo& parallelInfo,
-                                             sysy::Module* module);
-
-    // === 阶段3：并行代码生成 ===
-    bool generateParallelCode(sysy::Function* function, sysy::Module* module);
-    bool parallelizeLoop(const LoopInfo& loop, const ExtractedParallelLoopInfo& extractedInfo,
-                        sysy::Function* function, sysy::Module* module);
-
     // 生成并行调度代码
     void generateParallelSchedulingCode(const LoopInfo& originalLoop,
                                        const ExtractedParallelLoopInfo& extractedInfo,
@@ -134,17 +118,6 @@ private:
     std::vector<ParallelizationInfo> parallelizationInfos;   // 并行化分析结果
     std::vector<ExtractedParallelLoopInfo> extractedLoops;   // 提取的循环信息
 
-    // === 辅助方法 ===
-    // 循环检测和分析
-    std::vector<LoopInfo> detectLoops(sysy::Function* function);
-    bool isSimpleForLoop(const LoopInfo& loop);
-    bool hasLoopCarriedDependencies(const LoopInfo& loop);
-
-    // 变量分析
-    std::vector<sysy::Value*> findInductionVariables(const LoopInfo& loop);
-    std::vector<sysy::Value*> findReductionVariables(const LoopInfo& loop);
-    std::vector<sysy::Value*> analyzeCapturedVariables(const LoopInfo& loop);
-
     // 函数创建
     sysy::Function* createLoopBodyFunction(const LoopInfo& loop,
                                           const std::vector<sysy::Value*>& capturedVars,
@@ -194,6 +167,12 @@ private:
 
     // 更新循环嵌套结构
     void updateLoopNesting(LoopInfo& outerLoop, LoopInfo& innerLoop);
+
+    // 基础的循环分析方法（简化实现）
+    std::vector<LoopInfo> detectLoops(sysy::Function* function);
+    bool isSimpleForLoop(const LoopInfo& loop);
+    bool hasLoopCarriedDependencies(const LoopInfo& loop);
+    std::vector<sysy::Value*> analyzeCapturedVariables(const LoopInfo& loop);
 };
 
 } // namespace IRpass
