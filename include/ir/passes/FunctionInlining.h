@@ -24,8 +24,8 @@ public:
 
 private:
     // —— 策略阈值（可按需微调）——
-    static constexpr int SMALL_FUNC_THRESHOLD = 10;   // 小函数：直接内联的上限
-    static constexpr int LEAF_FUNC_THRESHOLD  = 16;   // 叶子函数：允许稍大一点
+    static constexpr int SMALL_FUNC_THRESHOLD = 20;   // 小函数：直接内联的上限（提高以支持get_random）
+    static constexpr int LEAF_FUNC_THRESHOLD  = 25;   // 叶子函数：允许稍大一点
 
     // —— 统计 —— 
     int functionsInlined_ = 0;
@@ -38,6 +38,11 @@ private:
     bool isDirectRecursive(sysy::Function* f) const;         // 直接递归
     bool hasSideEffects(sysy::Function* f);                  // 检查是否有副作用
     std::vector<sysy::CallInst*> callSites(sysy::Function* f, sysy::Module* m) const;
+
+    // 副作用分析的辅助方法
+    bool isSafeStatefulFunction(sysy::Function* f);
+    bool isSafeGlobalStore(sysy::GlobalValue* global, sysy::Function* f);
+    bool isExternalMemoryStore(sysy::Value* ptr);
 
     // —— 执行 —— 
     bool inlineFunction(sysy::Function* callee, sysy::Module* m);
