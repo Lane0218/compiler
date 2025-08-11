@@ -49,8 +49,8 @@ void IROptimizer::setupDefaultPasses() {
     passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
     passManager->addPass(std::make_unique<SimplifyCFG>()); // 简化控制流图 - 必须在循环优化前运行以清理CFG
     passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
-    passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
-    
+    //passManager->addPass(std::make_unique<ArrayStoreToLoadPass>()); // 数组Store-to-Load传播 ---------为什么加了这个就过不了了？
+    //passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播 ---------为什么加了这个就过不了了？
     //passManager->addPass(std::make_unique<LoopParallelPass>());           // 集成式并行化Pass - 暂时禁用，等待修复
 
     passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
