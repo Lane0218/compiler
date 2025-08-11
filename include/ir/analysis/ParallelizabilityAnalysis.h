@@ -1,5 +1,5 @@
+//ParallelizabilityAnalysis.h
 #pragma once
-#include "ir/IRPassManager.h"
 #include "ir/IR.h"
 #include "ir/analysis/LoopAnalysis.h"
 #include <vector>
@@ -24,9 +24,9 @@ enum class DependenceType {
 // 内存访问信息
 struct MemoryAccess {
     int id = -1;                              // 访问的唯一ID
-    const sysy::Instruction* inst = nullptr;  // 对应的指令
-    const sysy::Value* base = nullptr;        // 数组基址
-    const sysy::Value* index = nullptr;       // 索引表达式
+    const Instruction* inst = nullptr;        // 对应的指令
+    const Value* base = nullptr;              // 数组基址
+    const Value* index = nullptr;             // 索引表达式
     bool isRead = false;
     bool isWrite = false;
 };
@@ -59,8 +59,8 @@ struct ParallelizationInfo {
     ParallelStrategy strategy = ParallelStrategy::None;
     
     // 变量分类
-    std::vector<const sysy::Value*> inductionVars;  // 归纳变量
-    std::vector<const sysy::Value*> reductionVars;  // 归约变量
+    std::vector<const Value*> inductionVars;  // 归纳变量
+    std::vector<const Value*> reductionVars;  // 归约变量
     
     // 依赖分析
     std::vector<MemoryAccess> accesses;  // 内存访问
@@ -74,43 +74,43 @@ struct ParallelizationInfo {
     std::vector<std::string> reasons;  // 不可并行的原因
 };
 
-// 并行化可行性分析Pass
-class ParallelizabilityAnalysisPass : public GenericPass<sysy::Function> {
+// 并行化可行性分析Pass - 依赖现有的LoopAnalysis结果
+class ParallelizabilityAnalysisPass {
 public:
-    ParallelizabilityAnalysisPass() 
-        : GenericPass<sysy::Function>("ParallelizabilityAnalysis") {}
+    ParallelizabilityAnalysisPass() = default;
+    ~ParallelizabilityAnalysisPass() = default;
 
-    bool runOnTarget(sysy::Function* function) override;
+    // 分析接口：分析函数的并行化信息
+    void analyze(Function* function, LoopInfo* loopInfo);
     
     // 获取循环的并行化信息
-    std::optional<ParallelizationInfo> getLoopInfo(const sysy::BasicBlock* loopHeader) const;
+    std::optional<ParallelizationInfo> getLoopInfo(const BasicBlock* loopHeader) const;
     
     // 获取所有循环的分析结果
-    const std::map<const sysy::BasicBlock*, ParallelizationInfo>& getAllResults() const {
+    const std::map<const BasicBlock*, ParallelizationInfo>& getAllResults() const {
         return loopResults_;
     }
 
 private:
-    std::map<const sysy::BasicBlock*, ParallelizationInfo> loopResults_;
+    std::map<const BasicBlock*, ParallelizationInfo> loopResults_;
     
-    // 核心分析方法
-    ParallelizationInfo analyzeLoop(const IRpass::Loop& loop);
-    std::vector<MemoryAccess> collectMemoryAccesses(const IRpass::Loop& loop);
-    std::set<DepEdge> analyzeDependencies(const std::vector<MemoryAccess>& accesses, const IRpass::Loop& loop);
+    // 核心分析方法 - 直接使用Loop对象而不重新构建
+    ParallelizationInfo analyzeLoop(const Loop* loop);
+    std::vector<MemoryAccess> collectMemoryAccesses(const Loop* loop);
+    std::set<DepEdge> analyzeDependencies(const std::vector<MemoryAccess>& accesses, const Loop* loop);
     
-    // 变量分析
-    std::vector<const sysy::Value*> findInductionVars(const IRpass::Loop& loop);
-    std::vector<const sysy::Value*> findReductionVars(const IRpass::Loop& loop);
+    // 变量分析 - 利用LoopAnalysis已有的功能
+    std::vector<const Value*> findInductionVars(const Loop* loop);
+    std::vector<const Value*> findReductionVars(const Loop* loop);
     
     // 收益评估
     double calculateBenefit(const ParallelizationInfo& info);
     ParallelStrategy selectStrategy(const ParallelizationInfo& info);
     
     // 辅助方法
-    bool hasLoopCarriedDep(const MemoryAccess& a, const MemoryAccess& b, const IRpass::Loop& loop);
-    bool isInductionVar(const sysy::Value* v, const IRpass::Loop& loop);
-    bool isReductionVar(const sysy::Value* v, const IRpass::Loop& loop);
-    bool isDefinedInLoop(const sysy::Value* v, const IRpass::Loop& loop);
+    bool hasLoopCarriedDep(const MemoryAccess& a, const MemoryAccess& b, const Loop* loop);
+    bool isInductionVar(const Value* v, const Loop* loop);
+    bool isReductionVar(const Value* v, const Loop* loop);
 };
 
 } // namespace IRpass
