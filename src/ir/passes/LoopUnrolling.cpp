@@ -559,10 +559,18 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤6.5: 修改比较指令中的常量值");
     if (remain > 0) {
         // 有epilogue的情况：需要修改比较指令中的终值
-        // 原条件：i < 10，新条件：i < 8 (主循环处理前8次迭代，剩余2次由epilogue处理)
-        // 计算公式：endConst - endConst % unrollFactor
-        int mainLoopIterations = endConst->getInt() - (endConst->getInt() % unrollFactor);
-        sysy::ConstantValue* newEndValue = sysy::ConstantValue::get(mainLoopIterations);
+        int mainLoopIterations = (tripCount / unrollFactor) * unrollFactor;
+        int newEndConstValue = calculateNewEndValue(cmp->getKind(), init->getInt(), mainLoopIterations);
+
+        // 检查是否支持该比较类型
+        if (newEndConstValue == init->getInt() && mainLoopIterations != 0) {
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 不支持的比较类型，跳过修改");
+            goto skip_condition_modification;
+        }
+
+        sysy::ConstantValue* newEndValue = sysy::ConstantValue::get(newEndConstValue);
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 计算新终值: 主循环迭代次数=" + std::to_string(mainLoopIterations) +
+                      ", 新终值=" + std::to_string(newEndConstValue));
 
         // 找到比较指令中的常量操作数并替换
         for (int i = 0; i < newCmp->getNumOperands(); ++i) {
@@ -578,6 +586,8 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
             }
         }
     }
+
+skip_condition_modification:
 
     // 8. 重定向preheader到新循环 - 在创建完整结构后再处理
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤8: 准备重定向preheader");
@@ -631,7 +641,7 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         bodyBlockNames += bb->getName() + " ";
     }
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, bodyBlockNames);
-    
+
     // 为展开创建指令 - 使用累积的值映射
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始创建展开迭代，展开因子: " + std::to_string(unrollFactor));
 
@@ -713,7 +723,7 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
 
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 迭代 " + std::to_string(i) + " 变量值更新成功");
     }
-    
+
     // 输出unrolledBody中的所有指令
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 统计unrolledBody中的指令数量");
     int instIndex = 0;
@@ -1410,13 +1420,13 @@ int LoopUnrollContext::getBestUnrollFactor(Loop* loop) {
     for (auto* bb : loop->getBlocks()) {
         loopSize += bb->getInstructions().size();
     }
-    
+
     // 2. 估算循环迭代次数（静态或启发式）
     int tripCount = estimateTripCount(loop);
-    
+
     // 3. 基于ARM优化的启发式规则
     int factor = 1;
-    
+
     // 小循环体且迭代次数少：部分展开 (ARM友好)
     if (loopSize <= 15) {  // 降低阈值
         factor = tripCount > 0 ? std::min(8, tripCount) : 8; // 最大8次展开
@@ -1582,6 +1592,25 @@ int LoopUnrollContext::estimateTripCount(Loop* loop) {
     }
 
     return static_cast<int>(tripCount);
+}
+// 辅助函数：计算部分展开的新终值
+int LoopUnrollContext::calculateNewEndValue(sysy::Value::Kind cmpKind, int startValue, int mainLoopIterations) {
+    switch (cmpKind) {
+        case sysy::Value::kICmpLT:
+            // 原条件：i < end，新条件：i < (start + mainLoopIterations)
+            return startValue + mainLoopIterations;
+        case sysy::Value::kICmpLE:
+            // 原条件：i <= end，新条件：i <= (start + mainLoopIterations - 1)
+            return startValue + mainLoopIterations - 1;
+        case sysy::Value::kICmpGT:
+            // 原条件：i > end，新条件：i > (start - mainLoopIterations)
+            return startValue - mainLoopIterations;
+        case sysy::Value::kICmpGE:
+            // 原条件：i >= end，新条件：i >= (start - mainLoopIterations + 1)
+            return startValue - mainLoopIterations + 1;
+        default:
+            return startValue; // 不支持的比较类型，返回原值
+    }
 }
 
 
