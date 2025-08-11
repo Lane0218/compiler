@@ -115,15 +115,39 @@ bool LoopUnrollContext::isConstBound(Loop* loop) {
     sysy::BasicBlock* header = loop->header;
     sysy::BasicBlock* latch = loop->latches.empty() ? nullptr : *loop->latches.begin();
     if (!header || !latch) return false;
+
     // 1. 检查条件分支的边界值
     auto* term = header->getTerminator();
     if (!term || term->getKind() != sysy::Value::kCondBr) return false;
     auto* condBr = static_cast<sysy::CondBrInst*>(term);
     sysy::Value* cond = condBr->getCondition();
+
     // 判断是否为比较指令
     auto* cmp = dynamic_cast<sysy::BinaryInst*>(cond);
     if (!cmp || cmp->getKind() < sysy::Value::kICmpEQ || cmp->getKind() > sysy::Value::kICmpGE) return false;
-    // 2. 检查latch块中是否有常量步长的加法
+
+    // 2. 检查比较指令中是否有归纳变量PHI
+    sysy::PhiInst* iv = nullptr;
+    for (int i = 0; i < 2; ++i) {
+        if (auto* phi = dynamic_cast<sysy::PhiInst*>(cmp->getOperand(i))) {
+            iv = phi;
+            break;
+        }
+    }
+    if (!iv) return false;
+
+    // 3. 检查边界值是否为常量
+    bool hasBoundConstant = false;
+    for (int i = 0; i < 2; ++i) {
+        sysy::Value* operand = cmp->getOperand(i);
+        if (operand != iv && operand->getKind() == sysy::Value::kConstant) {
+            hasBoundConstant = true;
+            break;
+        }
+    }
+    if (!hasBoundConstant) return false;
+
+    // 4. 检查latch块中是否有常量步长的加法
     for (auto& instPtr : latch->getInstructions()) {
         auto* binOp = dynamic_cast<sysy::BinaryInst*>(instPtr.get());
         if (binOp && binOp->getKind() == sysy::Value::kAdd) {
@@ -408,9 +432,35 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤4: 复制原循环头中的所有指令");
     std::map<sysy::Value*, sysy::Value*> headerValueMap;
 
-    // 使用cloneInstructionsAt复制原循环头中的所有指令（包括PHI指令）
+    // 使用cloneInstructionsAt复制原循环头中的所有指令（不包括终结指令）
     auto insertPos = newHeader->getInstructions().end();
     IRpass::cloneInstructionsAt(header, newHeader, insertPos, headerValueMap);
+
+    // 手动复制终结指令（cloneInstructionsAt不会复制终结指令）
+    auto* originalTerminator = header->getTerminator();
+    if (originalTerminator) {
+        IRBuilder headerBuilder(newHeader);
+        if (originalTerminator->getKind() == sysy::Value::kBr) {
+            // 复制无条件分支
+            auto* brInst = static_cast<sysy::UncondBrInst*>(originalTerminator);
+            auto* targetBlock = brInst->getTargetBlock();
+            headerBuilder.createUncondBrInst(targetBlock, {});
+        } else if (originalTerminator->getKind() == sysy::Value::kCondBr) {
+            // 复制条件分支
+            auto* condBrInst = static_cast<sysy::CondBrInst*>(originalTerminator);
+            auto* condition = condBrInst->getCondition();
+            auto* trueBlock = condBrInst->getTrueBlock();
+            auto* falseBlock = condBrInst->getFalseBlock();
+
+            // 如果条件是映射过的值，使用新值
+            if (headerValueMap.count(condition)) {
+                condition = headerValueMap[condition];
+            }
+
+            headerBuilder.createCondBrInst(condition, trueBlock, falseBlock, {}, {});
+        }
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 手动复制终结指令完成");
+    }
 
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 原循环头指令复制完成");
 
@@ -672,6 +722,13 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
 
     // 13. 在newHeader中创建条件检查和分支
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤13: 在newHeader中创建条件分支");
+
+    // 删除newHeader中原来的终结指令（从原循环头复制过来的）
+    auto* oldTerminator = newHeader->getTerminator();
+    if (oldTerminator) {
+        newHeader->getInstructions().pop_back();
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 删除newHeader中的原终结指令");
+    }
 
     // 重新获取builder来操作newHeader
     IRBuilder headerBuilder(newHeader);
