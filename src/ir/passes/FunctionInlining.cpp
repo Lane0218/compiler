@@ -24,6 +24,8 @@ void FunctionInliningPass::printStatistics() const {
 bool FunctionInliningPass::runOnTarget(Module* module) {
     if (!module) return false;
 
+    std::cout << "[FunctionInlining] 开始函数内联优化" << std::endl;
+
     bool changed = false;
     bool progress = true;
 
@@ -37,7 +39,14 @@ bool FunctionInliningPass::runOnTarget(Module* module) {
             if (!f || f->isExternal()) continue;
             if (f->getName() == "main") continue;
             if (isDirectRecursive(f)) continue;
-            if (shouldInline(f, module)) cands.push_back(f);
+
+            std::cout << "[FunctionInlining] 检查函数: " << f->getName() << std::endl;
+            if (shouldInline(f, module)) {
+                std::cout << "[FunctionInlining] 函数 " << f->getName() << " 被选为内联候选" << std::endl;
+                cands.push_back(f);
+            } else {
+                std::cout << "[FunctionInlining] 函数 " << f->getName() << " 不符合内联条件" << std::endl;
+            }
         }
 
         // 2) 小的优先
@@ -48,10 +57,14 @@ bool FunctionInliningPass::runOnTarget(Module* module) {
 
         // 3) 逐个尝试内联
         for (auto* f : cands) {
+            std::cout << "[FunctionInlining] 尝试内联函数: " << f->getName() << std::endl;
             if (inlineFunction(f, module)) {
+                std::cout << "[FunctionInlining] ✅ 成功内联函数: " << f->getName() << std::endl;
                 changed = true;
                 progress = true;
                 ++functionsInlined_;
+            } else {
+                std::cout << "[FunctionInlining] ❌ 内联失败: " << f->getName() << std::endl;
             }
         }
         
@@ -87,13 +100,29 @@ bool FunctionInliningPass::runOnTarget(Module* module) {
 
 bool FunctionInliningPass::shouldInline(Function* f, Module* m) {
     // 首先检查是否有副作用，有副作用的函数不内联
-    if (hasSideEffects(f)) return false;
+    if (hasSideEffects(f)) {
+        std::cout << "[FunctionInlining] 函数 " << f->getName() << " 有副作用，不内联" << std::endl;
+        return false;
+    }
 
     const int sz = functionSize(f);
-    if (sz <= SMALL_FUNC_THRESHOLD) return true;           // 小函数直接内联
-    if (isLeaf(f) && sz <= LEAF_FUNC_THRESHOLD) return true; // 叶子函数稍放宽
+    std::cout << "[FunctionInlining] 函数 " << f->getName() << " 大小: " << sz << std::endl;
+
+    if (sz <= SMALL_FUNC_THRESHOLD) {
+        std::cout << "[FunctionInlining] 函数 " << f->getName() << " 是小函数，可以内联" << std::endl;
+        return true;           // 小函数直接内联
+    }
+    if (isLeaf(f) && sz <= LEAF_FUNC_THRESHOLD) {
+        std::cout << "[FunctionInlining] 函数 " << f->getName() << " 是叶子函数，可以内联" << std::endl;
+        return true; // 叶子函数稍放宽
+    }
     // 也可增加“只被调用一次”：
-    if (callSites(f, m).size() == 1 && sz <= LEAF_FUNC_THRESHOLD) return true;
+    if (callSites(f, m).size() == 1 && sz <= LEAF_FUNC_THRESHOLD) {
+        std::cout << "[FunctionInlining] 函数 " << f->getName() << " 只被调用一次，可以内联" << std::endl;
+        return true;
+    }
+
+    std::cout << "[FunctionInlining] 函数 " << f->getName() << " 不符合内联条件" << std::endl;
     return false;
 }
 
@@ -149,17 +178,28 @@ std::vector<CallInst*> FunctionInliningPass::callSites(Function* f, Module* m) c
 
 bool FunctionInliningPass::inlineFunction(Function* callee, Module* m) {
     auto sites = callSites(callee, m);
-    if (sites.empty()) return false;
+    std::cout << "[FunctionInlining] 函数 " << callee->getName() << " 有 " << sites.size() << " 个调用点" << std::endl;
+    if (sites.empty()) {
+        std::cout << "[FunctionInlining] 函数 " << callee->getName() << " 没有调用点" << std::endl;
+        return false;
+    }
 
     // 调用点快照，避免遍历时结构被改动
     std::vector<CallInst*> worklist(sites.begin(), sites.end());
 
     bool changed = false;
     for (auto* call : worklist) {
-        if (!call) continue;
+        if (!call) {
+            std::cout << "[FunctionInlining] 跳过空的调用点" << std::endl;
+            continue;
+        }
+        std::cout << "[FunctionInlining] 尝试内联调用点" << std::endl;
         if (inlineAt(call)) {
+            std::cout << "[FunctionInlining] ✅ 调用点内联成功" << std::endl;
             ++callSitesInlined_;
             changed = true;
+        } else {
+            std::cout << "[FunctionInlining] ❌ 调用点内联失败" << std::endl;
         }
     }
 
@@ -168,16 +208,39 @@ bool FunctionInliningPass::inlineFunction(Function* callee, Module* m) {
 }
 
 bool FunctionInliningPass::inlineAt(CallInst* call) {
-    if (!call) return false;
+    if (!call) {
+        std::cout << "[FunctionInlining] inlineAt: call为空" << std::endl;
+        return false;
+    }
     auto* callee = call->getCallee();
     auto* callerBB = call->getParent();
-    if (!callee || !callerBB) return false;
-    if (callee->isExternal()) return false;
+    if (!callee || !callerBB) {
+        std::cout << "[FunctionInlining] inlineAt: callee或callerBB为空" << std::endl;
+        return false;
+    }
+    if (callee->isExternal()) {
+        std::cout << "[FunctionInlining] inlineAt: " << callee->getName() << " 是外部函数" << std::endl;
+        return false;
+    }
 
     // 只支持：单基本块 + 单返回
-    if (callee->getBasicBlocks().size() != 1) return false;
+    // 计算基本块数量
+    size_t bbCount = 0;
+    for (auto it = callee->getBasicBlocks().begin(); it != callee->getBasicBlocks().end(); ++it) {
+        bbCount++;
+    }
+    std::cout << "[FunctionInlining] 函数 " << callee->getName() << " 有 " << bbCount << " 个基本块" << std::endl;
+    if (bbCount != 1) {
+        std::cout << "[FunctionInlining] inlineAt: " << callee->getName() << " 不是单基本块函数" << std::endl;
+        return false;
+    }
 
-    BasicBlock* entry = callee->getBasicBlocks().begin()->get();
+    BasicBlock* entry = callee->getEntryBlock();
+    if (!entry) {
+        std::cout << "[FunctionInlining] inlineAt: 无法获取入口基本块" << std::endl;
+        return false;
+    }
+    std::cout << "[FunctionInlining] 成功获取入口基本块" << std::endl;
     ReturnInst* ret = nullptr;
     int retCount = 0;
     for (auto& instUP : entry->getInstructions()) {
@@ -185,7 +248,11 @@ bool FunctionInliningPass::inlineAt(CallInst* call) {
             ret = r; ++retCount;
         }
     }
-    if (retCount != 1) return false;
+    std::cout << "[FunctionInlining] 函数 " << callee->getName() << " 有 " << retCount << " 个返回指令" << std::endl;
+    if (retCount != 1) {
+        std::cout << "[FunctionInlining] inlineAt: " << callee->getName() << " 不是单返回函数" << std::endl;
+        return false;
+    }
 
     // 建立形参与实参映射
     std::unordered_map<Value*, Value*> vmap;
@@ -201,8 +268,11 @@ bool FunctionInliningPass::inlineAt(CallInst* call) {
     for (auto it = args.begin(); it != args.end(); ++it) {
         argCount++;
     }
-    if (paramCount != argCount) return false;
-
+    if (paramCount != argCount){
+        std::cout << "[FunctionInlining] inlineAt: 参数数量不匹配" << std::endl;
+        return false;
+    } 
+    std::cout << "[FunctionInlining] inlineAt: 参数数量匹配" << std::endl;
     // 建立映射
     auto paramIt = params.begin();
     auto argIt = args.begin();
@@ -211,17 +281,17 @@ bool FunctionInliningPass::inlineAt(CallInst* call) {
         ++paramIt;
         ++argIt;
     }
-
+    std::cout << "[FunctionInlining] inlineAt: 建立映射成功" << std::endl;
     // 克隆 single-BB 指令到调用点前
     if (!cloneSingleBlockBody(callee, call, vmap)) return false;
-
+    std::cout << "[FunctionInlining] inlineAt: 克隆指令成功" << std::endl;
     // 处理返回值：把 call 的所有 uses 替换为 vmap[ret->getReturnValue()]
     Value* rv = ret->getReturnValue();
     Value* mapped = rv ? (vmap.count(rv) ? vmap[rv] : rv) : nullptr;
     if (mapped && !call->getUses().empty()) {
         call->replaceAllUsesWith(mapped);
     }
-
+    std::cout << "[FunctionInlining] inlineAt: 替换所有 uses 成功" << std::endl;
     // 删除原调用
     callerBB->removeInstructionSafe(call);
     return true;
@@ -251,6 +321,8 @@ bool FunctionInliningPass::cloneSingleBlockBody(Function* callee,
         Instruction* inst = instUP.get();
         if (dynamic_cast<ReturnInst*>(inst)) continue;
 
+        std::cout << "[FunctionInlining] 处理指令类型: " << inst->getKind() << std::endl;
+
         // 建立新操作数
         std::vector<Value*> ops;
         ops.reserve(inst->getNumOperands());
@@ -279,8 +351,12 @@ bool FunctionInliningPass::cloneSingleBlockBody(Function* callee,
             cloned = builder.createLoadInst(ops[0]);
         } else if (kind == Value::kStore && ops.size() == 2) {
             cloned = builder.createStoreInst(ops[0], ops[1]);
+        } else if (kind == Value::kNeg && ops.size() == 1) {
+            std::cout << "[FunctionInlining] 克隆Neg指令" << std::endl;
+            cloned = builder.createNegInst(ops[0]);
         } else {
             // 对于不支持的指令类型，暂时跳过内联
+            std::cout << "[FunctionInlining] ❌ 不支持的指令类型: " << kind << "，操作数数量: " << ops.size() << std::endl;
             return false;
         }
 
