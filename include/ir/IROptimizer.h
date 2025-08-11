@@ -28,6 +28,7 @@ public:
 
     // 主要优化接口 - 修复：使用正确的类型
     bool optimize(sysy::Module *module);
+    bool optimize(sysy::Module *module, bool enableAllOpt);
 
     // Pass管理
     void addCustomPass(std::unique_ptr<BasePass> pass);
@@ -44,6 +45,7 @@ public:
         return statisticsEnabled;
     }
     void setupDefaultPasses();
+    void setupDefaultPasses(bool enableAllOpt);
     
     // 新增：初始化分析信息管理器
     void initializeInfoManager(sysy::Module* module) {
