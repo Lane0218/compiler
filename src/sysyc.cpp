@@ -507,7 +507,11 @@ int main(int argc, char **argv)
                 Utils::Debug::warn("ARM寄存器分配前优化部分失败，继续执行");
             }
         }
-
+        std::stringstream asmStream;
+        Target::ARM::ARMAsmPrinter asmPrinter(asmStream);
+        asmPrinter.printARMModule(armModule.get());
+        std::string asmCode = asmStream.str();
+        writeToFile(asmCode, baseFileName + ".s");
         {
         // 2. ReplaceAllocas（RA前）：vreg → FrameIndex
         for (auto& func : armModule->getFunctions()) {
@@ -578,16 +582,12 @@ int main(int argc, char **argv)
         }
 
         // 生成ARM汇编代码
-        std::stringstream asmStream;
-        Target::ARM::ARMAsmPrinter asmPrinter(asmStream);
-        asmPrinter.printARMModule(armModule.get());
-        std::string asmCode = asmStream.str();
         
         // 输出寄存器宽度统计信息
         armModule->printRegWidthStats();
         
         // 保存汇编代码
-        writeToFile(asmCode, baseFileName + ".s");
+        
         
         if (argStopAfter == "asm")
         {
@@ -601,7 +601,10 @@ int main(int argc, char **argv)
         }
         
         // 汇编代码优化
-        std::string optAsmCode = asmCode; // 默认情况下，复制原始汇编代码
+        std::stringstream asmOptStream;
+        Target::ARM::ARMAsmPrinter asmOptPrinter(asmOptStream);
+        asmOptPrinter.printARMModule(armModule.get());
+        std::string optAsmCode = asmOptStream.str();
         
         if (optLevel & OPT_ASM) {
             // 这里可以添加汇编优化的实现
