@@ -28,9 +28,11 @@ const std::unordered_map<Opcode, std::string> InstructionSet::opcodeNames = {
     // 1. 核心整数指令
     { Opcode::ADD, "ADD" }, { Opcode::SUB, "SUB" }, { Opcode::MUL, "MUL" }, { Opcode::MADD, "MADD" }, { Opcode::SDIV, "SDIV" },
     { Opcode::MOV, "MOV" }, {Opcode::NEG, "NEG" },
+    // 位运算指令
+    { Opcode::AND, "AND" }, { Opcode::ORR, "ORR" }, { Opcode::EOR, "EOR" },
     { Opcode::MOVZ, "MOVZ" }, { Opcode::MOVK, "MOVK" }, { Opcode::MOVN, "MOVN" },
     { Opcode::LDR, "LDR" },
-    { Opcode::STR, "STR" }, { Opcode::CMP, "CMP" }, { Opcode::CSET, "CSET" }, { Opcode::CBNZ, "CBNZ" },
+    { Opcode::STR, "STR" }, { Opcode::CMP, "CMP" }, { Opcode::CSET, "CSET" }, { Opcode::CSEL, "CSEL" }, { Opcode::CBNZ, "CBNZ" },
 
     // 2. 控制流指令
     { Opcode::B, "B" }, { Opcode::BCOND, "B.cond" }, // 占位符，实际使用时会被替换
@@ -157,11 +159,16 @@ bool InstructionSet::isArithmetic(Opcode op)
     case Opcode::MADD:
     case Opcode::SDIV:
     case Opcode::NEG:
+    case Opcode::AND:
+    case Opcode::ORR:
+    case Opcode::EOR:
     case Opcode::MOV:
     case Opcode::MOVZ:
     case Opcode::MOVK:
     case Opcode::MOVN:
     case Opcode::CMP:
+    case Opcode::CSET:
+    case Opcode::CSEL:
     case Opcode::FADD:
     case Opcode::FSUB:
     case Opcode::FMUL:
