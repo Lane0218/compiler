@@ -283,10 +283,7 @@ public:
      */
     int calculateRegisterPressure() const;
 
-    /**
-     * @brief 打印图的调试信息
-     */
-    void printDebugInfo() const;
+
 
 private:
     std::vector<std::unique_ptr<ScheduleNode>> nodes;
@@ -580,10 +577,7 @@ private:
      */
     std::vector<ScheduleNode*> getSortedScheduledNodes(const DependencyGraph& graph);
 
-    /**
-     * @brief 验证调度结果的正确性
-     */
-    bool validateSchedulingResults(const std::vector<ScheduleNode*>& sortedNodes);
+
 
 private:
     // List Scheduling状态
