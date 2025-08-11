@@ -35,20 +35,43 @@ struct ParallelConfig {
     bool enableNUMA = false;
 };
 
-// 循环并行化Pass
+// 集成式循环并行化Pass - 包含所有并行化阶段
 class LoopParallelPass : public GenericPass<sysy::Function> {
 public:
     LoopParallelPass(const ParallelConfig& config = ParallelConfig{})
         : GenericPass<sysy::Function>("LoopParallel"), config(config) {}
-    
+
     bool runOnTarget(sysy::Function* function) override;
-    
+
     void setParallelConfig(const ParallelConfig& newConfig) { config = newConfig; }
+
+    // 获取并行化统计信息
+    struct ParallelizationStats {
+        int totalLoopsAnalyzed = 0;
+        int loopsParallelized = 0;
+        int functionsExtracted = 0;
+        double estimatedSpeedup = 1.0;
+    };
+
+    const ParallelizationStats& getStats() const { return stats; }
     
 private:
     ParallelConfig config;
-    
-    // 并行化单个循环
+    ParallelizationStats stats;
+
+    // === 阶段1：循环规范化和分析 ===
+    bool analyzeAndSimplifyLoops(sysy::Function* function);
+    bool simplifyLoop(const LoopInfo& loop, sysy::Function* function);
+    bool analyzeParallelizability(const LoopInfo& loop, ParallelizationInfo& info);
+
+    // === 阶段2：循环体提取 ===
+    bool extractParallelizableLoops(sysy::Function* function, sysy::Module* module);
+    ExtractedParallelLoopInfo extractLoopBody(const LoopInfo& loop,
+                                             const ParallelizationInfo& parallelInfo,
+                                             sysy::Module* module);
+
+    // === 阶段3：并行代码生成 ===
+    bool generateParallelCode(sysy::Function* function, sysy::Module* module);
     bool parallelizeLoop(const LoopInfo& loop, const ExtractedParallelLoopInfo& extractedInfo,
                         sysy::Function* function, sysy::Module* module);
 
@@ -106,6 +129,31 @@ private:
 
     void removeOriginalLoop(const LoopInfo& loop, sysy::Function* function);
     
+    // === 内部数据结构 ===
+    std::vector<LoopInfo> candidateLoops;                    // 候选循环
+    std::vector<ParallelizationInfo> parallelizationInfos;   // 并行化分析结果
+    std::vector<ExtractedParallelLoopInfo> extractedLoops;   // 提取的循环信息
+
+    // === 辅助方法 ===
+    // 循环检测和分析
+    std::vector<LoopInfo> detectLoops(sysy::Function* function);
+    bool isSimpleForLoop(const LoopInfo& loop);
+    bool hasLoopCarriedDependencies(const LoopInfo& loop);
+
+    // 变量分析
+    std::vector<sysy::Value*> findInductionVariables(const LoopInfo& loop);
+    std::vector<sysy::Value*> findReductionVariables(const LoopInfo& loop);
+    std::vector<sysy::Value*> analyzeCapturedVariables(const LoopInfo& loop);
+
+    // 函数创建
+    sysy::Function* createLoopBodyFunction(const LoopInfo& loop,
+                                          const std::vector<sysy::Value*>& capturedVars,
+                                          sysy::Module* module);
+    sysy::Function* createParallelBodyFunction(sysy::Function* loopBodyFunc,
+                                              const LoopInfo& originalLoop,
+                                              const ParallelizationInfo& parallelInfo,
+                                              sysy::Module* module);
+
     // 运行时函数名称
     static const std::string GET_NUM_THREADS_FUNC;
     static const std::string CLONE_THREAD_FUNC;
