@@ -81,6 +81,7 @@ temp_file/testLOG/
 .cache
 doxygen
 test_statistics.csv
+temp_file/test_results
 temp_file/test_results/test_output
 temp_file/test_results/gcc_performance_cache.txt
 temp_file/test_results/gcc_benchmark_statistics.csv
