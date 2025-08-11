@@ -437,19 +437,14 @@ void cloneInstructionsAt(sysy::BasicBlock* src, sysy::BasicBlock* dst,
                 if (phiInst) {
                     auto* newPhiInst = builder.createPhiInst(inst->getType(), inst->getName());
 
-                    // 复制PHI指令的incoming值
-                    for (int i = 0; i < phiInst->getNumIncomings(); ++i) {
-                        sysy::Value* incomingValue = phiInst->getIncomingValue(i);
-                        sysy::BasicBlock* incomingBlock = phiInst->getIncomingBlock(i);
+                    // 复制PHI指令的incoming值，但不立即添加incoming
+                    // 在循环展开等场景中，incoming block的映射关系需要在外部处理
+                    // 这里只创建空的PHI节点，incoming值由调用者负责添加
 
-                        // 如果incoming值在映射表中，使用映射后的值
-                        if (valueMap.count(incomingValue)) {
-                            incomingValue = valueMap[incomingValue];
-                        }
-
-                        // 添加incoming值（基本块保持不变，因为我们只是复制指令，不改变控制流）
-                        newPhiInst->addIncoming(incomingValue, incomingBlock);
-                    }
+                    // 注释：原来的代码直接复制incoming会导致循环展开时PHI节点的incoming关系错误
+                    // 因为在循环展开时，基本块的引用关系已经发生变化
+                    // 例如：原来的latch块在展开后变成了unrolledBody块
+                    // 所以这里只创建PHI节点，不复制incoming关系
 
                     newInst = newPhiInst;
                 }

@@ -482,6 +482,34 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
         }
     }
 
+    // 手动设置复制的PHI节点的incoming关系（只设置来自preheader的incoming）
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 手动设置PHI节点的incoming关系（只设置来自preheader的）");
+    for (auto& pair : headerValueMap) {
+        if (auto* newPhi = dynamic_cast<sysy::PhiInst*>(pair.second)) {
+            auto* origPhi = dynamic_cast<sysy::PhiInst*>(pair.first);
+            if (origPhi) {
+                // 只复制来自preheader的incoming关系，来自latch的incoming关系稍后处理
+                for (int i = 0; i < origPhi->getNumIncomings(); ++i) {
+                    sysy::Value* incomingValue = origPhi->getIncomingValue(i);
+                    sysy::BasicBlock* incomingBlock = origPhi->getIncomingBlock(i);
+
+                    // 只处理来自preheader的incoming
+                    if (incomingBlock == preheader) {
+                        // 如果incoming值在映射表中，使用映射后的值
+                        if (headerValueMap.count(incomingValue)) {
+                            incomingValue = headerValueMap[incomingValue];
+                        }
+
+                        // 添加incoming关系
+                        newPhi->addIncoming(incomingValue, incomingBlock);
+                        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 为PHI节点添加preheader incoming: 来自块 " + incomingBlock->getName());
+                    }
+                    // 来自latch的incoming关系将在后面的步骤中处理
+                }
+            }
+        }
+    }
+
     if (!newIV) {
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 错误：未找到新归纳变量PHI");
         return;
@@ -698,20 +726,61 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     // 11. 更新所有PHI变量 - 使用最后一次迭代的结果
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤11: 更新所有PHI变量");
 
-    // 直接使用最后一次迭代的归纳变量值，不需要再创建额外的加法指令
-    newIV->addIncoming(currentIV, unrolledBody);
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 添加归纳变量incoming成功");
+    // 为所有复制的PHI变量添加来自unrolledBody的incoming
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始处理所有PHI变量，headerValueMap大小: " + std::to_string(headerValueMap.size()));
 
-    // 更新sum变量的PHI
-    if (newSumPhi && sumPhi) {
-        sysy::Value* finalSumValue = currentSum; // 使用当前的sum值，而不是valueMap中的
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 最终sum值: " + std::string(finalSumValue ? "存在" : "null"));
-        if (finalSumValue) {
-            newSumPhi->addIncoming(finalSumValue, unrolledBody);
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 添加sum变量incoming成功");
-        } else {
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 最终sum值为null，使用原sum PHI");
-            newSumPhi->addIncoming(sumPhi, unrolledBody);
+    for (auto& pair : headerValueMap) {
+        if (auto* newPhi = dynamic_cast<sysy::PhiInst*>(pair.second)) {
+            auto* origPhi = dynamic_cast<sysy::PhiInst*>(pair.first);
+            if (origPhi) {
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 处理PHI变量，原PHI有 " + std::to_string(origPhi->getNumIncomings()) + " 个incoming");
+
+                // 直接从原PHI节点获取来自latch的incoming值
+                sysy::Value* updateValue = nullptr;
+                for (int i = 0; i < origPhi->getNumIncomings(); ++i) {
+                    sysy::BasicBlock* incomingBlock = origPhi->getIncomingBlock(i);
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] PHI incoming " + std::to_string(i) + " 来自块: " + (incomingBlock ? incomingBlock->getName() : "null"));
+                    if (incomingBlock == latch) {
+                        updateValue = origPhi->getIncomingValue(i);
+                        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到来自latch的incoming值");
+                        break;
+                    }
+                }
+
+                if (updateValue) {
+                    sysy::Value* finalValue = nullptr;
+
+                    if (origPhi == iv) {
+                        finalValue = currentIV;
+                        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 添加归纳变量incoming");
+                    } else if (origPhi == sumPhi) {
+                        finalValue = currentSum;
+                        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 添加sum变量incoming");
+                    } else {
+                        // 对于其他PHI变量，在valueMap中查找最终值
+                        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 处理其他PHI变量，在valueMap中查找更新值");
+                        if (valueMap.count(updateValue)) {
+                            finalValue = valueMap[updateValue];
+                            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 添加其他PHI变量incoming，使用映射值");
+                        } else {
+                            // 如果在valueMap中找不到，使用原始的更新值
+                            finalValue = updateValue;
+                            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 添加其他PHI变量incoming，使用原始值");
+                        }
+                    }
+
+                    if (finalValue) {
+                        newPhi->addIncoming(finalValue, unrolledBody);
+                        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 成功添加PHI incoming");
+                    } else {
+                        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 警告：未找到PHI的最终值");
+                    }
+                } else {
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 警告：PHI节点没有来自latch的incoming");
+                }
+            } else {
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 警告：无法转换为原PHI节点");
+            }
         }
     }
 
