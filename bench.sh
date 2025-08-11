@@ -259,7 +259,7 @@ get_gcc_performance() {
 
         if [ -f "$infile" ]; then
             # 有输入文件
-            if timeout 300 qemu-aarch64 "$gcc_output" < "$infile" >/dev/null 2>&1; then
+            if timeout 300 qemu-aarch64-static "$gcc_output" < "$infile" >/dev/null 2>&1; then
                 local end_time=$(date +%s.%N)
                 local run_time=$(echo "$end_time - $start_time" | bc -l)
                 total_time=$(echo "$total_time + $run_time" | bc -l)
@@ -267,7 +267,7 @@ get_gcc_performance() {
             fi
         else
             # 无输入文件
-            if timeout 300 qemu-aarch64 "$gcc_output" >/dev/null 2>&1; then
+            if timeout 300 qemu-aarch64-static "$gcc_output" >/dev/null 2>&1; then
                 local end_time=$(date +%s.%N)
                 local run_time=$(echo "$end_time - $start_time" | bc -l)
                 total_time=$(echo "$total_time + $run_time" | bc -l)
@@ -453,8 +453,8 @@ find_and_test_syfiles() {
             continue
         fi
 
-        # 非GCC基准测试模式：编译我们的编译器
-        timeout $TIMEOUT_SECONDS ./build/bin/compiler "$syfile" --enable-ir-opt --no-output-dir -o temp_file/test_results/test_output.s > /dev/null 2>&1
+        # 非GCC基准测试模式：编译我们的编译器 - 使用唯一文件名避免冲突
+        timeout $TIMEOUT_SECONDS ./build/bin/compiler "$syfile" --enable-ir-opt --no-output-dir -o temp_file/test_results/${basename}_test_output.s > /dev/null 2>&1
         compile_exit_code=$?
 
         if [ $compile_exit_code -eq 124 ]; then
@@ -490,8 +490,8 @@ find_and_test_syfiles() {
                 -static \
                 -march=armv8-a \
                 -I./sylib \
-                -o "temp_file/test_results/test_output" \
-                "temp_file/test_results/test_output.s" \
+                -o "temp_file/test_results/${basename}_test_output" \
+                "temp_file/test_results/${basename}_test_output.s" \
                 ./sylib/sylib.c 2>/dev/null; then
                 log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(链接失败)${NC}"
                 failed=$((failed + 1))
@@ -504,11 +504,11 @@ find_and_test_syfiles() {
             local start_time=$(date +%s.%N)
 
             if [ -f "$infile" ]; then
-                # 如果有输入文件，使用输入文件
-                qemu-aarch64 "temp_file/test_results/test_output" < "$infile" > "$actual_output_file" 2>/dev/null
+                # 如果有输入文件，使用输入文件 - 将stderr重定向到临时文件以分离TOTAL输出
+                qemu-aarch64-static "temp_file/test_results/${basename}_test_output" < "$infile" > "$actual_output_file" 2>"temp_file/test_results/${basename}_stderr.tmp"
             else
-                # 没有输入文件，直接运行
-                qemu-aarch64 "temp_file/test_results/test_output" > "$actual_output_file" 2>/dev/null
+                # 没有输入文件，直接运行 - 将stderr重定向到临时文件以分离TOTAL输出
+                qemu-aarch64-static "temp_file/test_results/${basename}_test_output" > "$actual_output_file" 2>"temp_file/test_results/${basename}_stderr.tmp"
             fi
             local return_code=$?
             local end_time=$(date +%s.%N)
@@ -568,69 +568,57 @@ find_and_test_syfiles() {
             rm -f "$actual_output_file" "$actual_normalized" "$expected_normalized"
 
         else
-            # 普通测试模式：只检查输出正确性
+            # 普通测试模式：只检查输出正确性 - 使用与性能测试相同的逻辑
 
-            # 检查是否存在对应的输入文件，使用timeout限制运行时间
-            if [ -f "$infile" ]; then
-                # 使用输入文件运行测试，不保存详细log
-                result=$(timeout $TIMEOUT_SECONDS bash -c "cat '$infile' | ./temp_file/shells/test_arm.sh 2>/dev/null" | tail -n 1)
-                run_exit_code=${PIPESTATUS[0]}
-            else
-                # 不使用输入文件直接运行测试，不保存详细log
-                result=$(timeout $TIMEOUT_SECONDS ./temp_file/shells/test_arm.sh 2>/dev/null | tail -n 1)
-                run_exit_code=$?
-            fi
-
-            # 检查运行结果并提供详细错误信息
-            case "$result" in
-                "LINK_TIMEOUT")
-                    log_echo "${YELLOW}${CROSS_MARK} $progress $basename\t\t\t(链接超时 > ${TIMEOUT_SECONDS}s)${NC}"
-                    timeout_count=$((timeout_count + 1))
-                    failed=$((failed + 1))
-                    continue
-                    ;;
-                "LINK_SEGFAULT")
-                    log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(链接段错误)${NC}"
-                    failed=$((failed + 1))
-                    continue
-                    ;;
-                "LINK_FAILED")
-                    log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(链接失败)${NC}"
-                    failed=$((failed + 1))
-                    continue
-                    ;;
-                "EXEC_TIMEOUT")
-                    log_echo "${YELLOW}${CROSS_MARK} $progress $basename\t\t\t(执行超时 > ${TIMEOUT_SECONDS}s)${NC}"
-                    timeout_count=$((timeout_count + 1))
-                    failed=$((failed + 1))
-                    continue
-                    ;;
-                "EXEC_SEGFAULT")
-                    log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(执行段错误)${NC}"
-                    failed=$((failed + 1))
-                    continue
-                    ;;
-            esac
-
-            # 检查运行是否超时（兼容旧的超时检测方式）
-            if [ $run_exit_code -eq 124 ]; then
-                log_echo "${YELLOW}${CROSS_MARK} $progress $basename\t\t\t(运行超时 > ${TIMEOUT_SECONDS}s)${NC}"
-                timeout_count=$((timeout_count + 1))
+            # 先进行链接步骤
+            if ! aarch64-linux-gnu-gcc \
+                -static \
+                -march=armv8-a \
+                -I./sylib \
+                -o "temp_file/test_results/${basename}_test_output" \
+                "temp_file/test_results/${basename}_test_output.s" \
+                ./sylib/sylib.c 2>/dev/null; then
+                log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(链接失败)${NC}"
                 failed=$((failed + 1))
                 continue
             fi
 
-            # 获取预期输出
-            expected=$(cat "$outfile" | tr -d '\r' | tr -d '\n')
+            # 执行测试
+            local actual_output_file="temp_file/test_results/${basename}.actual"
 
-            # 比较结果
-            if [ "$result" = "$expected" ]; then
+            if [ -f "$infile" ]; then
+                # 如果有输入文件，使用输入文件 - 将stderr重定向到临时文件以分离TOTAL输出
+                qemu-aarch64-static "temp_file/test_results/${basename}_test_output" < "$infile" > "$actual_output_file" 2>"temp_file/test_results/${basename}_stderr.tmp"
+            else
+                # 没有输入文件，直接运行 - 将stderr重定向到临时文件以分离TOTAL输出
+                qemu-aarch64-static "temp_file/test_results/${basename}_test_output" > "$actual_output_file" 2>"temp_file/test_results/${basename}_stderr.tmp"
+            fi
+            local return_code=$?
+
+            # 将返回码追加到输出文件 - 按照run.sh的方式
+            echo "$return_code" >> "$actual_output_file"
+
+            # 结果对比
+            local actual_normalized="temp_file/test_results/${basename}.actual.norm"
+            local expected_normalized="temp_file/test_results/${basename}.expected.norm"
+
+            # 标准化处理：去除行尾空白，统一换行符
+            sed 's/[[:space:]]*$//' "$actual_output_file" | tr -d '\r' > "$actual_normalized"
+            sed 's/[[:space:]]*$//' "$outfile" | tr -d '\r' > "$expected_normalized"
+
+            # 使用项目中的 cmp.py 进行对比（注意：cmp.py返回1表示相同，0表示不同）
+            python3 ./temp_file/shells/cmp.py --f1 "$actual_normalized" --f2 "$expected_normalized" >/dev/null 2>&1
+            local comparison_result=$?
+
+            if [ $comparison_result -eq 1 ]; then
                 log_echo "${GREEN}${CHECK_MARK} $progress $basename${NC}"
                 passed=$((passed + 1))
             else
                 log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(执行结果不匹配)${NC}"
                 failed=$((failed + 1))
             fi
+
+
         fi
     done
 
@@ -645,9 +633,9 @@ find_and_test_syfiles() {
 # 开始递归查找和测试
 find_and_test_syfiles "testdata"
 
-# 清理临时汇编文件
-rm -f temp_file/test_results/test_output.s
-rm -f temp_file/test_results/test_output
+# 清理临时汇编文件 - 清理所有测试用例的临时文件
+rm -f temp_file/test_results/*_test_output.s
+rm -f temp_file/test_results/*_test_output
 
 # 计算总耗时
 end_time=$(date +%s)

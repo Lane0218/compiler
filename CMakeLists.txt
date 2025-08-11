@@ -28,7 +28,7 @@ set(ANTLR_RUNTIME "${CMAKE_SOURCE_DIR}/antlr/antlr4-runtime-4.13.2")
 
 # Add ANTLR4 runtime
 include_directories(${ANTLR_RUNTIME}/runtime/src)
-link_directories(${ANTLR_RUNTIME}/dist)
+link_directories(${ANTLR_RUNTIME}/build/runtime)
 
 # Add include directories
 include_directories(${CMAKE_SOURCE_DIR}/include/ir)

@@ -608,6 +608,72 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
     // 创建机器指令
     std::unique_ptr<MachineInstruction> machineInst;
 
+    // 辅助函数：检查操作数是否已知非负
+    auto isKnownNonNegative = [](const MachineOperand& machineOp, sysy::Value* irValue) -> bool {
+        // 1. 立即数非负
+        if (machineOp.isImmediate()) {
+            return machineOp.getImmediate() >= 0;
+        }
+
+        // 2. 检查IR值的来源
+        if (irValue) {
+            // 常量非负
+            if (auto* constVal = dynamic_cast<sysy::ConstantValue*>(irValue)) {
+                if (constVal->isI32()) {
+                    return constVal->getInt() >= 0;
+                }
+            }
+
+            // 来自特定运算的结果
+            if (auto* inst = dynamic_cast<sysy::Instruction*>(irValue)) {
+                auto kind = inst->getKind();
+
+                // 来自取模运算的结果（x % y 当 y > 0 时结果在 [0, y-1] 范围内）
+                if (kind == sysy::Value::kRem) {
+                    if (inst->getNumOperands() >= 2) {
+                        auto* rhsConst = dynamic_cast<sysy::ConstantValue*>(inst->getOperand(1));
+                        if (rhsConst && rhsConst->isI32() && rhsConst->getInt() > 0) {
+                            // x % positive_const 的结果在 [0, positive_const-1] 范围内
+                            return true;
+                        }
+                    }
+                }
+
+                // 零扩展指令的结果总是非负
+                if (kind == sysy::Value::kZext) {
+                    return true;
+                }
+
+                // 按位与运算，如果掩码的最高位为0，结果非负
+                // TODO: 需要更精确的掩码分析
+
+                // 其他可能产生非负结果的运算可以在这里添加
+                // 例如：绝对值、平方等
+            }
+        }
+
+        return false; // 保守处理
+    };
+
+    // 辅助函数：检查立即数是否可以编码为AArch64的逻辑立即数
+    auto isEncodableAsLogicalImm = [](int64_t imm, VRegType regType) -> bool {
+        // 简化版本：对于常见的2^k-1形式的掩码，通常都可以编码
+        // 更精确的实现需要检查AArch64的逻辑立即数编码规则
+        if (imm <= 0) return false;
+
+        // 检查是否为2^k-1形式（连续的1）
+        uint64_t val = static_cast<uint64_t>(imm);
+        return (val & (val + 1)) == 0;  // 2^k-1的特征：val+1是2的幂
+    };
+
+    // 辅助函数：将立即数物化到寄存器
+    auto materializeImmediateAsReg = [&](int64_t imm, VRegType regType) -> MachineOperand {
+        MachineOperand tempReg = OperandFactory::createTempVirtualReg(regType);
+        MachineOperand immOp = OperandFactory::createImmediate(imm);
+        currentMBB->addInstruction(InstructionFactory::createMove(tempReg, immOp));
+        return tempReg;
+    };
+
     switch (opcode)
     {
     case MachineOpcode::ADD:
@@ -615,30 +681,101 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
         break;
 
     case MachineOpcode::SUB:
-    case MachineOpcode::DIV:
         lhs = materializeImmediateIfNeeded(lhs, binInst->getOperand(0));
         rhs = materializeImmediateIfNeeded(rhs, binInst->getOperand(1));
-        if (opcode == MachineOpcode::SUB)
-            machineInst = InstructionFactory::createSub(result, lhs, rhs);
-        else
-            machineInst = InstructionFactory::createDiv(result, lhs, rhs);
+        machineInst = InstructionFactory::createSub(result, lhs, rhs);
         break;
+
+    case MachineOpcode::DIV: {
+        // 优化除法运算：对于2的幂次方使用右移，其他情况使用除法
+        // 注意：右移优化只对非负数正确，需要谨慎使用
+
+        bool optimized = false;
+
+        // 在物化立即数之前检查是否是2的幂次方的立即数
+        if (rhs.isImmediate()) {
+            int divisor = rhs.getImmediate();
+            if (divisor > 0 && (divisor & (divisor - 1)) == 0) {
+                // 是2的幂次方，检查是否可以安全使用右移优化
+                bool canOptimize = isKnownNonNegative(lhs, binInst->getOperand(0));
+
+                if (canOptimize) {
+                    // TODO: 在ARM后端中，可以使用算术右移优化 (ASR指令)
+                    // 目前暂时跳过这个优化，使用标准除法
+                    // 这是一个性能优化机会，可以在后端代码生成阶段实现
+                    optimized = false;
+                }
+            }
+        }
+
+        // 如果没有优化，使用传统的除法
+        if (!optimized) {
+            lhs = materializeImmediateIfNeeded(lhs, binInst->getOperand(0));
+            rhs = materializeImmediateIfNeeded(rhs, binInst->getOperand(1));
+            machineInst = InstructionFactory::createDiv(result, lhs, rhs);
+        }
+
+        break;
+    }
 
     case MachineOpcode::MUL:
         machineInst = InstructionFactory::createMul(result, lhs, rhs);
         break;
 
     case MachineOpcode::MOD: {
-        // srem a, b -> a - (a / b) * b
-        lhs = materializeImmediateIfNeeded(lhs, binInst->getOperand(0));
-        rhs = materializeImmediateIfNeeded(rhs, binInst->getOperand(1));
+        // 优化模运算：对于2的幂次方使用位运算，其他情况使用除法
+        // 注意：位运算优化只对非负数正确，需要谨慎使用
 
-        MachineOperand tmpDiv = OperandFactory::createTempVirtualReg(regType);
-        MachineOperand tmpMul = OperandFactory::createTempVirtualReg(regType);
+        bool optimized = false;
 
-        currentMBB->addInstruction(InstructionFactory::createDiv(tmpDiv, lhs, rhs));
-        currentMBB->addInstruction(InstructionFactory::createMul(tmpMul, tmpDiv, rhs));
-        currentMBB->addInstruction(InstructionFactory::createSub(result, lhs, tmpMul));
+        if (rhs.isImmediate()) {
+            int divisor = rhs.getImmediate();
+
+            // 特殊情况：x % 1 = 0
+            if (divisor == 1) {
+                MachineOperand zeroOp = OperandFactory::createImmediate(0);
+                currentMBB->addInstruction(InstructionFactory::createMove(result, zeroOp));
+                optimized = true;
+            }
+            // 2的幂次方优化
+            else if (divisor > 0 && (divisor & (divisor - 1)) == 0) {
+                // 检查是否可以安全使用位运算优化
+                if (isKnownNonNegative(lhs, binInst->getOperand(0))) {
+                    int mask = divisor - 1;
+
+                    // 物化左操作数（如果需要）
+                    lhs = materializeImmediateIfNeeded(lhs, binInst->getOperand(0));
+
+                    // 检查掩码是否可以编码为逻辑立即数
+                    MachineOperand maskOp;
+                    if (isEncodableAsLogicalImm(mask, regType)) {
+                        maskOp = OperandFactory::createImmediate(mask);
+                    } else {
+                        // 将掩码物化到寄存器
+                        maskOp = materializeImmediateAsReg(mask, regType);
+                    }
+
+                    // 使用位运算：result = lhs & mask
+                    currentMBB->addInstruction(InstructionFactory::createAnd(result, lhs, maskOp));
+                    optimized = true;
+                }
+            }
+        }
+
+        // 如果没有优化，使用传统的除法方法
+        if (!optimized) {
+            // 物化操作数
+            lhs = materializeImmediateIfNeeded(lhs, binInst->getOperand(0));
+            rhs = materializeImmediateIfNeeded(rhs, binInst->getOperand(1));
+
+            // srem a, b -> a - (a / b) * b (向零取整的除法，匹配C语义)
+            MachineOperand tmpDiv = OperandFactory::createTempVirtualReg(regType);
+            MachineOperand tmpMul = OperandFactory::createTempVirtualReg(regType);
+
+            currentMBB->addInstruction(InstructionFactory::createDiv(tmpDiv, lhs, rhs));  // SDIV
+            currentMBB->addInstruction(InstructionFactory::createMul(tmpMul, tmpDiv, rhs));
+            currentMBB->addInstruction(InstructionFactory::createSub(result, lhs, tmpMul));
+        }
 
         return;
     }

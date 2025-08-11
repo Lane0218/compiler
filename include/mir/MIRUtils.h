@@ -113,6 +113,14 @@ public:
     static std::unique_ptr<MachineInstruction> createMul(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
     static std::unique_ptr<MachineInstruction> createDiv(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
     static std::unique_ptr<MachineInstruction> createNeg(const MachineOperand &dst, const MachineOperand &src);
+
+    // 位运算指令创建
+    static std::unique_ptr<MachineInstruction> createAnd(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
+    static std::unique_ptr<MachineInstruction> createOr(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
+    static std::unique_ptr<MachineInstruction> createXor(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
+
+    // 比较指令创建
+    static std::unique_ptr<MachineInstruction> createCmp(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
     // 数据移动指令创建
     static std::unique_ptr<MachineInstruction> createMove(const MachineOperand &dst, const MachineOperand &src);
     static std::unique_ptr<MachineInstruction> createLoad(const MachineOperand &dst, const MachineOperand &addr);

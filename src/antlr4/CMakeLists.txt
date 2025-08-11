@@ -49,4 +49,4 @@ target_include_directories(antlr4_sysy PUBLIC
     ${CMAKE_SOURCE_DIR}/include
     ${ANTLR_RUNTIME}/runtime/src
 )
-target_link_libraries(antlr4_sysy PUBLIC ${ANTLR_RUNTIME}/runtime/libantlr4-runtime.a)
+target_link_libraries(antlr4_sysy PUBLIC ${ANTLR_RUNTIME}/build/runtime/libantlr4-runtime.a)

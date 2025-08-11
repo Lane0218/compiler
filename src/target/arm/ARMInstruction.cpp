@@ -545,6 +545,7 @@ bool ARMInstruction::supportsExtension(ARMInstrType instrType) {
         // 不支持扩展操作符的指令
         case ARMInstrType::SUB:    // SUB没有extended register形式
         case ARMInstrType::MUL:    // MUL不支持扩展操作符
+        case ARMInstrType::MADD:   // MADD不支持扩展操作符
         case ARMInstrType::SDIV:   // SDIV不支持扩展操作符
         case ARMInstrType::NEG:    // NEG不支持扩展操作符
         case ARMInstrType::MOV:    // MOV不支持扩展操作符

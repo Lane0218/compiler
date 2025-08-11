@@ -244,24 +244,26 @@ if [ "$IS_PERFORMANCE_TEST" = true ]; then
     START_TIME=$(date +%s.%N)
     if [ -f "${OUTPUT_DIR}/${BASE_NAME}.in" ]; then
         # 如果有输入文件，使用输入文件
-        qemu-aarch64 "$OUTPUT_BIN" < "${OUTPUT_DIR}/${BASE_NAME}.in" > "$ACTUAL_OUTPUT_FILE" 2>/dev/null
+        qemu-aarch64-static "$OUTPUT_BIN" < "${OUTPUT_DIR}/${BASE_NAME}.in" 2>/dev/null | grep -v "^Timer@" | grep -v "^TOTAL:" > "$ACTUAL_OUTPUT_FILE"
+        RETURN_CODE=${PIPESTATUS[0]}
     else
         # 没有输入文件，直接运行
-        qemu-aarch64 "$OUTPUT_BIN" > "$ACTUAL_OUTPUT_FILE" 2>/dev/null
+        qemu-aarch64-static "$OUTPUT_BIN" 2>/dev/null | grep -v "^Timer@" | grep -v "^TOTAL:" > "$ACTUAL_OUTPUT_FILE"
+        RETURN_CODE=${PIPESTATUS[0]}
     fi
-    RETURN_CODE=$?
     END_TIME=$(date +%s.%N)
     OUR_EXECUTION_TIME=$(echo "$END_TIME - $START_TIME" | bc -l)
 else
     # 功能测试：不测量时间
     if [ -f "${OUTPUT_DIR}/${BASE_NAME}.in" ]; then
         # 如果有输入文件，使用输入文件
-        qemu-aarch64 "$OUTPUT_BIN" < "${OUTPUT_DIR}/${BASE_NAME}.in" > "$ACTUAL_OUTPUT_FILE" 2>/dev/null
+        qemu-aarch64-static "$OUTPUT_BIN" < "${OUTPUT_DIR}/${BASE_NAME}.in" 2>/dev/null | grep -v "^Timer@" | grep -v "^TOTAL:" > "$ACTUAL_OUTPUT_FILE"
+        RETURN_CODE=${PIPESTATUS[0]}
     else
         # 没有输入文件，直接运行
-        qemu-aarch64 "$OUTPUT_BIN" > "$ACTUAL_OUTPUT_FILE" 2>/dev/null
+        qemu-aarch64-static "$OUTPUT_BIN" 2>/dev/null | grep -v "^Timer@" | grep -v "^TOTAL:" > "$ACTUAL_OUTPUT_FILE"
+        RETURN_CODE=${PIPESTATUS[0]}
     fi
-    RETURN_CODE=$?
 fi
 
 # 将返回码追加到输出文件
@@ -310,6 +312,14 @@ if [ -f "$EXPECTED_OUTPUT_FILE" ]; then
         fi
     else
         echo -e "❌ ${COLOR_ERROR}测试失败！${COLOR_RESET}"
+        echo ""
+        echo -e "${COLOR_INFO}====== 测试结果对比 ======${COLOR_RESET}"
+        echo -e "${COLOR_INFO}预期输出:${COLOR_RESET}"
+        cat "$EXPECTED_OUTPUT_FILE" | sed 's/^/  /'
+        echo ""
+        echo -e "${COLOR_INFO}实际输出:${COLOR_RESET}"
+        cat "$ACTUAL_OUTPUT_FILE" | sed 's/^/  /'
+        echo -e "${COLOR_INFO}========================${COLOR_RESET}"
     fi
 
     rm -f "$ACTUAL_NORMALIZED" "$EXPECTED_NORMALIZED"
@@ -340,6 +350,6 @@ fi
 echo -e "${COLOR_INFO}========================${COLOR_RESET}"
 
 # =============================================
-# 清理资源
+# 清理资源（调试时暂时保留文件）
 # =============================================
-rm -f "$OUTPUT_BIN" "$ACTUAL_OUTPUT_FILE"
+# rm -f "$OUTPUT_BIN" "$ACTUAL_OUTPUT_FILE"

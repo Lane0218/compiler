@@ -52,9 +52,15 @@ enum class Opcode
     ADD, // 整数加法
     SUB, // 整数减法
     MUL, // 整数乘法
+    MADD, // 乘加指令 (Multiply-Add): Rd = (Rn × Rm) + Ra
     SDIV, // 有符号整数除法
     NEG, // 取负
-    
+
+    // 位运算指令
+    AND, // 按位与
+    ORR, // 按位或
+    EOR, // 按位异或
+
     MOV, // 加载立即数
     MOVZ, // 加载立即数并清零其他位 (16位一次)
     MOVK, // 加载立即数并保留其他位 (16位一次)
@@ -63,6 +69,7 @@ enum class Opcode
     STR, // 存储
     CMP, // 比较
     CSET, // 条件设置
+    CSEL, // 条件选择
 
     // 2. 控制流指令
     B, // 无条件跳转

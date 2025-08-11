@@ -12,7 +12,7 @@
 #include "ARMInstrSelect.h"
 #include "ARMAsmPrinter.h"
 #include "passes/ARMRegisterAllocator.h"
-#include "ARMOptimizer.h"
+#include "ARMOptimizationManager.h"
 #include "Debug.h"
 #include "SysYIRGenerator.h"
 #include "Register.h"
@@ -455,7 +455,7 @@ int main(int argc, char **argv)
         // MIR优化
         if (optLevel & OPT_MIR) {
             MIR::MIROptimizer mirOptimizer;
-            mirOptimizer.optimize(machineModule.get());
+            //mirOptimizer.optimize(machineModule.get());
         }
 
 
@@ -494,14 +494,22 @@ int main(int argc, char **argv)
             throw std::runtime_error("ARM instruction selection failed");
         }
 
-        
-        // 添加ARM指令级优化
-        if (optLevel & OPT_ASM) {
-            Target::ARM::ARMOptimizer armOptimizer;
-            //armOptimizer.optimize(armModule.get(), 1); // 使用优化级别1
-        } 
 
-        // 1. ReplaceAllocas（RA前）：vreg → FrameIndex
+        // 创建ARM优化管理器
+        Target::ARM::ARMOptimizationManager armOptManager;
+
+        // 1. 寄存器分配前优化
+        if (optLevel & OPT_ASM) {
+            Utils::Debug::debug("开始ARM寄存器分配前优化");
+            bool preOptSuccess=false;
+            preOptSuccess = armOptManager.runPreRegAllocOptimization(armModule.get(), 1);
+            if (!preOptSuccess) {
+                Utils::Debug::warn("ARM寄存器分配前优化部分失败，继续执行");
+            }
+        }
+
+        {
+        // 2. ReplaceAllocas（RA前）：vreg → FrameIndex
         for (auto& func : armModule->getFunctions()) {
             if (!func->getExternal()) {
                 armModule->ReplaceAllocas(func.get());
@@ -553,7 +561,22 @@ int main(int argc, char **argv)
                 armModule->addCallerSaved(func.get());
             }
         }
-        
+        }
+
+        // 3. 寄存器分配后优化
+        if (optLevel & OPT_ASM) {
+            Utils::Debug::debug("开始ARM寄存器分配后优化");
+            bool postOptSuccess = armOptManager.runPostRegAllocOptimization(armModule.get(), 1);
+            if (!postOptSuccess) {
+                Utils::Debug::warn("ARM寄存器分配后优化部分失败，继续执行");
+            }
+
+            // 输出优化统计信息
+            if (optLevel >= 2) {
+                Utils::Debug::debug(armOptManager.getOptimizationStats());
+            }
+        }
+
         // 生成ARM汇编代码
         std::stringstream asmStream;
         Target::ARM::ARMAsmPrinter asmPrinter(asmStream);

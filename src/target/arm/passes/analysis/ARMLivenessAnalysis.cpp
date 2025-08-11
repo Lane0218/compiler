@@ -147,6 +147,29 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
             break;
         }
 
+        case ARMInstrType::MADD: {
+            // MADD rd, rn, rm, ra: rd是def，rn、rm、ra是use
+            if (operands.size() >= 4) {
+                // Rd是定义
+                if (RegisterManager::isAllocatedRegister(operands[0].getValue()) && operands[0].isRegister()) {
+                    defs.insert(operands[0].getValue());
+                }
+                // Rn是使用
+                if (RegisterManager::isAllocatedRegister(operands[1].getValue()) && operands[1].isRegister()) {
+                    uses.insert(operands[1].getValue());
+                }
+                // Rm是使用
+                if (RegisterManager::isAllocatedRegister(operands[2].getValue()) && operands[2].isRegister()) {
+                    uses.insert(operands[2].getValue());
+                }
+                // Ra是使用
+                if (RegisterManager::isAllocatedRegister(operands[3].getValue()) && operands[3].isRegister()) {
+                    uses.insert(operands[3].getValue());
+                }
+            }
+            break;
+        }
+
         case ARMInstrType::LDR: {
             // LDR rd, [rn]: rd是def，rn是use
             if (operands.size() >= 2) {
