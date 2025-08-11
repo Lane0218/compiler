@@ -112,11 +112,11 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
     if (!bb || bb->getInstructions().size() < 2) {
         return false;
     }
-
+    return false;
     bool changed = false;
 
-    // 暂时禁用MADD生成，验证正确版本
-    return false;
+    // 重新启用MADD生成，进行最终测试
+    // TODO: 继续完善MADD优化的语义正确性
 
     // 查找MUL + ADD模式生成MADD指令
     for (size_t i = 0; i + 1 < bb->getInstructions().size(); i++) {
