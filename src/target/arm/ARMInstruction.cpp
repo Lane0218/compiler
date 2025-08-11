@@ -179,9 +179,6 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
             }
             else if (RegisterManager::isAllocatedRegister(value)) {
                 // 情况3：真正的虚拟寄存器（>=100）
-                if (module && funct) {
-                    Utils::Debug::warn("在toString中发现未分配的虚拟寄存器: vreg" + std::to_string(value));
-                }
                 oss << "vreg" << value;
             }
             else {
@@ -220,7 +217,6 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
                 }
             } else if (RegisterManager::isAllocatedRegister(value)) {
                 // 虚拟寄存器
-                Utils::Debug::warn("在内存操作数中发现未分配的虚拟寄存器: vreg" + std::to_string(value));
                 oss << "vreg" << value;
             } else {
                 // 未知寄存器类型
