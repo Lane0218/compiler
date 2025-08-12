@@ -1,6 +1,6 @@
-#include "ir/passes/Parallelization/LoopBodyExtract.h"
+#include "passes/Parallelization/LoopBodyExtract.h"
 #include "Debug.h"
-#include "ir/analysis/LoopAnalysis.h"
+#include "analysis/LoopAnalysis.h"
 #include <iostream>
 #include <memory>
 
