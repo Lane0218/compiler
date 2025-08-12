@@ -285,7 +285,7 @@ namespace ARM
         /**
          * @brief 执行ARM64优化的列表调度
          */
-        bool performARMListScheduling(ARMBasicBlock *block);
+        bool processBasicBlock(ARMBasicBlock *block);
 
         /**
          * @brief 计算ARM64指令的调度优先级
@@ -396,7 +396,7 @@ namespace ARM
         /**
          * @brief 执行List Scheduling算法
          */
-        bool performListScheduling(DependencyGraph &graph);
+        bool runSchedulingAlgorithm(DependencyGraph &graph);
 
         /**
          * @brief 初始化Ready List

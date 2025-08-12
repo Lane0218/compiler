@@ -19,7 +19,273 @@ namespace Target
 {
 namespace ARM
 {
+    // ============================================================================
+    // 主调度流程
+    // ============================================================================
 
+    bool ARMInstructionScheduling::runOnFunction(ARMFunction *func)
+    {
+        Utils::Debug::debug("ARMInstructionScheduling: 开始处理函数 " + (func ? func->getName() : "nullptr"));
+
+        if (!func || func->getExternal())
+        {
+            return false;
+        }
+
+        // 执行控制流分析
+        controlFlowInfo = controlFlowAnalyzer.analyze(func);
+        if (!controlFlowInfo)
+        {
+            Utils::Debug::error("ARMInstructionScheduling: 控制流分析失败，继续执行但控制依赖分析将受限");
+        }
+
+        bool changed = false;
+
+        // 对每个基本块进行调度
+        for (auto &bb : func->getBasicBlocks())
+        {
+            if (shouldScheduleBlock(bb.get()))
+            {
+                if (processBasicBlock(bb.get()))
+                {
+                    changed = true;
+                }
+            }
+        }
+
+        return changed;
+    }
+
+    bool ARMInstructionScheduling::processBasicBlock(ARMBasicBlock *block)
+    {
+        if (!block)
+        {
+            return false;
+        }
+
+        Utils::Debug::debug("ARMInstructionScheduling: 开始List Scheduling - 基本块: " + block->getName());
+
+        // 创建依赖图
+        DependencyGraph graph;
+
+        // 分析数据依赖
+        Utils::Debug::debug("ARMInstructionScheduling: 开始数据依赖分析");
+        analyzeDataDependencies(block, graph);
+
+        // 分析控制依赖
+        Utils::Debug::debug("ARMInstructionScheduling: 开始控制依赖分析");
+        analyzeControlDependencies(block, graph);
+
+        // 分析内存依赖
+        Utils::Debug::debug("ARMInstructionScheduling: 开始内存依赖分析");
+        analyzeMemoryDependencies(block, graph);
+
+        // 分析函数调用依赖
+        Utils::Debug::debug("ARMInstructionScheduling: 开始函数调用依赖分析");
+        analyzeFunctionCallDependencies(block, graph);
+
+        // 执行List Scheduling算法
+        Utils::Debug::debug("ARMInstructionScheduling: 开始执行List Scheduling算法");
+        bool success = runSchedulingAlgorithm(graph);
+
+        if (success)
+        {
+            // 应用调度结果到基本块
+            bool applySuccess = applySchedulingResults(block, graph);
+
+            if (!applySuccess)
+            {
+                Utils::Debug::error("ARMInstructionScheduling: 调度结果应用失败 - 基本块: " + block->getName());
+                success = false;
+            }
+        }
+        else
+        {
+            Utils::Debug::error("ARMInstructionScheduling: List Scheduling失败 - 基本块: " + block->getName());
+        }
+
+        return success;
+    }
+
+    bool ARMInstructionScheduling::runSchedulingAlgorithm(DependencyGraph &graph)
+    {
+
+        // 初始化资源使用表
+        resourceUsage.clear();
+        resourceUsage.resize(maxScheduleTime, std::vector<bool>(static_cast<int>(ARMResourceType::UNKNOWN) + 1, false));
+        currentScheduleTime = 0;
+
+        // 重置所有节点的调度状态（内联原resetScheduleState逻辑）
+        for (auto &node : graph.getNodes())
+        {
+            node->reset();
+        }
+
+        // 初始化Ready List
+        std::vector<ScheduleNode *> readyList = initializeReadyList(graph);
+
+        int scheduledCount = 0;
+        int totalNodes = static_cast<int>(graph.getNodes().size());
+
+        // 主调度循环
+        while (!readyList.empty() && currentScheduleTime < maxScheduleTime)
+        {
+
+            // 选择下一个要调度的节点
+            ScheduleNode *selectedNode = selectNextNode(readyList);
+            if (!selectedNode)
+            {
+                Utils::Debug::error("ARMInstructionScheduling: 无法选择节点，调度失败");
+                return false;
+            }
+
+            // 计算最早可调度时间
+            int earliestTime = calculateEarliestTime(selectedNode);
+            int scheduleTime = std::max(currentScheduleTime, earliestTime);
+
+            // 检查资源可用性
+            if (!isResourceAvailable(selectedNode, scheduleTime))
+            {
+                // 寻找下一个可用时间
+                while (scheduleTime < maxScheduleTime && !isResourceAvailable(selectedNode, scheduleTime))
+                {
+                    scheduleTime++;
+                }
+
+                if (scheduleTime >= maxScheduleTime)
+                {
+                    Utils::Debug::error("ARMInstructionScheduling: 无法找到可用资源，调度失败");
+                    return false;
+                }
+            }
+
+            // 调度节点
+            scheduleNode(selectedNode, scheduleTime);
+            scheduledCount++;
+
+            // 更新Ready List
+            updateReadyList(readyList, selectedNode);
+
+            // 更新当前时间
+            currentScheduleTime = scheduleTime + 1;
+        }
+
+        // 检查是否所有节点都被调度
+        if (scheduledCount == totalNodes)
+        {
+            return true;
+        }
+        else
+        {
+            Utils::Debug::error("ARMInstructionScheduling: List Scheduling失败，仅调度了 " + std::to_string(scheduledCount) + "/"
+                + std::to_string(totalNodes) + " 个节点");
+            return false;
+        }
+    }
+
+    bool ARMInstructionScheduling::applySchedulingResults(ARMBasicBlock *block, DependencyGraph &graph)
+    {
+        if (!block)
+        {
+            return false;
+        }
+
+        // 1. 获取按调度时间排序的节点
+        std::vector<ScheduleNode *> sortedNodes = getSortedScheduledNodes(graph);
+
+        if (sortedNodes.empty())
+        {
+            return true;
+        }
+
+        // 3. 重新排列基本块中的指令序列
+
+        // 获取基本块的指令向量引用
+        auto &instructions = block->getInstructions();
+
+        if (instructions.size() != sortedNodes.size())
+        {
+            Utils::Debug::error("ARMInstructionScheduling: 指令数量不匹配 - 基本块: " + std::to_string(instructions.size())
+                + ", 调度节点: " + std::to_string(sortedNodes.size()));
+            return false;
+        }
+
+        // 创建新的指令序列，按调度顺序排列
+        std::vector<std::unique_ptr<ARMInstruction>> newInstructions;
+        newInstructions.reserve(sortedNodes.size());
+
+        // 创建指令指针到索引的映射
+        std::unordered_map<ARMInstruction *, size_t> instrToIndex;
+        for (size_t i = 0; i < instructions.size(); ++i)
+        {
+            instrToIndex[instructions[i].get()] = i;
+        }
+
+        // 按调度顺序重新排列指令
+        int reorderedCount = 0; // 统计真正重排的指令数量
+
+        for (size_t i = 0; i < sortedNodes.size(); ++i)
+        {
+            ScheduleNode *node = sortedNodes[i];
+            if (!node || !node->instruction)
+            {
+                continue;
+            }
+
+            // 找到对应的指令在原序列中的位置
+            auto it = instrToIndex.find(node->instruction);
+            if (it == instrToIndex.end())
+            {
+                Utils::Debug::error("ARMInstructionScheduling: 无法找到指令在原序列中的位置");
+                return false;
+            }
+
+            size_t originalIndex = it->second;
+
+            // 只有当新位置与原位置不同时才输出重排信息
+            if (i != originalIndex)
+            {
+                // 获取指令类型的可读名称
+                std::string instName = ::ARM::InstructionSet::getOpcodeName(node->instruction->getType());
+
+                Utils::Debug::debug("ARMInstructionScheduling: 重排指令 " + std::to_string(i) + " - " + instName
+                    + " (类型:" + std::to_string(static_cast<int>(node->instruction->getType())) + ")"
+                    + ", 调度时间: " + std::to_string(node->scheduleTime) + ", 原位置: " + std::to_string(originalIndex));
+                reorderedCount++;
+            }
+
+            // 移动指令到新序列
+            newInstructions.push_back(std::move(instructions[originalIndex]));
+        }
+
+        // 输出总结性日志
+        if (reorderedCount > 0)
+        {
+            Utils::Debug::debug("ARMInstructionScheduling: 指令重排完成，共重排了 " + std::to_string(reorderedCount) + " 条指令");
+        }
+        else
+        {
+            Utils::Debug::debug("ARMInstructionScheduling: 指令顺序已是最优，无需重排");
+        }
+
+        // 4. 更新基本块的指令序列
+        try
+        {
+            // 用新序列替换原序列
+            instructions = std::move(newInstructions);
+        }
+        catch (const std::exception &e)
+        {
+            Utils::Debug::error("ARMInstructionScheduling: 基本块更新失败: " + std::string(e.what()));
+            return false;
+        }
+
+        return true;
+    }
+
+    // ============================================================================
+    // InstructionProperties
+    // ============================================================================
     /**
      * @brief 指令属性结构体
      * 包含指令调度所需的所有属性信息
@@ -113,7 +379,7 @@ namespace ARM
     }
 
     // ============================================================================
-    // 1. ScheduleNode 实现
+    // ScheduleNode
     // ============================================================================
 
     bool ScheduleNode::canDualIssueWith(const ScheduleNode *other) const
@@ -180,7 +446,7 @@ namespace ARM
     }
 
     // ============================================================================
-    // 2. DependencyGraph 实现
+    // DependencyGraph
     // ============================================================================
 
     DependencyGraph::~DependencyGraph()
@@ -288,8 +554,6 @@ namespace ARM
         return roots;
     }
 
-    // 已内联：invalidateCache()
-
     int DependencyGraph::calculateCriticalPathLength(ScheduleNode *node) const
     {
         if (!node)
@@ -343,156 +607,57 @@ namespace ARM
     }
 
     // ============================================================================
-    // 4. ARMInstructionScheduling 主要接口实现
+    // 依赖分析：数据依赖
     // ============================================================================
 
-    bool ARMInstructionScheduling::runOnFunction(ARMFunction *func)
-    {
-        Utils::Debug::debug("ARMInstructionScheduling: 开始处理函数 " + (func ? func->getName() : "nullptr"));
-
-        if (!func || func->getExternal())
-        {
-            return false;
-        }
-
-        // 执行控制流分析
-        controlFlowInfo = controlFlowAnalyzer.analyze(func);
-        if (!controlFlowInfo)
-        {
-            Utils::Debug::error("ARMInstructionScheduling: 控制流分析失败，继续执行但控制依赖分析将受限");
-        }
-
-        bool changed = false;
-
-        // 对每个基本块进行调度
-        for (auto &bb : func->getBasicBlocks())
-        {
-            if (shouldScheduleBlock(bb.get()))
-            {
-                if (performARMListScheduling(bb.get()))
-                {
-                    changed = true;
-                }
-            }
-        }
-
-        return changed;
-    }
-
-    bool ARMInstructionScheduling::performARMListScheduling(ARMBasicBlock *block)
-    {
-        if (!block)
-        {
-            return false;
-        }
-
-        Utils::Debug::debug("ARMInstructionScheduling: 开始List Scheduling - 基本块: " + block->getName());
-
-        // 创建依赖图
-        DependencyGraph graph;
-
-        // 分析数据依赖
-        Utils::Debug::debug("ARMInstructionScheduling: 开始数据依赖分析");
-        analyzeDataDependencies(block, graph);
-
-        // 分析控制依赖
-        Utils::Debug::debug("ARMInstructionScheduling: 开始控制依赖分析");
-        analyzeControlDependencies(block, graph);
-
-        // 分析内存依赖
-        Utils::Debug::debug("ARMInstructionScheduling: 开始内存依赖分析");
-        analyzeMemoryDependencies(block, graph);
-
-        // 分析函数调用依赖
-        Utils::Debug::debug("ARMInstructionScheduling: 开始函数调用依赖分析");
-        analyzeFunctionCallDependencies(block, graph);
-
-        // 执行List Scheduling算法
-        Utils::Debug::debug("ARMInstructionScheduling: 开始执行List Scheduling算法");
-        bool success = performListScheduling(graph);
-
-        if (success)
-        {
-            // 应用调度结果到基本块
-            bool applySuccess = applySchedulingResults(block, graph);
-
-            if (!applySuccess)
-            {
-                Utils::Debug::error("ARMInstructionScheduling: 调度结果应用失败 - 基本块: " + block->getName());
-                success = false;
-            }
-        }
-        else
-        {
-            Utils::Debug::error("ARMInstructionScheduling: List Scheduling失败 - 基本块: " + block->getName());
-        }
-
-        return success;
-    }
-
-    int ARMInstructionScheduling::calculateARMSchedulingPriority(const ARMInstruction *inst) const
-    {
-        if (!inst)
-        {
-            return 0;
-        }
-
-        int priority = 0;
-
-        // 1. 基础优先级：基于指令类型
-        int baseTypePriority = inst ? getProps(inst->getType()).typePriority : 0;
-        priority += baseTypePriority;
-
-        // 2. 延迟优先级：高延迟指令优先调度
-        int latency = inst ? getProps(inst->getType()).latency : 1;
-        int latencyPriority = latency * 5;
-        priority += latencyPriority;
-
-        // 3. 资源平衡优先级：平衡不同执行单元的使用
-        int resourcePriority = calculateResourceBalancePriority(inst);
-        priority += resourcePriority;
-
-        // 4. 双发射优先级：优先调度可以双发射的指令
-        int dualIssuePriority = calculateDualIssuePriority(inst);
-        priority += dualIssuePriority;
-
-        return priority;
-    }
-
-    // ============================================================================
-    // 5. 调度辅助方法实现
-    // ============================================================================
-
-    bool ARMInstructionScheduling::shouldScheduleBlock(ARMBasicBlock *bb) const
+    void ARMInstructionScheduling::analyzeDataDependencies(ARMBasicBlock *bb, DependencyGraph &graph)
     {
         if (!bb)
         {
-            return false;
+            return;
         }
 
-        // 跳过太小的基本块
-        if (bb->getInstructions().size() < 3)
-        {
-            return false;
-        }
+        const auto &instructions = bb->getInstructions();
 
-        // 跳过只有分支指令的基本块
-        bool hasNonBranch = false;
-        for (const auto &inst : bb->getInstructions())
+        // 为每条指令创建节点
+        std::vector<ScheduleNode *> nodes;
+        for (const auto &inst : instructions)
         {
-            if (!::ARM::InstructionSet::isControlFlow(static_cast<::ARM::Opcode>(inst->getType())))
+            ScheduleNode *node = graph.addNode(inst.get());
+            if (node)
             {
-                hasNonBranch = true;
-                break;
+                nodes.push_back(node);
+                // 设置节点属性
+                node->latency = inst.get() ? getProps(inst.get()->getType()).latency : 1;
+                node->resourceType = inst.get() ? getProps(inst.get()->getType()).resourceType : ARMResourceType::INTEGER_ALU0;
+                node->canDualIssue = inst.get() ? getProps(inst.get()->getType()).canDualIssue : false;
             }
         }
 
-        return hasNonBranch;
-    }
+        // 分析指令间的数据依赖
+        int dependencyCount = 0;
+        for (size_t i = 0; i < nodes.size(); ++i)
+        {
+            for (size_t j = i + 1; j < nodes.size(); ++j)
+            {
+                DependencyType depType = checkDataDependency(nodes[i]->instruction, nodes[j]->instruction);
 
-    // ============================================================================
-    // 6. 依赖分析实现
-    // ============================================================================
+                if (depType == DependencyType::DATA_RAW || depType == DependencyType::DATA_WAR || depType == DependencyType::DATA_WAW)
+                {
+
+                    // 计算依赖延迟
+                    int depLatency = 0;
+                    if (depType == DependencyType::DATA_RAW)
+                    {
+                        depLatency = nodes[i]->latency; // RAW依赖需要等待前一条指令完成
+                    }
+
+                    graph.addDependency(nodes[i], nodes[j], depType, depLatency);
+                    dependencyCount++;
+                }
+            }
+        }
+    }
 
     std::unordered_set<int> ARMInstructionScheduling::getDefinedRegisters(ARMInstruction *inst) const
     {
@@ -874,57 +1039,8 @@ namespace ARM
         return DependencyType::RESOURCE; // 表示无数据依赖
     }
 
-    void ARMInstructionScheduling::analyzeDataDependencies(ARMBasicBlock *bb, DependencyGraph &graph)
-    {
-        if (!bb)
-        {
-            return;
-        }
-
-        const auto &instructions = bb->getInstructions();
-
-        // 为每条指令创建节点
-        std::vector<ScheduleNode *> nodes;
-        for (const auto &inst : instructions)
-        {
-            ScheduleNode *node = graph.addNode(inst.get());
-            if (node)
-            {
-                nodes.push_back(node);
-                // 设置节点属性
-                node->latency = inst.get() ? getProps(inst.get()->getType()).latency : 1;
-                node->resourceType = inst.get() ? getProps(inst.get()->getType()).resourceType : ARMResourceType::INTEGER_ALU0;
-                node->canDualIssue = inst.get() ? getProps(inst.get()->getType()).canDualIssue : false;
-            }
-        }
-
-        // 分析指令间的数据依赖
-        int dependencyCount = 0;
-        for (size_t i = 0; i < nodes.size(); ++i)
-        {
-            for (size_t j = i + 1; j < nodes.size(); ++j)
-            {
-                DependencyType depType = checkDataDependency(nodes[i]->instruction, nodes[j]->instruction);
-
-                if (depType == DependencyType::DATA_RAW || depType == DependencyType::DATA_WAR || depType == DependencyType::DATA_WAW)
-                {
-
-                    // 计算依赖延迟
-                    int depLatency = 0;
-                    if (depType == DependencyType::DATA_RAW)
-                    {
-                        depLatency = nodes[i]->latency; // RAW依赖需要等待前一条指令完成
-                    }
-
-                    graph.addDependency(nodes[i], nodes[j], depType, depLatency);
-                    dependencyCount++;
-                }
-            }
-        }
-    }
-
     // ============================================================================
-    // 6.2 控制依赖分析实现
+    // 依赖分析：控制依赖
     // ============================================================================
 
     void ARMInstructionScheduling::analyzeControlDependencies(ARMBasicBlock *bb, DependencyGraph &graph)
@@ -950,164 +1066,6 @@ namespace ARM
             controlDependencyCount += analyzeControlFlowDependencies(bb, graph);
         }
     }
-
-    // ============================================================================
-    // 6.3 内存依赖分析实现
-    // ============================================================================
-
-    void ARMInstructionScheduling::analyzeMemoryDependencies(ARMBasicBlock *bb, DependencyGraph &graph)
-    {
-        if (!bb)
-        {
-            return;
-        }
-
-        const auto &instructions = bb->getInstructions();
-
-        // 收集所有内存指令
-        std::vector<std::pair<size_t, ScheduleNode *>> memoryInstructions;
-
-        for (size_t i = 0; i < instructions.size(); ++i)
-        {
-            ARMInstruction *inst = instructions[i].get();
-            if (::ARM::InstructionSet::isMemoryOperation(static_cast<::ARM::Opcode>(inst->getType())))
-            {
-                ScheduleNode *node = graph.getNode(inst);
-                if (node)
-                {
-                    memoryInstructions.emplace_back(i, node);
-                }
-            }
-        }
-
-        int memoryDependencyCount = 0;
-
-        // 分析内存指令间的依赖关系
-        for (size_t i = 0; i < memoryInstructions.size(); ++i)
-        {
-            for (size_t j = i + 1; j < memoryInstructions.size(); ++j)
-            {
-                size_t        idx1 = memoryInstructions[i].first;
-                size_t        idx2 = memoryInstructions[j].first;
-                ScheduleNode *node1 = memoryInstructions[i].second;
-                ScheduleNode *node2 = memoryInstructions[j].second;
-
-                ARMInstruction *inst1 = instructions[idx1].get();
-                ARMInstruction *inst2 = instructions[idx2].get();
-
-                bool isStore1 = (inst1->getType() == ARMInstrType::STR || inst1->getType() == ARMInstrType::STP);
-                bool isStore2 = (inst2->getType() == ARMInstrType::STR || inst2->getType() == ARMInstrType::STP);
-                bool isLoad1 = (inst1->getType() == ARMInstrType::LDR || inst1->getType() == ARMInstrType::LDP);
-                bool isLoad2 = (inst2->getType() == ARMInstrType::LDR || inst2->getType() == ARMInstrType::LDP);
-
-                // 保守的内存依赖分析：假设所有内存访问可能有别名
-                bool           needsDependency = false;
-                DependencyType depType = DependencyType::MEMORY;
-
-                if (isStore1 && isLoad2)
-                {
-                    // Store -> Load: 可能的RAW依赖
-                    needsDependency = true;
-                }
-                else if (isLoad1 && isStore2)
-                {
-                    // Load -> Store: 可能的WAR依赖
-                    needsDependency = true;
-                }
-                else if (isStore1 && isStore2)
-                {
-                    // Store -> Store: 可能的WAW依赖
-                    needsDependency = true;
-                }
-                // Load -> Load: 通常不需要依赖，除非有副作用
-
-                if (needsDependency)
-                {
-                    graph.addDependency(node1, node2, depType, 0);
-                    memoryDependencyCount++;
-
-                    Utils::Debug::debug("ARMInstructionScheduling: 添加内存依赖 - 指令" + std::to_string(idx1) + "("
-                        + std::to_string(static_cast<int>(inst1->getType())) + ") -> 指令" + std::to_string(idx2) + "("
-                        + std::to_string(static_cast<int>(inst2->getType())) + ")");
-                }
-            }
-        }
-    }
-
-    // ============================================================================
-    // 6.4 函数调用依赖分析实现
-    // ============================================================================
-
-    void ARMInstructionScheduling::analyzeFunctionCallDependencies(ARMBasicBlock *bb, DependencyGraph &graph)
-    {
-        if (!bb)
-        {
-            return;
-        }
-
-        const auto &instructions = bb->getInstructions();
-
-        int callDependencyCount = 0;
-
-        // 查找函数调用指令
-        for (size_t i = 0; i < instructions.size(); ++i)
-        {
-            ARMInstruction *inst = instructions[i].get();
-            if (inst->getType() != ARMInstrType::BL)
-            {
-                continue;
-            }
-
-            ScheduleNode *callNode = graph.getNode(inst);
-            if (!callNode)
-            {
-                continue;
-            }
-
-            // 函数调用的依赖规则：
-            // 1. 函数调用前的所有内存操作必须完成
-            // 2. 函数调用后的所有操作必须等待调用完成
-
-            // 规则1：调用前的内存操作
-            for (size_t j = 0; j < i; ++j)
-            {
-                ARMInstruction *prevInst = instructions[j].get();
-                if (::ARM::InstructionSet::isMemoryOperation(static_cast<::ARM::Opcode>(prevInst->getType())))
-                {
-                    ScheduleNode *prevNode = graph.getNode(prevInst);
-                    if (prevNode)
-                    {
-                        graph.addDependency(prevNode, callNode, DependencyType::CONTROL, 0);
-                        callDependencyCount++;
-
-                        Utils::Debug::debug(
-                            "ARMInstructionScheduling: 添加调用前内存依赖 - 内存指令" + std::to_string(j) + " -> 调用指令" + std::to_string(i));
-                    }
-                }
-            }
-
-            // 规则2：调用后的操作
-            for (size_t j = i + 1; j < instructions.size(); ++j)
-            {
-                ARMInstruction *nextInst = instructions[j].get();
-                ScheduleNode   *nextNode = graph.getNode(nextInst);
-
-                if (nextNode)
-                {
-                    // 所有后续指令都依赖函数调用的完成
-                    graph.addDependency(callNode, nextNode, DependencyType::CONTROL, 0);
-                    callDependencyCount++;
-
-                    Utils::Debug::debug("ARMInstructionScheduling: 添加调用后依赖 - 调用指令" + std::to_string(i) + " -> 后续指令" + std::to_string(j)
-                        + "(" + std::to_string(static_cast<int>(nextInst->getType())) + ")");
-                }
-            }
-        }
-    }
-
-    // ============================================================================
-    // 6.5 控制依赖分析辅助方法实现
-    // ============================================================================
 
     int ARMInstructionScheduling::analyzeConditionCodeDependencies(ARMBasicBlock *bb, DependencyGraph &graph)
     {
@@ -1402,8 +1360,191 @@ namespace ARM
     }
 
     // ============================================================================
-    // 优先级计算辅助方法实现
+    // 依赖分析：内存依赖
     // ============================================================================
+
+    void ARMInstructionScheduling::analyzeMemoryDependencies(ARMBasicBlock *bb, DependencyGraph &graph)
+    {
+        if (!bb)
+        {
+            return;
+        }
+
+        const auto &instructions = bb->getInstructions();
+
+        // 收集所有内存指令
+        std::vector<std::pair<size_t, ScheduleNode *>> memoryInstructions;
+
+        for (size_t i = 0; i < instructions.size(); ++i)
+        {
+            ARMInstruction *inst = instructions[i].get();
+            if (::ARM::InstructionSet::isMemoryOperation(static_cast<::ARM::Opcode>(inst->getType())))
+            {
+                ScheduleNode *node = graph.getNode(inst);
+                if (node)
+                {
+                    memoryInstructions.emplace_back(i, node);
+                }
+            }
+        }
+
+        int memoryDependencyCount = 0;
+
+        // 分析内存指令间的依赖关系
+        for (size_t i = 0; i < memoryInstructions.size(); ++i)
+        {
+            for (size_t j = i + 1; j < memoryInstructions.size(); ++j)
+            {
+                size_t        idx1 = memoryInstructions[i].first;
+                size_t        idx2 = memoryInstructions[j].first;
+                ScheduleNode *node1 = memoryInstructions[i].second;
+                ScheduleNode *node2 = memoryInstructions[j].second;
+
+                ARMInstruction *inst1 = instructions[idx1].get();
+                ARMInstruction *inst2 = instructions[idx2].get();
+
+                bool isStore1 = (inst1->getType() == ARMInstrType::STR || inst1->getType() == ARMInstrType::STP);
+                bool isStore2 = (inst2->getType() == ARMInstrType::STR || inst2->getType() == ARMInstrType::STP);
+                bool isLoad1 = (inst1->getType() == ARMInstrType::LDR || inst1->getType() == ARMInstrType::LDP);
+                bool isLoad2 = (inst2->getType() == ARMInstrType::LDR || inst2->getType() == ARMInstrType::LDP);
+
+                // 保守的内存依赖分析：假设所有内存访问可能有别名
+                bool           needsDependency = false;
+                DependencyType depType = DependencyType::MEMORY;
+
+                if (isStore1 && isLoad2)
+                {
+                    // Store -> Load: 可能的RAW依赖
+                    needsDependency = true;
+                }
+                else if (isLoad1 && isStore2)
+                {
+                    // Load -> Store: 可能的WAR依赖
+                    needsDependency = true;
+                }
+                else if (isStore1 && isStore2)
+                {
+                    // Store -> Store: 可能的WAW依赖
+                    needsDependency = true;
+                }
+                // Load -> Load: 通常不需要依赖，除非有副作用
+
+                if (needsDependency)
+                {
+                    graph.addDependency(node1, node2, depType, 0);
+                    memoryDependencyCount++;
+
+                    Utils::Debug::debug("ARMInstructionScheduling: 添加内存依赖 - 指令" + std::to_string(idx1) + "("
+                        + std::to_string(static_cast<int>(inst1->getType())) + ") -> 指令" + std::to_string(idx2) + "("
+                        + std::to_string(static_cast<int>(inst2->getType())) + ")");
+                }
+            }
+        }
+    }
+
+    // ============================================================================
+    // 依赖分析：函数调用依赖
+    // ============================================================================
+
+    void ARMInstructionScheduling::analyzeFunctionCallDependencies(ARMBasicBlock *bb, DependencyGraph &graph)
+    {
+        if (!bb)
+        {
+            return;
+        }
+
+        const auto &instructions = bb->getInstructions();
+
+        int callDependencyCount = 0;
+
+        // 查找函数调用指令
+        for (size_t i = 0; i < instructions.size(); ++i)
+        {
+            ARMInstruction *inst = instructions[i].get();
+            if (inst->getType() != ARMInstrType::BL)
+            {
+                continue;
+            }
+
+            ScheduleNode *callNode = graph.getNode(inst);
+            if (!callNode)
+            {
+                continue;
+            }
+
+            // 函数调用的依赖规则：
+            // 1. 函数调用前的所有内存操作必须完成
+            // 2. 函数调用后的所有操作必须等待调用完成
+
+            // 规则1：调用前的内存操作
+            for (size_t j = 0; j < i; ++j)
+            {
+                ARMInstruction *prevInst = instructions[j].get();
+                if (::ARM::InstructionSet::isMemoryOperation(static_cast<::ARM::Opcode>(prevInst->getType())))
+                {
+                    ScheduleNode *prevNode = graph.getNode(prevInst);
+                    if (prevNode)
+                    {
+                        graph.addDependency(prevNode, callNode, DependencyType::CONTROL, 0);
+                        callDependencyCount++;
+
+                        Utils::Debug::debug(
+                            "ARMInstructionScheduling: 添加调用前内存依赖 - 内存指令" + std::to_string(j) + " -> 调用指令" + std::to_string(i));
+                    }
+                }
+            }
+
+            // 规则2：调用后的操作
+            for (size_t j = i + 1; j < instructions.size(); ++j)
+            {
+                ARMInstruction *nextInst = instructions[j].get();
+                ScheduleNode   *nextNode = graph.getNode(nextInst);
+
+                if (nextNode)
+                {
+                    // 所有后续指令都依赖函数调用的完成
+                    graph.addDependency(callNode, nextNode, DependencyType::CONTROL, 0);
+                    callDependencyCount++;
+
+                    Utils::Debug::debug("ARMInstructionScheduling: 添加调用后依赖 - 调用指令" + std::to_string(i) + " -> 后续指令" + std::to_string(j)
+                        + "(" + std::to_string(static_cast<int>(nextInst->getType())) + ")");
+                }
+            }
+        }
+    }
+
+    // ============================================================================
+    // 优先级计算
+    // ============================================================================
+
+    int ARMInstructionScheduling::calculateARMSchedulingPriority(const ARMInstruction *inst) const
+    {
+        if (!inst)
+        {
+            return 0;
+        }
+
+        int priority = 0;
+
+        // 1. 基础优先级：基于指令类型
+        int baseTypePriority = inst ? getProps(inst->getType()).typePriority : 0;
+        priority += baseTypePriority;
+
+        // 2. 延迟优先级：高延迟指令优先调度
+        int latency = inst ? getProps(inst->getType()).latency : 1;
+        int latencyPriority = latency * 5;
+        priority += latencyPriority;
+
+        // 3. 资源平衡优先级：平衡不同执行单元的使用
+        int resourcePriority = calculateResourceBalancePriority(inst);
+        priority += resourcePriority;
+
+        // 4. 双发射优先级：优先调度可以双发射的指令
+        int dualIssuePriority = calculateDualIssuePriority(inst);
+        priority += dualIssuePriority;
+
+        return priority;
+    }
 
     // 资源平衡优先级查找表
     static const std::unordered_map<ARMResourceType, int> RESOURCE_PRIORITY_MAP = {
@@ -1446,83 +1587,34 @@ namespace ARM
     }
 
     // ============================================================================
-    // 7. List Scheduling算法实现
+    // 调度辅助方法实现
     // ============================================================================
 
-    bool ARMInstructionScheduling::performListScheduling(DependencyGraph &graph)
+    bool ARMInstructionScheduling::shouldScheduleBlock(ARMBasicBlock *bb) const
     {
-
-        // 初始化资源使用表
-        resourceUsage.clear();
-        resourceUsage.resize(maxScheduleTime, std::vector<bool>(static_cast<int>(ARMResourceType::UNKNOWN) + 1, false));
-        currentScheduleTime = 0;
-
-        // 重置所有节点的调度状态（内联原resetScheduleState逻辑）
-        for (auto &node : graph.getNodes())
+        if (!bb)
         {
-            node->reset();
-        }
-
-        // 初始化Ready List
-        std::vector<ScheduleNode *> readyList = initializeReadyList(graph);
-
-        int scheduledCount = 0;
-        int totalNodes = static_cast<int>(graph.getNodes().size());
-
-        // 主调度循环
-        while (!readyList.empty() && currentScheduleTime < maxScheduleTime)
-        {
-
-            // 选择下一个要调度的节点
-            ScheduleNode *selectedNode = selectNextNode(readyList);
-            if (!selectedNode)
-            {
-                Utils::Debug::error("ARMInstructionScheduling: 无法选择节点，调度失败");
-                return false;
-            }
-
-            // 计算最早可调度时间
-            int earliestTime = calculateEarliestTime(selectedNode);
-            int scheduleTime = std::max(currentScheduleTime, earliestTime);
-
-            // 检查资源可用性
-            if (!isResourceAvailable(selectedNode, scheduleTime))
-            {
-                // 寻找下一个可用时间
-                while (scheduleTime < maxScheduleTime && !isResourceAvailable(selectedNode, scheduleTime))
-                {
-                    scheduleTime++;
-                }
-
-                if (scheduleTime >= maxScheduleTime)
-                {
-                    Utils::Debug::error("ARMInstructionScheduling: 无法找到可用资源，调度失败");
-                    return false;
-                }
-            }
-
-            // 调度节点
-            scheduleNode(selectedNode, scheduleTime);
-            scheduledCount++;
-
-            // 更新Ready List
-            updateReadyList(readyList, selectedNode);
-
-            // 更新当前时间
-            currentScheduleTime = scheduleTime + 1;
-        }
-
-        // 检查是否所有节点都被调度
-        if (scheduledCount == totalNodes)
-        {
-            return true;
-        }
-        else
-        {
-            Utils::Debug::error("ARMInstructionScheduling: List Scheduling失败，仅调度了 " + std::to_string(scheduledCount) + "/"
-                + std::to_string(totalNodes) + " 个节点");
             return false;
         }
+
+        // 跳过太小的基本块
+        if (bb->getInstructions().size() < 3)
+        {
+            return false;
+        }
+
+        // 跳过只有分支指令的基本块
+        bool hasNonBranch = false;
+        for (const auto &inst : bb->getInstructions())
+        {
+            if (!::ARM::InstructionSet::isControlFlow(static_cast<::ARM::Opcode>(inst->getType())))
+            {
+                hasNonBranch = true;
+                break;
+            }
+        }
+
+        return hasNonBranch;
     }
 
     std::vector<ScheduleNode *> ARMInstructionScheduling::initializeReadyList(const DependencyGraph &graph)
@@ -1690,110 +1782,6 @@ namespace ARM
 
         // 标记资源在指定时间被使用
         resourceUsage[time][resourceIndex] = true;
-    }
-
-    // ============================================================================
-    // 8. 调度结果应用实现
-    // ============================================================================
-
-    bool ARMInstructionScheduling::applySchedulingResults(ARMBasicBlock *block, DependencyGraph &graph)
-    {
-        if (!block)
-        {
-            return false;
-        }
-
-        // 1. 获取按调度时间排序的节点
-        std::vector<ScheduleNode *> sortedNodes = getSortedScheduledNodes(graph);
-
-        if (sortedNodes.empty())
-        {
-            return true;
-        }
-
-        // 3. 重新排列基本块中的指令序列
-
-        // 获取基本块的指令向量引用
-        auto &instructions = block->getInstructions();
-
-        if (instructions.size() != sortedNodes.size())
-        {
-            Utils::Debug::error("ARMInstructionScheduling: 指令数量不匹配 - 基本块: " + std::to_string(instructions.size())
-                + ", 调度节点: " + std::to_string(sortedNodes.size()));
-            return false;
-        }
-
-        // 创建新的指令序列，按调度顺序排列
-        std::vector<std::unique_ptr<ARMInstruction>> newInstructions;
-        newInstructions.reserve(sortedNodes.size());
-
-        // 创建指令指针到索引的映射
-        std::unordered_map<ARMInstruction *, size_t> instrToIndex;
-        for (size_t i = 0; i < instructions.size(); ++i)
-        {
-            instrToIndex[instructions[i].get()] = i;
-        }
-
-        // 按调度顺序重新排列指令
-        int reorderedCount = 0; // 统计真正重排的指令数量
-
-        for (size_t i = 0; i < sortedNodes.size(); ++i)
-        {
-            ScheduleNode *node = sortedNodes[i];
-            if (!node || !node->instruction)
-            {
-                continue;
-            }
-
-            // 找到对应的指令在原序列中的位置
-            auto it = instrToIndex.find(node->instruction);
-            if (it == instrToIndex.end())
-            {
-                Utils::Debug::error("ARMInstructionScheduling: 无法找到指令在原序列中的位置");
-                return false;
-            }
-
-            size_t originalIndex = it->second;
-
-            // 只有当新位置与原位置不同时才输出重排信息
-            if (i != originalIndex)
-            {
-                // 获取指令类型的可读名称
-                std::string instName = ::ARM::InstructionSet::getOpcodeName(node->instruction->getType());
-
-                Utils::Debug::debug("ARMInstructionScheduling: 重排指令 " + std::to_string(i) + " - " + instName
-                    + " (类型:" + std::to_string(static_cast<int>(node->instruction->getType())) + ")"
-                    + ", 调度时间: " + std::to_string(node->scheduleTime) + ", 原位置: " + std::to_string(originalIndex));
-                reorderedCount++;
-            }
-
-            // 移动指令到新序列
-            newInstructions.push_back(std::move(instructions[originalIndex]));
-        }
-
-        // 输出总结性日志
-        if (reorderedCount > 0)
-        {
-            Utils::Debug::debug("ARMInstructionScheduling: 指令重排完成，共重排了 " + std::to_string(reorderedCount) + " 条指令");
-        }
-        else
-        {
-            Utils::Debug::debug("ARMInstructionScheduling: 指令顺序已是最优，无需重排");
-        }
-
-        // 4. 更新基本块的指令序列
-        try
-        {
-            // 用新序列替换原序列
-            instructions = std::move(newInstructions);
-        }
-        catch (const std::exception &e)
-        {
-            Utils::Debug::error("ARMInstructionScheduling: 基本块更新失败: " + std::string(e.what()));
-            return false;
-        }
-
-        return true;
     }
 
     std::vector<ScheduleNode *> ARMInstructionScheduling::getSortedScheduledNodes(const DependencyGraph &graph)
