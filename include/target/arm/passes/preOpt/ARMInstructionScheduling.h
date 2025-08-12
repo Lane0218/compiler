@@ -136,20 +136,7 @@ struct Dependency {
  */
 class ARMSchedulingModel {
 public:
-    /**
-     * @brief 获取指令延迟 (基于Cortex-A53)
-     */
-    static int getLatency(ARMInstruction* inst);
 
-    /**
-     * @brief 获取指令使用的资源类型
-     */
-    static ARMResourceType getResourceType(ARMInstruction* inst);
-
-    /**
-     * @brief 获取指令吞吐量 (每周期发射数)
-     */
-    static int getThroughput(ARMInstruction* inst);
 
     /**
      * @brief 检查两个指令是否有资源冲突
@@ -161,15 +148,7 @@ public:
      */
     static int getResourceCapacity(ARMResourceType resType);
 
-    /**
-     * @brief 检查指令是否可以双发射
-     */
-    static bool canDualIssue(ARMInstruction* inst);
 
-    /**
-     * @brief 获取指令的发射端口偏好
-     */
-    static std::vector<ARMResourceType> getPreferredPorts(ARMInstruction* inst);
 
     /**
      * @brief 计算两个指令间的最小间隔
@@ -181,10 +160,7 @@ public:
      */
     static bool isHighLatencyInstruction(ARMInstruction* inst);
 
-    /**
-     * @brief 获取指令的微操作数量
-     */
-    static int getMicroOpCount(ARMInstruction* inst);
+
 
     /**
      * @brief 获取Cortex-A53的流水线深度
@@ -426,20 +402,7 @@ private:
 
 
 
-    /**
-     * @brief 判断指令是否影响标志位
-     */
-    static bool affectsFlags(ARMInstruction* inst);
 
-    /**
-     * @brief 判断指令是否依赖标志位
-     */
-    static bool dependsOnFlags(ARMInstruction* inst);
-
-    /**
-     * @brief 判断指令是否有副作用
-     */
-    static bool hasSideEffects(ARMInstruction* inst);
 
     /**
      * @brief 分析条件码依赖（CMP -> 条件指令）
@@ -482,10 +445,7 @@ private:
     // 优先级计算辅助方法
     // ============================================================================
 
-    /**
-     * @brief 计算指令类型基础优先级
-     */
-    int calculateInstructionTypePriority(const ARMInstruction* inst) const;
+
 
     /**
      * @brief 计算延迟优先级

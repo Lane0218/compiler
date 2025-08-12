@@ -19,6 +19,108 @@ namespace Target {
 namespace ARM {
 
 // ============================================================================
+// 指令属性表驱动系统
+// ============================================================================
+
+/**
+ * @brief 指令属性结构体
+ * 包含指令调度所需的所有属性信息
+ */
+struct InstructionProperties {
+    int latency;                                    // 指令延迟（周期数）
+    ARMResourceType resourceType;                   // 使用的执行单元类型
+    int throughput;                                 // 吞吐量（每周期可发射数量）
+    bool canDualIssue;                             // 是否支持双发射
+    bool affectsFlags;                             // 是否影响标志位
+    bool dependsOnFlags;                           // 是否依赖标志位
+    bool hasSideEffects;                           // 是否有副作用
+    int typePriority;                              // 指令类型优先级
+};
+
+/**
+ * @brief 指令属性表
+ * 基于ARM Cortex-A53的实际特性配置
+ */
+static const std::unordered_map<ARMInstrType, InstructionProperties> INSTRUCTION_PROPS = {
+    // 简单整数算术指令 - 1周期，可双发射
+    {ARMInstrType::ADD,  {1, ARMResourceType::INTEGER_ALU0, 2, true,  false, false, false, 10}},
+    {ARMInstrType::SUB,  {1, ARMResourceType::INTEGER_ALU0, 2, true,  false, false, false, 10}},
+    {ARMInstrType::MOV,  {1, ARMResourceType::INTEGER_ALU0, 2, true,  false, false, false, 10}},
+    {ARMInstrType::MOVZ, {1, ARMResourceType::INTEGER_ALU0, 2, true,  false, false, false, 10}},
+    {ARMInstrType::MOVK, {1, ARMResourceType::INTEGER_ALU0, 2, true,  false, false, false, 10}},
+    {ARMInstrType::MOVN, {1, ARMResourceType::INTEGER_ALU0, 2, true,  false, false, false, 10}},
+    {ARMInstrType::NEG,  {1, ARMResourceType::INTEGER_ALU0, 2, true,  false, false, false, 10}},
+    {ARMInstrType::ADRP, {1, ARMResourceType::LOAD_STORE,   1, true,  false, false, false, 10}},
+
+    // 比较和条件指令
+    {ARMInstrType::CMP,   {1, ARMResourceType::INTEGER_ALU0, 2, true,  true,  false, false, 10}},
+    {ARMInstrType::FCMP,  {1, ARMResourceType::NEON_SIMD,    1, false, true,  false, false, 10}},
+    {ARMInstrType::CSET,  {1, ARMResourceType::INTEGER_ALU0, 1, false, false, true,  false, 10}},
+
+    // 乘法和除法指令 - 高延迟，不可双发射
+    {ARMInstrType::MUL,  {2,  ARMResourceType::INTEGER_MUL, 1, false, false, false, false, 50}},
+    {ARMInstrType::SDIV, {19, ARMResourceType::INTEGER_MUL, 1, false, false, false, false, 100}},
+
+    // 内存访问指令 - 2周期延迟，有副作用
+    {ARMInstrType::LDR, {2, ARMResourceType::LOAD_STORE, 1, true,  false, false, false, 30}},
+    {ARMInstrType::STR, {1, ARMResourceType::LOAD_STORE, 1, true,  false, false, true,  20}},
+    {ARMInstrType::LDP, {2, ARMResourceType::LOAD_STORE, 1, false, false, false, false, 30}},
+    {ARMInstrType::STP, {1, ARMResourceType::LOAD_STORE, 1, false, false, false, true,  20}},
+
+    // 分支指令 - 最低优先级，有副作用
+    {ARMInstrType::B,     {1, ARMResourceType::BRANCH, 1, false, false, false, true, 1}},
+    {ARMInstrType::BCOND, {1, ARMResourceType::BRANCH, 1, false, false, true,  true, 1}},
+    {ARMInstrType::BL,    {1, ARMResourceType::BRANCH, 1, false, false, false, true, 1}},
+    {ARMInstrType::RET,   {1, ARMResourceType::BRANCH, 1, false, false, false, true, 1}},
+    {ARMInstrType::CBZ,   {1, ARMResourceType::BRANCH, 1, false, false, false, true, 1}},
+    {ARMInstrType::CBNZ,  {1, ARMResourceType::BRANCH, 1, false, false, false, true, 1}},
+
+    // NEON/SIMD指令
+    {ARMInstrType::LD1,    {2, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 30}},
+    {ARMInstrType::ST1,    {1, ARMResourceType::NEON_SIMD, 1, false, false, false, true,  20}},
+    {ARMInstrType::VFADD,  {3, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 40}},
+    {ARMInstrType::VFSUB,  {3, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 40}},
+    {ARMInstrType::VFMUL,  {4, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 60}},
+    {ARMInstrType::VFDIV,  {10, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 80}},
+
+    // 浮点指令
+    {ARMInstrType::FADD,   {2, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 40}},
+    {ARMInstrType::FSUB,   {2, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 40}},
+    {ARMInstrType::FMUL,   {3, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 60}},
+    {ARMInstrType::FDIV,   {8, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 80}},
+    {ARMInstrType::FMOV,   {2, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 40}},
+    {ARMInstrType::FABS,   {2, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 40}},
+    {ARMInstrType::FNEG,   {2, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 40}},
+    {ARMInstrType::FCVT,   {3, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 50}},
+    {ARMInstrType::SCVTF,  {3, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 50}},
+    {ARMInstrType::FCVTZS, {3, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 50}},
+
+    // NEON向量指令
+    {ARMInstrType::VFADD,  {2, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 40}},
+    {ARMInstrType::VFSUB,  {2, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 40}},
+    {ARMInstrType::VFMUL,  {3, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 60}},
+    {ARMInstrType::VFDIV,  {8, ARMResourceType::NEON_SIMD, 1, false, false, false, false, 80}},
+};
+
+/**
+ * @brief 获取指令属性
+ * @param type 指令类型
+ * @return 指令属性引用
+ * @throws 如果指令类型未定义则报错
+ */
+inline const InstructionProperties& getProps(ARMInstrType type) {
+    auto it = INSTRUCTION_PROPS.find(type);
+    if (it != INSTRUCTION_PROPS.end()) {
+        return it->second;
+    }
+
+    // 未定义的指令类型，报错
+    Utils::Debug::error("ARMInstructionScheduling: 未定义的指令类型: " +
+                       std::to_string(static_cast<int>(type)) +
+                       " (" + ::ARM::InstructionSet::getOpcodeName(static_cast<::ARM::Opcode>(type)) + ")");
+}
+
+// ============================================================================
 // ScheduleNode 实现
 // ============================================================================
 
@@ -287,189 +389,21 @@ int DependencyGraph::calculateRegisterPressure() const {
 // ARMSchedulingModel 实现
 // ============================================================================
 
-int ARMSchedulingModel::getLatency(ARMInstruction* inst) {
-    if (!inst) {
-        return 1;
-    }
 
-    // 基于ARM Cortex-A53的实际延迟
-    switch (inst->getType()) {
-        // 简单整数算术 - 1周期
-        case ARMInstrType::ADD:
-        case ARMInstrType::SUB:
-        case ARMInstrType::MOV:
-        case ARMInstrType::MOVZ:
-        case ARMInstrType::MOVK:
-        case ARMInstrType::MOVN:
-        case ARMInstrType::NEG:
-        case ARMInstrType::CMP:
-        case ARMInstrType::CSET:
-        case ARMInstrType::ADRP:
-            return 1;
-
-        // 整数乘法 - 2周期 (Cortex-A53优化)
-        case ARMInstrType::MUL:
-            return 2;
-
-        // 整数除法 - 3-35周期 (取平均值)
-        case ARMInstrType::SDIV:
-            return 19;
-
-        // 内存访问延迟
-        case ARMInstrType::LDR:
-        case ARMInstrType::LDP:
-        case ARMInstrType::LD1:
-            return 2; // L1缓存命中，Cortex-A53较短流水线
-        case ARMInstrType::STR:
-        case ARMInstrType::STP:
-        case ARMInstrType::ST1:
-            return 1; // Store可以流水线化
-
-        // 浮点指令 - 2-4周期
-        case ARMInstrType::FADD:
-        case ARMInstrType::FSUB:
-        case ARMInstrType::FCMP:
-        case ARMInstrType::FMOV:
-        case ARMInstrType::FABS:
-        case ARMInstrType::FNEG:
-            return 2;
-        case ARMInstrType::FMUL:
-            return 3;
-        case ARMInstrType::FDIV:
-            return 8; // 浮点除法较慢
-        case ARMInstrType::FCVT:
-        case ARMInstrType::SCVTF:
-        case ARMInstrType::FCVTZS:
-            return 3;
-
-        // NEON向量指令 - 2-4周期
-        case ARMInstrType::VFADD:
-        case ARMInstrType::VFSUB:
-            return 2;
-        case ARMInstrType::VFMUL:
-            return 3;
-        case ARMInstrType::VFDIV:
-            return 8;
-
-        // 分支指令 - 1周期 (预测正确时)
-        case ARMInstrType::B:
-        case ARMInstrType::BCOND:
-        case ARMInstrType::BL:
-        case ARMInstrType::RET:
-        case ARMInstrType::CBZ:
-        case ARMInstrType::CBNZ:
-            return 1;
-
-        default:
-            Utils::Debug::error("ARMSchedulingModel: 未识别的指令类型在getLatency: " +
-                               std::to_string(static_cast<int>(inst->getType())));
-            return 1;
-    }
-}
-
-ARMResourceType ARMSchedulingModel::getResourceType(ARMInstruction* inst) {
-    if (!inst) {
-        return ARMResourceType::INTEGER_ALU0;
-    }
-
-    switch (inst->getType()) {
-        // 整数乘法器 (使用专用乘法单元)
-        case ARMInstrType::MUL:
-        case ARMInstrType::SDIV:
-            return ARMResourceType::INTEGER_MUL;
-
-        // 内存访问单元
-        case ARMInstrType::LDR:
-        case ARMInstrType::STR:
-        case ARMInstrType::LDP:
-        case ARMInstrType::STP:
-        case ARMInstrType::ADRP:
-            return ARMResourceType::LOAD_STORE;
-
-        // NEON向量单元
-        case ARMInstrType::LD1:
-        case ARMInstrType::ST1:
-        case ARMInstrType::VFADD:
-        case ARMInstrType::VFSUB:
-        case ARMInstrType::VFMUL:
-        case ARMInstrType::VFDIV:
-            return ARMResourceType::NEON_SIMD;
-
-        // 分支单元
-        case ARMInstrType::B:
-        case ARMInstrType::BCOND:
-        case ARMInstrType::BL:
-        case ARMInstrType::RET:
-        case ARMInstrType::CBZ:
-        case ARMInstrType::CBNZ:
-            return ARMResourceType::BRANCH;
-
-        // 简单算术指令 - 可以在ALU0或ALU1执行
-        case ARMInstrType::ADD:
-        case ARMInstrType::SUB:
-        case ARMInstrType::MOV:
-        case ARMInstrType::MOVZ:
-        case ARMInstrType::MOVK:
-        case ARMInstrType::MOVN:
-        case ARMInstrType::NEG:
-        case ARMInstrType::CMP:
-        case ARMInstrType::CSET:
-            return ARMResourceType::INTEGER_ALU0; // 优先使用ALU0
-
-        // 浮点指令 - 使用浮点单元（映射到ALU1）
-        case ARMInstrType::FADD:
-        case ARMInstrType::FSUB:
-        case ARMInstrType::FMUL:
-        case ARMInstrType::FDIV:
-        case ARMInstrType::FABS:
-        case ARMInstrType::FNEG:
-        case ARMInstrType::FMOV:
-        case ARMInstrType::FCMP:
-        case ARMInstrType::FCVT:
-        case ARMInstrType::SCVTF:
-        case ARMInstrType::FCVTZS:
-            return ARMResourceType::INTEGER_ALU1; // 浮点单元
-
-        default:
-            Utils::Debug::error("ARMSchedulingModel: 未识别的指令类型在getResourceType: " +
-                               std::to_string(static_cast<int>(inst->getType())));
-            return ARMResourceType::INTEGER_ALU0;
-    }
-}
-
-int ARMSchedulingModel::getThroughput(ARMInstruction* inst) {
-    if (!inst) {
-        return 1;
-    }
-
-    // 大多数指令每周期可发射1条
-    switch (inst->getType()) {
-        case ARMInstrType::MOV:
-        case ARMInstrType::MOVZ:
-        case ARMInstrType::MOVK:
-        case ARMInstrType::MOVN:
-        case ARMInstrType::ADD:
-        case ARMInstrType::SUB:
-        case ARMInstrType::NEG:
-        case ARMInstrType::CMP:
-        case ARMInstrType::CSET:
-            return 2; // 可能有多个执行单元
-        default:
-            return 1;
-    }
-}
 
 bool ARMSchedulingModel::hasResourceConflict(ARMInstruction* inst1, ARMInstruction* inst2) {
     if (!inst1 || !inst2) {
         return false;
     }
 
-    ARMResourceType res1 = getResourceType(inst1);
-    ARMResourceType res2 = getResourceType(inst2);
+    ARMResourceType res1 = getProps(inst1->getType()).resourceType;
+    ARMResourceType res2 = getProps(inst2->getType()).resourceType;
 
     // 同一类型资源冲突
     if (res1 == res2) {
-        return getThroughput(inst1) + getThroughput(inst2) > getResourceCapacity(res1);
+        int throughput1 = getProps(inst1->getType()).throughput;
+        int throughput2 = getProps(inst2->getType()).throughput;
+        return throughput1 + throughput2 > getResourceCapacity(res1);
     }
 
     return false;
@@ -496,142 +430,7 @@ int ARMSchedulingModel::getResourceCapacity(ARMResourceType resType) {
     }
 }
 
-bool ARMSchedulingModel::canDualIssue(ARMInstruction* inst) {
-    if (!inst) {
-        return false;
-    }
 
-    // 基于Cortex-A53的双发射规则
-    switch (inst->getType()) {
-        // 这些指令不能双发射
-        case ARMInstrType::SDIV:  // 除法指令
-        case ARMInstrType::MUL:   // 乘法指令 (占用专用单元)
-        case ARMInstrType::FDIV:  // 浮点除法
-        case ARMInstrType::VFDIV: // 向量浮点除法
-            return false;
-
-        // 分支指令通常不与其他指令双发射
-        case ARMInstrType::B:
-        case ARMInstrType::BCOND:
-        case ARMInstrType::BL:
-        case ARMInstrType::RET:
-        case ARMInstrType::CBZ:
-        case ARMInstrType::CBNZ:
-            return false;
-
-        // 简单ALU指令可以双发射
-        case ARMInstrType::ADD:
-        case ARMInstrType::SUB:
-        case ARMInstrType::MOV:
-        case ARMInstrType::MOVZ:
-        case ARMInstrType::MOVK:
-        case ARMInstrType::MOVN:
-        case ARMInstrType::NEG:
-        case ARMInstrType::CMP:
-        case ARMInstrType::CSET:
-        case ARMInstrType::ADRP:
-            return true;
-
-        // Load/Store指令可以与简单ALU指令双发射
-        case ARMInstrType::LDR:
-        case ARMInstrType::STR:
-        case ARMInstrType::LDP:
-        case ARMInstrType::STP:
-            return true;
-
-        // 浮点指令可以双发射（除了除法）
-        case ARMInstrType::FADD:
-        case ARMInstrType::FSUB:
-        case ARMInstrType::FMUL:
-        case ARMInstrType::FABS:
-        case ARMInstrType::FNEG:
-        case ARMInstrType::FMOV:
-        case ARMInstrType::FCMP:
-        case ARMInstrType::FCVT:
-        case ARMInstrType::SCVTF:
-        case ARMInstrType::FCVTZS:
-            return true;
-
-        // NEON向量指令可以双发射（除了除法）
-        case ARMInstrType::LD1:
-        case ARMInstrType::ST1:
-        case ARMInstrType::VFADD:
-        case ARMInstrType::VFSUB:
-        case ARMInstrType::VFMUL:
-            return true;
-
-        default:
-            Utils::Debug::error("ARMSchedulingModel: 未识别的指令类型在canDualIssue: " +
-                               std::to_string(static_cast<int>(inst->getType())));
-            return false; // 对未知指令保守处理
-    }
-}
-
-std::vector<ARMResourceType> ARMSchedulingModel::getPreferredPorts(ARMInstruction* inst) {
-    if (!inst) {
-        return {ARMResourceType::INTEGER_ALU0};
-    }
-
-    switch (inst->getType()) {
-        case ARMInstrType::MUL:
-        case ARMInstrType::SDIV:
-            return {ARMResourceType::INTEGER_MUL};
-
-        case ARMInstrType::LDR:
-        case ARMInstrType::STR:
-        case ARMInstrType::LDP:
-        case ARMInstrType::STP:
-        case ARMInstrType::ADRP:
-            return {ARMResourceType::LOAD_STORE};
-
-        case ARMInstrType::LD1:
-        case ARMInstrType::ST1:
-        case ARMInstrType::VFADD:
-        case ARMInstrType::VFSUB:
-        case ARMInstrType::VFMUL:
-        case ARMInstrType::VFDIV:
-            return {ARMResourceType::NEON_SIMD};
-
-        case ARMInstrType::B:
-        case ARMInstrType::BCOND:
-        case ARMInstrType::BL:
-        case ARMInstrType::RET:
-        case ARMInstrType::CBZ:
-        case ARMInstrType::CBNZ:
-            return {ARMResourceType::BRANCH};
-
-        // 浮点指令使用ALU1
-        case ARMInstrType::FADD:
-        case ARMInstrType::FSUB:
-        case ARMInstrType::FMUL:
-        case ARMInstrType::FDIV:
-        case ARMInstrType::FABS:
-        case ARMInstrType::FNEG:
-        case ARMInstrType::FMOV:
-        case ARMInstrType::FCMP:
-        case ARMInstrType::FCVT:
-        case ARMInstrType::SCVTF:
-        case ARMInstrType::FCVTZS:
-            return {ARMResourceType::INTEGER_ALU1};
-
-        // 简单ALU指令可以在两个ALU上执行
-        case ARMInstrType::ADD:
-        case ARMInstrType::SUB:
-        case ARMInstrType::MOV:
-        case ARMInstrType::MOVZ:
-        case ARMInstrType::MOVK:
-        case ARMInstrType::MOVN:
-        case ARMInstrType::NEG:
-        case ARMInstrType::CMP:
-        case ARMInstrType::CSET:
-            return {ARMResourceType::INTEGER_ALU0, ARMResourceType::INTEGER_ALU1};
-
-        default:
-            Utils::Debug::error("ARMSchedulingModel: 未识别的指令类型在getPreferredPorts: " +
-                               std::to_string(static_cast<int>(inst->getType())));
-            return {ARMResourceType::INTEGER_ALU0};
-    }
-}
 
 int ARMSchedulingModel::getMinimumInterval(ARMInstruction* inst1, ARMInstruction* inst2) {
     if (!inst1 || !inst2) {
@@ -639,8 +438,9 @@ int ARMSchedulingModel::getMinimumInterval(ARMInstruction* inst1, ARMInstruction
     }
 
     // 特殊情况：高延迟指令后的间隔
-    if (isHighLatencyInstruction(inst1)) {
-        return getLatency(inst1);
+    int latency1 = getProps(inst1->getType()).latency;
+    if (latency1 > 2) { // 高延迟指令
+        return latency1;
     }
 
     // Load-Use延迟
@@ -649,7 +449,8 @@ int ARMSchedulingModel::getMinimumInterval(ARMInstruction* inst1, ARMInstruction
     }
 
     // 分支指令后的间隔
-    if (getResourceType(inst1) == ARMResourceType::BRANCH) {
+    ARMResourceType res1 = getProps(inst1->getType()).resourceType;
+    if (res1 == ARMResourceType::BRANCH) {
         return 1;
     }
 
@@ -661,73 +462,11 @@ bool ARMSchedulingModel::isHighLatencyInstruction(ARMInstruction* inst) {
         return false;
     }
 
-    int latency = getLatency(inst);
+    int latency = getProps(inst->getType()).latency;
     return latency > 2; // 延迟超过2周期的指令被认为是高延迟
 }
 
-int ARMSchedulingModel::getMicroOpCount(ARMInstruction* inst) {
-    if (!inst) {
-        return 1;
-    }
 
-    // Cortex-A53大多数指令都是单微操作
-    switch (inst->getType()) {
-        case ARMInstrType::SDIV:
-            return 19; // 除法指令需要多个微操作
-
-        case ARMInstrType::MUL:
-            return 2; // 乘法指令
-
-        case ARMInstrType::LDP:
-        case ARMInstrType::STP:
-            return 2; // 配对指令需要2个微操作
-
-        case ARMInstrType::FDIV:
-        case ARMInstrType::VFDIV:
-            return 8; // 浮点除法需要多个微操作
-
-        // 大多数指令都是单微操作
-        case ARMInstrType::ADD:
-        case ARMInstrType::SUB:
-        case ARMInstrType::MOV:
-        case ARMInstrType::MOVZ:
-        case ARMInstrType::MOVK:
-        case ARMInstrType::MOVN:
-        case ARMInstrType::NEG:
-        case ARMInstrType::CMP:
-        case ARMInstrType::CSET:
-        case ARMInstrType::LDR:
-        case ARMInstrType::STR:
-        case ARMInstrType::ADRP:
-        case ARMInstrType::B:
-        case ARMInstrType::BCOND:
-        case ARMInstrType::BL:
-        case ARMInstrType::RET:
-        case ARMInstrType::CBZ:
-        case ARMInstrType::CBNZ:
-        case ARMInstrType::FADD:
-        case ARMInstrType::FSUB:
-        case ARMInstrType::FMUL:
-        case ARMInstrType::FABS:
-        case ARMInstrType::FNEG:
-        case ARMInstrType::FMOV:
-        case ARMInstrType::FCMP:
-        case ARMInstrType::FCVT:
-        case ARMInstrType::SCVTF:
-        case ARMInstrType::FCVTZS:
-        case ARMInstrType::LD1:
-        case ARMInstrType::ST1:
-        case ARMInstrType::VFADD:
-        case ARMInstrType::VFSUB:
-        case ARMInstrType::VFMUL:
-            return 1;
-
-        default:
-            Utils::Debug::error("ARMSchedulingModel: 未识别的指令类型在getMicroOps: " +
-                               std::to_string(static_cast<int>(inst->getType())));
-            return 1;
-    }
-}
 
 
 
@@ -843,7 +582,7 @@ int ARMInstructionScheduling::calculateARMSchedulingPriority(const ARMInstructio
     int priority = 0;
 
     // 1. 基础优先级：基于指令类型
-    int baseTypePriority = calculateInstructionTypePriority(inst);
+    int baseTypePriority = inst ? getProps(inst->getType()).typePriority : 0;
     priority += baseTypePriority;
     Utils::Debug::debug("ARMInstructionScheduling: 指令类型基础优先级: " + std::to_string(baseTypePriority));
 
@@ -1316,9 +1055,10 @@ void ARMInstructionScheduling::analyzeDataDependencies(ARMBasicBlock* bb, Depend
         if (node) {
             nodes.push_back(node);
             // 设置节点属性
-            node->latency = ARMSchedulingModel::getLatency(inst.get());
-            node->resourceType = ARMSchedulingModel::getResourceType(inst.get());
-            node->canDualIssue = ARMSchedulingModel::canDualIssue(inst.get());
+            const auto& props = getProps(inst->getType());
+            node->latency = props.latency;
+            node->resourceType = props.resourceType;
+            node->canDualIssue = props.canDualIssue;
         }
     }
 
@@ -1360,104 +1100,7 @@ void ARMInstructionScheduling::analyzeDataDependencies(ARMBasicBlock* bb, Depend
 
 
 
-bool ARMInstructionScheduling::affectsFlags(ARMInstruction* inst) {
-    if (!inst) {
-        return false;
-    }
 
-    switch (inst->getType()) {
-        case ARMInstrType::CMP:    // 比较指令设置标志位
-        case ARMInstrType::FCMP:   // 浮点比较指令设置标志位
-            return true;
-        default:
-            return false;
-    }
-}
-
-bool ARMInstructionScheduling::dependsOnFlags(ARMInstruction* inst) {
-    if (!inst) {
-        return false;
-    }
-
-    switch (inst->getType()) {
-        case ARMInstrType::BCOND:  // 条件分支依赖标志位
-        case ARMInstrType::CSET:   // 条件设置依赖标志位
-            return true;
-        case ARMInstrType::CBZ:    // CBZ/CBNZ依赖寄存器值，不是标志位
-        case ARMInstrType::CBNZ:
-            return false;
-        default:
-            return false;
-    }
-}
-
-bool ARMInstructionScheduling::hasSideEffects(ARMInstruction* inst) {
-    if (!inst) {
-        return false;
-    }
-
-    switch (inst->getType()) {
-        // 内存操作有副作用
-        case ARMInstrType::STR:
-        case ARMInstrType::STP:
-        case ARMInstrType::LDR:
-        case ARMInstrType::LDP:
-        case ARMInstrType::LD1:
-        case ARMInstrType::ST1:
-        case ARMInstrType::ADRP:
-            return true;
-
-        // 函数调用有副作用
-        case ARMInstrType::BL:
-            return true;
-
-        // 分支指令影响控制流
-        case ARMInstrType::B:
-        case ARMInstrType::BCOND:
-        case ARMInstrType::CBZ:
-        case ARMInstrType::CBNZ:
-        case ARMInstrType::RET:
-            return true;
-
-        // 影响标志位的指令
-        case ARMInstrType::CMP:
-        case ARMInstrType::FCMP:
-            return true;
-
-        // 纯计算指令通常没有副作用
-        case ARMInstrType::ADD:
-        case ARMInstrType::SUB:
-        case ARMInstrType::MUL:
-        case ARMInstrType::SDIV:
-        case ARMInstrType::NEG:
-        case ARMInstrType::MOV:
-        case ARMInstrType::MOVZ:
-        case ARMInstrType::MOVK:
-        case ARMInstrType::MOVN:
-        case ARMInstrType::CSET:
-        case ARMInstrType::FADD:
-        case ARMInstrType::FSUB:
-        case ARMInstrType::FMUL:
-        case ARMInstrType::FDIV:
-        case ARMInstrType::FABS:
-        case ARMInstrType::FNEG:
-        case ARMInstrType::FMOV:
-        case ARMInstrType::FCVT:
-        case ARMInstrType::SCVTF:
-        case ARMInstrType::FCVTZS:
-        case ARMInstrType::VFADD:
-        case ARMInstrType::VFSUB:
-        case ARMInstrType::VFMUL:
-        case ARMInstrType::VFDIV:
-            return false;
-
-        default:
-            Utils::Debug::error("ARMInstructionScheduling: 未识别的指令类型在hasSideEffects: " +
-                               std::to_string(static_cast<int>(inst->getType())));
-            // 对未知指令保守处理，认为有副作用
-            return true;
-    }
-}
 
 // ============================================================================
 // 控制依赖分析实现
@@ -1655,7 +1298,7 @@ int ARMInstructionScheduling::analyzeConditionCodeDependencies(ARMBasicBlock* bb
     // 查找影响标志位的指令和依赖标志位的指令
     for (size_t i = 0; i < instructions.size(); ++i) {
         ARMInstruction* inst1 = instructions[i].get();
-        if (!affectsFlags(inst1)) {
+        if (!(inst1 && getProps(inst1->getType()).affectsFlags)) {
             continue;
         }
 
@@ -1670,7 +1313,7 @@ int ARMInstructionScheduling::analyzeConditionCodeDependencies(ARMBasicBlock* bb
         // 查找后续依赖标志位的指令
         for (size_t j = i + 1; j < instructions.size(); ++j) {
             ARMInstruction* inst2 = instructions[j].get();
-            if (!dependsOnFlags(inst2)) {
+            if (!(inst2 && getProps(inst2->getType()).dependsOnFlags)) {
                 continue;
             }
 
@@ -1798,7 +1441,9 @@ int ARMInstructionScheduling::addConservativeSchedulingConstraints(ARMBasicBlock
             ARMInstruction* inst2 = instructions[j].get();
 
             // 如果任一指令可能有副作用，添加依赖
-            if (hasSideEffects(inst1) || hasSideEffects(inst2)) {
+            bool sideEffect1 = inst1 ? getProps(inst1->getType()).hasSideEffects : true;
+            bool sideEffect2 = inst2 ? getProps(inst2->getType()).hasSideEffects : true;
+            if (sideEffect1 || sideEffect2) {
                 ScheduleNode* node1 = graph.getNode(inst1);
                 ScheduleNode* node2 = graph.getNode(inst2);
 
@@ -1910,7 +1555,7 @@ int ARMInstructionScheduling::addSuccessorBasedConstraints(ARMBasicBlock* bb, De
         // 在有分支的基本块中，确保条件设置指令在分支指令之前
         for (size_t i = 0; i < instructions.size(); ++i) {
             ARMInstruction* inst1 = instructions[i].get();
-            if (affectsFlags(inst1)) {
+            if (inst1 && getProps(inst1->getType()).affectsFlags) {
                 ScheduleNode* producer = graph.getNode(inst1);
                 if (!producer) continue;
 
@@ -1938,94 +1583,14 @@ int ARMInstructionScheduling::addSuccessorBasedConstraints(ARMBasicBlock* bb, De
 // 优先级计算辅助方法实现
 // ============================================================================
 
-int ARMInstructionScheduling::calculateInstructionTypePriority(const ARMInstruction* inst) const {
-    if (!inst) {
-        return 0;
-    }
 
-    // 基于ARM Cortex-A53的指令类型优先级
-    switch (inst->getType()) {
-        // 高优先级：高延迟指令应该尽早调度
-        case ARMInstrType::SDIV:
-            Utils::Debug::debug("ARMInstructionScheduling: 除法指令 - 高优先级");
-            return 100; // 除法指令延迟最高，优先级最高
-
-        case ARMInstrType::MUL:
-            Utils::Debug::debug("ARMInstructionScheduling: 乘法指令 - 中高优先级");
-            return 50; // 乘法指令延迟较高
-
-        // 中等优先级：Load指令
-        case ARMInstrType::LDR:
-        case ARMInstrType::LDP:
-        case ARMInstrType::LD1:
-            Utils::Debug::debug("ARMInstructionScheduling: Load指令 - 中等优先级");
-            return 30; // Load指令有延迟，但可以流水线化
-
-        // 中低优先级：浮点指令
-        case ARMInstrType::FADD:
-        case ARMInstrType::FSUB:
-        case ARMInstrType::FMUL:
-        case ARMInstrType::FDIV:
-        case ARMInstrType::FABS:
-        case ARMInstrType::FNEG:
-        case ARMInstrType::FMOV:
-        case ARMInstrType::FCVT:
-        case ARMInstrType::SCVTF:
-        case ARMInstrType::FCVTZS:
-        case ARMInstrType::VFADD:
-        case ARMInstrType::VFSUB:
-        case ARMInstrType::VFMUL:
-        case ARMInstrType::VFDIV:
-            Utils::Debug::debug("ARMInstructionScheduling: 浮点/向量指令 - 中低优先级");
-            return 20;
-
-        // 低优先级：简单整数指令
-        case ARMInstrType::ADD:
-        case ARMInstrType::SUB:
-        case ARMInstrType::MOV:
-        case ARMInstrType::MOVZ:
-        case ARMInstrType::MOVK:
-        case ARMInstrType::MOVN:
-        case ARMInstrType::NEG:
-        case ARMInstrType::CSET:
-        case ARMInstrType::ADRP:
-            Utils::Debug::debug("ARMInstructionScheduling: 简单整数指令 - 低优先级");
-            return 10;
-
-        // 最低优先级：Store和分支指令
-        case ARMInstrType::STR:
-        case ARMInstrType::STP:
-        case ARMInstrType::ST1:
-            Utils::Debug::debug("ARMInstructionScheduling: Store指令 - 最低优先级");
-            return 5; // Store指令可以延迟执行
-
-        case ARMInstrType::CMP:
-        case ARMInstrType::FCMP:
-            Utils::Debug::debug("ARMInstructionScheduling: 比较指令 - 低优先级");
-            return 8;
-
-        case ARMInstrType::B:
-        case ARMInstrType::BCOND:
-        case ARMInstrType::BL:
-        case ARMInstrType::CBZ:
-        case ARMInstrType::CBNZ:
-        case ARMInstrType::RET:
-            Utils::Debug::debug("ARMInstructionScheduling: 分支指令 - 最低优先级");
-            return 1; // 分支指令通常在最后执行
-
-        default:
-            Utils::Debug::error("ARMInstructionScheduling: 未识别的指令类型在calculateInstructionTypePriority: " +
-                               std::to_string(static_cast<int>(inst->getType())));
-            return 10;
-    }
-}
 
 int ARMInstructionScheduling::calculateLatencyPriority(const ARMInstruction* inst) const {
     if (!inst) {
         return 0;
     }
 
-    int latency = ARMSchedulingModel::getLatency(const_cast<ARMInstruction*>(inst));
+    int latency = getProps(inst->getType()).latency;
 
     // 延迟越高，优先级越高（权重系数为5）
     int latencyPriority = latency * 5;
@@ -2041,7 +1606,7 @@ int ARMInstructionScheduling::calculateResourceBalancePriority(const ARMInstruct
         return 0;
     }
 
-    ARMResourceType resourceType = ARMSchedulingModel::getResourceType(const_cast<ARMInstruction*>(inst));
+    ARMResourceType resourceType = getProps(inst->getType()).resourceType;
 
     // 基于Cortex-A53的资源平衡策略
     int resourcePriority = 0;
@@ -2092,7 +1657,7 @@ int ARMInstructionScheduling::calculateDualIssuePriority(const ARMInstruction* i
         return 0;
     }
 
-    bool canDualIssue = ARMSchedulingModel::canDualIssue(const_cast<ARMInstruction*>(inst));
+    bool canDualIssue = getProps(inst->getType()).canDualIssue;
 
     int dualIssuePriority = 0;
     if (canDualIssue) {
@@ -2337,7 +1902,7 @@ bool ARMInstructionScheduling::isResourceAvailable(ScheduleNode* node, int time)
         return false;
     }
 
-    ARMResourceType resourceType = ARMSchedulingModel::getResourceType(node->instruction);
+    ARMResourceType resourceType = node->instruction ? getProps(node->instruction->getType()).resourceType : ARMResourceType::INTEGER_ALU0;
     int resourceIndex = static_cast<int>(resourceType);
 
     // 检查资源在指定时间是否可用
@@ -2355,7 +1920,7 @@ void ARMInstructionScheduling::updateResourceUsage(ScheduleNode* node, int time)
         return;
     }
 
-    ARMResourceType resourceType = ARMSchedulingModel::getResourceType(node->instruction);
+    ARMResourceType resourceType = node->instruction ? getProps(node->instruction->getType()).resourceType : ARMResourceType::INTEGER_ALU0;
     int resourceIndex = static_cast<int>(resourceType);
 
     // 标记资源在指定时间被使用
