@@ -42,6 +42,8 @@ private:
 
     // 跨基本块CSE
     bool performGlobalCSE(sysy::Function* function, int& eliminatedCount);
+    bool hasSideEffectsBetweenBlocks(sysy::Instruction* first, sysy::Instruction* second);
+    bool hasSideEffects(sysy::Instruction* inst);
 
     // 哈希表：表达式字符串 -> 指令
     std::unordered_map<std::string, sysy::Instruction*> exprTable;

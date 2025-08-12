@@ -375,11 +375,16 @@ bool CSE::performGlobalCSE(sysy::Function* function, int& eliminatedCount) {
 
                 // 简单的支配性检查：只有当现有指令在第一个基本块时才替换
                 if (existingInst->getParent() == firstBB) {
-                    std::cout << "[CSE] ✅ 跨基本块消除重复表达式: " << key << std::endl;
-                    inst->replaceAllUsesWith(existingInst);
-                    toDelete.push_back(inst);
-                    eliminatedCount++;
-                    changed = true;
+                    // 额外安全检查：确保没有副作用操作在两个指令之间
+                    if (hasSideEffectsBetweenBlocks(existingInst, inst)) {
+                        std::cout << "[CSE] ⚠️  跨基本块CSE被阻止：存在副作用操作" << std::endl;
+                    } else {
+                        std::cout << "[CSE] ✅ 跨基本块消除重复表达式: " << key << std::endl;
+                        inst->replaceAllUsesWith(existingInst);
+                        toDelete.push_back(inst);
+                        eliminatedCount++;
+                        changed = true;
+                    }
                 }
             }
         }
@@ -391,6 +396,55 @@ bool CSE::performGlobalCSE(sysy::Function* function, int& eliminatedCount) {
     }
 
     return changed;
+}
+
+// 检查两个指令之间是否有副作用操作
+bool CSE::hasSideEffectsBetweenBlocks(sysy::Instruction* first, sysy::Instruction* second) {
+    if (!first || !second) return true;
+
+    auto* firstBB = first->getParent();
+    auto* secondBB = second->getParent();
+
+    if (!firstBB || !secondBB) return true;
+
+    // 如果在同一个基本块中，检查指令之间是否有副作用
+    if (firstBB == secondBB) {
+        bool foundFirst = false;
+        for (auto& instPtr : firstBB->getInstructions()) {
+            auto* inst = instPtr.get();
+
+            if (inst == first) {
+                foundFirst = true;
+                continue;
+            }
+
+            if (inst == second) {
+                break;
+            }
+
+            if (foundFirst && hasSideEffects(inst)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // 跨基本块的情况：保守地假设有副作用
+    // 这里可以进行更复杂的分析，但为了安全起见，我们保守处理
+    return true;
+}
+
+// 检查指令是否有副作用
+bool CSE::hasSideEffects(sysy::Instruction* inst) {
+    if (!inst) return false;
+
+    switch (inst->getKind()) {
+        case sysy::Value::kStore:
+        case sysy::Value::kCall:
+            return true;
+        default:
+            return false;
+    }
 }
 
 } // namespace IRpass
