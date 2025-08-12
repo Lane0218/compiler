@@ -875,8 +875,15 @@ namespace ARM
             {
                 if (operand.isRegister())
                 {
+                    // 直接的寄存器操作数
                     int regNum = static_cast<int>(operand.getValue());
                     usedRegs.insert(regNum);
+                }
+                else if (operand.isMemory())
+                {
+                    // 内存操作数，提取基址寄存器
+                    int baseReg = static_cast<int>(operand.getValue());
+                    usedRegs.insert(baseReg);
                 }
             }
             break;
