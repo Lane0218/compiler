@@ -374,6 +374,8 @@ public:
                 case MachineOpcode::PHI:
                 case MachineOpcode::SELECT:
                 case MachineOpcode::ALLOCA:
+                case MachineOpcode::ADRP:
+                case MachineOpcode::ADRPL:
                     return true;
                     
                 default:

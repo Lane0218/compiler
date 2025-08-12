@@ -10,6 +10,7 @@ set(MIR_PASS_SOURCES
     MachineBlockMerging.cpp
     RegisterCoalescing.cpp
     ExpressionDecomposition.cpp
+    GlobalArrayAccessOptimization.cpp
 )
 
 set(MIR_PASS_HEADERS
@@ -19,6 +20,7 @@ set(MIR_PASS_HEADERS
     ${CMAKE_SOURCE_DIR}/include/mir/passes/MachineBlockMerging.h
     ${CMAKE_SOURCE_DIR}/include/mir/passes/RegisterCoalescing.h
     ${CMAKE_SOURCE_DIR}/include/mir/passes/ExpressionDecomposition.h
+    ${CMAKE_SOURCE_DIR}/include/mir/passes/GlobalArrayAccessOptimization.h
 )
 
 # 创建静态库

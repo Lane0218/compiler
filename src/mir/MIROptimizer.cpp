@@ -3,6 +3,7 @@
 #include "Debug.h"
 #include "passes/MachinePeephole.h"
 #include "passes/ExpressionDecomposition.h"
+#include "passes/GlobalArrayAccessOptimization.h"
 #include <iostream>
 #include <algorithm>
 
@@ -153,12 +154,15 @@ void MIROptimizer::setupPasses() {
 
     // 添加调试信息，打印MIR指令类型
 
-    // 只启用表达式分解优化Pass，其他Pass禁用以避免段错误
+    // 启用优化Pass
 
-    // 1. 表达式分解优化 - 重新启用，用于减少寄存器压力
+    // 1. 全局数组访存优化 - 消除冗余的全局数组地址计算
+    addPass(std::make_unique<GlobalArrayAccessOptimizationPass>());
+
+    // 2. 表达式分解优化 - 用于减少寄存器压力
     addPass(std::make_unique<ExpressionDecompositionPass>());
 
-    // 暂时禁用所有其他Pass（MachinePeephole等会导致段错误）
+    // 暂时禁用其他可能导致问题的Pass
 }
 
 // 活跃变量分析信息访问
