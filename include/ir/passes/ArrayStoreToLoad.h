@@ -53,11 +53,32 @@ private:
     bool processBasicBlock(sysy::BasicBlock* block);
 
     /**
+     * @brief 生成指针的唯一标识符
+     * @param pointer 指针值
+     * @return 唯一标识符字符串
+     */
+    std::string getPointerKey(sysy::Value* pointer);
+
+    /**
      * @brief 生成GEP指令的唯一标识符
      * @param gep GEP指令
      * @return 唯一标识符字符串
      */
     std::string getGEPKey(sysy::GetElementPtrInst* gep);
+
+    /**
+     * @brief 生成GEP指令的语义标识符（基于地址语义而不是指令本身）
+     * @param gep GEP指令
+     * @return 语义标识符字符串
+     */
+    std::string getSemanticGEPKey(sysy::GetElementPtrInst* gep);
+
+    /**
+     * @brief 消除重复的GEP指令
+     * @param function 要处理的函数
+     * @return 是否发生了修改
+     */
+    bool eliminateDuplicateGEPs(sysy::Function* function);
 
     /**
      * @brief 检查两个GEP指令是否访问相同的内存位置
@@ -73,6 +94,12 @@ private:
      * @return 是否可能修改内存
      */
     bool mayModifyMemory(sysy::Instruction* inst);
+
+    /**
+     * @brief 安全地删除指令
+     * @param inst 要删除的指令
+     */
+    void removeInstructionSafe(sysy::Instruction* inst);
 
     // 安全的指令删除辅助方法
     void removeInstruction(sysy::Instruction* inst);
