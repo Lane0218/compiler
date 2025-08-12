@@ -372,10 +372,7 @@ private:
     bool hasARMResourceConflict(const ARMInstruction* inst1,
                                const ARMInstruction* inst2) const;
 
-    /**
-     * @brief 获取ARM64指令延迟
-     */
-    int getARMInstructionLatency(const ARMInstruction* inst) const;
+
 
     // ============================================================================
     // 内部辅助方法
@@ -386,10 +383,7 @@ private:
      */
     bool shouldScheduleBlock(ARMBasicBlock* bb) const;
 
-    /**
-     * @brief 判断指令是否为分支指令
-     */
-    static bool isBranchInstruction(ARMInstruction* inst);
+
 
     // ============================================================================
     // 依赖分析辅助方法
@@ -430,20 +424,7 @@ private:
      */
     void analyzeFunctionCallDependencies(ARMBasicBlock* bb, DependencyGraph& graph);
 
-    /**
-     * @brief 判断指令是否为内存指令
-     */
-    static bool isMemoryInstruction(ARMInstruction* inst);
 
-    /**
-     * @brief 判断指令是否为函数调用指令
-     */
-    static bool isCallInstruction(ARMInstruction* inst);
-
-    /**
-     * @brief 判断指令是否为条件指令
-     */
-    static bool isConditionalInstruction(ARMInstruction* inst);
 
     /**
      * @brief 判断指令是否影响标志位
