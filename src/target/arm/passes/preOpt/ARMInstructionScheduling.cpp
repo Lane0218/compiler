@@ -1610,6 +1610,16 @@ namespace ARM
             return false;
         }
 
+        
+        // 对于超大基本块，跳过指令调度避免性能问题
+        if (bb->getInstructions().size() > 1000)
+        {
+            Utils::Debug::debug("ARMInstructionScheduling: 指令数量过多(" +
+                              std::to_string(bb->getInstructions().size()) +
+                              ")，跳过指令调度避免性能问题");
+            return false;
+        }
+
         // 跳过只有分支指令的基本块
         bool hasNonBranch = false;
         for (const auto &inst : bb->getInstructions())
