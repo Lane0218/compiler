@@ -4,6 +4,20 @@
 #include "IRPassManager.h"
 #include <map>
 #include <string>
+#include <vector>
+#include <memory>
+#include <unordered_map>
+
+namespace sysy {
+    class Function;
+    class BasicBlock;
+    class Instruction;
+    class StoreInst;
+    class LoadInst;
+    class GetElementPtrInst;
+    class Value;
+    class ConstantValue;
+}
 
 namespace IRpass {
 
@@ -52,6 +66,16 @@ private:
      * @return 是否可能修改内存
      */
     bool mayModifyMemory(sysy::Instruction* inst);
+
+    // 安全的指令删除辅助方法
+    void removeInstruction(sysy::Instruction* inst);
+
+    // 数组访问优化相关方法
+    bool optimizeArrayAccess(sysy::Function* function);
+    bool optimizeGEPInstructions(sysy::Function* function);
+    bool optimizeLoadInstructions(sysy::Function* function);
+    std::string getLoadKey(sysy::LoadInst* load);
+    bool optimizeAndReplaceGEPInstructions(sysy::Function* function);
 };
 
 } // namespace IRpass
