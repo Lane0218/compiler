@@ -258,33 +258,6 @@ public:
      */
     std::vector<ScheduleNode*> getRootNodes() const;
 
-    /**
-     * @brief 获取没有后继的节点（叶节点）
-     */
-    std::vector<ScheduleNode*> getLeafNodes() const;
-
-    /**
-     * @brief 计算图的总关键路径长度
-     */
-    int calculateTotalCriticalPath() const;
-
-    /**
-     * @brief 验证图的一致性
-     */
-    bool validateGraph() const;
-
-    /**
-     * @brief 获取可以双发射的节点对
-     */
-    std::vector<std::pair<ScheduleNode*, ScheduleNode*>> getDualIssueablePairs() const;
-
-    /**
-     * @brief 计算寄存器压力
-     */
-    int calculateRegisterPressure() const;
-
-
-
 private:
     std::vector<std::unique_ptr<ScheduleNode>> nodes;
     std::vector<Dependency> dependencies;
@@ -366,14 +339,6 @@ private:
      */
     int calculateARMSchedulingPriority(const ARMInstruction* inst) const;
 
-    /**
-     * @brief 检查ARM64特定的资源冲突
-     */
-    bool hasARMResourceConflict(const ARMInstruction* inst1,
-                               const ARMInstruction* inst2) const;
-
-
-
     // ============================================================================
     // 内部辅助方法
     // ============================================================================
@@ -423,23 +388,6 @@ private:
      * @brief 分析基本块内的函数调用依赖
      */
     void analyzeFunctionCallDependencies(ARMBasicBlock* bb, DependencyGraph& graph);
-
-
-
-    /**
-     * @brief 判断指令是否影响标志位
-     */
-    static bool affectsFlags(ARMInstruction* inst);
-
-    /**
-     * @brief 判断指令是否依赖标志位
-     */
-    static bool dependsOnFlags(ARMInstruction* inst);
-
-    /**
-     * @brief 判断指令是否有副作用
-     */
-    static bool hasSideEffects(ARMInstruction* inst);
 
     /**
      * @brief 分析条件码依赖（CMP -> 条件指令）
@@ -524,14 +472,13 @@ private:
     /**
      * @brief 调度一个节点到指定时间
      */
-    void scheduleNode(ScheduleNode* node, int scheduleTime, DependencyGraph& graph);
+    void scheduleNode(ScheduleNode* node, int scheduleTime);
 
     /**
      * @brief 更新Ready List，添加新的可调度节点
      */
     void updateReadyList(std::vector<ScheduleNode*>& readyList,
-                        ScheduleNode* scheduledNode,
-                        const DependencyGraph& graph);
+                        ScheduleNode* scheduledNode);
 
     /**
      * @brief 计算节点的最早可调度时间
