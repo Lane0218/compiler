@@ -6,6 +6,7 @@
 #include "ARMPreRegAllocOptimizer.h"
 #include "passes/ARMPreRegAllocPasses.h"
 #include "passes/preOpt/ARMPreRegAllocInstructionCombining.h"
+#include "passes/preOpt/ARMInstructionScheduling.h"
 #include "Debug.h"
 #include <algorithm>
 
@@ -40,9 +41,15 @@ bool ARMPreRegAllocOptimizer::optimize(ARMModule* module, int optLevel) {
         }
 
         for (auto& pass : passes) {
+            Utils::Debug::debug("ARMPreRegAllocOptimizer: 检查Pass " + pass->getName() +
+                               " (optLevel=" + std::to_string(optLevel) +
+                               ", minOptLevel=" + std::to_string(pass->getMinOptLevel()) + ")");
             if (!shouldRunPass(pass.get(), optLevel)) {
+                Utils::Debug::debug("ARMPreRegAllocOptimizer: 跳过Pass " + pass->getName());
                 continue;
             }
+            Utils::Debug::debug("ARMPreRegAllocOptimizer: 执行Pass " + pass->getName() +
+                               " 在函数 " + func->getName());
 
             try {
                 bool changed = pass->runOnFunction(func.get());
@@ -68,7 +75,10 @@ bool ARMPreRegAllocOptimizer::optimize(ARMModule* module, int optLevel) {
 
 void ARMPreRegAllocOptimizer::addPass(std::unique_ptr<PreRegAllocPass> pass) {
     if (pass) {
+        Utils::Debug::debug("ARMPreRegAllocOptimizer: 添加Pass - " + pass->getName());
         passes.push_back(std::move(pass));
+    } else {
+        Utils::Debug::debug("ARMPreRegAllocOptimizer: 尝试添加nullptr Pass，跳过");
     }
 }
 
@@ -77,16 +87,16 @@ void ARMPreRegAllocOptimizer::initDefaultPasses(int optLevel) {
 
     if (optLevel >= 1) {
         // 基础优化Pass
-        addPass(PreRegAllocPassFactory::createInstructionCombining());
-        addPass(PreRegAllocPassFactory::createPeepholeOptimization());
+        addPass(PreRegAllocPassFactory::createInstructionScheduling());
+        // addPass(PreRegAllocPassFactory::createInstructionCombining());
+        // addPass(PreRegAllocPassFactory::createPeepholeOptimization());
     }
 
     if (optLevel >= 2) {
         // 高级优化Pass
-        addPass(PreRegAllocPassFactory::createPreRegAllocMachineCodePeephole());
-        addPass(PreRegAllocPassFactory::createConditionalExecutionOptimization());
-        addPass(PreRegAllocPassFactory::createVirtualRegisterCoalescing());
-        addPass(PreRegAllocPassFactory::createInstructionScheduling());
+        // addPass(PreRegAllocPassFactory::createPreRegAllocMachineCodePeephole());
+        // addPass(PreRegAllocPassFactory::createConditionalExecutionOptimization());
+        // addPass(PreRegAllocPassFactory::createVirtualRegisterCoalescing());
     }
 
     if (dependencyCheckEnabled) {
@@ -197,8 +207,8 @@ std::unique_ptr<PreRegAllocPass> PreRegAllocPassFactory::createVirtualRegisterCo
 }
 
 std::unique_ptr<PreRegAllocPass> PreRegAllocPassFactory::createInstructionScheduling() {
-    // 暂时返回nullptr，等待具体实现
-    return nullptr;
+    Utils::Debug::debug("PreRegAllocPassFactory: 创建ARMInstructionScheduling Pass");
+    return std::make_unique<ARMInstructionScheduling>();
 }
 
 std::unique_ptr<PreRegAllocPass> PreRegAllocPassFactory::createPass(const std::string& passName) {
