@@ -1,8 +1,8 @@
 #pragma once
 
-#include "ir/IRPassManager.h"
-#include "ir/analysis/LoopAnalysis.h"
-#include "ir/IR.h"
+#include "IRPassManager.h"
+#include "analysis/LoopAnalysis.h"
+#include "IR.h"
 
 namespace IRpass {
 

@@ -34,7 +34,7 @@ bool IROptimizer::optimize(sysy::Module *module,bool enableenableAllOpt) {
     }
     // 注意：不需要单独创建infoManager，IRPassManager已经创建了
     // 2. 设置默认Pass
-    setupDefaultPasses();
+    setupDefaultPasses(enableenableAllOpt);
 
     // 3. 执行优化流程
     bool changed = passManager->runOnModule(module);
