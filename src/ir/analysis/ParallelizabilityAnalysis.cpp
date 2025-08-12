@@ -1,4 +1,4 @@
-#include "ir/analysis/ParallelizabilityAnalysis.h"
+#include "analysis/ParallelizabilityAnalysis.h"
 #include <algorithm>
 #include <unordered_set>
 

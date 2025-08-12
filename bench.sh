@@ -454,7 +454,7 @@ find_and_test_syfiles() {
         fi
 
         # 非GCC基准测试模式：编译我们的编译器 - 使用唯一文件名避免冲突
-        timeout $TIMEOUT_SECONDS ./build/bin/compiler "$syfile" --enable-ir-opt --no-output-dir -o temp_file/test_results/${basename}_test_output.s > /dev/null 2>&1
+        timeout $TIMEOUT_SECONDS ./build/bin/compiler "$syfile" --enable-all-opt --no-output-dir -o temp_file/test_results/${basename}_test_output.s > /dev/null 2>&1
         compile_exit_code=$?
 
         if [ $compile_exit_code -eq 124 ]; then

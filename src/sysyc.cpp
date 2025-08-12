@@ -455,7 +455,7 @@ int main(int argc, char **argv)
         // MIR优化
         if (optLevel & OPT_MIR) {
             MIR::MIROptimizer mirOptimizer;
-            //mirOptimizer.optimize(machineModule.get());
+            mirOptimizer.optimize(machineModule.get());
         }
 
 

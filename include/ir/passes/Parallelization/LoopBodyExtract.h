@@ -1,9 +1,9 @@
 #pragma once
 
-#include "ir/IRPassManager.h"
-#include "ir/IR.h"
-#include "ir/passes/Parallelization/LoopSimplify.h"
-#include "ir/analysis/ParallelizabilityAnalysis.h"
+#include "IRPassManager.h"
+#include "IR.h"
+#include "passes/Parallelization/LoopSimplify.h"
+#include "analysis/ParallelizabilityAnalysis.h"
 #include <vector>
 #include <map>
 #include <set>

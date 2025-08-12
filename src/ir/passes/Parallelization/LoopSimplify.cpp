@@ -1,5 +1,5 @@
-#include "ir/passes/Parallelization/LoopSimplify.h"
-#include "ir/IRBuilder.h"
+#include "passes/Parallelization/LoopSimplify.h"
+#include "IRBuilder.h"
 #include "Debug.h"
 #include <iostream>
 #include <algorithm>
