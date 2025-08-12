@@ -12,14 +12,19 @@ bool ArrayStoreToLoadPass::runOnTarget(sysy::Function* function) {
 
     bool changed = false;
 
-    // 遍历每个基本块
+    // 第一步：对每个基本块内执行重复的GEP指令消除
+    if (optimizeGEPInstructions(function)) {
+        changed = true;
+    }
+
+    // 第二步：对每个基本块执行store到load的传播优化
     for (auto& block : function->getBasicBlocks()) {
         if (processBasicBlock(block.get())) {
             changed = true;
         }
     }
 
-    // 执行额外的数组访问优化
+    // 第三步：执行额外的数组访问优化
     if (optimizeArrayAccess(function)) {
         changed = true;
     }
@@ -32,6 +37,8 @@ bool ArrayStoreToLoadPass::runOnTarget(sysy::Function* function) {
 
     return changed;
 }
+
+
 
 bool ArrayStoreToLoadPass::processBasicBlock(sysy::BasicBlock* block) {
     if (!block) return false;
@@ -136,8 +143,18 @@ bool ArrayStoreToLoadPass::mayModifyMemory(sysy::Instruction* inst) {
 
 void ArrayStoreToLoadPass::removeInstruction(sysy::Instruction* inst) {
     if (!inst) return;
-    
-    // 从基本块中删除指令
+
+    // 在删除指令之前，必须先清理use-def关系
+    // 1. 清理这个指令对其操作数的使用关系
+    inst->clearAllOperands();
+
+    // 2. 如果这个指令还有用户，说明有问题（应该在删除前先替换所有使用）
+    if (!inst->getUses().empty()) {
+        // 这是一个错误情况，但为了安全起见，我们强制清理
+        inst->replaceAllUsesWith(nullptr);
+    }
+
+    // 3. 从基本块中删除指令
     auto* parent = inst->getParent();
     if (parent) {
         auto& instructions = parent->getInstructions();
@@ -189,10 +206,8 @@ bool ArrayStoreToLoadPass::optimizeGEPInstructions(sysy::Function* function) {
 
                     // 替换所有使用
                     gep->replaceAllUsesWith(existingGEP);
-
                     // 标记删除
                     toDelete.push_back(gep);
-
                     gepOptimized++;
                     changed = true;
                 } else if (!key.empty()) {

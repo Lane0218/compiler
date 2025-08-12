@@ -39,6 +39,13 @@ public:
 
 private:
     /**
+     * @brief 在单个基本块内消除重复的GEP指令
+     * @param block 要处理的基本块
+     * @return 是否发生了修改
+     */
+    bool eliminateDuplicateGEPInBlock(sysy::BasicBlock* block);
+
+    /**
      * @brief 在单个基本块内进行Store-to-Load传播
      * @param block 要处理的基本块
      * @return 是否发生了修改
