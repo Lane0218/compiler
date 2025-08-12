@@ -84,6 +84,7 @@ test_statistics.csv
 temp_file/test_results/test_output
 temp_file/test_results/gcc_performance_cache.txt
 temp_file/test_results/gcc_benchmark_statistics.csv
+temp_file/test_results/performance_statistics.csv
 
 # 例外规则
 !/.vscode*
