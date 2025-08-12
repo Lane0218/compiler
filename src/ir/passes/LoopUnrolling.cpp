@@ -1207,6 +1207,32 @@ skip_epilogue:
         }
     }
 
+    // 先清理要删除基本块中的指令，避免use-def链损坏
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 清理要删除基本块中的指令");
+    for (auto* block : toDelete) {
+        if (!block) continue;
+
+        // 清理该基本块中所有指令的use-def关系
+        for (auto& inst : block->getInstructions()) {
+            if (!inst) continue;
+
+            // 如果这个指令有映射的新值，使用replaceAllUsesWith
+            if (valueMapping.count(inst.get())) {
+                sysy::Value* newValue = valueMapping[inst.get()];
+                if (newValue && newValue != inst.get()) {
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 替换指令的所有使用");
+                    inst->replaceAllUsesWith(newValue);
+                }
+            }
+
+            // 清理该指令的所有操作数引用（使用方清理）
+            // 使用clearAllOperands来正确断开use-def关系
+            if (auto* user = dynamic_cast<sysy::User*>(inst.get())) {
+                user->clearAllOperands();
+            }
+        }
+    }
+
     // 遍历所有基本块，更新引用了要删除块中值的指令
     for (auto& block : func->getBasicBlocks()) {
         if (!block) continue;
@@ -1217,15 +1243,6 @@ skip_epilogue:
         }
 
         for (auto& inst : block->getInstructions()) {
-            // 更新指令的操作数
-            for (int i = 0; i < inst->getNumOperands(); ++i) {
-                sysy::Value* operand = inst->getOperand(i);
-                if (valueMapping.count(operand)) {
-                    inst->setOperand(i, valueMapping[operand]);
-                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 更新指令操作数：原值 -> 新值");
-                }
-            }
-
             // 特别处理PHI节点
             if (inst->getKind() == sysy::Value::kPhi) {
                 auto* phi = static_cast<sysy::PhiInst*>(inst.get());
@@ -1247,6 +1264,7 @@ skip_epilogue:
             }
         }
     }
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完成所有基本块的引用更新");
 
     // 1. 先清理所有PHI节点中对要删除基本块的引用
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 清理PHI节点中的引用");

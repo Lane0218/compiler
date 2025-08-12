@@ -19,7 +19,7 @@ set(IR_PASSES_SOURCES
     LoopLICM.cpp
     LoopStrengthReduction.cpp
     LoopOptimization.cpp
-    LoopPeeling.cpp
+    # LoopPeeling.cpp  # 暂时禁用，有编译错误
     LoopUnrolling.cpp
     # 添加并行化Pass（暂时禁用有编译错误的文件）
     Parallelization/LoopSimplify.cpp

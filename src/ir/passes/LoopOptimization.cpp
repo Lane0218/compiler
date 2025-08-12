@@ -61,7 +61,7 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
         // 运行强度削弱优化
         StrengthReduction(function, loopObjs);
 
-        //runLoopUnroll(function, passInfo);
+        runLoopUnroll(function, passInfo);
          passInfo->refresh(function);
 
         return true;
