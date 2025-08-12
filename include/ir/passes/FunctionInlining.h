@@ -44,6 +44,9 @@ private:
     bool isSafeGlobalStore(sysy::GlobalValue* global, sysy::Function* f);
     bool isExternalMemoryStore(sysy::Value* ptr);
 
+    // 常量参数检查
+    bool hasAllConstantArgumentCallSites(sysy::Function* f, sysy::Module* m);
+
     // —— 执行 —— 
     bool inlineFunction(sysy::Function* callee, sysy::Module* m);
     bool inlineAt(sysy::CallInst* call);                     // 只处理单BB/单返回函数
