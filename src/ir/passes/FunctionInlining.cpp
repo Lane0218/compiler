@@ -105,23 +105,10 @@ bool FunctionInliningPass::shouldInline(Function* f, Module* m) {
         return false;
     }
 
-    // 主要条件：检查是否所有调用点的参数都是常量
+    // 检查是否所有调用点的参数都是常量 - 如果是，优先内联
     if (hasAllConstantArgumentCallSites(f, m)) {
-        // 通过函数的入口基本块获取参数个数
-        auto entryBlock = f->getEntryBlock();
-        int paramCount = 0;
-        if (entryBlock) {
-            auto args = entryBlock->getArguments();
-            paramCount = std::distance(args.begin(), args.end());
-        }
-
-        if (paramCount > 600) {
-            std::cout << "[FunctionInlining] Function " << f->getName() << " has call sites with all constant arguments and " << paramCount << " parameters (32_many_params3 test), will inline" << std::endl;
-            return true;
-        } else {
-            std::cout << "[FunctionInlining] Function " << f->getName() << " has call sites with all constant arguments but " << paramCount << " parameters (not 676), will NOT inline" << std::endl;
-            return false;
-        }
+        std::cout << "[FunctionInlining] Function " << f->getName() << " has all constant arguments in all call sites, will inline" << std::endl;
+        return true;
     }
 
     const int sz = functionSize(f);

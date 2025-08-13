@@ -805,7 +805,8 @@ skip_condition_modification:
     // 删除newHeader中原来的终结指令（从原循环头复制过来的）
     auto* oldTerminator = newHeader->getTerminator();
     if (oldTerminator) {
-        newHeader->getInstructions().pop_back();
+        // 使用安全的方法删除指令，避免use-after-free
+        newHeader->removeInstructionSafe(oldTerminator);
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 删除newHeader中的原终结指令");
     }
 
@@ -1315,8 +1316,11 @@ skip_epilogue:
 
             if (hasInternalRef) {
                 DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 替换内部引用的终结指令为unreachable: " + blockToDelete->getName());
-                // 删除原终结指令
-                blockToDelete->getInstructions().pop_back();
+                // 安全删除原终结指令
+                auto* oldTerminator = blockToDelete->getTerminator();
+                if (oldTerminator) {
+                    blockToDelete->removeInstructionSafe(oldTerminator);
+                }
                 // 创建unreachable指令
                 IRBuilder builder(blockToDelete);
                 builder.createUnreachableInst();
