@@ -45,7 +45,6 @@ set(IR_PASSES_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopLICM.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopStrengthReduction.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopOptimization.h
-    ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopPeeling.h
     # 添加并行化Pass头文件（暂时禁用有编译错误的文件）
     ${CMAKE_SOURCE_DIR}/include/ir/passes/Parallelization/LoopSimplify.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/Parallelization/LoopBodyExtract.h
