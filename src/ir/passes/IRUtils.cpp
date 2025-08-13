@@ -222,12 +222,18 @@ std::unique_ptr<sysy::Instruction> cloneInstruction(const sysy::Instruction* ins
     }
     
     if (!newInst) return nullptr;
-    
-    // 从临时块中移除指令并设置父块为 nullptr
-    tempBlock->getInstructions().pop_back();
-    newInst->setParent(nullptr);
-    
-    return std::unique_ptr<sysy::Instruction>(newInst);
+
+    // 安全地从临时块中移除指令并设置父块为 nullptr
+    auto& instructions = tempBlock->getInstructions();
+    if (!instructions.empty()) {
+        // 释放unique_ptr的所有权，但不删除对象
+        auto lastInst = std::move(instructions.back());
+        instructions.pop_back();
+        newInst->setParent(nullptr);
+        return lastInst;
+    }
+
+    return nullptr;
 }
 
 
