@@ -1,5 +1,20 @@
 #!/bin/bash
 
+# 清理临时文件的函数
+cleanup_temp_files() {
+    echo "正在清理临时文件..."
+    rm -f temp_file/test_results/*_test_output.s      # 汇编文件
+    rm -f temp_file/test_results/*_test_output        # 可执行文件
+    rm -f temp_file/test_results/*.actual             # 实际输出文件
+    rm -f temp_file/test_results/*.actual.norm        # 标准化实际输出文件
+    rm -f temp_file/test_results/*.expected.norm      # 标准化期望输出文件
+    rm -f temp_file/test_results/*_stderr.tmp         # stderr临时文件
+    echo "临时文件清理完成"
+}
+
+# 设置信号处理器，确保脚本被中断时也能清理临时文件
+trap cleanup_temp_files EXIT INT TERM
+
 # 显示帮助信息
 show_help() {
     echo "用法: $0 [选项]"
@@ -77,6 +92,9 @@ fi
 
 # 确保测试结果目录存在
 mkdir -p temp_file/test_results
+
+# 清理之前可能残留的临时文件
+cleanup_temp_files
 
 # GCC缓存文件路径
 GCC_CACHE_FILE="temp_file/test_results/gcc_performance_cache.txt"
@@ -633,9 +651,7 @@ find_and_test_syfiles() {
 # 开始递归查找和测试
 find_and_test_syfiles "testdata"
 
-# 清理临时汇编文件 - 清理所有测试用例的临时文件
-rm -f temp_file/test_results/*_test_output.s
-rm -f temp_file/test_results/*_test_output
+# 清理临时文件将由EXIT trap自动处理
 
 # 计算总耗时
 end_time=$(date +%s)

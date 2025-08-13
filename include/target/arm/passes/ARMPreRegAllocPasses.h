@@ -179,48 +179,7 @@ private:
     std::unordered_map<int, int> coalescingMap;
 };
 
-/**
- * @brief ARM指令调度Pass
- *
- * 针对ARM64流水线特性进行指令调度优化。
- * 这需要了解ARM64的具体流水线结构，是ARM特有的优化。
- */
-class ARMInstructionScheduling : public PreRegAllocPass {
-public:
-    bool runOnFunction(ARMFunction* func) override;
-    std::string getName() const override {
-        return "ARMInstructionScheduling";
-    }
-    int getMinOptLevel() const override { return 2; }
-    int getPriority() const override { return 50; }
-
-private:
-    /**
-     * @brief 构建ARM64特定的依赖图
-     */
-    void buildARMDependencyGraph(ARMBasicBlock* block);
-
-    /**
-     * @brief 执行ARM64优化的列表调度
-     */
-    bool performARMListScheduling(ARMBasicBlock* block);
-
-    /**
-     * @brief 计算ARM64指令的调度优先级
-     */
-    int calculateARMSchedulingPriority(const ARMInstruction* inst) const;
-
-    /**
-     * @brief 检查ARM64特定的资源冲突
-     */
-    bool hasARMResourceConflict(const ARMInstruction* inst1,
-                               const ARMInstruction* inst2) const;
-
-    /**
-     * @brief 获取ARM64指令延迟
-     */
-    int getARMInstructionLatency(const ARMInstruction* inst) const;
-};
+// 注意：ARMInstructionScheduling 现在在 preOpt/ARMInstructionScheduling.h 中定义
 
 } // namespace ARM
 } // namespace Target
