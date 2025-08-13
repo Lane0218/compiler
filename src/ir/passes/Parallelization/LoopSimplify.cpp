@@ -30,9 +30,20 @@ bool LoopSimplifyPass::runOnTarget(sysy::Function* function) {
 }
 
 bool LoopSimplifyPass::initializeAnalysis(sysy::Function* function) {
-    LoopAnalysis analyzer;
-    loopInfo_ = analyzer.build(function);
-    return loopInfo_ != nullptr;
+    // 使用PassInfo中的循环分析信息
+    if (passInfo) {
+        std::cout << "[LoopSimplify] 使用PassInfo获取循环分析信息..." << std::endl;
+        passInfo->ensureFresh(function);
+        loopInfo_ = passInfo->getLoopInfo(function);
+        std::cout << "[LoopSimplify] LoopInfo获取结果: " << (loopInfo_ ? "成功" : "失败") << std::endl;
+        return loopInfo_ != nullptr;
+    } else {
+        std::cout << "[LoopSimplify] PassInfo为空，尝试直接创建LoopAnalysis..." << std::endl;
+        LoopAnalysis analyzer;
+        loopInfo_ = analyzer.build(function);
+        std::cout << "[LoopSimplify] 直接创建LoopAnalysis结果: " << (loopInfo_ ? "成功" : "失败") << std::endl;
+        return loopInfo_ != nullptr;
+    }
 }
 
 bool LoopSimplifyPass::simplifyAllLoops(sysy::Function* function) {
