@@ -123,14 +123,44 @@ namespace ARM
         }
 
         /**
-         * @brief 检查是否可以与另一个节点双发射
-         */
-        bool canDualIssueWith(const ScheduleNode *other) const;
-
-        /**
          * @brief 计算到图末尾的最长路径
          */
         int calculatePathToEnd() const;
+    };
+
+    /**
+     * @brief 内存访问信息结构
+     *
+     * 用于精确的内存别名分析，利用虚拟寄存器的唯一性特点
+     */
+    struct MemoryAccessInfo
+    {
+        bool isAllocaAccess = false;        // 是否为alloca变量访问
+        bool isGlobalAccess = false;        // 是否为全局变量访问
+        bool isPhysicalRegAccess = false;   // 是否基于物理寄存器访问
+        bool isStackAccess = false;         // 是否为栈访问(基于SP/FP)
+
+        int baseVReg = -1;                  // 基址虚拟寄存器ID
+        int allocaVReg = -1;                // alloca对应的虚拟寄存器ID
+        int physicalReg = -1;               // 物理寄存器ID
+
+        std::string globalVar;              // 全局变量名
+
+        int offset = 0;                     // 偏移量
+        bool offsetKnown = false;           // 偏移量是否已知
+        int accessSize = 4;                 // 访问大小(字节)
+
+        MemoryAccessInfo() = default;
+
+        /**
+         * @brief 检查两个内存访问是否可能别名
+         */
+        bool mayAlias(const MemoryAccessInfo& other) const;
+
+        /**
+         * @brief 检查偏移是否重叠
+         */
+        bool offsetOverlaps(const MemoryAccessInfo& other) const;
     };
 
     /**
@@ -182,14 +212,6 @@ namespace ARM
         }
 
         /**
-         * @brief 获取所有依赖关系
-         */
-        const std::vector<Dependency> &getDependencies() const
-        {
-            return dependencies;
-        }
-
-        /**
          * @brief 获取指定指令的节点
          */
         ScheduleNode *getNode(ARMInstruction *inst) const;
@@ -203,11 +225,6 @@ namespace ARM
          * @brief 计算关键路径长度
          */
         int calculateCriticalPathLength(ScheduleNode *node) const;
-
-        /**
-         * @brief 获取没有前驱的节点（根节点）
-         */
-        std::vector<ScheduleNode *> getRootNodes() const;
 
     private:
         std::vector<std::unique_ptr<ScheduleNode>>           nodes;
@@ -334,6 +351,21 @@ namespace ARM
          * @brief 分析基本块内的内存依赖
          */
         void analyzeMemoryDependencies(ARMBasicBlock *bb, DependencyGraph &graph);
+
+        /**
+         * @brief 从ARM指令中提取内存访问信息
+         */
+        MemoryAccessInfo extractMemoryInfo(ARMInstruction *inst, ARMFunction *func) const;
+
+        /**
+         * @brief 分析两个内存访问是否可能别名
+         */
+        bool analyzeMemoryAlias(const MemoryAccessInfo &info1, const MemoryAccessInfo &info2) const;
+
+        /**
+         * @brief 获取指令的内存访问大小
+         */
+        int getInstructionAccessSize(ARMInstruction *inst) const;
 
         /**
          * @brief 分析基本块内的函数调用依赖

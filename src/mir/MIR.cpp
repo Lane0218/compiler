@@ -171,21 +171,6 @@ bool MachineOperand::isMemory() const
     return type == OperandType::MemoryAddress;
 }
 
-bool MachineOperand::isLabel() const
-{
-    return type == OperandType::BasicBlockLabel;
-}
-
-bool MachineOperand::isSymbol() const
-{
-    return type == OperandType::GlobalSymbol;
-}
-
-bool MachineOperand::isBasicBlock() const
-{
-    return type == OperandType::BasicBlock;
-}
-
 // toString 方法
 std::string MachineOperand::toString() const
 {

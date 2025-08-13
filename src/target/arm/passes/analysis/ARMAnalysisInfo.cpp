@@ -41,10 +41,6 @@ bool ARMControlFlowInfo::isInLoop(ARMBasicBlock* block) const {
     return getLoopForBlock(block) != nullptr;
 }
 
-int ARMControlFlowInfo::getLoopNestingLevel(ARMBasicBlock* block) const {
-    return getBlockInfo(block).loopNestingLevel;
-}
-
 void ARMControlFlowInfo::addLoop(std::unique_ptr<LoopInfo> loop) {
     LoopInfo* loopPtr = loop.get();
     loops.push_back(std::move(loop));
@@ -117,10 +113,6 @@ const std::vector<std::set<int>>& ARMLivenessInfo::getInstructionLiveOut(ARMBasi
     return getBlockInfo(block).instructionLiveOut;
 }
 
-const std::set<int>& ARMLivenessInfo::getCrossCallLiveVRegs(ARMBasicBlock* block) const {
-    return getBlockInfo(block).crossCallLiveVRegs;
-}
-
 const std::set<int>& ARMLivenessInfo::getInstructionLiveIn(ARMBasicBlock* block, size_t instrIndex) const {
     const auto& instructionLiveIn = getInstructionLiveIn(block);
     if (instrIndex < instructionLiveIn.size()) {
@@ -137,17 +129,6 @@ const std::set<int>& ARMLivenessInfo::getInstructionLiveOut(ARMBasicBlock* block
     }
     static std::set<int> emptySet;
     return emptySet;
-}
-
-std::set<int> ARMLivenessInfo::getAllVirtualRegisters() const {
-    std::set<int> allVRegs;
-    
-    for (const auto& [block, info] : blockInfoMap) {
-        allVRegs.insert(info.defs.begin(), info.defs.end());
-        allVRegs.insert(info.uses.begin(), info.uses.end());
-    }
-    
-    return allVRegs;
 }
 
 void ARMLivenessInfo::dump() const {

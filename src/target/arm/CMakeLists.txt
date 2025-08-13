@@ -6,7 +6,6 @@ set(ARM_SRCS
     ARMAsmPrinter.cpp
     ARMInstrSelect.cpp
     ARMInstruction.cpp
-    ARMRegisterInfo.cpp
     ARMInstructionSet.cpp
     # 新的两阶段优化架构
     ARMOptimizationManager.cpp

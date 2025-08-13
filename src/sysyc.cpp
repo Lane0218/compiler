@@ -7,7 +7,6 @@
 #include "MIROptimizer.h"
 #include "IROptimizer.h"
 #include "ARMInstructionSet.h"
-#include "ARMRegisterInfo.h"
 #include "ARMInstruction.h"
 #include "ARMInstrSelect.h"
 #include "ARMAsmPrinter.h"

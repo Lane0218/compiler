@@ -17,7 +17,6 @@
 #include "ARMInstrSelect.h"
 #include "ARM.h"
 #include "ARMInstructionSet.h"
-#include "ARMRegisterInfo.h"
 #include "Debug.h"
 #include "Register.h"
 #include <algorithm>

@@ -45,9 +45,6 @@ std::unique_ptr<ARMControlFlowInfo> ARMControlFlowAnalysis::analyze(ARMFunction*
     // 清理Lengauer-Tarjan算法的临时数据
     ltCleanup();
 
-    // 输出详细的分析结果
-    // printAnalysisResults(func, *info);
-
     if (Utils::Debug::shouldPrint(Utils::DebugLevel::DEBUG)) {
         info->dump();
     }
@@ -406,70 +403,6 @@ void ARMControlFlowAnalysis::reverseDFS(ARMBasicBlock* start, ARMBasicBlock* end
     for (ARMBasicBlock* pred : blockInfo.predecessors) {
         reverseDFS(pred, end, visited, result, info);
     }
-}
-
-void ARMControlFlowAnalysis::printAnalysisResults(ARMFunction* func, const ARMControlFlowInfo& info) {
-
-    // 1. 打印基本块的前驱后继关系
-    for (auto& bb : func->getBasicBlocks()) {
-        ARMBasicBlock* block = bb.get();
-        const auto& blockInfo = info.getBlockInfo(block);
-
-        std::string predStr = "";
-        for (size_t i = 0; i < blockInfo.predecessors.size(); ++i) {
-            if (i > 0) predStr += ", ";
-            predStr += blockInfo.predecessors[i]->getName();
-        }
-        if (predStr.empty()) predStr = "无";
-
-        std::string succStr = "";
-        for (size_t i = 0; i < blockInfo.successors.size(); ++i) {
-            if (i > 0) succStr += ", ";
-            succStr += blockInfo.successors[i]->getName();
-        }
-        if (succStr.empty()) succStr = "无";
-
-    }
-
-    // 2. 打印循环信息
-    const auto& loops = info.getLoops();
-
-    for (size_t i = 0; i < loops.size(); ++i) {
-        const auto& loop = loops[i];
-
-        std::string blocksStr = "";
-        for (auto it = loop->blocks.begin(); it != loop->blocks.end(); ++it) {
-            if (it != loop->blocks.begin()) blocksStr += ", ";
-            blocksStr += (*it)->getName();
-        }
-
-        std::string latchesStr = "";
-        for (auto it = loop->latches.begin(); it != loop->latches.end(); ++it) {
-            if (it != loop->latches.begin()) latchesStr += ", ";
-            latchesStr += (*it)->getName();
-        }
-
-        std::string exitsStr = "";
-        for (auto it = loop->exits.begin(); it != loop->exits.end(); ++it) {
-            if (it != loop->exits.begin()) exitsStr += ", ";
-            exitsStr += (*it)->getName();
-        }
-
-        if (loop->parentLoop) {
-        } else {
-        }
-    }
-
-    // 3. 打印循环嵌套层级统计
-    std::map<int, int> nestingLevelCount;
-    for (auto& bb : func->getBasicBlocks()) {
-        const auto& blockInfo = info.getBlockInfo(bb.get());
-        nestingLevelCount[blockInfo.loopNestingLevel]++;
-    }
-
-    for (const auto& pair : nestingLevelCount) {
-    }
-
 }
 
 void ARMControlFlowAnalysis::buildLabelMap(ARMFunction* func) {

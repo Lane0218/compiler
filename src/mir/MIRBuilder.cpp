@@ -51,13 +51,6 @@ std::unique_ptr<MachineModule> MIRBuilder::lowerModule(sysy::Module *irModule)
         // 3. 构建控制流图
         finalizeControlFlowGraph();
 
-
-        // 打印统计信息
-        if (Utils::Debug::shouldPrint(Utils::DebugLevel::DEBUG))
-        {
-            printStatistics();
-        }
-
         return std::move(machineModule);
     }
     catch (const std::exception &e)
@@ -189,8 +182,6 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
     {
         getOrCreateBasicBlock(bb.get());
     }
-
-    
 
     // 遍历并转换每个基本块
     bool isFirstBlock = true;
@@ -366,21 +357,6 @@ void MIRBuilder::setupFunctionParameters(sysy::Function *irFunc, MachineFunction
     }
 }
 
-void MIRBuilder::lowerBasicBlocks(sysy::Function *irFunc)
-{
-
-    // 转换每个基本块的内容
-    for (auto &irBB : irFunc->getBasicBlocks())
-    {
-        currentMBB = basicBlockMap[irBB.get()]; // 设置当前基本块
-        if (currentMBB)
-        {
-            // ✅ 调用 lowerInstructions 而不是直接处理指令
-            lowerInstructions(irBB.get());
-            totalBasicBlocksGenerated++;
-        }
-    }
-}
 
 void MIRBuilder::buildControlFlowGraph(sysy::Function *irFunc)
 {
@@ -414,7 +390,6 @@ void MIRBuilder::lowerInstructions(sysy::BasicBlock *irBB)
     {
         try
         {
-            validateInstruction(irInst.get());
             lowerInstruction(irInst.get());
             totalInstructionsGenerated++;
         }
@@ -1448,161 +1423,6 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
 
 }
 
-/*
-void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
-{
-
-    // 根据实际IR系统，第一个操作数是基址指针
-    MachineOperand basePtr = createOperandFromValueAndDeglobalize(gepInst->getOperand(0));
-    if(basePtr.isMemory())
-    {
-        // 检查是否为栈参数
-        auto args = currentMF->irArgs;
-        sysy::Value* baseValue = gepInst->getOperand(0);
-        bool isStackParam = (args.find(baseValue) != args.end() && args[baseValue] >= 8);
-
-        if (isStackParam) {
-            // 对于栈参数，需要生成加载指令将栈参数值加载到虚拟寄存器
-            int            lhsrReg = getOrCreateVirtualRegister(baseValue);
-            VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(baseValue->getType());
-            MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, lhsType);
-
-            // 生成加载指令：load lhsr, basePtr
-            auto loadInst = InstructionFactory::createLoad(lhsr, basePtr);
-            loadInst->setComment("Load stack parameter " + baseValue->getName() + " for GEP");
-            currentMBB->addInstruction(std::move(loadInst));
-
-            basePtr = lhsr;
-
-        } else {
-            // 对于其他内存操作数，使用原来的逻辑
-            int            lhsrReg = getOrCreateVirtualRegister(baseValue);
-            VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(baseValue->getType());
-            MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, lhsType);
-            basePtr = lhsr;
-        }
-    }
-    int            resultReg = getOrCreateVirtualRegister(gepInst);
-    VRegType       regType = VRegType::POINTER;
-    MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
-
-    // 修复数组访问步长计算
-    std::vector<size_t> dimensions = gepInst->getDims();
-    std::vector<sysy::Value *> indices = gepInst->getIndices();
-
-
-    // 打印维度信息用于调试
-    for (size_t i = 0; i < dimensions.size(); ++i) {
-    }
-
-    // 计算偏移量
-    int constantOffset = 0;
-    std::vector<std::pair<sysy::Value*, int>> variableOffsets; // (index_value, stride)
-
-    // 计算每个索引的步长
-    // 注意：在getelementptr中，第一个索引通常是0（用于去除指针层），真正的数组索引从第二个开始
-    int elementSize = 4; // 假设每个元素4字节
-
-    // 确定数组索引的起始位置
-    int arrayIndexStart = 0;
-    if (indices.size() > dimensions.size()) {
-        // 如果索引数量大于维度数量，第一个索引可能是用于去除指针层的0
-        arrayIndexStart = indices.size() - dimensions.size();
-    }
-
-
-    for (int i = 0; i < indices.size(); ++i) {
-        int stride;
-
-        // 重新理解getelementptr的语义
-        // 对于 getelementptr [6 x [50 x i32]], ptr, i32 0, i32 %5
-        // - 第一个i32 0通常是指针层偏移，步长是整个类型的大小
-        // - 第二个i32 %5是第一个数组维度的索引，步长是后续维度的乘积
-
-        if (i == 0 && indices.size() > dimensions.size()) {
-            // 第一个索引通常是指针层偏移（通常为0）
-            stride = elementSize;
-            for (int j = 0; j < dimensions.size(); ++j) {
-                stride *= dimensions[j];
-            }
-        } else {
-            // 数组维度索引
-            int dimIndex;
-            if (indices.size() > dimensions.size()) {
-                dimIndex = i - 1; // 跳过第一个指针层索引
-            } else {
-                dimIndex = i;
-            }
-
-            stride = elementSize;
-            for (int j = dimIndex + 1; j < dimensions.size(); ++j) {
-                stride *= dimensions[j];
-            }
-        }
-
-        if (indices[i]->isConstant()) {
-            // 常量索引：直接计算偏移
-            int indexValue = sysy::dyncast<sysy::ConstantValue>(indices[i])->getInt();
-            constantOffset += indexValue * stride;
-        } else {
-            // 变量索引：记录用于后续计算
-
-            // 特殊处理：对于二维数组[6][50]的第一个维度索引，强制使用正确的步长
-            if (dimensions.size() == 2 && dimensions[0] == 6 && dimensions[1] == 50 && i == 1) {
-                stride = 50 * 4; // 强制使用正确的行步长
-            }
-
-            variableOffsets.push_back({indices[i], stride});
-        }
-    }
-
-    // 兼容原有变量名
-    int offset = constantOffset;
-    std::vector<int> vars;
-    std::vector<sysy::ConstantValue> offbases;
-    for (const auto& varOffset : variableOffsets) {
-        // 找到变量索引在原indices中的位置
-        for (int j = 0; j < indices.size(); ++j) {
-            if (indices[j] == varOffset.first) {
-                vars.push_back(j);
-                offbases.push_back(sysy::ConstantValue(varOffset.second));
-                break;
-            }
-        }
-    }
-    // 处理常量偏移
-    if (offset == 0) {
-        auto moveInst = InstructionFactory::createMove(result, basePtr);
-        moveInst->setComment("GEP with zero offset");
-        currentMBB->addInstruction(std::move(moveInst));
-    } else {
-        sysy::ConstantValue constOffsetValue(offset);
-        MachineOperand offsetOp = createOperandFromValue(&constOffsetValue);
-        auto addInst = InstructionFactory::createAdd(result, basePtr, offsetOp);
-        addInst->setComment("GEP constant offset: " + std::to_string(offset));
-        currentMBB->addInstruction(std::move(addInst));
-    }
-
-    // 处理变量偏移
-    for (int p = 0; p < vars.size(); ++p) {
-        int j = vars[p];
-        MachineOperand indexOp = createOperandFromValue(indices[j]);
-        auto tempReg = OperandFactory::createTempVirtualReg(indexOp.getRegType());
-
-        MachineOperand strideOp = createOperandFromValue(&offbases[p]);
-
-        auto mulInst = InstructionFactory::createMul(tempReg, indexOp, strideOp);
-        mulInst->setComment("GEP address calculation: index * stride");
-        currentMBB->addInstruction(std::move(mulInst));
-
-        auto addInst = InstructionFactory::createAdd(result, result, tempReg);
-        addInst->setComment("GEP address calculation");
-        currentMBB->addInstruction(std::move(addInst));
-    }
-}
-
-*/
-
 void MIRBuilder::lowerPhiInst(sysy::PhiInst *phiInst)
 {
 
@@ -1671,6 +1491,7 @@ int MIRBuilder::getOrCreateVirtualRegister(sysy::Value *val)
 
     return vreg;
 }
+
 MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val) {
     if (!val)
     {
@@ -1951,74 +1772,6 @@ void MIRBuilder::finalizeControlFlowGraph()
                 }
             }
         }
-    }
-}
-
-// ============================================================================
-// 错误处理和验证
-// ============================================================================
-
-void MIRBuilder::reportError(const std::string &message)
-{
-    DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "MIRBuilder error: " + message);
-    throw std::runtime_error("MIRBuilder: " + message);
-}
-
-void MIRBuilder::validateInstruction(sysy::Instruction *irInst)
-{
-    if (!irInst)
-    {
-        reportError("Null instruction passed to validateInstruction");
-        return; // 添加return避免继续执行
-    }
-
-    // 验证指令的操作数
-    for (int i = 0; i < irInst->getNumOperands(); ++i)
-    { // 修正：使用int避免符号比较警告
-        sysy::Value *operand = irInst->getOperand(i);
-        if (!operand)
-        {
-            // 对于某些指令类型，null操作数可能是合法的（如无返回值函数调用）
-            if (irInst->getKind() == sysy::Value::kCall && i == 0)
-            {
-                continue; // 跳过函数调用的返回值检查
-            }
-            reportError("Instruction has null operand at index " + std::to_string(i));
-        }
-
-        // 对于基本块和函数，它们可能没有类型信息，这是正常的
-        if (operand && !operand->getType())
-        {
-            if (sysy::dyncast<sysy::BasicBlock>(operand) || 
-                sysy::dyncast<sysy::Function>(operand))
-            {
-                continue; // 基本块和函数不需要类型检查
-            }
-            reportError("Instruction operand has null type at index " + std::to_string(i));
-        }
-    }
-
-    // 验证指令的类型
-    if (!irInst->getType())
-    {
-        // 某些指令（如分支指令）可能没有返回类型
-        if (irInst->isTerminator())
-        {
-            return; // 终结指令不需要返回类型
-        }
-        reportError("Instruction has null type");
-    }
-}
-
-// ============================================================================
-// 统计和调试
-// ============================================================================
-
-void MIRBuilder::printStatistics() const
-{
-
-    if (machineModule)
-    {
     }
 }
 

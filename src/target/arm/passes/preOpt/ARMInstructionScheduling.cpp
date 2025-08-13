@@ -382,53 +382,6 @@ namespace ARM
     // ScheduleNode
     // ============================================================================
 
-    bool ScheduleNode::canDualIssueWith(const ScheduleNode *other) const
-    {
-        if (!other || !canDualIssue || !other->canDualIssue)
-        {
-            return false;
-        }
-
-        // 基于Cortex-A53的双发射规则
-        // 1. 不能有资源冲突
-        if (resourceType == other->resourceType)
-        {
-            // 除非都是简单ALU指令且可以分别在ALU0和ALU1执行
-            if (resourceType == ARMResourceType::INTEGER_ALU0)
-            {
-                return true; // 一个用ALU0，另一个可以用ALU1
-            }
-            return false;
-        }
-
-        // 2. 不能有数据依赖
-        for (const ScheduleNode *pred : predecessors)
-        {
-            if (pred == other)
-                return false;
-        }
-        for (const ScheduleNode *succ : successors)
-        {
-            if (succ == other)
-                return false;
-        }
-
-        // 3. 特殊限制：分支指令不能与其他指令双发射
-        if (resourceType == ARMResourceType::BRANCH || other->resourceType == ARMResourceType::BRANCH)
-        {
-            return false;
-        }
-
-        // 4. Load/Store指令有特殊限制
-        if (resourceType == ARMResourceType::LOAD_STORE || other->resourceType == ARMResourceType::LOAD_STORE)
-        {
-            // Load/Store可以与简单ALU指令双发射
-            return (resourceType == ARMResourceType::INTEGER_ALU0 || other->resourceType == ARMResourceType::INTEGER_ALU0);
-        }
-
-        return true;
-    }
-
     int ScheduleNode::calculatePathToEnd() const
     {
         if (successors.empty())
@@ -537,21 +490,6 @@ namespace ARM
         instToNode.clear();
         criticalPathValid = false;
         cachedCriticalPath = -1;
-    }
-
-    // 已内联：resetScheduleState()
-
-    std::vector<ScheduleNode *> DependencyGraph::getRootNodes() const
-    {
-        std::vector<ScheduleNode *> roots;
-        for (const auto &node : nodes)
-        {
-            if (node->predecessors.empty())
-            {
-                roots.push_back(node.get());
-            }
-        }
-        return roots;
     }
 
     int DependencyGraph::calculateCriticalPathLength(ScheduleNode *node) const
@@ -871,19 +809,35 @@ namespace ARM
         // Store指令 - 所有寄存器操作数都是使用
         case ARMInstrType::STR:
         case ARMInstrType::STP:
-            for (const auto &operand : operands)
+            Utils::Debug::debug("ARMInstructionScheduling: 分析STR/STP指令的使用寄存器");
+            for (size_t i = 0; i < operands.size(); ++i)
             {
+                const auto &operand = operands[i];
                 if (operand.isRegister())
                 {
                     // 直接的寄存器操作数
                     int regNum = static_cast<int>(operand.getValue());
                     usedRegs.insert(regNum);
+                    Utils::Debug::debug("ARMInstructionScheduling: STR操作数[" + std::to_string(i) +
+                        "] - 寄存器: vreg" + std::to_string(regNum));
                 }
                 else if (operand.isMemory())
                 {
                     // 内存操作数，提取基址寄存器
                     int baseReg = static_cast<int>(operand.getValue());
+                    int offset = operand.getOffset();
                     usedRegs.insert(baseReg);
+                    Utils::Debug::debug("ARMInstructionScheduling: STR操作数[" + std::to_string(i) +
+                        "] - 内存: [vreg" + std::to_string(baseReg) + ", #" + std::to_string(offset) + "]");
+
+                    // 关键问题：这里可能遗漏了偏移寄存器！
+                    // ARMOperand的内存操作数只存储了基址寄存器和立即数偏移
+                    // 但是对于 [base, offset_reg] 这样的寻址，offset_reg信息可能丢失
+                }
+                else
+                {
+                    Utils::Debug::debug("ARMInstructionScheduling: STR操作数[" + std::to_string(i) +
+                        "] - 其他类型: " + std::to_string(static_cast<int>(operand.getType())));
                 }
             }
             break;
@@ -1015,11 +969,39 @@ namespace ARM
         auto def2 = getDefinedRegisters(inst2);
         auto use2 = getUsedRegisters(inst2);
 
+        // 添加详细的debug信息
+        std::string inst1_name = ::ARM::InstructionSet::getOpcodeName(inst1->getType());
+        std::string inst2_name = ::ARM::InstructionSet::getOpcodeName(inst2->getType());
+
+        Utils::Debug::debug("ARMInstructionScheduling: 检查数据依赖 " + inst1_name + " -> " + inst2_name);
+
+        // 输出定义和使用的寄存器
+        std::string def1_str = "def1: {";
+        for (int reg : def1) def1_str += "vreg" + std::to_string(reg) + " ";
+        def1_str += "}";
+
+        std::string use1_str = "use1: {";
+        for (int reg : use1) use1_str += "vreg" + std::to_string(reg) + " ";
+        use1_str += "}";
+
+        std::string def2_str = "def2: {";
+        for (int reg : def2) def2_str += "vreg" + std::to_string(reg) + " ";
+        def2_str += "}";
+
+        std::string use2_str = "use2: {";
+        for (int reg : use2) use2_str += "vreg" + std::to_string(reg) + " ";
+        use2_str += "}";
+
+        Utils::Debug::debug("ARMInstructionScheduling: " + def1_str + " " + use1_str);
+        Utils::Debug::debug("ARMInstructionScheduling: " + def2_str + " " + use2_str);
+
         // 检查RAW依赖 (Read After Write) - 真依赖
         for (int reg : def1)
         {
             if (use2.find(reg) != use2.end())
             {
+                Utils::Debug::debug("ARMInstructionScheduling: 发现RAW依赖 - vreg" + std::to_string(reg) +
+                    " 由 " + inst1_name + " 定义，被 " + inst2_name + " 使用");
                 return DependencyType::DATA_RAW;
             }
         }
@@ -1029,6 +1011,8 @@ namespace ARM
         {
             if (def2.find(reg) != def2.end())
             {
+                Utils::Debug::debug("ARMInstructionScheduling: 发现WAR依赖 - vreg" + std::to_string(reg) +
+                    " 被 " + inst1_name + " 使用，由 " + inst2_name + " 定义");
                 return DependencyType::DATA_WAR;
             }
         }
@@ -1038,11 +1022,13 @@ namespace ARM
         {
             if (def2.find(reg) != def2.end())
             {
+                Utils::Debug::debug("ARMInstructionScheduling: 发现WAW依赖 - vreg" + std::to_string(reg) +
+                    " 被 " + inst1_name + " 和 " + inst2_name + " 都定义");
                 return DependencyType::DATA_WAW;
             }
         }
 
-        Utils::Debug::debug("ARMInstructionScheduling: 未发现数据依赖");
+        Utils::Debug::debug("ARMInstructionScheduling: 未发现数据依赖 " + inst1_name + " -> " + inst2_name);
         return DependencyType::RESOURCE; // 表示无数据依赖
     }
 
@@ -1378,9 +1364,10 @@ namespace ARM
         }
 
         const auto &instructions = bb->getInstructions();
+        ARMFunction *func = bb->getParent();
 
-        // 收集所有内存指令
-        std::vector<std::pair<size_t, ScheduleNode *>> memoryInstructions;
+        // 收集所有内存指令及其访问信息
+        std::vector<std::tuple<size_t, ScheduleNode *, MemoryAccessInfo>> memoryInstructions;
 
         for (size_t i = 0; i < instructions.size(); ++i)
         {
@@ -1390,22 +1377,24 @@ namespace ARM
                 ScheduleNode *node = graph.getNode(inst);
                 if (node)
                 {
-                    memoryInstructions.emplace_back(i, node);
+                    MemoryAccessInfo memInfo = extractMemoryInfo(inst, func);
+                    memoryInstructions.emplace_back(i, node, memInfo);
                 }
             }
         }
 
-        int memoryDependencyCount = 0;
+        int realDependencies = 0;
+        int eliminatedDependencies = 0;
+        int totalPairs = 0;
 
-        // 分析内存指令间的依赖关系
+        // 精确的内存依赖分析
         for (size_t i = 0; i < memoryInstructions.size(); ++i)
         {
             for (size_t j = i + 1; j < memoryInstructions.size(); ++j)
             {
-                size_t        idx1 = memoryInstructions[i].first;
-                size_t        idx2 = memoryInstructions[j].first;
-                ScheduleNode *node1 = memoryInstructions[i].second;
-                ScheduleNode *node2 = memoryInstructions[j].second;
+                auto [idx1, node1, memInfo1] = memoryInstructions[i];
+                auto [idx2, node2, memInfo2] = memoryInstructions[j];
+                totalPairs++;
 
                 ARMInstruction *inst1 = instructions[idx1].get();
                 ARMInstruction *inst2 = instructions[idx2].get();
@@ -1415,38 +1404,56 @@ namespace ARM
                 bool isLoad1 = (inst1->getType() == ARMInstrType::LDR || inst1->getType() == ARMInstrType::LDP);
                 bool isLoad2 = (inst2->getType() == ARMInstrType::LDR || inst2->getType() == ARMInstrType::LDP);
 
-                // 保守的内存依赖分析：假设所有内存访问可能有别名
+                // 使用改进的精确别名分析（针对数组访问做特殊处理）
+                bool mayAlias = analyzeMemoryAlias(memInfo1, memInfo2);
+
+                if (!mayAlias)
+                {
+                    eliminatedDependencies++;
+                    Utils::Debug::debug("ARMInstructionScheduling: 消除假依赖 - 指令" +
+                        std::to_string(idx1) + " 和 " + std::to_string(idx2) + " 不别名");
+                    continue; // 不别名，跳过依赖添加
+                }
+
+                // 确定是否需要依赖
                 bool           needsDependency = false;
                 DependencyType depType = DependencyType::MEMORY;
 
                 if (isStore1 && isLoad2)
                 {
-                    // Store -> Load: 可能的RAW依赖
+                    // Store -> Load: RAW依赖
                     needsDependency = true;
                 }
                 else if (isLoad1 && isStore2)
                 {
-                    // Load -> Store: 可能的WAR依赖
+                    // Load -> Store: WAR依赖
                     needsDependency = true;
                 }
                 else if (isStore1 && isStore2)
                 {
-                    // Store -> Store: 可能的WAW依赖
+                    // Store -> Store: WAW依赖
                     needsDependency = true;
                 }
-                // Load -> Load: 通常不需要依赖，除非有副作用
+                // Load -> Load: 通常不需要依赖
 
                 if (needsDependency)
                 {
                     graph.addDependency(node1, node2, depType, 0);
-                    memoryDependencyCount++;
+                    realDependencies++;
 
-                    Utils::Debug::debug("ARMInstructionScheduling: 添加内存依赖 - 指令" + std::to_string(idx1) + "("
-                        + std::to_string(static_cast<int>(inst1->getType())) + ") -> 指令" + std::to_string(idx2) + "("
-                        + std::to_string(static_cast<int>(inst2->getType())) + ")");
+                    Utils::Debug::debug("ARMInstructionScheduling: 添加真实内存依赖 - 指令" +
+                        std::to_string(idx1) + "(" + std::to_string(static_cast<int>(inst1->getType())) +
+                        ") -> 指令" + std::to_string(idx2) + "(" +
+                        std::to_string(static_cast<int>(inst2->getType())) + ")");
                 }
             }
         }
+
+        // 输出统计信息
+        Utils::Debug::debug("ARMInstructionScheduling: 内存依赖分析完成 - 总指令对:" +
+            std::to_string(totalPairs) + ", 真实依赖:" + std::to_string(realDependencies) +
+            ", 消除假依赖:" + std::to_string(eliminatedDependencies) +
+            " (消除率:" + std::to_string(totalPairs > 0 ? (eliminatedDependencies * 100 / totalPairs) : 0) + "%)");
     }
 
     // ============================================================================
@@ -1586,7 +1593,6 @@ namespace ARM
             return 0;
         }
 
-        // 简化为三元运算符（内联原逻辑）
         bool canDualIssue = inst ? getProps(inst->getType()).canDualIssue : false;
         int  dualIssuePriority = canDualIssue ? 8 : 0;
 
@@ -1819,6 +1825,169 @@ namespace ARM
             [](const ScheduleNode *a, const ScheduleNode *b) { return a->scheduleTime < b->scheduleTime; });
 
         return scheduledNodes;
+    }
+
+    // ============================================================================
+    // MemoryAccessInfo 方法实现
+    // ============================================================================
+
+    bool MemoryAccessInfo::mayAlias(const MemoryAccessInfo& other) const
+    {
+        // 1. 不同alloca变量绝对不别名
+        if (isAllocaAccess && other.isAllocaAccess) {
+            return allocaVReg == other.allocaVReg;
+        }
+
+        // 2. alloca和全局变量绝对不别名
+        if ((isAllocaAccess && other.isGlobalAccess) ||
+            (isGlobalAccess && other.isAllocaAccess)) {
+            return false;
+        }
+
+        // 3. 不同全局变量绝对不别名
+        if (isGlobalAccess && other.isGlobalAccess) {
+            return globalVar == other.globalVar;
+        }
+
+        // 4. 基于不同虚拟寄存器的访问分析 - 需要特殊处理数组访问
+        if (baseVReg != other.baseVReg &&
+            baseVReg >= 0 && other.baseVReg >= 0 &&
+            RegisterManager::isAllocatedRegister(baseVReg) &&
+            RegisterManager::isAllocatedRegister(other.baseVReg)) {
+
+            // 检查是否为疑似数组访问：两个访问都不是alloca/全局变量，且虚拟寄存器ID相近
+            bool suspectedArrayAccess = (!isAllocaAccess && !other.isAllocaAccess &&
+                                       !isGlobalAccess && !other.isGlobalAccess &&
+                                       abs(baseVReg - other.baseVReg) <= 20); // 相近的虚拟寄存器ID
+
+            if (suspectedArrayAccess) {
+                return true; // 对数组访问保守处理，假设可能别名
+            } else {
+                return false; // 不同虚拟寄存器的非数组访问，确定不别名
+            }
+        }
+
+        // 5. 相同虚拟寄存器但不同偏移的精确分析
+        if (baseVReg == other.baseVReg && baseVReg >= 0) {
+            return offsetOverlaps(other);
+        }
+
+        return true; // 其他情况保守假设别名
+    }
+
+    bool MemoryAccessInfo::offsetOverlaps(const MemoryAccessInfo& other) const
+    {
+        if (!offsetKnown || !other.offsetKnown) {
+            return true; // 偏移未知，保守假设重叠
+        }
+
+        int start1 = offset;
+        int end1 = offset + accessSize;
+        int start2 = other.offset;
+        int end2 = other.offset + other.accessSize;
+
+        // 检查内存区域是否重叠
+        return !(end1 <= start2 || end2 <= start1);
+    }
+
+    // ============================================================================
+    // 内存访问信息提取
+    // ============================================================================
+
+    MemoryAccessInfo ARMInstructionScheduling::extractMemoryInfo(ARMInstruction *inst, ARMFunction *func) const
+    {
+        MemoryAccessInfo info;
+
+        if (!inst) return info;
+
+        // 确定访问大小
+        info.accessSize = getInstructionAccessSize(inst);
+
+        // 遍历操作数寻找内存操作数
+        for (size_t i = 0; i < inst->getNumOperands(); ++i) {
+            const ARMOperand& op = inst->getOperand(i);
+
+            if (op.isMemory()) {
+                int baseReg = op.getValue();
+
+                // 检查是否是alloca虚拟寄存器
+                if (func && func->isAllocaVReg(baseReg)) {
+                    info.isAllocaAccess = true;
+                    info.allocaVReg = baseReg;
+                    info.baseVReg = baseReg;
+                    info.offset = op.getOffset();
+                    info.offsetKnown = true;
+                    break;
+                }
+
+                // 检查是否是全局变量访问（通过标签识别）
+                if (op.isLabel() && op.isGlobalSymbol()) {
+                    info.isGlobalAccess = true;
+                    info.globalVar = op.getLabel();
+                    info.offset = op.getOffset();
+                    info.offsetKnown = true;
+                    break;
+                }
+
+                // 检查是否是物理寄存器
+                if (RegisterManager::isPhysicalRegister(baseReg)) {
+                    info.isPhysicalRegAccess = true;
+                    info.physicalReg = baseReg;
+                    info.offset = op.getOffset();
+                    info.offsetKnown = true;
+
+                    // 检查是否是栈访问(SP/FP)
+                    if (baseReg == RegisterManager::getPhysicalRegister(31) || // SP
+                        baseReg == RegisterManager::getPhysicalRegister(29)) {  // FP
+                        info.isStackAccess = true;
+                    }
+                    break;
+                }
+
+                // 其他虚拟寄存器
+                if (RegisterManager::isAllocatedRegister(baseReg)) {
+                    info.baseVReg = baseReg;
+                    info.offset = op.getOffset();
+                    info.offsetKnown = true; // 在这个阶段偏移通常是已知的
+                }
+            }
+        }
+
+        return info;
+    }
+
+    bool ARMInstructionScheduling::analyzeMemoryAlias(const MemoryAccessInfo &info1, const MemoryAccessInfo &info2) const
+    {
+        // 直接使用MemoryAccessInfo的mayAlias方法
+        return info1.mayAlias(info2);
+    }
+
+    int ARMInstructionScheduling::getInstructionAccessSize(ARMInstruction *inst) const
+    {
+        if (!inst) return 4;
+
+        switch (inst->getType()) {
+            case ARMInstrType::LDR:
+            case ARMInstrType::STR:
+                // 需要根据操作数类型判断大小
+                for (size_t i = 0; i < inst->getNumOperands(); ++i) {
+                    const ARMOperand& op = inst->getOperand(i);
+                    if (op.isRegister()) {
+                        switch (op.getRegType()) {
+                            case ARMRegType::INTEGER: return 4;
+                            case ARMRegType::FLOAT: return 4;
+                            case ARMRegType::POINTER: return 8;
+                            default: return 4;
+                        }
+                    }
+                }
+                return 4;
+            case ARMInstrType::LDP:
+            case ARMInstrType::STP:
+                return 8; // 双字访问
+            default:
+                return 4;
+        }
     }
 
 } // namespace ARM

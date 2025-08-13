@@ -69,7 +69,6 @@ public:
     // 判断接口
     bool isLoopHeader(ARMBasicBlock* block) const;
     bool isInLoop(ARMBasicBlock* block) const;
-    int getLoopNestingLevel(ARMBasicBlock* block) const;
     
     // 调试接口
     void dump() const;
@@ -124,14 +123,10 @@ public:
     // 新增：指令级活跃性查询接口
     const std::vector<std::set<int>>& getInstructionLiveIn(ARMBasicBlock* block) const;
     const std::vector<std::set<int>>& getInstructionLiveOut(ARMBasicBlock* block) const;
-    const std::set<int>& getCrossCallLiveVRegs(ARMBasicBlock* block) const;
 
     // 便利方法：获取特定指令的活跃性信息
     const std::set<int>& getInstructionLiveIn(ARMBasicBlock* block, size_t instrIndex) const;
     const std::set<int>& getInstructionLiveOut(ARMBasicBlock* block, size_t instrIndex) const;
-
-    // 获取所有虚拟寄存器
-    std::set<int> getAllVirtualRegisters() const;
     
     // 调试接口
     void dump() const;

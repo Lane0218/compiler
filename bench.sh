@@ -12,8 +12,47 @@ cleanup_temp_files() {
     echo "临时文件清理完成"
 }
 
-# 设置信号处理器，确保脚本被中断时也能清理临时文件
-trap cleanup_temp_files EXIT INT TERM
+# 中断计数器，用于强制退出机制
+interrupt_count=0
+# 当前运行进程的PID，用于中断时终止
+current_pid=""
+
+# 改进的信号处理器，支持强制退出
+cleanup_and_exit() {
+    interrupt_count=$((interrupt_count + 1))
+
+    if [ $interrupt_count -eq 1 ]; then
+        echo ""
+        echo "收到中断信号 (Ctrl+C)，正在清理并退出..."
+        echo "如需强制退出，请再次按 Ctrl+C"
+
+        # 尝试杀死当前运行的子进程
+        if [ -n "$current_pid" ]; then
+            echo "正在终止当前进程 (PID: $current_pid)..."
+            kill -TERM "$current_pid" 2>/dev/null || true
+            sleep 2
+            kill -KILL "$current_pid" 2>/dev/null || true
+        fi
+
+        cleanup_temp_files
+        exit 130  # 标准的Ctrl+C退出码
+    else
+        echo ""
+        echo "收到第二次中断信号，强制退出！"
+
+        # 强制杀死所有相关进程
+        pkill -f "compiler.*\.sy" 2>/dev/null || true
+        pkill -f "qemu-aarch64" 2>/dev/null || true
+        pkill -f "aarch64-linux-gnu-gcc" 2>/dev/null || true
+
+        cleanup_temp_files
+        exit 130
+    fi
+}
+
+# 设置信号处理器
+trap cleanup_and_exit INT TERM
+trap cleanup_temp_files EXIT
 
 # 显示帮助信息
 show_help() {
@@ -277,20 +316,26 @@ get_gcc_performance() {
 
         if [ -f "$infile" ]; then
             # 有输入文件
-            if timeout 300 qemu-aarch64-static "$gcc_output" < "$infile" >/dev/null 2>&1; then
+            timeout 300 qemu-aarch64-static "$gcc_output" < "$infile" >/dev/null 2>&1 &
+            current_pid=$!
+            if wait $current_pid; then
                 local end_time=$(date +%s.%N)
                 local run_time=$(echo "$end_time - $start_time" | bc -l)
                 total_time=$(echo "$total_time + $run_time" | bc -l)
                 valid_runs=$((valid_runs + 1))
             fi
+            current_pid=""
         else
             # 无输入文件
-            if timeout 300 qemu-aarch64-static "$gcc_output" >/dev/null 2>&1; then
+            timeout 300 qemu-aarch64-static "$gcc_output" >/dev/null 2>&1 &
+            current_pid=$!
+            if wait $current_pid; then
                 local end_time=$(date +%s.%N)
                 local run_time=$(echo "$end_time - $start_time" | bc -l)
                 total_time=$(echo "$total_time + $run_time" | bc -l)
                 valid_runs=$((valid_runs + 1))
             fi
+            current_pid=""
         fi
     done
 
@@ -358,20 +403,26 @@ run_gcc_benchmark() {
 
         if [ -f "$infile" ]; then
             # 有输入文件
-            if timeout 300 qemu-aarch64 "$gcc_output" < "$infile" >/dev/null 2>&1; then
+            timeout 300 qemu-aarch64 "$gcc_output" < "$infile" >/dev/null 2>&1 &
+            current_pid=$!
+            if wait $current_pid; then
                 local end_time=$(date +%s.%N)
                 local run_time=$(echo "$end_time - $start_time" | bc -l)
                 total_time=$(echo "$total_time + $run_time" | bc -l)
                 valid_runs=$((valid_runs + 1))
             fi
+            current_pid=""
         else
             # 无输入文件
-            if timeout 300 qemu-aarch64 "$gcc_output" >/dev/null 2>&1; then
+            timeout 300 qemu-aarch64 "$gcc_output" >/dev/null 2>&1 &
+            current_pid=$!
+            if wait $current_pid; then
                 local end_time=$(date +%s.%N)
                 local run_time=$(echo "$end_time - $start_time" | bc -l)
                 total_time=$(echo "$total_time + $run_time" | bc -l)
                 valid_runs=$((valid_runs + 1))
             fi
+            current_pid=""
         fi
     done
 
@@ -472,8 +523,12 @@ find_and_test_syfiles() {
         fi
 
         # 非GCC基准测试模式：编译我们的编译器 - 使用唯一文件名避免冲突
-        timeout $TIMEOUT_SECONDS ./build/bin/compiler "$syfile" --enable-ir-opt --no-output-dir -o temp_file/test_results/${basename}_test_output.s > /dev/null 2>&1
+        # 启动编译器进程并记录PID
+        timeout $TIMEOUT_SECONDS ./build/bin/compiler "$syfile" --enable-all-opt --no-output-dir -o temp_file/test_results/${basename}_test_output.s > /dev/null 2>&1 &
+        current_pid=$!
+        wait $current_pid
         compile_exit_code=$?
+        current_pid=""  # 清除PID记录
 
         if [ $compile_exit_code -eq 124 ]; then
             # timeout命令返回124表示超时
@@ -523,12 +578,17 @@ find_and_test_syfiles() {
 
             if [ -f "$infile" ]; then
                 # 如果有输入文件，使用输入文件 - 将stderr重定向到临时文件以分离TOTAL输出
-                qemu-aarch64-static "temp_file/test_results/${basename}_test_output" < "$infile" > "$actual_output_file" 2>"temp_file/test_results/${basename}_stderr.tmp"
+                qemu-aarch64-static "temp_file/test_results/${basename}_test_output" < "$infile" > "$actual_output_file" 2>"temp_file/test_results/${basename}_stderr.tmp" &
+                current_pid=$!
+                wait $current_pid
             else
                 # 没有输入文件，直接运行 - 将stderr重定向到临时文件以分离TOTAL输出
-                qemu-aarch64-static "temp_file/test_results/${basename}_test_output" > "$actual_output_file" 2>"temp_file/test_results/${basename}_stderr.tmp"
+                qemu-aarch64-static "temp_file/test_results/${basename}_test_output" > "$actual_output_file" 2>"temp_file/test_results/${basename}_stderr.tmp" &
+                current_pid=$!
+                wait $current_pid
             fi
             local return_code=$?
+            current_pid=""  # 清除PID记录
             local end_time=$(date +%s.%N)
             local our_time=$(echo "$end_time - $start_time" | bc -l)
 
@@ -606,12 +666,17 @@ find_and_test_syfiles() {
 
             if [ -f "$infile" ]; then
                 # 如果有输入文件，使用输入文件 - 将stderr重定向到临时文件以分离TOTAL输出
-                qemu-aarch64-static "temp_file/test_results/${basename}_test_output" < "$infile" > "$actual_output_file" 2>"temp_file/test_results/${basename}_stderr.tmp"
+                qemu-aarch64-static "temp_file/test_results/${basename}_test_output" < "$infile" > "$actual_output_file" 2>"temp_file/test_results/${basename}_stderr.tmp" &
+                current_pid=$!
+                wait $current_pid
             else
                 # 没有输入文件，直接运行 - 将stderr重定向到临时文件以分离TOTAL输出
-                qemu-aarch64-static "temp_file/test_results/${basename}_test_output" > "$actual_output_file" 2>"temp_file/test_results/${basename}_stderr.tmp"
+                qemu-aarch64-static "temp_file/test_results/${basename}_test_output" > "$actual_output_file" 2>"temp_file/test_results/${basename}_stderr.tmp" &
+                current_pid=$!
+                wait $current_pid
             fi
             local return_code=$?
+            current_pid=""  # 清除PID记录
 
             # 将返回码追加到输出文件 - 按照run.sh的方式
             echo "$return_code" >> "$actual_output_file"
