@@ -382,53 +382,6 @@ namespace ARM
     // ScheduleNode
     // ============================================================================
 
-    bool ScheduleNode::canDualIssueWith(const ScheduleNode *other) const
-    {
-        if (!other || !canDualIssue || !other->canDualIssue)
-        {
-            return false;
-        }
-
-        // 基于Cortex-A53的双发射规则
-        // 1. 不能有资源冲突
-        if (resourceType == other->resourceType)
-        {
-            // 除非都是简单ALU指令且可以分别在ALU0和ALU1执行
-            if (resourceType == ARMResourceType::INTEGER_ALU0)
-            {
-                return true; // 一个用ALU0，另一个可以用ALU1
-            }
-            return false;
-        }
-
-        // 2. 不能有数据依赖
-        for (const ScheduleNode *pred : predecessors)
-        {
-            if (pred == other)
-                return false;
-        }
-        for (const ScheduleNode *succ : successors)
-        {
-            if (succ == other)
-                return false;
-        }
-
-        // 3. 特殊限制：分支指令不能与其他指令双发射
-        if (resourceType == ARMResourceType::BRANCH || other->resourceType == ARMResourceType::BRANCH)
-        {
-            return false;
-        }
-
-        // 4. Load/Store指令有特殊限制
-        if (resourceType == ARMResourceType::LOAD_STORE || other->resourceType == ARMResourceType::LOAD_STORE)
-        {
-            // Load/Store可以与简单ALU指令双发射
-            return (resourceType == ARMResourceType::INTEGER_ALU0 || other->resourceType == ARMResourceType::INTEGER_ALU0);
-        }
-
-        return true;
-    }
-
     int ScheduleNode::calculatePathToEnd() const
     {
         if (successors.empty())
@@ -537,21 +490,6 @@ namespace ARM
         instToNode.clear();
         criticalPathValid = false;
         cachedCriticalPath = -1;
-    }
-
-    // 已内联：resetScheduleState()
-
-    std::vector<ScheduleNode *> DependencyGraph::getRootNodes() const
-    {
-        std::vector<ScheduleNode *> roots;
-        for (const auto &node : nodes)
-        {
-            if (node->predecessors.empty())
-            {
-                roots.push_back(node.get());
-            }
-        }
-        return roots;
     }
 
     int DependencyGraph::calculateCriticalPathLength(ScheduleNode *node) const

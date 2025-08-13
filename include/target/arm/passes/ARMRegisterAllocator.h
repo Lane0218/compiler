@@ -12,7 +12,6 @@
 #include "passes/analysis/ARMControlFlowAnalysis.h"
 #include "passes/analysis/ARMLivenessAnalysis.h"
 #include "ARM.h"
-#include "ARMRegisterInfo.h"
 #include "ARMInstructionSet.h"
 #include <memory>
 #include <map>

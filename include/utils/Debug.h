@@ -51,9 +51,6 @@ public:
     // 启用/禁用控制台输出
     static void enableConsoleOutput(bool enable);
 
-    // 启用/禁用文件输出
-    static void enableFileOutput(bool enable);
-
     // 基本调试输出函数
     static void print(DebugLevel level, const std::string &msg);
     static void print(DebugLevel level, DebugCategory category, const std::string &msg);
@@ -67,15 +64,6 @@ public:
     static void error(DebugCategory category, const std::string &msg);
     static void warn(DebugCategory category, const std::string &msg);
     static void debug(DebugCategory category, const std::string &msg);
-
-    // 格式化输出
-    template <typename... Args> static void printf(DebugLevel level, const std::string &format, Args... args);
-
-    // 获取当前调试级别
-    static DebugLevel getDebugLevel()
-    {
-        return currentLevel;
-    }
 
     // 检查是否应该输出某个级别的调试信息
     static bool shouldPrint(DebugLevel level)
@@ -91,7 +79,6 @@ private:
     static std::string categoryToString(DebugCategory category);
     static std::string getCurrentTime();
     static void        writeToOutput(const std::string &message);
-    static std::string mapCategoryToString(DebugCategory category);
 };
 
 // 便捷宏定义

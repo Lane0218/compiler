@@ -18,7 +18,6 @@
 #define ARM_ARM_H
 
 #include "ARMInstructionSet.h"
-#include "ARMRegisterInfo.h"
 #include "ARMInstruction.h"
 #include "Debug.h" // 添加Debug头文件
 #include "Register.h"
@@ -84,14 +83,6 @@ public:
     void removeSuccessor(ARMBasicBlock* succ);
     const std::vector<ARMBasicBlock*>& getPredecessors() const { return predecessors; }
     const std::vector<ARMBasicBlock*>& getSuccessors() const { return successors; }
-    
-    // 特殊位置指令插入
-    void insertInstAfterPrologue(std::unique_ptr<ARMInstruction> instr);
-    void insertInstBeforeTerminator(std::unique_ptr<ARMInstruction> instr);
-    void insertInstBefore(std::vector<std::unique_ptr<ARMInstruction>>::iterator pos, 
-                         std::unique_ptr<ARMInstruction> instr);
-    void insertInstAfter(std::vector<std::unique_ptr<ARMInstruction>>::iterator pos, 
-                         std::unique_ptr<ARMInstruction> instr);
     
     bool empty() const { return instructions.empty(); }
     
@@ -172,7 +163,6 @@ public:
     void setCalleeSavedAreaOffset(int offset) { calleeSavedAreaOffset = offset; }
     int getCalleeSavedAreaOffset() const { return calleeSavedAreaOffset; }
     void setCalleeSavedAreaSize(int size) { calleeSavedAreaSize = size; }
-    int getCalleeSavedAreaSize() const { return calleeSavedAreaSize; }
 
     // Caller-saved area management
     void setCallerSavedAreaOffset(int offset) { callerSavedAreaOffset = offset; }
@@ -184,16 +174,11 @@ public:
     void setSpillAreaOffset(int offset) { spillAreaOffset = offset; }
     int getSpillAreaOffset() const { return spillAreaOffset; }
     void setSpillAreaSize(int size) { spillAreaSize = size; }
-    int getSpillAreaSize() const { return spillAreaSize; }
 
     // Local variable area management
     void setLocalVarAreaOffset(int offset) { localVarAreaOffset = offset; }
     int getLocalVarAreaOffset() const { return localVarAreaOffset; }
     void setLocalVarAreaSize(int size) { localVarAreaSize = size; }
-    int getLocalVarAreaSize() const { return localVarAreaSize; }
-    
-    // 虚拟寄存器管理
-    int getNextVirtualRegister() const { return 200; } // 暂时固定值，后续扩展
     
     // Statistics
     size_t getInstructionCount() const;
@@ -224,11 +209,6 @@ public:
         return (int)frameIndices.size();
     }
 
-    // 获取FrameIndex对应的vreg
-    int getVRegForFrameIndex(int fi) const {
-        return frameIndices[fi].vreg;
-    }
-
     bool isAllocaVReg(int vreg) const {
         return vregToFrameIndex.find(vreg) != vregToFrameIndex.end();
     }
@@ -238,11 +218,6 @@ public:
         if (it != vregToFrameIndex.end())
             return it->second;
         return -1;
-    }
-
-    int getFrameIndexOrder(int fi) const {
-        // 简化实现：返回frameIndex本身作为顺序
-        return fi;
     }
     
     // No copy constructor or assignment
@@ -369,7 +344,6 @@ public:
     void recordRegWidthCheck() { regWidthStats.totalChecks++; }
     void recordRegWidthMismatch() { regWidthStats.mismatchCount++; }
     void recordRegWidthFixed() { regWidthStats.fixedCount++; }
-    const RegisterWidthStats& getRegWidthStats() const { return regWidthStats; }
     void printRegWidthStats() const {
     }
     

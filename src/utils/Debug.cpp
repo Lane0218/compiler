@@ -39,11 +39,6 @@ void Debug::enableConsoleOutput(bool enable)
     enableConsole = enable;
 }
 
-void Debug::enableFileOutput(bool enable)
-{
-    enableFile = enable && (logFile != nullptr) && logFile->is_open();
-}
-
 void Debug::print(DebugLevel level, const std::string &msg)
 {
     if (!shouldPrint(level))
@@ -179,19 +174,6 @@ void Debug::cleanup()
         *logFile << "=== Debug Session Ended at " << getCurrentTime() << " ===\n\n";
         logFile->close();
     }
-}
-
-// 模板函数实现
-template <typename... Args> void Debug::printf(DebugLevel level, const std::string &format, Args... args)
-{
-    if (!shouldPrint(level))
-        return;
-
-    // 简单的格式化实现
-    std::ostringstream oss;
-    oss << format;
-    // 这里可以实现更复杂的格式化，暂时简化
-    print(level, oss.str());
 }
 
 } // namespace Utils

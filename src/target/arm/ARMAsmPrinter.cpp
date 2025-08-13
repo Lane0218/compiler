@@ -17,7 +17,6 @@
 #include "ARMAsmPrinter.h"
 #include "ARM.h"             // 包含ARM基础设施
 #include "ARMInstruction.h"  // 包含ARMInstruction和ARMOperand定义
-#include "ARMRegisterInfo.h" // 包含寄存器信息
 #include "IR.h"                     // 确保基础IR类型可用
 #include "MIR.h"                   // 确保MIR类型可用
 #include "Debug.h"
@@ -404,9 +403,9 @@ void ARMAsmPrinter::printARMFunctionPrologue(const ARMFunction *func)
         std::vector<int> fpRegsToSave;
 
         for (int reg : usedCalleeSaved) {
-            if (::ARM::RegisterInfo::getType(reg) == ::ARM::RegisterType::GPR) {
+            if (RegisterManager::getType(reg) == RegisterType::INTEGER) {
                 intRegsToSave.push_back(reg);
-            } else if (::ARM::RegisterInfo::getType(reg) == ::ARM::RegisterType::FPR) {
+            } else if (RegisterManager::getType(reg) == RegisterType::FLOAT) {
                 fpRegsToSave.push_back(reg);
             }
         }
@@ -462,9 +461,9 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
         std::vector<int> fpRegsToRestore;
 
         for (int reg : usedCalleeSaved) {
-            if (::ARM::RegisterInfo::getType(reg) == ::ARM::RegisterType::GPR) {
+            if (RegisterManager::getType(reg) == RegisterType::INTEGER) {
                 intRegsToRestore.push_back(reg);
-            } else if (::ARM::RegisterInfo::getType(reg) == ::ARM::RegisterType::FPR) {
+            } else if (RegisterManager::getType(reg) == RegisterType::FLOAT) {
                 fpRegsToRestore.push_back(reg);
             }
         }
@@ -530,46 +529,6 @@ void ARMAsmPrinter::printARMFunctionEpilogue(const ARMFunction *func)
     printIndent();
 }
 
-
-// 格式化ARM操作数
-std::string ARMAsmPrinter::formatARMOperand(const ARMOperand &op)
-{
-    // 使用正确的字符串化方法，传入当前模块和函数上下文
-    return op.toStringR(cur_module, cur_func);
-}
-
-// 格式化ARM内存操作数
-std::string ARMAsmPrinter::formatARMMemoryOperand(const ARMOperand &memOp)
-{
-    // 确保这是一个内存操作数
-    if (!memOp.isMemory()) {
-        return "INVALID_MEMORY_OPERAND";
-    }
-
-    // 使用正确的字符串化方法
-    return memOp.toStringR(cur_module, cur_func);
-}
-
-// 寄存器名称
-std::string ARMAsmPrinter::getRegisterName(int regNum, bool isFloat)
-{
-    if (isFloat)
-    {
-        // 浮点寄存器，使用s前缀
-        if (RegisterManager::isPhysicalFPR(regNum)) {
-            // 从物理寄存器ID转换为s0-s31
-            int index = regNum - RegID::PHYS_FPR_BASE;
-            return "s" + std::to_string(index);
-        }
-        return "s" + std::to_string(regNum);
-    }
-    else
-    {
-        // 整数寄存器，使用RegisterManager的接口
-        return RegisterManager::getPhysicalRegisterName(regNum);
-    }
-}
-
 // 辅助格式化方法
 void ARMAsmPrinter::printIndent()
 {
@@ -582,22 +541,6 @@ void ARMAsmPrinter::printIndent()
 void ARMAsmPrinter::printLabel(const std::string &label)
 {
     os << label << ":\n";
-}
-
-void ARMAsmPrinter::printComment(const std::string &comment)
-{
-    os << "// " << comment << "\n";
-}
-
-void ARMAsmPrinter::printDirective(const std::string &directive)
-{
-    printIndent();
-    os << directive << "\n";
-}
-
-std::string ARMAsmPrinter::generateTempLabel()
-{
-    return ".L" + std::to_string(tempLabelCounter++);
 }
 
 // 大立即数处理辅助函数
@@ -663,34 +606,6 @@ void ARMAsmPrinter::printLargeImmediateLoad(int64_t imm, const std::string& dest
         printIndent();
         os << "neg " << destReg << ", " << destReg << "\n";
     }
-}
-
-// 指令字符串对齐
-void ARMAsmPrinter::alignToColumn(int column)
-{
-    int currentColumn = 0;
-    // 计算当前列位置
-    // 简化处理，假设每个缩进是indentSize个空格
-    currentColumn = indentLevel * indentSize;
-    
-    // 如果当前列已经超过目标列，至少添加一个空格
-    if (currentColumn >= column)
-    {
-        os << " ";
-    }
-    else
-    {
-        // 添加空格直到达到目标列
-        for (int i = currentColumn; i < column; ++i)
-        {
-            os << " ";
-        }
-    }
-}
-
-
-bool ARMAsmPrinter::isValidOffset(int offset) {
-    return (offset >= -256 && offset <= 252 && (offset % 4 == 0));
 }
 
 } // namespace ARM

@@ -123,11 +123,6 @@ namespace ARM
         }
 
         /**
-         * @brief 检查是否可以与另一个节点双发射
-         */
-        bool canDualIssueWith(const ScheduleNode *other) const;
-
-        /**
          * @brief 计算到图末尾的最长路径
          */
         int calculatePathToEnd() const;
@@ -182,14 +177,6 @@ namespace ARM
         }
 
         /**
-         * @brief 获取所有依赖关系
-         */
-        const std::vector<Dependency> &getDependencies() const
-        {
-            return dependencies;
-        }
-
-        /**
          * @brief 获取指定指令的节点
          */
         ScheduleNode *getNode(ARMInstruction *inst) const;
@@ -203,11 +190,6 @@ namespace ARM
          * @brief 计算关键路径长度
          */
         int calculateCriticalPathLength(ScheduleNode *node) const;
-
-        /**
-         * @brief 获取没有前驱的节点（根节点）
-         */
-        std::vector<ScheduleNode *> getRootNodes() const;
 
     private:
         std::vector<std::unique_ptr<ScheduleNode>>           nodes;

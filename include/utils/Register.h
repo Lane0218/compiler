@@ -161,14 +161,6 @@ public:
      */
     static int allocateARMTempRegister(RegisterType type);
 
-    /**
-     * @brief 分配溢出寄存器
-     * @param type 寄存器类型
-     * @return 新分配的虚拟寄存器ID
-     * @throws std::runtime_error 如果编号溢出
-     */
-    static int allocateSpillRegister(RegisterType type);
-
     // ========== 类型判断接口 ==========
 
     /**
@@ -221,13 +213,6 @@ public:
      */
     static bool isAllocatedRegister(int regId);
 
-    /**
-     * @brief 获取寄存器类型名称
-     * @param regId 寄存器ID
-     * @return 类型名称字符串
-     */
-    static std::string getRegisterTypeName(int regId);
-
     // ========== 类型查询接口 ==========
 
     /**
@@ -236,6 +221,13 @@ public:
      * @return 寄存器类型
      */
     static RegisterType getRegisterType(int regId);
+
+    /**
+     * @brief 获取寄存器类型（物理寄存器和虚拟寄存器通用）
+     * @param regId 寄存器ID
+     * @return 寄存器类型（INTEGER对应GPR，FLOAT对应FPR，POINTER对应SPR）
+     */
+    static RegisterType getType(int regId);
 
     /**
      * @brief 设置虚拟寄存器的类型
@@ -252,13 +244,6 @@ public:
     static std::string getRegisterTypeString(int regId);
 
     // ========== ARM物理寄存器辅助接口 ==========
-
-    /**
-     * @brief 根据ARM寄存器名称获取物理寄存器ID
-     * @param regName 寄存器名称（如"x0", "x1", "v0", "v1", "sp"等）
-     * @return 物理寄存器ID，如果名称无效则返回0
-     */
-    static int getPhysicalRegisterByName(const std::string& regName);
 
     /**
      * @brief 获取物理寄存器的ARM名称
@@ -365,11 +350,6 @@ public:
     // ========== 统计信息接口 ==========
 
     /**
-     * @brief 获取已分配的IR寄存器数量
-     */
-    static int getIRRegisterCount();
-
-    /**
      * @brief 获取已分配的MIR寄存器数量
      */
     static int getMIRRegisterCount();
@@ -378,21 +358,6 @@ public:
      * @brief 获取已分配的MIR临时寄存器数量
      */
     static int getMIRTempRegisterCount();
-
-    /**
-     * @brief 获取已分配的ARM临时寄存器数量
-     */
-    static int getARMTempRegisterCount();
-
-    /**
-     * @brief 获取已分配的溢出寄存器数量
-     */
-    static int getSpillRegisterCount();
-
-    /**
-     * @brief 获取总的虚拟寄存器数量
-     */
-    static int getTotalRegisterCount();
 };
 
 /**

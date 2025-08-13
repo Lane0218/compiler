@@ -2,18 +2,12 @@
 project(utils)
 
 set(UTILS_SOURCES
-    StringUtils.cpp
-    BitVector.cpp
-    Graph.cpp
     Debug.cpp
     Register.cpp
     # ParallelRuntime.c
 )
 
 set(UTILS_HEADERS
-    ${CMAKE_SOURCE_DIR}/include/utils/StringUtils.h
-    ${CMAKE_SOURCE_DIR}/include/utils/BitVector.h
-    ${CMAKE_SOURCE_DIR}/include/utils/Graph.h
     ${CMAKE_SOURCE_DIR}/include/utils/Debug.h
     ${CMAKE_SOURCE_DIR}/include/utils/Error.h
     ${CMAKE_SOURCE_DIR}/include/utils/Register.h
