@@ -147,10 +147,10 @@ bool LoopUnrollContext::isConstBound(Loop* loop) {
     }
     if (!hasBoundConstant) return false;
 
-    // 4. 检查latch块中是否有常量步长的加法
+    // 4. 检查latch块中是否有常量步长的加法或减法
     for (auto& instPtr : latch->getInstructions()) {
         auto* binOp = dynamic_cast<sysy::BinaryInst*>(instPtr.get());
-        if (binOp && binOp->getKind() == sysy::Value::kAdd) {
+        if (binOp && (binOp->getKind() == sysy::Value::kAdd || binOp->getKind() == sysy::Value::kSub)) {
             if (binOp->getOperand(0)->getKind() == sysy::Value::kConstant ||
                 binOp->getOperand(1)->getKind() == sysy::Value::kConstant) {
                 return true;
@@ -357,6 +357,19 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
                 step = dynamic_cast<sysy::ConstantValue*>(binOp->getOperand(1));
             } else if (binOp->getOperand(1) == iv && binOp->getOperand(0)->getKind() == sysy::Value::kConstant) {
                 step = dynamic_cast<sysy::ConstantValue*>(binOp->getOperand(0));
+            }
+        } else if (binOp->getKind() == sysy::Value::kSub) {
+            // 检查是否是 iv - constant 的形式（减法只能是这种形式）
+            if (binOp->getOperand(0) == iv && binOp->getOperand(1)->getKind() == sysy::Value::kConstant) {
+                auto* constVal = dynamic_cast<sysy::ConstantValue*>(binOp->getOperand(1));
+                if (constVal) {
+                    // 对于减法，步长是负数
+                    if (constVal->isI32() || constVal->isInt()) {
+                        step = sysy::ConstantValue::get(-constVal->getInt());
+                    } else if (constVal->isFloat()) {
+                        step = sysy::ConstantValue::get(-constVal->getFloat());
+                    }
+                }
             }
         }
     }
@@ -1466,11 +1479,11 @@ int LoopUnrollContext::getBestUnrollFactor(Loop* loop) {
     int factor = 1;
 
     // 小循环体且迭代次数少：部分展开 (ARM友好)
-    if (loopSize <= 15) {  // 降低阈值
+    if (loopSize <= 8) {  // 降低阈值
         factor = tripCount > 0 ? std::min(8, tripCount) : 8; // 最大8次展开
     }
     // 中等循环体：部分展开 (降低寄存器压力)
-    else if (loopSize <= 50) {  // 显著降低阈值
+    else if (loopSize <= 25) {  // 显著降低阈值
         factor = tripCount > 0 ? std::min(4, tripCount) : 4; // 最大4次
     }
     // 大循环体：极保守展开 (避免缓存污染)
@@ -1582,6 +1595,19 @@ int LoopUnrollContext::estimateTripCount(Loop* loop) {
             } else if (binOp->getOperand(1) == iv && binOp->getOperand(0)->getKind() == sysy::Value::kConstant) {
                 stepConst = dynamic_cast<sysy::ConstantValue*>(binOp->getOperand(0));
             }
+        } else if (binOp->getKind() == sysy::Value::kSub) {
+            // 检查是否是 iv - constant 的形式（减法只能是这种形式）
+            if (binOp->getOperand(0) == iv && binOp->getOperand(1)->getKind() == sysy::Value::kConstant) {
+                auto* constVal = dynamic_cast<sysy::ConstantValue*>(binOp->getOperand(1));
+                if (constVal) {
+                    // 对于减法，步长是负数
+                    if (constVal->isI32() || constVal->isInt()) {
+                        stepConst = sysy::ConstantValue::get(-constVal->getInt());
+                    } else if (constVal->isFloat()) {
+                        stepConst = sysy::ConstantValue::get(-constVal->getFloat());
+                    }
+                }
+            }
         }
     }
 
@@ -1617,6 +1643,24 @@ int LoopUnrollContext::estimateTripCount(Loop* loop) {
         case sysy::Value::kFCmpGE:
             tripCount = (start - end + step) / step;
             break;
+        case sysy::Value::kICmpNE:
+        case sysy::Value::kFCmpNE:
+            // 对于 != 比较，通常是 while(c) 形式，即 c != 0
+            // 如果步长为负数且终值为0，计算从start到0的迭代次数
+            if (end == 0.0 && step < 0.0) {
+                tripCount = start / (-step);
+            } else if (end == 0.0 && step > 0.0) {
+                // 如果是正步长，从start递增到0（不常见）
+                tripCount = (end - start) / step;
+            } else {
+                // 其他情况暂不支持
+                return -1;
+            }
+            break;
+        case sysy::Value::kICmpEQ:
+        case sysy::Value::kFCmpEQ:
+            // 对于 == 比较，通常不是标准的循环形式，暂不支持
+            return -1;
         default:
             return -1;
     }
@@ -1646,6 +1690,12 @@ int LoopUnrollContext::calculateNewEndValue(sysy::Value::Kind cmpKind, int start
         case sysy::Value::kICmpGE:
             // 原条件：i >= end，新条件：i >= (start - mainLoopIterations + 1)
             return startValue - mainLoopIterations + 1;
+        case sysy::Value::kICmpNE:
+            // 原条件：i != 0，新条件：i != (剩余迭代次数)
+            // 对于递减循环（如 c = 10; while(c) { c--; }），
+            // 主循环执行8次后，c变为2，剩余2次迭代在epilogue中处理
+            // 所以新条件应该是 c != 2
+            return startValue - mainLoopIterations;
         default:
             return startValue; // 不支持的比较类型，返回原值
     }
@@ -1653,180 +1703,6 @@ int LoopUnrollContext::calculateNewEndValue(sysy::Value::Kind cmpKind, int start
 
 
 
-
-
-
-void LoopUnrollContext::fullUnroll(Loop* loop, sysy::Function* func, int tripCount) {
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始完全展开，迭代次数: " + std::to_string(tripCount));
-
-    sysy::BasicBlock* header = loop->header;
-    sysy::BasicBlock* latch = loop->latches.empty() ? nullptr : *loop->latches.begin();
-    sysy::BasicBlock* preheader = nullptr;
-    for (auto* pred : header->getPredecessors()) {
-        if (loop->blocks.count(pred) == 0) {
-            preheader = pred;
-            break;
-        }
-    }
-    sysy::BasicBlock* exit = loop->exits.empty() ? nullptr : *loop->exits.begin();
-
-    if (!header || !latch || !preheader || !exit) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：循环结构不完整");
-        return;
-    }
-
-    // 获取归纳变量信息
-    sysy::PhiInst* iv = nullptr;
-    for (auto& instPtr : header->getInstructions()) {
-        if (auto* phi = dynamic_cast<sysy::PhiInst*>(instPtr.get())) {
-            iv = phi;
-            break;
-        }
-    }
-    if (!iv) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：未找到归纳变量");
-        return;
-    }
-
-    auto* init = dynamic_cast<sysy::ConstantValue*>(iv->getIncomingValue(0));
-    if (!init) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：初值不是常量");
-        return;
-    }
-
-    // 检查初值类型，支持整数和浮点数循环
-    bool isFloatLoop = false;
-    if (init->isI32() || init->isInt()) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：找到整数初值");
-    } else if (init->isFloat()) {
-        isFloatLoop = true;
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：找到浮点数初值");
-    } else {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：初值类型不支持");
-        return;
-    }
-
-    // 获取步长
-    sysy::ConstantValue* step = nullptr;
-    for (auto& instPtr : latch->getInstructions()) {
-        if (auto* binOp = dynamic_cast<sysy::BinaryInst*>(instPtr.get())) {
-            if (binOp->getKind() == sysy::Value::kAdd) {
-                if (binOp->getOperand(1)->getKind() == sysy::Value::kConstant) {
-                    step = dynamic_cast<sysy::ConstantValue*>(binOp->getOperand(1));
-                    break;
-                }
-            }
-        }
-    }
-    if (!step) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：步长不是常量");
-        return;
-    }
-
-    // 检查步长类型，需要与循环类型匹配
-    if (isFloatLoop) {
-        if (!step->isFloat()) {
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：浮点数循环的步长不是浮点数类型");
-            return;
-        }
-    } else {
-        if (!step->isI32() && !step->isInt()) {
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：整数循环的步长不是整数类型");
-            return;
-        }
-    }
-
-    // 对于浮点数循环，暂时跳过完全展开（需要更复杂的处理）
-    if (isFloatLoop) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：浮点数循环暂未完全实现，跳过");
-        return;
-    }
-
-    // 创建完全展开的基本块
-    sysy::BasicBlock* unrolledBlock = new sysy::BasicBlock(header->getName() + ".fully_unrolled");
-    func->addBasicBlock(unrolledBlock);
-    IRBuilder builder(unrolledBlock);
-
-    // 获取循环体基本块
-    std::vector<sysy::BasicBlock*> bodyBlocks;
-    for (sysy::BasicBlock* bb : loop->getBlocks()) {
-        if (bb != header) {
-            bodyBlocks.push_back(bb);
-        }
-    }
-
-    // 展开所有迭代
-    // 注意：此时init已经通过类型检查，确保是整数类型
-    // 但需要再次确认，因为可能存在类型不一致的情况
-    if (!init->isI32() && !init->isInt()) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：初值不是整数类型，跳过");
-        return;
-    }
-    int currentIV = init->getInt();
-    for (int i = 0; i < tripCount; i++) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开迭代 " + std::to_string(i) + ", IV=" + std::to_string(currentIV));
-
-        std::map<sysy::Value*, sysy::Value*> valueMap;
-        valueMap[iv] = sysy::ConstantValue::get(currentIV);
-
-        // 使用cloneInstructionsAt克隆循环体指令
-        for (sysy::BasicBlock* origBB : bodyBlocks) {
-            auto insertPos = unrolledBlock->getInstructions().end();
-            IRpass::cloneInstructionsAt(origBB, unrolledBlock, insertPos, valueMap);
-        }
-
-        // 注意：此时step已经通过类型检查，确保是整数类型
-        // 但需要再次确认，因为可能存在类型不一致的情况
-        if (!step->isI32() && !step->isInt()) {
-            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开：步长不是整数类型，跳过剩余迭代");
-            break;
-        }
-        currentIV += step->getInt();
-    }
-
-    // 创建跳转到exit
-    builder.createUncondBrInst(exit, {});
-
-    // 重定向preheader到完全展开的块
-    auto* preTerm = preheader->getTerminator();
-    for (int i = 0; i < preTerm->getNumOperands(); ++i) {
-        if (preTerm->getOperand(i) == header) {
-            preTerm->setOperand(i, unrolledBlock);
-        }
-    }
-
-    // 更新前驱/后继关系
-    preheader->removeSuccessor(header);
-    preheader->addSuccessor(unrolledBlock);
-    header->removePredecessor(preheader);
-    unrolledBlock->addPredecessor(preheader);
-    unrolledBlock->addSuccessor(exit);
-    exit->addPredecessor(unrolledBlock);
-
-    // 删除原循环块
-    std::vector<sysy::BasicBlock*> toDelete;
-    for (sysy::BasicBlock* bb : loop->getBlocks()) {
-        if (bb != preheader && bb != exit) {
-            toDelete.push_back(bb);
-        }
-    }
-
-    for (auto* bb : toDelete) {
-        if (bb) {
-            bb->clearPredecessors();
-            auto successors = bb->getSuccessors();
-            for (auto* succ : successors) {
-                bb->removeSuccessor(succ);
-            }
-            auto* parent = bb->getParent();
-            if (parent) {
-                parent->removeBasicBlock(bb);
-            }
-        }
-    }
-
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完全展开完成");
-}
 
 } // namespace IRpass
 
