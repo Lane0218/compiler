@@ -12,7 +12,7 @@ bool ArrayStoreToLoadPass::runOnTarget(sysy::Function* function) {
 
     bool changed = false;
 
-    // 第一步：先运行GEP去重优化，合并访问相同地址的GEP指令
+    // 启用修复后的GEP去重优化
     if (eliminateDuplicateGEPs(function)) {
         changed = true;
     }
@@ -136,22 +136,22 @@ std::string ArrayStoreToLoadPass::getGEPKey(sysy::GetElementPtrInst* gep) {
 std::string ArrayStoreToLoadPass::getSemanticGEPKey(sysy::GetElementPtrInst* gep) {
     if (!gep) return "";
 
+    // 检查是否所有索引都是常量
+    for (size_t i = 0; i < gep->getNumIndices(); ++i) {
+        if (!gep->getIndex(i)->isConstant()) {
+            // 如果有任何非常量索引，返回空字符串，禁用Store-to-Load传播
+            // 这是保守策略，避免错误的优化
+            return "";
+        }
+    }
+
     std::string key = gep->getArrPointer()->getName();
 
-    // 添加所有索引，基于语义值而不是指令地址
+    // 只处理所有索引都是常量的情况
     for (size_t i = 0; i < gep->getNumIndices(); ++i) {
         auto index = gep->getIndex(i);
-        if (index->isConstant()) {
-            auto constVal = sysy::dyncast<sysy::ConstantValue>(index);
-            key += "_" + std::to_string(constVal->getInt());
-        } else {
-            // 对于非常量索引，使用更保守的策略
-            // 只有当索引指令完全相同时才认为是同一地址
-            // 使用指令的指针地址作为唯一标识
-            std::ostringstream oss;
-            oss << index;
-            key += "_ptr_" + oss.str();
-        }
+        auto constVal = sysy::dyncast<sysy::ConstantValue>(index);
+        key += "_" + std::to_string(constVal->getInt());
     }
 
     return key;
@@ -159,10 +159,77 @@ std::string ArrayStoreToLoadPass::getSemanticGEPKey(sysy::GetElementPtrInst* gep
 
 bool ArrayStoreToLoadPass::isSameMemoryLocation(sysy::GetElementPtrInst* gep1, sysy::GetElementPtrInst* gep2) {
     if (!gep1 || !gep2) return false;
-    
-    // 简单实现：比较生成的key
-    return getGEPKey(gep1) == getGEPKey(gep2);
+
+    // 使用更精确的等价性检查
+    return areGEPsEquivalent(gep1, gep2);
 }
+
+bool ArrayStoreToLoadPass::areGEPsEquivalent(sysy::GetElementPtrInst* gep1, sysy::GetElementPtrInst* gep2) {
+    if (!gep1 || !gep2) return false;
+
+    // 1. 检查基础指针是否相同
+    if (gep1->getArrPointer() != gep2->getArrPointer()) {
+        return false;
+    }
+
+    // 2. 检查索引数量是否相同
+    if (gep1->getNumIndices() != gep2->getNumIndices()) {
+        return false;
+    }
+
+    // 3. 逐个比较索引
+    for (size_t i = 0; i < gep1->getNumIndices(); ++i) {
+        sysy::Value* index1 = gep1->getIndex(i);
+        sysy::Value* index2 = gep2->getIndex(i);
+
+        // 如果两个索引是同一个Value对象，则相同
+        if (index1 == index2) {
+            continue;
+        }
+
+        // 如果都是常量，比较常量值
+        if (index1->isConstant() && index2->isConstant()) {
+            auto const1 = sysy::dyncast<sysy::ConstantValue>(index1);
+            auto const2 = sysy::dyncast<sysy::ConstantValue>(index2);
+            if (const1->getInt() != const2->getInt()) {
+                return false;
+            }
+            continue;
+        }
+
+        // 如果一个是常量一个不是，则不相同
+        if (index1->isConstant() != index2->isConstant()) {
+            return false;
+        }
+
+        // 如果都不是常量，检查是否是相同的指令结果
+        if (!areValuesEquivalent(index1, index2)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool ArrayStoreToLoadPass::areValuesEquivalent(sysy::Value* val1, sysy::Value* val2) {
+    if (!val1 || !val2) return false;
+
+    // 如果是同一个对象，直接返回true
+    if (val1 == val2) return true;
+
+    // 如果都是常量，比较常量值
+    if (val1->isConstant() && val2->isConstant()) {
+        auto const1 = sysy::dyncast<sysy::ConstantValue>(val1);
+        auto const2 = sysy::dyncast<sysy::ConstantValue>(val2);
+        return const1->getInt() == const2->getInt();
+    }
+
+    // 对于其他情况，采用极度保守的策略：只有当它们是同一个对象时才认为等价
+    // 这避免了复杂的指令等价性判断可能带来的错误
+    return false;
+}
+
+
 
 bool ArrayStoreToLoadPass::eliminateDuplicateGEPs(sysy::Function* function) {
     if (!function) return false;
@@ -171,24 +238,33 @@ bool ArrayStoreToLoadPass::eliminateDuplicateGEPs(sysy::Function* function) {
     int gepEliminatedCount = 0;
 
     for (auto& block : function->getBasicBlocks()) {
-        std::map<std::string, sysy::GetElementPtrInst*> gepMap;
+        std::vector<sysy::GetElementPtrInst*> geps;
         std::vector<sysy::Instruction*> toDelete;
 
+        // 收集所有GEP指令
         for (auto& inst : block->getInstructions()) {
             if (auto gep = dynamic_cast<sysy::GetElementPtrInst*>(inst.get())) {
-                std::string key = getSemanticGEPKey(gep);
-                if (!key.empty()) {
-                    auto it = gepMap.find(key);
-                    if (it == gepMap.end()) {
-                        // 第一次遇到这个地址的GEP
-                        gepMap[key] = gep;
-                    } else {
-                        // 找到重复的GEP，用第一个替换当前的
-                        gep->replaceAllUsesWith(it->second);
-                        toDelete.push_back(gep);
-                        gepEliminatedCount++;
-                        changed = true;
-                    }
+                geps.push_back(gep);
+            }
+        }
+
+        // 比较每对GEP指令
+        for (size_t i = 0; i < geps.size(); ++i) {
+            if (std::find(toDelete.begin(), toDelete.end(), geps[i]) != toDelete.end()) {
+                continue; // 已经标记为删除
+            }
+
+            for (size_t j = i + 1; j < geps.size(); ++j) {
+                if (std::find(toDelete.begin(), toDelete.end(), geps[j]) != toDelete.end()) {
+                    continue; // 已经标记为删除
+                }
+
+                if (areGEPsEquivalent(geps[i], geps[j])) {
+                    // 用第一个GEP替换第二个
+                    geps[j]->replaceAllUsesWith(geps[i]);
+                    toDelete.push_back(geps[j]);
+                    gepEliminatedCount++;
+                    changed = true;
                 }
             }
         }
@@ -222,6 +298,11 @@ bool ArrayStoreToLoadPass::mayModifyMemory(sysy::Instruction* inst) {
     if (!inst) return false;
 
     // 保守策略：除了load/store/gep/binary/unary之外的指令都可能修改内存
+    // 特别注意：函数调用指令(CallInst)肯定会修改内存状态
+    if (dynamic_cast<sysy::CallInst*>(inst)) {
+        return true;  // 函数调用可能修改任何内存
+    }
+
     return !dynamic_cast<sysy::LoadInst*>(inst) &&
            !dynamic_cast<sysy::StoreInst*>(inst) &&
            !dynamic_cast<sysy::GetElementPtrInst*>(inst) &&

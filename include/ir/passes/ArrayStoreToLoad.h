@@ -89,6 +89,22 @@ private:
     bool isSameMemoryLocation(sysy::GetElementPtrInst* gep1, sysy::GetElementPtrInst* gep2);
 
     /**
+     * @brief 检查两个GEP指令是否等价（可以合并）
+     * @param gep1 第一个GEP指令
+     * @param gep2 第二个GEP指令
+     * @return 是否等价
+     */
+    bool areGEPsEquivalent(sysy::GetElementPtrInst* gep1, sysy::GetElementPtrInst* gep2);
+
+    /**
+     * @brief 检查两个Value是否等价
+     * @param val1 第一个Value
+     * @param val2 第二个Value
+     * @return 是否等价
+     */
+    bool areValuesEquivalent(sysy::Value* val1, sysy::Value* val2);
+
+    /**
      * @brief 检查指令是否可能修改内存
      * @param inst 要检查的指令
      * @return 是否可能修改内存
