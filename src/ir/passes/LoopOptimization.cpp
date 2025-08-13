@@ -1,7 +1,6 @@
 #include "LoopOptimization.h"
 #include "LoopLICM.h"
 #include "LoopStrengthReduction.h"
-#include "LoopPeeling.h"
 #include "LoopUnrolling.h"
 #include "analysis/LoopAnalysis.h"
 #include "analysis/DominatorTree.h"
