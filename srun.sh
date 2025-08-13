@@ -274,11 +274,9 @@ if [ "$IS_PERFORMANCE_TEST" = true ]; then
         # 如果有输入文件，使用输入文件
         qemu-aarch64-static "$OUTPUT_BIN" < "${OUTPUT_DIR}/${BASE_NAME}.in" 2>/dev/null | grep -v "^Timer@" | grep -v "^TOTAL:" > "$ACTUAL_OUTPUT_FILE"
         RETURN_CODE=${PIPESTATUS[0]}
-        RETURN_CODE=${PIPESTATUS[0]}
     else
         # 没有输入文件，直接运行
         qemu-aarch64-static "$OUTPUT_BIN" 2>/dev/null | grep -v "^Timer@" | grep -v "^TOTAL:" > "$ACTUAL_OUTPUT_FILE"
-        RETURN_CODE=${PIPESTATUS[0]}
         RETURN_CODE=${PIPESTATUS[0]}
     fi
     END_TIME=$(date +%s.%N)
@@ -289,11 +287,9 @@ else
         # 如果有输入文件，使用输入文件
         qemu-aarch64-static "$OUTPUT_BIN" < "${OUTPUT_DIR}/${BASE_NAME}.in" 2>/dev/null | grep -v "^Timer@" | grep -v "^TOTAL:" > "$ACTUAL_OUTPUT_FILE"
         RETURN_CODE=${PIPESTATUS[0]}
-        RETURN_CODE=${PIPESTATUS[0]}
     else
         # 没有输入文件，直接运行
         qemu-aarch64-static "$OUTPUT_BIN" 2>/dev/null | grep -v "^Timer@" | grep -v "^TOTAL:" > "$ACTUAL_OUTPUT_FILE"
-        RETURN_CODE=${PIPESTATUS[0]}
         RETURN_CODE=${PIPESTATUS[0]}
     fi
 fi
