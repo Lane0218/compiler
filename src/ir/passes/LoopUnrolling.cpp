@@ -1465,6 +1465,36 @@ void LoopUnrollContext::dynamicUnroll(Loop* loop, sysy::Function* func) {
     }
 }
 
+bool LoopUnrollContext::isLoadStoreIntensiveLoop(Loop* loop) {
+    if (!loop) return false;
+
+    int totalInstructions = 0;
+    int loadStoreInstructions = 0;
+
+    // 统计循环体中的指令
+    for (auto* bb : loop->getBlocks()) {
+        for (auto& instPtr : bb->getInstructions()) {
+            auto* inst = instPtr.get();
+            totalInstructions++;
+
+            // 检查是否为load或store指令
+            if (inst->getKind() == sysy::Value::kLoad ||
+                inst->getKind() == sysy::Value::kStore) {
+                loadStoreInstructions++;
+            }
+        }
+    }
+
+    
+
+    // 计算load-store指令的比例
+    double loadStoreRatio = static_cast<double>(loadStoreInstructions) / totalInstructions;
+
+    // 如果load-store指令占比超过40%，认为是load-store密集型循环
+    // 这个阈值可以根据实际情况调整
+    return loadStoreRatio >= 0.4;
+}
+
 int LoopUnrollContext::getBestUnrollFactor(Loop* loop) {
     // 1. 计算循环体指令数量
     int loopSize = 0;
@@ -1475,22 +1505,38 @@ int LoopUnrollContext::getBestUnrollFactor(Loop* loop) {
     // 2. 估算循环迭代次数（静态或启发式）
     int tripCount = estimateTripCount(loop);
 
-    // 3. 基于ARM优化的启发式规则
+    // 3. 检测是否为load-store密集型循环
+    bool isLoadStoreIntensive = isLoadStoreIntensiveLoop(loop);
+
+    // 4. 基于ARM优化的启发式规则
     int factor = 1;
 
     // 小循环体且迭代次数少：部分展开 (ARM友好)
-    if (loopSize <= 8) {  // 降低阈值
-        factor = tripCount > 0 ? std::min(8, tripCount) : 8; // 最大8次展开
+    if (loopSize <= 6) {  // 降低阈值
+        if (isLoadStoreIntensive) {
+            // load-store密集型循环可以更积极地展开，利用ARM的多发射能力
+            factor = tripCount > 0 ? std::min(16, tripCount) : 8; // 最大16次展开
+        } else {
+            factor = tripCount > 0 ? std::min(8, tripCount) : 4; // 最大8次展开
+        }
     }
     // 中等循环体：部分展开 (降低寄存器压力)
-    else if (loopSize <= 25) {  // 显著降低阈值
-        factor = tripCount > 0 ? std::min(4, tripCount) : 4; // 最大4次
+    else if (loopSize <= 15) {  // 显著降低阈值
+        if (isLoadStoreIntensive) {
+            // load-store密集型循环适当增加展开因子
+            factor = tripCount > 0 ? std::min(8, tripCount) : 4; // 最大8次
+        } else {
+            factor = tripCount > 0 ? std::min(4, tripCount) : 4; // 最大4次
+        }
     }
     // 大循环体：极保守展开 (避免缓存污染)
-    else {
-        factor = tripCount > 0 ? std::min(2, tripCount) : 2; // 最大2次
+    else if (loopSize <= 25) {
+       
+            factor = tripCount > 0 ? std::min(2, tripCount) : 2; // 最大2次
+        
     }
-    // 对于部分展开，保证返回值为2的幂（1,2,4,8...）
+
+    // 对于部分展开，保证返回值为2的幂（1,2,4,8,16...）
     if (factor < 1) return 1;
     int pow2 = 1;
     while (pow2 * 2 <= factor) pow2 *= 2;

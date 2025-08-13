@@ -40,6 +40,9 @@ private:
     int getBestUnrollFactor(Loop* loop);
     int estimateTripCount(Loop* loop);
 
+    // 检测是否为load-store密集型循环
+    bool isLoadStoreIntensiveLoop(Loop* loop);
+
     // 辅助函数：计算部分展开的新终值
     int calculateNewEndValue(sysy::Value::Kind cmpKind, int startValue, int mainLoopIterations);
 
