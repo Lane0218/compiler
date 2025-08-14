@@ -232,15 +232,19 @@ ParallelStrategy ParallelizabilityAnalysisPass::selectStrategy(const Paralleliza
     return ParallelStrategy::SimpleParallel;
 }
 
-bool ParallelizabilityAnalysisPass::hasLoopCarriedDep(const MemoryAccess& a, 
-                                                      const MemoryAccess& b, 
+bool ParallelizabilityAnalysisPass::hasLoopCarriedDep(const MemoryAccess& a,
+                                                      const MemoryAccess& b,
                                                       const IRpass::Loop* loop) {
     // 利用Loop对象已有信息，避免重复检查
     if (a.base != b.base) return false;
-    
+
+    // TODO: 这里的逻辑有问题！
+    // 当前实现：只要有归纳变量就认为有依赖，这是错误的
+    // 正确做法：应该分析索引表达式的具体关系
+    //
     // 检查索引是否涉及归纳变量
     auto indVars = findInductionVars(loop);
-    return !indVars.empty(); // 简化检查
+    return !indVars.empty(); // 简化检查 - 需要修复！
 }
 
 bool ParallelizabilityAnalysisPass::isInductionVar(const sysy::Value* v, const IRpass::Loop* loop) {

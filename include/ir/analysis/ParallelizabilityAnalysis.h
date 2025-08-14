@@ -75,6 +75,12 @@ struct ParallelizationInfo {
 };
 
 // 并行化可行性分析Pass - 依赖现有的LoopAnalysis结果
+//
+// 注意：这是一个研究版本的完整依赖分析框架
+// 当前版本有一些逻辑问题，主要用于研究和未来改进
+// 生产环境请使用 LoopBodyExtractPass 中的简化分析
+//
+// TODO: 修复核心依赖检测逻辑后可考虑集成到主框架
 class ParallelizabilityAnalysisPass {
 public:
     ParallelizabilityAnalysisPass() = default;
