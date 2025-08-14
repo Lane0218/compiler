@@ -18,6 +18,7 @@ namespace ARM
     ARMRegisterAllocator::ARMRegisterAllocator()
         : spillSlotOffset(0)
         , isFirstAllocation(true)
+        , currentSpillIteration(0)
     {
 
         // 初始化分析器
@@ -28,9 +29,9 @@ namespace ARM
         availableGPRegisters = RegisterManager::getAvailableGPRs();
         availableFPRegisters = RegisterManager::getAvailableFPRs();
 
-        // 初始化溢出临时寄存器
-        spillTempGPRegisters = RegisterManager::getSpillTemporaryRegisters(false);
-        spillTempFPRegisters = RegisterManager::getSpillTemporaryRegisters(true);
+        // 移除预留临时寄存器的初始化
+        // spillTempGPRegisters = RegisterManager::getSpillTemporaryRegisters(false);
+        // spillTempFPRegisters = RegisterManager::getSpillTemporaryRegisters(true);
     }
 
     bool ARMRegisterAllocator::runOnFunction(ARMFunction *func)
@@ -60,6 +61,7 @@ namespace ARM
         isFirstAllocation = true;
         cachedIntVRegs.clear();
         cachedFpVRegs.clear();
+        currentSpillIteration = 0; // 重置溢出迭代计数
 
         // 1. 控制流分析
         auto cfInfo = cfAnalyzer->analyze(func);
@@ -91,6 +93,16 @@ namespace ARM
                 // 分配失败，处理溢出
                 if (!spilledVRegs.empty() || !spilledFPVRegs.empty())
                 {
+                    // 检查溢出迭代次数
+                    currentSpillIteration++;
+                    Utils::Debug::debug("开始第 " + std::to_string(currentSpillIteration) + " 轮溢出处理");
+
+                    if (currentSpillIteration > MAX_SPILL_ITERATIONS)
+                    {
+                        Utils::Debug::error("溢出迭代次数超过限制 " + std::to_string(MAX_SPILL_ITERATIONS) + "，可能存在死循环");
+                        return false;
+                    }
+
                     // 收集所有溢出的寄存器
                     std::set<int> allSpilledRegs;
 
@@ -98,12 +110,14 @@ namespace ARM
                     for (int spilledVReg : spilledVRegs)
                     {
                         allSpilledRegs.insert(spilledVReg);
+                        Utils::Debug::debug("选择整数寄存器溢出: " + std::to_string(spilledVReg));
                     }
 
                     // 添加浮点溢出寄存器
                     for (int spilledVReg : spilledFPVRegs)
                     {
                         allSpilledRegs.insert(spilledVReg);
+                        Utils::Debug::debug("选择浮点寄存器溢出: " + std::to_string(spilledVReg));
                     }
 
                     // 为所有溢出寄存器分配栈槽
@@ -329,6 +343,27 @@ namespace ARM
                 }
             }
         }
+
+        // DEBUG: 统计溢出临时虚拟寄存器
+        int spillIntCount = 0, spillFpCount = 0;
+        for (int vreg : intVRegs)
+        {
+            if (vreg >= RegID::SPILL_BASE && vreg <= RegID::SPILL_MAX)
+            {
+                spillIntCount++;
+            }
+        }
+        for (int vreg : fpVRegs)
+        {
+            if (vreg >= RegID::SPILL_BASE && vreg <= RegID::SPILL_MAX)
+            {
+                spillFpCount++;
+            }
+        }
+
+        Utils::Debug::debug("收集到虚拟寄存器: 整数=" + std::to_string(intVRegs.size()) +
+                          " (其中溢出临时=" + std::to_string(spillIntCount) + "), 浮点=" +
+                          std::to_string(fpVRegs.size()) + " (其中溢出临时=" + std::to_string(spillFpCount) + ")");
     }
 
 
@@ -412,8 +447,56 @@ namespace ARM
     }
 
     void ARMRegisterAllocator::addInterferenceEdges(
-        int /* instrIndex */, const std::set<int> &defs, const std::set<int> &liveIn, const std::set<int> &liveOut)
+        int instrIndex, const std::set<int> &defs, const std::set<int> &liveIn, const std::set<int> &liveOut)
     {
+        // DEBUG: 记录溢出临时虚拟寄存器的活跃情况
+        bool hasSpillRegs = false;
+        for (int vreg : liveIn) {
+            if (vreg >= RegID::SPILL_BASE && vreg <= RegID::SPILL_MAX) {
+                hasSpillRegs = true;
+                break;
+            }
+        }
+        for (int vreg : liveOut) {
+            if (vreg >= RegID::SPILL_BASE && vreg <= RegID::SPILL_MAX) {
+                hasSpillRegs = true;
+                break;
+            }
+        }
+        if (hasSpillRegs) {
+            Utils::Debug::debug("指令" + std::to_string(instrIndex) + "活跃区间包含溢出临时虚拟寄存器");
+
+            // 显示完整的LiveIn（包括所有寄存器）
+            std::string liveInStr = "完整LiveIn: ";
+            for (int vreg : liveIn) {
+                liveInStr += std::to_string(vreg) + " ";
+            }
+            Utils::Debug::debug(liveInStr);
+
+            // 显示完整的LiveOut（包括所有寄存器）
+            std::string liveOutStr = "完整LiveOut: ";
+            for (int vreg : liveOut) {
+                liveOutStr += std::to_string(vreg) + " ";
+            }
+            Utils::Debug::debug(liveOutStr);
+
+            // 只显示溢出临时虚拟寄存器
+            std::string spillInStr = "溢出LiveIn: ";
+            for (int vreg : liveIn) {
+                if (vreg >= RegID::SPILL_BASE && vreg <= RegID::SPILL_MAX) {
+                    spillInStr += std::to_string(vreg) + " ";
+                }
+            }
+            std::string spillOutStr = "溢出LiveOut: ";
+            for (int vreg : liveOut) {
+                if (vreg >= RegID::SPILL_BASE && vreg <= RegID::SPILL_MAX) {
+                    spillOutStr += std::to_string(vreg) + " ";
+                }
+            }
+            Utils::Debug::debug(spillInStr);
+            Utils::Debug::debug(spillOutStr);
+        }
+
         // 1. 为指令执行前同时活跃的变量添加干涉边
         for (auto it1 = liveIn.begin(); it1 != liveIn.end(); ++it1)
         {
@@ -421,6 +504,12 @@ namespace ARM
             {
                 if (RegisterManager::isAllocatedRegister(*it1) && RegisterManager::isAllocatedRegister(*it2))
                 {
+                    // DEBUG: 标记干涉来源
+                    bool isSpillReg1 = (*it1 >= RegID::SPILL_BASE && *it1 <= RegID::SPILL_MAX);
+                    bool isSpillReg2 = (*it2 >= RegID::SPILL_BASE && *it2 <= RegID::SPILL_MAX);
+                    if (isSpillReg1 || isSpillReg2) {
+                        Utils::Debug::debug("干涉来源[LiveIn互相干涉]: 指令" + std::to_string(instrIndex) + " " + std::to_string(*it1) + " <-> " + std::to_string(*it2));
+                    }
                     addInterference(*it1, *it2);
                 }
             }
@@ -433,6 +522,12 @@ namespace ARM
             {
                 if (RegisterManager::isAllocatedRegister(*it1) && RegisterManager::isAllocatedRegister(*it2))
                 {
+                    // DEBUG: 标记干涉来源
+                    bool isSpillReg1 = (*it1 >= RegID::SPILL_BASE && *it1 <= RegID::SPILL_MAX);
+                    bool isSpillReg2 = (*it2 >= RegID::SPILL_BASE && *it2 <= RegID::SPILL_MAX);
+                    if (isSpillReg1 || isSpillReg2) {
+                        Utils::Debug::debug("干涉来源[LiveOut互相干涉]: 指令" + std::to_string(instrIndex) + " " + std::to_string(*it1) + " <-> " + std::to_string(*it2));
+                    }
                     addInterference(*it1, *it2);
                 }
             }
@@ -448,24 +543,31 @@ namespace ARM
                 {
                     if (liveVar != def)
                     {
+                        // DEBUG: 标记干涉来源
+                        bool isSpillRegDef = (def >= RegID::SPILL_BASE && def <= RegID::SPILL_MAX);
+                        bool isSpillRegLive = (liveVar >= RegID::SPILL_BASE && liveVar <= RegID::SPILL_MAX);
+                        if (isSpillRegDef || isSpillRegLive) {
+                            Utils::Debug::debug("干涉来源[Def与LiveIn]: 指令" + std::to_string(instrIndex) + " def=" + std::to_string(def) + " liveVar=" + std::to_string(liveVar));
+                        }
                         addInterference(def, liveVar);
                     }
                 }
 
-                // def与指令执行后活跃的变量冲突（除了它自己）
-                for (int liveVar : liveOut)
-                {
-                    if (liveVar != def)
-                    {
-                        addInterference(def, liveVar);
-                    }
-                }
+                // 移除错误的干涉逻辑：def与liveOut中其他变量的干涉
+                // 原因：仅仅因为两个变量都在liveOut中，不意味着它们的活跃区间重叠
+                // 这会导致溢出临时虚拟寄存器与大量不相关的寄存器产生错误的干涉边
 
                 // 同一指令中定义的变量互相冲突
                 for (int otherDef : defs)
                 {
                     if (otherDef != def && RegisterManager::isAllocatedRegister(otherDef))
                     {
+                        // DEBUG: 标记干涉来源
+                        bool isSpillRegDef = (def >= RegID::SPILL_BASE && def <= RegID::SPILL_MAX);
+                        bool isSpillRegOther = (otherDef >= RegID::SPILL_BASE && otherDef <= RegID::SPILL_MAX);
+                        if (isSpillRegDef || isSpillRegOther) {
+                            Utils::Debug::debug("干涉来源[同指令Def互相干涉]: 指令" + std::to_string(instrIndex) + " " + std::to_string(def) + " <-> " + std::to_string(otherDef));
+                        }
                         addInterference(def, otherDef);
                     }
                 }
@@ -571,13 +673,9 @@ namespace ARM
 
     void ARMRegisterAllocator::addInterference(int vreg1, int vreg2)
     {
-        // if (vreg1 == vreg2 || !RegisterManager::isAllocatedRegister(vreg1) || !RegisterManager::isAllocatedRegister(vreg2))
-        // {
-        //     return; // 忽略物理寄存器和自干涉
-        // }
         if (vreg1 == vreg2)
         {
-            return; // 忽略物理寄存器和自干涉
+            return; // 忽略自干涉
         }
 
         // 跳过已溢出的寄存器（已经用物理寄存器处理，不再参与分配）
@@ -607,6 +705,14 @@ namespace ARM
 
         if (shouldInterfere)
         {
+            // DEBUG: 记录溢出临时虚拟寄存器的干涉及其来源
+            bool isSpillReg1 = (vreg1 >= RegID::SPILL_BASE && vreg1 <= RegID::SPILL_MAX);
+            bool isSpillReg2 = (vreg2 >= RegID::SPILL_BASE && vreg2 <= RegID::SPILL_MAX);
+            if (isSpillReg1 || isSpillReg2)
+            {
+                Utils::Debug::debug("溢出临时虚拟寄存器干涉: " + std::to_string(vreg1) + " <-> " + std::to_string(vreg2) + " [来源追踪]");
+            }
+
             if (armType1 == Target::ARM::ARMRegType::FLOAT || armType2 == Target::ARM::ARMRegType::FLOAT)
             {
                 // 如果任一寄存器是浮点类型，加入浮点干涉图
@@ -928,211 +1034,130 @@ namespace ARM
 
     void ARMRegisterAllocator::insertSpillInstructions(ARMFunction *func, const std::set<int>& spilledVRegs)
     {
+        Utils::Debug::debug("开始插入溢出指令，溢出寄存器数量: " + std::to_string(spilledVRegs.size()));
 
-        // 分类溢出寄存器
-        std::set<int> spilledIntRegs, spilledFPRegs;
-        for (int spilledVReg : spilledVRegs)
-        {
-            Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
-            if (regType == Target::ARM::ARMRegType::FLOAT)
-            {
-                spilledFPRegs.insert(spilledVReg);
-            }
-            else
-            {
-                spilledIntRegs.insert(spilledVReg);
-            }
-        }
-
-        // 遍历所有基本块
         for (auto &bb : func->getBasicBlocks())
         {
             std::vector<std::unique_ptr<ARMInstruction>> newInstructions;
+            Utils::Debug::debug("处理基本块，原指令数量: " + std::to_string(bb->getInstructions().size()));
 
-            // 遍历基本块中的每条指令
+            int instIndex = 0;
             for (auto &inst : bb->getInstructions())
             {
                 ARMInstruction *armInst = static_cast<ARMInstruction *>(inst.get());
 
-                // 分析指令的def/use
                 std::set<int> defs, uses;
                 livenessAnalyzer->computeDefUse(armInst, defs, uses);
 
-                // 检查当前指令中涉及的所有溢出寄存器
-                std::vector<int> instructionSpilledUses, instructionSpilledDefs;
-                for (int use : uses)
-                {
-                    if (spilledVRegs.count(use) > 0)
-                    {
-                        instructionSpilledUses.push_back(use);
-                    }
+                // DEBUG: 记录指令的def/use情况
+                bool hasSpillDefUse = false;
+                for (int def : defs) {
+                    if (spilledVRegs.count(def) > 0) hasSpillDefUse = true;
                 }
-                for (int def : defs)
-                {
-                    if (spilledVRegs.count(def) > 0)
-                    {
-                        instructionSpilledDefs.push_back(def);
-                    }
+                for (int use : uses) {
+                    if (spilledVRegs.count(use) > 0) hasSpillDefUse = true;
                 }
-                // 为溢出寄存器的使用插入LDR指令（但不包括同时被定义的寄存器）
-                std::map<int, int> spilledUseToTempReg; // 记录溢出寄存器到临时寄存器的映射
-                int intTempRegIndex = 0;
-                int fpTempRegIndex = 0;
+                if (hasSpillDefUse) {
+                    Utils::Debug::debug("指令" + std::to_string(instIndex) + "涉及溢出寄存器");
+                }
 
-                for (int spilledVReg : instructionSpilledUses)
+                // 为溢出的use创建临时虚拟寄存器并插入load
+                std::map<int, int> useRemap;
+                for (int spilledVReg : uses)
                 {
-                    // 如果这个寄存器在同一指令中也被定义，则不需要加载
+                    if (spilledVRegs.count(spilledVReg) > 0)
                     {
-                        Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
-                        bool isFloatReg = (regType == Target::ARM::ARMRegType::FLOAT);
+                        RegisterType regType = RegisterManager::getRegisterType(spilledVReg);
+                        int tempVReg = RegisterManager::allocateSpillRegister(regType);
+                        useRemap[spilledVReg] = tempVReg;
 
-                        // 选择合适的临时寄存器
-                        int tempPhysReg = -1;
-                        if (isFloatReg && fpTempRegIndex < spillTempFPRegisters.size())
-                        {
-                            tempPhysReg = spillTempFPRegisters[fpTempRegIndex];
-                            fpTempRegIndex++;
-                        }
-                        else if (!isFloatReg && intTempRegIndex < spillTempGPRegisters.size())
-                        {
-                            tempPhysReg = spillTempGPRegisters[intTempRegIndex];
-                            intTempRegIndex++;
-                        }
+                        // DEBUG: 记录溢出临时虚拟寄存器的创建
+                        Utils::Debug::debug("创建溢出临时虚拟寄存器(USE): " + std::to_string(spilledVReg) + " -> " + std::to_string(tempVReg));
 
-                        // DEBUG: 输出临时寄存器分配信息
-
-                        if (tempPhysReg != -1)
-                        {
-                            spilledUseToTempReg[spilledVReg] = tempPhysReg;
-
-                            auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
-                            ldrInst->addOperand(ARMOperand::createRegister(tempPhysReg, regType));
-                            ldrInst->addOperand(ARMOperand::createSpillSlotOperand(spilledVReg));
-
-                            newInstructions.push_back(std::move(ldrInst));
-                        }
+                        // 插入load指令
+                        auto ldrInst = std::make_unique<ARMInstruction>(::ARM::Opcode::LDR);
+                        ldrInst->addOperand(ARMOperand::createRegister(tempVReg,
+                            static_cast<Target::ARM::ARMRegType>(regType)));
+                        ldrInst->addOperand(ARMOperand::createSpillSlotOperand(spilledVReg));
+                        newInstructions.push_back(std::move(ldrInst));
                     }
                 }
 
-                // 复制原指令，但将溢出的虚拟寄存器替换为临时物理寄存器
-                auto newInst = std::make_unique<ARMInstruction>(armInst->getType());
-                std::map<int, int> spilledDefToTempReg; // 记录溢出定义寄存器到临时寄存器的映射
-
-                // 特殊处理NEG和ADD指令：确保源寄存器和目标寄存器使用同一个临时寄存器
-                bool isNegInstruction = (armInst->getType() == ARMInstrType::NEG);
-                bool isAddInstruction = (armInst->getType() == ARMInstrType::ADD);
-                bool needsSameRegMapping = isNegInstruction || isAddInstruction;
-                std::map<int, int> sameRegInstructionTempRegMapping; // 需要相同寄存器映射的指令
-
-                for (size_t i = 0; i < armInst->getNumOperands(); ++i)
+                // 为溢出的def创建临时虚拟寄存器
+                std::map<int, int> defRemap;
+                for (int spilledVReg : defs)
                 {
-                    ARMOperand op = armInst->getOperand(i);
-
-                    // 替换溢出的虚拟寄存器为临时物理寄存器
-                    if (op.isRegister() && spilledVRegs.count(op.getValue()) > 0)
+                    if (spilledVRegs.count(spilledVReg) > 0)
                     {
-                        int spilledVReg = op.getValue();
-                        Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
-                        bool isFloatReg = (regType == Target::ARM::ARMRegType::FLOAT);
+                        RegisterType regType = RegisterManager::getRegisterType(spilledVReg);
+                        int tempVReg = RegisterManager::allocateSpillRegister(regType);
+                        defRemap[spilledVReg] = tempVReg;
 
-                        // 对于需要相同寄存器映射的指令，确保同一个虚拟寄存器的所有操作数使用同一个临时寄存器
-                        if (needsSameRegMapping && sameRegInstructionTempRegMapping.count(spilledVReg) > 0)
-                        {
-                            int tempPhysReg = sameRegInstructionTempRegMapping[spilledVReg];
-                            op = ARMOperand::createRegister(tempPhysReg, regType);
-
-                            // 检查这个寄存器是否同时也是定义，如果是，也要记录到spilledDefToTempReg
-                            if (std::find(instructionSpilledDefs.begin(), instructionSpilledDefs.end(), spilledVReg) != instructionSpilledDefs.end())
-                            {
-                                spilledDefToTempReg[spilledVReg] = tempPhysReg;
-                            }
-                        }
-                        // 检查是否为使用（已经有映射）
-                        else if (spilledUseToTempReg.count(spilledVReg) > 0)
-                        {
-                            int tempPhysReg = spilledUseToTempReg[spilledVReg];
-
-                            op = ARMOperand::createRegister(tempPhysReg, regType);
-
-                            // 对于需要相同寄存器映射的指令，记录这个映射
-                            if (needsSameRegMapping)
-                            {
-                                sameRegInstructionTempRegMapping[spilledVReg] = tempPhysReg;
-                            }
-
-                            // 检查这个寄存器是否同时也是定义，如果是，也要记录到spilledDefToTempReg
-                            if (std::find(instructionSpilledDefs.begin(), instructionSpilledDefs.end(), spilledVReg) != instructionSpilledDefs.end())
-                            {
-                                spilledDefToTempReg[spilledVReg] = tempPhysReg;
-                            }
-                        }
-                        // 检查是否为定义
-                        else if (std::find(instructionSpilledDefs.begin(), instructionSpilledDefs.end(), spilledVReg) != instructionSpilledDefs.end())
-                        {
-                            // 为定义分配临时寄存器
-                            int tempPhysReg = -1;
-                            if (isFloatReg && fpTempRegIndex < spillTempFPRegisters.size())
-                            {
-                                tempPhysReg = spillTempFPRegisters[fpTempRegIndex];
-                                fpTempRegIndex++;
-                            }
-                            else if (!isFloatReg && intTempRegIndex < spillTempGPRegisters.size())
-                            {
-                                tempPhysReg = spillTempGPRegisters[intTempRegIndex];
-                                intTempRegIndex++;
-                            }
-
-                            if (tempPhysReg != -1)
-                            {
-                                spilledDefToTempReg[spilledVReg] = tempPhysReg;
-
-                                op = ARMOperand::createRegister(tempPhysReg, regType);
-
-                                // 对于需要相同寄存器映射的指令，记录这个映射
-                                if (needsSameRegMapping)
-                                {
-                                    sameRegInstructionTempRegMapping[spilledVReg] = tempPhysReg;
-                                }
-                            }
-                        }
+                        // DEBUG: 记录溢出临时虚拟寄存器的创建
+                        Utils::Debug::debug("创建溢出临时虚拟寄存器(DEF): " + std::to_string(spilledVReg) + " -> " + std::to_string(tempVReg));
                     }
-                    // 处理内存操作数中的基址寄存器
-                    else if (op.isMemory() && spilledVRegs.count(op.getValue()) > 0)
-                    {
-                        int spilledVReg = op.getValue();
-                        if (spilledUseToTempReg.count(spilledVReg) > 0)
-                        {
-                            int tempPhysReg = spilledUseToTempReg[spilledVReg];
-                            op = ARMOperand::createMemory(tempPhysReg, op.getOffset());
-                        }
-                    }
-
-                    newInst->addOperand(op);
                 }
-                newInst->setCondition(armInst->getCondition());
+
+                // 重写指令，替换溢出寄存器为临时虚拟寄存器
+                auto newInst = rewriteInstructionWithTempVRegs(armInst, useRemap, defRemap);
                 newInstructions.push_back(std::move(newInst));
 
-                // 为溢出寄存器的定义插入STR指令
-                for (int spilledVReg : instructionSpilledDefs)
+                // 为溢出的def插入store指令
+                for (const auto& [spilledVReg, tempVReg] : defRemap)
                 {
-                    if (spilledDefToTempReg.count(spilledVReg) > 0)
-                    {
-                        int tempPhysReg = spilledDefToTempReg[spilledVReg];
-                        Target::ARM::ARMRegType regType = RegisterManager::getRegisterType(spilledVReg);
+                    RegisterType regType = RegisterManager::getRegisterType(spilledVReg);
 
-                        auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
-                        strInst->addOperand(ARMOperand::createRegister(tempPhysReg, regType));
-                        strInst->addOperand(ARMOperand::createSpillSlotOperand(spilledVReg));
+                    auto strInst = std::make_unique<ARMInstruction>(::ARM::Opcode::STR);
+                    strInst->addOperand(ARMOperand::createRegister(tempVReg,
+                        static_cast<Target::ARM::ARMRegType>(regType)));
+                    strInst->addOperand(ARMOperand::createSpillSlotOperand(spilledVReg));
+                    newInstructions.push_back(std::move(strInst));
+                }
+                instIndex++;
+            }
 
-                        newInstructions.push_back(std::move(strInst));
-                    }
+            Utils::Debug::debug("基本块处理完成，新指令数量: " + std::to_string(newInstructions.size()));
+            bb->instructions.swap(newInstructions);
+        }
+    }
+
+    std::unique_ptr<ARMInstruction> ARMRegisterAllocator::rewriteInstructionWithTempVRegs(
+        ARMInstruction* originalInst,
+        const std::map<int, int>& useRemap,
+        const std::map<int, int>& defRemap)
+    {
+        auto newInst = std::make_unique<ARMInstruction>(originalInst->getType());
+
+        for (size_t i = 0; i < originalInst->getNumOperands(); ++i)
+        {
+            ARMOperand op = originalInst->getOperand(i);
+
+            if (op.isRegister())
+            {
+                int vreg = op.getValue();
+                if (useRemap.count(vreg))
+                {
+                    op = ARMOperand::createRegister(useRemap.at(vreg), op.getRegType());
+                }
+                else if (defRemap.count(vreg))
+                {
+                    op = ARMOperand::createRegister(defRemap.at(vreg), op.getRegType());
+                }
+            }
+            else if (op.isMemory())
+            {
+                int baseReg = op.getValue();
+                if (useRemap.count(baseReg))
+                {
+                    op = ARMOperand::createMemory(useRemap.at(baseReg), op.getOffset());
                 }
             }
 
-            // 替换基本块中的指令
-            bb->instructions.swap(newInstructions);
+            newInst->addOperand(op);
         }
 
+        newInst->setCondition(originalInst->getCondition());
+        return newInst;
     }
 
     void ARMRegisterAllocator::rewriteFunction(ARMFunction *func)

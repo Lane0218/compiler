@@ -161,6 +161,14 @@ public:
      */
     static int allocateARMTempRegister(RegisterType type);
 
+    /**
+     * @brief 分配溢出寄存器
+     * @param type 寄存器类型
+     * @return 新分配的溢出寄存器ID
+     * @throws std::runtime_error 如果编号溢出
+     */
+    static int allocateSpillRegister(RegisterType type);
+
     // ========== 类型判断接口 ==========
 
     /**
