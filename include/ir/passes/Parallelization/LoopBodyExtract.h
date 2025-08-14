@@ -10,12 +10,38 @@
 
 namespace IRpass {
 
-// 简化的循环信息结构
+// 完善的循环信息结构
 struct SimpleLoopInfo {
-    sysy::BasicBlock* header = nullptr;
-    sysy::BasicBlock* body = nullptr;
-    sysy::BasicBlock* exit = nullptr;
-    std::vector<sysy::BasicBlock*> blocks;
+    // 核心循环块
+    sysy::BasicBlock* header = nullptr;      // 循环头（条件检查块）
+    sysy::BasicBlock* body = nullptr;        // 循环体（主要计算块）
+    sysy::BasicBlock* latch = nullptr;       // 循环回边块（通常包含循环变量更新）
+    sysy::BasicBlock* preheader = nullptr;   // 循环前置块（循环外的前驱）
+
+    // 出口处理
+    std::vector<sysy::BasicBlock*> exitBlocks;    // 循环出口块（循环外的后继）
+    std::vector<sysy::BasicBlock*> exitingBlocks; // 可能退出循环的块
+
+    // 循环结构
+    std::vector<sysy::BasicBlock*> blocks;   // 所有循环内的块
+
+    // 循环属性
+    bool isSimpleLoop = false;               // 是否为简单循环（单一入口、出口）
+    bool hasMultipleExits = false;           // 是否有多个出口
+    int loopDepth = 1;                       // 循环嵌套深度
+
+    // 辅助方法
+    bool isValid() const {
+        return header != nullptr && body != nullptr;
+    }
+
+    bool hasPreheader() const {
+        return preheader != nullptr;
+    }
+
+    bool hasLatch() const {
+        return latch != nullptr;
+    }
 };
 
 // 循环体提取信息
@@ -98,6 +124,14 @@ private:
     // 循环边界处理
     void extractLoopBounds(const SimpleLoopInfo& loop, sysy::Function* parallelFunc,
                           sysy::Value*& startParam, sysy::Value*& endParam);
+
+    // 依赖分析方法
+    bool hasLoopCarriedDependencies(const SimpleLoopInfo& loop);
+    bool hasComplexControlFlow(const SimpleLoopInfo& loop);
+    bool mayAlias(sysy::Value* addr1, sysy::Value* addr2);
+    bool hasArrayIndexDependency(sysy::Value* storeAddr, sysy::Value* loadAddr);
+
+    // 注意：循环层次分析应该使用现有的LoopInfo系统，而不是重新实现
 };
 
 // 并行体生成Pass
