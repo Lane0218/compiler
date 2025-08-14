@@ -52,6 +52,31 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     extractedLoops = extractPass.getExtractedLoops();
     stats.totalLoopsAnalyzed = extractedLoops.size();
 
+    std::cout << "\n[LoopParallel] 步骤2.5: 并行化可行性分析..." << std::endl;
+
+    // 2.5. 获取并行化分析信息
+    if (passInfo) {
+        ParallelizabilityInfo* parallelInfo = passInfo->getParallelizabilityInfo(function);
+        if (parallelInfo && parallelInfo->getValid()) {
+            std::cout << "[LoopParallel] 成功获取并行化分析信息" << std::endl;
+
+            // 检查每个提取的循环的并行化信息
+            for (auto& extractedInfo : extractedLoops) {
+                if (extractedInfo.originalLoopHeader) {
+                    auto loopParallelInfo = parallelInfo->getLoopParallelizationInfo(extractedInfo.originalLoopHeader);
+                    if (loopParallelInfo) {
+                        std::cout << "[LoopParallel] 循环 " << extractedInfo.originalLoopHeader->getName()
+                                  << " 并行化信息: " << (loopParallelInfo->isParallelizable ? "可并行" : "不可并行") << std::endl;
+                        // 更新提取信息中的并行化信息
+                        extractedInfo.parallelInfo = *loopParallelInfo;
+                    }
+                }
+            }
+        } else {
+            std::cout << "[LoopParallel] ⚠️  并行化分析信息不可用，使用默认分析" << std::endl;
+        }
+    }
+
     std::cout << "\n[LoopParallel] 步骤3: 生成并行调度代码..." << std::endl;
 
     // 3. 为每个提取的循环生成并行调度代码

@@ -50,7 +50,7 @@ struct ExtractedParallelLoopInfo {
     sysy::Function* parallelBodyFunction = nullptr;  // 并行执行函数
     std::vector<sysy::Value*> capturedVars; // 捕获的变量
     std::vector<sysy::Type*> paramTypes;    // 参数类型
-    const LoopInfo* originalLoop = nullptr;          // 原始循环信息指针
+    sysy::BasicBlock* originalLoopHeader = nullptr;  // 原始循环头指针
     ParallelizationInfo parallelInfo;      // 并行化信息
 };
 

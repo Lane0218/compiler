@@ -88,6 +88,7 @@ ExtractedParallelLoopInfo LoopBodyExtractPass::extractLoopBody(const SimpleLoopI
     // 设置其他信息
     extractedInfo.capturedVars = capturedVars;
     extractedInfo.parallelInfo = parallelInfo;
+    extractedInfo.originalLoopHeader = loop.header;
 
     std::cout << "[LoopBodyExtract] ✅ 循环体提取完成" << std::endl;
     return extractedInfo;
