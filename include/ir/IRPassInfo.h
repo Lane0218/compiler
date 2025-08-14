@@ -20,6 +20,7 @@ namespace IRpass {
 class DominatorTree;
 //class PostDominatorTree;
 class LoopInfo;
+class ParallelizabilityInfo;
 //class CallGraph;
 //class IndVarInfo;
 //class SideEffectInfo;
@@ -232,6 +233,7 @@ public:
     // Function 级别的分析
     LoopInfo* getLoopInfo(sysy::Function* f);
     DomTreeInfo* getDomTreeInfo(sysy::Function* f);
+    ParallelizabilityInfo* getParallelizabilityInfo(sysy::Function* f);
     
     // Module 级别的分析
     CallGraphInfo* getCallGraph();
@@ -262,12 +264,14 @@ private:
     //std::map<sysy::Function*, std::unique_ptr<IndVarInfo>> mIndVarInfo;
     //std::map<sysy::Function*, std::unique_ptr<DependenceInfo>> mDepInfo;
     std::map<sysy::Function*, std::unique_ptr<DomTreeInfo>> mDomTreeInfo;
+    std::map<sysy::Function*, std::unique_ptr<ParallelizabilityInfo>> mParallelizabilityInfo;
     std::unique_ptr<CallGraphInfo> mCallGraph;
     std::unique_ptr<SideEffectInfo> mSideEffectInfo;
     
     // 内部构建方法
     void buildLoopInfo(sysy::Function* f);
     void buildDomTreeInfo(sysy::Function* f);
+    void buildParallelizabilityInfo(sysy::Function* f);
     void buildCallGraph();
     void buildSideEffectInfo();
 };

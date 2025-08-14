@@ -2,6 +2,7 @@
 #pragma once
 #include "ir/IR.h"
 #include "ir/analysis/LoopAnalysis.h"
+#include "ir/IRPassInfo.h"
 #include <vector>
 #include <set>
 #include <map>
@@ -37,7 +38,7 @@ struct DepEdge {
     int to_id = -1;
     DependenceType type = DependenceType::None;
     std::optional<int> distance;  // 依赖距离，未知时为nullopt
-    
+
     bool operator<(const DepEdge& other) const {
         if (from_id != other.from_id) return from_id < other.from_id;
         if (to_id != other.to_id) return to_id < other.to_id;
@@ -89,6 +90,52 @@ struct ParallelizationInfo {
     std::vector<std::string> reasons;  // 不可并行的原因
 };
 
+// 并行化分析信息类 - 继承自AnalysisInfo，集成到IRPassInfo系统
+class ParallelizabilityInfo : public AnalysisInfo<sysy::Function> {
+public:
+    ParallelizabilityInfo(sysy::Function* function)
+        : AnalysisInfo<sysy::Function>(function, false) {}
+    ~ParallelizabilityInfo() = default;
+
+    // 获取循环的并行化信息
+    std::optional<ParallelizationInfo> getLoopParallelizationInfo(const BasicBlock* loopHeader) const;
+
+    // 获取所有循环的分析结果
+    const std::map<const BasicBlock*, ParallelizationInfo>& getAllResults() const {
+        return loopResults_;
+    }
+
+    // AnalysisInfo接口实现
+    void clear() override {
+        loopResults_.clear();
+        setValid(false);
+    }
+
+protected:
+    void performAnalysis() override;
+
+private:
+    std::map<const BasicBlock*, ParallelizationInfo> loopResults_;
+
+    // 核心分析方法 - 使用LoopInfo提供的Loop对象
+    ParallelizationInfo analyzeLoop(const Loop* loop);
+    std::vector<MemoryAccess> collectMemoryAccesses(const Loop* loop);
+    std::set<DepEdge> analyzeDependencies(const std::vector<MemoryAccess>& accesses, const Loop* loop);
+
+    // 变量分析 - 利用LoopAnalysis已有的功能
+    std::vector<const Value*> findInductionVars(const Loop* loop);
+    std::vector<const Value*> findReductionVars(const Loop* loop);
+
+    // 收益评估
+    double calculateBenefit(const ParallelizationInfo& info);
+    ParallelStrategy selectStrategy(const ParallelizationInfo& info);
+
+    // 辅助方法
+    bool hasLoopCarriedDep(const MemoryAccess& a, const MemoryAccess& b, const Loop* loop);
+    bool isInductionVar(const Value* v, const Loop* loop);
+    bool isReductionVar(const Value* v, const Loop* loop);
+};
+
 // 并行化可行性分析Pass - 依赖现有的LoopAnalysis结果
 //
 // 注意：这是一个研究版本的完整依赖分析框架
@@ -103,10 +150,10 @@ public:
 
     // 分析接口：分析函数的并行化信息
     void analyze(Function* function, LoopInfo* loopInfo);
-    
+
     // 获取循环的并行化信息
     std::optional<ParallelizationInfo> getLoopInfo(const BasicBlock* loopHeader) const;
-    
+
     // 获取所有循环的分析结果
     const std::map<const BasicBlock*, ParallelizationInfo>& getAllResults() const {
         return loopResults_;
@@ -114,20 +161,20 @@ public:
 
 private:
     std::map<const BasicBlock*, ParallelizationInfo> loopResults_;
-    
+
     // 核心分析方法 - 直接使用Loop对象而不重新构建
     ParallelizationInfo analyzeLoop(const Loop* loop);
     std::vector<MemoryAccess> collectMemoryAccesses(const Loop* loop);
     std::set<DepEdge> analyzeDependencies(const std::vector<MemoryAccess>& accesses, const Loop* loop);
-    
+
     // 变量分析 - 利用LoopAnalysis已有的功能
     std::vector<const Value*> findInductionVars(const Loop* loop);
     std::vector<const Value*> findReductionVars(const Loop* loop);
-    
+
     // 收益评估
     double calculateBenefit(const ParallelizationInfo& info);
     ParallelStrategy selectStrategy(const ParallelizationInfo& info);
-    
+
     // 辅助方法
     bool hasLoopCarriedDep(const MemoryAccess& a, const MemoryAccess& b, const Loop* loop);
     bool isInductionVar(const Value* v, const Loop* loop);
