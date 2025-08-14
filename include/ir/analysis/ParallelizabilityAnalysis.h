@@ -53,23 +53,38 @@ enum class ParallelStrategy {
     PipelineParallel    // 流水线并行
 };
 
+// PHI指令分析结果
+struct PhiAnalysisResult {
+    bool isValid = false;                    // 分析是否成功
+    sysy::Value* inductionVar = nullptr;     // 主归纳变量（循环索引）
+    sysy::Value* generalInductionVar = nullptr; // 通用归纳变量（如累加器）
+    int phiCount = 0;                        // PHI指令总数
+    std::vector<sysy::Value*> allPhiInsts;   // 所有PHI指令
+    std::vector<std::string> analysisReasons; // 分析结果说明
+};
+
 // 并行化分析结果
 struct ParallelizationInfo {
     bool isParallelizable = false;
     ParallelStrategy strategy = ParallelStrategy::None;
-    
+
     // 变量分类
     std::vector<const Value*> inductionVars;  // 归纳变量
     std::vector<const Value*> reductionVars;  // 归约变量
-    
+
+    // PHI指令分析结果（新增）
+    sysy::Value* inductionVar = nullptr;      // 主归纳变量
+    sysy::Value* generalInductionVar = nullptr; // 通用归纳变量
+    int phiCount = 0;                         // PHI指令数量
+
     // 依赖分析
     std::vector<MemoryAccess> accesses;  // 内存访问
     std::set<DepEdge> dependencies;      // 依赖边
-    
+
     // 收益评估
     std::optional<int64_t> estimatedIterations;
     double benefitScore = 0.0;
-    
+
     // 调试信息
     std::vector<std::string> reasons;  // 不可并行的原因
 };

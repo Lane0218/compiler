@@ -573,20 +573,44 @@ bool LoopBodyExtractPass::analyzeLoopParallelizability(const SimpleLoopInfo& loo
     info.isParallelizable = true;
     info.strategy = ParallelStrategy::SimpleParallel;
 
-    // 基本的依赖分析
+    // 1. 检查循环结构的完整性
+    if (!isLoopStructureValid(loop)) {
+        std::cout << "[LoopBodyExtract] ❌ 循环结构不完整，不可并行化" << std::endl;
+        info.isParallelizable = false;
+        return false;
+    }
+
+    // 2. 分析PHI指令
+    auto phiAnalysis = analyzePhiInstructions(loop);
+    if (!phiAnalysis.isValid) {
+        std::cout << "[LoopBodyExtract] ❌ PHI指令分析失败，不可并行化" << std::endl;
+        info.isParallelizable = false;
+        return false;
+    }
+
+    // 3. 基本的依赖分析
     if (hasLoopCarriedDependencies(loop)) {
         std::cout << "[LoopBodyExtract] ❌ 发现循环携带依赖，不可并行化" << std::endl;
         info.isParallelizable = false;
         return false;
     }
 
+    // 4. 检查复杂控制流
     if (hasComplexControlFlow(loop)) {
         std::cout << "[LoopBodyExtract] ⚠️  发现复杂控制流，谨慎并行化" << std::endl;
         // 暂时仍然允许并行化，但标记为需要特殊处理
     }
 
+    // 5. 保存PHI分析结果
+    info.inductionVar = phiAnalysis.inductionVar;
+    info.generalInductionVar = phiAnalysis.generalInductionVar;
+    info.phiCount = phiAnalysis.phiCount;
+
     if (info.isParallelizable) {
         std::cout << "[LoopBodyExtract] ✅ 循环可以并行化" << std::endl;
+        std::cout << "[LoopBodyExtract] - 归纳变量: " << (info.inductionVar ? "✅" : "❌") << std::endl;
+        std::cout << "[LoopBodyExtract] - 通用归纳变量: " << (info.generalInductionVar ? "✅" : "❌") << std::endl;
+        std::cout << "[LoopBodyExtract] - PHI指令数量: " << info.phiCount << std::endl;
     }
 
     return info.isParallelizable;
@@ -724,6 +748,248 @@ bool LoopBodyExtractPass::hasArrayIndexDependency(Value* storeAddr, Value* loadA
         }
     }
 
+    return false;
+}
+
+// === PHI指令分析实现 ===
+
+// 检查循环结构的完整性
+bool LoopBodyExtractPass::isLoopStructureValid(const SimpleLoopInfo& loop) {
+    std::cout << "[LoopBodyExtract] 检查循环结构完整性..." << std::endl;
+
+    // 1. 基本结构检查
+    if (!loop.header || !loop.body) {
+        std::cout << "[LoopBodyExtract] ❌ 缺少循环头或循环体" << std::endl;
+        return false;
+    }
+
+    // 2. 检查循环头是否有PHI指令
+    bool hasPhiInHeader = false;
+    for (const auto& inst : loop.header->getInstructions()) {
+        if (isPhiInstruction(inst.get())) {
+            hasPhiInHeader = true;
+            break;
+        }
+    }
+
+    if (!hasPhiInHeader) {
+        std::cout << "[LoopBodyExtract] ⚠️  循环头没有PHI指令，可能不是标准循环" << std::endl;
+        // 不直接返回false，允许简单循环
+    }
+
+    std::cout << "[LoopBodyExtract] ✅ 循环结构检查通过" << std::endl;
+    return true;
+}
+
+// 分析循环中的PHI指令
+PhiAnalysisResult LoopBodyExtractPass::analyzePhiInstructions(const SimpleLoopInfo& loop) {
+    std::cout << "[LoopBodyExtract] 开始PHI指令分析..." << std::endl;
+
+    PhiAnalysisResult result;
+    result.isValid = false;
+
+    if (!loop.header) {
+        std::cout << "[LoopBodyExtract] ❌ 循环头为空，无法分析PHI指令" << std::endl;
+        result.analysisReasons.push_back("循环头为空");
+        return result;
+    }
+
+    // 1. 收集所有PHI指令
+    for (const auto& inst : loop.header->getInstructions()) {
+        if (isPhiInstruction(inst.get())) {
+            result.allPhiInsts.push_back(inst.get());
+            result.phiCount++;
+        }
+    }
+
+    std::cout << "[LoopBodyExtract] 发现 " << result.phiCount << " 个PHI指令" << std::endl;
+
+    // 2. 根据参考实现，限制PHI指令数量（最多2个：归纳变量+通用归纳变量）
+    if (result.phiCount > 2) {
+        std::cout << "[LoopBodyExtract] ❌ PHI指令过多(" << result.phiCount << " > 2)，不支持并行化" << std::endl;
+        result.analysisReasons.push_back("PHI指令数量超过限制");
+        return result;
+    }
+
+    if (result.phiCount == 0) {
+        std::cout << "[LoopBodyExtract] ⚠️  没有PHI指令，可能是简单循环" << std::endl;
+        result.isValid = true;
+        result.analysisReasons.push_back("无PHI指令的简单循环");
+        return result;
+    }
+
+    // 3. 识别主归纳变量
+    result.inductionVar = findInductionVariable(loop);
+    if (result.inductionVar) {
+        std::cout << "[LoopBodyExtract] ✅ 找到主归纳变量" << std::endl;
+        result.analysisReasons.push_back("成功识别主归纳变量");
+    }
+
+    // 4. 识别通用归纳变量
+    result.generalInductionVar = findGeneralInductionVariable(loop, result.inductionVar);
+    if (result.generalInductionVar) {
+        std::cout << "[LoopBodyExtract] ✅ 找到通用归纳变量" << std::endl;
+        result.analysisReasons.push_back("成功识别通用归纳变量");
+    }
+
+    // 5. 验证分析结果
+    if (result.phiCount == 1) {
+        // 只有一个PHI指令，应该是主归纳变量
+        if (result.inductionVar) {
+            result.isValid = true;
+            result.analysisReasons.push_back("单归纳变量循环");
+        }
+    } else if (result.phiCount == 2) {
+        // 两个PHI指令，应该有主归纳变量和通用归纳变量
+        if (result.inductionVar && result.generalInductionVar) {
+            result.isValid = true;
+            result.analysisReasons.push_back("双归纳变量循环");
+        }
+    }
+
+    if (result.isValid) {
+        std::cout << "[LoopBodyExtract] ✅ PHI指令分析成功" << std::endl;
+    } else {
+        std::cout << "[LoopBodyExtract] ❌ PHI指令分析失败" << std::endl;
+        result.analysisReasons.push_back("无法识别有效的归纳变量模式");
+    }
+
+    return result;
+}
+
+// 检查值是否为PHI指令
+bool LoopBodyExtractPass::isPhiInstruction(Value* value) {
+    if (!value) return false;
+
+    // 检查指令类型是否为PHI
+    return value->getKind() == Value::kPhi;
+}
+
+// 查找主归纳变量（循环索引变量）
+Value* LoopBodyExtractPass::findInductionVariable(const SimpleLoopInfo& loop) {
+    std::cout << "[LoopBodyExtract] 查找主归纳变量..." << std::endl;
+
+    if (!loop.header || !loop.body) return nullptr;
+
+    // 遍历循环头中的所有PHI指令
+    for (const auto& inst : loop.header->getInstructions()) {
+        if (isPhiInstruction(inst.get())) {
+            if (isBasicInductionVariable(inst.get(), loop)) {
+                std::cout << "[LoopBodyExtract] ✅ 找到主归纳变量（基本归纳变量）" << std::endl;
+                return inst.get();
+            }
+        }
+    }
+
+    std::cout << "[LoopBodyExtract] ⚠️  未找到主归纳变量" << std::endl;
+    return nullptr;
+}
+
+// 查找通用归纳变量（如累加器变量）
+Value* LoopBodyExtractPass::findGeneralInductionVariable(const SimpleLoopInfo& loop, Value* mainInductionVar) {
+    std::cout << "[LoopBodyExtract] 查找通用归纳变量..." << std::endl;
+
+    if (!loop.header) return nullptr;
+
+    // 基于参考实现：遍历循环头中的所有PHI指令，排除主归纳变量
+    // 第一个不是主归纳变量的PHI指令就是通用归纳变量
+    for (const auto& inst : loop.header->getInstructions()) {
+        if (isPhiInstruction(inst.get()) && inst.get() != mainInductionVar) {
+            if (isGeneralInductionVariable(inst.get(), loop)) {
+                std::cout << "[LoopBodyExtract] ✅ 找到通用归纳变量（累加器或其他归纳变量）" << std::endl;
+                return inst.get();
+            }
+        }
+    }
+
+    std::cout << "[LoopBodyExtract] ⚠️  未找到通用归纳变量" << std::endl;
+    return nullptr;
+}
+
+// 检查是否为基本归纳变量（主归纳变量）
+bool LoopBodyExtractPass::isBasicInductionVariable(Value* phi, const SimpleLoopInfo& loop) {
+    if (!phi || !isPhiInstruction(phi)) return false;
+
+    auto* inst = dynamic_cast<Instruction*>(phi);
+    if (!inst || inst->getParent() != loop.header) return false;
+
+    std::cout << "[LoopBodyExtract] 分析PHI指令是否为基本归纳变量..." << std::endl;
+
+    // 分析PHI指令的更新模式
+    // 基本归纳变量的模式：phi = [初始值, 前驱], [phi + 步长, 循环体]
+
+    // 检查PHI指令是否有来自循环体的更新
+    bool hasLoopUpdate = false;
+    Value* updateValue = nullptr;
+
+    // 简化分析：检查PHI指令的操作数
+    // 在我们的IR中，PHI指令应该有两个来源：初始值和循环更新值
+
+    // 查找循环体中是否有对这个PHI的更新
+    if (loop.body) {
+        for (const auto& bodyInst : loop.body->getInstructions()) {
+            // 检查是否是加法指令，且第一个操作数是当前PHI
+            if (bodyInst->getKind() == Value::kAdd) {
+                if (bodyInst->getNumOperands() >= 2) {
+                    Value* op0 = bodyInst->getOperand(0);
+                    Value* op1 = bodyInst->getOperand(1);
+
+                    // 检查是否为 phi + 常数 的模式
+                    if (op0 == phi || op1 == phi) {
+                        hasLoopUpdate = true;
+                        updateValue = bodyInst.get();
+                        std::cout << "[LoopBodyExtract] 发现基本归纳变量更新模式: phi + 步长" << std::endl;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    if (hasLoopUpdate) {
+        std::cout << "[LoopBodyExtract] ✅ 确认为基本归纳变量" << std::endl;
+        return true;
+    }
+
+    std::cout << "[LoopBodyExtract] ❌ 不是基本归纳变量模式" << std::endl;
+    return false;
+}
+
+// 检查是否为通用归纳变量
+bool LoopBodyExtractPass::isGeneralInductionVariable(Value* phi, const SimpleLoopInfo& loop) {
+    if (!phi || !isPhiInstruction(phi)) return false;
+
+    auto* inst = dynamic_cast<Instruction*>(phi);
+    if (!inst || inst->getParent() != loop.header) return false;
+
+    std::cout << "[LoopBodyExtract] 分析PHI指令是否为通用归纳变量..." << std::endl;
+
+    // 通用归纳变量的模式：phi = [初始值, 前驱], [phi op value, 循环体]
+    // 常见模式：累加器 sum = sum + array[i]
+
+    // 查找循环体中是否有对这个PHI的更新
+    if (loop.body) {
+        for (const auto& bodyInst : loop.body->getInstructions()) {
+            // 检查各种可能的更新模式
+            if (bodyInst->getKind() == Value::kAdd ||
+                bodyInst->getKind() == Value::kMul ||
+                bodyInst->getKind() == Value::kSub) {
+
+                if (bodyInst->getNumOperands() >= 2) {
+                    Value* op0 = bodyInst->getOperand(0);
+                    Value* op1 = bodyInst->getOperand(1);
+
+                    // 检查是否为 phi op value 的模式
+                    if (op0 == phi || op1 == phi) {
+                        std::cout << "[LoopBodyExtract] 发现通用归纳变量更新模式: phi op value" << std::endl;
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+
+    std::cout << "[LoopBodyExtract] ❌ 不是通用归纳变量模式" << std::endl;
     return false;
 }
 

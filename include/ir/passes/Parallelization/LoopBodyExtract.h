@@ -109,6 +109,15 @@ private:
     sysy::Module* getModuleFromFunction(sysy::Function* function);
     bool analyzeLoopParallelizability(const SimpleLoopInfo& loop, ParallelizationInfo& info);
     bool needsCapture(sysy::Value* value, const SimpleLoopInfo& loop);
+
+    // PHI指令分析方法
+    PhiAnalysisResult analyzePhiInstructions(const SimpleLoopInfo& loop);
+    bool isLoopStructureValid(const SimpleLoopInfo& loop);
+    sysy::Value* findInductionVariable(const SimpleLoopInfo& loop);
+    sysy::Value* findGeneralInductionVariable(const SimpleLoopInfo& loop, sysy::Value* mainInductionVar);
+    bool isPhiInstruction(sysy::Value* value);
+    bool isBasicInductionVariable(sysy::Value* phi, const SimpleLoopInfo& loop);
+    bool isGeneralInductionVariable(sysy::Value* phi, const SimpleLoopInfo& loop);
     
     // 值映射和指令克隆
     std::unique_ptr<sysy::Instruction> cloneInstruction(const sysy::Instruction* original,
