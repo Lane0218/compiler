@@ -541,6 +541,18 @@ void ARMLivenessAnalysis::computeInstructionLevelLiveness(ARMBasicBlock* block,
 
         instructionLiveIn[i] = newLive;
         currentLive = newLive;
+
+        // DEBUG: 记录溢出临时虚拟寄存器的活跃区间
+        for (int vreg : instructionLiveIn[i]) {
+            if (vreg >= RegID::SPILL_BASE && vreg <= RegID::SPILL_MAX) {
+                Utils::Debug::debug("溢出临时虚拟寄存器活跃(LiveIn): 指令" + std::to_string(i) + " 寄存器" + std::to_string(vreg));
+            }
+        }
+        for (int vreg : instructionLiveOut[i]) {
+            if (vreg >= RegID::SPILL_BASE && vreg <= RegID::SPILL_MAX) {
+                Utils::Debug::debug("溢出临时虚拟寄存器活跃(LiveOut): 指令" + std::to_string(i) + " 寄存器" + std::to_string(vreg));
+            }
+        }
     }
 }
 

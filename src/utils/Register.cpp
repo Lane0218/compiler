@@ -75,6 +75,16 @@ int RegisterManager::allocateARMTempRegister(RegisterType type) {
     return regId;
 }
 
+int RegisterManager::allocateSpillRegister(RegisterType type) {
+    if (nextSpillRegId > RegID::SPILL_MAX) {
+        throw std::runtime_error("Spill register ID overflow: exceeded " +
+                                std::to_string(RegID::SPILL_MAX));
+    }
+    int regId = nextSpillRegId++;
+    registerTypes[regId] = type;
+    return regId;
+}
+
 // ========== 物理寄存器接口实现 ==========
 
 int RegisterManager::getPhysicalRegister(int physRegNum, bool isFloat) {
@@ -250,9 +260,9 @@ std::vector<int> RegisterManager::getAvailableGPRs() {
     // X16-X18：平台专用寄存器，不应在编译器中使用
     // 注释：暂时不添加X16和X17到可用寄存器列表中
 
-    // 被调用者保存寄存器 (X22-X28) - 适合局部变量，跨函数调用保持
-    // 注意：X19,X20,X21保留用于溢出操作，不参与正常寄存器分配
-    for (int i = 22; i <= 28; i++) {
+    // 被调用者保存寄存器 (X19-X28) - 适合局部变量，跨函数调用保持
+    // 注意：X19,X20,X21现在也参与正常寄存器分配（不再预留用于溢出）
+    for (int i = 19; i <= 28; i++) {
         regs.push_back(getPhysicalRegister(i, false));
     }
 
@@ -262,10 +272,9 @@ std::vector<int> RegisterManager::getAvailableGPRs() {
 std::vector<int> RegisterManager::getAvailableFPRs() {
     std::vector<int> regs;
 
-    // 临时浮点寄存器 (V19-V31) - 调用者保存，适合短期使用
-    // 注意：V16,V17,V18保留用于溢出操作，不参与正常寄存器分配
+    // 临时浮点寄存器 (V16-V21, V29-V31) - 调用者保存，适合短期使用
     // 注意：V22-V28排除，避免与X22-X28冲突（临时修复寄存器冲突问题）
-    for (int i = 19; i <= 21; i++) {
+    for (int i = 16; i <= 21; i++) {
         regs.push_back(getPhysicalRegister(i, true));
     }
     for (int i = 29; i <= 31; i++) {
