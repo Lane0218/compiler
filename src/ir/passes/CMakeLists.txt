@@ -20,6 +20,7 @@ set(IR_PASSES_SOURCES
     LoopStrengthReduction.cpp
     LoopOptimization.cpp
     LoopUnrolling.cpp
+    LoopInterchange.cpp
     # 添加并行化Pass（暂时禁用有编译错误的文件）
     Parallelization/LoopSimplify.cpp
     Parallelization/LoopBodyExtract.cpp
@@ -44,6 +45,7 @@ set(IR_PASSES_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopLICM.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopStrengthReduction.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopOptimization.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopInterchange.h
     # 添加并行化Pass头文件（暂时禁用有编译错误的文件）
     ${CMAKE_SOURCE_DIR}/include/ir/passes/Parallelization/LoopSimplify.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/Parallelization/LoopBodyExtract.h

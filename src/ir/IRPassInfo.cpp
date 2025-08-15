@@ -1,6 +1,7 @@
 #include "IRPassInfo.h"
 #include "analysis/DominatorTree.h"
 #include "analysis/LoopAnalysis.h"
+#include "analysis/ParallelizabilityAnalysis.h"
 #include "Debug.h"
 #include <iostream>
 
@@ -94,6 +95,22 @@ DomTreeInfo* IRPassInfoManager::getDomTreeInfo(sysy::Function* f) {
     // if (!it->second->getValid()) {
     //     it->second->refresh();
     // }
+    return it->second.get();
+}
+
+ParallelizabilityInfo* IRPassInfoManager::getParallelizabilityInfo(sysy::Function* f) {
+    auto it = mParallelizabilityInfo.find(f);
+    if (it == mParallelizabilityInfo.end()) {
+        mParallelizabilityInfo[f] = std::make_unique<ParallelizabilityInfo>(f);
+        it = mParallelizabilityInfo.find(f);
+
+        // 设置LoopInfo依赖
+        auto* loopInfo = getLoopInfo(f);
+        it->second->setLoopInfo(loopInfo);
+
+        // 首次创建时进行分析
+        it->second->refresh();
+    }
     return it->second.get();
 }
 

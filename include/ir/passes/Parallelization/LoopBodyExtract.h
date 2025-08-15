@@ -15,7 +15,18 @@ struct SimpleLoopInfo {
     sysy::BasicBlock* header = nullptr;
     sysy::BasicBlock* body = nullptr;
     sysy::BasicBlock* exit = nullptr;
+    sysy::BasicBlock* preheader = nullptr;
+    sysy::BasicBlock* latch = nullptr;
+    std::vector<sysy::BasicBlock*> exitBlocks;
     std::vector<sysy::BasicBlock*> blocks;
+    bool isSimpleLoop = true;
+    bool hasMultipleExits = false;
+    int loopDepth = 1;
+
+    // 检查循环结构是否有效
+    bool isValid() const {
+        return header && body;
+    }
 };
 
 // 循环体提取信息
@@ -98,6 +109,30 @@ private:
     // 循环边界处理
     void extractLoopBounds(const SimpleLoopInfo& loop, sysy::Function* parallelFunc,
                           sysy::Value*& startParam, sysy::Value*& endParam);
+
+    // 移植的并行性检查方法
+    bool hasLoopCarriedDependencies(const SimpleLoopInfo& loop);
+    bool hasComplexControlFlow(const SimpleLoopInfo& loop);
+    bool mayAlias(sysy::Value* addr1, sysy::Value* addr2);
+    bool hasArrayIndexDependency(sysy::Value* storeAddr, sysy::Value* loadAddr);
+    bool isLoopStructureValid(const SimpleLoopInfo& loop);
+    bool isPhiInstruction(sysy::Value* value);
+    sysy::Value* findInductionVariable(const SimpleLoopInfo& loop);
+    sysy::Value* findGeneralInductionVariable(const SimpleLoopInfo& loop, sysy::Value* mainInductionVar);
+    bool isBasicInductionVariable(sysy::Value* phi, const SimpleLoopInfo& loop);
+    bool isGeneralInductionVariable(sysy::Value* phi, const SimpleLoopInfo& loop);
+
+    // PHI分析结果结构（前向声明）
+    struct PhiAnalysisResult {
+        bool isValid = false;
+        int phiCount = 0;
+        sysy::Value* inductionVar = nullptr;
+        sysy::Value* generalInductionVar = nullptr;
+        std::vector<sysy::Value*> allPhiInsts;
+        std::vector<std::string> analysisReasons;
+    };
+
+    PhiAnalysisResult analyzePhiInstructions(const SimpleLoopInfo& loop);
 };
 
 // 并行体生成Pass
