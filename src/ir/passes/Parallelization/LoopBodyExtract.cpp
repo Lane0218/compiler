@@ -411,12 +411,21 @@ std::vector<SimpleLoopInfo> LoopBodyExtractPass::detectSimpleLoops(Function* fun
     std::vector<SimpleLoopInfo> loops;
 
     std::cout << "[LoopBodyExtract] 基于标准化IR进行高效循环检测..." << std::endl;
+    std::cout << "[LoopBodyExtract] 当前函数基本块数量: " << function->getBasicBlocks().size() << std::endl;
+
+    // 打印所有基本块名称
+    std::cout << "[LoopBodyExtract] 所有基本块: ";
+    for (auto& bb : function->getBasicBlocks()) {
+        std::cout << bb->getName() << " ";
+    }
+    std::cout << std::endl;
 
     // 我们的IR天然标准化，可以直接基于命名模式进行精确检测
     for (auto& bb : function->getBasicBlocks()) {
         std::string bbName = bb->getName();
 
-        if (bbName.find("while.cond") != std::string::npos) {
+        if (bbName.find("while.cond") != std::string::npos &&
+            bbName.find(".latch") == std::string::npos) {
             SimpleLoopInfo loop;
             loop.header = bb.get();
 
@@ -481,12 +490,31 @@ std::vector<SimpleLoopInfo> LoopBodyExtractPass::detectSimpleLoops(Function* fun
 
             // 如果循环体不是latch，查找其他可能的latch块
             if (!loop.latch) {
+                std::cout << "[LoopBodyExtract] 查找latch，当前preheader: "
+                          << (loop.preheader ? loop.preheader->getName() : "null") << std::endl;
+                std::cout << "[LoopBodyExtract] 循环头前驱数量: " << loop.header->getPredecessors().size() << std::endl;
+
                 for (auto* pred : loop.header->getPredecessors()) {
+                    std::string predName = pred->getName();
+                    std::cout << "[LoopBodyExtract] 检查前驱: " << predName << std::endl;
                     if (pred != loop.preheader) {
-                        loop.latch = pred;
-                        std::cout << "[LoopBodyExtract] 找到回边块: " << pred->getName() << std::endl;
-                        break;
+                        // 检查是否是统一latch（.latch后缀）
+                        if (predName.find(".latch") != std::string::npos) {
+                            loop.latch = pred;
+                            std::cout << "[LoopBodyExtract] 找到统一latch块: " << predName << std::endl;
+                            break;
+                        } else {
+                            loop.latch = pred;
+                            std::cout << "[LoopBodyExtract] 找到回边块: " << predName << std::endl;
+                            break;
+                        }
+                    } else {
+                        std::cout << "[LoopBodyExtract] 跳过preheader: " << predName << std::endl;
                     }
+                }
+
+                if (!loop.latch) {
+                    std::cout << "[LoopBodyExtract] ⚠️  未找到latch块" << std::endl;
                 }
             }
 
@@ -529,7 +557,7 @@ std::vector<SimpleLoopInfo> LoopBodyExtractPass::detectSimpleLoops(Function* fun
                 std::cout << "[LoopBodyExtract] ✅ 完整循环结构: "
                           << "header=" << (loop.header ? loop.header->getName() : "null")
                           << ", body=" << (loop.body ? loop.body->getName() : "null")
-                          << ", latch=" << (loop.latch ? loop.latch->getName() : "null")
+                          << ", latch=" << (loop.latch ? loop.latch->getName() : "统一latch")
                           << ", preheader=" << (loop.preheader ? loop.preheader->getName() : "null")
                           << ", exits=" << loop.exitBlocks.size() << std::endl;
             } else {
