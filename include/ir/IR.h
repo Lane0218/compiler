@@ -777,6 +777,15 @@ public:
         return instructions;
     }
 
+    // 新增：参考实现需要的insts()方法
+    inst_list &insts() {
+        return instructions;
+    }
+
+    const inst_list &insts() const {
+        return instructions;
+    }
+
     auto getArguments() const {
         return make_range(arguments);
     }
@@ -1692,6 +1701,24 @@ public:
     {
         return blocks.front().get();
     }
+
+    // 新增：设置入口块 - 参考实现需要的API
+    void setEntry(BasicBlock *block) {
+        if (!block) return;
+
+        // 确保block在blocks列表中
+        auto it = std::find_if(blocks.begin(), blocks.end(),
+            [block](const std::unique_ptr<BasicBlock>& ptr) {
+                return ptr.get() == block;
+            });
+
+        if (it != blocks.end()) {
+            // 将block移动到第一个位置
+            auto blockPtr = std::move(*it);
+            blocks.erase(it);
+            blocks.push_front(std::move(blockPtr));
+        }
+    }
     BasicBlock *addBasicBlock(const std::string &name = "")
     {
         auto block = new BasicBlock(this, name);
@@ -1744,6 +1771,15 @@ public:
 
     // 获取基本块列表
     block_list &getBasicBlockList() {
+        return blocks;
+    }
+
+    // 新增：参考实现需要的blocks()方法 - 使用不同的名称避免冲突
+    block_list &getBlocks() {
+        return blocks;
+    }
+
+    const block_list &getBlocks() const {
         return blocks;
     }
     void removeBasicBlock(BasicBlock *block)
