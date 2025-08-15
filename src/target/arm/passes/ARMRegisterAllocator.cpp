@@ -1300,23 +1300,25 @@ namespace ARM
                     newInst->setCondition(armInst->getCondition());
 
                     // *** 新增：优化无效的MOV指令 ***
-                    bool shouldSkipInstruction = false;
-                    if (newInst->getType() == ARMInstrType::MOV && newInst->getNumOperands() >= 2) {
-                        const auto& dst = newInst->getOperand(0);
-                        const auto& src = newInst->getOperand(1);
+                    // bool shouldSkipInstruction = false;
+                    // if (newInst->getType() == ARMInstrType::MOV && newInst->getNumOperands() >= 2) {
+                    //     const auto& dst = newInst->getOperand(0);
+                    //     const auto& src = newInst->getOperand(1);
 
-                        if (dst.isRegister() && src.isRegister() &&
-                            dst.getValue() == src.getValue() && dst.getRegType() == src.getRegType()) {
-                            std::cout << "[DEBUG] Skipping redundant MOV instruction: "
-                                      << dst.getValue() << " -> " << src.getValue() << std::endl;
-                            shouldSkipInstruction = true;
-                        }
-                    }
+                    //     if (dst.isRegister() && src.isRegister() &&
+                    //         dst.getValue() == src.getValue() && dst.getRegType() == src.getRegType()) {
+                    //         std::cout << "[DEBUG] Skipping redundant MOV instruction: "
+                    //                   << dst.getValue() << " -> " << src.getValue() << std::endl;
+                    //         shouldSkipInstruction = true;
+                    //     }
+                    // }
 
-                    if (!shouldSkipInstruction) {
-                        newInstructions.push_back(std::move(newInst));
-                        rewrittenInstructions++;
-                    }
+                    // if (!shouldSkipInstruction) {
+                    //     newInstructions.push_back(std::move(newInst));
+                    //     rewrittenInstructions++;
+                    // }
+                    newInstructions.push_back(std::move(newInst));
+                    rewrittenInstructions++;
                 }
                 else
                 {

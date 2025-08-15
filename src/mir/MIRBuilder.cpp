@@ -1168,10 +1168,10 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
         std::cout << "[DEBUG] Added return value vreg " << returnSourceVReg << " to function "
                   << currentMF->getName() << std::endl;
 
-        // *** 新增：同时将接收返回值的虚拟寄存器也预着色到同一个寄存器 ***
-        currentMF->addReturnValueVReg(resultReg);
+        // *** 修复：接收返回值的虚拟寄存器不应该预着色，让它正常分配 ***
+        // currentMF->addReturnValueVReg(resultReg);  // 删除这行，避免错误预着色
         std::cout << "[DEBUG] Added result vreg " << resultReg << " to function "
-                  << currentMF->getName() << std::endl;
+                  << currentMF->getName() << " (not precolored)" << std::endl;
 
         MachineOperand returnSourceReg = OperandFactory::createVirtualReg(returnSourceVReg, regType);
         auto moveMachineInst = InstructionFactory::createMove(result, returnSourceReg);
