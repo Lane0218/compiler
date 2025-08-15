@@ -1474,8 +1474,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     // 创建参数传递虚拟寄存器，将被预着色到对应的参数寄存器
                     int paramVReg = RegisterManager::allocateMIRRegister(RegisterType::INTEGER);
 
-                    // TODO: 需要将这个虚拟寄存器预着色到对应的参数寄存器
-                    // 这里暂时不添加到parameterVRegs，因为那是用于函数参数接收的
+                    // 将参数传递虚拟寄存器记录到函数中（用于预着色）
+                    func->getMIRFunction()->addCallArgumentVReg(paramVReg);
 
                     auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
                     auto dstReg = ARMOperand::createRegister(paramVReg, ARMRegType::INTEGER);
@@ -1515,8 +1515,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                         // 创建浮点参数传递虚拟寄存器，将被预着色到对应的浮点参数寄存器
                         int paramVReg = RegisterManager::allocateMIRRegister(RegisterType::FLOAT);
 
-                        // TODO: 需要将这个虚拟寄存器预着色到对应的浮点参数寄存器
-                        // 这里暂时不添加到parameterVRegs，因为那是用于函数参数接收的
+                        // 将参数传递虚拟寄存器记录到函数中（用于预着色）
+                        func->getMIRFunction()->addCallArgumentVReg(paramVReg);
 
                         auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
                         auto dstReg = ARMOperand::createRegister(paramVReg, ARMRegType::FLOAT);
@@ -1530,8 +1530,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                         // 创建浮点参数传递虚拟寄存器，将被预着色到对应的浮点参数寄存器
                         int paramVReg = RegisterManager::allocateMIRRegister(RegisterType::FLOAT);
 
-                        // TODO: 需要将这个虚拟寄存器预着色到对应的浮点参数寄存器
-                        // 这里暂时不添加到parameterVRegs，因为那是用于函数参数接收的
+                        // 将参数传递虚拟寄存器记录到函数中（用于预着色）
+                        func->getMIRFunction()->addCallArgumentVReg(paramVReg);
 
                         auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
                         auto dstReg = ARMOperand::createRegister(paramVReg, ARMRegType::FLOAT);
@@ -1559,8 +1559,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     // 创建指针参数传递虚拟寄存器，将被预着色到对应的指针参数寄存器
                     int paramVReg = RegisterManager::allocateMIRRegister(RegisterType::POINTER);
 
-                    // TODO: 需要将这个虚拟寄存器预着色到对应的指针参数寄存器
-                    // 这里暂时不添加到parameterVRegs，因为那是用于函数参数接收的
+                    // 将参数传递虚拟寄存器记录到函数中（用于预着色）
+                    func->getMIRFunction()->addCallArgumentVReg(paramVReg);
 
                     auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
                     auto dstReg = ARMOperand::createRegister(paramVReg, ARMRegType::POINTER);

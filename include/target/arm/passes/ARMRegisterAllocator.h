@@ -86,6 +86,15 @@ private:
     void precolorReturnValues(ARMFunction* func);
 
     /**
+     * @brief 预着色函数调用参数传递虚拟寄存器
+     *
+     * 将函数调用参数传递虚拟寄存器预着色到对应的参数物理寄存器（X0-X7/V0-V7）
+     *
+     * @param func ARM函数
+     */
+    void precolorCallArguments(ARMFunction* func);
+
+    /**
      * @brief 添加虚拟寄存器与物理寄存器的冲突
      *
      * @param vreg 虚拟寄存器ID

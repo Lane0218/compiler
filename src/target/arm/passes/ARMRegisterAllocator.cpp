@@ -262,12 +262,13 @@ namespace ARM
             fpVRegs = cachedFpVRegs;
         }
 
-        // *** 新增：2. 预着色函数参数和返回值（在收集虚拟寄存器之后） ***
+        // *** 新增：2. 预着色函数参数、返回值和调用参数（在收集虚拟寄存器之后） ***
         std::cout << "[DEBUG] Starting precoloring for function: " << func->getName() << std::endl;
         std::cout << "[DEBUG] Collected " << intVRegs.size() << " int vregs, " << fpVRegs.size() << " fp vregs" << std::endl;
 
         precolorFunctionArguments(func);
         precolorReturnValues(func);
+        precolorCallArguments(func);
 
         std::cout << "[DEBUG] After precoloring: " << precoloredVRegs.size() << " vregs precolored" << std::endl;
 
@@ -1459,6 +1460,56 @@ namespace ARM
         }
 
         std::cout << "[DEBUG] Total precolored vregs: " << precoloredVRegs.size() << std::endl;
+    }
+
+    void ARMRegisterAllocator::precolorCallArguments(ARMFunction* func) {
+        std::cout << "[DEBUG] precolorCallArguments called for function: " << func->getName() << std::endl;
+
+        // 获取MIR函数信息
+        const MIR::MachineFunction* mirFunc = func->getMIRFunction();
+        if (!mirFunc) {
+            std::cout << "[DEBUG] No MIR function found, skipping call argument precoloring" << std::endl;
+            return;  // 没有MIR函数信息，跳过预着色
+        }
+
+        // 获取函数调用参数传递虚拟寄存器列表
+        const auto& callArgumentVRegs = mirFunc->getCallArgumentVRegs();
+        std::cout << "[DEBUG] Found " << callArgumentVRegs.size() << " call argument vregs" << std::endl;
+
+        // 按顺序将参数虚拟寄存器预着色到对应的参数寄存器
+        int intArgIndex = 0;
+        int floatArgIndex = 0;
+
+        for (int vreg : callArgumentVRegs) {
+            // 获取虚拟寄存器类型
+            RegisterType vregType = RegisterManager::getRegisterType(vreg);
+
+            std::cout << "[DEBUG] Precoloring call argument vreg " << vreg;
+
+            if (vregType == RegisterType::FLOAT) {
+                if (floatArgIndex < 8) {  // V0-V7
+                    int physReg = RegisterManager::getPhysicalRegister(floatArgIndex, true);
+                    fpColorMapping[vreg] = physReg;
+                    precoloredVRegs.insert(vreg);
+                    std::cout << " to V" << floatArgIndex << " (physReg " << physReg << ")" << std::endl;
+                    floatArgIndex++;
+                } else {
+                    std::cout << " - too many float arguments, skipping precoloring" << std::endl;
+                }
+            } else {
+                if (intArgIndex < 8) {  // X0-X7
+                    int physReg = RegisterManager::getPhysicalRegister(intArgIndex, false);
+                    colorMapping[vreg] = physReg;
+                    precoloredVRegs.insert(vreg);
+                    std::cout << " to X" << intArgIndex << " (physReg " << physReg << ")" << std::endl;
+                    intArgIndex++;
+                } else {
+                    std::cout << " - too many int arguments, skipping precoloring" << std::endl;
+                }
+            }
+        }
+
+        std::cout << "[DEBUG] Call arguments precolored: " << callArgumentVRegs.size() << " vregs" << std::endl;
     }
 
 } // namespace ARM

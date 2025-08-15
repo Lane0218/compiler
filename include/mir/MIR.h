@@ -451,6 +451,9 @@ public:
     // *** 新增：返回值虚拟寄存器映射表 ***
     std::vector<int> returnValueVRegs;  // 存储返回值虚拟寄存器ID（用于预着色到X0/V0）
 
+    // *** 新增：函数调用参数传递虚拟寄存器映射表 ***
+    std::vector<int> callArgumentVRegs;  // 存储函数调用参数传递虚拟寄存器ID（用于预着色到X0-X7/V0-V7）
+
     MachineFunction(const std::string &name);
     ~MachineFunction() = default;
 
@@ -512,6 +515,15 @@ public:
 
     const std::vector<int>& getReturnValueVRegs() const {
         return returnValueVRegs;
+    }
+
+    // *** 新增：函数调用参数传递虚拟寄存器管理函数 ***
+    void addCallArgumentVReg(int vreg) {
+        callArgumentVRegs.push_back(vreg);
+    }
+
+    const std::vector<int>& getCallArgumentVRegs() const {
+        return callArgumentVRegs;
     }
 
     void setExternal(bool ext)
