@@ -133,22 +133,37 @@ Function* LoopBodyExtractPass::createLoopBodyFunction(const SimpleLoopInfo& loop
     std::cout << "[LoopBodyExtract] 函数名: " << functionName << std::endl;
 
     try {
-        // 1. 创建函数类型
+        // 1. 按照参考实现的参数顺序创建函数类型
         std::vector<sysy::Type*> paramTypes;
 
-        // 为每个捕获变量添加参数类型
+        // 第一个参数：归纳变量 (indvar_arg)
+        paramTypes.push_back(sysy::Type::getI32Type());
+        std::cout << "[LoopBodyExtract] 添加归纳变量参数: i32" << std::endl;
+
+        // 第二个参数：通用归纳变量 (如果存在)
+        // 基于参考代码：if (giv) val2arg.emplace(giv, bodyFunc->new_arg(giv->type()));
+        bool hasGeneralInductionVar = false;
         for (const auto* var : capturedVars) {
-            if (var && var->getType()) {
+            if (var && isGeneralInductionCandidate(const_cast<Value*>(var), loop)) {
                 paramTypes.push_back(var->getType());
-                std::cout << "[LoopBodyExtract] 添加参数类型" << std::endl;
+                hasGeneralInductionVar = true;
+                std::cout << "[LoopBodyExtract] 添加通用归纳变量参数" << std::endl;
+                break; // 只添加一个通用归纳变量
             }
         }
 
-        // 添加循环索引参数（i32类型）
-        paramTypes.push_back(sysy::Type::getI32Type());
-        std::cout << "[LoopBodyExtract] 添加循环索引参数: i32" << std::endl;
+        // 后续参数：其他捕获变量
+        for (const auto* var : capturedVars) {
+            if (var && var->getType() && !isGeneralInductionCandidate(const_cast<Value*>(var), loop)) {
+                paramTypes.push_back(var->getType());
+                std::cout << "[LoopBodyExtract] 添加捕获变量参数" << std::endl;
+            }
+        }
 
-        sysy::Type* returnType = sysy::Type::getVoidType();
+        // 返回类型：如果有通用归纳变量则返回其类型，否则返回void
+        sysy::Type* returnType = hasGeneralInductionVar ?
+            paramTypes[1] : sysy::Type::getVoidType();
+
         sysy::Type* funcType = sysy::Type::getFunctionType(returnType, paramTypes);
 
         // 2. 使用Module创建函数
@@ -158,19 +173,27 @@ Function* LoopBodyExtractPass::createLoopBodyFunction(const SimpleLoopInfo& loop
             std::cout << "[LoopBodyExtract] ✅ 成功创建循环体函数: " << functionName << std::endl;
             std::cout << "[LoopBodyExtract] 参数数量: " << paramTypes.size() << std::endl;
 
-            // 3. 为函数创建参数
+            // 3. 为函数创建参数（按照参考实现的顺序）
             auto* entryBlock = newFunction->getEntryBlock();
             if (entryBlock && paramTypes.size() > 0) {
-                // 为每个参数类型创建Argument
-                for (size_t i = 0; i < capturedVars.size(); ++i) {
-                    std::string argName = "captured_" + std::to_string(i);
+                // 第一个参数：归纳变量
+                entryBlock->createArgument(paramTypes[0], "indvar_arg");
+                std::cout << "[LoopBodyExtract] 创建归纳变量参数: indvar_arg" << std::endl;
+
+                // 其他参数
+                size_t paramIndex = 1;
+                if (hasGeneralInductionVar) {
+                    entryBlock->createArgument(paramTypes[paramIndex], "giv_arg");
+                    std::cout << "[LoopBodyExtract] 创建通用归纳变量参数: giv_arg" << std::endl;
+                    paramIndex++;
+                }
+
+                // 其他捕获变量参数
+                for (size_t i = paramIndex; i < paramTypes.size(); ++i) {
+                    std::string argName = "captured_" + std::to_string(i - paramIndex);
                     entryBlock->createArgument(paramTypes[i], argName);
                     std::cout << "[LoopBodyExtract] 创建捕获变量参数: " << argName << std::endl;
                 }
-
-                // 创建循环索引参数
-                entryBlock->createArgument(sysy::Type::getI32Type(), "loop_index");
-                std::cout << "[LoopBodyExtract] 创建循环索引参数: loop_index" << std::endl;
             }
 
             // 4. 克隆循环体到新函数
@@ -197,43 +220,58 @@ Function* LoopBodyExtractPass::createParallelBodyFunction(Function* loopBodyFunc
                                                               Module* module) {
     std::cout << "[LoopBodyExtract] 创建并行体函数..." << std::endl;
 
-    // 简化实现：创建一个调用循环体函数的并行包装函数
-    std::string functionName = generateParallelBodyName(originalLoop);
-
-    // TODO: 实现真正的并行体函数创建
-    // 1. 创建接受线程ID和工作范围的函数
-    // 2. 在函数内调用循环体函数
-    // 3. 处理线程同步和数据分块
-
-    std::cout << "[LoopBodyExtract] 并行体函数名: " << functionName << std::endl;
-
-    // 基本实现：创建并行体函数框架
-    if (!loopBodyFunc) {
-        std::cout << "[LoopBodyExtract] ❌ 循环体函数为空，无法创建并行体函数" << std::endl;
+    if (!loopBodyFunc || !module) {
+        std::cout << "[LoopBodyExtract] ❌ 循环体函数或模块为空，无法创建并行体函数" << std::endl;
         return nullptr;
     }
 
+    std::string functionName = generateParallelBodyName(originalLoop);
+    std::cout << "[LoopBodyExtract] 并行体函数名: " << functionName << std::endl;
+
     try {
-        // 1. 创建并行体函数类型（简化）
+        // 1. 按照参考实现创建并行体函数类型
+        // 参考：auto funcType = FunctionType::gen(Type::void_type(), {i32, i32});
         std::vector<sysy::Type*> paramTypes;
-        // 并行体函数通常需要：线程ID、开始索引、结束索引、共享数据指针等
-        paramTypes.push_back(sysy::Type::getI32Type());  // 线程ID
-        paramTypes.push_back(sysy::Type::getI32Type());  // 开始索引
-        paramTypes.push_back(sysy::Type::getI32Type());  // 结束索引
+        paramTypes.push_back(sysy::Type::getI32Type());  // beg - 开始索引
+        paramTypes.push_back(sysy::Type::getI32Type());  // end - 结束索引
 
         sysy::Type* returnType = sysy::Type::getVoidType();
         sysy::Type* funcType = sysy::Type::getFunctionType(returnType, paramTypes);
 
-        std::cout << "[LoopBodyExtract] 并行体函数类型创建成功" << std::endl;
+        // 2. 创建并行体函数
+        Function* parallelBodyFunc = module->createFunction(functionName, funcType, false);
+
+        if (!parallelBodyFunc) {
+            std::cout << "[LoopBodyExtract] ❌ 并行体函数创建失败" << std::endl;
+            return nullptr;
+        }
+
+        std::cout << "[LoopBodyExtract] ✅ 成功创建并行体函数: " << functionName << std::endl;
+
+        // 3. 创建函数参数
+        auto* entryBlock = parallelBodyFunc->getEntryBlock();
+        if (entryBlock) {
+            entryBlock->createArgument(sysy::Type::getI32Type(), "beg");
+            entryBlock->createArgument(sysy::Type::getI32Type(), "end");
+            std::cout << "[LoopBodyExtract] 创建并行体函数参数: beg, end" << std::endl;
+        }
+
+        // 4. 构建payload系统（如果需要）
+        // 获取捕获变量（这里简化，实际应该从extractLoopBody传递）
+        std::vector<Value*> capturedVars; // TODO: 从调用方传递实际的捕获变量
+        buildPayloadSystem(parallelBodyFunc, loopBodyFunc, capturedVars, module);
+
+        // 5. 生成并行体函数的内容
+        generateParallelBodyCode(parallelBodyFunc, loopBodyFunc, parallelInfo);
+
         std::cout << "[LoopBodyExtract] 并行化策略: " << (int)parallelInfo.strategy << std::endl;
-        std::cout << "[LoopBodyExtract] ⚠️  实际并行体函数对象创建需要Module支持" << std::endl;
+        return parallelBodyFunc;
 
-        // 暂时返回nullptr，因为我们还没有实现真正的函数创建
-        std::cout << "[LoopBodyExtract] 返回nullptr（占位符实现）" << std::endl;
+    } catch (const std::exception& e) {
+        std::cout << "[LoopBodyExtract] ❌ 并行体函数创建异常: " << e.what() << std::endl;
         return nullptr;
-
     } catch (...) {
-        std::cout << "[LoopBodyExtract] ❌ 并行体函数创建失败" << std::endl;
+        std::cout << "[LoopBodyExtract] ❌ 并行体函数创建未知异常" << std::endl;
         return nullptr;
     }
 }
@@ -319,8 +357,106 @@ void LoopBodyExtractPass::cloneLoopBodyToFunction(const SimpleLoopInfo& loop,
 void LoopBodyExtractPass::generateParallelBodyCode(sysy::Function* parallelFunc,
                                                   sysy::Function* loopBodyFunc,
                                                   const ParallelizationInfo& parallelInfo) {
-    // TODO: 实现并行体代码生成
-    std::cout << "[LoopBodyExtract] Generate parallel body code placeholder" << std::endl;
+    std::cout << "[LoopBodyExtract] 生成并行体代码..." << std::endl;
+
+    if (!parallelFunc || !loopBodyFunc) {
+        std::cout << "[LoopBodyExtract] ❌ 函数指针为空，无法生成代码" << std::endl;
+        return;
+    }
+
+    try {
+        auto* entryBlock = parallelFunc->getEntryBlock();
+        if (!entryBlock) {
+            std::cout << "[LoopBodyExtract] ❌ 并行体函数没有入口块" << std::endl;
+            return;
+        }
+
+        // 获取函数参数
+        auto arguments = entryBlock->getArguments();
+        std::vector<Value*> argVec;
+        for (auto& arg : arguments) {
+            argVec.push_back(arg.get());
+        }
+
+        if (argVec.size() < 2) {
+            std::cout << "[LoopBodyExtract] ❌ 并行体函数参数不足" << std::endl;
+            return;
+        }
+
+        Value* begParam = argVec[0];  // beg参数
+        Value* endParam = argVec[1];  // end参数
+
+        std::cout << "[LoopBodyExtract] 获取并行体函数参数: beg, end" << std::endl;
+
+        // 创建IRBuilder用于生成代码
+        sysy::IRBuilder builder(entryBlock, entryBlock->begin());
+
+        // 按照参考实现生成并行体内容：
+        /*
+        parallel_body(beg, end)
+          for (i = beg; i < end; i++) {
+            loop_body(i, otherargs...)
+          }
+        */
+
+        // 1. 创建循环结构的基本块
+        BasicBlock* loopHeaderBlock = parallelFunc->addBasicBlock("for.cond");
+        BasicBlock* loopBodyBlock = parallelFunc->addBasicBlock("for.body");
+        BasicBlock* loopExitBlock = parallelFunc->addBasicBlock("for.exit");
+
+        // 2. 在入口块中跳转到循环头
+        builder.createUncondBrInst(loopHeaderBlock, {});
+
+        // 3. 生成循环头（条件检查）
+        builder.setInsertPoint(loopHeaderBlock);
+
+        // 创建循环变量PHI节点：i = phi [beg, entry], [i.next, body]
+        PhiInst* loopVar = builder.createPhiInst(sysy::Type::getI32Type(), "i");
+        // 这里需要后续添加incoming值
+
+        // 创建循环条件：i < end
+        BinaryInst* cmpInst = builder.createICmpLTInst(loopVar, endParam, "cmp");
+        CondBrInst* brInst = builder.createCondBrInst(cmpInst, loopBodyBlock, loopExitBlock, {}, {});
+
+        // 4. 生成循环体（调用loop_body函数）
+        builder.setInsertPoint(loopBodyBlock);
+
+        // 准备调用loop_body的参数
+        std::vector<Value*> callArgs;
+        callArgs.push_back(loopVar);  // 第一个参数：当前循环索引
+
+        // 基于参考实现添加其他参数
+        // 参考代码中，其他参数通过全局payload传递，这里简化为直接传递
+        // TODO: 实现完整的payload系统集成
+
+        // 调用loop_body函数
+        CallInst* callInst = builder.createCallInst(loopBodyFunc, callArgs, "loop_body_call");
+        std::cout << "[LoopBodyExtract] 生成loop_body调用" << std::endl;
+
+        // 更新循环变量：i.next = i + 1
+        ConstantValue* oneConst = ConstantValue::get(1);
+        BinaryInst* nextVar = builder.createAddInst(loopVar, oneConst, "i.next");
+
+        // 跳转回循环头
+        builder.createUncondBrInst(loopHeaderBlock, {});
+
+        // 5. 设置PHI节点的incoming值
+        // 这需要在所有块创建完成后进行
+        loopVar->addIncoming(begParam, entryBlock);
+        loopVar->addIncoming(nextVar, loopBodyBlock);
+
+        // 6. 生成循环出口
+        builder.setInsertPoint(loopExitBlock);
+        builder.createReturnInst();  // 返回void
+
+        std::cout << "[LoopBodyExtract] ✅ 并行体代码生成完成" << std::endl;
+        std::cout << "[LoopBodyExtract] 生成的结构: entry -> for.cond -> for.body -> for.exit" << std::endl;
+
+    } catch (const std::exception& e) {
+        std::cout << "[LoopBodyExtract] ❌ 并行体代码生成异常: " << e.what() << std::endl;
+    } catch (...) {
+        std::cout << "[LoopBodyExtract] ❌ 并行体代码生成未知异常" << std::endl;
+    }
 }
 
 void LoopBodyExtractPass::handleReductionVariables(sysy::Function* parallelFunc,
@@ -1022,7 +1158,218 @@ bool LoopBodyExtractPass::isGeneralInductionVariable(Value* phi, const SimpleLoo
     return false;
 }
 
+// 检查变量是否为通用归纳变量候选
+bool LoopBodyExtractPass::isGeneralInductionCandidate(Value* value, const SimpleLoopInfo& loop) {
+    if (!value) return false;
+
+    // 检查是否为PHI指令且在循环头中
+    if (isPhiInstruction(value)) {
+        auto* inst = dynamic_cast<Instruction*>(value);
+        if (inst && inst->getParent() == loop.header) {
+            // 进一步检查是否为通用归纳变量
+            return isGeneralInductionVariable(value, loop);
+        }
+    }
+
+    return false;
+}
+
 // 注意：这个方法是重复实现，应该使用现有的LoopInfo系统
 // 现有系统在 LoopAnalysis.cpp 中已经有完整的嵌套深度分析
+
+// === 参数传递系统实现 ===
+
+// 构建全局payload系统（简化版本）
+void LoopBodyExtractPass::buildPayloadSystem(Function* parallelFunc,
+                                            Function* loopBodyFunc,
+                                            const std::vector<Value*>& capturedVars,
+                                            Module* module) {
+    std::cout << "[LoopBodyExtract] 构建全局payload系统..." << std::endl;
+
+    if (!parallelFunc || !loopBodyFunc || !module) {
+        std::cout << "[LoopBodyExtract] ❌ 参数为空，无法构建payload系统" << std::endl;
+        return;
+    }
+
+    // 基于参考实现的payload设计
+    // 参考：const auto payloadType = ArrayType::gen(Type::TypeInt32(), {totalWords}, totalWords);
+
+    try {
+        // 1. 计算payload大小
+        size_t totalSize = 0;
+        const size_t align = 4; // 4字节对齐
+
+        for (const auto* var : capturedVars) {
+            if (var && var->getType()) {
+                size_t varSize = getTypeSize(var->getType());
+                totalSize = alignTo(totalSize, align);
+                totalSize += varSize;
+            }
+        }
+
+        if (totalSize == 0) {
+            std::cout << "[LoopBodyExtract] 无需创建payload，没有捕获变量" << std::endl;
+            return;
+        }
+
+        // 2. 创建全局payload存储
+        const size_t totalWords = (totalSize + 3) / 4; // 向上取整到字数
+        std::string payloadName = "parallel_body_payload_" + std::to_string(getUniquePayloadId());
+
+        // 创建数组类型：i32[totalWords]
+        std::vector<Value*> dims = {ConstantValue::get(static_cast<int>(totalWords))};
+        auto* payloadGlobal = module->createGlobalValue(
+            payloadName,
+            sysy::Type::getI32Type(),
+            dims,
+            nullptr,
+            false
+        );
+
+        if (payloadGlobal) {
+            std::cout << "[LoopBodyExtract] ✅ 创建全局payload: " << payloadName
+                      << ", 大小: " << totalWords << " words" << std::endl;
+        } else {
+            std::cout << "[LoopBodyExtract] ❌ 全局payload创建失败" << std::endl;
+        }
+
+    } catch (const std::exception& e) {
+        std::cout << "[LoopBodyExtract] ❌ payload系统构建异常: " << e.what() << std::endl;
+    } catch (...) {
+        std::cout << "[LoopBodyExtract] ❌ payload系统构建未知异常" << std::endl;
+    }
+}
+
+// 获取类型大小（字节）
+size_t LoopBodyExtractPass::getTypeSize(Type* type) {
+    if (!type) return 0;
+
+    if (type->isI32() || type->isInt()) return 4;
+    if (type->isFloat()) return 4;
+    if (type->isI1()) return 1;
+    if (type->isPointer()) return 8; // 假设64位指针
+
+    // 数组类型
+    if (type->isArray()) {
+        // 简化处理：返回基本大小
+        return 4;
+    }
+
+    return 4; // 默认4字节
+}
+
+// 对齐到指定边界
+size_t LoopBodyExtractPass::alignTo(size_t value, size_t align) {
+    return (value + align - 1) / align * align;
+}
+
+// 获取唯一的payload ID
+int LoopBodyExtractPass::getUniquePayloadId() {
+    static int counter = 0;
+    return counter++;
+}
+
+// === 运行时函数支持 ===
+
+// 创建或获取parallelFor运行时函数
+Function* LoopBodyExtractPass::getOrCreateParallelForFunction(Module* module) {
+    std::cout << "[LoopBodyExtract] 获取或创建parallelFor运行时函数..." << std::endl;
+
+    if (!module) {
+        std::cout << "[LoopBodyExtract] ❌ 模块为空" << std::endl;
+        return nullptr;
+    }
+
+    // 检查是否已存在
+    Function* existingFunc = module->getFunction("parallelFor");
+    if (existingFunc) {
+        std::cout << "[LoopBodyExtract] ✅ 找到现有parallelFor函数" << std::endl;
+        return existingFunc;
+    }
+
+    try {
+        // 基于参考实现创建parallelFor函数类型
+        // 参考：void parallelFor(int32_t beg, int32_t end, void (*)(int32_t beg, int32_t end) func);
+
+        // 1. 创建函数指针类型：void (*)(int32_t, int32_t)
+        std::vector<sysy::Type*> callbackParamTypes = {
+            sysy::Type::getI32Type(),  // beg
+            sysy::Type::getI32Type()   // end
+        };
+        sysy::Type* callbackType = sysy::Type::getFunctionType(
+            sysy::Type::getVoidType(),
+            callbackParamTypes
+        );
+        sysy::Type* callbackPtrType = sysy::Type::getPointerType(callbackType);
+
+        // 2. 创建parallelFor函数类型
+        std::vector<sysy::Type*> parallelForParamTypes = {
+            sysy::Type::getI32Type(),  // beg
+            sysy::Type::getI32Type(),  // end
+            callbackPtrType            // func
+        };
+        sysy::Type* parallelForType = sysy::Type::getFunctionType(
+            sysy::Type::getVoidType(),
+            parallelForParamTypes
+        );
+
+        // 3. 创建外部函数声明
+        Function* parallelForFunc = module->createFunction("parallelFor", parallelForType, true);
+
+        if (parallelForFunc) {
+            std::cout << "[LoopBodyExtract] ✅ 成功创建parallelFor外部函数声明" << std::endl;
+            return parallelForFunc;
+        } else {
+            std::cout << "[LoopBodyExtract] ❌ parallelFor函数创建失败" << std::endl;
+            return nullptr;
+        }
+
+    } catch (const std::exception& e) {
+        std::cout << "[LoopBodyExtract] ❌ parallelFor函数创建异常: " << e.what() << std::endl;
+        return nullptr;
+    } catch (...) {
+        std::cout << "[LoopBodyExtract] ❌ parallelFor函数创建未知异常" << std::endl;
+        return nullptr;
+    }
+}
+
+// 替换循环调用为parallelFor调用
+void LoopBodyExtractPass::replaceLoopWithParallelCall(const SimpleLoopInfo& loop,
+                                                     Function* parallelBodyFunc,
+                                                     const ParallelizationInfo& parallelInfo,
+                                                     Module* module) {
+    std::cout << "[LoopBodyExtract] 替换循环为parallelFor调用..." << std::endl;
+
+    if (!parallelBodyFunc || !module) {
+        std::cout << "[LoopBodyExtract] ❌ 参数为空，无法替换循环" << std::endl;
+        return;
+    }
+
+    try {
+        // 获取parallelFor函数
+        Function* parallelForFunc = getOrCreateParallelForFunction(module);
+        if (!parallelForFunc) {
+            std::cout << "[LoopBodyExtract] ❌ 无法获取parallelFor函数" << std::endl;
+            return;
+        }
+
+        // 基于参考实现的替换逻辑
+        // 参考：parallelFor(start, end, parallel_body_function);
+
+        // TODO: 实现具体的循环替换逻辑
+        // 1. 分析循环边界（start, end）
+        // 2. 在循环前置块中插入parallelFor调用
+        // 3. 移除原循环结构
+
+        std::cout << "[LoopBodyExtract] ⚠️  循环替换逻辑需要进一步实现" << std::endl;
+        std::cout << "[LoopBodyExtract] 将调用: parallelFor(start, end, "
+                  << parallelBodyFunc->getName() << ")" << std::endl;
+
+    } catch (const std::exception& e) {
+        std::cout << "[LoopBodyExtract] ❌ 循环替换异常: " << e.what() << std::endl;
+    } catch (...) {
+        std::cout << "[LoopBodyExtract] ❌ 循环替换未知异常" << std::endl;
+    }
+}
 
 } // namespace IRpass

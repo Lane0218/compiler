@@ -118,6 +118,7 @@ private:
     bool isPhiInstruction(sysy::Value* value);
     bool isBasicInductionVariable(sysy::Value* phi, const SimpleLoopInfo& loop);
     bool isGeneralInductionVariable(sysy::Value* phi, const SimpleLoopInfo& loop);
+    bool isGeneralInductionCandidate(sysy::Value* value, const SimpleLoopInfo& loop);
     
     // 值映射和指令克隆
     std::unique_ptr<sysy::Instruction> cloneInstruction(const sysy::Instruction* original,
@@ -139,6 +140,22 @@ private:
     bool hasComplexControlFlow(const SimpleLoopInfo& loop);
     bool mayAlias(sysy::Value* addr1, sysy::Value* addr2);
     bool hasArrayIndexDependency(sysy::Value* storeAddr, sysy::Value* loadAddr);
+
+    // 参数传递系统方法
+    void buildPayloadSystem(sysy::Function* parallelFunc,
+                           sysy::Function* loopBodyFunc,
+                           const std::vector<sysy::Value*>& capturedVars,
+                           sysy::Module* module);
+    size_t getTypeSize(sysy::Type* type);
+    size_t alignTo(size_t value, size_t align);
+    int getUniquePayloadId();
+
+    // 运行时函数支持方法
+    sysy::Function* getOrCreateParallelForFunction(sysy::Module* module);
+    void replaceLoopWithParallelCall(const SimpleLoopInfo& loop,
+                                   sysy::Function* parallelBodyFunc,
+                                   const ParallelizationInfo& parallelInfo,
+                                   sysy::Module* module);
 
     // 注意：循环层次分析应该使用现有的LoopInfo系统，而不是重新实现
 };
