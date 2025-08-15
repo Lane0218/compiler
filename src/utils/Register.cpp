@@ -242,6 +242,11 @@ std::string RegisterManager::getPhysicalRegisterName(int regId) {
 std::vector<int> RegisterManager::getAvailableGPRs() {
     std::vector<int> regs;
 
+    // *** 新增：添加传参寄存器 X0-X7 (caller-saved) ***
+    for (int i = 0; i <= 7; i++) {
+        regs.push_back(getPhysicalRegister(i, false));
+    }
+
     // 临时寄存器 (X9-X15) - 调用者保存，适合短期使用
     for (int i = 9; i <= 15; i++) {
         regs.push_back(getPhysicalRegister(i, false));
@@ -261,6 +266,11 @@ std::vector<int> RegisterManager::getAvailableGPRs() {
 
 std::vector<int> RegisterManager::getAvailableFPRs() {
     std::vector<int> regs;
+
+    // *** 新增：添加浮点传参寄存器 V0-V7 (caller-saved) ***
+    for (int i = 0; i <= 7; i++) {
+        regs.push_back(getPhysicalRegister(i, true));
+    }
 
     // 临时浮点寄存器 (V19-V31) - 调用者保存，适合短期使用
     // 注意：V16,V17,V18保留用于溢出操作，不参与正常寄存器分配

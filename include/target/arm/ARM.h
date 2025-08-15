@@ -39,6 +39,11 @@ class ARMOperand;
 }
 }
 
+// 前向声明MIR中的类
+namespace MIR {
+class MachineFunction;
+}
+
 // 定义我们自己的类，使用不同的名称
 namespace Target {
 namespace ARM {
@@ -100,7 +105,10 @@ private:
     
     // Function attributes
     bool isExternal;
-    
+
+    // *** 新增：MIR函数引用，用于获取参数信息 ***
+    const MIR::MachineFunction* mirFunction = nullptr;
+
     // Callee-saved 区域信息
     int calleeSavedAreaOffset = 0;  // 相对 FP（x29）的偏移
     int calleeSavedAreaSize   = 0;  // 字节数
@@ -152,7 +160,21 @@ public:
     
     void setExternal(bool ext) { isExternal = ext; }
     bool getExternal() const { return isExternal; }
-    
+
+    // *** 新增：设置和获取MIR函数引用 ***
+    void setMIRFunction(const MIR::MachineFunction* mirFunc) {
+        mirFunction = mirFunc;
+    }
+
+    const MIR::MachineFunction* getMIRFunction() const {
+        return mirFunction;
+    }
+
+    // *** 新增：非const版本，用于修改MIR函数 ***
+    MIR::MachineFunction* getMIRFunction() {
+        return const_cast<MIR::MachineFunction*>(mirFunction);
+    }
+
     // Stack frame management
     void setStackFrameSize(int size) { stackFrameSize = size; }
     int getStackFrameSize() const { return stackFrameSize; }

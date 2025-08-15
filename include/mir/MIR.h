@@ -444,6 +444,13 @@ private:
 public:
     std::unordered_map<void*,int> irArgs;
     std::unordered_map<void*,int> stackParamIndex; // 栈参数索引映射
+
+    // *** 新增：有序的参数虚拟寄存器映射表 ***
+    std::vector<int> parameterVRegs;  // 按参数顺序存储对应的虚拟寄存器ID（只包含寄存器参数）
+
+    // *** 新增：返回值虚拟寄存器映射表 ***
+    std::vector<int> returnValueVRegs;  // 存储返回值虚拟寄存器ID（用于预着色到X0/V0）
+
     MachineFunction(const std::string &name);
     ~MachineFunction() = default;
 
@@ -483,6 +490,28 @@ public:
     VRegType getReturnType() const
     {
         return returnType;
+    }
+
+    // *** 新增：参数虚拟寄存器管理函数 ***
+    void addParameterVReg(int vreg) {
+        parameterVRegs.push_back(vreg);
+    }
+
+    const std::vector<int>& getParameterVRegs() const {
+        return parameterVRegs;
+    }
+
+    const std::vector<VRegType>& getParameterTypes() const {
+        return parameterTypes;
+    }
+
+    // *** 新增：返回值虚拟寄存器管理函数 ***
+    void addReturnValueVReg(int vreg) {
+        returnValueVRegs.push_back(vreg);
+    }
+
+    const std::vector<int>& getReturnValueVRegs() const {
+        return returnValueVRegs;
     }
 
     void setExternal(bool ext)

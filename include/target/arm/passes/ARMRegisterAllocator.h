@@ -65,7 +65,42 @@ private:
                                  const Analysis::ARMLivenessInfo& livenessInfo,
                                  const Analysis::ARMControlFlowInfo& cfInfo);
 
+    // *** 新增：预着色相关函数声明 ***
 
+    /**
+     * @brief 预着色函数参数
+     *
+     * 基于MIR函数的参数信息，将参数虚拟寄存器预着色到对应的传参物理寄存器
+     *
+     * @param func ARM函数
+     */
+    void precolorFunctionArguments(ARMFunction* func);
+
+    /**
+     * @brief 预着色返回值虚拟寄存器
+     *
+     * 将返回值虚拟寄存器预着色到对应的返回值物理寄存器（X0/V0）
+     *
+     * @param func ARM函数
+     */
+    void precolorReturnValues(ARMFunction* func);
+
+    /**
+     * @brief 添加虚拟寄存器与物理寄存器的冲突
+     *
+     * @param vreg 虚拟寄存器ID
+     * @param physReg 物理寄存器ID
+     */
+    void addPhysicalRegisterConflict(int vreg, int physReg);
+
+    /**
+     * @brief 获取物理寄存器在可分配寄存器列表中的颜色索引
+     *
+     * @param physReg 物理寄存器ID
+     * @param isFloatReg 是否为浮点寄存器
+     * @return 颜色索引，如果不在列表中返回-1
+     */
+    int getColorIndexForPhysicalRegister(int physReg, bool isFloatReg) const;
 
     /**
      * @brief 收集所有虚拟寄存器并建立类型映射
@@ -418,7 +453,10 @@ private:
     };
     std::vector<MoveInstruction> moveInstructions;
 
-
+    // *** 新增：预着色相关成员变量 ***
+    std::set<int> precoloredVRegs;                              // 预着色的虚拟寄存器集合
+    std::unordered_map<int, int> argumentVRegMapping;           // 参数虚拟寄存器到物理寄存器的映射
+    std::unordered_map<int, std::set<int>> physicalRegConflicts; // 虚拟寄存器与物理寄存器的冲突关系
 
 };
 

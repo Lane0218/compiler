@@ -616,6 +616,12 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
 
 
 
+// *** 新增：辅助函数判断是否是返回值寄存器 ***
+bool isReturnValueRegister(int reg) {
+    return reg == RegisterManager::getReturnRegister(false) ||  // X0
+           reg == RegisterManager::getReturnRegister(true);     // V0
+}
+
  void ARMModule::addCallerSaved(ARMFunction* func)
  {
      if (!func || func->usedCallersaved.empty()) return;
@@ -645,9 +651,13 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
          for (auto& instPtr : bb->getInstructions()) {
              ARMInstruction* inst = instPtr.get();
 
-             // 在调用前保存 caller-saved
+             // 在调用前保存 caller-saved（排除返回值寄存器）
              if (inst->getType() == ARMInstrType::BL) {
                  for (auto reg : func->usedCallersaved) {
+                     // *** 新增：跳过返回值寄存器X0/V0 ***
+                     if (isReturnValueRegister(reg)) {
+                         continue;
+                     }
                      int offset = positions[reg].getOffset();
                      // 检查偏移量是否在ARM64立即数范围内
                      if (offset < -256 || offset > 252 || (offset % 4 != 0)) {
@@ -687,9 +697,13 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
 
              newInstructions.push_back(std::make_unique<ARMInstruction>(*inst));
 
-             // 在调用后恢复 caller-saved
+             // 在调用后恢复 caller-saved（排除返回值寄存器）
              if (called && inst->getType() == ARMInstrType::BL) {
                  for (auto reg : func->usedCallersaved) {
+                     // *** 新增：跳过返回值寄存器X0/V0 ***
+                     if (isReturnValueRegister(reg)) {
+                         continue;
+                     }
                      int offset = positions[reg].getOffset();
                      // 检查偏移量是否在ARM64立即数范围内
                      if (offset < -256 || offset > 252 || (offset % 4 != 0)) {
