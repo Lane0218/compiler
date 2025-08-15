@@ -1472,44 +1472,50 @@ namespace ARM
             return;  // 没有MIR函数信息，跳过预着色
         }
 
-        // 获取函数调用参数传递虚拟寄存器列表
-        const auto& callArgumentVRegs = mirFunc->getCallArgumentVRegs();
-        std::cout << "[DEBUG] Found " << callArgumentVRegs.size() << " call argument vregs" << std::endl;
+        // 获取函数调用列表（按函数调用分组）
+        const auto& functionCalls = mirFunc->getFunctionCalls();
+        std::cout << "[DEBUG] Found " << functionCalls.size() << " function calls" << std::endl;
 
-        // 按顺序将参数虚拟寄存器预着色到对应的参数寄存器
-        int intArgIndex = 0;
-        int floatArgIndex = 0;
+        // 为每个函数调用分别处理参数预着色
+        for (size_t callIndex = 0; callIndex < functionCalls.size(); callIndex++) {
+            const auto& call = functionCalls[callIndex];
+            std::cout << "[DEBUG] Processing call " << callIndex << " with " << call.argumentVRegs.size() << " arguments" << std::endl;
 
-        for (int vreg : callArgumentVRegs) {
-            // 获取虚拟寄存器类型
-            RegisterType vregType = RegisterManager::getRegisterType(vreg);
+            // 每个函数调用都从X0/V0开始
+            int intArgIndex = 0;
+            int floatArgIndex = 0;
 
-            std::cout << "[DEBUG] Precoloring call argument vreg " << vreg;
+            for (int vreg : call.argumentVRegs) {
+                // 获取虚拟寄存器类型
+                RegisterType vregType = RegisterManager::getRegisterType(vreg);
 
-            if (vregType == RegisterType::FLOAT) {
-                if (floatArgIndex < 8) {  // V0-V7
-                    int physReg = RegisterManager::getPhysicalRegister(floatArgIndex, true);
-                    fpColorMapping[vreg] = physReg;
-                    precoloredVRegs.insert(vreg);
-                    std::cout << " to V" << floatArgIndex << " (physReg " << physReg << ")" << std::endl;
-                    floatArgIndex++;
+                std::cout << "[DEBUG] Precoloring call " << callIndex << " argument vreg " << vreg;
+
+                if (vregType == RegisterType::FLOAT) {
+                    if (floatArgIndex < 8) {  // V0-V7
+                        int physReg = RegisterManager::getPhysicalRegister(floatArgIndex, true);
+                        fpColorMapping[vreg] = physReg;
+                        precoloredVRegs.insert(vreg);
+                        std::cout << " to V" << floatArgIndex << " (physReg " << physReg << ")" << std::endl;
+                        floatArgIndex++;
+                    } else {
+                        std::cout << " - too many float arguments, skipping precoloring" << std::endl;
+                    }
                 } else {
-                    std::cout << " - too many float arguments, skipping precoloring" << std::endl;
-                }
-            } else {
-                if (intArgIndex < 8) {  // X0-X7
-                    int physReg = RegisterManager::getPhysicalRegister(intArgIndex, false);
-                    colorMapping[vreg] = physReg;
-                    precoloredVRegs.insert(vreg);
-                    std::cout << " to X" << intArgIndex << " (physReg " << physReg << ")" << std::endl;
-                    intArgIndex++;
-                } else {
-                    std::cout << " - too many int arguments, skipping precoloring" << std::endl;
+                    if (intArgIndex < 8) {  // X0-X7
+                        int physReg = RegisterManager::getPhysicalRegister(intArgIndex, false);
+                        colorMapping[vreg] = physReg;
+                        precoloredVRegs.insert(vreg);
+                        std::cout << " to X" << intArgIndex << " (physReg " << physReg << ")" << std::endl;
+                        intArgIndex++;
+                    } else {
+                        std::cout << " - too many int arguments, skipping precoloring" << std::endl;
+                    }
                 }
             }
         }
 
-        std::cout << "[DEBUG] Call arguments precolored: " << callArgumentVRegs.size() << " vregs" << std::endl;
+        std::cout << "[DEBUG] Call arguments precolored for " << functionCalls.size() << " function calls" << std::endl;
     }
 
 } // namespace ARM
