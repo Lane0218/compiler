@@ -507,14 +507,14 @@ int main(int argc, char **argv)
         writeToFile(preScheduleAsmCode, baseFileName + ".pre-schedule.s");
 
         // 1. 寄存器分配前优化（包括指令调度）
-        // if (optLevel & OPT_ASM) {
-        //     Utils::Debug::debug("开始ARM寄存器分配前优化");
-        //     bool preOptSuccess=false;
-        //     preOptSuccess = armOptManager.runPreRegAllocOptimization(armModule.get(), 1);
-        //     if (!preOptSuccess) {
-        //         Utils::Debug::warn("ARM寄存器分配前优化部分失败，继续执行");
-        //     }
-        // }
+        if (optLevel & OPT_ASM) {
+            Utils::Debug::debug("开始ARM寄存器分配前优化");
+            bool preOptSuccess=false;
+            preOptSuccess = armOptManager.runPreRegAllocOptimization(armModule.get(), 1);
+            if (!preOptSuccess) {
+                Utils::Debug::warn("ARM寄存器分配前优化部分失败，继续执行");
+            }
+        }
 
         // 生成指令调度后的ARM汇编代码（寄存器分配前，包含虚拟寄存器）
         std::stringstream postScheduleAsmStream;
@@ -581,18 +581,18 @@ int main(int argc, char **argv)
         }
 
         // 3. 寄存器分配后优化
-        // if (optLevel & OPT_ASM) {
-        //     Utils::Debug::debug("开始ARM寄存器分配后优化");
-        //     bool postOptSuccess = armOptManager.runPostRegAllocOptimization(armModule.get(), 1);
-        //     if (!postOptSuccess) {
-        //         Utils::Debug::warn("ARM寄存器分配后优化部分失败，继续执行");
-        //     }
+        if (optLevel & OPT_ASM) {
+            Utils::Debug::debug("开始ARM寄存器分配后优化");
+            bool postOptSuccess = armOptManager.runPostRegAllocOptimization(armModule.get(), 1);
+            if (!postOptSuccess) {
+                Utils::Debug::warn("ARM寄存器分配后优化部分失败，继续执行");
+            }
 
-        //     // 输出优化统计信息
-        //     if (optLevel >= 2) {
-        //         Utils::Debug::debug(armOptManager.getOptimizationStats());
-        //     }
-        // }
+            // 输出优化统计信息
+            if (optLevel >= 2) {
+                Utils::Debug::debug(armOptManager.getOptimizationStats());
+            }
+        }
 
         // 生成指令调度后的ARM汇编代码（物理寄存器）
         std::stringstream asmStream;
