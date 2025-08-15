@@ -58,7 +58,7 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
         }
 
         // 运行循环交换优化（在其他优化之前）
-        bool interchangeChanged = runLoopInterchange(function, loops, passInfo);
+        /*bool interchangeChanged = runLoopInterchange(function, loops, passInfo);
         if (interchangeChanged) {
             // 如果进行了循环交换，重新获取循环信息
             passInfo->markStale(function);
@@ -73,7 +73,7 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
                     }
                 }
             }
-        }
+        }*/
 
         // 运行LICM优化
         LICM(function, loopObjs);
@@ -81,7 +81,7 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
         // 运行强度削弱优化
         StrengthReduction(function, loopObjs);
 
-        //runLoopUnroll(function, passInfo);
+        runLoopUnroll(function, passInfo);
         passInfo->refresh(function);
 
         return true;
