@@ -79,11 +79,20 @@ private:
     /**
      * @brief 预着色返回值虚拟寄存器
      *
-     * 将返回值虚拟寄存器预着色到对应的返回值物理寄存器（X0/V0）
+     * 将函数自身返回值虚拟寄存器预着色到对应的返回值物理寄存器（X0/V0）
      *
      * @param func ARM函数
      */
     void precolorReturnValues(ARMFunction* func);
+
+    /**
+     * @brief 预着色函数调用返回值虚拟寄存器
+     *
+     * 将函数调用返回值虚拟寄存器根据被调用函数的返回类型预着色到对应的返回值物理寄存器（X0/V0）
+     *
+     * @param func ARM函数
+     */
+    void precolorCallReturnValues(ARMFunction* func);
 
     /**
      * @brief 预着色函数调用参数传递虚拟寄存器

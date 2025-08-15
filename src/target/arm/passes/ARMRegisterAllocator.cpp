@@ -267,7 +267,8 @@ namespace ARM
         std::cout << "[DEBUG] Collected " << intVRegs.size() << " int vregs, " << fpVRegs.size() << " fp vregs" << std::endl;
 
         precolorFunctionArguments(func);
-        precolorReturnValues(func);
+        precolorReturnValues(func);        // 处理函数自身返回值
+        precolorCallReturnValues(func);    // 处理函数调用返回值
         precolorCallArguments(func);
 
         std::cout << "[DEBUG] After precoloring: " << precoloredVRegs.size() << " vregs precolored" << std::endl;
@@ -1462,6 +1463,40 @@ namespace ARM
         }
 
         std::cout << "[DEBUG] Total precolored vregs: " << precoloredVRegs.size() << std::endl;
+    }
+
+    void ARMRegisterAllocator::precolorCallReturnValues(ARMFunction* func) {
+        std::cout << "[DEBUG] precolorCallReturnValues called for function: " << func->getName() << std::endl;
+
+        // 获取MIR函数信息
+        const MIR::MachineFunction* mirFunc = func->getMIRFunction();
+        if (!mirFunc) {
+            std::cout << "[DEBUG] No MIR function found, skipping call return value precoloring" << std::endl;
+            return;  // 没有MIR函数信息，跳过预着色
+        }
+
+        // 获取函数调用返回值虚拟寄存器列表
+        const auto& callReturnValueVRegs = mirFunc->getCallReturnValueVRegs();
+        std::cout << "[DEBUG] Found " << callReturnValueVRegs.size() << " call return value vregs" << std::endl;
+
+        for (const auto& [vreg, regType] : callReturnValueVRegs) {
+            std::cout << "[DEBUG] Precoloring call return value vreg " << vreg;
+
+            // 根据记录的返回类型预着色到对应的返回值寄存器
+            if (regType == MIR::VRegType::FLOAT) {
+                int physReg = RegisterManager::getReturnRegister(true);  // V0
+                fpColorMapping[vreg] = physReg;
+                precoloredVRegs.insert(vreg);
+                std::cout << " to V0 (physReg " << physReg << ")" << std::endl;
+            } else {
+                int physReg = RegisterManager::getReturnRegister(false); // X0
+                colorMapping[vreg] = physReg;
+                precoloredVRegs.insert(vreg);
+                std::cout << " to X0 (physReg " << physReg << ")" << std::endl;
+            }
+        }
+
+        std::cout << "[DEBUG] Total call return value precolored vregs: " << callReturnValueVRegs.size() << std::endl;
     }
 
     void ARMRegisterAllocator::precolorCallArguments(ARMFunction* func) {
