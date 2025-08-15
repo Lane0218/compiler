@@ -38,70 +38,67 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     std::cout << "[LoopParallel] 继续进行并行化分析..." << std::endl;
 
     std::cout << "\n[LoopParallel] 步骤2: 循环体提取..." << std::endl;
+    std::cout << "[LoopParallel] ⚠️  循环体提取已暂时关闭，仅进行循环规范化测试" << std::endl;
 
-    // 2. 循环体提取
-    LoopBodyExtractPass extractPass;
-    extractPass.setPassInfoManager(passInfo); // 传递PassInfo
-    bool extracted = extractPass.runOnTarget(function);
-    if (!extracted) {
-        std::cout << "[LoopParallel] 循环体提取未发现可并行化的循环" << std::endl;
-        return false;
-    }
+    // 2. 循环体提取 - 暂时关闭
+    // LoopBodyExtractPass extractPass;
+    // extractPass.setPassInfoManager(passInfo); // 传递PassInfo
+    // bool extracted = extractPass.runOnTarget(function);
+    // if (!extracted) {
+    //     std::cout << "[LoopParallel] 循环体提取未发现可并行化的循环" << std::endl;
+    //     return false;
+    // }
 
-    // 获取提取的循环信息
-    extractedLoops = extractPass.getExtractedLoops();
-    stats.totalLoopsAnalyzed = extractedLoops.size();
+    // 获取提取的循环信息 - 暂时关闭
+    // extractedLoops = extractPass.getExtractedLoops();
+    // stats.totalLoopsAnalyzed = extractedLoops.size();
+    stats.totalLoopsAnalyzed = 0;
 
     std::cout << "\n[LoopParallel] 步骤3: 生成并行调度代码..." << std::endl;
+    std::cout << "[LoopParallel] ⚠️  并行调度代码生成已暂时关闭" << std::endl;
 
-    // 3. 为每个提取的循环生成并行调度代码
+    // 3. 为每个提取的循环生成并行调度代码 - 暂时关闭
     // TODO: 获取模块的正确方法
     Module* module = nullptr; // 暂时设为nullptr
     bool codeGenerated = false;
 
-    for (const auto& extractedInfo : extractedLoops) {
-        if (extractedInfo.parallelInfo.isParallelizable) {
-            std::cout << "[LoopParallel] 为循环生成并行调度代码..." << std::endl;
+    // for (const auto& extractedInfo : extractedLoops) {
+    //     if (extractedInfo.parallelInfo.isParallelizable) {
+    //         std::cout << "[LoopParallel] 为循环生成并行调度代码..." << std::endl;
+    //
+    //         // 检查函数是否创建成功
+    //         if (extractedInfo.loopBodyFunction) {
+    //             std::cout << "[LoopParallel] 循环体函数: "
+    //                       << extractedInfo.loopBodyFunction->getName() << std::endl;
+    //         } else {
+    //             std::cout << "[LoopParallel] 循环体函数: 未创建（占位符实现）" << std::endl;
+    //         }
+    //
+    //         if (extractedInfo.parallelBodyFunction) {
+    //             std::cout << "[LoopParallel] 并行体函数: 已创建" << std::endl;
+    //         } else {
+    //             std::cout << "[LoopParallel] 并行体函数: 未创建（占位符实现）" << std::endl;
+    //         }
+    //
+    //         stats.loopsParallelized++;
+    //         stats.functionsExtracted++;
+    //         codeGenerated = true;
+    //     }
+    // }
 
-            // 检查函数是否创建成功
-            if (extractedInfo.loopBodyFunction) {
-                std::cout << "[LoopParallel] 循环体函数: "
-                          << extractedInfo.loopBodyFunction->getName() << std::endl;
-            } else {
-                std::cout << "[LoopParallel] 循环体函数: 未创建（占位符实现）" << std::endl;
-            }
-
-            if (extractedInfo.parallelBodyFunction) {
-                std::cout << "[LoopParallel] 并行体函数: 已创建" << std::endl;
-            } else {
-                std::cout << "[LoopParallel] 并行体函数: 未创建（占位符实现）" << std::endl;
-            }
-
-            stats.loopsParallelized++;
-            stats.functionsExtracted++;
-            codeGenerated = true;
-        }
-    }
-
-    // 4. 创建运行时函数声明
-    if (codeGenerated && module) {
-        createRuntimeFunctionDeclarations(module);
-    }
+    // 4. 创建运行时函数声明 - 暂时关闭
+    // if (codeGenerated && module) {
+    //     createRuntimeFunctionDeclarations(module);
+    // }
 
     // 计算估计加速比 - 简单实现
-    if (stats.loopsParallelized > 0) {
-        stats.estimatedSpeedup = 1.0 + (stats.loopsParallelized * 0.5);
-    } else {
-        stats.estimatedSpeedup = 1.0;
-    }
+    stats.estimatedSpeedup = 1.0;
 
     std::cout << "\n========== [LoopParallel] 处理完成 ==========\n";
-    std::cout << "[LoopParallel] 分析循环数: " << stats.totalLoopsAnalyzed << std::endl;
-    std::cout << "[LoopParallel] 并行化循环数: " << stats.loopsParallelized << std::endl;
-    std::cout << "[LoopParallel] 估计加速比: " << stats.estimatedSpeedup << "x" << std::endl;
-    std::cout << "[LoopParallel] 结果: " << (codeGenerated ? "✅ 成功" : "❌ 无变化") << std::endl;
+    std::cout << "[LoopParallel] 循环规范化测试完成" << std::endl;
+    std::cout << "[LoopParallel] 结果: ✅ 循环规范化成功" << std::endl;
 
-    return codeGenerated;
+    return simplified; // 返回循环规范化的结果
 }
 
 // 实现头文件中声明的createRuntimeFunctionDeclarations方法

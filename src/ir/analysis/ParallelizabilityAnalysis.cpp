@@ -6,6 +6,41 @@
 
 namespace IRpass {
 
+// 内部实现细节 - 移动到cpp文件中
+
+// 依赖类型
+enum class DependenceType {
+    None,       // 无依赖
+    Flow,       // RAW (Read After Write)
+    Anti,       // WAR (Write After Read)
+    Output,     // WAW (Write After Write)
+    Reduction   // 归约依赖
+};
+
+// 内存访问信息
+struct MemoryAccess {
+    int id = -1;                              // 访问的唯一ID
+    const sysy::Instruction* inst = nullptr;  // 对应的指令
+    const sysy::Value* base = nullptr;        // 数组基址
+    const sysy::Value* index = nullptr;       // 索引表达式
+    bool isRead = false;
+    bool isWrite = false;
+};
+
+// 依赖边
+struct DepEdge {
+    int from_id = -1;
+    int to_id = -1;
+    DependenceType type = DependenceType::None;
+    std::optional<int> distance;  // 依赖距离，未知时为nullopt
+
+    bool operator<(const DepEdge& other) const {
+        if (from_id != other.from_id) return from_id < other.from_id;
+        if (to_id != other.to_id) return to_id < other.to_id;
+        return static_cast<int>(type) < static_cast<int>(other.type);
+    }
+};
+
 // 辅助函数
 inline bool isLoadInst(const sysy::Instruction* inst) {
     return inst && inst->getKind() == sysy::Value::kLoad;
@@ -80,19 +115,19 @@ ParallelizationInfo ParallelizabilityInfo::analyzeLoop(const Loop* loop) {
     std::cout << "[ParallelizabilityAnalysis] 开始详细分析循环..." << std::endl;
 
     // 1. 收集内存访问 - 利用Loop对象已有的blocks集合
-    info.accesses = collectMemoryAccesses(loop);
-    std::cout << "[ParallelizabilityAnalysis] 收集到 " << info.accesses.size() << " 个内存访问" << std::endl;
+    auto accesses = collectMemoryAccesses(loop);
+    std::cout << "[ParallelizabilityAnalysis] 收集到 " << accesses.size() << " 个内存访问" << std::endl;
 
     // 2. 分析依赖关系
-    info.dependencies = analyzeDependencies(info.accesses, loop);
-    std::cout << "[ParallelizabilityAnalysis] 分析到 " << info.dependencies.size() << " 个依赖关系" << std::endl;
+    auto dependencies = analyzeDependencies(accesses, loop);
+    std::cout << "[ParallelizabilityAnalysis] 分析到 " << dependencies.size() << " 个依赖关系" << std::endl;
 
     // 3. 识别变量类型 - 利用LoopAnalysis已有功能
     info.inductionVars = findInductionVars(loop);
     info.reductionVars = findReductionVars(loop);
 
     // 4. 判断是否可并行化
-    bool hasCarriedDep = std::any_of(info.dependencies.begin(), info.dependencies.end(),
+    bool hasCarriedDep = std::any_of(dependencies.begin(), dependencies.end(),
         [](const DepEdge& edge) {
             return edge.type != DependenceType::None && edge.type != DependenceType::Reduction;
         });
@@ -220,11 +255,10 @@ double ParallelizabilityInfo::calculateBenefit(const ParallelizationInfo& info) 
         benefit += 100.0;  // 默认假设有一定收益
     }
 
-    // 依赖的惩罚
-    for (const auto& dep : info.dependencies) {
-        if (dep.type != DependenceType::None && dep.type != DependenceType::Reduction) {
-            benefit -= 50.0;
-        }
+    // 依赖的惩罚 - 简化实现，不直接访问内部依赖数据
+    // 如果不可并行化，说明有依赖问题
+    if (!info.isParallelizable) {
+        benefit -= 50.0;
     }
 
     return std::max(0.0, benefit);
@@ -277,135 +311,11 @@ bool ParallelizabilityInfo::isReductionVar(const sysy::Value* v, const Loop* loo
     return false;
 }
 
-//==================== ParallelizabilityAnalysisPass ====================
+//==================== ParallelizabilityAnalysisPass 已移除 ====================
+// 请使用 ParallelizabilityInfo 类进行并行化分析
 
-void ParallelizabilityAnalysisPass::analyze(Function* function, LoopInfo* loopInfo) {
-    std::cout << "\n========== [ParallelizabilityAnalysisPass] 开始分析 ==========\n";
-    std::cout << "[ParallelizabilityAnalysisPass] 函数名: " << function->getName() << std::endl;
+// ParallelizabilityAnalysisPass 的所有方法已被移除
 
-    // 清空之前的结果
-    loopResults_.clear();
-
-    // 分析每个循环
-    for (const auto& loop : loopInfo->getLoops()) {
-        auto parallelInfo = analyzeLoop(loop);
-        loopResults_[loop->header] = parallelInfo;
-
-        std::cout << "[ParallelizabilityAnalysisPass] 循环 " << loop->header->getName()
-                  << " 分析结果: " << (parallelInfo.isParallelizable ? "可并行" : "不可并行") << std::endl;
-    }
-
-    std::cout << "[ParallelizabilityAnalysisPass] 分析完成，共分析 " << loopResults_.size() << " 个循环\n";
-}
-
-std::optional<ParallelizationInfo> ParallelizabilityAnalysisPass::getLoopInfo(const BasicBlock* loopHeader) const {
-    auto it = loopResults_.find(loopHeader);
-    if (it != loopResults_.end()) {
-        return it->second;
-    }
-    return std::nullopt;
-}
-
-ParallelizationInfo ParallelizabilityAnalysisPass::analyzeLoop(const Loop* loop) {
-    ParallelizationInfo info;
-
-    // 1. 收集内存访问 - 利用Loop对象已有的blocks集合
-    info.accesses = collectMemoryAccesses(loop);
-
-    // 2. 分析依赖关系
-    info.dependencies = analyzeDependencies(info.accesses, loop);
-
-    // 3. 识别变量类型 - 利用LoopAnalysis已有功能
-    info.inductionVars = findInductionVars(loop);
-    info.reductionVars = findReductionVars(loop);
-
-    // 4. 判断是否可并行化
-    bool hasCarriedDep = std::any_of(info.dependencies.begin(), info.dependencies.end(),
-        [](const DepEdge& edge) {
-            return edge.type != DependenceType::None && edge.type != DependenceType::Reduction;
-        });
-
-    // 5. 计算收益和选择策略
-    info.benefitScore = calculateBenefit(info);
-    info.strategy = selectStrategy(info);
-
-    // 6. 最终决策
-    info.isParallelizable = !hasCarriedDep && info.strategy != ParallelStrategy::None;
-
-    // 7. 记录原因
-    if (!info.isParallelizable) {
-        if (hasCarriedDep) {
-            info.reasons.push_back("存在循环携带依赖");
-        }
-        if (info.strategy == ParallelStrategy::None) {
-            info.reasons.push_back("无合适的并行化策略");
-        }
-    }
-
-    return info;
-}
-
-std::vector<MemoryAccess> ParallelizabilityAnalysisPass::collectMemoryAccesses(const Loop* loop) {
-    // 简化实现，复用ParallelizabilityInfo的逻辑
-    std::vector<MemoryAccess> accesses;
-    // TODO: 实现内存访问收集
-    return accesses;
-}
-
-std::set<DepEdge> ParallelizabilityAnalysisPass::analyzeDependencies(const std::vector<MemoryAccess>& accesses, const Loop* loop) {
-    // 简化实现
-    std::set<DepEdge> dependencies;
-    // TODO: 实现依赖分析
-    return dependencies;
-}
-
-std::vector<const Value*> ParallelizabilityAnalysisPass::findInductionVars(const Loop* loop) {
-    // 简化实现
-    std::vector<const Value*> vars;
-    // TODO: 实现归纳变量查找
-    return vars;
-}
-
-std::vector<const Value*> ParallelizabilityAnalysisPass::findReductionVars(const Loop* loop) {
-    // 简化实现
-    std::vector<const Value*> vars;
-    // TODO: 实现归约变量查找
-    return vars;
-}
-
-double ParallelizabilityAnalysisPass::calculateBenefit(const ParallelizationInfo& info) {
-    // 简化实现
-    return info.isParallelizable ? 1.0 : 0.0;
-}
-
-ParallelStrategy ParallelizabilityAnalysisPass::selectStrategy(const ParallelizationInfo& info) {
-    // 简化实现
-    return info.reductionVars.empty() ? ParallelStrategy::SimpleParallel : ParallelStrategy::ReductionParallel;
-}
-
-bool ParallelizabilityAnalysisPass::hasLoopCarriedDep(const MemoryAccess& a,
-                                                      const MemoryAccess& b,
-                                                      const Loop* loop) {
-    // 利用Loop对象已有信息，避免重复检查
-    if (a.base != b.base) return false;
-
-    // TODO: 这里的逻辑有问题！
-    // 当前实现：只要有归纳变量就认为有依赖，这是错误的
-    // 正确做法：应该分析索引表达式的具体关系
-    //
-    // 检查索引是否涉及归纳变量
-    auto indVars = findInductionVars(loop);
-    return !indVars.empty(); // 简化检查 - 需要修复！
-}
-
-bool ParallelizabilityAnalysisPass::isInductionVar(const Value* v, const Loop* loop) {
-    // 简化实现
-    return false;
-}
-
-bool ParallelizabilityAnalysisPass::isReductionVar(const Value* v, const Loop* loop) {
-    // 简化实现
-    return false;
-}
+// 所有 ParallelizabilityAnalysisPass 方法已被移除
 
 } // namespace IRpass

@@ -23,17 +23,22 @@ IROptimizer::IROptimizer()
 }
 
 bool IROptimizer::optimize(sysy::Module *module) {
-    
+    std::cerr << "\n========== [IROptimizer] 开始IR优化 ==========\n";
+    std::cerr << "[IROptimizer] 开始处理模块..." << std::endl;
+
     // 1. 初始化Pass管理器
     if (!passManager) {
         passManager = std::make_unique<IRPassManager>(module);
     }
     // 注意：不需要单独创建infoManager，IRPassManager已经创建了
     // 2. 设置默认Pass
+
     setupDefaultPasses();
 
     // 3. 执行优化流程
+    std::cerr << "[IROptimizer] 开始执行优化流程..." << std::endl;
     bool changed = passManager->runOnModule(module);
+    std::cerr << "[IROptimizer] 优化流程完成，是否有变化: " << (changed ? "是" : "否") << std::endl;
 
     printOptimizationSummary();
 
@@ -50,9 +55,9 @@ void IROptimizer::setupDefaultPasses() {
     passManager->addPass(std::make_unique<SimplifyCFG>()); // 简化控制流图 - 必须在循环优化前运行以清理CFG
     passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
 
-    std::cout << "[IROptimizer] 正在添加LoopParallelPass..." << std::endl;
+    std::cerr << "[IROptimizer] 正在添加LoopParallelPass..." << std::endl;
     passManager->addPass(std::make_unique<LoopParallelPass>());           // 集成式并行化Pass
-    std::cout << "[IROptimizer] LoopParallelPass已添加" << std::endl;
+    std::cerr << "[IROptimizer] LoopParallelPass已添加" << std::endl;
 
     passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
 

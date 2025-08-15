@@ -28,6 +28,7 @@ private:
     
     // 基础工具方法
     sysy::BasicBlock* createNewBasicBlock(const std::string& name, sysy::Function* function);
+    sysy::BasicBlock* createNewBasicBlockBefore(const std::string& name, sysy::Function* function, sysy::BasicBlock* beforeBlock);
     void redirectBranches(sysy::BasicBlock* from, sysy::BasicBlock* oldTarget,
                          sysy::BasicBlock* newTarget);
     void updatePhiNodes(sysy::BasicBlock* oldPred, sysy::BasicBlock* newPred,
@@ -36,6 +37,7 @@ private:
     // 辅助方法
     int getLoopDepth(Loop* loop);
     bool containsBlock(Loop* loop, sysy::BasicBlock* block);
+    void cleanupInvalidPointers(sysy::Function* function);
 
     // 调试打印方法
     void printFunctionInfo(sysy::Function* function);
