@@ -288,7 +288,7 @@ void ParallelizabilityAnalysisPass::analyze(Function* function, LoopInfo* loopIn
 
     // 分析每个循环
     for (const auto& loop : loopInfo->getLoops()) {
-        auto parallelInfo = analyzeLoop(loop.get());
+        auto parallelInfo = analyzeLoop(loop);
         loopResults_[loop->header] = parallelInfo;
 
         std::cout << "[ParallelizabilityAnalysisPass] 循环 " << loop->header->getName()
