@@ -4,6 +4,7 @@
 #include "ir/IR.h"
 #include "ir/passes/Parallelization/LoopSimplify.h"
 #include "ir/passes/Parallelization/LoopBodyExtract.h"
+#include "ir/passes/Parallelization/LoopSplit.h"
 #include <vector>
 #include <map>
 
@@ -33,6 +34,11 @@ struct ParallelConfig {
     int chunkSize = -1;  // -1表示自动计算
     bool enableLoadBalancing = true;
     bool enableNUMA = false;
+
+    // 循环优化选项
+    bool enableLoopSplit = true;        // 启用循环分裂
+    bool enableLoopInterchange = false; // 启用循环交换（暂未实现）
+    bool enableLoopTiling = false;      // 启用循环分块（暂未实现）
 };
 
 // 集成式循环并行化Pass - 包含所有并行化阶段

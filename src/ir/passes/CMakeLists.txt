@@ -25,6 +25,7 @@ set(IR_PASSES_SOURCES
     Parallelization/LoopSimplify.cpp
     Parallelization/LoopBodyExtract.cpp
     Parallelization/LoopParallel.cpp
+    Parallelization/LoopSplit.cpp
 )
 
 set(IR_PASSES_HEADERS
@@ -49,6 +50,7 @@ set(IR_PASSES_HEADERS
     # 添加并行化Pass头文件（暂时禁用有编译错误的文件）
     ${CMAKE_SOURCE_DIR}/include/ir/passes/Parallelization/LoopSimplify.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/Parallelization/LoopBodyExtract.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/Parallelization/LoopSplit.h
     # ${CMAKE_SOURCE_DIR}/include/ir/passes/Parallelization/LoopParallel.h  # 暂时禁用
 )
 

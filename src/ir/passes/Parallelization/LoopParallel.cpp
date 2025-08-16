@@ -3,6 +3,7 @@
 #include "ir/analysis/ParallelizabilityAnalysis.h"
 #include "ir/passes/Parallelization/LoopSimplify.h"
 #include "ir/passes/Parallelization/LoopBodyExtract.h"
+#include "ir/passes/Parallelization/LoopSplit.h"
 #include "Debug.h"
 #include <iostream>
 #include <memory>
@@ -36,6 +37,22 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     // 注意：即使LoopSimplify返回false（没有变化），我们仍然可以继续并行化分析
     // 因为循环可能已经是规范形式了
     std::cout << "[LoopParallel] 继续进行并行化分析..." << std::endl;
+
+    // 1.5. 循环分裂（如果启用）
+    if (config.enableLoopSplit) {
+        std::cout << "\n[LoopParallel] 步骤1.5: 循环分裂..." << std::endl;
+        LoopSplit splitPass;
+        splitPass.setPassInfoManager(passInfo);
+        std::cout << "[LoopParallel] 正在调用LoopSplit..." << std::endl;
+        bool split = splitPass.runOnTarget(function);
+        std::cout << "[LoopParallel] LoopSplit返回结果: " << (split ? "true" : "false") << std::endl;
+        if (split) {
+            stats.totalLoopsAnalyzed++; // 更新统计信息
+            std::cout << "[LoopParallel] 循环分裂成功，可能创建了更多可并行化的循环" << std::endl;
+        }
+    } else {
+        std::cout << "[LoopParallel] 循环分裂已禁用，跳过..." << std::endl;
+    }
 /*
     std::cout << "\n[LoopParallel] 步骤2: 循环体提取..." << std::endl;
 
@@ -102,6 +119,9 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
 
     return simplified; // 返回循环规范化的结果
     */
+
+    // 暂时返回true表示处理完成
+    return true;
 }
 
 // 实现头文件中声明的createRuntimeFunctionDeclarations方法
