@@ -403,8 +403,9 @@ namespace ARM
             std::set<int> defs, uses;
             livenessAnalyzer->computeDefUse(armInst, defs, uses);
 
-            // 检查是否为move指令，如果是则记录下来
-            if (armInst->getType() == ARMInstrType::MOV && defs.size() == 1 && uses.size() == 1)
+            // 检查是否为move指令（包括MOV和FMOV），如果是则记录下来
+            if ((armInst->getType() == ARMInstrType::MOV || armInst->getType() == ARMInstrType::FMOV)
+                && defs.size() == 1 && uses.size() == 1)
             {
                 int dst = *defs.begin();
                 int src = *uses.begin();
@@ -749,21 +750,22 @@ namespace ARM
 
             int assignedColorIndex = -1;
 
-            // 对于整数寄存器，首先检查是否可以通过move指令合并来分配颜色
-            if (!isFloatReg)
+            // 首先检查是否可以通过move指令合并来分配颜色（支持整数和浮点寄存器）
             {
-                std::set<int> usedColors = getUsedColorIndices(vreg, false);
+                std::set<int> usedColors = getUsedColorIndices(vreg, isFloatReg);
+                const auto &currentMapping = isFloatReg ? fpColorMapping : colorMapping;
+                const auto &currentAvailableRegs = isFloatReg ? availableFPRegisters : availableGPRegisters;
 
                 for (const auto &moveInst : moveInstructions)
                 {
-                    if (moveInst.dst == vreg && colorMapping.count(moveInst.src) > 0)
+                    if (moveInst.dst == vreg && currentMapping.count(moveInst.src) > 0)
                     {
                         // 这是move指令的目标，尝试使用源寄存器的颜色
-                        int srcPhysReg = colorMapping[moveInst.src];
+                        int srcPhysReg = currentMapping.at(moveInst.src);
                         int srcColorIndex = -1;
-                        for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i)
+                        for (int i = 0; i < static_cast<int>(currentAvailableRegs.size()); ++i)
                         {
-                            if (availableGPRegisters[i] == srcPhysReg)
+                            if (currentAvailableRegs[i] == srcPhysReg)
                             {
                                 srcColorIndex = i;
                                 break;
@@ -775,14 +777,14 @@ namespace ARM
                             break;
                         }
                     }
-                    else if (moveInst.src == vreg && colorMapping.count(moveInst.dst) > 0)
+                    else if (moveInst.src == vreg && currentMapping.count(moveInst.dst) > 0)
                     {
                         // 这是move指令的源，尝试使用目标寄存器的颜色
-                        int dstPhysReg = colorMapping[moveInst.dst];
+                        int dstPhysReg = currentMapping.at(moveInst.dst);
                         int dstColorIndex = -1;
-                        for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i)
+                        for (int i = 0; i < static_cast<int>(currentAvailableRegs.size()); ++i)
                         {
-                            if (availableGPRegisters[i] == dstPhysReg)
+                            if (currentAvailableRegs[i] == dstPhysReg)
                             {
                                 dstColorIndex = i;
                                 break;
@@ -797,7 +799,7 @@ namespace ARM
                 }
             }
 
-            // 如果move指令合并失败或者是浮点寄存器，使用常规分配策略
+            // 如果move指令合并失败，使用常规分配策略
             if (assignedColorIndex == -1)
             {
                 assignedColorIndex = assignColor(vreg, isFloatReg);
