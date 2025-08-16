@@ -2464,11 +2464,8 @@ void LoopBodyExtractPass::createCallBlockToReplaceMovedBody(const SimpleLoopInfo
 
         std::cout << "[LoopBodyExtract] ✅ callBlock创建完成，原函数控制流已修复" << std::endl;
 
-        // 5. 修复统一出口块中对PHI节点的引用，替换为并行体函数调用结果
-        if (hasReductionReturn && callInst && loop.exitBlocks.size() > 0) {
-            BasicBlock* exitBlock = *loop.exitBlocks.begin();
-            replacePhiUsageWithParallelResult(exitBlock, callInst, loop);
-        }
+        // 5. 不再需要修复返回值，因为我们使用了原PHI节点名称
+        std::cout << "[LoopBodyExtract] ✅ 使用原PHI名称，无需修复返回值" << std::endl;
 
         // 6. 暂时保留循环条件块，测试不删除的情况
         std::cout << "[LoopBodyExtract] ⚪ 暂时保留循环条件块进行测试" << std::endl;
@@ -2616,54 +2613,6 @@ std::pair<sysy::Value*, sysy::Value*> LoopBodyExtractPass::analyzeLoopBounds(con
     return {initValue, endValue};
 }
 
-// 替换统一出口块中对PHI节点的引用为并行体函数调用结果
-void LoopBodyExtractPass::replacePhiUsageWithParallelResult(sysy::BasicBlock* exitBlock, sysy::Value* parallelCallResult, const SimpleLoopInfo& loop) {
-    std::cout << "[LoopBodyExtract] 替换统一出口块中对PHI节点的引用..." << std::endl;
-
-    if (!exitBlock || !parallelCallResult) {
-        std::cout << "[LoopBodyExtract] ❌ 出口块或并行调用结果为空" << std::endl;
-        return;
-    }
-
-    // 找到循环头中的归约PHI节点
-    sysy::Value* reductionPhi = nullptr;
-    if (loop.header) {
-        for (const auto& inst : loop.header->getInstructions()) {
-            if (inst->getKind() == Value::kPhi) {
-                // 检查是否为归约变量（非基本归纳变量）
-                if (!isBasicInductionVariable(inst.get(), loop)) {
-                    reductionPhi = inst.get();
-                    std::cout << "[LoopBodyExtract] 找到归约PHI节点: " << reductionPhi->getName() << std::endl;
-                    break;
-                }
-            }
-        }
-    }
-
-    if (!reductionPhi) {
-        std::cout << "[LoopBodyExtract] ⚠️  未找到归约PHI节点" << std::endl;
-        return;
-    }
-
-    // 遍历出口块中的所有指令，替换对PHI节点的引用
-    int replacementCount = 0;
-    for (auto& inst : exitBlock->getInstructions()) {
-        // 检查指令的所有操作数
-        for (int i = 0; i < inst->getNumOperands(); ++i) {
-            sysy::Value* operand = inst->getOperand(i);
-
-            // 如果操作数是归约PHI节点，替换为并行体函数调用结果
-            if (operand == reductionPhi) {
-                inst->setOperand(i, parallelCallResult);
-                replacementCount++;
-                std::cout << "[LoopBodyExtract] ✅ 替换指令 " << inst->getName() << " 的操作数 " << i
-                         << " 从 " << reductionPhi->getName() << " 到 " << parallelCallResult->getName() << std::endl;
-            }
-        }
-    }
-
-    std::cout << "[LoopBodyExtract] ✅ 完成替换，共替换了 " << replacementCount << " 个引用" << std::endl;
-}
 
 // 修复统一出口的返回值和相关指令
 void LoopBodyExtractPass::fixExitBlockReturnValue(sysy::BasicBlock* exitBlock, sysy::Value* parallelCallResult, const SimpleLoopInfo& loop) {

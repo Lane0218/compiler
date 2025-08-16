@@ -206,9 +206,6 @@ private:
     // 修复统一出口的返回值
     void fixExitBlockReturnValue(sysy::BasicBlock* exitBlock, sysy::Value* parallelCallResult, const SimpleLoopInfo& loop);
 
-    // 替换统一出口块中对PHI节点的引用为并行体函数调用结果
-    void replacePhiUsageWithParallelResult(sysy::BasicBlock* exitBlock, sysy::Value* parallelCallResult, const SimpleLoopInfo& loop);
-
 
 
     // 参数传递系统方法
