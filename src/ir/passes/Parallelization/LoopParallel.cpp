@@ -129,10 +129,51 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
 void LoopParallelPass::createRuntimeFunctionDeclarations(sysy::Module* module) {
     std::cout << "[LoopParallel] 创建运行时函数声明..." << std::endl;
 
-    // TODO: 创建必要的运行时函数声明
-    // 例如: __create_threads, __join_threads, __barrier_wait 等
+    if (!module) {
+        std::cout << "[LoopParallel] ⚠️  模块为空，无法创建函数声明" << std::endl;
+        return;
+    }
 
-    std::cout << "[LoopParallel] ⚠️  运行时函数声明创建逻辑尚未实现" << std::endl;
+    // 检查是否已经存在parallelFor函数声明
+    if (module->getFunction("parallelFor")) {
+        std::cout << "[LoopParallel] parallelFor函数声明已存在，跳过创建" << std::endl;
+        return;
+    }
+
+    try {
+        // 获取类型系统
+        auto int32Type = sysy::Type::getI32Type();
+        auto voidType = sysy::Type::getVoidType();
+
+        // 创建并行体函数类型: void(int32_t, int32_t)
+        std::vector<sysy::Type*> parallelBodyParams;
+        parallelBodyParams.push_back(int32Type);
+        parallelBodyParams.push_back(int32Type);
+        auto parallelBodyType = sysy::FunctionType::get(voidType, parallelBodyParams);
+        auto parallelBodyPtrType = sysy::PointerType::get(parallelBodyType);
+
+        // 创建parallelFor函数类型: void(int32_t, int32_t, void(*)(int32_t, int32_t))
+        std::vector<sysy::Type*> parallelForParams;
+        parallelForParams.push_back(int32Type);
+        parallelForParams.push_back(int32Type);
+        parallelForParams.push_back(parallelBodyPtrType);
+        auto parallelForType = sysy::FunctionType::get(voidType, parallelForParams);
+
+        // 创建函数声明 - 使用Module的createFunction方法
+        auto parallelForFunc = module->createFunction("parallelFor", parallelForType, true);
+
+        if (parallelForFunc) {
+            std::cout << "[LoopParallel] ✅ parallelFor函数声明创建成功" << std::endl;
+            std::cout << "[LoopParallel] 函数签名: void parallelFor(int32_t beg, int32_t end, void(*parallel_body)(int32_t, int32_t))" << std::endl;
+        } else {
+            std::cout << "[LoopParallel] ⚠️  parallelFor函数可能已存在" << std::endl;
+        }
+
+    } catch (const std::exception& e) {
+        std::cout << "[LoopParallel] ❌ 创建函数声明时发生异常: " << e.what() << std::endl;
+    } catch (...) {
+        std::cout << "[LoopParallel] ❌ 创建函数声明时发生未知异常" << std::endl;
+    }
 }
 
 } // namespace IRpass

@@ -46,3 +46,6 @@ include_directories(${CMAKE_BINARY_DIR}/src)
 
 # Add subdirectories
 add_subdirectory(src)
+
+# Add runtime library
+add_subdirectory(src/runtime)
