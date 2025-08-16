@@ -73,8 +73,8 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
                     }
                 }
             }
-        }*/
-
+        }
+        */
         // 运行LICM优化
         LICM(function, loopObjs);
 

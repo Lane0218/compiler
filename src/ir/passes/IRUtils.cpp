@@ -725,7 +725,7 @@ void removePhiIncomingFrom(sysy::BasicBlock* block, sysy::BasicBlock* pred) {
     }
 }
 
-// 归纳变量分析函数
+// 归纳变量分析函数（借用LoopUnroll思路，不依赖latch概念）
 InductionVariableInfo analyzeInductionVariable(Loop* loop, sysy::PhiInst* phi) {
     InductionVariableInfo info;
 
@@ -734,69 +734,68 @@ InductionVariableInfo analyzeInductionVariable(Loop* loop, sysy::PhiInst* phi) {
     }
 
     info.phi = phi;
+    std::cout << "[IRUtils] 分析PHI节点: " << phi->getName() << std::endl;
 
-    // 分析PHI节点的incoming值
-    sysy::BasicBlock* preheader = nullptr;
-    sysy::BasicBlock* latch = nullptr;
+    // 步骤1：检查这个PHI是否在循环头的比较指令中使用
+    auto* term = loop->header->getTerminator();
+    if (term && term->getKind() == sysy::Value::kCondBr) {
+        auto* condBr = static_cast<sysy::CondBrInst*>(term);
+        sysy::Value* cond = condBr->getCondition();
+        if (auto* cmp = dynamic_cast<sysy::BinaryInst*>(cond)) {
+            if (cmp->isCmp()) {
+                // 检查PHI是否在比较指令中使用
+                if (cmp->getOperand(0) == phi || cmp->getOperand(1) == phi) {
+                    info.cmpInst = cmp;
+                    std::cout << "[IRUtils]   PHI在比较指令中使用" << std::endl;
 
-    // 找到preheader和latch
-    for (auto* pred : loop->header->getPredecessors()) {
-        if (loop->blocks.find(pred) == loop->blocks.end()) {
-            preheader = pred;  // 不在循环内的前驱是preheader
-        } else {
-            latch = pred;      // 在循环内的前驱是latch
+                    // 找到边界值（比较指令的另一个操作数）
+                    for (int i = 0; i < cmp->getNumOperands(); ++i) {
+                        if (cmp->getOperand(i) != phi) {
+                            info.boundValue = cmp->getOperand(i);
+                            std::cout << "[IRUtils]   找到边界值: " << info.boundValue->getName() << std::endl;
+                            break;
+                        }
+                    }
+                }
+            }
         }
     }
 
-    if (!preheader || !latch) {
-        return info;
-    }
-
-    // 从PHI节点获取初始值和步长值
+    // 步骤2：分析PHI节点的incoming值，寻找初值和步长模式
     for (int i = 0; i < phi->getNumIncomings(); ++i) {
         sysy::BasicBlock* incomingBlock = phi->getIncomingBlock(i);
         sysy::Value* incomingValue = phi->getIncomingValue(i);
 
-        if (incomingBlock == preheader) {
-            // 追溯到真正的初值（可能需要递归追溯PHI节点）
-            info.initValue = traceToConstantInitValue(incomingValue);
-        } else if (incomingBlock == latch) {
-            // 步长值通常是一个加法指令的结果
-            if (auto* stepInst = dynamic_cast<sysy::Instruction*>(incomingValue)) {
-                info.stepInst = stepInst;
+        std::cout << "[IRUtils]   incoming " << i << " 来自块: " << incomingBlock->getName() << std::endl;
 
-                // 如果是加法指令，尝试找到步长常数
-                if (stepInst->getKind() == sysy::Value::kAdd) {
-                    for (int j = 0; j < stepInst->getNumOperands(); ++j) {
-                        sysy::Value* operand = stepInst->getOperand(j);
-                        if (operand != phi) {  // 不是PHI节点本身
-                            info.stepValue = operand;
-                            break;
-                        }
+        // 检查是否来自循环外（preheader）
+        if (loop->blocks.find(incomingBlock) == loop->blocks.end()) {
+            // 来自循环外的是初值
+            info.initValue = incomingValue;
+            std::cout << "[IRUtils]   找到初值来自循环外: " << incomingBlock->getName() << std::endl;
+        } else {
+            // 来自循环内的，分析是否是步长模式
+            if (auto* binOp = dynamic_cast<sysy::BinaryInst*>(incomingValue)) {
+                info.stepInst = binOp;
+                std::cout << "[IRUtils]   分析步长指令: " << binOp->getName() << std::endl;
+
+                if (binOp->getKind() == sysy::Value::kAdd) {
+                    // 检查是否是 phi + constant 的形式
+                    if (binOp->getOperand(0) == phi && binOp->getOperand(1)->getKind() == sysy::Value::kConstant) {
+                        info.stepValue = binOp->getOperand(1);
+                        std::cout << "[IRUtils]   找到步长常数（phi + const）" << std::endl;
+                    } else if (binOp->getOperand(1) == phi && binOp->getOperand(0)->getKind() == sysy::Value::kConstant) {
+                        info.stepValue = binOp->getOperand(0);
+                        std::cout << "[IRUtils]   找到步长常数（const + phi）" << std::endl;
+                    }
+                } else if (binOp->getKind() == sysy::Value::kSub) {
+                    // 检查是否是 phi - constant 的形式
+                    if (binOp->getOperand(0) == phi && binOp->getOperand(1)->getKind() == sysy::Value::kConstant) {
+                        info.stepValue = binOp->getOperand(1);
+                        std::cout << "[IRUtils]   找到步长常数（phi - const）" << std::endl;
                     }
                 }
             }
-        }
-    }
-
-    // 在循环头中查找比较指令
-    for (auto& inst : loop->header->getInstructions()) {
-        if (inst->isCmp()) {
-            // 检查比较指令是否使用了这个PHI节点
-            for (int i = 0; i < inst->getNumOperands(); ++i) {
-                if (inst->getOperand(i) == phi) {
-                    info.cmpInst = inst.get();
-                    // 找到边界值（比较指令的另一个操作数）
-                    for (int j = 0; j < inst->getNumOperands(); ++j) {
-                        if (inst->getOperand(j) != phi) {
-                            info.boundValue = inst->getOperand(j);
-                            break;
-                        }
-                    }
-                    break;
-                }
-            }
-            if (info.cmpInst) break;
         }
     }
 
@@ -806,6 +805,16 @@ InductionVariableInfo analyzeInductionVariable(Loop* loop, sysy::PhiInst* phi) {
                    info.stepValue != nullptr &&
                    info.cmpInst != nullptr &&
                    info.boundValue != nullptr);
+
+    // 添加调试信息
+    if (!info.isValid) {
+        std::cout << "[IRUtils] 归纳变量分析失败，PHI: " << (info.phi ? info.phi->getName() : "null") << std::endl;
+        std::cout << "[IRUtils]   - initValue: " << (info.initValue ? info.initValue->getName() : "null") << std::endl;
+        std::cout << "[IRUtils]   - stepValue: " << (info.stepValue ? info.stepValue->getName() : "null") << std::endl;
+        std::cout << "[IRUtils]   - stepInst: " << (info.stepInst ? info.stepInst->getName() : "null") << std::endl;
+        std::cout << "[IRUtils]   - cmpInst: " << (info.cmpInst ? info.cmpInst->getName() : "null") << std::endl;
+        std::cout << "[IRUtils]   - boundValue: " << (info.boundValue ? info.boundValue->getName() : "null") << std::endl;
+    }
 
     return info;
 }

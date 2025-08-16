@@ -56,7 +56,7 @@ void SCCPAnalysis::analyze() {
             bottomInfo.state = ConstantPropagationValueState::BOTTOM;
             bottomInfo.constantValue = nullptr;
             constantPropagation->setValueState(arg.get(), bottomInfo);
-            std::cerr << "[SCCP] 初始化函数参数: " << arg->getName() << " 为BOTTOM状态" << std::endl;
+            //std::cerr << "[SCCP] 初始化函数参数: " << arg->getName() << " 为BOTTOM状态" << std::endl;
         }
     }
     
@@ -223,7 +223,7 @@ void SCCPAnalysis::processPhiInstruction(PhiInst* phi) {
 
     // 添加调试输出
     if (phi->getName().find("_phi") != std::string::npos) {
-        std::cerr << "[SCCP] 处理PHI节点: " << phi->getName() << std::endl;
+      //  std::cerr << "[SCCP] 处理PHI节点: " << phi->getName() << std::endl;
     }
 
     SCCPValueInfo resultInfo;
@@ -238,8 +238,8 @@ void SCCPAnalysis::processPhiInstruction(PhiInst* phi) {
 
             // 添加调试输出
             if (phi->getName().find("_phi") != std::string::npos) {
-                std::cerr << "[SCCP]   incoming[" << i << "]: " << incomingValue << " from " << incomingBB->getName()
-                         << " state=" << (incomingInfo.isTop() ? "TOP" : incomingInfo.isConstant() ? "CONST" : "BOTTOM") << std::endl;
+                //std::cerr << "[SCCP]   incoming[" << i << "]: " << incomingValue << " from " << incomingBB->getName()
+                 //        << " state=" << (incomingInfo.isTop() ? "TOP" : incomingInfo.isConstant() ? "CONST" : "BOTTOM") << std::endl;
             }
 
             resultInfo = meetValues(resultInfo, incomingInfo);
@@ -255,9 +255,9 @@ void SCCPAnalysis::processPhiInstruction(PhiInst* phi) {
 
     // 添加调试输出
     if (phi->getName().find("_phi") != std::string::npos) {
-        std::cerr << "[SCCP]   结果: " << phi->getName()
-                 << " old_state=" << (oldInfo.isTop() ? "TOP" : oldInfo.isConstant() ? "CONST" : "BOTTOM")
-                 << " new_state=" << (meetResult.isTop() ? "TOP" : meetResult.isConstant() ? "CONST" : "BOTTOM") << std::endl;
+       // std::cerr << "[SCCP]   结果: " << phi->getName()
+           //      << " old_state=" << (oldInfo.isTop() ? "TOP" : oldInfo.isConstant() ? "CONST" : "BOTTOM")
+               //  << " new_state=" << (meetResult.isTop() ? "TOP" : meetResult.isConstant() ? "CONST" : "BOTTOM") << std::endl;
     }
 
     if (meetResult.state != oldInfo.state ||

@@ -76,7 +76,7 @@ void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
 
     //passManager->addPass(std::make_unique<LoopParallelPass>());           // 集成式并行化Pass - 暂时禁用，等待修复
 
-    passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
+      passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
     }
     
     else{
@@ -88,8 +88,8 @@ void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
 }
 void IROptimizer::printOptimizationSummary() const {
     // 示例：打印优化统计信息
-    std::cout << "Total passes run: " << passManager->getPassesRun() << "\n";
-    std::cout << "Transformations applied: " << passManager->getTransformations() << "\n";
+    //std::cout << "Total passes run: " << passManager->getPassesRun() << "\n";
+    //std::cout << "Transformations applied: " << passManager->getTransformations() << "\n";
 }
 } // namespace IR
 
