@@ -19,7 +19,7 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
     auto *func = currBlock->getParent();
     if (!func)
     {
-        cerr << "Error: Return statement outside a function." << endl;
+        // << "Error: Return statement outside a function." << endl;
         exit(EXIT_FAILURE);
     }
 
@@ -46,7 +46,7 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
     {
         if (hasExp)
         {
-            cerr << "Error: Void function cannot return a value." << endl;
+            // cerr << "Error: Void function cannot return a value." << endl;
             exit(EXIT_FAILURE);
         }
         builder.createReturnInst(nullptr,currBlock);
@@ -55,7 +55,7 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
     // 处理非void函数但没有返回值的情况
     else if (!hasExp)
     {
-        cerr << "Error: Non-void function must return a value." << endl;
+       // cerr << "Error: Non-void function must return a value." << endl;
         exit(EXIT_FAILURE);
     }
 
@@ -318,8 +318,8 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
     builder.popTF();
     trueTarget = tfPair.first;
     falseTarget = tfPair.second;
-    cerr<<"if"<<ifCounter<<"  ";
-    cerr<<"TRUETARGET:"<<trueTarget->getName()<<"FALSETARGET"<<falseTarget->getName()<<endl;
+   // cerr<<"if"<<ifCounter<<"  ";
+    //cerr<<"TRUETARGET:"<<trueTarget->getName()<<"FALSETARGET"<<falseTarget->getName()<<endl;
     builder.createCondBrInst(condValue, trueTarget, falseTarget, {}, {});
     
     auto *curBB = builder.getBasicBlock();
@@ -396,7 +396,7 @@ std::any SysYIRGenerator::visitWhileStmt(SysYParser::WhileStmtContext *ctx)
     auto *func = builder.getBasicBlock()->getParent();
     if (!func) {
         // 如果当前基本块不属于任何函数，报错并退出
-        cerr << "Error: While statement outside a function." << endl;
+        //cerr << "Error: While statement outside a function." << endl;
         exit(EXIT_FAILURE);
     }
 

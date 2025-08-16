@@ -35,10 +35,10 @@ bool IRPassManager::runOnModule(sysy::Module* module) {
             for (auto iter = functions->begin(); iter != functions->end(); ++iter) {
                 sysy::Function *func = iter->second;
                 if (func->isExternal()) {
-                    std::cout << "IRPassManager: Skipping external function " << func->getName() << std::endl;
+                    //std::cout << "IRPassManager: Skipping external function " << func->getName() << std::endl;
                     continue;
                 }
-                std::cout << "IRPassManager: Running " << pass->getName() << " on function " << func->getName() << std::endl;
+                //std::cout << "IRPassManager: Running " << pass->getName() << " on function " << func->getName() << std::endl;
                 fp->setTarget(func);
                 if (fp->run()) {
                     changed = true;
