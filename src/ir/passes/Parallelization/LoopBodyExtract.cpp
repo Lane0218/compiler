@@ -95,7 +95,7 @@ ExtractedParallelLoopInfo LoopBodyExtractPass::extractLoopBody(const SimpleLoopI
     // 在并行体函数创建后，创建callBlock替换原循环体
     if (extractedInfo.parallelBodyFunction) {
         std::unordered_map<sysy::Value*, sysy::Value*> emptyArg2Val;
-        createCallBlockToReplaceMovedBody(loop, extractedInfo.parallelBodyFunction, module, emptyArg2Val);
+        createCallBlockToReplaceMovedBody(loop, extractedInfo.parallelBodyFunction, module, emptyArg2Val, capturedVars);
     }
 
     // 设置其他信息
@@ -367,6 +367,10 @@ void LoopBodyExtractPass::generateParallelBodyCode(sysy::Function* parallelFunc,
         // 创建IRBuilder用于生成代码
         sysy::IRBuilder builder(entryBlock, entryBlock->begin());
 
+        // 0. 在entry块为全局变量添加load指令的容器
+        std::vector<Value*> loadedGlobalParams;
+        std::cout << "[LoopBodyExtract] 准备在entry块为全局变量添加load指令..." << std::endl;
+
         // 1. 创建循环结构的基本块
         BasicBlock* loopHeaderBlock = parallelFunc->addBasicBlock("for.cond");
         BasicBlock* loopBodyBlock = parallelFunc->addBasicBlock("for.body");
@@ -449,8 +453,8 @@ void LoopBodyExtractPass::generateParallelBodyCode(sysy::Function* parallelFunc,
             std::cout << "[LoopBodyExtract] 处理捕获变量参数，数量: " << (paramCount - 2) << std::endl;
 
             // 为每个捕获变量创建或获取全局变量
-            for (size_t i = 2; i < paramCount; ++i) {
-                size_t capturedIndex = i - 2;
+            for (size_t i = 0; i < (paramCount - 2); ++i) {
+                size_t capturedIndex = i;
 
                 if (capturedIndex < capturedVars.size()) {
                     // 使用实际的捕获变量创建全局变量
@@ -474,9 +478,43 @@ void LoopBodyExtractPass::generateParallelBodyCode(sysy::Function* parallelFunc,
             }
         }
 
-        // 调用loop_body函数
-        CallInst* callInst = builder.createCallInst(loopBodyFunc, callArgs, "loop_body_call");
-        std::cout << "[LoopBodyExtract] ✅ 生成循环体函数调用" << std::endl;
+        // 准备循环体函数调用的参数，在循环体内动态添加load指令
+        std::vector<Value*> finalCallArgs;
+
+        // 添加前两个参数（循环索引和归约变量）
+        for (size_t i = 0; i < std::min(callArgs.size(), size_t(2)); ++i) {
+            finalCallArgs.push_back(callArgs[i]);
+        }
+
+        // 处理第3个参数开始的全局变量参数，在循环体内添加load指令
+        for (size_t i = 2; i < callArgs.size(); ++i) {
+            Value* arg = callArgs[i];
+
+            // 检查是否为全局变量
+            if (auto* globalVar = dynamic_cast<GlobalValue*>(arg)) {
+                sysy::Type* argType = arg->getType();
+                if (argType->isPointer()) {
+                    // 在循环体内添加load指令
+                    std::string loadName = "loaded_global_" + std::to_string(i);
+                    auto* loadInst = builder.createLoadInst(arg, {}, loadName);
+                    finalCallArgs.push_back(loadInst);
+                    std::cout << "[LoopBodyExtract] ✅ 在循环体内添加load指令: " << loadName
+                             << " = load 全局变量 " << globalVar->getName() << std::endl;
+                } else {
+                    // 非指针类型，直接使用
+                    finalCallArgs.push_back(arg);
+                    std::cout << "[LoopBodyExtract] ✅ 直接使用非指针全局变量: " << globalVar->getName() << std::endl;
+                }
+            } else {
+                // 非全局变量，直接使用
+                finalCallArgs.push_back(arg);
+                std::cout << "[LoopBodyExtract] ✅ 直接使用非全局变量参数" << std::endl;
+            }
+        }
+
+        // 调用loop_body函数，使用处理后的参数
+        CallInst* callInst = builder.createCallInst(loopBodyFunc, finalCallArgs, "loop_body_call");
+        std::cout << "[LoopBodyExtract] ✅ 生成循环体函数调用，参数数量: " << finalCallArgs.size() << std::endl;
 
         // 更新循环变量：i.next = i + 1
         ConstantValue* oneConst = ConstantValue::get(1);
@@ -963,6 +1001,24 @@ std::string LoopBodyExtractPass::generateLoopBodyName(const SimpleLoopInfo& loop
 std::string LoopBodyExtractPass::generateParallelBodyName(const SimpleLoopInfo& loop) {
     static int counter = 0;
     return "parallel_body_" + std::to_string(counter++);
+}
+
+// 生成callBlock名称，根据循环头名称
+std::string LoopBodyExtractPass::generateCallBlockName(const SimpleLoopInfo& loop) {
+    if (!loop.header) {
+        return "call.block";
+    }
+
+    std::string headerName = loop.header->getName();
+
+    // 如果循环头名称是 "while.cond.XXX" 格式，提取XXX部分
+    if (headerName.find("while.cond.") == 0) {
+        std::string suffix = headerName.substr(11); // 跳过 "while.cond."
+        return "call.block." + suffix;
+    }
+
+    // 如果是其他格式，直接使用原名称
+    return "call.block." + headerName;
 }
 
 // 检查循环是否有循环携带依赖（重写版本）
@@ -2331,7 +2387,8 @@ void LoopBodyExtractPass::rebuildOriginalLoop(const SimpleLoopInfo& loop,
 void LoopBodyExtractPass::createCallBlockToReplaceMovedBody(const SimpleLoopInfo& loop,
                                                            sysy::Function* parallelBodyFunc,
                                                            sysy::Module* module,
-                                                           const std::unordered_map<sysy::Value*, sysy::Value*>& arg2val) {
+                                                           const std::unordered_map<sysy::Value*, sysy::Value*>& arg2val,
+                                                           const std::vector<sysy::Value*>& capturedVars) {
     if (!loop.header || !parallelBodyFunc) {
         return;
     }
@@ -2344,8 +2401,9 @@ void LoopBodyExtractPass::createCallBlockToReplaceMovedBody(const SimpleLoopInfo
         sysy::Value* indVar = nullptr;
         sysy::Value* giv = findGeneralInductionVariable(loop, indVar);
 
-        // 创建一个新的基本块作为callBlock
-        auto callBlock = std::make_unique<BasicBlock>("call.block");
+        // 创建一个新的基本块作为callBlock，根据循环头名称命名
+        std::string callBlockName = generateCallBlockName(loop);
+        auto callBlock = std::make_unique<BasicBlock>(callBlockName);
         callBlock->setParent(originalFunc);
 
         // 创建IRBuilder来构建指令
@@ -2380,6 +2438,39 @@ void LoopBodyExtractPass::createCallBlockToReplaceMovedBody(const SimpleLoopInfo
 
         std::cout << "[LoopBodyExtract] 并行体函数参数: beg=" << begValue->getName()
                   << ", end=" << endValue->getName() << std::endl;
+
+        // 1.5. 在并行体函数调用之前，将捕获变量存储到全局变量中
+        std::cout << "[LoopBodyExtract] 在callBlock中为捕获变量创建存储指令..." << std::endl;
+
+        // 查找所有以sysyc_param_storage开头的全局变量，这些是循环体函数的参数存储
+        auto* globalValues = module->getGlobalValues();
+        size_t globalIndex = 0;
+        for (size_t i = 0; i < capturedVars.size(); ++i) {
+            Value* capturedVar = capturedVars[i];
+            if (!capturedVar) continue;
+
+            // 查找对应的全局变量
+            std::string expectedGlobalName = "sysyc_param_storage_" + std::to_string(globalIndex);
+            GlobalValue* targetGlobal = nullptr;
+
+            for (auto& pair : *globalValues) {
+                auto& globalVar = pair.second;
+                if (globalVar->getName() == expectedGlobalName) {
+                    targetGlobal = globalVar;
+                    break;
+                }
+            }
+
+            if (targetGlobal) {
+                // 创建存储指令，将捕获变量存储到全局变量中
+                auto* storeInst = builder.createStoreInst(capturedVar, targetGlobal, {});
+                std::cout << "[LoopBodyExtract] ✅ 创建存储指令: store " << capturedVar->getName()
+                         << " to " << targetGlobal->getName() << std::endl;
+                globalIndex++;
+            } else {
+                std::cout << "[LoopBodyExtract] ⚠️  未找到全局变量: " << expectedGlobalName << std::endl;
+            }
+        }
 
         // 2. 创建并行体函数调用，使用原PHI节点名称
         // 直接使用固定的名称，让IR自动分配正确的编号
@@ -2464,25 +2555,54 @@ void LoopBodyExtractPass::createCallBlockToReplaceMovedBody(const SimpleLoopInfo
 
         std::cout << "[LoopBodyExtract] ✅ callBlock创建完成，原函数控制流已修复" << std::endl;
 
-        // 5. 不再需要修复返回值，因为我们使用了原PHI节点名称
-        std::cout << "[LoopBodyExtract] ✅ 使用原PHI名称，无需修复返回值" << std::endl;
+        // 5. 在整个函数中替换对PHI节点的引用为并行体函数调用结果
+        if (hasReductionReturn && callInst) {
+            replacePhiUsageInEntireFunction(originalFunc, callInst, loop);
+        }
 
-        // 6. 暂时保留循环条件块，测试不删除的情况
-        std::cout << "[LoopBodyExtract] ⚪ 暂时保留循环条件块进行测试" << std::endl;
-        std::cout << "[LoopBodyExtract] 循环头前驱数: " << loop.header->getPredecessors().size() << std::endl;
-        std::cout << "[LoopBodyExtract] 循环头后继数: " << loop.header->getSuccessors().size() << std::endl;
-
-        // 注释掉删除逻辑，看看保留循环头的效果
-        /*
+        // 6. 删除循环条件块（循环头）- 现在可以安全删除，因为已完成值替换
         if (branchFixed) {
             std::cout << "[LoopBodyExtract] 删除循环条件块: " << loop.header->getName() << std::endl;
-            // ... 删除逻辑 ...
+
+            // 在删除之前，需要彻底清理循环头的所有连接
+            std::cout << "[LoopBodyExtract] 删除前 - 循环头前驱数: " << loop.header->getPredecessors().size() << std::endl;
+            std::cout << "[LoopBodyExtract] 删除前 - 循环头后继数: " << loop.header->getSuccessors().size() << std::endl;
+
+            // 1. 清理循环头的所有指令（这会自动清理后继关系）
+            auto& instructions = loop.header->getInstructions();
+            while (!instructions.empty()) {
+                auto& lastInst = instructions.back();
+                std::cout << "[LoopBodyExtract] 移除循环头指令: " << lastInst->getName() << std::endl;
+                instructions.pop_back();
+            }
+
+            // 2. 手动清理前驱关系
+            // 由于我们已经修复了所有跳转到循环头的分支，前驱关系应该已经被清理
+            // 但为了安全起见，我们强制清理
+            auto& predecessors = loop.header->getPredecessors();
+            while (!predecessors.empty()) {
+                auto pred = predecessors.back();
+                std::cout << "[LoopBodyExtract] 强制移除前驱: " << pred->getName() << std::endl;
+                predecessors.pop_back();
+            }
+
+            // 3. 清理后继关系（应该已经通过清理指令完成）
+            auto& successors = loop.header->getSuccessors();
+            while (!successors.empty()) {
+                auto succ = successors.back();
+                std::cout << "[LoopBodyExtract] 强制移除后继: " << succ->getName() << std::endl;
+                successors.pop_back();
+            }
+
+            std::cout << "[LoopBodyExtract] 删除后 - 循环头前驱数: " << loop.header->getPredecessors().size() << std::endl;
+            std::cout << "[LoopBodyExtract] 删除后 - 循环头后继数: " << loop.header->getSuccessors().size() << std::endl;
+
+            // 4. 现在可以安全删除循环头
             originalFunc->removeBasicBlock(loop.header);
             std::cout << "[LoopBodyExtract] ✅ 循环条件块已删除" << std::endl;
         } else {
             std::cout << "[LoopBodyExtract] ⚠️  未修复分支，保留循环条件块" << std::endl;
         }
-        */
 
     } catch (const std::exception& e) {
         std::cout << "[LoopBodyExtract] ❌ callBlock创建异常: " << e.what() << std::endl;
@@ -2613,6 +2733,60 @@ std::pair<sysy::Value*, sysy::Value*> LoopBodyExtractPass::analyzeLoopBounds(con
     return {initValue, endValue};
 }
 
+
+// 在整个函数中替换对PHI节点的引用为并行体函数调用结果
+void LoopBodyExtractPass::replacePhiUsageInEntireFunction(sysy::Function* func, sysy::Value* parallelCallResult, const SimpleLoopInfo& loop) {
+    std::cout << "[LoopBodyExtract] 在整个函数中替换对PHI节点的引用..." << std::endl;
+
+    if (!func || !parallelCallResult) {
+        std::cout << "[LoopBodyExtract] ❌ 函数或并行调用结果为空" << std::endl;
+        return;
+    }
+
+    // 找到循环头中的归约PHI节点
+    sysy::Value* reductionPhi = nullptr;
+    if (loop.header) {
+        for (const auto& inst : loop.header->getInstructions()) {
+            if (inst->getKind() == Value::kPhi) {
+                // 检查是否为归约变量（非基本归纳变量）
+                if (!isBasicInductionVariable(inst.get(), loop)) {
+                    reductionPhi = inst.get();
+                    std::cout << "[LoopBodyExtract] 找到归约PHI节点: " << reductionPhi->getName() << std::endl;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (!reductionPhi) {
+        std::cout << "[LoopBodyExtract] ⚠️  未找到归约PHI节点" << std::endl;
+        return;
+    }
+
+    // 遍历整个函数中的所有基本块和指令，替换对PHI节点的引用
+    int replacementCount = 0;
+    for (auto& block : func->getBasicBlocks()) {
+        std::cout << "[LoopBodyExtract] 检查基本块: " << block->getName() << std::endl;
+
+        for (auto& inst : block->getInstructions()) {
+            // 检查指令的所有操作数
+            for (int i = 0; i < inst->getNumOperands(); ++i) {
+                sysy::Value* operand = inst->getOperand(i);
+
+                // 如果操作数是归约PHI节点，替换为并行体函数调用结果
+                if (operand == reductionPhi) {
+                    inst->setOperand(i, parallelCallResult);
+                    replacementCount++;
+                    std::cout << "[LoopBodyExtract] ✅ 替换基本块 " << block->getName()
+                             << " 中指令 " << inst->getName() << " 的操作数 " << i
+                             << " 从 " << reductionPhi->getName() << " 到 " << parallelCallResult->getName() << std::endl;
+                }
+            }
+        }
+    }
+
+    std::cout << "[LoopBodyExtract] ✅ 完成全函数替换，共替换了 " << replacementCount << " 个引用" << std::endl;
+}
 
 // 修复统一出口的返回值和相关指令
 void LoopBodyExtractPass::fixExitBlockReturnValue(sysy::BasicBlock* exitBlock, sysy::Value* parallelCallResult, const SimpleLoopInfo& loop) {
@@ -3034,8 +3208,9 @@ bool LoopBodyExtractPass::rebuildFunc(sysy::Function* func, const SimpleLoopInfo
         }
     }
 
-    // 2. 创建callBlock
-    auto callBlock = std::make_unique<sysy::BasicBlock>("call.block");
+    // 2. 创建callBlock，根据循环头名称命名
+    std::string callBlockName = generateCallBlockName(loop);
+    auto callBlock = std::make_unique<sysy::BasicBlock>(callBlockName);
     sysy::IRBuilder builder(callBlock.get(), callBlock->begin());
 
     // 3. 在callBlock中调用循环体函数

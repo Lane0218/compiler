@@ -114,6 +114,7 @@ private:
     // 辅助函数
     std::string generateLoopBodyName(const SimpleLoopInfo& loop);
     std::string generateParallelBodyName(const SimpleLoopInfo& loop);
+    std::string generateCallBlockName(const SimpleLoopInfo& loop);
 
     // 新增的辅助方法
     std::vector<SimpleLoopInfo> detectSimpleLoops(sysy::Function* function);
@@ -154,7 +155,8 @@ private:
     void createCallBlockToReplaceMovedBody(const SimpleLoopInfo& loop,
                                           sysy::Function* parallelBodyFunc,
                                           sysy::Module* module,
-                                          const std::unordered_map<sysy::Value*, sysy::Value*>& arg2val);
+                                          const std::unordered_map<sysy::Value*, sysy::Value*>& arg2val,
+                                          const std::vector<sysy::Value*>& capturedVars);
     
     // 参数传递分析
     bool needsParameterPassing(sysy::Value* value, const SimpleLoopInfo& loop);
@@ -205,6 +207,9 @@ private:
 
     // 修复统一出口的返回值
     void fixExitBlockReturnValue(sysy::BasicBlock* exitBlock, sysy::Value* parallelCallResult, const SimpleLoopInfo& loop);
+
+    // 在整个函数中替换对PHI节点的引用为并行体函数调用结果
+    void replacePhiUsageInEntireFunction(sysy::Function* func, sysy::Value* parallelCallResult, const SimpleLoopInfo& loop);
 
 
 

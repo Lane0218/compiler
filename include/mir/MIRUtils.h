@@ -193,7 +193,7 @@ namespace Constants
     // 类型大小常量
     constexpr size_t INT_SIZE = 4;
     constexpr size_t FLOAT_SIZE = 4;
-    constexpr size_t POINTER_SIZE = 4; // 假设32位架构
+    constexpr size_t POINTER_SIZE = 8; // 假设32位架构
 
     // 对齐常量
     constexpr size_t INT_ALIGNMENT = 4;
