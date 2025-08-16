@@ -1,109 +1,105 @@
-#pragma once
 
-#ifdef __cplusplus
-extern "C" {
-#endif
+#include <cstdint>
+#include <atomic>
 
-// 并行运行时接口定义
+#include <sys/syscall.h>
 
-// 获取可用线程数
-int get_num_threads(void);
+#include <linux/futex.h>
 
-// 设置线程数
-void set_num_threads(int num_threads);
+#include <sched.h>
 
-// 线程创建和管理
-typedef struct {
-    void (*func)(int start, int end, void** args);
-    int start;
-    int end;
-    void** args;
-    int thread_id;
-} thread_task_t;
+#include <unistd.h>
 
-// 创建线程执行任务
-int clone_thread(void (*func)(int, int, void**), int start, int end, void** args);
+#include <bits/types.h>
 
-// 等待指定线程完成
-void wait_thread(int thread_id);
+#include <stddef.h>
 
-// 等待所有线程完成
-void wait_all_threads(int* thread_ids, int count);
+#include <stdio.h>
+constexpr uint32_t maxThreads = 4;
+constexpr auto stackSize = 1024 * 1024;  // 1MB
+constexpr auto threadCreationFlags =
+  CLONE_VM | CLONE_FS | CLONE_FILES | CLONE_SIGHAND | CLONE_THREAD | CLONE_SYSVSEM;
+/*
+CLONE_VM: share same memory space
+CLONE_FS: share same filesystem information
+CLONE_FILES: share the same file descriptor table
+CLONE_SIGHAND: share the same table of signal handlers
+CLONE_THREAD: create a new thread
+CLONE_SYSVSEM: share the same System V semaphore table
+*/
+using CmmcForLoop = void (*)(int32_t beg, int32_t end);
 
-// 线程同步原语
-typedef struct {
-    volatile int value;
-    int padding[15]; // 避免false sharing
-} atomic_int_t;
+namespace {
+class Futex final {
+  std::atomic_uint32_t storage;
 
-// 原子操作
-int atomic_add(atomic_int_t* ptr, int value);
-int atomic_sub(atomic_int_t* ptr, int value);
-int atomic_cas(atomic_int_t* ptr, int expected, int desired);
+public:
+  /* waiting until a certain condition (storage) becomes true */
+  void wait() {
+    uint32_t one = 1;
+    /* compare storage with 1,
+    if equal, set it to 0 and return,
+    if not, wait for a signal */
+    while (!storage.compare_exchange_strong(one, 0)) {
+      one = 1;
+      syscall(SYS_futex, reinterpret_cast<long>(&storage), FUTEX_WAIT, 0, nullptr, nullptr, 0);
+    }
+    /* if storage == 1, wair for storage to become 1;
+    if storage == 0, wait for storage to become 1. */
+  }
 
-// 归约操作支持
-typedef enum {
-    REDUCTION_ADD,
-    REDUCTION_MUL,
-    REDUCTION_MIN,
-    REDUCTION_MAX,
-    REDUCTION_AND,
-    REDUCTION_OR,
-    REDUCTION_XOR
-} reduction_op_t;
+  void post() {
+    uint32_t zero = 0;
+    if (storage.compare_exchange_strong(zero, 1)) {
+      syscall(SYS_futex, reinterpret_cast<long>(&storage), FUTEX_WAKE, 1, nullptr, nullptr, 0);
+    }
+  }
+};
 
-// 执行归约操作
-void perform_reduction(void* local_results, void* global_result, 
-                      int count, int element_size, reduction_op_t op);
+struct Worker final {
+  pid_t pid;
+  void* stack;
+  std::atomic_uint32_t core;
+  std::atomic_uint32_t run;  // 1: running, 0: idle
+  std::atomic<CmmcForLoop> func;
+  std::atomic_int32_t beg;
+  std::atomic_int32_t end;
 
-// 内存管理
-void* parallel_malloc(size_t size);
-void parallel_free(void* ptr);
+  Futex ready, done;
+};
 
-// 线程本地存储
-void* get_thread_local_storage(int thread_id);
-void set_thread_local_storage(int thread_id, void* data);
+Worker workers[maxThreads];  // NOLINT
 
-// 负载均衡支持
-typedef struct {
-    int total_iterations;
-    int num_threads;
-    int chunk_size;
-    volatile int next_chunk;
-    atomic_int_t completed_chunks;
-} work_scheduler_t;
+static_assert(std::atomic_uint32_t::is_always_lock_free);
+static_assert(std::atomic_int32_t::is_always_lock_free);
+static_assert(std::atomic<void*>::is_always_lock_free);
+static_assert(std::atomic<CmmcForLoop>::is_always_lock_free);
 
-// 初始化工作调度器
-void init_work_scheduler(work_scheduler_t* scheduler, int total_iterations, 
-                        int num_threads, int chunk_size);
+int cmmcWorker(void* ptr) {
+  auto& worker = *static_cast<Worker*>(ptr);
+  /* set thread's cpu affinity */
+  {
+    cpu_set_t set;
+    CPU_SET(worker.core, &set);
+    auto pid = static_cast<pid_t>(syscall(SYS_gettid));
+    sched_setaffinity(pid, sizeof(set), &set);
+  }
+  while (worker.run) {
+    // wait for task
+    worker.ready.wait();
+    if (!worker.run) break;
+    // exec task
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+    worker.func.load()(worker.beg.load(), worker.end.load());
+    std::atomic_thread_fence(std::memory_order_seq_cst);
 
-// 获取下一个工作块
-int get_next_work_chunk(work_scheduler_t* scheduler, int* start, int* end);
-
-// 标记工作块完成
-void mark_chunk_completed(work_scheduler_t* scheduler);
-
-// NUMA支持（如果需要）
-#ifdef ENABLE_NUMA
-int get_numa_node_count(void);
-void bind_thread_to_numa_node(int thread_id, int node_id);
-void* numa_alloc(size_t size, int node_id);
-void numa_free(void* ptr, size_t size);
-#endif
-
-// 性能监控
-typedef struct {
-    long long start_time;
-    long long end_time;
-    int thread_count;
-    int total_iterations;
-    double efficiency;
-} parallel_stats_t;
-
-void start_parallel_timing(parallel_stats_t* stats);
-void end_parallel_timing(parallel_stats_t* stats);
-double calculate_parallel_efficiency(const parallel_stats_t* stats);
-
-#ifdef __cplusplus
+    // fprintf(stderr, "finish %d %d\n", worker.beg.load(), worker.end.load());
+    // isignal completion
+    worker.done.post();
+  }
+  return 0;
 }
-#endif
+}  // namespace
+extern "C" {
+void parallelFor(int32_t beg, int32_t end, CmmcForLoop func);
+}

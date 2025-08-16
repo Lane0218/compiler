@@ -68,7 +68,7 @@ bool LoopSplit::canSplitLoop(const Loop* loop) {
     }
 
     // 检查是否有条件分支
-    return hasConditionalBranch(loop) && isSimpleLoop(loop);
+    // return hasConditionalBranch(loop) && isSimpleLoop(loop);
 }
 
 // 执行循环分裂
@@ -76,28 +76,28 @@ bool LoopSplit::performLoopSplit(Loop* loop) {
     std::cout << "[LoopSplit] 尝试分裂循环..." << std::endl;
 
     // 找到条件分支块
-    BasicBlock* condBlock = findConditionalBlock(loop);
-    if (!condBlock) {
-        std::cout << "[LoopSplit] 未找到合适的条件分支块" << std::endl;
-        return false;
-    }
+    // BasicBlock* condBlock = findConditionalBlock(loop);
+    // if (!condBlock) {
+    //     std::cout << "[LoopSplit] 未找到合适的条件分支块" << std::endl;
+    //     return false;
+    // }
 
-    std::cout << "[LoopSplit] 找到条件分支块: " << condBlock->getName() << std::endl;
+    // std::cout << "[LoopSplit] 找到条件分支块: " << condBlock->getName() << std::endl;
 
     // 检查条件分支是否适合分裂
-    if (!isLoopSplittable(loop, condBlock)) {
-        std::cout << "[LoopSplit] 循环不适合分裂" << std::endl;
-        return false;
-    }
+    // if (!isLoopSplittable(loop, condBlock)) {
+    //     std::cout << "[LoopSplit] 循环不适合分裂" << std::endl;
+    //     return false;
+    // }
 
     // 执行实际的循环分裂
-    if (splitLoopAtCondition(loop, condBlock)) {
-        std::cout << "[LoopSplit] ✅ 循环分裂成功！" << std::endl;
-        return true;
-    } else {
-        std::cout << "[LoopSplit] ❌ 循环分裂失败" << std::endl;
-        return false;
-    }
+    // if (splitLoopAtCondition(loop, condBlock)) {
+    //     std::cout << "[LoopSplit] ✅ 循环分裂成功！" << std::endl;
+    //     return true;
+    // } else {
+    //     std::cout << "[LoopSplit] ❌ 循环分裂失败" << std::endl;
+    //     return false;
+    // }
 }
 
 // 检查循环是否有条件分支
