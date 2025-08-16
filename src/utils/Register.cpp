@@ -274,11 +274,7 @@ std::vector<int> RegisterManager::getAvailableFPRs() {
 
     // 临时浮点寄存器 (V19-V31) - 调用者保存，适合短期使用
     // 注意：V16,V17,V18保留用于溢出操作，不参与正常寄存器分配
-    // 注意：V22-V28排除，避免与X22-X28冲突（临时修复寄存器冲突问题）
-    for (int i = 19; i <= 21; i++) {
-        regs.push_back(getPhysicalRegister(i, true));
-    }
-    for (int i = 29; i <= 31; i++) {
+    for (int i = 19; i <= 31; i++) {
         regs.push_back(getPhysicalRegister(i, true));
     }
 
