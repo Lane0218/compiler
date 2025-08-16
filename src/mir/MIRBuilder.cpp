@@ -174,8 +174,11 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
     currentMF = machineFunc.get();
 
     // 设置正确的返回类型
-    VRegType returnType = TypeConverter::convertIRTypeToVRegType(irFunc->getReturnType());
-    machineFunc->setReturnType(returnType);
+    // 对于void类型，不需要设置返回类型（保持默认的INTEGER）
+    if (irFunc->getReturnType()->getKind() != sysy::Type::kVoid) {
+        VRegType returnType = TypeConverter::convertIRTypeToVRegType(irFunc->getReturnType());
+        machineFunc->setReturnType(returnType);
+    }
 
     // 传递外部函数属性
     if (irFunc->isExternal()) {
@@ -1169,14 +1172,14 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
 
         // *** 重要：将函数调用返回值源虚拟寄存器记录到callReturnValueVRegs中 ***
         currentMF->addCallReturnValueVReg(returnSourceVReg, regType);
-        std::cout << "[DEBUG] Added call return value vreg " << returnSourceVReg
-                  << " with type " << (regType == VRegType::FLOAT ? "FLOAT" : "INTEGER")
-                  << " to function " << currentMF->getName() << std::endl;
+        // std::cout << "[DEBUG] Added call return value vreg " << returnSourceVReg
+        //           << " with type " << (regType == VRegType::FLOAT ? "FLOAT" : "INTEGER")
+        //           << " to function " << currentMF->getName() << std::endl;
 
         // *** 修复：接收返回值的虚拟寄存器不应该预着色，让它正常分配 ***
         // currentMF->addReturnValueVReg(resultReg);  // 删除这行，避免错误预着色
-        std::cout << "[DEBUG] Added result vreg " << resultReg << " to function "
-                  << currentMF->getName() << " (not precolored)" << std::endl;
+        // std::cout << "[DEBUG] Added result vreg " << resultReg << " to function "
+        //           << currentMF->getName() << " (not precolored)" << std::endl;
 
         MachineOperand returnSourceReg = OperandFactory::createVirtualReg(returnSourceVReg, regType);
         auto moveMachineInst = InstructionFactory::createMove(result, returnSourceReg);
