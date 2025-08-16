@@ -1,6 +1,7 @@
 #include "ir/passes/Parallelization/LoopBodyExtract.h"
 #include "Debug.h"
 #include "ir/analysis/LoopAnalysis.h"
+#include "ir/passes/IRUtils.h"
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -338,150 +339,52 @@ void LoopBodyExtractPass::cloneLoopBodyToFunction(const SimpleLoopInfo& loop,
 
     try {
         // 1. 获取目标函数的入口块
-        BasicBlock* entryBlock = targetFunc->getEntryBlock();
-        if (!entryBlock) {
-            std::cout << "[LoopBodyExtract] ❌ 目标函数没有入口块" << std::endl;
+        auto& targetBlocks = targetFunc->getBlocks();
+        if (targetBlocks.empty()) {
+            std::cout << "[LoopBodyExtract] ❌ 目标函数没有基本块" << std::endl;
             return;
         }
+
+        BasicBlock* entryBlock = targetBlocks.front().get();
         std::cout << "[LoopBodyExtract] ✅ 成功获取入口块: " << entryBlock->getName() << std::endl;
 
-        // 2. 分析循环体指令
-        std::cout << "[LoopBodyExtract] 循环体指令数量: " << loop.body->getInstructions().size() << std::endl;
-
-        // 3. 创建IRBuilder用于构建指令（在块的开始位置）
-        sysy::IRBuilder builder(entryBlock, entryBlock->begin());
-
-        // 4. 获取函数参数，用于变量映射
-        auto arguments = entryBlock->getArguments();
+        // 2. 创建值映射表
         std::map<Value*, Value*> valueMap;
 
-        // 建立参数映射
-        std::vector<Value*> argVec;
-        for (auto& arg : arguments) {
-            argVec.push_back(arg.get());
-        }
+        // 3. 映射函数参数到捕获的变量
+        auto args = entryBlock->getArguments();
+        auto argIter = args.begin();
 
-        if (argVec.empty()) {
-            std::cout << "[LoopBodyExtract] ❌ 函数没有参数" << std::endl;
-            return;
-        }
+        // 第一个参数是循环索引
+        if (argIter != args.end()) {
+            Value* loopIndexArg = argIter->get();
+            std::cout << "[LoopBodyExtract] 循环索引参数: " << loopIndexArg->getName() << std::endl;
 
-        Value* indvarArg = argVec[0]; // 第一个参数是归纳变量
-        std::cout << "[LoopBodyExtract] 归纳变量参数: " << indvarArg->getName() << std::endl;
-
-        // 5. 建立循环变量到函数参数的映射
-        // 需要找到循环头中的PHI节点并正确映射
-        Value* originalIndvar = nullptr;
-        Value* originalGiv = nullptr; // 通用归纳变量（如累加器）
-
-        if (loop.header) {
-            std::vector<Value*> phiNodes;
-            for (const auto& inst : loop.header->getInstructions()) {
-                if (inst->getKind() == Value::kPhi) {
-                    phiNodes.push_back(inst.get());
-                }
-            }
-
-            std::cout << "[LoopBodyExtract] 发现 " << phiNodes.size() << " 个PHI节点" << std::endl;
-
-            // 识别主归纳变量和通用归纳变量
-            for (Value* phi : phiNodes) {
-                if (isBasicInductionVariable(phi, loop)) {
-                    originalIndvar = phi;
-                    valueMap[originalIndvar] = indvarArg;
-                    std::cout << "[LoopBodyExtract] 映射主归纳变量: " << originalIndvar->getName()
-                              << " -> " << indvarArg->getName() << std::endl;
-                } else if (isGeneralInductionVariable(phi, loop)) {
-                    originalGiv = phi;
-                    // 通用归纳变量需要作为额外参数传递，这里先简化处理
-                    // 在实际实现中，应该有对应的函数参数
-                    if (argVec.size() > 1) {
-                        valueMap[originalGiv] = argVec[1]; // 假设第二个参数是GIV
-                        std::cout << "[LoopBodyExtract] 映射通用归纳变量: " << originalGiv->getName()
-                                  << " -> " << argVec[1]->getName() << std::endl;
-                    } else {
-                        // 如果没有对应参数，创建一个常量值作为初始值
-                        Value* initValue = ConstantValue::get(0); // 假设初始值为0
-                        valueMap[originalGiv] = initValue;
-                        std::cout << "[LoopBodyExtract] 映射通用归纳变量到常量: " << originalGiv->getName()
-                                  << " -> 0" << std::endl;
-                    }
-                }
-            }
-        }
-
-        // 6. 克隆循环体的所有非终结指令
-        std::cout << "[LoopBodyExtract] 开始克隆循环体指令..." << std::endl;
-
-        for (const auto& inst : loop.body->getInstructions()) {
-            std::cout << "[LoopBodyExtract] 处理指令类型: " << inst->getKind() << std::endl;
-
-            // 跳过终结指令（分支指令）
-            if (inst->getKind() == Value::kBr || inst->getKind() == Value::kCondBr) {
-                std::cout << "[LoopBodyExtract] 跳过终结指令" << std::endl;
-                continue;
-            }
-
-            // 克隆指令
-            Instruction* clonedInst = cloneInstructionWithMapping(inst.get(), valueMap, builder);
-            if (clonedInst) {
-                valueMap[inst.get()] = clonedInst;
-                std::cout << "[LoopBodyExtract] ✅ 成功克隆指令: " << inst->getKind() << std::endl;
-            } else {
-                std::cout << "[LoopBodyExtract] ⚠️  指令克隆失败: " << inst->getKind() << std::endl;
-            }
-        }
-
-        // 6. 处理返回值
-        // 如果函数有返回值（通用归纳变量），需要返回更新后的值
-        Value* returnValue = nullptr;
-
-        // 查找通用归纳变量的更新指令
-        // 我们需要找到形如 giv_arg + indvar_arg 的指令结果
-        for (auto& mapping : valueMap) {
-            Value* originalValue = mapping.first;
-            Value* newValue = mapping.second;
-
-            // 查找原始指令，看是否是通用归纳变量的更新
-            if (originalValue && originalValue->getKind() == Value::kAdd) {
-                auto* addInst = dynamic_cast<Instruction*>(originalValue);
-                if (addInst && addInst->getNumOperands() >= 2) {
-                    Value* op0 = addInst->getOperand(0);
-                    Value* op1 = addInst->getOperand(1);
-
-                    // 检查是否是通用归纳变量的更新模式 (giv + indvar)
-                    if ((op0 && op0 == originalGiv) || (op1 && op1 == originalGiv)) {
-                        returnValue = newValue; // 这是克隆的加法指令结果
-                        std::cout << "[LoopBodyExtract] 找到通用归纳变量更新结果: "
-                                  << (returnValue ? returnValue->getName() : "unnamed") << std::endl;
+            // 找到循环中的归纳变量并映射
+            if (loop.header) {
+                for (const auto& inst : loop.header->getInstructions()) {
+                    if (inst->getKind() == Value::kPhi) {
+                        // 假设第一个PHI是归纳变量
+                        valueMap[inst.get()] = loopIndexArg;
+                        std::cout << "[LoopBodyExtract] 映射归纳变量到参数" << std::endl;
                         break;
                     }
                 }
             }
+            ++argIter;
         }
 
-        // 如果没找到，使用最后一个非参数的值作为返回值
-        if (!returnValue) {
-            for (auto& mapping : valueMap) {
-                if (mapping.second && mapping.second != indvarArg &&
-                    mapping.first && mapping.first->getKind() == Value::kAdd) {
-                    returnValue = mapping.second;
-                    std::cout << "[LoopBodyExtract] 使用备选返回值: "
-                              << (returnValue ? returnValue->getName() : "unnamed") << std::endl;
-                }
-            }
+        // 映射其他捕获的变量
+        for (size_t i = 0; i < capturedVars.size() && argIter != args.end(); ++i, ++argIter) {
+            valueMap[capturedVars[i]] = argIter->get();
+            std::cout << "[LoopBodyExtract] 映射捕获变量: " << capturedVars[i]->getName()
+                      << " -> " << argIter->get()->getName() << std::endl;
         }
 
-        // 创建返回指令
-        if (returnValue && targetFunc->getReturnType() != sysy::Type::getVoidType()) {
-            auto* retInst = builder.createReturnInst(returnValue);
-            std::cout << "[LoopBodyExtract] ✅ 创建带返回值的返回指令" << std::endl;
-        } else {
-            auto* retInst = builder.createReturnInst();
-            std::cout << "[LoopBodyExtract] ✅ 创建void返回指令" << std::endl;
-        }
+        // 4. 使用IRUtils中的cloneInstructions函数克隆指令
+        std::cout << "[LoopBodyExtract] 开始克隆循环体指令..." << std::endl;
+        cloneInstructions(loop.body, entryBlock, valueMap);
 
-        std::cout << "[LoopBodyExtract] ✅ 循环体克隆完成" << std::endl;
 
     } catch (const std::exception& e) {
         std::cout << "[LoopBodyExtract] ❌ 循环体克隆异常: " << e.what() << std::endl;
@@ -782,7 +685,7 @@ std::vector<SimpleLoopInfo> LoopBodyExtractPass::detectSimpleLoops(Function* fun
         // 转换LoopInfo到SimpleLoopInfo
         for (auto* loop : loopInfo->loops) {
             SimpleLoopInfo simpleLoop;
-            convertLoopToSimpleLoop(loop, simpleLoop);
+            this->convertLoopToSimpleLoop(loop, simpleLoop);
 
             if (simpleLoop.isValid()) {
                 loops.push_back(simpleLoop);
@@ -795,7 +698,7 @@ std::vector<SimpleLoopInfo> LoopBodyExtractPass::detectSimpleLoops(Function* fun
     }
 
     std::cout << "[LoopBodyExtract] LoopInfo不可用，回退到命名检测" << std::endl;
-    return detectSimpleLoopsByNaming(function);
+    return this->detectSimpleLoopsByNaming(function);
 }
 
 // 基于标准化IR的高效循环检测（重命名原实现）
@@ -1028,7 +931,7 @@ bool LoopBodyExtractPass::analyzeLoopParallelizability(const SimpleLoopInfo& loo
     info.phiCount = phiAnalysis.phiCount;
 
     // 6. 识别归约变量并设置并行化策略
-    std::vector<Value*> reductionVars = findReductionVariables(loop);
+    std::vector<Value*> reductionVars = this->findReductionVariables(loop);
     if (!reductionVars.empty()) {
         info.strategy = ParallelStrategy::ReductionParallel;
         std::cout << "[LoopBodyExtract] 检测到归约变量，设置为归约并行策略" << std::endl;
@@ -1079,19 +982,19 @@ bool LoopBodyExtractPass::hasLoopCarriedDependencies(const SimpleLoopInfo& loop)
 
     // 1. 收集全循环的内存访问
     std::vector<MemoryAccess> allAccesses;
-    collectMemoryAccessesFromLoop(loop, allAccesses);
+    this->collectMemoryAccessesFromLoop(loop, allAccesses);
 
     std::cout << "[LoopBodyExtract] 收集到 " << allAccesses.size() << " 个内存访问" << std::endl;
 
     // 2. 按基址分组
     std::map<Value*, std::vector<MemoryAccess*>> baseGroups;
-    groupAccessesByBase(allAccesses, baseGroups);
+    this->groupAccessesByBase(allAccesses, baseGroups);
 
     std::cout << "[LoopBodyExtract] 分为 " << baseGroups.size() << " 个基址组" << std::endl;
 
     // 3. 获取归纳变量和归约变量
     Value* inductionVar = findInductionVariable(loop);
-    std::vector<Value*> reductionVars = findReductionVariables(loop);
+    std::vector<Value*> reductionVars = this->findReductionVariables(loop);
 
     if (inductionVar) {
         std::cout << "[LoopBodyExtract] 找到归纳变量" << std::endl;
@@ -1102,7 +1005,7 @@ bool LoopBodyExtractPass::hasLoopCarriedDependencies(const SimpleLoopInfo& loop)
 
     // 4. 对每个基址组进行依赖分析
     for (auto& [base, accesses] : baseGroups) {
-        if (hasLoopCarriedDependenceInGroup(accesses, inductionVar, reductionVars)) {
+        if (this->hasLoopCarriedDependenceInGroup(accesses, inductionVar, reductionVars)) {
             std::cout << "[LoopBodyExtract] 在基址组中发现循环携带依赖" << std::endl;
             return true;
         }
@@ -1153,7 +1056,7 @@ bool LoopBodyExtractPass::hasComplexControlFlow(const SimpleLoopInfo& loop) {
 }
 
 // 辅助函数：剥离到基础对象
-Value* stripToBaseObject(Value* addr) {
+Value* LoopBodyExtractPass::stripToBaseObject(Value* addr) {
     if (!addr) return nullptr;
 
     // 如果是GEP指令，递归剥离到基址
@@ -1168,7 +1071,7 @@ Value* stripToBaseObject(Value* addr) {
 }
 
 // 辅助函数：检查是否为不同的对象
-bool isDistinctObjects(Value* obj1, Value* obj2) {
+bool LoopBodyExtractPass::isDistinctObjects(Value* obj1, Value* obj2) {
     if (!obj1 || !obj2) return false;
 
     // 不同的alloca指令是不同对象
@@ -1197,9 +1100,9 @@ bool LoopBodyExtractPass::mayAlias(Value* addr1, Value* addr2) {
     if (addr1 == addr2) return true;
 
     // 先做强别名分析：不同根基址 = NoAlias
-    Value* base1 = stripToBaseObject(addr1);
-    Value* base2 = stripToBaseObject(addr2);
-    if (base1 != base2 && isDistinctObjects(base1, base2)) {
+    Value* base1 = this->stripToBaseObject(addr1);
+    Value* base2 = this->stripToBaseObject(addr2);
+    if (base1 != base2 && this->isDistinctObjects(base1, base2)) {
         return false; // 确定不别名
     }
 
@@ -1220,7 +1123,7 @@ bool LoopBodyExtractPass::mayAlias(Value* addr1, Value* addr2) {
 }
 
 // 新增函数：解析仿射索引
-AffineIndex extractAffineIndex(Value* addr, Value* inductionVar) {
+AffineIndex LoopBodyExtractPass::extractAffineIndex(Value* addr, Value* inductionVar) {
     AffineIndex result;
 
     auto* gep = dynamic_cast<GetElementPtrInst*>(addr);
@@ -1276,7 +1179,7 @@ AffineIndex extractAffineIndex(Value* addr, Value* inductionVar) {
 }
 
 // 新增函数：距离测试
-bool hasLoopCarriedDependence(const AffineIndex& write, const AffineIndex& read,
+bool LoopBodyExtractPass::hasLoopCarriedDependence(const AffineIndex& write, const AffineIndex& read,
                              Value* inductionVar) {
     if (!write.isValid || !read.isValid) return true; // 保守
     if (write.base != read.base) return false; // 不同基址
@@ -1327,10 +1230,10 @@ bool LoopBodyExtractPass::hasArrayIndexDependency(Value* storeAddr, Value* loadA
     }
 
     // 使用仿射分析
-    AffineIndex storeIndex = extractAffineIndex(storeAddr, inductionVar);
-    AffineIndex loadIndex = extractAffineIndex(loadAddr, inductionVar);
+    AffineIndex storeIndex = this->extractAffineIndex(storeAddr, inductionVar);
+    AffineIndex loadIndex = this->extractAffineIndex(loadAddr, inductionVar);
 
-    return hasLoopCarriedDependence(storeIndex, loadIndex, inductionVar);
+    return this->hasLoopCarriedDependence(storeIndex, loadIndex, inductionVar);
 }
 
 // 新增函数：收集全循环内存访问
@@ -1357,7 +1260,7 @@ void LoopBodyExtractPass::collectMemoryAccessesFromLoop(const SimpleLoopInfo& lo
 void LoopBodyExtractPass::groupAccessesByBase(const std::vector<MemoryAccess>& accesses,
                         std::map<Value*, std::vector<MemoryAccess*>>& baseGroups) {
     for (const auto& access : accesses) {
-        Value* base = stripToBaseObject(access.address);
+        Value* base = this->stripToBaseObject(access.address);
         baseGroups[base].push_back(const_cast<MemoryAccess*>(&access));
     }
 }
@@ -1379,21 +1282,21 @@ bool LoopBodyExtractPass::hasLoopCarriedDependenceInGroup(const std::vector<Memo
         // 跳过归约变量的访问
         bool isReductionAccess = false;
         for (auto* reductionVar : reductionVars) {
-            if (isAccessToReductionVar(write, reductionVar)) {
+            if (this->isAccessToReductionVar(write, reductionVar)) {
                 isReductionAccess = true;
                 break;
             }
         }
         if (isReductionAccess) continue;
 
-        AffineIndex writeIndex = extractAffineIndex(write->address, inductionVar);
+        AffineIndex writeIndex = this->extractAffineIndex(write->address, inductionVar);
 
         for (auto* access : accesses) {
             if (write == access) continue;
 
-            AffineIndex accessIndex = extractAffineIndex(access->address, inductionVar);
+            AffineIndex accessIndex = this->extractAffineIndex(access->address, inductionVar);
 
-            if (hasLoopCarriedDependence(writeIndex, accessIndex, inductionVar)) {
+            if (this->hasLoopCarriedDependence(writeIndex, accessIndex, inductionVar)) {
                 return true;
             }
         }
@@ -1418,7 +1321,7 @@ std::vector<Value*> LoopBodyExtractPass::findReductionVariables(const SimpleLoop
     // 遍历循环头的PHI指令
     for (const auto& inst : loop.header->getInstructions()) {
         if (inst->getKind() == Value::kPhi) {
-            if (isReductionVariable(inst.get(), loop)) {
+            if (this->isReductionVariable(inst.get(), loop)) {
                 reductions.push_back(inst.get());
             }
         }
@@ -1435,7 +1338,7 @@ bool LoopBodyExtractPass::isReductionVariable(Value* phi, const SimpleLoopInfo& 
     if (!loop.body) return false;
 
     for (const auto& inst : loop.body->getInstructions()) {
-        if (isReductionUpdate(inst.get(), phi)) {
+        if (this->isReductionUpdate(inst.get(), phi)) {
             return true;
         }
     }
@@ -1514,18 +1417,35 @@ PhiAnalysisResult LoopBodyExtractPass::analyzePhiInstructions(const SimpleLoopIn
 
     std::cout << "[LoopBodyExtract] 发现 " << result.phiCount << " 个PHI指令" << std::endl;
 
-    // 2. 分析PHI指令的类型和模式
-    // 支持多个通用归纳变量（如sum, product等）
-    if (result.phiCount > 5) {
-        std::cout << "[LoopBodyExtract] ❌ PHI指令过多(" << result.phiCount << " > 5)，可能过于复杂" << std::endl;
-        result.analysisReasons.push_back("PHI指令数量过多，循环过于复杂");
+    // 2. 分类分析PHI指令，而不是硬性限制数量
+    std::vector<Value*> inductionVars;
+    std::vector<Value*> reductionVars;
+    std::vector<Value*> unknownPhis;
+
+    for (auto* phi : result.allPhiInsts) {
+        if (isBasicInductionVariable(phi, loop)) {
+            inductionVars.push_back(phi);
+        } else if (isReductionVariable(phi, loop)) {
+            reductionVars.push_back(phi);
+        } else {
+            unknownPhis.push_back(phi);
+        }
+    }
+
+    std::cout << "[LoopBodyExtract] 分类结果: 归纳变量=" << inductionVars.size()
+              << ", 归约变量=" << reductionVars.size()
+              << ", 未知PHI=" << unknownPhis.size() << std::endl;
+
+    // 只要有主归纳变量且未知PHI不多，就允许
+    if (inductionVars.empty()) {
+        std::cout << "[LoopBodyExtract] ❌ 未找到归纳变量" << std::endl;
+        result.analysisReasons.push_back("缺少归纳变量");
         return result;
     }
 
-    if (result.phiCount == 0) {
-        std::cout << "[LoopBodyExtract] ⚠️  没有PHI指令，可能是简单循环" << std::endl;
-        result.isValid = true;
-        result.analysisReasons.push_back("无PHI指令的简单循环");
+    if (unknownPhis.size() > 2) {
+        std::cout << "[LoopBodyExtract] ❌ 未知PHI过多(" << unknownPhis.size() << " > 2)" << std::endl;
+        result.analysisReasons.push_back("未知PHI指令过多");
         return result;
     }
 

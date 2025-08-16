@@ -129,9 +129,6 @@ private:
     bool isGeneralInductionCandidate(sysy::Value* value, const SimpleLoopInfo& loop);
     
     // 值映射和指令克隆
-    std::unique_ptr<sysy::Instruction> cloneInstruction(const sysy::Instruction* original,
-                                                       std::map<sysy::Value*, sysy::Value*>& valueMap);
-
     sysy::Instruction* cloneInstructionWithMapping(sysy::Instruction* original,
                                                   std::map<sysy::Value*, sysy::Value*>& valueMap,
                                                   sysy::IRBuilder& builder);
@@ -217,6 +214,28 @@ private:
                                    sysy::Function* parallelBodyFunc,
                                    const ParallelizationInfo& parallelInfo,
                                    sysy::Module* module);
+
+    // 新增：辅助函数声明
+    sysy::Value* stripToBaseObject(sysy::Value* addr);
+    bool isDistinctObjects(sysy::Value* obj1, sysy::Value* obj2);
+    AffineIndex extractAffineIndex(sysy::Value* addr, sysy::Value* inductionVar);
+    bool hasLoopCarriedDependence(const AffineIndex& write, const AffineIndex& read, sysy::Value* inductionVar);
+
+    // 循环检测方法（使用现有LoopInfo系统）
+    std::vector<SimpleLoopInfo> detectSimpleLoopsByNaming(sysy::Function* function);
+    void convertLoopToSimpleLoop(const Loop* loop, SimpleLoopInfo& simpleLoop);
+    int calculateLoopDepth(const Loop* loop);
+
+    // 内存访问分析
+    void collectMemoryAccessesFromLoop(const SimpleLoopInfo& loop, std::vector<MemoryAccess>& accesses);
+    void groupAccessesByBase(const std::vector<MemoryAccess>& accesses, std::map<sysy::Value*, std::vector<MemoryAccess*>>& baseGroups);
+    bool hasLoopCarriedDependenceInGroup(const std::vector<MemoryAccess*>& accesses, sysy::Value* inductionVar, const std::vector<sysy::Value*>& reductionVars);
+    bool isAccessToReductionVar(MemoryAccess* access, sysy::Value* reductionVar);
+
+    // 归约变量分析
+    std::vector<sysy::Value*> findReductionVariables(const SimpleLoopInfo& loop);
+    bool isReductionVariable(sysy::Value* phi, const SimpleLoopInfo& loop);
+    bool isReductionUpdate(sysy::Instruction* inst, sysy::Value* phi);
 
     // 注意：循环层次分析应该使用现有的LoopInfo系统，而不是重新实现
 };
