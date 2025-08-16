@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python33
 """
 性能分数更新脚本
 自动解析HTML文件并计算性能分数
@@ -127,7 +127,7 @@ def main():
     
     # 步骤1: 解析HTML文件
     success = run_command(
-        "python parse_test_results.py result.html --stats",
+        "python3 parse_test_results.py result.html --stats",
         "解析HTML文件，提取实际运行时间"
     )
     
@@ -137,7 +137,7 @@ def main():
     
     # 步骤2: 计算性能分数
     success = run_command(
-        "python calculate_performance_score.py",
+        "python3 calculate_performance_score.py",
         "计算性能分数"
     )
     
