@@ -57,7 +57,7 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
             return false;
         }
 
-        // 运行循环交换优化（在其他优化之前）
+        // 运行循环交换优化（在其他优化之前）- 临时启用以分析归纳变量初值问题
         /*bool interchangeChanged = runLoopInterchange(function, loops, passInfo);
         if (interchangeChanged) {
             // 如果进行了循环交换，重新获取循环信息

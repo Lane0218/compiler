@@ -4,6 +4,7 @@
 #include "IRPassManager.h"
 #include "IRPassInfo.h"
 #include "analysis/ParallelizabilityAnalysis.h"
+#include "passes/IRUtils.h"
 #include <vector>
 #include <memory>
 
@@ -14,14 +15,15 @@ class Loop;
 class ParallelizabilityInfo;
 class IRPassInfoManager;
 
-// 循环组件结构
+// 循环组件结构（增强版，包含归纳变量信息）
 struct LoopComponents {
     sysy::BasicBlock* header = nullptr;      // 循环头
     sysy::BasicBlock* latch = nullptr;       // 锁存块
     sysy::BasicBlock* exit = nullptr;        // 出口块
     sysy::BasicBlock* body = nullptr;        // 循环体
-    sysy::Value* inductionVar = nullptr;     // 归纳变量
-    sysy::Value* bound = nullptr;            // 循环边界
+    sysy::Value* inductionVar = nullptr;     // 归纳变量（保持兼容性）
+    sysy::Value* bound = nullptr;            // 循环边界（保持兼容性）
+    IRpass::LoopInstructionInfo instInfo;   // 详细的指令信息
     bool isValid = false;                    // 是否有效
 };
 

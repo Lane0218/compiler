@@ -22,7 +22,7 @@ namespace IRpass {
 bool DeadCodeElimination::runOnTarget(sysy::Function* function) {
     if (!function) return false;
 
-    std::cout << "DCE: Processing function " << function->getName() << std::endl;
+   // std::cout << "DCE: Processing function " << function->getName() << std::endl;
 
     // 重置统计信息
     instructionsRemoved = 0;
@@ -31,7 +31,7 @@ bool DeadCodeElimination::runOnTarget(sysy::Function* function) {
     // 执行DCE
     performDCE(function);
 
-    std::cout << "DCE: Removed " << instructionsRemoved << " instructions from " << function->getName() << std::endl;
+    //std::cout << "DCE: Removed " << instructionsRemoved << " instructions from " << function->getName() << std::endl;
 
     return instructionsRemoved > 0 || variablesRemoved > 0;
 }

@@ -10,7 +10,7 @@ namespace IRpass {
 bool GlobalLoadStoreOptimizationPass::runOnTarget(sysy::Function* function) {
     if (!function) return false;
 
-    std::cout << "GlobalLoadStoreOptimization: Processing function " << function->getName() << std::endl;
+    //std::cout << "GlobalLoadStoreOptimization: Processing function " << function->getName() << std::endl;
 
     bool changed = false;
     redundantLoadsEliminated = 0;

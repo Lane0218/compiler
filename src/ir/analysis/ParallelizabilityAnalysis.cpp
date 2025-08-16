@@ -136,34 +136,34 @@ const sysy::Value* extractBase(const sysy::Value* addr) {
 //==================== ParallelizabilityInfo ====================
 
 void ParallelizabilityInfo::performAnalysis() {
-    std::cout << "\n========== [ParallelizabilityAnalysis] 开始并行化分析 ==========\n";
-    std::cout << "[ParallelizabilityAnalysis] 函数名: " << passUnit->getName() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "\n========== [ParallelizabilityAnalysis] 开始并行化分析 ==========");
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 函数名: " + passUnit->getName());
 
     // 清空之前的结果
     loopResults_.clear();
 
     // 检查是否有LoopInfo依赖
     if (!loopInfo_) {
-        std::cout << "[ParallelizabilityAnalysis] 警告: 没有LoopInfo依赖，跳过分析" << std::endl;
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 警告: 没有LoopInfo依赖，跳过分析");
         setValid(true);
         return;
     }
 
     // 对每个循环进行并行性分析
     const auto& loops = loopInfo_->getLoops();
-    std::cout << "[ParallelizabilityAnalysis] 分析 " << loops.size() << " 个循环" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 分析 " + std::to_string(loops.size()) + " 个循环");
 
     for (auto* loop : loops) {
         if (loop && loop->header) {
             auto parallelInfo = analyzeLoop(loop);
             loopResults_[loop->header] = parallelInfo;
 
-            std::cout << "[ParallelizabilityAnalysis] 循环 " << loop->header->getName()
-                      << " 可并行: " << (parallelInfo.isParallelizable ? "是" : "否") << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 循环 " + loop->header->getName() +
+                           " 可并行: " + (parallelInfo.isParallelizable ? "是" : "否"));
         }
     }
 
-    std::cout << "[ParallelizabilityAnalysis] 分析完成，标记为有效" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 分析完成，标记为有效");
     setValid(true);
 }
 
@@ -174,16 +174,16 @@ ParallelizabilityInfo::getLoopParallelizationInfo(const sysy::BasicBlock* loopHe
 }
 
 ParallelizationInfo ParallelizabilityInfo::analyzeLoop(const Loop* loop) {
-    std::cout << "[ParallelizabilityAnalysis] 开始循环分析..." << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 开始循环分析...");
 
     // 首先尝试使用增强的分析方法
     ParallelizationInfo enhancedInfo = analyzeLoopEnhanced(loop);
     if (enhancedInfo.isParallelizable || !enhancedInfo.reasons.empty()) {
-        std::cout << "[ParallelizabilityAnalysis] 使用增强分析结果" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 使用增强分析结果");
         return enhancedInfo;
     }
 
-    std::cout << "[ParallelizabilityAnalysis] 回退到简化分析..." << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 回退到简化分析...");
 
     ParallelizationInfo info;
 
@@ -504,7 +504,7 @@ bool ParallelizabilityInfo::isSameMemoryLocation(const sysy::Value* addr1, const
 
 // 增强的循环并行化分析（移植自LoopBodyExtract）
 ParallelizationInfo ParallelizabilityInfo::analyzeLoopEnhanced(const Loop* loop) {
-    std::cout << "[ParallelizabilityAnalysis] 开始增强的循环并行化分析..." << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 开始增强的循环并行化分析...");
 
     ParallelizationInfo info;
 
@@ -517,7 +517,7 @@ ParallelizationInfo ParallelizabilityInfo::analyzeLoopEnhanced(const Loop* loop)
 
     // 1. 检查循环结构的完整性
     if (!isLoopStructureValidEnhanced(simpleLoop)) {
-        std::cout << "[ParallelizabilityAnalysis] ❌ 循环结构不完整，不可并行化" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ 循环结构不完整，不可并行化");
         info.isParallelizable = false;
         info.reasons.push_back("循环结构不完整");
         return info;
@@ -526,7 +526,7 @@ ParallelizationInfo ParallelizabilityInfo::analyzeLoopEnhanced(const Loop* loop)
     // 2. 分析PHI指令
     auto phiAnalysis = analyzePhiInstructionsEnhanced(simpleLoop);
     if (!phiAnalysis.isValid) {
-        std::cout << "[ParallelizabilityAnalysis] ❌ PHI指令分析失败，不可并行化" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ PHI指令分析失败，不可并行化");
         info.isParallelizable = false;
         info.reasons.push_back("PHI指令分析失败");
         for (const auto& reason : phiAnalysis.analysisReasons) {
@@ -537,7 +537,7 @@ ParallelizationInfo ParallelizabilityInfo::analyzeLoopEnhanced(const Loop* loop)
 
     // 3. 基本的依赖分析
     if (hasLoopCarriedDependenciesEnhanced(simpleLoop)) {
-        std::cout << "[ParallelizabilityAnalysis] ❌ 发现循环携带依赖，不可并行化" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ 发现循环携带依赖，不可并行化");
         info.isParallelizable = false;
         info.reasons.push_back("发现循环携带依赖");
         return info;
@@ -545,7 +545,7 @@ ParallelizationInfo ParallelizabilityInfo::analyzeLoopEnhanced(const Loop* loop)
 
     // 4. 检查复杂控制流
     if (hasComplexControlFlowEnhanced(simpleLoop)) {
-        std::cout << "[ParallelizabilityAnalysis] ⚠️  发现复杂控制流，谨慎并行化" << std::endl;
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ⚠️  发现复杂控制流，谨慎并行化");
         info.reasons.push_back("存在复杂控制流");
         // 暂时仍然允许并行化，但标记为需要特殊处理
     }
@@ -564,9 +564,9 @@ ParallelizationInfo ParallelizabilityInfo::analyzeLoopEnhanced(const Loop* loop)
     // 7. 设置收益评估
     if (info.isParallelizable) {
         info.benefitScore = 70.0; // 基础收益分数
-        std::cout << "[ParallelizabilityAnalysis] ✅ 循环可以并行化" << std::endl;
-        std::cout << "[ParallelizabilityAnalysis] - 归纳变量数量: " << info.inductionVars.size() << std::endl;
-        std::cout << "[ParallelizabilityAnalysis] - PHI指令数量: " << phiAnalysis.phiCount << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ 循环可以并行化");
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] - 归纳变量数量: " + std::to_string(info.inductionVars.size()));
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] - PHI指令数量: " + std::to_string(phiAnalysis.phiCount));
         info.reasons.push_back("通过增强分析，确认可并行化");
     } else {
         info.strategy = ParallelStrategy::None;
@@ -578,11 +578,11 @@ ParallelizationInfo ParallelizabilityInfo::analyzeLoopEnhanced(const Loop* loop)
 
 // 检查循环结构的完整性（增强版）
 bool ParallelizabilityInfo::isLoopStructureValidEnhanced(const SimpleLoopInfo& loop) {
-    std::cout << "[ParallelizabilityAnalysis] 检查循环结构完整性..." << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 检查循环结构完整性...");
 
     // 1. 基本结构检查
     if (!loop.header || !loop.body) {
-        std::cout << "[ParallelizabilityAnalysis] ❌ 缺少循环头或循环体" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ 缺少循环头或循环体");
         return false;
     }
 
@@ -596,23 +596,23 @@ bool ParallelizabilityInfo::isLoopStructureValidEnhanced(const SimpleLoopInfo& l
     }
 
     if (!hasPhiInHeader) {
-        std::cout << "[ParallelizabilityAnalysis] ⚠️  循环头没有PHI指令，可能不是标准循环" << std::endl;
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ⚠️  循环头没有PHI指令，可能不是标准循环");
         // 不直接返回false，允许简单循环
     }
 
-    std::cout << "[ParallelizabilityAnalysis] ✅ 循环结构检查通过" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ 循环结构检查通过");
     return true;
 }
 
 // 分析循环中的PHI指令（增强版）
 PhiAnalysisResult ParallelizabilityInfo::analyzePhiInstructionsEnhanced(const SimpleLoopInfo& loop) {
-    std::cout << "[ParallelizabilityAnalysis] 开始PHI指令分析..." << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 开始PHI指令分析...");
 
     PhiAnalysisResult result;
     result.isValid = false;
 
     if (!loop.header) {
-        std::cout << "[ParallelizabilityAnalysis] ❌ 循环头为空，无法分析PHI指令" << std::endl;
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ 循环头为空，无法分析PHI指令");
         result.analysisReasons.push_back("循环头为空");
         return result;
     }
@@ -625,17 +625,17 @@ PhiAnalysisResult ParallelizabilityInfo::analyzePhiInstructionsEnhanced(const Si
         }
     }
 
-    std::cout << "[ParallelizabilityAnalysis] 发现 " << result.phiCount << " 个PHI指令" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 发现 " + std::to_string(result.phiCount) + " 个PHI指令");
 
     // 2. 根据参考实现，限制PHI指令数量（最多2个：归纳变量+通用归纳变量）
     if (result.phiCount > 2) {
-        std::cout << "[ParallelizabilityAnalysis] ❌ PHI指令过多(" << result.phiCount << " > 2)，不支持并行化" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ PHI指令过多(" + std::to_string(result.phiCount) + " > 2)，不支持并行化");
         result.analysisReasons.push_back("PHI指令数量超过限制");
         return result;
     }
 
     if (result.phiCount == 0) {
-        std::cout << "[ParallelizabilityAnalysis] ⚠️  没有PHI指令，可能是简单循环" << std::endl;
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ⚠️  没有PHI指令，可能是简单循环");
         result.isValid = true;
         result.analysisReasons.push_back("无PHI指令的简单循环");
         return result;
@@ -644,14 +644,14 @@ PhiAnalysisResult ParallelizabilityInfo::analyzePhiInstructionsEnhanced(const Si
     // 3. 识别主归纳变量
     result.inductionVar = findInductionVariableEnhanced(loop);
     if (result.inductionVar) {
-        std::cout << "[ParallelizabilityAnalysis] ✅ 找到主归纳变量" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ 找到主归纳变量");
         result.analysisReasons.push_back("成功识别主归纳变量");
     }
 
     // 4. 识别通用归纳变量
     result.generalInductionVar = findGeneralInductionVariableEnhanced(loop, result.inductionVar);
     if (result.generalInductionVar) {
-        std::cout << "[ParallelizabilityAnalysis] ✅ 找到通用归纳变量" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ 找到通用归纳变量");
         result.analysisReasons.push_back("成功识别通用归纳变量");
     }
 
@@ -673,14 +673,14 @@ PhiAnalysisResult ParallelizabilityInfo::analyzePhiInstructionsEnhanced(const Si
             // 只要有主归纳变量就认为可能可以并行（放宽条件）
             result.isValid = true;
             result.analysisReasons.push_back("主归纳变量循环（嵌套循环场景）");
-            std::cout << "[ParallelizabilityAnalysis] ✅ 找到主归纳变量，采用宽松模式" << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ 找到主归纳变量，采用宽松模式");
         }
     }
 
     if (result.isValid) {
-        std::cout << "[ParallelizabilityAnalysis] ✅ PHI指令分析成功" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ PHI指令分析成功");
     } else {
-        std::cout << "[ParallelizabilityAnalysis] ❌ PHI指令分析失败" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ PHI指令分析失败");
         result.analysisReasons.push_back("无法识别有效的归纳变量模式");
     }
 
@@ -697,7 +697,7 @@ bool ParallelizabilityInfo::isPhiInstructionEnhanced(sysy::Value* value) {
 
 // 查找主归纳变量（循环索引变量）（增强版）
 sysy::Value* ParallelizabilityInfo::findInductionVariableEnhanced(const SimpleLoopInfo& loop) {
-    std::cout << "[ParallelizabilityAnalysis] 查找主归纳变量..." << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 查找主归纳变量...");
 
     if (!loop.header || !loop.body) return nullptr;
 
@@ -705,19 +705,19 @@ sysy::Value* ParallelizabilityInfo::findInductionVariableEnhanced(const SimpleLo
     for (const auto& inst : loop.header->getInstructions()) {
         if (isPhiInstructionEnhanced(inst.get())) {
             if (isBasicInductionVariableEnhanced(inst.get(), loop)) {
-                std::cout << "[ParallelizabilityAnalysis] ✅ 找到主归纳变量（基本归纳变量）" << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ 找到主归纳变量（基本归纳变量）");
                 return inst.get();
             }
         }
     }
 
-    std::cout << "[ParallelizabilityAnalysis] ⚠️  未找到主归纳变量" << std::endl;
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ⚠️  未找到主归纳变量");
     return nullptr;
 }
 
 // 查找通用归纳变量（如累加器变量）（增强版）
 sysy::Value* ParallelizabilityInfo::findGeneralInductionVariableEnhanced(const SimpleLoopInfo& loop, sysy::Value* mainInductionVar) {
-    std::cout << "[ParallelizabilityAnalysis] 查找通用归纳变量..." << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 查找通用归纳变量...");
 
     if (!loop.header) return nullptr;
 
@@ -726,13 +726,13 @@ sysy::Value* ParallelizabilityInfo::findGeneralInductionVariableEnhanced(const S
     for (const auto& inst : loop.header->getInstructions()) {
         if (isPhiInstructionEnhanced(inst.get()) && inst.get() != mainInductionVar) {
             if (isGeneralInductionVariableEnhanced(inst.get(), loop)) {
-                std::cout << "[ParallelizabilityAnalysis] ✅ 找到通用归纳变量（累加器或其他归纳变量）" << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ 找到通用归纳变量（累加器或其他归纳变量）");
                 return inst.get();
             }
         }
     }
 
-    std::cout << "[ParallelizabilityAnalysis] ⚠️  未找到通用归纳变量" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ⚠️  未找到通用归纳变量");
     return nullptr;
 }
 
@@ -789,11 +789,11 @@ bool ParallelizabilityInfo::isBasicInductionVariableEnhanced(sysy::Value* phi, c
     }
 
     if (hasLoopUpdate) {
-        std::cout << "[ParallelizabilityAnalysis] ✅ 确认为基本归纳变量" << std::endl;
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ 确认为基本归纳变量");
         return true;
     }
 
-    std::cout << "[ParallelizabilityAnalysis] ❌ 不是基本归纳变量模式" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ 不是基本归纳变量模式");
     return false;
 }
 
@@ -804,7 +804,7 @@ bool ParallelizabilityInfo::isGeneralInductionVariableEnhanced(sysy::Value* phi,
     auto* inst = dynamic_cast<sysy::Instruction*>(phi);
     if (!inst || inst->getParent() != loop.header) return false;
 
-    std::cout << "[ParallelizabilityAnalysis] 分析PHI指令是否为通用归纳变量..." << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 分析PHI指令是否为通用归纳变量...");
 
     // 通用归纳变量的模式：phi = [初始值, 前驱], [phi op value, 循环体]
     // 常见模式：累加器 sum = sum + array[i]
@@ -823,7 +823,7 @@ bool ParallelizabilityInfo::isGeneralInductionVariableEnhanced(sysy::Value* phi,
 
                     // 检查是否为 phi op value 的模式
                     if (op0 == phi || op1 == phi) {
-                        std::cout << "[ParallelizabilityAnalysis] 发现通用归纳变量更新模式: phi op value" << std::endl;
+                        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 发现通用归纳变量更新模式: phi op value");
                         return true;
                     }
                 }
@@ -831,13 +831,13 @@ bool ParallelizabilityInfo::isGeneralInductionVariableEnhanced(sysy::Value* phi,
         }
     }
 
-    std::cout << "[ParallelizabilityAnalysis] ❌ 不是通用归纳变量模式" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ 不是通用归纳变量模式");
     return false;
 }
 
 // 检查循环是否有循环携带依赖（增强版）
 bool ParallelizabilityInfo::hasLoopCarriedDependenciesEnhanced(const SimpleLoopInfo& loop) {
-    std::cout << "[ParallelizabilityAnalysis] 检查循环携带依赖..." << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 检查循环携带依赖...");
 
     if (!loop.body) {
         return false;
@@ -866,11 +866,11 @@ bool ParallelizabilityInfo::hasLoopCarriedDependenciesEnhanced(const SimpleLoopI
             sysy::Value* loadAddr = load->getOperand(0); // load的地址操作数
 
             if (mayAliasEnhanced(storeAddr, loadAddr)) {
-                std::cout << "[ParallelizabilityAnalysis] 发现可能的内存依赖" << std::endl;
+                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 发现可能的内存依赖");
 
                 // 简单的启发式：如果是数组访问且涉及循环变量的偏移，可能有依赖
                 if (hasArrayIndexDependencyEnhanced(storeAddr, loadAddr)) {
-                    std::cout << "[ParallelizabilityAnalysis] 确认循环携带依赖：数组索引依赖" << std::endl;
+                    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 确认循环携带依赖：数组索引依赖");
                     return true;
                 }
             }
@@ -889,7 +889,7 @@ bool ParallelizabilityInfo::hasComplexControlFlowEnhanced(const SimpleLoopInfo& 
 
     for (const auto& inst : loop.body->getInstructions()) {
         if (inst->getKind() == sysy::Value::kCondBr) {
-            std::cout << "[ParallelizabilityAnalysis] 发现条件分支，标记为复杂控制流" << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 发现条件分支，标记为复杂控制流");
             return true;
         }
     }
@@ -935,7 +935,7 @@ bool ParallelizabilityInfo::hasArrayIndexDependencyEnhanced(sysy::Value* storeAd
         if (storeGep && loadGep &&
             storeGep->getOperand(0) == loadGep->getOperand(0)) {
 
-            std::cout << "[ParallelizabilityAnalysis] 检测到相同基址的数组访问，可能有索引依赖" << std::endl;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 检测到相同基址的数组访问，可能有索引依赖");
             return true; // 保守估计：有依赖
         }
     }

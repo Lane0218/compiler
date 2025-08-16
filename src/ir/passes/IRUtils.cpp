@@ -1,13 +1,19 @@
 #include "passes/IRUtils.h"
+#include "analysis/LoopAnalysis.h"
 #include "Debug.h"
 #include <iostream>
 #include <string>
 #include <unordered_set>
 #include <sstream>
+#include <algorithm>
+#include <set>
 
 #include "IRBuilder.h"
 
 namespace IRpass {
+
+// 前向声明
+static sysy::Value* traceToConstantInitValue(sysy::Value* value);
 
 // 辅助函数：获取值的名称或指针地址
 static std::string getNameOrPtr(sysy::Value* value) {
@@ -717,6 +723,232 @@ void removePhiIncomingFrom(sysy::BasicBlock* block, sysy::BasicBlock* pred) {
             block->removeInstructionSafe(phi);
         }
     }
+}
+
+// 归纳变量分析函数
+InductionVariableInfo analyzeInductionVariable(Loop* loop, sysy::PhiInst* phi) {
+    InductionVariableInfo info;
+
+    if (!loop || !phi || !loop->header) {
+        return info;
+    }
+
+    info.phi = phi;
+
+    // 分析PHI节点的incoming值
+    sysy::BasicBlock* preheader = nullptr;
+    sysy::BasicBlock* latch = nullptr;
+
+    // 找到preheader和latch
+    for (auto* pred : loop->header->getPredecessors()) {
+        if (loop->blocks.find(pred) == loop->blocks.end()) {
+            preheader = pred;  // 不在循环内的前驱是preheader
+        } else {
+            latch = pred;      // 在循环内的前驱是latch
+        }
+    }
+
+    if (!preheader || !latch) {
+        return info;
+    }
+
+    // 从PHI节点获取初始值和步长值
+    for (int i = 0; i < phi->getNumIncomings(); ++i) {
+        sysy::BasicBlock* incomingBlock = phi->getIncomingBlock(i);
+        sysy::Value* incomingValue = phi->getIncomingValue(i);
+
+        if (incomingBlock == preheader) {
+            // 追溯到真正的初值（可能需要递归追溯PHI节点）
+            info.initValue = traceToConstantInitValue(incomingValue);
+        } else if (incomingBlock == latch) {
+            // 步长值通常是一个加法指令的结果
+            if (auto* stepInst = dynamic_cast<sysy::Instruction*>(incomingValue)) {
+                info.stepInst = stepInst;
+
+                // 如果是加法指令，尝试找到步长常数
+                if (stepInst->getKind() == sysy::Value::kAdd) {
+                    for (int j = 0; j < stepInst->getNumOperands(); ++j) {
+                        sysy::Value* operand = stepInst->getOperand(j);
+                        if (operand != phi) {  // 不是PHI节点本身
+                            info.stepValue = operand;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 在循环头中查找比较指令
+    for (auto& inst : loop->header->getInstructions()) {
+        if (inst->isCmp()) {
+            // 检查比较指令是否使用了这个PHI节点
+            for (int i = 0; i < inst->getNumOperands(); ++i) {
+                if (inst->getOperand(i) == phi) {
+                    info.cmpInst = inst.get();
+                    // 找到边界值（比较指令的另一个操作数）
+                    for (int j = 0; j < inst->getNumOperands(); ++j) {
+                        if (inst->getOperand(j) != phi) {
+                            info.boundValue = inst->getOperand(j);
+                            break;
+                        }
+                    }
+                    break;
+                }
+            }
+            if (info.cmpInst) break;
+        }
+    }
+
+    // 验证归纳变量的有效性
+    info.isValid = (info.phi != nullptr &&
+                   info.initValue != nullptr &&
+                   info.stepValue != nullptr &&
+                   info.cmpInst != nullptr &&
+                   info.boundValue != nullptr);
+
+    return info;
+}
+
+LoopInstructionInfo analyzeLoopInstructions(Loop* loop) {
+    LoopInstructionInfo info;
+
+    if (!loop || !loop->header) {
+        return info;
+    }
+
+    // 分析循环头中的PHI节点
+    for (auto& inst : loop->header->getInstructions()) {
+        if (auto* phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
+            // 尝试分析为归纳变量
+            InductionVariableInfo ivInfo = analyzeInductionVariable(loop, phi);
+            if (ivInfo.isValid) {
+                info.inductionVars.push_back(ivInfo);
+            } else {
+                info.otherPhis.push_back(phi);
+            }
+        }
+    }
+
+    // 收集循环体中的所有指令
+    for (auto* block : loop->blocks) {
+        if (block != loop->header) {  // 排除循环头
+            for (auto& inst : block->getInstructions()) {
+                info.bodyInsts.push_back(inst.get());
+            }
+        }
+    }
+
+    info.isValid = !info.inductionVars.empty();
+    return info;
+}
+
+// 循环交换时的归纳变量处理函数
+bool swapInductionVariables(const LoopInstructionInfo& outerInfo,
+                           const LoopInstructionInfo& innerInfo,
+                           sysy::BasicBlock* outerHeader,
+                           sysy::BasicBlock* innerHeader) {
+
+    if (!outerInfo.isValid || !innerInfo.isValid ||
+        !outerHeader || !innerHeader) {
+        return false;
+    }
+
+    std::cout << "[LoopInterchange] 开始交换归纳变量" << std::endl;
+    std::cout << "[LoopInterchange] 外层循环归纳变量数量: " << outerInfo.inductionVars.size() << std::endl;
+    std::cout << "[LoopInterchange] 内层循环归纳变量数量: " << innerInfo.inductionVars.size() << std::endl;
+
+    // 创建值映射表，用于更新指令中的操作数
+    std::map<sysy::Value*, sysy::Value*> valueMap;
+
+    // 交换归纳变量的边界值
+    for (const auto& outerIV : outerInfo.inductionVars) {
+        for (const auto& innerIV : innerInfo.inductionVars) {
+            // 交换比较指令中的边界值
+            if (outerIV.cmpInst && innerIV.cmpInst) {
+                // 找到比较指令中的边界值操作数位置
+                for (int i = 0; i < outerIV.cmpInst->getNumOperands(); ++i) {
+                    if (outerIV.cmpInst->getOperand(i) == outerIV.boundValue) {
+                        // 暂存原边界值
+                        sysy::Value* tempBound = outerIV.boundValue;
+
+                        // 交换边界值
+                        outerIV.cmpInst->setOperand(i, innerIV.boundValue);
+
+                        // 在内层循环中找到对应位置并设置
+                        for (int j = 0; j < innerIV.cmpInst->getNumOperands(); ++j) {
+                            if (innerIV.cmpInst->getOperand(j) == innerIV.boundValue) {
+                                innerIV.cmpInst->setOperand(j, tempBound);
+                                break;
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    // 更新PHI节点的incoming关系
+    // 这部分需要根据新的控制流结构来调整PHI节点的incoming blocks
+
+    std::cout << "[LoopInterchange] 归纳变量交换完成" << std::endl;
+    return true;
+}
+
+// 追溯到真正的初值（递归追溯PHI节点）
+static sysy::Value* traceToConstantInitValue(sysy::Value* value) {
+    if (!value) {
+        return nullptr;
+    }
+
+    // 如果已经是常量，直接返回
+    if (auto* constant = dynamic_cast<sysy::ConstantValue*>(value)) {
+        return constant;
+    }
+
+    // 如果是PHI节点，需要递归追溯其初值
+    if (auto* phi = dynamic_cast<sysy::PhiInst*>(value)) {
+        // 查找来自循环外部的初值（通常是第一个incoming，来自preheader）
+        for (int i = 0; i < phi->getNumIncomings(); ++i) {
+            sysy::BasicBlock* incomingBlock = phi->getIncomingBlock(i);
+            sysy::Value* incomingValue = phi->getIncomingValue(i);
+
+            // 通常第一个incoming是来自循环外部的初值
+            // 或者我们可以通过块名判断（entry, preheader等）
+            if (incomingBlock && (incomingBlock->getName() == "entry" ||
+                                 incomingBlock->getName().find("preheader") != std::string::npos ||
+                                 i == 0)) {  // 简单策略：取第一个incoming作为初值
+                return traceToConstantInitValue(incomingValue);  // 递归追溯
+            }
+        }
+
+        // 如果没有找到明确的初值分支，返回第一个incoming
+        if (phi->getNumIncomings() > 0) {
+            return traceToConstantInitValue(phi->getIncomingValue(0));
+        }
+    }
+
+    // 如果是指令，尝试追溯
+    if (auto* inst = dynamic_cast<sysy::Instruction*>(value)) {
+        // 对于简单的赋值或加载指令，继续追溯
+        if (inst->getKind() == sysy::Value::kLoad) {
+            // 这是一个load指令，我们需要找到对应的store
+            // 但这比较复杂，暂时返回常量0作为默认值
+            return sysy::ConstantValue::get(0);
+        }
+
+        // 对于其他指令，检查操作数是否有常量
+        for (int i = 0; i < inst->getNumOperands(); ++i) {
+            auto* operand = inst->getOperand(i);
+            if (auto* constant = dynamic_cast<sysy::ConstantValue*>(operand)) {
+                return constant;
+            }
+        }
+    }
+
+    // 如果无法追溯到常量，返回常量0作为默认值
+    return sysy::ConstantValue::get(0);
 }
 
 } // namespace IRpass

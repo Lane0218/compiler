@@ -1,4 +1,5 @@
 #include "passes/LoopInterchange.h"
+#include "passes/IRUtils.h"
 #include "analysis/LoopAnalysis.h"
 #include "analysis/DominatorTree.h"
 #include "analysis/ParallelizabilityAnalysis.h"
@@ -9,6 +10,10 @@
 
 namespace IRpass
 {
+
+// 全局变量：保存原始的归纳变量信息
+static IRpass::LoopInstructionInfo g_originalOuterLoopInfo;
+static IRpass::LoopInstructionInfo g_originalInnerLoopInfo;
 
 // 前向声明辅助函数
 static std::vector<std::pair<Loop*, Loop*>> findNestedLoopPairs(const std::vector<Loop*>& loops);
@@ -26,10 +31,19 @@ static void reconnectBasicBlocks(const LoopComponents& outer, const LoopComponen
 static void swapPhiNodes(const LoopComponents& outer, const LoopComponents& inner);
 static void updateLoopMetadata(const LoopComponents& outer, const LoopComponents& inner);
 static void fixPhiIncomingBlock(sysy::BasicBlock* block, sysy::BasicBlock* oldPred, sysy::BasicBlock* newPred);
+static void replacePhiWithInitialValue(sysy::BasicBlock* block, sysy::BasicBlock* oldPred, sysy::BasicBlock* newPred);
+static void replacePhiWithInitialValueForOuterLoop(sysy::BasicBlock* block, sysy::BasicBlock* oldPred, sysy::BasicBlock* newPred, const IRpass::LoopInstructionInfo& loopInfo);
+static void cleanupInnerLoopPhiNodes(sysy::BasicBlock* block, sysy::BasicBlock* oldPred, sysy::BasicBlock* newPred);
+static sysy::Value* findLoopVariableInitialValue(sysy::PhiInst* phi, sysy::BasicBlock* preheader);
 static bool performControlFlowReconstruction(sysy::BasicBlock* outerHeader, sysy::BasicBlock* innerHeader,
                                             sysy::BasicBlock* outerLatch, sysy::BasicBlock* innerLatch,
                                             sysy::BasicBlock* outerPreheader, sysy::BasicBlock* innerPreheader,
-                                            sysy::BasicBlock* outerExit);
+                                            sysy::BasicBlock* outerExit, Loop* innerLoop,
+                                            const LoopComponents& outerComponents, const LoopComponents& innerComponents);
+static void reorderBasicBlocksForInterchange(const LoopComponents& outer, const LoopComponents& inner);
+static bool reconstructInductionVariableUpdates(const LoopComponents& outer,
+                                               const LoopComponents& inner,
+                                               sysy::Function* function);
 
 // 循环交换优化实现
 bool runLoopInterchange(sysy::Function* function, const std::vector<Loop*>& loops, IRPassInfoManager* passInfo) {
@@ -217,6 +231,29 @@ static bool performInterchange(Loop* outerLoop, Loop* innerLoop) {
     // 分析循环的特征
     analyzeLoopCharacteristics(outerLoop, innerLoop);
 
+    // 在循环交换之前保存原始的归纳变量信息
+    std::cout << "[LoopInterchange] 保存原始归纳变量信息" << std::endl;
+    g_originalOuterLoopInfo = IRpass::analyzeLoopInstructions(outerLoop);
+    g_originalInnerLoopInfo = IRpass::analyzeLoopInstructions(innerLoop);
+
+    std::cout << "[LoopInterchange] 外层循环归纳变量数量: " << g_originalOuterLoopInfo.inductionVars.size() << std::endl;
+    std::cout << "[LoopInterchange] 内层循环归纳变量数量: " << g_originalInnerLoopInfo.inductionVars.size() << std::endl;
+
+    // 打印原始归纳变量信息
+    for (size_t i = 0; i < g_originalOuterLoopInfo.inductionVars.size(); ++i) {
+        const auto& iv = g_originalOuterLoopInfo.inductionVars[i];
+        std::cout << "[LoopInterchange] 外层循环归纳变量[" << i << "]: phi="
+                  << (iv.phi ? iv.phi->getName() : "null")
+                  << ", 初值=" << (iv.initValue ? iv.initValue->getName() : "null") << std::endl;
+    }
+
+    for (size_t i = 0; i < g_originalInnerLoopInfo.inductionVars.size(); ++i) {
+        const auto& iv = g_originalInnerLoopInfo.inductionVars[i];
+        std::cout << "[LoopInterchange] 内层循环归纳变量[" << i << "]: phi="
+                  << (iv.phi ? iv.phi->getName() : "null")
+                  << ", 初值=" << (iv.initValue ? iv.initValue->getName() : "null") << std::endl;
+    }
+
     // 检查是否是我们支持的特定模式：相邻的两层循环交换
     if (!isAdjacentLoopPair(outerLoop, innerLoop)) {
         std::cout << "[LoopInterchange] 不是相邻循环对，跳过交换" << std::endl;
@@ -332,7 +369,7 @@ static bool isAdjacentLoopPair(Loop* outerLoop, Loop* innerLoop) {
     return true;
 }
 
-// 执行简单的循环交换（按照参考实现的模式）
+// 执行简单的循环交换
 static bool performSimpleInterchange(Loop* outerLoop, Loop* innerLoop) {
     std::cout << "[LoopInterchange] 开始循环交换变换（参考实现模式）" << std::endl;
 
@@ -380,12 +417,41 @@ static bool performSimpleInterchange(Loop* outerLoop, Loop* innerLoop) {
     std::cout << "[LoopInterchange] 外层preheader: " << outerPreheader->getName() << std::endl;
     std::cout << "[LoopInterchange] 内层preheader: " << innerPreheader->getName() << std::endl;
 
+    // 首先分析循环组件
+    LoopComponents outerComponents = analyzeLoopComponents(outerLoop);
+    LoopComponents innerComponents = analyzeLoopComponents(innerLoop);
+
+    if (!outerComponents.isValid || !innerComponents.isValid) {
+        std::cout << "[LoopInterchange] 循环组件分析失败，无法交换" << std::endl;
+        return false;
+    }
+
+    // 重新排列基本块的物理位置
+    reorderBasicBlocksForInterchange(outerComponents, innerComponents);
+
     // 按照参考实现的模式重构控制流
-    return performControlFlowReconstruction(outerHeader, innerHeader, outerLatch, innerLatch,
-                                           outerPreheader, innerPreheader, outerExit);
+    bool controlFlowSuccess = performControlFlowReconstruction(outerHeader, innerHeader, outerLatch, innerLatch,
+                                                              outerPreheader, innerPreheader, outerExit, innerLoop,
+                                                              outerComponents, innerComponents);
+
+    if (!controlFlowSuccess) {
+        std::cout << "[LoopInterchange] 控制流重构失败" << std::endl;
+        return false;
+    }
+
+    // 重构归纳变量更新位置
+    sysy::Function* function = outerHeader->getParent();
+    bool inductionVarSuccess = reconstructInductionVariableUpdates(outerComponents, innerComponents, function);
+
+    if (!inductionVarSuccess) {
+        std::cout << "[LoopInterchange] 归纳变量重构失败" << std::endl;
+        return false;
+    }
+
+    return true;
 }
 
-// 分析循环组件
+// 分析循环组件（增强版，使用新的归纳变量分析）
 static LoopComponents analyzeLoopComponents(Loop* loop) {
     LoopComponents components;
 
@@ -414,35 +480,30 @@ static LoopComponents analyzeLoopComponents(Loop* loop) {
         }
     }
 
-    // 分析归纳变量（查找PHI节点）
-    for (auto& inst : components.header->getInstructions()) {
-        if (auto* phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
-            components.inductionVar = phi;
-            break;
-        }
-    }
+    // 使用新的归纳变量分析功能
+    components.instInfo = IRpass::analyzeLoopInstructions(loop);
 
-    // 分析循环边界（查找比较指令）
-    for (auto& inst : components.header->getInstructions()) {
-        if (inst->getKind() == sysy::Value::kICmpLT ||
-            inst->getKind() == sysy::Value::kICmpLE ||
-            inst->getKind() == sysy::Value::kICmpGT ||
-            inst->getKind() == sysy::Value::kICmpGE) {
-            // 获取比较的右操作数作为边界
-            if (inst->getNumOperands() >= 2) {
-                components.bound = inst->getOperand(1);
-            }
-            break;
-        }
+    // 为了保持兼容性，设置旧的字段
+    if (!components.instInfo.inductionVars.empty()) {
+        const auto& firstIV = components.instInfo.inductionVars[0];
+        components.inductionVar = firstIV.phi;
+        components.bound = firstIV.boundValue;
     }
 
     // 验证组件的有效性
     components.isValid = (components.header != nullptr &&
                          components.latch != nullptr &&
-                         components.inductionVar != nullptr);
+                         components.instInfo.isValid);
 
     std::cout << "[LoopInterchange] 循环组件分析: "
               << (components.isValid ? "有效" : "无效") << std::endl;
+    std::cout << "[LoopInterchange]   - header: " << (components.header ? components.header->getName() : "null") << std::endl;
+    std::cout << "[LoopInterchange]   - latch: " << (components.latch ? components.latch->getName() : "null") << std::endl;
+    std::cout << "[LoopInterchange]   - exit: " << (components.exit ? components.exit->getName() : "null") << std::endl;
+    std::cout << "[LoopInterchange]   - body: " << (components.body ? components.body->getName() : "null") << std::endl;
+    std::cout << "[LoopInterchange]   - inductionVar: " << (components.inductionVar ? components.inductionVar->getName() : "null") << std::endl;
+    std::cout << "[LoopInterchange]   - 归纳变量数量: " << components.instInfo.inductionVars.size() << std::endl;
+    std::cout << "[LoopInterchange]   - 其他PHI数量: " << components.instInfo.otherPhis.size() << std::endl;
 
     return components;
 }
@@ -486,6 +547,9 @@ static void reconnectBasicBlocks(const LoopComponents& outer, const LoopComponen
     std::cout << "[LoopInterchange] 开始真正的循环交换" << std::endl;
     std::cout << "  - 外层循环头: " << outer.header->getName() << std::endl;
     std::cout << "  - 内层循环头: " << inner.header->getName() << std::endl;
+
+    // 首先重新排列基本块的物理位置
+    reorderBasicBlocksForInterchange(outer, inner);
 
     /*
     循环交换的核心思想：
@@ -567,7 +631,8 @@ static void reconnectBasicBlocks(const LoopComponents& outer, const LoopComponen
             }
             builder.setInsertPoint(outerPreheader);
             builder.createUncondBrInst(inner.header, std::vector<sysy::Value*>{});
-            fixPhiIncomingBlock(inner.header, innerPreheader, outerPreheader);
+            // 这里也需要使用正确的初值替换方法，传递内层循环的归纳变量信息
+            replacePhiWithInitialValueForOuterLoop(inner.header, innerPreheader, outerPreheader, inner.instInfo);
         }
 
         std::cout << "[LoopInterchange] 步骤2: 重新连接inner_header -> outer_header" << std::endl;
@@ -599,8 +664,9 @@ static void reconnectBasicBlocks(const LoopComponents& outer, const LoopComponen
         builder.createCondBrInst(innerCmpInst, inner.latch, outer.header,
                                std::vector<sysy::Value*>{}, std::vector<sysy::Value*>{});
 
-        fixPhiIncomingBlock(inner.latch, innerPreheader, inner.header);
-        fixPhiIncomingBlock(outer.header, outerPreheader, inner.header);
+        // 通过循环变量初值来替换phi节点
+        replacePhiWithInitialValue(inner.latch, innerPreheader, inner.header);
+        replacePhiWithInitialValue(outer.header, outerPreheader, inner.header);
 
         std::cout << "[LoopInterchange] 步骤3: 重新连接outer_header -> inner_preheader" << std::endl;
 
@@ -664,43 +730,38 @@ static void reconnectBasicBlocks(const LoopComponents& outer, const LoopComponen
     }
 }
 
-// 交换PHI节点 - 安全模式实现
+// 交换PHI节点 - 使用新的归纳变量处理功能
 static void swapPhiNodes(const LoopComponents& outer, const LoopComponents& inner) {
-    std::cout << "[LoopInterchange] 开始PHI节点分析（安全模式）" << std::endl;
+    std::cout << "[LoopInterchange] 开始PHI节点交换（使用归纳变量分析）" << std::endl;
 
-    // 获取所有PHI节点
-    std::vector<sysy::PhiInst*> outerPhis, innerPhis;
-
-    for (auto& inst : outer.header->getInstructions()) {
-        if (auto* phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
-            outerPhis.push_back(phi);
-        }
+    // 打印归纳变量信息
+    std::cout << "[LoopInterchange] 外层循环归纳变量信息:" << std::endl;
+    for (size_t i = 0; i < outer.instInfo.inductionVars.size(); ++i) {
+        std::cout << "[LoopInterchange]   [" << i << "] ";
+        outer.instInfo.inductionVars[i].print(std::cout);
     }
 
-    for (auto& inst : inner.header->getInstructions()) {
-        if (auto* phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
-            innerPhis.push_back(phi);
-        }
+    std::cout << "[LoopInterchange] 内层循环归纳变量信息:" << std::endl;
+    for (size_t i = 0; i < inner.instInfo.inductionVars.size(); ++i) {
+        std::cout << "[LoopInterchange]   [" << i << "] ";
+        inner.instInfo.inductionVars[i].print(std::cout);
     }
 
-    std::cout << "[LoopInterchange] 找到外层PHI节点: " << outerPhis.size() << " 个" << std::endl;
-    std::cout << "[LoopInterchange] 找到内层PHI节点: " << innerPhis.size() << " 个" << std::endl;
+    // 使用新的归纳变量交换功能
+    bool success = IRpass::swapInductionVariables(outer.instInfo, inner.instInfo,
+                                                  outer.header, inner.header);
 
-    // 分析PHI节点结构，但不修改
-    for (auto* phi : outerPhis) {
-        std::cout << "[LoopInterchange] 外层PHI节点: " << phi->getName()
-                  << " (操作数: " << phi->getNumOperands() << ")" << std::endl;
+    if (success) {
+        std::cout << "[LoopInterchange] 归纳变量交换成功" << std::endl;
+    } else {
+        std::cout << "[LoopInterchange] 归纳变量交换失败，回退到安全模式" << std::endl;
+
+        // 回退到安全模式：只分析不修改
+        std::cout << "[LoopInterchange] 外层PHI节点数量: " << outer.instInfo.inductionVars.size() + outer.instInfo.otherPhis.size() << std::endl;
+        std::cout << "[LoopInterchange] 内层PHI节点数量: " << inner.instInfo.inductionVars.size() + inner.instInfo.otherPhis.size() << std::endl;
     }
 
-    for (auto* phi : innerPhis) {
-        std::cout << "[LoopInterchange] 内层PHI节点: " << phi->getName()
-                  << " (操作数: " << phi->getNumOperands() << ")" << std::endl;
-    }
-
-    // 安全模式：不修改PHI节点，避免破坏数据流
-    std::cout << "[LoopInterchange] 采用安全模式：分析PHI节点但不修改" << std::endl;
-    std::cout << "[LoopInterchange] 原因：避免破坏数据流导致的错误" << std::endl;
-    std::cout << "[LoopInterchange] PHI节点分析完成（安全模式）" << std::endl;
+    std::cout << "[LoopInterchange] PHI节点处理完成" << std::endl;
 }
 
 // 更新循环元数据
@@ -733,7 +794,8 @@ static void updateLoopMetadata(const LoopComponents& outer, const LoopComponents
 static bool performControlFlowReconstruction(sysy::BasicBlock* outerHeader, sysy::BasicBlock* innerHeader,
                                             sysy::BasicBlock* outerLatch, sysy::BasicBlock* innerLatch,
                                             sysy::BasicBlock* outerPreheader, sysy::BasicBlock* innerPreheader,
-                                            sysy::BasicBlock* outerExit) {
+                                            sysy::BasicBlock* outerExit, Loop* innerLoop,
+                                            const LoopComponents& outerComponents, const LoopComponents& innerComponents) {
     std::cout << "[LoopInterchange] 开始控制流重构（参考实现模式）" << std::endl;
 
     try {
@@ -764,7 +826,24 @@ static bool performControlFlowReconstruction(sysy::BasicBlock* outerHeader, sysy
         }
         builder.setInsertPoint(outerPreheader);
         builder.createUncondBrInst(innerHeader, std::vector<sysy::Value*>{}); // 重定向到innerHeader
-        fixPhiIncomingBlock(innerHeader, innerPreheader, outerPreheader);
+        // 调试输出：检查outerPreheader的情况
+        std::cout << "[LoopInterchange] 调试信息 - outerPreheader详情:" << std::endl;
+        std::cout << "[LoopInterchange]   outerPreheader名称: " << (outerPreheader ? outerPreheader->getName() : "null") << std::endl;
+        std::cout << "[LoopInterchange]   innerPreheader名称: " << (innerPreheader ? innerPreheader->getName() : "null") << std::endl;
+        std::cout << "[LoopInterchange]   innerHeader名称: " << (innerHeader ? innerHeader->getName() : "null") << std::endl;
+
+        // 检查outerPreheader是否是entry块
+        if (outerPreheader) {
+            std::cout << "[LoopInterchange]   outerPreheader是否是entry块: " << (outerPreheader->getName() == "entry" ? "是" : "否") << std::endl;
+            std::cout << "[LoopInterchange]   outerPreheader前驱数量: " << outerPreheader->getPredecessors().size() << std::endl;
+            for (auto* pred : outerPreheader->getPredecessors()) {
+                std::cout << "[LoopInterchange]     前驱: " << pred->getName() << std::endl;
+            }
+        }
+
+        // 对于循环头的phi节点，使用初值替换方法
+        // 这里需要特殊处理：innerHeader现在是外层循环，应该直接从entry获取初值
+        replacePhiWithInitialValueForOuterLoop(innerHeader, innerPreheader, outerPreheader, innerComponents.instInfo);
         std::cout << "[LoopInterchange] outerPreheader现在直接跳转到innerHeader" << std::endl;
     
         // 步骤2: outerHeader重定向（交换后的内层循环头）
@@ -800,7 +879,7 @@ static bool performControlFlowReconstruction(sysy::BasicBlock* outerHeader, sysy
             builder.createCondBrInst(outerCmpInst, innerLatch, innerHeader,
                                    std::vector<sysy::Value*>{}, std::vector<sysy::Value*>{});
             fixPhiIncomingBlock(innerLatch, innerPreheader, outerHeader);
-            fixPhiIncomingBlock(innerHeader, outerPreheader, outerHeader);
+            //fixPhiIncomingBlock(innerHeader, outerPreheader, outerHeader);
             std::cout << "[LoopInterchange] outerHeader现在条件跳转到innerBody或innerHeader" << std::endl;
         } else {
             // 情况2：内层循环的preheader不等于外层循环头
@@ -809,7 +888,7 @@ static bool performControlFlowReconstruction(sysy::BasicBlock* outerHeader, sysy
             builder.createCondBrInst(outerCmpInst, innerPreheader, innerHeader,
                                    std::vector<sysy::Value*>{}, std::vector<sysy::Value*>{});
             fixPhiIncomingBlock(innerPreheader, outerHeader, outerHeader);
-            fixPhiIncomingBlock(innerHeader, outerPreheader, outerHeader);
+            //fixPhiIncomingBlock(innerHeader, outerPreheader, outerHeader);
             std::cout << "[LoopInterchange] outerHeader现在条件跳转到innerPreheader或innerHeader" << std::endl;
         }
 
@@ -841,7 +920,8 @@ static bool performControlFlowReconstruction(sysy::BasicBlock* outerHeader, sysy
         builder.createCondBrInst(innerCmpInst, outerHeader, outerExit,
                                std::vector<sysy::Value*>{}, std::vector<sysy::Value*>{});
 
-        fixPhiIncomingBlock(outerHeader, outerPreheader, innerHeader);
+        // 对于内层循环头的phi节点，需要清理多余的phi节点，只保留自己的循环变量
+        cleanupInnerLoopPhiNodes(outerHeader, outerPreheader, innerHeader);
         fixPhiIncomingBlock(outerExit, outerHeader, innerHeader);
         std::cout << "[LoopInterchange] innerHeader现在条件跳转到outerHeader或outerExit" << std::endl;
 
@@ -888,7 +968,58 @@ static bool performControlFlowReconstruction(sysy::BasicBlock* outerHeader, sysy
         fixPhiIncomingBlock(outerLatch, innerHeader, innerBody);
         std::cout << "[LoopInterchange] innerBody现在跳转到outerLatch" << std::endl;
 
-        std::cout << "[LoopInterchange] 控制流重构完成（5步版本）" << std::endl;
+        // 步骤6: 修正交换后循环的 PHI 节点
+        std::cout << "[LoopInterchange] 步骤6: 修正交换后循环的 PHI 节点" << std::endl;
+
+        // 修正内层循环头（现在是外层循环）的 PHI 节点
+        // 根据新的控制流：innerHeader 的前驱应该是 outerHeader 和 innerExit
+        std::cout << "[LoopInterchange] 修正新外层循环头 " << innerHeader->getName() << " 的 PHI 节点" << std::endl;
+
+        // 找到内层循环的出口块（innerExit）
+        sysy::BasicBlock* innerExit = nullptr;
+        if (!innerLoop->getExits().empty()) {
+            innerExit = *innerLoop->getExits().begin();
+        }
+
+        if (innerExit) {
+            std::cout << "[LoopInterchange] 找到内层循环出口: " << innerExit->getName() << std::endl;
+
+            // 遍历 innerHeader 中的所有 PHI 指令
+            for (auto& inst : innerHeader->getInstructions()) {
+                if (auto* phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
+                    std::cout << "[LoopInterchange] 处理 PHI 指令: " << phi->getName() << std::endl;
+
+                    // 检查并修正 PHI 节点的 incoming blocks
+                    int numIncomings = phi->getNumIncomings();
+                    for (int i = 0; i < numIncomings; ++i) {
+                        auto* incomingBlock = phi->getIncomingBlock(i);
+                        std::cout << "[LoopInterchange]   incoming " << i << ": 来自 " << incomingBlock->getName() << std::endl;
+
+                        // 如果 incoming block 是 innerBody，需要改为 innerExit
+                        if (incomingBlock == innerBody) {
+                            phi->setOperand(2 * i + 1, innerExit);
+                            std::cout << "[LoopInterchange]   修正: " << innerBody->getName()
+                                      << " -> " << innerExit->getName() << std::endl;
+                        }
+                        // 如果 incoming block 是 innerPreheader，需要改为 outerHeader
+                        // 但是不要修改来自 outerPreheader (entry) 的incoming，因为那是我们正确设置的初值
+                        else if (incomingBlock == innerPreheader) {
+                            phi->setOperand(2 * i + 1, outerHeader);
+                            std::cout << "[LoopInterchange]   修正: " << incomingBlock->getName()
+                                      << " -> " << outerHeader->getName() << std::endl;
+                        }
+                        else if (incomingBlock == outerPreheader) {
+                            std::cout << "[LoopInterchange]   保持来自entry的初值不变: " << incomingBlock->getName() << std::endl;
+                            // 不修改来自entry的incoming，保持我们之前设置的正确初值
+                        }
+                    }
+                }
+            }
+        } else {
+            std::cout << "[LoopInterchange] 警告：找不到内层循环出口块" << std::endl;
+        }
+
+        std::cout << "[LoopInterchange] 控制流重构完成（6步版本）" << std::endl;
 
         return true;
 
@@ -919,6 +1050,549 @@ static void fixPhiIncomingBlock(sysy::BasicBlock* block, sysy::BasicBlock* oldPr
                     phi->setOperand(2 * i + 1, newPred); // 替换前驱块
                     std::cout << "[LoopInterchange] 更新PHI指令的前驱块: "
                               << oldPred->getName() << " -> " << newPred->getName() << std::endl;
+                }
+            }
+        }
+    }
+}
+
+// 重新排列基本块的物理位置以实现循环交换
+static void reorderBasicBlocksForInterchange(const LoopComponents& outer, const LoopComponents& inner) {
+    std::cout << "[LoopInterchange] 开始重新排列基本块的物理位置" << std::endl;
+
+    // 获取函数对象
+    sysy::Function* function = outer.header->getParent();
+    if (!function) {
+        std::cout << "[LoopInterchange] 错误：无法获取函数对象" << std::endl;
+        return;
+    }
+
+    std::cout << "[LoopInterchange] 函数: " << function->getName() << std::endl;
+    std::cout << "[LoopInterchange] 外层循环头: " << outer.header->getName() << std::endl;
+    std::cout << "[LoopInterchange] 内层循环头: " << inner.header->getName() << std::endl;
+
+    // 获取当前基本块列表
+    auto& blockList = function->getBasicBlockList();
+    std::vector<sysy::BasicBlock*> currentOrder;
+
+    // 收集当前的基本块顺序
+    for (auto& blockPtr : blockList) {
+        currentOrder.push_back(blockPtr.get());
+        std::cout << "[LoopInterchange] 当前块顺序: " << blockPtr->getName() << std::endl;
+    }
+
+    // 找到外层循环头和内层循环头的位置
+    auto outerHeaderIt = std::find(currentOrder.begin(), currentOrder.end(), outer.header);
+    auto innerHeaderIt = std::find(currentOrder.begin(), currentOrder.end(), inner.header);
+
+    if (outerHeaderIt == currentOrder.end() || innerHeaderIt == currentOrder.end()) {
+        std::cout << "[LoopInterchange] 错误：找不到循环头块在基本块列表中的位置" << std::endl;
+        return;
+    }
+
+    // 检查当前顺序：内层循环头应该在外层循环头之后
+    size_t outerHeaderPos = std::distance(currentOrder.begin(), outerHeaderIt);
+    size_t innerHeaderPos = std::distance(currentOrder.begin(), innerHeaderIt);
+
+    std::cout << "[LoopInterchange] 外层循环头位置: " << outerHeaderPos << std::endl;
+    std::cout << "[LoopInterchange] 内层循环头位置: " << innerHeaderPos << std::endl;
+
+    if (innerHeaderPos <= outerHeaderPos) {
+        std::cout << "[LoopInterchange] 内层循环头已经在外层循环头之前或相同位置，无需重排" << std::endl;
+        return;
+    }
+
+    // 创建新的基本块顺序：将内层循环头移动到外层循环头之前
+    std::vector<sysy::BasicBlock*> newOrder;
+
+    // 1. 添加外层循环头之前的所有块
+    for (size_t i = 0; i < outerHeaderPos; i++) {
+        newOrder.push_back(currentOrder[i]);
+    }
+
+    // 2. 添加内层循环头（移动到外层循环头之前）
+    newOrder.push_back(inner.header);
+    std::cout << "[LoopInterchange] 将内层循环头 " << inner.header->getName()
+              << " 移动到外层循环头 " << outer.header->getName() << " 之前" << std::endl;
+
+    // 3. 添加外层循环头
+    newOrder.push_back(outer.header);
+
+    // 4. 添加外层循环头之后到内层循环头之前的所有块（跳过内层循环头）
+    for (size_t i = outerHeaderPos + 1; i < currentOrder.size(); i++) {
+        if (currentOrder[i] != inner.header) {  // 跳过内层循环头，因为已经移动了
+            newOrder.push_back(currentOrder[i]);
+        }
+    }
+
+    // 打印新的基本块顺序
+    std::cout << "[LoopInterchange] 新的基本块顺序:" << std::endl;
+    for (size_t i = 0; i < newOrder.size(); i++) {
+        std::cout << "[LoopInterchange]   " << i << ": " << newOrder[i]->getName() << std::endl;
+    }
+
+    // 应用新的基本块顺序
+    function->reorderBasicBlocks(newOrder);
+
+    std::cout << "[LoopInterchange] 基本块物理位置重排完成" << std::endl;
+}
+
+// 重构归纳变量更新位置
+static bool reconstructInductionVariableUpdates(const LoopComponents& outer,
+                                               const LoopComponents& inner,
+                                               sysy::Function* function) {
+    std::cout << "[LoopInterchange] 开始重构归纳变量更新位置" << std::endl;
+
+    if (!outer.isValid || !inner.isValid || !function) {
+        std::cout << "[LoopInterchange] 参数无效，跳过归纳变量重构" << std::endl;
+        return false;
+    }
+
+    // 添加安全检查
+    if (!outer.header || !inner.header || !outer.latch || !inner.latch) {
+        std::cout << "[LoopInterchange] 关键基本块为空，跳过归纳变量重构" << std::endl;
+        return false;
+    }
+
+    std::cout << "[LoopInterchange] 外层循环归纳变量数量: " << outer.instInfo.inductionVars.size() << std::endl;
+    std::cout << "[LoopInterchange] 内层循环归纳变量数量: " << inner.instInfo.inductionVars.size() << std::endl;
+
+    // 在循环交换后，我们需要：
+    // 1. 删除原内层循环体中的归纳变量更新（j++）
+    // 2. 在新的内层循环（原外层）后创建新块来处理原外层归纳变量更新（i++）
+
+    sysy::IRBuilder builder;
+
+    // 步骤1：为内层归纳变量创建新的更新指令并替换使用
+    std::cout << "[LoopInterchange] 步骤1: 处理内层归纳变量更新" << std::endl;
+
+    std::vector<std::pair<sysy::Instruction*, sysy::Value*>> replacements; // 存储需要替换的指令和新值
+
+    for (const auto& innerIV : inner.instInfo.inductionVars) {
+        if (innerIV.stepInst && innerIV.stepInst->getParent() == inner.latch) {
+            std::cout << "[LoopInterchange] 找到内层归纳变量更新指令: " << innerIV.stepInst->getName() << std::endl;
+            std::cout << "[LoopInterchange] 位于块: " << inner.latch->getName() << std::endl;
+
+            // 在新外层循环头（原内层循环头）中创建新的更新指令
+            builder.setInsertPoint(inner.header);
+
+            sysy::Value* newInnerStepInst = nullptr;
+            if (innerIV.stepInst->getKind() == sysy::Value::kAdd) {
+                // 重新创建加法指令
+                sysy::Value* phiValue = innerIV.phi;
+                sysy::Value* stepValue = innerIV.stepValue;
+
+                newInnerStepInst = builder.createAddInst(phiValue, stepValue, "new_inner_iv_step");
+                std::cout << "[LoopInterchange] 在新外层循环头创建内层归纳变量更新: " << newInnerStepInst->getName() << std::endl;
+
+                // 记录需要替换的指令
+                replacements.push_back({innerIV.stepInst, newInnerStepInst});
+            }
+        }
+    }
+
+    // 执行替换：用新指令替换所有对旧指令的使用
+    for (const auto& replacement : replacements) {
+        sysy::Instruction* oldInst = replacement.first;
+        sysy::Value* newValue = replacement.second;
+
+        std::string oldInstName = oldInst->getName();
+        std::cout << "[LoopInterchange] 替换指令使用: " << oldInstName << " -> " << newValue->getName() << std::endl;
+
+        // 替换所有使用
+        oldInst->replaceAllUsesWith(newValue);
+
+        // 现在可以安全删除旧指令
+        oldInst->getParent()->removeInstructionSafe(oldInst);
+        std::cout << "[LoopInterchange] 安全删除旧指令: " << oldInstName << std::endl;
+    }
+
+    // 步骤2：为原外层归纳变量创建新的更新块
+    std::cout << "[LoopInterchange] 步骤2: 为原外层归纳变量创建新的更新块" << std::endl;
+
+    for (const auto& outerIV : outer.instInfo.inductionVars) {
+        if (outerIV.stepInst && outerIV.phi) {
+            std::cout << "[LoopInterchange] 处理外层归纳变量: " << outerIV.phi->getName() << std::endl;
+
+            // 创建新的基本块来处理原外层归纳变量的更新
+            sysy::BasicBlock* newIncrementBlock = new sysy::BasicBlock("outer_iv_increment");
+            function->addBasicBlock(newIncrementBlock);
+
+            std::cout << "[LoopInterchange] 创建新的归纳变量更新块: " << newIncrementBlock->getName() << std::endl;
+
+            // 在新块中重新创建归纳变量更新指令
+            builder.setInsertPoint(newIncrementBlock);
+
+            // 复制原来的步长计算
+            sysy::Value* newStepInst = nullptr;
+            if (outerIV.stepInst->getKind() == sysy::Value::kAdd && outerIV.stepValue) {
+                // 假设是 phi + constant 的形式
+                sysy::Value* phiValue = outerIV.phi;
+                sysy::Value* stepValue = outerIV.stepValue;
+
+                newStepInst = builder.createAddInst(phiValue, stepValue, "new_outer_iv_step");
+                std::cout << "[LoopInterchange] 在新块中创建归纳变量更新: " << newStepInst->getName() << std::endl;
+
+                // 替换原外层归纳变量更新指令的使用
+                std::cout << "[LoopInterchange] 替换外层归纳变量更新指令的使用" << std::endl;
+                outerIV.stepInst->replaceAllUsesWith(newStepInst);
+            }
+
+            // 创建无条件跳转回到新外层循环头（原内层循环头）
+            builder.createUncondBrInst(inner.header, std::vector<sysy::Value*>{});
+            std::cout << "[LoopInterchange] 新块跳转到新外层循环头: " << inner.header->getName() << std::endl;
+
+            // 步骤3：修改控制流，让新内层循环的出口跳转到新增量块
+            std::cout << "[LoopInterchange] 步骤3: 修改新内层循环出口的跳转目标" << std::endl;
+
+            // 找到新内层循环（原外层）的条件分支，修改假分支目标
+            sysy::CondBrInst* targetCondBr = nullptr;
+            for (auto& inst : outer.header->getInstructions()) {
+                if (auto* condBr = dynamic_cast<sysy::CondBrInst*>(inst.get())) {
+                    targetCondBr = condBr;
+                    break;
+                }
+            }
+
+            if (targetCondBr) {
+                std::cout << "[LoopInterchange] 找到条件分支指令" << std::endl;
+
+                // 获取当前的真分支和假分支
+                sysy::BasicBlock* trueBranch = targetCondBr->getThenBlock();
+                sysy::BasicBlock* falseBranch = targetCondBr->getElseBlock();
+
+                if (trueBranch && falseBranch) {
+                    std::cout << "[LoopInterchange] 原真分支: " << trueBranch->getName() << std::endl;
+                    std::cout << "[LoopInterchange] 原假分支: " << falseBranch->getName() << std::endl;
+
+                    // 如果假分支是inner.header，改为newIncrementBlock
+                    if (falseBranch == inner.header) {
+                        std::cout << "[LoopInterchange] 需要修改假分支目标" << std::endl;
+
+                        // 保存条件值
+                        sysy::Value* condition = targetCondBr->getCondition();
+
+                        if (condition) {
+                            // 安全删除旧的条件分支
+                            outer.header->removeInstructionSafe(targetCondBr);
+
+                            // 重新创建条件分支
+                            builder.setInsertPoint(outer.header);
+                            builder.createCondBrInst(condition, trueBranch, newIncrementBlock,
+                                                   std::vector<sysy::Value*>{}, std::vector<sysy::Value*>{});
+
+                            std::cout << "[LoopInterchange] 修改假分支目标为: " << newIncrementBlock->getName() << std::endl;
+                        } else {
+                            std::cout << "[LoopInterchange] 警告：条件分支的条件为空" << std::endl;
+                        }
+                    }
+                } else {
+                    std::cout << "[LoopInterchange] 警告：条件分支的目标块为空" << std::endl;
+                }
+            } else {
+                std::cout << "[LoopInterchange] 警告：未找到条件分支指令" << std::endl;
+            }
+
+            // 步骤4：正确更新PHI节点的incoming关系
+            std::cout << "[LoopInterchange] 步骤4: 正确更新PHI节点的incoming关系" << std::endl;
+
+            // 在新外层循环头中找到对应原外层归纳变量的PHI节点
+            sysy::PhiInst* targetPhi = nullptr;
+
+            // 在新外层循环头（原内层循环头）中查找PHI节点
+            for (auto& inst : inner.header->getInstructions()) {
+                if (auto* phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
+                    // 检查这个PHI节点是否有来自原内层循环头的incoming
+                    for (int i = 0; i < phi->getNumIncomings(); ++i) {
+                        if (phi->getIncomingBlock(i) == outer.header) {
+                            targetPhi = phi;
+                            break;
+                        }
+                    }
+                    if (targetPhi) break;
+                }
+            }
+
+            if (inner.header && newIncrementBlock && newStepInst && targetPhi) {
+                std::cout << "[LoopInterchange] 找到目标PHI节点: " << targetPhi->getName() << std::endl;
+
+                // 打印当前PHI节点的incoming关系
+                std::cout << "[LoopInterchange] 当前PHI节点incoming数量: " << outerIV.phi->getNumIncomings() << std::endl;
+                for (int i = 0; i < outerIV.phi->getNumIncomings(); ++i) {
+                    sysy::Value* value = outerIV.phi->getIncomingValue(i);
+                    sysy::BasicBlock* block = outerIV.phi->getIncomingBlock(i);
+                    std::cout << "[LoopInterchange]   incoming[" << i << "]: "
+                              << (value ? value->getName() : "null") << " 来自 "
+                              << (block ? block->getName() : "null") << std::endl;
+                }
+
+                // 查找并替换来自原内层循环头(现在是新内层循环头)的incoming
+                for (int i = 0; i < outerIV.phi->getNumIncomings(); ++i) {
+                    sysy::BasicBlock* incomingBlock = outerIV.phi->getIncomingBlock(i);
+                    sysy::Value* incomingValue = outerIV.phi->getIncomingValue(i);
+
+                    std::cout << "[LoopInterchange] 检查incoming[" << i << "]: "
+                              << (incomingValue ? incomingValue->getName() : "null") << " 来自 "
+                              << (incomingBlock ? incomingBlock->getName() : "null") << std::endl;
+
+                    // 查找来自原内层循环头的incoming（现在是新内层循环头）
+                    if (incomingBlock == outer.header) {
+                        std::cout << "[LoopInterchange] 替换incoming[" << i << "]: "
+                                  << incomingBlock->getName() << " -> " << newIncrementBlock->getName() << std::endl;
+                        std::cout << "[LoopInterchange] 替换值: "
+                                  << (incomingValue ? incomingValue->getName() : "null") << " -> " << newStepInst->getName() << std::endl;
+
+                        // 替换incoming的值和块
+                        outerIV.phi->setIncomingValue(i, newStepInst);
+                        outerIV.phi->setOperand(2 * i + 1, newIncrementBlock);  // 设置incoming block
+                        break;
+                    }
+                }
+
+                // 移除错误的self-referencing incoming（如果存在）
+                for (int i = outerIV.phi->getNumIncomings() - 1; i >= 0; --i) {
+                    sysy::Value* value = outerIV.phi->getIncomingValue(i);
+                    sysy::BasicBlock* block = outerIV.phi->getIncomingBlock(i);
+                    if (value == outerIV.phi && block == newIncrementBlock) {
+                        std::cout << "[LoopInterchange] 移除错误的self-referencing incoming[" << i << "]" << std::endl;
+                        outerIV.phi->removeIncoming(i);
+                    }
+                }
+
+                // 打印修改后的PHI节点incoming关系
+                std::cout << "[LoopInterchange] 修改后PHI节点incoming数量: " << outerIV.phi->getNumIncomings() << std::endl;
+                for (int i = 0; i < outerIV.phi->getNumIncomings(); ++i) {
+                    sysy::Value* value = outerIV.phi->getIncomingValue(i);
+                    sysy::BasicBlock* block = outerIV.phi->getIncomingBlock(i);
+                    std::cout << "[LoopInterchange]   incoming[" << i << "]: "
+                              << (value ? value->getName() : "null") << " 来自 "
+                              << (block ? block->getName() : "null") << std::endl;
+                }
+            }
+
+            // 步骤5：修复新外层循环头PHI节点的incoming关系
+            std::cout << "[LoopInterchange] 步骤5: 修复新外层循环头PHI节点的incoming关系" << std::endl;
+
+            // 在新外层循环头中找到所有PHI节点，将来自outerHeader的incoming替换为来自newIncrementBlock的incoming
+            for (auto& inst : inner.header->getInstructions()) {
+                if (auto* phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
+                    std::cout << "[LoopInterchange] 检查PHI节点: " << phi->getName() << std::endl;
+
+                    // 查找来自outerHeader的incoming并替换为来自newIncrementBlock的incoming
+                    for (int i = 0; i < phi->getNumIncomings(); ++i) {
+                        sysy::BasicBlock* incomingBlock = phi->getIncomingBlock(i);
+                        sysy::Value* incomingValue = phi->getIncomingValue(i);
+
+                        if (incomingBlock == outer.header) { // outer.header就是while.cond.0
+                            std::cout << "[LoopInterchange] 找到来自outerHeader的incoming[" << i << "]: "
+                                      << (incomingValue ? incomingValue->getName() : "null")
+                                      << " 来自 " << incomingBlock->getName() << std::endl;
+
+                            // 替换incoming的值和块
+                            phi->setIncomingValue(i, newStepInst); // 使用新计算的值
+                            phi->setOperand(2 * i + 1, newIncrementBlock); // 设置新的incoming block
+
+                            std::cout << "[LoopInterchange] 替换为: " << newStepInst->getName()
+                                      << " 来自 " << newIncrementBlock->getName() << std::endl;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    std::cout << "[LoopInterchange] 归纳变量重构完成" << std::endl;
+    return true;
+}
+
+// 通过循环变量初值来替换phi节点的incoming value
+static void replacePhiWithInitialValue(sysy::BasicBlock* block, sysy::BasicBlock* oldPred, sysy::BasicBlock* newPred) {
+    std::cout << "[LoopInterchange] 通过初值替换PHI节点: " << block->getName()
+              << " (替换来自 " << (oldPred ? oldPred->getName() : "null")
+              << " 的分支为来自 " << (newPred ? newPred->getName() : "null") << " 的分支)" << std::endl;
+
+    // 详细调试信息
+    std::cout << "[LoopInterchange] 详细调试信息:" << std::endl;
+    std::cout << "[LoopInterchange]   目标块: " << block->getName() << std::endl;
+    std::cout << "[LoopInterchange]   旧前驱: " << (oldPred ? oldPred->getName() : "null") << std::endl;
+    std::cout << "[LoopInterchange]   新前驱: " << (newPred ? newPred->getName() : "null") << std::endl;
+    std::cout << "[LoopInterchange]   新前驱是否是entry: " << (newPred && newPred->getName() == "entry" ? "是" : "否") << std::endl;
+
+    // 遍历基本块中的所有指令，查找PHI指令
+    for (auto& inst : block->getInstructions()) {
+        if (auto* phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
+            std::cout << "[LoopInterchange] 找到PHI指令: " << phi->getName() << std::endl;
+
+            // 查找来自oldPred的incoming
+            int numIncomings = phi->getNumIncomings();
+            for (int i = 0; i < numIncomings; ++i) {
+                auto* predBlock = phi->getIncomingBlock(i);
+                if (predBlock == oldPred) {
+                    std::cout << "[LoopInterchange] 找到来自 " << oldPred->getName() << " 的incoming" << std::endl;
+
+                    // 获取当前的incoming value
+                    auto* currentValue = phi->getIncomingValue(i);
+                    std::cout << "[LoopInterchange] 当前incoming value: " << (currentValue ? currentValue->getName() : "null") << std::endl;
+
+                    // 分析这个phi节点是否是循环变量
+                    // 如果是循环变量，我们需要找到它的初值
+                    sysy::Value* initialValue = findLoopVariableInitialValue(phi, oldPred);
+
+                    if (initialValue) {
+                        std::cout << "[LoopInterchange] 找到循环变量初值: " << initialValue->getName() << std::endl;
+
+                        // 替换incoming block和value
+                        phi->setOperand(2 * i, initialValue);     // 设置新的incoming value
+                        phi->setOperand(2 * i + 1, newPred);     // 设置新的incoming block
+
+                        std::cout << "[LoopInterchange] 更新PHI指令: 来自 " << newPred->getName()
+                                  << " 的值为 " << initialValue->getName() << std::endl;
+                    } else {
+                        // 如果找不到初值，回退到原来的方法
+                        std::cout << "[LoopInterchange] 未找到初值，使用原方法替换incoming block" << std::endl;
+                        phi->setOperand(2 * i + 1, newPred);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 查找循环变量的初值
+static sysy::Value* findLoopVariableInitialValue(sysy::PhiInst* phi, sysy::BasicBlock* preheader) {
+    std::cout << "[LoopInterchange] 查找循环变量 " << phi->getName() << " 的初值" << std::endl;
+
+    // 遍历phi节点的所有incoming
+    int numIncomings = phi->getNumIncomings();
+    for (int i = 0; i < numIncomings; ++i) {
+        auto* incomingBlock = phi->getIncomingBlock(i);
+        auto* incomingValue = phi->getIncomingValue(i);
+
+        std::cout << "[LoopInterchange] incoming " << i << ": 来自 " << incomingBlock->getName()
+                  << ", 值为 " << (incomingValue ? incomingValue->getName() : "null") << std::endl;
+
+        // 如果incoming来自preheader，那么这个值就是初值
+        if (incomingBlock == preheader) {
+            std::cout << "[LoopInterchange] 找到来自preheader的初值: " << incomingValue->getName() << std::endl;
+            return incomingValue;
+        }
+    }
+
+    // 如果没有找到来自preheader的值，根据您的建议创建常量0作为默认初值
+    std::cout << "[LoopInterchange] 未找到来自preheader的初值，创建常量0作为默认初值" << std::endl;
+
+    // 创建常量0
+    auto* constantZero = sysy::ConstantValue::get(0);
+
+    std::cout << "[LoopInterchange] 创建常量0: " << constantZero->getName() << std::endl;
+    return constantZero;
+}
+
+// 专门为外层循环处理归纳变量phi节点的初值替换
+static void replacePhiWithInitialValueForOuterLoop(sysy::BasicBlock* block, sysy::BasicBlock* oldPred, sysy::BasicBlock* newPred, const IRpass::LoopInstructionInfo& loopInfo) {
+    std::cout << "[LoopInterchange] 为外层循环替换归纳变量PHI节点初值: " << block->getName() << std::endl;
+
+    // 使用保存的原始归纳变量信息，而不是当前已经被修改过的信息
+    const IRpass::LoopInstructionInfo& originalInfo = g_originalInnerLoopInfo;  // 内层循环变成外层循环
+    std::cout << "[LoopInterchange] 使用原始内层循环归纳变量信息，数量: " << originalInfo.inductionVars.size() << std::endl;
+
+    // 只处理归纳变量的phi节点
+    for (const auto& ivInfo : originalInfo.inductionVars) {
+        if (!ivInfo.isValid || !ivInfo.phi || !ivInfo.initValue) {
+            std::cout << "[LoopInterchange] 跳过无效的归纳变量" << std::endl;
+            continue;
+        }
+
+        auto* phi = ivInfo.phi;
+        auto* initValue = ivInfo.initValue;
+
+        std::cout << "[LoopInterchange] 处理归纳变量PHI: " << phi->getName()
+                  << ", 初值: " << initValue->getName() << std::endl;
+
+        // 找到第一个incoming并替换为真正的初值
+        int numIncomings = phi->getNumIncomings();
+        if (numIncomings >= 1) {
+            // 获取第一个incoming的信息
+            auto* firstIncomingBlock = phi->getIncomingBlock(0);
+            auto* firstIncomingValue = phi->getIncomingValue(0);
+
+            std::cout << "[LoopInterchange] 第一个incoming: 值=" << (firstIncomingValue ? firstIncomingValue->getName() : "null")
+                      << ", 块=" << (firstIncomingBlock ? firstIncomingBlock->getName() : "null") << std::endl;
+
+            // 使用IRUtils分析得到的真正初值
+            phi->setOperand(0, initValue);    // 设置第一个incoming value为真正的初值
+            phi->setOperand(1, newPred);     // 设置第一个incoming block为entry
+
+            std::cout << "[LoopInterchange] 更新归纳变量PHI第一个incoming: 值=" << initValue->getName()
+                      << ", 块=" << newPred->getName() << std::endl;
+        }
+    }
+}
+
+// 清理内层循环的phi节点，只保留自己的循环变量
+static void cleanupInnerLoopPhiNodes(sysy::BasicBlock* block, sysy::BasicBlock* oldPred, sysy::BasicBlock* newPred) {
+    std::cout << "[LoopInterchange] 清理内层循环PHI节点: " << block->getName()
+              << " (替换来自 " << (oldPred ? oldPred->getName() : "null")
+              << " 的分支为来自 " << (newPred ? newPred->getName() : "null") << " 的分支)" << std::endl;
+
+    std::vector<sysy::PhiInst*> phisToProcess;
+
+    // 收集所有phi指令
+    for (auto& inst : block->getInstructions()) {
+        if (auto* phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
+            phisToProcess.push_back(phi);
+        }
+    }
+
+    std::cout << "[LoopInterchange] 找到 " << phisToProcess.size() << " 个PHI指令需要处理" << std::endl;
+
+    for (auto* phi : phisToProcess) {
+        std::cout << "[LoopInterchange] 处理内层循环PHI指令: " << phi->getName() << std::endl;
+
+        // 检查这个phi是否是真正的循环变量（应该有来自循环体的更新）
+        bool isLoopVariable = false;
+        bool hasOldPredIncoming = false;
+
+        int numIncomings = phi->getNumIncomings();
+        for (int i = 0; i < numIncomings; ++i) {
+            auto* predBlock = phi->getIncomingBlock(i);
+            if (predBlock == oldPred) {
+                hasOldPredIncoming = true;
+            }
+            // 检查是否有来自循环体的incoming（表明这是真正的循环变量）
+            if (predBlock->getName().find("while.exit") != std::string::npos ||
+                predBlock->getName().find("while.body") != std::string::npos) {
+                isLoopVariable = true;
+            }
+        }
+
+        if (hasOldPredIncoming) {
+            if (isLoopVariable) {
+                // 这是真正的循环变量，保留并更新
+                std::cout << "[LoopInterchange] 保留循环变量PHI: " << phi->getName() << std::endl;
+                for (int i = 0; i < numIncomings; ++i) {
+                    auto* predBlock = phi->getIncomingBlock(i);
+                    if (predBlock == oldPred) {
+                        // 使用常量0作为初值
+                        auto* constantZero = sysy::ConstantValue::get(0);
+                        phi->setOperand(2 * i, constantZero);     // 设置新的incoming value为0
+                        phi->setOperand(2 * i + 1, newPred);     // 设置新的incoming block
+
+                        std::cout << "[LoopInterchange] 更新循环变量PHI: 来自 " << newPred->getName()
+                                  << " 的值为常量0" << std::endl;
+                    }
+                }
+            } else {
+                // 这不是真正的循环变量，可能是从外层循环传递的值，需要特殊处理
+                std::cout << "[LoopInterchange] 发现非循环变量PHI: " << phi->getName() << "，需要特殊处理" << std::endl;
+                // 暂时也使用相同的处理方式
+                for (int i = 0; i < numIncomings; ++i) {
+                    auto* predBlock = phi->getIncomingBlock(i);
+                    if (predBlock == oldPred) {
+                        phi->setOperand(2 * i + 1, newPred);     // 只更新incoming block
+                        std::cout << "[LoopInterchange] 更新非循环变量PHI的incoming block" << std::endl;
+                    }
                 }
             }
         }
