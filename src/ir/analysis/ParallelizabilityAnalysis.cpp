@@ -1,9 +1,10 @@
 #include "ir/analysis/ParallelizabilityAnalysis.h"
+#include "ir/IRPassInfo.h"
 #include "Debug.h"
-#include <iostream>
 #include <algorithm>
 #include <unordered_set>
-
+#include <set>
+#include "utils/Debug.h"
 namespace IRpass {
 
 // 内部实现细节 - 移动到cpp文件中
@@ -86,20 +87,51 @@ const sysy::Value* extractBase(const sysy::Value* addr) {
     return addr;
 }
 
-//==================== ParallelizabilityInfo ====================
 
+// ==============================================函数级别的分析========================================
 void ParallelizabilityInfo::performAnalysis() {
-    std::cout << "\n========== [ParallelizabilityAnalysis] 开始并行化分析 ==========\n";
-    std::cout << "[ParallelizabilityAnalysis] 函数名: " << passUnit->getName() << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n========== [ParallelizabilityAnalysis] 开始并行化分析 ==========");
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 函数名: " + passUnit->getName());
 
     // 清空之前的结果
     loopResults_.clear();
 
-    // 这里需要获取LoopInfo，但由于AnalysisInfo基类没有提供PassInfoManager的访问
-    // 我们需要修改设计，或者通过其他方式获取依赖
-    // 暂时先标记为有效，后续完善实际分析逻辑
+    // 检查是否有PassInfoManager
+    if (!passInfoManager_) {
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 警告: 没有PassInfoManager，无法进行完整分析");
+        setValid(true);
+        return;
+    }
+    // 获取循环分析信息
+    LoopInfo* loopInfo = passInfoManager_->getLoopInfo(passUnit);
+    if (!loopInfo || !loopInfo->getValid()) {
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 警告: 无法获取有效的循环分析信息");
+        setValid(true);
+        return;
+    }
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 找到 " + std::to_string(loopInfo->getLoops().size()) + " 个循环");
+    // 对每个循环进行并行性分析
+    for (const auto* loop : loopInfo->getLoops()) {
+        if (loop && loop->header) {
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 分析循环头: " + loop->header->getName());
 
-    std::cout << "[ParallelizabilityAnalysis] 分析完成，标记为有效" << std::endl;
+            ParallelizationInfo info = analyzeLoop(loop);
+            //loopResults_[loop->header] = info;
+
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 循环 " + loop->header->getName() +
+                              " 可并行化: " + (info.isParallelizable ? "是" : "否"));
+
+            if (!info.isParallelizable && !info.reasons.empty()) {
+                std::string reasonsStr = "[ParallelizabilityAnalysis] 不可并行化原因: ";
+                for (const auto& reason : info.reasons) {
+                    reasonsStr += reason + "; ";
+                }
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT, reasonsStr);
+            }
+        }
+    }
+
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 分析完成，共分析 " + std::to_string(loopResults_.size()) + " 个循环");
     setValid(true);
 }
 
@@ -109,21 +141,33 @@ ParallelizabilityInfo::getLoopParallelizationInfo(const sysy::BasicBlock* loopHe
     return (it != loopResults_.end()) ? std::make_optional(it->second) : std::nullopt;
 }
 
+
+
+
+
+
+
+//==================================函数内并行循环分析函数==================================
+// 这里分析依赖关系、判断是否可并行化只是搭了一个框架
 ParallelizationInfo ParallelizabilityInfo::analyzeLoop(const Loop* loop) {
     ParallelizationInfo info;
 
-    std::cout << "[ParallelizabilityAnalysis] 开始详细分析循环..." << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 开始详细分析循环...");
 
     // 1. 收集内存访问 - 利用Loop对象已有的blocks集合
     auto accesses = collectMemoryAccesses(loop);
-    std::cout << "[ParallelizabilityAnalysis] 收集到 " << accesses.size() << " 个内存访问" << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 收集到 " + std::to_string(accesses.size()) + " 个内存访问");
 
     // 2. 分析依赖关系
     auto dependencies = analyzeDependencies(accesses, loop);
-    std::cout << "[ParallelizabilityAnalysis] 分析到 " << dependencies.size() << " 个依赖关系" << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 分析到 " + std::to_string(dependencies.size()) + " 个依赖关系");
 
     // 3. 识别变量类型 - 利用LoopAnalysis已有功能
-    
+
+    // 3.1 分析归纳变量和循环指令
+    LoopInstructionInfo loopInstInfo = analyzeLoopInstructions(const_cast<Loop*>(loop));
+    info.loopInstructionInfo = loopInstInfo;
+
     info.reductionVars = findReductionVars(loop);
 
     // 4. 判断是否可并行化
@@ -152,6 +196,8 @@ ParallelizationInfo ParallelizabilityInfo::analyzeLoop(const Loop* loop) {
     return info;
 }
 
+
+// ============================辅助函数=============================
 std::vector<MemoryAccess>
 ParallelizabilityInfo::collectMemoryAccesses(const Loop* loop) {
     std::vector<MemoryAccess> accesses;
@@ -215,19 +261,7 @@ ParallelizabilityInfo::analyzeDependencies(const std::vector<MemoryAccess>& acce
     return deps;
 }
 
-std::vector<const sysy::Value*>
-ParallelizabilityInfo::findInductionVars(const Loop* loop) {
-    std::vector<const sysy::Value*> indVars;
 
-    // 利用LoopAnalysis的findLoopHeaderValue功能
-    for (auto& inst : loop->header->getInstructions()) {
-        if (isPhiInst(inst.get()) && isInductionVar(inst.get(), loop)) {
-            indVars.push_back(inst.get());
-        }
-    }
-
-    return indVars;
-}
 
 std::vector<const sysy::Value*>
 ParallelizabilityInfo::findReductionVars(const Loop* loop) {
@@ -281,9 +315,15 @@ bool ParallelizabilityInfo::hasLoopCarriedDep(const MemoryAccess& a,
                                                const Loop* loop) {
     // 利用Loop对象已有信息，避免重复检查
     if (a.base != b.base) return false;
-    // 检查索引是否涉及归纳变量
-    auto indVars = findInductionVars(loop);
-    return !indVars.empty(); // 简化检查 - 需要修复！
+
+    // 简化的循环携带依赖检查：
+    // 如果两个内存访问访问同一个基址，且至少有一个是写操作，
+    // 则保守地认为可能存在循环携带依赖
+    if (a.isWrite || b.isWrite) {
+        return true; // 保守估计：有写操作就可能有依赖
+    }
+
+    return false; // 都是读操作，没有依赖
 }
 
 bool ParallelizabilityInfo::isInductionVar(const sysy::Value* v, const Loop* loop) {
@@ -311,19 +351,21 @@ bool ParallelizabilityInfo::isReductionVar(const sysy::Value* v, const Loop* loo
     return false;
 }
 
-//==================== 归纳变量分析函数实现 ====================
 
-// 归纳变量分析函数
+
+
+
+
+//==================== 归纳变量分析函数实现 ====================
+// 归纳变量分析函数--------这里只分析了加减模式
 InductionVariableInfo ParallelizabilityInfo::analyzeInductionVariable(Loop* loop, sysy::PhiInst* phi) {
     InductionVariableInfo info;
 
     if (!loop || !phi || !loop->header) {
         return info;
     }
-
     info.phi = phi;
-    std::cout << "[ParallelizabilityAnalysis] 分析PHI节点: " << phi->getName() << std::endl;
-
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 分析PHI节点: " + phi->getName());
     // 步骤1：检查这个PHI是否在循环头的比较指令中使用
     auto* term = loop->header->getTerminator();
     if (term && term->getKind() == sysy::Value::kCondBr) {
@@ -334,13 +376,17 @@ InductionVariableInfo ParallelizabilityInfo::analyzeInductionVariable(Loop* loop
                 // 检查PHI是否在比较指令中使用
                 if (cmp->getOperand(0) == phi || cmp->getOperand(1) == phi) {
                     info.cmpInst = cmp;
-                    std::cout << "[ParallelizabilityAnalysis]   PHI在比较指令中使用" << std::endl;
+                    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   PHI在比较指令中使用");
 
                     // 找到边界值（比较指令的另一个操作数）
+                    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   比较指令操作数数量: " + std::to_string(cmp->getNumOperands()));
                     for (int i = 0; i < cmp->getNumOperands(); ++i) {
-                        if (cmp->getOperand(i) != phi) {
-                            info.boundValue = cmp->getOperand(i);
-                            std::cout << "[ParallelizabilityAnalysis]   找到边界值: " << info.boundValue->getName() << std::endl;
+                        auto* operand = cmp->getOperand(i);
+                        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   操作数 " + std::to_string(i) + ": " + operand->getName() +
+                                          " (是否为PHI: " + (operand == phi ? "是" : "否") + ")");
+                        if (operand != phi) {
+                            info.boundValue = operand;
+                            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   找到边界值: " + info.boundValue->getName());
                             break;
                         }
                     }
@@ -348,85 +394,105 @@ InductionVariableInfo ParallelizabilityInfo::analyzeInductionVariable(Loop* loop
             }
         }
     }
-
     // 步骤2：分析PHI节点的incoming值，寻找初值和步长模式
     for (int i = 0; i < phi->getNumIncomings(); ++i) {
         sysy::BasicBlock* incomingBlock = phi->getIncomingBlock(i);
         sysy::Value* incomingValue = phi->getIncomingValue(i);
-
-        std::cout << "[ParallelizabilityAnalysis]   incoming " << i << " 来自块: " << incomingBlock->getName() << std::endl;
-
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   incoming " + std::to_string(i) + " 来自块: " + incomingBlock->getName());
         // 检查是否来自循环外（preheader）
         if (loop->blocks.find(incomingBlock) == loop->blocks.end()) {
             // 来自循环外的是初值
             info.initValue = incomingValue;
-            std::cout << "[ParallelizabilityAnalysis]   找到初值来自循环外: " << incomingBlock->getName() << std::endl;
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   找到初值来自循环外: " + incomingBlock->getName());
         } else {
             // 来自循环内的，分析是否是步长模式
             if (auto* binOp = dynamic_cast<sysy::BinaryInst*>(incomingValue)) {
                 info.stepInst = binOp;
-                std::cout << "[ParallelizabilityAnalysis]   分析步长指令: " << binOp->getName() << std::endl;
-
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   分析步长指令: " + binOp->getName());
                 if (binOp->getKind() == sysy::Value::kAdd) {
                     // 检查是否是 phi + constant 的形式
                     if (binOp->getOperand(0) == phi && binOp->getOperand(1)->getKind() == sysy::Value::kConstant) {
                         info.stepValue = binOp->getOperand(1);
-                        std::cout << "[ParallelizabilityAnalysis]   找到步长常数（phi + const）" << std::endl;
+                        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   找到步长常数（phi + const）");
                     } else if (binOp->getOperand(1) == phi && binOp->getOperand(0)->getKind() == sysy::Value::kConstant) {
                         info.stepValue = binOp->getOperand(0);
-                        std::cout << "[ParallelizabilityAnalysis]   找到步长常数（const + phi）" << std::endl;
+                        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   找到步长常数（const + phi）");
                     }
                 } else if (binOp->getKind() == sysy::Value::kSub) {
                     // 检查是否是 phi - constant 的形式
                     if (binOp->getOperand(0) == phi && binOp->getOperand(1)->getKind() == sysy::Value::kConstant) {
                         info.stepValue = binOp->getOperand(1);
-                        std::cout << "[ParallelizabilityAnalysis]   找到步长常数（phi - const）" << std::endl;
+                        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   找到步长常数（phi - const）");
                     }
                 }
             }
         }
     }
-
     // 验证归纳变量的有效性
     info.isValid = (info.phi != nullptr &&
                    info.initValue != nullptr &&
                    info.stepValue != nullptr &&
                    info.cmpInst != nullptr &&
                    info.boundValue != nullptr);
-
     // 添加调试信息
-    if (!info.isValid) {
-        std::cout << "[ParallelizabilityAnalysis] 归纳变量分析失败，PHI: " << (info.phi ? info.phi->getName() : "null") << std::endl;
-        std::cout << "[ParallelizabilityAnalysis]   - initValue: " << (info.initValue ? info.initValue->getName() : "null") << std::endl;
-        std::cout << "[ParallelizabilityAnalysis]   - stepValue: " << (info.stepValue ? info.stepValue->getName() : "null") << std::endl;
-        std::cout << "[ParallelizabilityAnalysis]   - stepInst: " << (info.stepInst ? info.stepInst->getName() : "null") << std::endl;
-        std::cout << "[ParallelizabilityAnalysis]   - cmpInst: " << (info.cmpInst ? info.cmpInst->getName() : "null") << std::endl;
-        std::cout << "[ParallelizabilityAnalysis]   - boundValue: " << (info.boundValue ? info.boundValue->getName() : "null") << std::endl;
+    if (info.isValid) {
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 归纳变量分析成功，详细信息:");
+    } else {
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 归纳变量分析失败，详细信息:");
     }
-
+    info.print(std::cout);
     return info;
 }
 
+
 LoopInstructionInfo ParallelizabilityInfo::analyzeLoopInstructions(Loop* loop) {
     LoopInstructionInfo info;
-
     if (!loop || !loop->header) {
         return info;
     }
+    // 直接分析比较指令中的PHI操作数
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 开始分析循环条件中的PHI节点...");
 
-    // 分析循环头中的PHI节点
-    for (auto& inst : loop->header->getInstructions()) {
-        if (auto* phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
-            // 尝试分析为归纳变量
-            InductionVariableInfo ivInfo = analyzeInductionVariable(loop, phi);
-            if (ivInfo.isValid) {
-                info.inductionVars.push_back(ivInfo);
-            } else {
-                info.otherPhis.push_back(phi);
+    auto* term = loop->header->getTerminator();
+    if (term && term->getKind() == sysy::Value::kCondBr) {
+        auto* condBr = static_cast<sysy::CondBrInst*>(term);
+        sysy::Value* cond = condBr->getCondition();
+        if (auto* cmp = dynamic_cast<sysy::BinaryInst*>(cond)) {
+            if (cmp->isCmp()) {
+                // 直接分析比较指令中的PHI操作数
+                for (int i = 0; i < cmp->getNumOperands(); ++i) {
+                    if (auto* phi = dynamic_cast<sysy::PhiInst*>(cmp->getOperand(i))) {
+                        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 发现比较指令中的PHI操作数: " + phi->getName());
+                        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 开始分析归纳变量PHI: " + phi->getName());
+
+                        InductionVariableInfo ivInfo = analyzeInductionVariable(loop, phi);
+                        if (ivInfo.isValid) {
+                            info.inductionVars.push_back(ivInfo);
+                        }
+                    }
+                }
             }
         }
     }
 
+    // 收集所有其他PHI节点（不在比较指令中使用的）
+    for (auto& inst : loop->header->getInstructions()) {
+        if (auto* phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
+            // 检查这个PHI是否已经被分析过（是否在归纳变量列表中）
+            bool isAnalyzed = false;
+            for (const auto& ivInfo : info.inductionVars) {
+                if (ivInfo.phi == phi) {
+                    isAnalyzed = true;
+                    break;
+                }
+            }
+
+            if (!isAnalyzed) {
+                info.otherPhis.push_back(phi);
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 收集其他PHI节点: " + phi->getName());
+            }
+        }
+    }
     // 收集循环体中的所有指令
     for (auto* block : loop->blocks) {
         if (block != loop->header) {  // 排除循环头
@@ -435,124 +501,15 @@ LoopInstructionInfo ParallelizabilityInfo::analyzeLoopInstructions(Loop* loop) {
             }
         }
     }
-
     info.isValid = !info.inductionVars.empty();
     return info;
 }
 
-// 循环交换时的归纳变量处理函数
-bool ParallelizabilityInfo::swapInductionVariables(const LoopInstructionInfo& outerInfo,
-                                                   const LoopInstructionInfo& innerInfo,
-                                                   sysy::BasicBlock* outerHeader,
-                                                   sysy::BasicBlock* innerHeader) {
 
-    if (!outerInfo.isValid || !innerInfo.isValid ||
-        !outerHeader || !innerHeader) {
-        return false;
-    }
 
-    std::cout << "[ParallelizabilityAnalysis] 开始交换归纳变量" << std::endl;
-    std::cout << "[ParallelizabilityAnalysis] 外层循环归纳变量数量: " << outerInfo.inductionVars.size() << std::endl;
-    std::cout << "[ParallelizabilityAnalysis] 内层循环归纳变量数量: " << innerInfo.inductionVars.size() << std::endl;
 
-    // 创建值映射表，用于更新指令中的操作数
-    std::map<sysy::Value*, sysy::Value*> valueMap;
 
-    // 交换归纳变量的边界值
-    for (const auto& outerIV : outerInfo.inductionVars) {
-        for (const auto& innerIV : innerInfo.inductionVars) {
-            // 交换比较指令中的边界值
-            if (outerIV.cmpInst && innerIV.cmpInst) {
-                // 找到比较指令中的边界值操作数位置
-                for (int i = 0; i < outerIV.cmpInst->getNumOperands(); ++i) {
-                    if (outerIV.cmpInst->getOperand(i) == outerIV.boundValue) {
-                        // 暂存原边界值
-                        sysy::Value* tempBound = outerIV.boundValue;
 
-                        // 交换边界值
-                        outerIV.cmpInst->setOperand(i, innerIV.boundValue);
 
-                        // 在内层循环中找到对应位置并设置
-                        for (int j = 0; j < innerIV.cmpInst->getNumOperands(); ++j) {
-                            if (innerIV.cmpInst->getOperand(j) == innerIV.boundValue) {
-                                innerIV.cmpInst->setOperand(j, tempBound);
-                                break;
-                            }
-                        }
-                        break;
-                    }
-                }
-            }
-        }
-    }
-
-    // 更新PHI节点的incoming关系
-    // 这部分需要根据新的控制流结构来调整PHI节点的incoming blocks
-
-    std::cout << "[ParallelizabilityAnalysis] 归纳变量交换完成" << std::endl;
-    return true;
-}
-
-// 追溯到真正的初值（递归追溯PHI节点）
-static sysy::Value* traceToConstantInitValue(sysy::Value* value) {
-    if (!value) {
-        return nullptr;
-    }
-
-    // 如果已经是常量，直接返回
-    if (auto* constant = dynamic_cast<sysy::ConstantValue*>(value)) {
-        return constant;
-    }
-
-    // 如果是PHI节点，需要递归追溯其初值
-    if (auto* phi = dynamic_cast<sysy::PhiInst*>(value)) {
-        // 查找来自循环外部的初值（通常是第一个incoming，来自preheader）
-        for (int i = 0; i < phi->getNumIncomings(); ++i) {
-            sysy::BasicBlock* incomingBlock = phi->getIncomingBlock(i);
-            sysy::Value* incomingValue = phi->getIncomingValue(i);
-
-            // 通常第一个incoming是来自循环外部的初值
-            // 或者我们可以通过块名判断（entry, preheader等）
-            if (incomingBlock && (incomingBlock->getName() == "entry" ||
-                                 incomingBlock->getName().find("preheader") != std::string::npos ||
-                                 i == 0)) {  // 简单策略：取第一个incoming作为初值
-                return traceToConstantInitValue(incomingValue);  // 递归追溯
-            }
-        }
-
-        // 如果没有找到明确的初值分支，返回第一个incoming
-        if (phi->getNumIncomings() > 0) {
-            return traceToConstantInitValue(phi->getIncomingValue(0));
-        }
-    }
-
-    // 如果是指令，尝试追溯
-    if (auto* inst = dynamic_cast<sysy::Instruction*>(value)) {
-        // 对于简单的赋值或加载指令，继续追溯
-        if (inst->getKind() == sysy::Value::kLoad) {
-            // 这是一个load指令，我们需要找到对应的store
-            // 但这比较复杂，暂时返回常量0作为默认值
-            return sysy::ConstantValue::get(0);
-        }
-
-        // 对于其他指令，检查操作数是否有常量
-        for (int i = 0; i < inst->getNumOperands(); ++i) {
-            auto* operand = inst->getOperand(i);
-            if (auto* constant = dynamic_cast<sysy::ConstantValue*>(operand)) {
-                return constant;
-            }
-        }
-    }
-
-    // 如果无法追溯到常量，返回常量0作为默认值
-    return sysy::ConstantValue::get(0);
-}
-
-//==================== ParallelizabilityAnalysisPass 已移除 ====================
-// 请使用 ParallelizabilityInfo 类进行并行化分析
-
-// ParallelizabilityAnalysisPass 的所有方法已被移除
-
-// 所有 ParallelizabilityAnalysisPass 方法已被移除
 
 } // namespace IRpass

@@ -411,5 +411,5 @@ std::string LoopBodyExtractPass::generateExtractedFunctionName() {
     static int counter = 0;
     return "extracted_loop_" + std::to_string(counter++);
 }
-*/
+
 } // namespace IRpass

@@ -101,7 +101,7 @@ DomTreeInfo* IRPassInfoManager::getDomTreeInfo(sysy::Function* f) {
 ParallelizabilityInfo* IRPassInfoManager::getParallelizabilityInfo(sysy::Function* f) {
     auto it = mParallelizabilityInfo.find(f);
     if (it == mParallelizabilityInfo.end()) {
-        mParallelizabilityInfo[f] = std::make_unique<ParallelizabilityInfo>(f);
+        mParallelizabilityInfo[f] = std::make_unique<ParallelizabilityInfo>(f, this);
         it = mParallelizabilityInfo.find(f);
         // 首次创建时进行分析
         it->second->refresh();

@@ -48,12 +48,100 @@ struct InductionVariableInfo {
 
     void print(std::ostream& os) const {
         os << "InductionVariableInfo:\n";
-        os << "  phi: " << (phi ? phi->getName() : "null") << "\n";
-        os << "  initValue: " << (initValue ? initValue->getName() : "null") << "\n";
-        os << "  stepValue: " << (stepValue ? stepValue->getName() : "null") << "\n";
-        os << "  stepInst: " << (stepInst ? stepInst->getName() : "null") << "\n";
-        os << "  boundValue: " << (boundValue ? boundValue->getName() : "null") << "\n";
-        os << "  cmpInst: " << (cmpInst ? cmpInst->getName() : "null") << "\n";
+        // PHI节点信息
+        if (phi) {
+            std::string phiName = phi->getName();
+            if (phiName.empty()) {
+                phiName = "unnamed_phi";
+            }
+            os << "  phi: " << phiName << " (PHI节点)\n";
+        } else {
+            os << "  phi: null\n";
+        }
+        // 初值信息
+        if (initValue) {
+            os << "  initValue: " << initValue->getName();
+            if (initValue->getKind() == sysy::Value::kConstant) {
+                if (auto* constVal = dynamic_cast<const sysy::ConstantValue*>(initValue)) {
+                    if (constVal->isI32() || constVal->isInt()) {
+                        os << " (常数: " << constVal->getInt() << ")";
+                    } else if (constVal->isFloat()) {
+                        os << " (常数: " << constVal->getFloat() << ")";
+                    } else {
+                        os << " (常数)";
+                    }
+                } else {
+                    os << " (常数)";
+                }
+            } else {
+                os << " (类型: " << static_cast<int>(initValue->getKind()) << ")";
+            }
+            os << "\n";
+        } else {
+            os << "  initValue: null\n";
+        }
+        // 步长值信息
+        if (stepValue) {
+            os << "  stepValue: " << stepValue->getName();
+            if (stepValue->getKind() == sysy::Value::kConstant) {
+                if (auto* constVal = dynamic_cast<const sysy::ConstantValue*>(stepValue)) {
+                    if (constVal->isI32() || constVal->isInt()) {
+                        os << " (常数: " << constVal->getInt() << ")";
+                    } else if (constVal->isFloat()) {
+                        os << " (常数: " << constVal->getFloat() << ")";
+                    } else {
+                        os << " (常数)";
+                    }
+                } else {
+                    os << " (常数)";
+                }
+            } else {
+                os << " (类型: " << static_cast<int>(stepValue->getKind()) << ")";
+            }
+            os << "\n";
+        } else {
+            os << "  stepValue: null\n";
+        }
+        // 步长指令信息
+        if (stepInst) {
+            std::string stepName = stepInst->getName();
+            if (stepName.empty()) {
+                stepName = "unnamed_inst";
+            }
+            os << "  stepInst: " << stepName << " (" << stepInst->getOpcodeName() << ")\n";
+        } else {
+            os << "  stepInst: null\n";
+        }
+        // 边界值信息
+        if (boundValue) {
+            os << "  boundValue: " << boundValue->getName();
+            if (boundValue->getKind() == sysy::Value::kConstant) {
+                if (auto* constVal = dynamic_cast<const sysy::ConstantValue*>(boundValue)) {
+                    if (constVal->isI32() || constVal->isInt()) {
+                        os << " (常数: " << constVal->getInt() << ")";
+                    } else if (constVal->isFloat()) {
+                        os << " (常数: " << constVal->getFloat() << ")";
+                    } else {
+                        os << " (常数)";
+                    }
+                } else {
+                    os << " (常数)";
+                }
+            } else if (boundValue->getKind() == sysy::Value::kLoad) {
+                os << " (Load指令)";
+            } else {
+                os << " (类型: " << static_cast<int>(boundValue->getKind()) << ")";
+            }
+            os << "\n";
+        } else {
+            os << "  boundValue: null\n";
+        }
+        // 比较指令信息
+        if (cmpInst) {
+            os << "  cmpInst: " << cmpInst->getName() << " (类型: " << static_cast<int>(cmpInst->getKind()) << ")\n";
+        } else {
+            os << "  cmpInst: null\n";
+        }
         os << "  isValid: " << (isValid ? "true" : "false") << "\n";
     }
 };
@@ -105,11 +193,14 @@ struct ParallelizationInfo {
     std::vector<std::string> reasons;  // 不可并行的原因
 };
 
+// 前置声明
+class IRPassInfoManager;
+
 // 并行化分析信息类 - 继承自AnalysisInfo，集成到IRPassInfo系统
 class ParallelizabilityInfo : public AnalysisInfo<sysy::Function> {
 public:
-    ParallelizabilityInfo(sysy::Function* function)
-        : AnalysisInfo<sysy::Function>(function, false) {}
+    ParallelizabilityInfo(sysy::Function* function, IRPassInfoManager* passInfoManager = nullptr)
+        : AnalysisInfo<sysy::Function>(function, false), passInfoManager_(passInfoManager) {}
     ~ParallelizabilityInfo() = default;
 
     // 公共接口 - 获取循环的并行化信息
@@ -124,12 +215,6 @@ public:
     InductionVariableInfo analyzeInductionVariable(Loop* loop, sysy::PhiInst* phi);
     LoopInstructionInfo analyzeLoopInstructions(Loop* loop);
 
-    // 循环交换时的归纳变量处理函数 - 公有接口
-    bool swapInductionVariables(const LoopInstructionInfo& outerInfo,
-                               const LoopInstructionInfo& innerInfo,
-                               sysy::BasicBlock* outerHeader,
-                               sysy::BasicBlock* innerHeader);
-
     // AnalysisInfo接口实现
     void clear() override {
         loopResults_.clear();
@@ -141,12 +226,12 @@ protected:
 
 private:
     std::map<const BasicBlock*, ParallelizationInfo> loopResults_;
+    IRPassInfoManager* passInfoManager_;  // 用于获取依赖的分析信息
 
     // 内部分析方法 - 实现细节，外部不可见
     ParallelizationInfo analyzeLoop(const Loop* loop);
     std::vector<MemoryAccess> collectMemoryAccesses(const Loop* loop);
     std::set<DepEdge> analyzeDependencies(const std::vector<MemoryAccess>& accesses, const Loop* loop);
-    std::vector<const Value*> findInductionVars(const Loop* loop);
     std::vector<const Value*> findReductionVars(const Loop* loop);
     double calculateBenefit(const ParallelizationInfo& info);
     ParallelStrategy selectStrategy(const ParallelizationInfo& info);
