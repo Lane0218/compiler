@@ -7,6 +7,8 @@
 #include <vector>
 #include <map>
 #include <set>
+#include <unordered_set>
+#include <unordered_map>
 
 namespace IRpass {
 
@@ -98,7 +100,8 @@ private:
     
     // 生成并行体代码
     void generateParallelBodyCode(sysy::Function* parallelFunc, sysy::Function* loopBodyFunc,
-                                 const ParallelizationInfo& parallelInfo);
+                                 const ParallelizationInfo& parallelInfo,
+                                 const SimpleLoopInfo& originalLoop);
     
     // 处理归约变量
     void handleReductionVariables(sysy::Function* parallelFunc, 
@@ -123,13 +126,35 @@ private:
     bool isPhiInstruction(sysy::Value* value);
     bool isBasicInductionVariable(sysy::Value* phi, const SimpleLoopInfo& loop);
     bool isGeneralInductionVariable(sysy::Value* phi, const SimpleLoopInfo& loop);
+    bool isGeneralInductionCandidate(sysy::Value* value, const SimpleLoopInfo& loop);
     
     // 值映射和指令克隆
     std::unique_ptr<sysy::Instruction> cloneInstruction(const sysy::Instruction* original,
                                                        std::map<sysy::Value*, sysy::Value*>& valueMap);
 
+    sysy::Instruction* cloneInstructionWithMapping(sysy::Instruction* original,
+                                                  std::map<sysy::Value*, sysy::Value*>& valueMap,
+                                                  sysy::IRBuilder& builder);
+
     void updateValueMapping(std::map<sysy::Value*, sysy::Value*>& valueMap,
                            sysy::Value* oldValue, sysy::Value* newValue);
+
+    // 按照参考实现的循环体移动方法
+    void moveLoopBodyToFunction(const SimpleLoopInfo& loop,
+                               sysy::Function* targetFunc,
+                               const std::vector<sysy::Value*>& capturedVars,
+                               sysy::Module* module);
+
+    // 重建原循环，用调用替换循环体
+    void rebuildOriginalLoop(const SimpleLoopInfo& loop,
+                            sysy::Function* loopBodyFunc,
+                            sysy::Module* module);
+
+    // 创建callBlock替换被移动的循环体（调用并行体函数）
+    void createCallBlockToReplaceMovedBody(const SimpleLoopInfo& loop,
+                                          sysy::Function* parallelBodyFunc,
+                                          sysy::Module* module,
+                                          const std::unordered_map<sysy::Value*, sysy::Value*>& arg2val);
     
     // 参数传递分析
     bool needsParameterPassing(sysy::Value* value, const SimpleLoopInfo& loop);
@@ -145,21 +170,53 @@ private:
     bool mayAlias(sysy::Value* addr1, sysy::Value* addr2);
     bool hasArrayIndexDependency(sysy::Value* storeAddr, sysy::Value* loadAddr);
 
-    // 新增：归约变量分析方法
-    std::vector<sysy::Value*> findReductionVariables(const SimpleLoopInfo& loop);
-    bool isReductionVariable(sysy::Value* phi, const SimpleLoopInfo& loop);
-    bool isReductionUpdate(sysy::Instruction* inst, sysy::Value* phi);
+    // 基于参考实现的关键依赖检查函数
+    bool checkInstUsedByOuter(sysy::Function* func, const SimpleLoopInfo& loop,
+                             sysy::Value* indVar, sysy::Value* giv,
+                             std::unordered_set<sysy::Value*>& allowedToBeUsedByOuter);
+    bool checkGivUsedByOuter(sysy::Value* giv, const SimpleLoopInfo& loop);
+    bool checkGivUsedByOtherInner(sysy::Value* giv, const SimpleLoopInfo& loop, bool& error);
+    bool matchAddRec(sysy::Value* giv, sysy::BasicBlock* latch, std::unordered_set<sysy::Value*>& values);
 
-    // 新增：内存访问分析方法
-    void collectMemoryAccessesFromLoop(const SimpleLoopInfo& loop, std::vector<MemoryAccess>& accesses);
-    void groupAccessesByBase(const std::vector<MemoryAccess>& accesses, std::map<sysy::Value*, std::vector<MemoryAccess*>>& baseGroups);
-    bool hasLoopCarriedDependenceInGroup(const std::vector<MemoryAccess*>& accesses, sysy::Value* inductionVar, const std::vector<sysy::Value*>& reductionVars);
-    bool isAccessToReductionVar(MemoryAccess* access, sysy::Value* reductionVar);
+    // 基于参考实现的参数映射系统
+    bool buildBodyFunc(sysy::Function* func, const SimpleLoopInfo& loop, sysy::Value* indVar,
+                      sysy::Value* giv, sysy::Module* module, sysy::Function*& bodyFunc,
+                      std::unordered_map<sysy::Value*, sysy::Value*>& arg2val);
+    bool rebuildFunc(sysy::Function* func, const SimpleLoopInfo& loop, sysy::Function* bodyFunc,
+                    sysy::Value* giv, const std::unordered_map<sysy::Value*, sysy::Value*>& arg2val);
+    void mapOperandInLoopToLoopBodyArgument(const SimpleLoopInfo& loop, sysy::Function* bodyFunc,
+                                           std::unordered_map<sysy::Value*, sysy::Value*>& val2arg);
+    void replaceOperandInLoopWithArg(const SimpleLoopInfo& loop,
+                                   const std::unordered_map<sysy::Value*, sysy::Value*>& val2arg,
+                                   std::unordered_map<sysy::Value*, sysy::Value*>& arg2val);
 
-    // 新增：循环检测方法（使用现有LoopInfo系统）
-    std::vector<SimpleLoopInfo> detectSimpleLoopsByNaming(sysy::Function* function); // 原实现重命名
-    void convertLoopToSimpleLoop(const Loop* loop, SimpleLoopInfo& simpleLoop);
-    int calculateLoopDepth(const Loop* loop);
+    // 借鉴LoopSimplify的块位置调整方法
+    sysy::BasicBlock* createCallBlockBefore(sysy::Function* function, sysy::BasicBlock* callBlock, sysy::BasicBlock* beforeBlock);
+
+    // 移除不再需要的循环头
+    void removeObsoleteLoopHeader(sysy::Function* function, const SimpleLoopInfo& loop);
+
+    // 参数存储和传递机制（参考reference实现）
+    sysy::Value* createGlobalParameterStorage(sysy::Module* module, sysy::Value* parameter);
+    void fixGivPhiNode(sysy::Value* giv, sysy::Value* callInst, const SimpleLoopInfo& loop);
+
+
+
+    // 参数传递系统方法
+    void buildPayloadSystem(sysy::Function* parallelFunc,
+                           sysy::Function* loopBodyFunc,
+                           const std::vector<sysy::Value*>& capturedVars,
+                           sysy::Module* module);
+    size_t getTypeSize(sysy::Type* type);
+    size_t alignTo(size_t value, size_t align);
+    int getUniquePayloadId();
+
+    // 运行时函数支持方法
+    sysy::Function* getOrCreateParallelForFunction(sysy::Module* module);
+    void replaceLoopWithParallelCall(const SimpleLoopInfo& loop,
+                                   sysy::Function* parallelBodyFunc,
+                                   const ParallelizationInfo& parallelInfo,
+                                   sysy::Module* module);
 
     // 注意：循环层次分析应该使用现有的LoopInfo系统，而不是重新实现
 };

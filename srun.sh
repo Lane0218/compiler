@@ -352,4 +352,4 @@ echo -e "${COLOR_INFO}========================${COLOR_RESET}"
 # =============================================
 # 清理资源（调试时暂时保留文件）
 # =============================================
-# rm -f "$OUTPUT_BIN" "$ACTUAL_OUTPUT_FILE"
+ rm -f "$OUTPUT_BIN" "$ACTUAL_OUTPUT_FILE"
