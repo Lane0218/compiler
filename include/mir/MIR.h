@@ -444,6 +444,20 @@ private:
 public:
     std::unordered_map<void*,int> irArgs;
     std::unordered_map<void*,int> stackParamIndex; // 栈参数索引映射
+
+    // *** 新增：有序的参数虚拟寄存器映射表 ***
+    std::vector<int> parameterVRegs;  // 按参数顺序存储对应的虚拟寄存器ID（只包含寄存器参数）
+
+    // *** 新增：返回值虚拟寄存器映射表 ***
+    std::vector<int> returnValueVRegs;  // 存储函数自身返回值虚拟寄存器ID（return语句）
+    std::vector<std::pair<int, VRegType>> callReturnValueVRegs;  // 存储函数调用返回值虚拟寄存器ID及其类型
+
+    // *** 新增：函数调用参数传递虚拟寄存器映射表（按函数调用分组） ***
+    struct CallArgumentInfo {
+        std::vector<int> argumentVRegs;  // 该函数调用的参数虚拟寄存器
+    };
+    std::vector<CallArgumentInfo> functionCalls;  // 按函数调用顺序存储
+
     MachineFunction(const std::string &name);
     ~MachineFunction() = default;
 
@@ -483,6 +497,50 @@ public:
     VRegType getReturnType() const
     {
         return returnType;
+    }
+    void setReturnType(VRegType type)
+    {
+        returnType = type;
+    }
+
+    // *** 新增：参数虚拟寄存器管理函数 ***
+    void addParameterVReg(int vreg) {
+        parameterVRegs.push_back(vreg);
+    }
+
+    const std::vector<int>& getParameterVRegs() const {
+        return parameterVRegs;
+    }
+
+    const std::vector<VRegType>& getParameterTypes() const {
+        return parameterTypes;
+    }
+
+    // *** 新增：返回值虚拟寄存器管理函数 ***
+    void addReturnValueVReg(int vreg) {
+        returnValueVRegs.push_back(vreg);
+    }
+
+    const std::vector<int>& getReturnValueVRegs() const {
+        return returnValueVRegs;
+    }
+
+    // *** 新增：函数调用返回值虚拟寄存器管理函数 ***
+    void addCallReturnValueVReg(int vreg, VRegType type) {
+        callReturnValueVRegs.push_back({vreg, type});
+    }
+
+    const std::vector<std::pair<int, VRegType>>& getCallReturnValueVRegs() const {
+        return callReturnValueVRegs;
+    }
+
+    // *** 新增：函数调用参数传递虚拟寄存器管理函数（按函数调用分组） ***
+    void addFunctionCall(const CallArgumentInfo& callInfo) {
+        functionCalls.push_back(callInfo);
+    }
+
+    const std::vector<CallArgumentInfo>& getFunctionCalls() const {
+        return functionCalls;
     }
 
     void setExternal(bool ext)

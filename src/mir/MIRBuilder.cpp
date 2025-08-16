@@ -3,6 +3,7 @@
 #include "Debug.h"
 #include <cassert>
 #include <sstream>
+#include <iostream>
 
 namespace MIR
 {
@@ -171,7 +172,11 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
     // 创建机器函数
     auto machineFunc = std::make_unique<MIR::MachineFunction>(irFunc->getName());
     currentMF = machineFunc.get();
-    
+
+    // 设置正确的返回类型
+    VRegType returnType = TypeConverter::convertIRTypeToVRegType(irFunc->getReturnType());
+    machineFunc->setReturnType(returnType);
+
     // 传递外部函数属性
     if (irFunc->isExternal()) {
         machineFunc->setExternal(true);
@@ -221,13 +226,22 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
                 }
 
                 if (useRegister) {
-                    // 参数通过寄存器传递，需要初始化
+                    // *** 修改：参数通过寄存器传递，创建虚拟寄存器用于预着色 ***
                     int vreg = getOrCreateVirtualRegister(arg->get());
-                    MachineOperand physReg = OperandFactory::createPhysicalReg(physRegIndex, type);
+
+                    // 创建一个特殊的"参数源虚拟寄存器"，它将被预着色到对应的物理寄存器
+                    int paramSourceVReg = RegisterManager::allocateMIRRegister(type);
+
+                    // *** 重要：将参数源虚拟寄存器记录到parameterVRegs中 ***
+                    machineFunc->addParameterVReg(paramSourceVReg);
+
+                    MachineOperand paramSourceReg = OperandFactory::createVirtualReg(paramSourceVReg, type);
                     MachineOperand virtReg = OperandFactory::createVirtualReg(vreg, type);
-                    auto moveInst = InstructionFactory::createMove(virtReg, physReg);
-                    moveInst->setComment("Initialize parameter " + (*arg)->getName() + " from " +
-                                       (isFloatParam ? "s" : "w") + std::to_string(physRegIndex));
+                    auto moveInst = InstructionFactory::createMove(virtReg, paramSourceReg);
+                    std::string comment = "Initialize parameter " + (*arg)->getName() + " from " +
+                                     std::string(isFloatParam ? "v" : "x") + std::to_string(physRegIndex) +
+                                     " (vreg " + std::to_string(paramSourceVReg) + ")";
+                    moveInst->setComment(comment);
 
                     currentMBB->addInstruction(std::move(moveInst));
 
@@ -338,13 +352,16 @@ void MIRBuilder::setupFunctionParameters(sysy::Function *irFunc, MachineFunction
         if (useRegisterList[index]) {
             int vreg = getOrCreateVirtualRegister(arg->get());
 
+            // *** 移除：不在这里记录，改为在参数初始化阶段记录参数源虚拟寄存器 ***
+            // machineFunc->addParameterVReg(vreg);
+
             if (isFloatParam) {
                 floatRegCount++;
             } else {
                 intRegCount++;
             }
         } else {
-            // 在函数开始时加载栈参数
+            // 栈参数不记录到映射表中，直接处理
             ensureStackParameterLoaded(arg->get());
         }
     }
@@ -1140,15 +1157,33 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
     auto callMachineInst = InstructionFactory::createCall(calledFunc->getName(), callOperands);
     currentMBB->addInstruction(std::move(callMachineInst));
 
-    // 处理返回值
+    // *** 修改：处理返回值，使用虚拟寄存器而不是物理寄存器 ***
     if (callInst->getType()->getKind() != sysy::Type::kVoid)
     {
         int resultReg = getOrCreateVirtualRegister(callInst);
         VRegType regType = TypeConverter::convertIRTypeToVRegType(callInst->getType());
         MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
-        MachineOperand physical_0 = OperandFactory::createPhysicalReg(0, regType); // r0/s0
 
-        auto moveMachineInst = InstructionFactory::createMove(result, physical_0);
+        // 创建一个特殊的"返回值源虚拟寄存器"，它将被预着色到对应的返回值物理寄存器
+        int returnSourceVReg = RegisterManager::allocateMIRRegister(regType);
+
+        // *** 重要：将函数调用返回值源虚拟寄存器记录到callReturnValueVRegs中 ***
+        currentMF->addCallReturnValueVReg(returnSourceVReg, regType);
+        std::cout << "[DEBUG] Added call return value vreg " << returnSourceVReg
+                  << " with type " << (regType == VRegType::FLOAT ? "FLOAT" : "INTEGER")
+                  << " to function " << currentMF->getName() << std::endl;
+
+        // *** 修复：接收返回值的虚拟寄存器不应该预着色，让它正常分配 ***
+        // currentMF->addReturnValueVReg(resultReg);  // 删除这行，避免错误预着色
+        std::cout << "[DEBUG] Added result vreg " << resultReg << " to function "
+                  << currentMF->getName() << " (not precolored)" << std::endl;
+
+        MachineOperand returnSourceReg = OperandFactory::createVirtualReg(returnSourceVReg, regType);
+        auto moveMachineInst = InstructionFactory::createMove(result, returnSourceReg);
+        std::string comment = "Receive return value from " +
+                             std::string(regType == VRegType::FLOAT ? "v0" : "x0") +
+                             " (vreg " + std::to_string(returnSourceVReg) + ")";
+        moveMachineInst->setComment(comment);
         currentMBB->addInstruction(std::move(moveMachineInst));
     }
 }

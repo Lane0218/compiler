@@ -230,7 +230,7 @@ else
 fi
 
 # 超时设置（秒）
-TIMEOUT_SECONDS=300
+TIMEOUT_SECONDS=30
 
 # 检查目录是否应该被测试
 should_test_directory() {
