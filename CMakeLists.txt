@@ -24,7 +24,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 # ANTLR
 set(ANTLR_EXECUTABLE "${CMAKE_SOURCE_DIR}/antlr/antlr-4.13.2-complete.jar")
-set(ANTLR_RUNTIME "${CMAKE_SOURCE_DIR}/antlr/antlr4-runtime-4.12.0")
+set(ANTLR_RUNTIME "${CMAKE_SOURCE_DIR}/antlr/antlr4-runtime-4.13.2")
 
 # Add ANTLR4 runtime
 include_directories(${ANTLR_RUNTIME}/runtime/src)

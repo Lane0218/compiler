@@ -17,7 +17,6 @@
 #include "ARMInstrSelect.h"
 #include "ARM.h"
 #include "ARMInstructionSet.h"
-#include "ARMRegisterInfo.h"
 #include "Debug.h"
 #include "Register.h"
 #include <algorithm>
@@ -106,6 +105,10 @@ namespace ARM
         armFunc->setExternal(mirFunc->getExternal());
         armFunc->setStackFrameSize(mirFunc->getStackFrameSize());
         armFunc->argsNum = mirFunc->irArgs.size();
+
+        // *** 新增：保存MIR函数引用供寄存器分配器使用 ***
+        armFunc->setMIRFunction(mirFunc);
+
         // 将函数添加到映射表
         functionMap[mirFunc] = armFunc.get();
 
@@ -1456,22 +1459,48 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
         int intRegIndex = 0;    // 整数参数寄存器计数器 (x0-x7)
         int floatRegIndex = 0;  // 浮点参数寄存器计数器 (s0-s7)
 
+        // *** 调试信息：输出CALL指令的基本信息 ***
+        Utils::Debug::debug(Utils::DebugCategory::INST_SEL,
+            "Processing CALL instruction with " + std::to_string(mirInst->getNumOperands()) + " operands");
+
+        // *** 新增：为当前函数调用创建参数信息 ***
+        MIR::MachineFunction::CallArgumentInfo currentCall;
+
         // 第一遍：处理寄存器参数
         for (size_t i = 1; i < mirInst->getNumOperands(); i++)
         {
             const auto &paramOp = mirInst->getOperand(i);
             bool isFloatConstant = (paramOp.getType() == MIR::OperandType::FloatImmediate);
 
+            // *** 调试信息：输出每个参数的详细信息 ***
+            std::string paramInfo = "Parameter " + std::to_string(i-1) + ": ";
+            paramInfo += "Type=" + std::to_string(static_cast<int>(paramOp.getType()));
+            paramInfo += ", RegType=" + std::to_string(static_cast<int>(paramOp.getRegType()));
+            paramInfo += ", IsFloatConstant=" + std::string(isFloatConstant ? "true" : "false");
+            if (paramOp.getType() == MIR::OperandType::Immediate) {
+                paramInfo += ", Value=" + std::to_string(paramOp.getImmediate());
+            }
+            Utils::Debug::debug(Utils::DebugCategory::INST_SEL, paramInfo);
+
             // 检查参数是否为整数类型，需要使用w寄存器
             if (paramOp.getRegType() == MIR::VRegType::INTEGER && !isFloatConstant)
             {
-                if (intRegIndex < 8) {
+                Utils::Debug::debug(Utils::DebugCategory::INST_SEL,
+                    "Parameter " + std::to_string(i-1) + " matched INTEGER branch");
 
-                    // 这里在函数调用前生成正确的mov指令，将参数移动到正确类型的寄存器
+                if (intRegIndex < 8) {
+                    Utils::Debug::debug(Utils::DebugCategory::INST_SEL,
+                        "Creating integer parameter vreg for X" + std::to_string(intRegIndex));
+
+                    // *** 修改：使用虚拟寄存器代替物理寄存器 ***
+                    // 创建参数传递虚拟寄存器，将被预着色到对应的参数寄存器
+                    int paramVReg = RegisterManager::allocateMIRRegister(RegisterType::INTEGER);
+
+                    // 将参数传递虚拟寄存器记录到当前函数调用中（用于预着色）
+                    currentCall.argumentVRegs.push_back(paramVReg);
+
                     auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                    // 使用物理整数参数寄存器（w0, w1, w2...）
-                    int physIntReg = RegisterManager::getPhysicalRegister(intRegIndex, false);
-                    auto dstReg = ARMOperand::createRegister(physIntReg, ARMRegType::INTEGER);
+                    auto dstReg = ARMOperand::createRegister(paramVReg, ARMRegType::INTEGER);
                     auto srcOp = convertOperand(paramOp, func);
 
                     // 确保源操作数也是INT类型
@@ -1483,12 +1512,21 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     movInst->addOperand(dstReg);
                     movInst->addOperand(srcOp);
                     armInsts.push_back(std::move(movInst));
+
+                    // *** 调试信息：确认MOV指令被添加 ***
+                    Utils::Debug::debug(Utils::DebugCategory::INST_SEL,
+                        "Added MOV instruction for integer parameter: vreg" + std::to_string(paramVReg) +
+                        " <- " + (srcOp.isImmediate() ? "#" + std::to_string(srcOp.getValue()) : "register"));
+
                     intRegIndex++;
                 }
             }
             // 检查参数是否为浮点类型，需要使用s寄存器
             else if (paramOp.getRegType() == MIR::VRegType::FLOAT || isFloatConstant)
             {
+                Utils::Debug::debug(Utils::DebugCategory::INST_SEL,
+                    "Parameter " + std::to_string(i-1) + " matched FLOAT branch");
+
                 if (floatRegIndex < 8) {
 
                     if (isFloatConstant)
@@ -1504,22 +1542,30 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                             armInsts.push_back(std::move(inst));
                         }
 
-                        // 然后使用fmov指令将整数寄存器的内容移动到浮点寄存器
+                        // *** 修改：使用虚拟寄存器代替物理寄存器 ***
+                        // 创建浮点参数传递虚拟寄存器，将被预着色到对应的浮点参数寄存器
+                        int paramVReg = RegisterManager::allocateMIRRegister(RegisterType::FLOAT);
+
+                        // 将参数传递虚拟寄存器记录到当前函数调用中（用于预着色）
+                        currentCall.argumentVRegs.push_back(paramVReg);
+
                         auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-                        // 使用物理浮点参数寄存器（s0, s1, s2...）
-                        int physFloatReg = RegisterManager::getPhysicalRegister(floatRegIndex, true);
-                        auto dstReg = ARMOperand::createRegister(physFloatReg, ARMRegType::FLOAT);
+                        auto dstReg = ARMOperand::createRegister(paramVReg, ARMRegType::FLOAT);
                         fmovInst->addOperand(dstReg);
                         fmovInst->addOperand(*tempRegOp);  // 使用返回的寄存器操作数
                         armInsts.push_back(std::move(fmovInst));
                     }
                     else
                     {
-                        // 这里在函数调用前生成正确的fmov指令，将参数移动到正确类型的寄存器
+                        // *** 修改：使用虚拟寄存器代替物理寄存器 ***
+                        // 创建浮点参数传递虚拟寄存器，将被预着色到对应的浮点参数寄存器
+                        int paramVReg = RegisterManager::allocateMIRRegister(RegisterType::FLOAT);
+
+                        // 将参数传递虚拟寄存器记录到当前函数调用中（用于预着色）
+                        currentCall.argumentVRegs.push_back(paramVReg);
+
                         auto fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-                        // 使用物理浮点参数寄存器（s0, s1, s2...）
-                        int physFloatReg = RegisterManager::getPhysicalRegister(floatRegIndex, true);
-                        auto dstReg = ARMOperand::createRegister(physFloatReg, ARMRegType::FLOAT);
+                        auto dstReg = ARMOperand::createRegister(paramVReg, ARMRegType::FLOAT);
                         auto srcOp = convertOperand(paramOp, func);
 
                         // 确保源操作数也是FLOAT类型
@@ -1538,13 +1584,20 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
             // 处理指针类型参数（数组、结构体指针等）
             else
             {
+                Utils::Debug::debug(Utils::DebugCategory::INST_SEL,
+                    "Parameter " + std::to_string(i-1) + " matched POINTER branch");
+
                 if (intRegIndex < 8) {
 
-                    // 生成MOV指令，将参数移动到指针寄存器
+                    // *** 修改：使用虚拟寄存器代替物理寄存器 ***
+                    // 创建指针参数传递虚拟寄存器，将被预着色到对应的指针参数寄存器
+                    int paramVReg = RegisterManager::allocateMIRRegister(RegisterType::POINTER);
+
+                    // 将参数传递虚拟寄存器记录到当前函数调用中（用于预着色）
+                    currentCall.argumentVRegs.push_back(paramVReg);
+
                     auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                    // 使用物理指针参数寄存器（x0, x1, x2...）
-                    int physPtrReg = RegisterManager::getPhysicalRegister(intRegIndex, false);
-                    auto dstReg = ARMOperand::createRegister(physPtrReg, ARMRegType::POINTER);
+                    auto dstReg = ARMOperand::createRegister(paramVReg, ARMRegType::POINTER);
                     auto srcOp = convertOperand(paramOp, func);
 
                     // 确保源操作数是POINTER类型
@@ -1662,6 +1715,12 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
 
             }
         }
+
+        // *** 新增：将当前函数调用的参数信息添加到函数中 ***
+        func->getMIRFunction()->addFunctionCall(currentCall);
+        Utils::Debug::debug(Utils::DebugCategory::INST_SEL,
+            "Added function call with " + std::to_string(currentCall.argumentVRegs.size()) + " arguments");
+
         break;
     }
     case MIR::MachineOpcode::RETURN:
@@ -1719,10 +1778,16 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                 ldrInst->addOperand(ARMOperand::createMemory(baseReg, 0));
                 armInsts.push_back(std::move(ldrInst));
 
-                // 从x8/w8移动到x0/w0，使用正确的寄存器类型
+                // *** 修改：使用虚拟寄存器代替物理寄存器 ***
+                // 创建返回值虚拟寄存器，将被预着色到x0/w0
+                int returnVReg = RegisterManager::allocateMIRRegister(returnRegType == ARMRegType::FLOAT ? RegisterType::FLOAT : RegisterType::INTEGER);
+
+                // 将返回值虚拟寄存器记录到函数中（用于预着色）
+                func->getMIRFunction()->addReturnValueVReg(returnVReg);
+
                 auto       movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0), returnRegType);
-                movInst->addOperand(returnRegOp); // x0/w0
+                ARMOperand returnRegOp = ARMOperand::createRegister(returnVReg, returnRegType);
+                movInst->addOperand(returnRegOp); // 虚拟寄存器（将被预着色到x0/w0）
                 movInst->addOperand(tempRegOp); // x8/w8
                 armInsts.push_back(std::move(movInst));
             }
@@ -1733,19 +1798,31 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
 
                 if (isFloatReturn)
                 {
-                    // 浮点返回值：使用FMOV指令移动到浮点返回寄存器s0
+                    // *** 修改：浮点返回值使用虚拟寄存器 ***
+                    // 创建浮点返回值虚拟寄存器，将被预着色到s0
+                    int returnVReg = RegisterManager::allocateMIRRegister(RegisterType::FLOAT);
+
+                    // 将返回值虚拟寄存器记录到函数中（用于预着色）
+                    func->getMIRFunction()->addReturnValueVReg(returnVReg);
+
                     auto       fmovRet = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-                    ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0, true), ARMRegType::FLOAT); // s0
-                    fmovRet->addOperand(returnRegOp); // s0
+                    ARMOperand returnRegOp = ARMOperand::createRegister(returnVReg, ARMRegType::FLOAT);
+                    fmovRet->addOperand(returnRegOp); // 虚拟寄存器（将被预着色到s0）
                     fmovRet->addOperand(srcOp); // 浮点寄存器
                     armInsts.push_back(std::move(fmovRet));
                 }
                 else
                 {
-                    // 整数或地址返回值：使用MOV指令
+                    // *** 修改：整数返回值使用虚拟寄存器 ***
+                    // 创建返回值虚拟寄存器，将被预着色到x0/w0
+                    int returnVReg = RegisterManager::allocateMIRRegister(returnRegType == ARMRegType::FLOAT ? RegisterType::FLOAT : RegisterType::INTEGER);
+
+                    // 将返回值虚拟寄存器记录到函数中（用于预着色）
+                    func->getMIRFunction()->addReturnValueVReg(returnVReg);
+
                     auto       movRet = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                    ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0), returnRegType);
-                    movRet->addOperand(returnRegOp); // x0/w0
+                    ARMOperand returnRegOp = ARMOperand::createRegister(returnVReg, returnRegType);
+                    movRet->addOperand(returnRegOp); // 虚拟寄存器（将被预着色到x0/w0）
 
                     // 确保源寄存器类型与返回类型匹配
                     if (srcOp.isRegister() && srcOp.getRegType() != returnRegType)
@@ -1766,19 +1843,31 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectControlFlowIn
                     // 转换操作数（convertOperand已经能正确处理浮点立即数）
                     ARMOperand srcOp = convertOperand(operand, func);
 
-                    // 使用FMOV指令将浮点值移动到s0寄存器
+                    // *** 修改：浮点立即数返回值使用虚拟寄存器 ***
+                    // 创建浮点返回值虚拟寄存器，将被预着色到s0
+                    int returnVReg = RegisterManager::allocateMIRRegister(RegisterType::FLOAT);
+
+                    // 将返回值虚拟寄存器记录到函数中（用于预着色）
+                    func->getMIRFunction()->addReturnValueVReg(returnVReg);
+
                     auto       fmovInst = std::make_unique<ARMInstruction>(ARMInstrType::FMOV);
-                    ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0, true), ARMRegType::FLOAT); // s0
-                    fmovInst->addOperand(returnRegOp); // s0
+                    ARMOperand returnRegOp = ARMOperand::createRegister(returnVReg, ARMRegType::FLOAT);
+                    fmovInst->addOperand(returnRegOp); // 虚拟寄存器（将被预着色到s0）
                     fmovInst->addOperand(srcOp);
                     armInsts.push_back(std::move(fmovInst));
                 }
                 else
                 {
-                    // 整数或地址返回值：使用MOV指令
+                    // *** 修改：整数立即数返回值使用虚拟寄存器 ***
+                    // 创建返回值虚拟寄存器，将被预着色到x0/w0
+                    int returnVReg = RegisterManager::allocateMIRRegister(returnRegType == ARMRegType::FLOAT ? RegisterType::FLOAT : RegisterType::INTEGER);
+
+                    // 将返回值虚拟寄存器记录到函数中（用于预着色）
+                    func->getMIRFunction()->addReturnValueVReg(returnVReg);
+
                     auto       movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
-                    ARMOperand returnRegOp = ARMOperand::createRegister(RegisterManager::getPhysicalRegister(0), returnRegType);
-                    movInst->addOperand(returnRegOp); // x0/w0
+                    ARMOperand returnRegOp = ARMOperand::createRegister(returnVReg, returnRegType);
+                    movInst->addOperand(returnRegOp); // 虚拟寄存器（将被预着色到x0/w0）
                     movInst->addOperand(convertOperand(operand, func));
                     armInsts.push_back(std::move(movInst));
                 }
@@ -2109,6 +2198,11 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMoveInst(cons
                             auto movInst = std::make_unique<ARMInstruction>(ARMInstrType::MOV);
                             movInst->addOperand(dst);
                             movInst->addOperand(src);
+
+                            // *** 调试信息 ***
+                            // std::cout << "[DEBUG] Generated MOV instruction: "
+                            //           << "dst=" << dst.getValue() << " src=" << src.getValue() << std::endl;
+
                             armInsts.push_back(std::move(movInst));
                         }
                     }

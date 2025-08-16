@@ -1,13 +1,15 @@
-#include "LoopOptimization.h"
-#include "LoopLICM.h"
-#include "LoopStrengthReduction.h"
-#include "LoopPeeling.h"
-#include "LoopUnrolling.h"
+#include "passes/LoopOptimization.h"
+#include "passes/LoopLICM.h"
+#include "passes/LoopStrengthReduction.h"
+#include "passes/LoopUnrolling.h"
+#include "passes/LoopInterchange.h"
 #include "analysis/LoopAnalysis.h"
 #include "analysis/DominatorTree.h"
+#include "analysis/ParallelizabilityAnalysis.h"
 #include "IRPassInfo.h"
 #include "Debug.h"
 #include <iostream>
+#include <algorithm>
 
 namespace IRpass
 {
@@ -55,11 +57,32 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
             return false;
         }
 
+        // 运行循环交换优化（在其他优化之前）- 临时启用以分析归纳变量初值问题
+        /*bool interchangeChanged = runLoopInterchange(function, loops, passInfo);
+        if (interchangeChanged) {
+            // 如果进行了循环交换，重新获取循环信息
+            passInfo->markStale(function);
+            passInfo->ensureFresh(function);
+            loopInfo = passInfo->getLoopInfo(function);
+            if (loopInfo) {
+                loops = loopInfo->getLoops();
+                loopObjs.clear();
+                for (auto* ptr : loops) {
+                    if (ptr) {
+                        loopObjs.push_back(*ptr);
+                    }
+                }
+            }
+        }
+        */
         // 运行LICM优化
         LICM(function, loopObjs);
 
         // 运行强度削弱优化
         StrengthReduction(function, loopObjs);
+
+        runLoopUnroll(function, passInfo);
+        passInfo->refresh(function);
 
         return true;
 

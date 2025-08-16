@@ -17,7 +17,6 @@
 #ifndef ARM_INSTRUCTION_SET_H
 #define ARM_INSTRUCTION_SET_H
 
-#include "ARMRegisterInfo.h"
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -146,16 +145,6 @@ public:
     static std::string getConditionCodeName(ConditionCode cond);
 
     /**
-     * 检查指令是否为浮点指令
-     */
-    static bool isFloatingPoint(Opcode op);
-
-    /**
-     * 检查指令是否为向量指令
-     */
-    static bool isVector(Opcode op);
-
-    /**
      * 检查指令是否为控制流指令
      */
     static bool isControlFlow(Opcode op);
@@ -164,32 +153,7 @@ public:
      * 检查指令是否为内存操作指令
      */
     static bool isMemoryOperation(Opcode op);
-
-    /**
-     * 检查指令是否为算术指令
-     */
-    static bool isArithmetic(Opcode op);
-
-    /**
-     * 检查指令是否为条件分支
-     */
-    static bool isConditionalBranch(Opcode op);
-
-    /**
-     * 获取给定条件码的条件分支指令名称
-     */
-    static std::string getConditionalBranchName(ConditionCode cond);
-
-    /**
-     * 获取支持的寻址模式列表
-     */
-    static std::vector<AddressingMode> getSupportedAddressingModes(Opcode op);
-
-    /**
-     * 获取指令的默认操作数数量
-     */
-    static int getDefaultOperandCount(Opcode op);
-
+    
     /**
      * 获取形如"B.cond"的完整条件分支指令名称
      */

@@ -92,12 +92,6 @@ public:
 
     // 从IR值创建操作数
     static MachineOperand createFromIRValue(sysy::Value *irValue, const std::unordered_map<sysy::Value *, int> &valueToVReg);
-
-    // 重置临时寄存器计数器
-    static void resetTempRegCounter()
-    {
-        nextTempRegId = 0;
-    }
 };
 
 // ============================================================================

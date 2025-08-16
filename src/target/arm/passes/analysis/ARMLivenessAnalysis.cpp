@@ -352,18 +352,27 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
         }
 
         case ARMInstrType::BL: {
-            // BL指令会破坏所有caller-saved寄存器
-            // 需要在活跃性分析中考虑预着色约束
-
-            // 处理显式的参数传递（如果有虚拟寄存器作为参数）
+            // 处理显式操作数
             for (const auto& operand : operands) {
                 if (RegisterManager::isAllocatedRegister(operand.getValue()) && operand.isRegister()) {
                     uses.insert(operand.getValue());
                 }
             }
 
-            // 注意：caller-saved寄存器的预着色处理在干扰图构建阶段进行
-            // 这里只处理虚拟寄存器的def/use关系
+            // *** 新增：添加所有caller-saved物理寄存器作为隐式定义 ***
+            // 这些寄存器在函数调用后被认为是"被破坏的"
+
+            // 获取所有caller-saved寄存器并添加到defs中
+            auto callerSavedIntRegs = RegisterManager::getCallerSavedRegisters(false);
+            for (int physReg : callerSavedIntRegs) {
+                defs.insert(physReg);
+            }
+
+            auto callerSavedFpRegs = RegisterManager::getCallerSavedRegisters(true);
+            for (int physReg : callerSavedFpRegs) {
+                defs.insert(physReg);
+            }
+
             break;
         }
 

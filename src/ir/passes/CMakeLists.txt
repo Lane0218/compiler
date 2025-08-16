@@ -12,15 +12,15 @@ set(IR_PASSES_SOURCES
     SCCP.cpp
     ConstantPropagation.cpp
     SimplifyCFG.cpp
-    StoreToLoadForwarding.cpp
     ArrayStoreToLoad.cpp
+    GlobalLoadStoreOptimization.cpp
     TailRecursionElimination.cpp
     # 添加原本在loop目录下的文件
     LoopLICM.cpp
     LoopStrengthReduction.cpp
     LoopOptimization.cpp
-    LoopPeeling.cpp
     LoopUnrolling.cpp
+    LoopInterchange.cpp
     # 添加并行化Pass（暂时禁用有编译错误的文件）
     Parallelization/LoopSimplify.cpp
     Parallelization/LoopBodyExtract.cpp
@@ -39,14 +39,14 @@ set(IR_PASSES_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/passes/MemoryOptimization.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/SimplifyInstructions.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/SimplifyCFG.h
-    ${CMAKE_SOURCE_DIR}/include/ir/passes/StoreToLoadForwarding.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/ArrayStoreToLoad.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/GlobalLoadStoreOptimization.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/TailRecursionElimination.h
     # 添加原本在loop目录下的头文件
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopLICM.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopStrengthReduction.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopOptimization.h
-    ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopPeeling.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopInterchange.h
     # 添加并行化Pass头文件（暂时禁用有编译错误的文件）
     ${CMAKE_SOURCE_DIR}/include/ir/passes/Parallelization/LoopSimplify.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/Parallelization/LoopBodyExtract.h

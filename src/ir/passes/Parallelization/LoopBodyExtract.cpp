@@ -1,4 +1,5 @@
 #include "Parallelization/LoopBodyExtract.h"
+#include "IRPassManager.h"
 
 #include <iostream>
 #include <memory>
@@ -6,30 +7,30 @@
 namespace sysy {
 namespace IRpass {
 
-bool LoopBodyExtractPass::runOnTarget(Function* function) {
+/*bool LoopBodyExtractPass::runOnTarget(Function* function) {
     std::cout << "[LoopBodyExtract] 处理函数: " << function->getName() << std::endl;
-    
+
     bool changed = false;
     Module* module = function->getParent();
-    
+
     // 1. 获取已经标准化的循环信息
     auto loops = findParallelizableLoops(function);
-    
+
     for (const auto& parallelInfo : loops) {
         if (parallelInfo.isParallelizable) {
             // 2. 提取循环体到新函数
             Function* extractedFunc = extractLoopToNewFunction(parallelInfo, module);
-            
+
             if (extractedFunc) {
                 // 3. 替换原循环为函数调用
                 replaceLoopWithCall(parallelInfo, extractedFunc);
                 changed = true;
-                std::cout << "[LoopBodyExtract] 成功提取循环到函数: " 
+                std::cout << "[LoopBodyExtract] 成功提取循环到函数: "
                          << extractedFunc->getName() << std::endl;
             }
         }
     }
-    
+
     return changed;
 }
 
@@ -346,7 +347,7 @@ std::string LoopBodyExtractPass::generateExtractedFunctionName() {
     static int counter = 0;
     return "extracted_loop_" + std::to_string(counter++);
 }
-
+*/
 } // namespace IRpass
-} // namespace sysy
+
 } // namespace sysy

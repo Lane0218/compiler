@@ -6,7 +6,6 @@ set(ARM_SRCS
     ARMAsmPrinter.cpp
     ARMInstrSelect.cpp
     ARMInstruction.cpp
-    ARMRegisterInfo.cpp
     ARMInstructionSet.cpp
     # 新的两阶段优化架构
     ARMOptimizationManager.cpp
@@ -14,6 +13,7 @@ set(ARM_SRCS
     ARMPostRegAllocOptimizer.cpp
     # 寄存器分配前优化Pass
     passes/preOpt/ARMPreRegAllocInstructionCombining.cpp
+    passes/preOpt/ARMInstructionScheduling.cpp
     # 寄存器分配后优化Pass
     passes/postOpt/ARMPostRegAllocInstructionCombining.cpp
     # 分析和寄存器分配模块（保留）

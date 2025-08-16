@@ -21,16 +21,18 @@ namespace IRpass {
 
 bool DeadCodeElimination::runOnTarget(sysy::Function* function) {
     if (!function) return false;
-    
-    
+
+   // std::cout << "DCE: Processing function " << function->getName() << std::endl;
+
     // 重置统计信息
     instructionsRemoved = 0;
     variablesRemoved = 0;
-    
+
     // 执行DCE
     performDCE(function);
-    
-    
+
+    //std::cout << "DCE: Removed " << instructionsRemoved << " instructions from " << function->getName() << std::endl;
+
     return instructionsRemoved > 0 || variablesRemoved > 0;
 }
 
@@ -63,13 +65,17 @@ void DeadCodeElimination::performDCE(sysy::Function* function) {
             }
         }
         
-        // 对于分支指令，标记其控制依赖的指令为活跃
+        // 对于分支指令，只标记其控制依赖的关键指令为活跃
         if (inst->isBranch()) {
-            // 标记分支指令的所有后继块中的指令为活跃
+            // 只标记分支指令的后继块中的PHI节点和有副作用的指令为活跃
+            // 这样可以避免过于保守地标记所有指令
             for (auto* succ : inst->getParent()->getSuccessors()) {
                 for (auto& succInst : succ->getInstructions()) {
-                    if (liveInstructions.insert(succInst.get()).second) {
-                        worklist.push(succInst.get());
+                    // 只标记PHI节点和有副作用的指令
+                    if (succInst->getKind() == sysy::Value::kPhi || hasSideEffects(succInst.get())) {
+                        if (liveInstructions.insert(succInst.get()).second) {
+                            worklist.push(succInst.get());
+                        }
                     }
                 }
             }

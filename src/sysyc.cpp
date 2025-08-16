@@ -7,7 +7,6 @@
 #include "MIROptimizer.h"
 #include "IROptimizer.h"
 #include "ARMInstructionSet.h"
-#include "ARMRegisterInfo.h"
 #include "ARMInstruction.h"
 #include "ARMInstrSelect.h"
 #include "ARMAsmPrinter.h"
@@ -455,7 +454,7 @@ int main(int argc, char **argv)
         // MIR优化
         if (optLevel & OPT_MIR) {
             MIR::MIROptimizer mirOptimizer;
-            //mirOptimizer.optimize(machineModule.get());
+            mirOptimizer.optimize(machineModule.get());
         }
 
 
@@ -498,7 +497,16 @@ int main(int argc, char **argv)
         // 创建ARM优化管理器
         Target::ARM::ARMOptimizationManager armOptManager;
 
-        // 1. 寄存器分配前优化
+        // 生成指令调度前的ARM汇编代码（指令选择后，包含虚拟寄存器）
+        std::stringstream preScheduleAsmStream;
+        Target::ARM::ARMAsmPrinter preScheduleAsmPrinter(preScheduleAsmStream);
+        preScheduleAsmPrinter.printARMModule(armModule.get());
+        std::string preScheduleAsmCode = preScheduleAsmStream.str();
+
+        // 保存指令调度前的汇编代码
+        writeToFile(preScheduleAsmCode, baseFileName + ".pre-schedule.s");
+
+        // 1. 寄存器分配前优化（包括指令调度）
         if (optLevel & OPT_ASM) {
             Utils::Debug::debug("开始ARM寄存器分配前优化");
             bool preOptSuccess=false;
@@ -507,6 +515,15 @@ int main(int argc, char **argv)
                 Utils::Debug::warn("ARM寄存器分配前优化部分失败，继续执行");
             }
         }
+
+        // 生成指令调度后的ARM汇编代码（寄存器分配前，包含虚拟寄存器）
+        std::stringstream postScheduleAsmStream;
+        Target::ARM::ARMAsmPrinter postScheduleAsmPrinter(postScheduleAsmStream);
+        postScheduleAsmPrinter.printARMModule(armModule.get());
+        std::string postScheduleAsmCode = postScheduleAsmStream.str();
+
+        // 保存指令调度后的汇编代码
+        writeToFile(postScheduleAsmCode, baseFileName + ".post-schedule.s");
 
         {
         // 2. ReplaceAllocas（RA前）：vreg → FrameIndex
@@ -577,16 +594,16 @@ int main(int argc, char **argv)
             }
         }
 
-        // 生成ARM汇编代码
+        // 生成指令调度后的ARM汇编代码（物理寄存器）
         std::stringstream asmStream;
         Target::ARM::ARMAsmPrinter asmPrinter(asmStream);
         asmPrinter.printARMModule(armModule.get());
         std::string asmCode = asmStream.str();
-        
+
         // 输出寄存器宽度统计信息
         armModule->printRegWidthStats();
-        
-        // 保存汇编代码
+
+        // 保存指令调度后的汇编代码
         writeToFile(asmCode, baseFileName + ".s");
         
         if (argStopAfter == "asm")
@@ -601,7 +618,10 @@ int main(int argc, char **argv)
         }
         
         // 汇编代码优化
-        std::string optAsmCode = asmCode; // 默认情况下，复制原始汇编代码
+        std::stringstream asmOptStream;
+        Target::ARM::ARMAsmPrinter asmOptPrinter(asmOptStream);
+        asmOptPrinter.printARMModule(armModule.get());
+        std::string optAsmCode = asmOptStream.str();
         
         if (optLevel & OPT_ASM) {
             // 这里可以添加汇编优化的实现

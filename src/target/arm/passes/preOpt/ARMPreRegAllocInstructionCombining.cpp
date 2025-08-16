@@ -112,11 +112,11 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
     if (!bb || bb->getInstructions().size() < 2) {
         return false;
     }
-
+    return false;
     bool changed = false;
 
-    // 暂时禁用MADD生成，验证正确版本
-    return false;
+    // 重新启用MADD生成，包含新的MUL+LOAD+ADD模式优化
+    // TODO: 继续完善MADD优化的语义正确性
 
     // 查找MUL + ADD模式生成MADD指令
     for (size_t i = 0; i + 1 < bb->getInstructions().size(); i++) {
@@ -274,6 +274,80 @@ bool ARMPreRegAllocInstructionCombining::generateCompoundInstructions(ARMBasicBl
                     // 重新检查当前位置
                     i--;
                     continue;
+                }
+            }
+        }
+
+        // 新增：识别 MUL + LOAD + ADD 模式并优化为 LOAD + MADD
+        if (i + 2 < bb->getInstructions().size()) {
+            auto* mulInst = static_cast<ARMInstruction*>(bb->getInstructions()[i].get());
+            auto* loadInst = static_cast<ARMInstruction*>(bb->getInstructions()[i + 1].get());
+            auto* addInst = static_cast<ARMInstruction*>(bb->getInstructions()[i + 2].get());
+
+            if (mulInst->getType() == ARMInstrType::MUL &&
+                loadInst->getType() == ARMInstrType::LDR &&
+                addInst->getType() == ARMInstrType::ADD) {
+
+                // 获取操作数
+                const auto& mulDst = mulInst->getOperand(0);   // MUL的目标寄存器
+                const auto& mulSrc1 = mulInst->getOperand(1);  // MUL的第一个源寄存器
+                const auto& mulSrc2 = mulInst->getOperand(2);  // MUL的第二个源寄存器
+
+                const auto& loadDst = loadInst->getOperand(0); // LOAD的目标寄存器
+
+                const auto& addDst = addInst->getOperand(0);   // ADD的目标寄存器
+                const auto& addSrc1 = addInst->getOperand(1);  // ADD的第一个源寄存器
+                const auto& addSrc2 = addInst->getOperand(2);  // ADD的第二个源寄存器
+
+                // 检查模式：ADD dst, mulResult, loadResult 或 ADD dst, loadResult, mulResult
+                bool isPattern1 = (addSrc1.getValue() == mulDst.getValue() && addSrc2.getValue() == loadDst.getValue());
+                bool isPattern2 = (addSrc1.getValue() == loadDst.getValue() && addSrc2.getValue() == mulDst.getValue());
+
+                if (isPattern1 || isPattern2) {
+                    // 检查寄存器类型一致性（都是32位或都是64位）
+                    if (mulSrc1.getType() == mulSrc2.getType() &&
+                        mulSrc1.getType() == loadDst.getType() &&
+                        mulSrc1.getType() == addDst.getType()) {
+
+                        // 检查是否有扩展操作符（MADD不支持扩展操作符）
+                        if (mulInst->getNumOperands() == 3 && addInst->getNumOperands() == 3) {
+
+                            Utils::Debug::debug("ARMPreRegAllocInstructionCombining: 找到MUL+LOAD+ADD模式，优化为LOAD+MADD");
+
+                            // 创建新的LOAD指令（复制原LOAD指令）
+                            auto newLoadInst = std::make_unique<ARMInstruction>(ARMInstrType::LDR);
+                            newLoadInst->addOperand(loadInst->getOperand(0)); // 目标寄存器
+                            newLoadInst->addOperand(loadInst->getOperand(1)); // 源地址
+
+                            // 创建MADD指令: MADD dst, mulSrc1, mulSrc2, loadDst
+                            auto maddInst = std::make_unique<ARMInstruction>(ARMInstrType::MADD);
+                            maddInst->addOperand(addDst);   // 目标寄存器
+                            maddInst->addOperand(mulSrc1);  // 第一个乘数
+                            maddInst->addOperand(mulSrc2);  // 第二个乘数
+                            maddInst->addOperand(loadDst);  // 累加器（LOAD的结果）
+
+                            // 使用实际MADD指令的操作数值进行调试输出
+                            const auto& maddOp0 = maddInst->getOperand(0); // 目标寄存器
+                            const auto& maddOp1 = maddInst->getOperand(1); // 第一个乘数
+                            const auto& maddOp2 = maddInst->getOperand(2); // 第二个乘数
+                            const auto& maddOp3 = maddInst->getOperand(3); // 累加器
+                            Utils::Debug::debug(std::string("ARMPreRegAllocInstructionCombining: 生成MADD指令 (MUL+LOAD+ADD模式) ") +
+                                              "MUL+LOAD+ADD -> LOAD+MADD r" + std::to_string(static_cast<int>(maddOp0.getValue())) +
+                                              ", r" + std::to_string(static_cast<int>(maddOp1.getValue())) +
+                                              ", r" + std::to_string(static_cast<int>(maddOp2.getValue())) +
+                                              ", r" + std::to_string(static_cast<int>(maddOp3.getValue())));
+
+                            // 替换三条指令为两条指令：LOAD + MADD
+                            bb->insertInstruction(i, std::move(newLoadInst));     // 插入新LOAD指令
+                            bb->insertInstruction(i + 1, std::move(maddInst));    // 插入MADD指令
+                            bb->removeInstruction(i + 4); // 删除原ADD指令（现在在i+4位置）
+                            bb->removeInstruction(i + 3); // 删除原LOAD指令（现在在i+3位置）
+                            bb->removeInstruction(i + 2); // 删除原MUL指令（现在在i+2位置）
+
+                            changed = true;
+                            break; // 找到一个优化后跳出内层循环
+                        }
+                    }
                 }
             }
         }

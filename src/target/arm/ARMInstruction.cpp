@@ -15,7 +15,6 @@
 #include "ARMInstruction.h"
 #include "ARM.h"
 #include "ARMInstructionSet.h"
-#include "ARMRegisterInfo.h"
 #include "Debug.h"
 #include <sstream>
 #include <cassert>
@@ -179,9 +178,6 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
             }
             else if (RegisterManager::isAllocatedRegister(value)) {
                 // 情况3：真正的虚拟寄存器（>=100）
-                if (module && funct) {
-                    Utils::Debug::warn("在toString中发现未分配的虚拟寄存器: vreg" + std::to_string(value));
-                }
                 oss << "vreg" << value;
             }
             else {
@@ -220,7 +216,6 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
                 }
             } else if (RegisterManager::isAllocatedRegister(value)) {
                 // 虚拟寄存器
-                Utils::Debug::warn("在内存操作数中发现未分配的虚拟寄存器: vreg" + std::to_string(value));
                 oss << "vreg" << value;
             } else {
                 // 未知寄存器类型
@@ -308,112 +303,6 @@ std::string ARMOperand::toStringR(ARMModule* module,ARMFunction* funct) const {
     }
     
     return oss.str();
-}
-
-void ARMInstruction::replaceVirtualRegisters(const std::map<int, int>& regMapping) {
-    for (auto& op : operands) {
-        if (RegisterManager::isAllocatedRegister(op.getValue()) && op.isRegister()) {
-            int vregNum = op.getValue();
-            auto it = regMapping.find(vregNum);
-            if (it != regMapping.end()) {
-                int physReg = it->second; // 现在直接是物理寄存器ID
-                // 保留原始寄存器类型
-                ARMRegType originalType = op.getRegType();
-                op = ARMOperand::createRegister(physReg, originalType);
-            }
-        }
-        // 处理内存操作数中的基址寄存器
-        else if (op.isMemory()) {
-            int baseReg = op.getValue();
-            if (baseReg >= 100) { // 虚拟寄存器作为基址寄存器
-                auto it = regMapping.find(baseReg);
-                if (it != regMapping.end()) {
-                    int physReg = it->second; // 现在直接是物理寄存器ID
-                    // 创建新的内存操作数，使用物理寄存器作为基址
-                    op = ARMOperand::createMemory(physReg, op.getOffset());
-                }
-            }
-        }
-    }
-    
-    // 特殊处理MOV指令，确保源寄存器和目标寄存器类型匹配
-    if (type == ARMInstrType::MOV && operands.size() >= 2) {
-        // 如果是寄存器到寄存器的移动，确保类型匹配
-        if (operands[0].isRegister() && operands[1].isRegister()) {
-            // 获取目标寄存器和源寄存器的类型
-            ARMRegType dstType = operands[0].getRegType();
-            ARMRegType srcType = operands[1].getRegType();
-            
-            
-            // 记录检查发生
-            if (ARMModule* module = getParentFunction() ? getParentFunction()->getParent() : nullptr) {
-                module->recordRegWidthCheck();
-            }
-            
-            // 如果类型不匹配，调整源寄存器类型以匹配目标寄存器
-            if (dstType != srcType) {
-                Utils::Debug::warn("[MOV指令类型不匹配] 目标=" + operands[0].getRegTypeName() + 
-                               ", 源=" + operands[1].getRegTypeName() + 
-                               ", 将调整源寄存器类型以匹配目标");
-                
-                // 记录不匹配发生
-                if (ARMModule* module = getParentFunction() ? getParentFunction()->getParent() : nullptr) {
-                    module->recordRegWidthMismatch();
-                }
-                
-                // 创建一个新的操作数，使用相同的寄存器号但类型匹配目标寄存器
-                operands[1] = ARMOperand::createRegister(
-                    operands[1].getValue(),
-                    dstType
-                );
-                
-                // 记录修复完成
-                if (ARMModule* module = getParentFunction() ? getParentFunction()->getParent() : nullptr) {
-                    module->recordRegWidthFixed();
-                }
-                
-                // 对于整数操作，应该确保一致使用32位寄存器（w）
-                if (dstType == ARMRegType::INTEGER) {
-                }
-            }
-        }
-    }
-    
-    // 特殊处理SUB指令，确保整数运算使用32位寄存器
-    if (type == ARMInstrType::SUB && operands.size() >= 3) {
-        bool needsWarning = false;
-        bool useInt = true;
-        
-        // 检查是否所有操作数都是寄存器，如果是，则确保它们都是同一类型
-        for (size_t i = 0; i < operands.size(); ++i) {
-            if (operands[i].isRegister()) {
-                if (operands[i].getRegType() != ARMRegType::INTEGER) {
-                    needsWarning = true;
-                    if (i == 0) { // 如果第一个操作数（目标）不是INT类型
-                        useInt = false;
-                    }
-                }
-            }
-        }
-        
-        if (needsWarning) {
-            Utils::Debug::warn("[SUB指令类型不一致] 检测到寄存器类型不一致，" + 
-                          std::string(useInt ? "将使用INTEGER(w)类型" : "将使用目标寄存器类型"));
-            
-            // 根据决策调整所有寄存器操作数的类型
-            for (auto& op : operands) {
-                if (op.isRegister()) {
-                    ARMRegType targetType = useInt ? ARMRegType::INTEGER : operands[0].getRegType();
-                    if (op.getRegType() != targetType) {
-                        op = ARMOperand::createRegister(
-                            op.getValue(),
-                            targetType
-                        );
-                    }
-                }
-            }
-        }
-    }
 }
 
 std::string ARMInstruction::toString() const {

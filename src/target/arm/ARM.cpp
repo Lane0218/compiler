@@ -82,57 +82,6 @@ void ARMBasicBlock::removeSuccessor(ARMBasicBlock* succ)
     }
 }
 
-void ARMBasicBlock::insertInstAfterPrologue(std::unique_ptr<ARMInstruction> instr)
-{
-    // 找到函数序言指令(通常是栈帧设置指令)，并在其后插入
-    for (auto it = instructions.begin(); it != instructions.end(); ++it) {
-        ARMInstrType type = (*it)->getType();
-        // 通常在STP之后，这里假设第一个STP就是序言的结束
-        if (type == ARMInstrType::STP) {
-            instructions.insert(it + 1, std::move(instr));
-            return;
-        }
-    }
-    
-    // 如果没有找到序言指令，就插入到开头
-    instructions.insert(instructions.begin(), std::move(instr));
-}
-
-void ARMBasicBlock::insertInstBeforeTerminator(std::unique_ptr<ARMInstruction> instr)
-{
-    // 找到终结指令(通常是RET、BR、B等)，并在其前插入
-    for (auto it = instructions.begin(); it != instructions.end(); ++it) {
-        ARMInstrType type = (*it)->getType();
-        if (type == ARMInstrType::RET || type == ARMInstrType::B) {
-            instructions.insert(it, std::move(instr));
-            return;
-        }
-    }
-    
-    // 如果没有找到终结指令，就插入到末尾
-    instructions.push_back(std::move(instr));
-}
-
-void ARMBasicBlock::insertInstBefore(std::vector<std::unique_ptr<ARMInstruction>>::iterator pos, 
-                                    std::unique_ptr<ARMInstruction> instr)
-{
-    if (pos != instructions.end()) {
-        instructions.insert(pos, std::move(instr));
-    } else {
-        instructions.push_back(std::move(instr));
-    }
-}
-
-void ARMBasicBlock::insertInstAfter(std::vector<std::unique_ptr<ARMInstruction>>::iterator pos, 
-                                    std::unique_ptr<ARMInstruction> instr)
-{
-    if (pos != instructions.end() && pos != instructions.end()) {
-        instructions.insert(pos+1, std::move(instr));
-    } else {
-        instructions.push_back(std::move(instr));
-    }
-}
-
 // ARMFunction实现
 
 ARMFunction::ARMFunction(const std::string& name)
@@ -358,23 +307,6 @@ int ARMModule::computeStackLayout(ARMFunction* func, bool includeSpills) {
 
 
     return calleeSavedSize + callerSavedSize + spillAreaSize + localVarSize;
-}
-
-int ARMModule::estimateFrameIndexOffset(ARMFunction* func, int frameIndex) {
-    // 使用统一的栈布局计算，但不包含spills
-    int totalSize = computeStackLayout(func, false);
-    
-    // 计算这个frameIndex在locals中的位置
-    int localOffset = 0;
-    for (int fi = 0; fi < frameIndex; ++fi) {
-        int size = func->getFrameIndexSize(fi);
-        int alignment = (size >= 8) ? 8 : ((size >= 4) ? 4 : 1);
-        localOffset = (localOffset + alignment - 1) & ~(alignment - 1);
-        localOffset += size;
-    }
-    
-    // 最终预估（负值）
-    return -(totalSize - localOffset);
 }
 
 // 返回 FrameIndex 占位，不做真实偏移计算
@@ -684,6 +616,12 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
 
 
 
+// *** 新增：辅助函数判断是否是返回值寄存器 ***
+bool isReturnValueRegister(int reg) {
+    return reg == RegisterManager::getReturnRegister(false) ||  // X0
+           reg == RegisterManager::getReturnRegister(true);     // V0
+}
+
  void ARMModule::addCallerSaved(ARMFunction* func)
  {
      if (!func || func->usedCallersaved.empty()) return;
@@ -713,9 +651,13 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
          for (auto& instPtr : bb->getInstructions()) {
              ARMInstruction* inst = instPtr.get();
 
-             // 在调用前保存 caller-saved
+             // 在调用前保存 caller-saved（排除返回值寄存器）
              if (inst->getType() == ARMInstrType::BL) {
                  for (auto reg : func->usedCallersaved) {
+                     // *** 新增：跳过返回值寄存器X0/V0 ***
+                     if (isReturnValueRegister(reg)) {
+                         continue;
+                     }
                      int offset = positions[reg].getOffset();
                      // 检查偏移量是否在ARM64立即数范围内
                      if (offset < -256 || offset > 252 || (offset % 4 != 0)) {
@@ -755,9 +697,13 @@ void ARMModule::calculateStackLayout(ARMFunction* func) {
 
              newInstructions.push_back(std::make_unique<ARMInstruction>(*inst));
 
-             // 在调用后恢复 caller-saved
+             // 在调用后恢复 caller-saved（排除返回值寄存器）
              if (called && inst->getType() == ARMInstrType::BL) {
                  for (auto reg : func->usedCallersaved) {
+                     // *** 新增：跳过返回值寄存器X0/V0 ***
+                     if (isReturnValueRegister(reg)) {
+                         continue;
+                     }
                      int offset = positions[reg].getOffset();
                      // 检查偏移量是否在ARM64立即数范围内
                      if (offset < -256 || offset > 252 || (offset % 4 != 0)) {

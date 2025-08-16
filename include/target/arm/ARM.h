@@ -18,7 +18,6 @@
 #define ARM_ARM_H
 
 #include "ARMInstructionSet.h"
-#include "ARMRegisterInfo.h"
 #include "ARMInstruction.h"
 #include "Debug.h" // 添加Debug头文件
 #include "Register.h"
@@ -38,6 +37,11 @@ namespace ARM {
 class ARMInstruction;
 class ARMOperand;
 }
+}
+
+// 前向声明MIR中的类
+namespace MIR {
+class MachineFunction;
 }
 
 // 定义我们自己的类，使用不同的名称
@@ -85,14 +89,6 @@ public:
     const std::vector<ARMBasicBlock*>& getPredecessors() const { return predecessors; }
     const std::vector<ARMBasicBlock*>& getSuccessors() const { return successors; }
     
-    // 特殊位置指令插入
-    void insertInstAfterPrologue(std::unique_ptr<ARMInstruction> instr);
-    void insertInstBeforeTerminator(std::unique_ptr<ARMInstruction> instr);
-    void insertInstBefore(std::vector<std::unique_ptr<ARMInstruction>>::iterator pos, 
-                         std::unique_ptr<ARMInstruction> instr);
-    void insertInstAfter(std::vector<std::unique_ptr<ARMInstruction>>::iterator pos, 
-                         std::unique_ptr<ARMInstruction> instr);
-    
     bool empty() const { return instructions.empty(); }
     
     // No copy constructor or assignment
@@ -109,7 +105,10 @@ private:
     
     // Function attributes
     bool isExternal;
-    
+
+    // *** 新增：MIR函数引用，用于获取参数信息 ***
+    const MIR::MachineFunction* mirFunction = nullptr;
+
     // Callee-saved 区域信息
     int calleeSavedAreaOffset = 0;  // 相对 FP（x29）的偏移
     int calleeSavedAreaSize   = 0;  // 字节数
@@ -161,7 +160,21 @@ public:
     
     void setExternal(bool ext) { isExternal = ext; }
     bool getExternal() const { return isExternal; }
-    
+
+    // *** 新增：设置和获取MIR函数引用 ***
+    void setMIRFunction(const MIR::MachineFunction* mirFunc) {
+        mirFunction = mirFunc;
+    }
+
+    const MIR::MachineFunction* getMIRFunction() const {
+        return mirFunction;
+    }
+
+    // *** 新增：非const版本，用于修改MIR函数 ***
+    MIR::MachineFunction* getMIRFunction() {
+        return const_cast<MIR::MachineFunction*>(mirFunction);
+    }
+
     // Stack frame management
     void setStackFrameSize(int size) { stackFrameSize = size; }
     int getStackFrameSize() const { return stackFrameSize; }
@@ -172,7 +185,6 @@ public:
     void setCalleeSavedAreaOffset(int offset) { calleeSavedAreaOffset = offset; }
     int getCalleeSavedAreaOffset() const { return calleeSavedAreaOffset; }
     void setCalleeSavedAreaSize(int size) { calleeSavedAreaSize = size; }
-    int getCalleeSavedAreaSize() const { return calleeSavedAreaSize; }
 
     // Caller-saved area management
     void setCallerSavedAreaOffset(int offset) { callerSavedAreaOffset = offset; }
@@ -184,16 +196,11 @@ public:
     void setSpillAreaOffset(int offset) { spillAreaOffset = offset; }
     int getSpillAreaOffset() const { return spillAreaOffset; }
     void setSpillAreaSize(int size) { spillAreaSize = size; }
-    int getSpillAreaSize() const { return spillAreaSize; }
 
     // Local variable area management
     void setLocalVarAreaOffset(int offset) { localVarAreaOffset = offset; }
     int getLocalVarAreaOffset() const { return localVarAreaOffset; }
     void setLocalVarAreaSize(int size) { localVarAreaSize = size; }
-    int getLocalVarAreaSize() const { return localVarAreaSize; }
-    
-    // 虚拟寄存器管理
-    int getNextVirtualRegister() const { return 200; } // 暂时固定值，后续扩展
     
     // Statistics
     size_t getInstructionCount() const;
@@ -224,11 +231,6 @@ public:
         return (int)frameIndices.size();
     }
 
-    // 获取FrameIndex对应的vreg
-    int getVRegForFrameIndex(int fi) const {
-        return frameIndices[fi].vreg;
-    }
-
     bool isAllocaVReg(int vreg) const {
         return vregToFrameIndex.find(vreg) != vregToFrameIndex.end();
     }
@@ -238,11 +240,6 @@ public:
         if (it != vregToFrameIndex.end())
             return it->second;
         return -1;
-    }
-
-    int getFrameIndexOrder(int fi) const {
-        // 简化实现：返回frameIndex本身作为顺序
-        return fi;
     }
     
     // No copy constructor or assignment
@@ -369,7 +366,6 @@ public:
     void recordRegWidthCheck() { regWidthStats.totalChecks++; }
     void recordRegWidthMismatch() { regWidthStats.mismatchCount++; }
     void recordRegWidthFixed() { regWidthStats.fixedCount++; }
-    const RegisterWidthStats& getRegWidthStats() const { return regWidthStats; }
     void printRegWidthStats() const {
     }
     

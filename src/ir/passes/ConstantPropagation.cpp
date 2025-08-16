@@ -480,17 +480,17 @@ Value* ConstantPropagationAnalysis::simplifyArithmeticExpression(BinaryInst* ins
     switch (inst->getKind()) {
         case Value::kAdd:
             // add(x, 0) = x
-            if (rhsConst && rhsConst->getInt() == 0) {
+            if (rhsConst && rhsConst->isI32() && rhsConst->getInt() == 0) {
                 return lhs;
             }
-            if (lhsConst && lhsConst->getInt() == 0) {
+            if (lhsConst && lhsConst->isI32() && lhsConst->getInt() == 0) {
                 return rhs;
             }
             break;
 
         case Value::kSub:
             // sub(x, 0) = x
-            if (rhsConst && rhsConst->getInt() == 0) {
+            if (rhsConst && rhsConst->isI32() && rhsConst->getInt() == 0) {
                 return lhs;
             }
             // sub(x, x) = 0 (如果x是同一个值)
@@ -501,28 +501,28 @@ Value* ConstantPropagationAnalysis::simplifyArithmeticExpression(BinaryInst* ins
 
         case Value::kMul:
             // mul(x, 0) = 0
-            if (rhsConst && rhsConst->getInt() == 0) {
+            if (rhsConst && rhsConst->isI32() && rhsConst->getInt() == 0) {
                 return ConstantValue::get(0);
             }
-            if (lhsConst && lhsConst->getInt() == 0) {
+            if (lhsConst && lhsConst->isI32() && lhsConst->getInt() == 0) {
                 return ConstantValue::get(0);
             }
             // mul(x, 1) = x
-            if (rhsConst && rhsConst->getInt() == 1) {
+            if (rhsConst && rhsConst->isI32() && rhsConst->getInt() == 1) {
                 return lhs;
             }
-            if (lhsConst && lhsConst->getInt() == 1) {
+            if (lhsConst && lhsConst->isI32() && lhsConst->getInt() == 1) {
                 return rhs;
             }
             break;
 
         case Value::kDiv:
             // div(0, x) = 0 (x != 0)
-            if (lhsConst && lhsConst->getInt() == 0) {
+            if (lhsConst && lhsConst->isI32() && lhsConst->getInt() == 0) {
                 return ConstantValue::get(0);
             }
             // div(x, 1) = x
-            if (rhsConst && rhsConst->getInt() == 1) {
+            if (rhsConst && rhsConst->isI32() && rhsConst->getInt() == 1) {
                 return lhs;
             }
             // div(x, x) = 1 (如果x是同一个值且x != 0)
@@ -530,7 +530,7 @@ Value* ConstantPropagationAnalysis::simplifyArithmeticExpression(BinaryInst* ins
                 return ConstantValue::get(1);
             }
             // div(x, 2^k) -> x >> k (右移优化) - 这是关键优化！
-            if (rhsConst && isPowerOfTwo(rhsConst->getInt())) {
+            if (rhsConst && rhsConst->isI32() && isPowerOfTwo(rhsConst->getInt())) {
                 int shiftAmount = log2OfPowerOfTwo(rhsConst->getInt());
                 // 注意：这里我们需要创建一个右移指令，但当前IR可能没有右移指令
                 // 暂时返回nullptr，让常量折叠处理

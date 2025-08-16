@@ -75,16 +75,6 @@ int RegisterManager::allocateARMTempRegister(RegisterType type) {
     return regId;
 }
 
-int RegisterManager::allocateSpillRegister(RegisterType type) {
-    if (nextSpillRegId > RegID::SPILL_MAX) {
-        throw std::runtime_error("Spill virtual register ID overflow: exceeded " +
-                                std::to_string(RegID::SPILL_MAX));
-    }
-    int regId = nextSpillRegId++;
-    registerTypes[regId] = type;
-    return regId;
-}
-
 // ========== 物理寄存器接口实现 ==========
 
 int RegisterManager::getPhysicalRegister(int physRegNum, bool isFloat) {
@@ -146,22 +136,7 @@ bool RegisterManager::isAllocatedRegister(int regId) {
     return regId >= RegID::IR_BASE && regId < RegID::RESERVED_BASE;
 }
 
-std::string RegisterManager::getRegisterTypeName(int regId) {
-    if (isPhysicalGPR(regId)) return "PHYS_GPR";
-    if (isPhysicalFPR(regId)) return "PHYS_FPR";
-    if (isIRRegister(regId)) return "IR";
-    if (isMIRRegister(regId)) return "MIR";
-    if (isMIRTempRegister(regId)) return "MIR_TEMP";
-    if (isARMTempRegister(regId)) return "ARM_TEMP";
-    if (isSpillRegister(regId)) return "SPILL";
-    return "UNKNOWN";
-}
-
 // ========== 统计信息接口实现 ==========
-
-int RegisterManager::getIRRegisterCount() {
-    return nextIRRegId - RegID::IR_BASE;
-}
 
 int RegisterManager::getMIRRegisterCount() {
     return nextMIRRegId - RegID::MIR_BASE;
@@ -169,20 +144,6 @@ int RegisterManager::getMIRRegisterCount() {
 
 int RegisterManager::getMIRTempRegisterCount() {
     return nextMIRTempRegId - RegID::MIR_TEMP_BASE;
-}
-
-int RegisterManager::getARMTempRegisterCount() {
-    return nextARMTempRegId - RegID::ARM_TEMP_BASE;
-}
-
-int RegisterManager::getSpillRegisterCount() {
-    return nextSpillRegId - RegID::SPILL_BASE;
-}
-
-int RegisterManager::getTotalRegisterCount() {
-    return getIRRegisterCount() + getMIRRegisterCount() +
-           getMIRTempRegisterCount() + getARMTempRegisterCount() +
-           getSpillRegisterCount();
 }
 
 // ========== 统一类型查询接口实现 ==========
@@ -194,6 +155,18 @@ RegisterType RegisterManager::getRegisterType(int regId) {
     }
     // 如果没有找到类型信息，返回默认类型
     return RegisterType::INTEGER;
+}
+
+RegisterType RegisterManager::getType(int regId) {
+    if (isPhysicalGPR(regId) || isZeroRegister(regId)) {
+        return RegisterType::INTEGER;  // 对应ARM::RegisterType::GPR
+    } else if (isPhysicalFPR(regId)) {
+        return RegisterType::FLOAT;    // 对应ARM::RegisterType::FPR
+    } else if (isStackPointer(regId)) {
+        return RegisterType::POINTER;  // 对应ARM::RegisterType::SPR
+    }
+    // 对于虚拟寄存器，使用已存储的类型信息
+    return getRegisterType(regId);
 }
 
 void RegisterManager::setRegisterType(int regId, RegisterType type) {
@@ -250,51 +223,6 @@ std::string RegPrinter::formatVReg(int regId) {
 // ARM物理寄存器辅助接口实现
 // ============================================================================
 
-int RegisterManager::getPhysicalRegisterByName(const std::string& regName) {
-    // 通用寄存器 x0-x31
-    if (regName.length() >= 2 && regName[0] == 'x') {
-        std::string numStr = regName.substr(1);
-        try {
-            int regNum = std::stoi(numStr);
-            if (regNum >= 0 && regNum <= 31) {
-                return getPhysicalRegister(regNum, false);
-            }
-        } catch (...) {
-            // 解析失败，继续检查其他格式
-        }
-    }
-
-    // 浮点寄存器 v0-v31
-    if (regName.length() >= 2 && regName[0] == 'v') {
-        std::string numStr = regName.substr(1);
-        try {
-            int regNum = std::stoi(numStr);
-            if (regNum >= 0 && regNum <= 31) {
-                return getPhysicalRegister(regNum, true);
-            }
-        } catch (...) {
-            // 解析失败，继续检查其他格式
-        }
-    }
-
-    // 特殊寄存器
-    if (regName == "sp") {
-        return getStackPointer();
-    }
-    if (regName == "xzr") {
-        return getPhysicalRegister(31, false);  // x31 = xzr
-    }
-    if (regName == "fp") {
-        return getPhysicalRegister(29, false);  // x29 = fp
-    }
-    if (regName == "lr") {
-        return getPhysicalRegister(30, false);  // x30 = lr
-    }
-
-    // 无效的寄存器名称
-    return 0;
-}
-
 std::string RegisterManager::getPhysicalRegisterName(int regId) {
     if (isPhysicalGPR(regId)) {
         int physNum = regId - RegID::PHYS_GPR_BASE;
@@ -313,6 +241,11 @@ std::string RegisterManager::getPhysicalRegisterName(int regId) {
 
 std::vector<int> RegisterManager::getAvailableGPRs() {
     std::vector<int> regs;
+
+    // *** 新增：添加传参寄存器 X0-X7 (caller-saved) ***
+    for (int i = 0; i <= 7; i++) {
+        regs.push_back(getPhysicalRegister(i, false));
+    }
 
     // 临时寄存器 (X9-X15) - 调用者保存，适合短期使用
     for (int i = 9; i <= 15; i++) {
@@ -334,13 +267,14 @@ std::vector<int> RegisterManager::getAvailableGPRs() {
 std::vector<int> RegisterManager::getAvailableFPRs() {
     std::vector<int> regs;
 
-    // 临时浮点寄存器 (V19-V31) - 调用者保存，适合短期使用
-    // 注意：V16,V17,V18保留用于溢出操作，不参与正常寄存器分配
-    // 注意：V22-V28排除，避免与X22-X28冲突（临时修复寄存器冲突问题）
-    for (int i = 19; i <= 21; i++) {
+    // *** 新增：添加浮点传参寄存器 V0-V7 (caller-saved) ***
+    for (int i = 0; i <= 7; i++) {
         regs.push_back(getPhysicalRegister(i, true));
     }
-    for (int i = 29; i <= 31; i++) {
+
+    // 临时浮点寄存器 (V19-V31) - 调用者保存，适合短期使用
+    // 注意：V16,V17,V18保留用于溢出操作，不参与正常寄存器分配
+    for (int i = 19; i <= 31; i++) {
         regs.push_back(getPhysicalRegister(i, true));
     }
 

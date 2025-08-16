@@ -39,7 +39,7 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     std::cout << "[LoopParallel] 继续进行并行化分析..." << std::endl;
 
     // 1.5. 循环分裂（如果启用）
-    if (config.enableLoopSplit) {
+    /*if (config.enableLoopSplit) {
         std::cout << "\n[LoopParallel] 步骤1.5: 循环分裂..." << std::endl;
         LoopSplit splitPass;
         splitPass.setPassInfoManager(passInfo);
@@ -116,7 +116,7 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     std::cout << "[LoopParallel] 循环体提取: " << (extracted ? "✅ 成功" : "⚪ 无可并行化循环") << std::endl;
     std::cout << "[LoopParallel] 分析的循环数: " << stats.totalLoopsAnalyzed << std::endl;
     std::cout << "[LoopParallel] 结果: ✅ 循环并行化处理完成" << std::endl;
-
+*/
     return simplified; // 返回循环规范化的结果
 
 

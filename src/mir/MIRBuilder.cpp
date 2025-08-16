@@ -3,6 +3,7 @@
 #include "Debug.h"
 #include <cassert>
 #include <sstream>
+#include <iostream>
 
 namespace MIR
 {
@@ -50,13 +51,6 @@ std::unique_ptr<MachineModule> MIRBuilder::lowerModule(sysy::Module *irModule)
 
         // 3. 构建控制流图
         finalizeControlFlowGraph();
-
-
-        // 打印统计信息
-        if (Utils::Debug::shouldPrint(Utils::DebugLevel::DEBUG))
-        {
-            printStatistics();
-        }
 
         return std::move(machineModule);
     }
@@ -178,7 +172,11 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
     // 创建机器函数
     auto machineFunc = std::make_unique<MIR::MachineFunction>(irFunc->getName());
     currentMF = machineFunc.get();
-    
+
+    // 设置正确的返回类型
+    VRegType returnType = TypeConverter::convertIRTypeToVRegType(irFunc->getReturnType());
+    machineFunc->setReturnType(returnType);
+
     // 传递外部函数属性
     if (irFunc->isExternal()) {
         machineFunc->setExternal(true);
@@ -189,8 +187,6 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
     {
         getOrCreateBasicBlock(bb.get());
     }
-
-    
 
     // 遍历并转换每个基本块
     bool isFirstBlock = true;
@@ -230,13 +226,22 @@ std::unique_ptr<MIR::MachineFunction> MIRBuilder::lowerFunction(sysy::Function *
                 }
 
                 if (useRegister) {
-                    // 参数通过寄存器传递，需要初始化
+                    // *** 修改：参数通过寄存器传递，创建虚拟寄存器用于预着色 ***
                     int vreg = getOrCreateVirtualRegister(arg->get());
-                    MachineOperand physReg = OperandFactory::createPhysicalReg(physRegIndex, type);
+
+                    // 创建一个特殊的"参数源虚拟寄存器"，它将被预着色到对应的物理寄存器
+                    int paramSourceVReg = RegisterManager::allocateMIRRegister(type);
+
+                    // *** 重要：将参数源虚拟寄存器记录到parameterVRegs中 ***
+                    machineFunc->addParameterVReg(paramSourceVReg);
+
+                    MachineOperand paramSourceReg = OperandFactory::createVirtualReg(paramSourceVReg, type);
                     MachineOperand virtReg = OperandFactory::createVirtualReg(vreg, type);
-                    auto moveInst = InstructionFactory::createMove(virtReg, physReg);
-                    moveInst->setComment("Initialize parameter " + (*arg)->getName() + " from " +
-                                       (isFloatParam ? "s" : "w") + std::to_string(physRegIndex));
+                    auto moveInst = InstructionFactory::createMove(virtReg, paramSourceReg);
+                    std::string comment = "Initialize parameter " + (*arg)->getName() + " from " +
+                                     std::string(isFloatParam ? "v" : "x") + std::to_string(physRegIndex) +
+                                     " (vreg " + std::to_string(paramSourceVReg) + ")";
+                    moveInst->setComment(comment);
 
                     currentMBB->addInstruction(std::move(moveInst));
 
@@ -347,13 +352,16 @@ void MIRBuilder::setupFunctionParameters(sysy::Function *irFunc, MachineFunction
         if (useRegisterList[index]) {
             int vreg = getOrCreateVirtualRegister(arg->get());
 
+            // *** 移除：不在这里记录，改为在参数初始化阶段记录参数源虚拟寄存器 ***
+            // machineFunc->addParameterVReg(vreg);
+
             if (isFloatParam) {
                 floatRegCount++;
             } else {
                 intRegCount++;
             }
         } else {
-            // 在函数开始时加载栈参数
+            // 栈参数不记录到映射表中，直接处理
             ensureStackParameterLoaded(arg->get());
         }
     }
@@ -366,21 +374,6 @@ void MIRBuilder::setupFunctionParameters(sysy::Function *irFunc, MachineFunction
     }
 }
 
-void MIRBuilder::lowerBasicBlocks(sysy::Function *irFunc)
-{
-
-    // 转换每个基本块的内容
-    for (auto &irBB : irFunc->getBasicBlocks())
-    {
-        currentMBB = basicBlockMap[irBB.get()]; // 设置当前基本块
-        if (currentMBB)
-        {
-            // ✅ 调用 lowerInstructions 而不是直接处理指令
-            lowerInstructions(irBB.get());
-            totalBasicBlocksGenerated++;
-        }
-    }
-}
 
 void MIRBuilder::buildControlFlowGraph(sysy::Function *irFunc)
 {
@@ -414,7 +407,6 @@ void MIRBuilder::lowerInstructions(sysy::BasicBlock *irBB)
     {
         try
         {
-            validateInstruction(irInst.get());
             lowerInstruction(irInst.get());
             totalInstructionsGenerated++;
         }
@@ -1165,15 +1157,33 @@ void MIRBuilder::lowerCallInst(sysy::CallInst *callInst)
     auto callMachineInst = InstructionFactory::createCall(calledFunc->getName(), callOperands);
     currentMBB->addInstruction(std::move(callMachineInst));
 
-    // 处理返回值
+    // *** 修改：处理返回值，使用虚拟寄存器而不是物理寄存器 ***
     if (callInst->getType()->getKind() != sysy::Type::kVoid)
     {
         int resultReg = getOrCreateVirtualRegister(callInst);
         VRegType regType = TypeConverter::convertIRTypeToVRegType(callInst->getType());
         MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
-        MachineOperand physical_0 = OperandFactory::createPhysicalReg(0, regType); // r0/s0
 
-        auto moveMachineInst = InstructionFactory::createMove(result, physical_0);
+        // 创建一个特殊的"返回值源虚拟寄存器"，它将被预着色到对应的返回值物理寄存器
+        int returnSourceVReg = RegisterManager::allocateMIRRegister(regType);
+
+        // *** 重要：将函数调用返回值源虚拟寄存器记录到callReturnValueVRegs中 ***
+        currentMF->addCallReturnValueVReg(returnSourceVReg, regType);
+        std::cout << "[DEBUG] Added call return value vreg " << returnSourceVReg
+                  << " with type " << (regType == VRegType::FLOAT ? "FLOAT" : "INTEGER")
+                  << " to function " << currentMF->getName() << std::endl;
+
+        // *** 修复：接收返回值的虚拟寄存器不应该预着色，让它正常分配 ***
+        // currentMF->addReturnValueVReg(resultReg);  // 删除这行，避免错误预着色
+        std::cout << "[DEBUG] Added result vreg " << resultReg << " to function "
+                  << currentMF->getName() << " (not precolored)" << std::endl;
+
+        MachineOperand returnSourceReg = OperandFactory::createVirtualReg(returnSourceVReg, regType);
+        auto moveMachineInst = InstructionFactory::createMove(result, returnSourceReg);
+        std::string comment = "Receive return value from " +
+                             std::string(regType == VRegType::FLOAT ? "v0" : "x0") +
+                             " (vreg " + std::to_string(returnSourceVReg) + ")";
+        moveMachineInst->setComment(comment);
         currentMBB->addInstruction(std::move(moveMachineInst));
     }
 }
@@ -1448,161 +1458,6 @@ void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
 
 }
 
-/*
-void MIRBuilder::lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst)
-{
-
-    // 根据实际IR系统，第一个操作数是基址指针
-    MachineOperand basePtr = createOperandFromValueAndDeglobalize(gepInst->getOperand(0));
-    if(basePtr.isMemory())
-    {
-        // 检查是否为栈参数
-        auto args = currentMF->irArgs;
-        sysy::Value* baseValue = gepInst->getOperand(0);
-        bool isStackParam = (args.find(baseValue) != args.end() && args[baseValue] >= 8);
-
-        if (isStackParam) {
-            // 对于栈参数，需要生成加载指令将栈参数值加载到虚拟寄存器
-            int            lhsrReg = getOrCreateVirtualRegister(baseValue);
-            VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(baseValue->getType());
-            MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, lhsType);
-
-            // 生成加载指令：load lhsr, basePtr
-            auto loadInst = InstructionFactory::createLoad(lhsr, basePtr);
-            loadInst->setComment("Load stack parameter " + baseValue->getName() + " for GEP");
-            currentMBB->addInstruction(std::move(loadInst));
-
-            basePtr = lhsr;
-
-        } else {
-            // 对于其他内存操作数，使用原来的逻辑
-            int            lhsrReg = getOrCreateVirtualRegister(baseValue);
-            VRegType       lhsType = TypeConverter::convertIRTypeToVRegType(baseValue->getType());
-            MachineOperand lhsr = OperandFactory::createVirtualReg(lhsrReg, lhsType);
-            basePtr = lhsr;
-        }
-    }
-    int            resultReg = getOrCreateVirtualRegister(gepInst);
-    VRegType       regType = VRegType::POINTER;
-    MachineOperand result = OperandFactory::createVirtualReg(resultReg, regType);
-
-    // 修复数组访问步长计算
-    std::vector<size_t> dimensions = gepInst->getDims();
-    std::vector<sysy::Value *> indices = gepInst->getIndices();
-
-
-    // 打印维度信息用于调试
-    for (size_t i = 0; i < dimensions.size(); ++i) {
-    }
-
-    // 计算偏移量
-    int constantOffset = 0;
-    std::vector<std::pair<sysy::Value*, int>> variableOffsets; // (index_value, stride)
-
-    // 计算每个索引的步长
-    // 注意：在getelementptr中，第一个索引通常是0（用于去除指针层），真正的数组索引从第二个开始
-    int elementSize = 4; // 假设每个元素4字节
-
-    // 确定数组索引的起始位置
-    int arrayIndexStart = 0;
-    if (indices.size() > dimensions.size()) {
-        // 如果索引数量大于维度数量，第一个索引可能是用于去除指针层的0
-        arrayIndexStart = indices.size() - dimensions.size();
-    }
-
-
-    for (int i = 0; i < indices.size(); ++i) {
-        int stride;
-
-        // 重新理解getelementptr的语义
-        // 对于 getelementptr [6 x [50 x i32]], ptr, i32 0, i32 %5
-        // - 第一个i32 0通常是指针层偏移，步长是整个类型的大小
-        // - 第二个i32 %5是第一个数组维度的索引，步长是后续维度的乘积
-
-        if (i == 0 && indices.size() > dimensions.size()) {
-            // 第一个索引通常是指针层偏移（通常为0）
-            stride = elementSize;
-            for (int j = 0; j < dimensions.size(); ++j) {
-                stride *= dimensions[j];
-            }
-        } else {
-            // 数组维度索引
-            int dimIndex;
-            if (indices.size() > dimensions.size()) {
-                dimIndex = i - 1; // 跳过第一个指针层索引
-            } else {
-                dimIndex = i;
-            }
-
-            stride = elementSize;
-            for (int j = dimIndex + 1; j < dimensions.size(); ++j) {
-                stride *= dimensions[j];
-            }
-        }
-
-        if (indices[i]->isConstant()) {
-            // 常量索引：直接计算偏移
-            int indexValue = sysy::dyncast<sysy::ConstantValue>(indices[i])->getInt();
-            constantOffset += indexValue * stride;
-        } else {
-            // 变量索引：记录用于后续计算
-
-            // 特殊处理：对于二维数组[6][50]的第一个维度索引，强制使用正确的步长
-            if (dimensions.size() == 2 && dimensions[0] == 6 && dimensions[1] == 50 && i == 1) {
-                stride = 50 * 4; // 强制使用正确的行步长
-            }
-
-            variableOffsets.push_back({indices[i], stride});
-        }
-    }
-
-    // 兼容原有变量名
-    int offset = constantOffset;
-    std::vector<int> vars;
-    std::vector<sysy::ConstantValue> offbases;
-    for (const auto& varOffset : variableOffsets) {
-        // 找到变量索引在原indices中的位置
-        for (int j = 0; j < indices.size(); ++j) {
-            if (indices[j] == varOffset.first) {
-                vars.push_back(j);
-                offbases.push_back(sysy::ConstantValue(varOffset.second));
-                break;
-            }
-        }
-    }
-    // 处理常量偏移
-    if (offset == 0) {
-        auto moveInst = InstructionFactory::createMove(result, basePtr);
-        moveInst->setComment("GEP with zero offset");
-        currentMBB->addInstruction(std::move(moveInst));
-    } else {
-        sysy::ConstantValue constOffsetValue(offset);
-        MachineOperand offsetOp = createOperandFromValue(&constOffsetValue);
-        auto addInst = InstructionFactory::createAdd(result, basePtr, offsetOp);
-        addInst->setComment("GEP constant offset: " + std::to_string(offset));
-        currentMBB->addInstruction(std::move(addInst));
-    }
-
-    // 处理变量偏移
-    for (int p = 0; p < vars.size(); ++p) {
-        int j = vars[p];
-        MachineOperand indexOp = createOperandFromValue(indices[j]);
-        auto tempReg = OperandFactory::createTempVirtualReg(indexOp.getRegType());
-
-        MachineOperand strideOp = createOperandFromValue(&offbases[p]);
-
-        auto mulInst = InstructionFactory::createMul(tempReg, indexOp, strideOp);
-        mulInst->setComment("GEP address calculation: index * stride");
-        currentMBB->addInstruction(std::move(mulInst));
-
-        auto addInst = InstructionFactory::createAdd(result, result, tempReg);
-        addInst->setComment("GEP address calculation");
-        currentMBB->addInstruction(std::move(addInst));
-    }
-}
-
-*/
-
 void MIRBuilder::lowerPhiInst(sysy::PhiInst *phiInst)
 {
 
@@ -1671,6 +1526,7 @@ int MIRBuilder::getOrCreateVirtualRegister(sysy::Value *val)
 
     return vreg;
 }
+
 MachineOperand MIRBuilder::createOperandFromValue(sysy::Value *val) {
     if (!val)
     {
@@ -1951,74 +1807,6 @@ void MIRBuilder::finalizeControlFlowGraph()
                 }
             }
         }
-    }
-}
-
-// ============================================================================
-// 错误处理和验证
-// ============================================================================
-
-void MIRBuilder::reportError(const std::string &message)
-{
-    DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_GEN, "MIRBuilder error: " + message);
-    throw std::runtime_error("MIRBuilder: " + message);
-}
-
-void MIRBuilder::validateInstruction(sysy::Instruction *irInst)
-{
-    if (!irInst)
-    {
-        reportError("Null instruction passed to validateInstruction");
-        return; // 添加return避免继续执行
-    }
-
-    // 验证指令的操作数
-    for (int i = 0; i < irInst->getNumOperands(); ++i)
-    { // 修正：使用int避免符号比较警告
-        sysy::Value *operand = irInst->getOperand(i);
-        if (!operand)
-        {
-            // 对于某些指令类型，null操作数可能是合法的（如无返回值函数调用）
-            if (irInst->getKind() == sysy::Value::kCall && i == 0)
-            {
-                continue; // 跳过函数调用的返回值检查
-            }
-            reportError("Instruction has null operand at index " + std::to_string(i));
-        }
-
-        // 对于基本块和函数，它们可能没有类型信息，这是正常的
-        if (operand && !operand->getType())
-        {
-            if (sysy::dyncast<sysy::BasicBlock>(operand) || 
-                sysy::dyncast<sysy::Function>(operand))
-            {
-                continue; // 基本块和函数不需要类型检查
-            }
-            reportError("Instruction operand has null type at index " + std::to_string(i));
-        }
-    }
-
-    // 验证指令的类型
-    if (!irInst->getType())
-    {
-        // 某些指令（如分支指令）可能没有返回类型
-        if (irInst->isTerminator())
-        {
-            return; // 终结指令不需要返回类型
-        }
-        reportError("Instruction has null type");
-    }
-}
-
-// ============================================================================
-// 统计和调试
-// ============================================================================
-
-void MIRBuilder::printStatistics() const
-{
-
-    if (machineModule)
-    {
     }
 }
 

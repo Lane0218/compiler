@@ -286,14 +286,6 @@ private:
     void reverseDFS(ARMBasicBlock* start, ARMBasicBlock* end,
                    std::set<ARMBasicBlock*>& visited, std::set<ARMBasicBlock*>& result,
                    const ARMControlFlowInfo& info);
-
-    /**
-     * @brief 打印控制流分析结果
-     *
-     * @param func ARM函数
-     * @param info 控制流信息
-     */
-    void printAnalysisResults(ARMFunction* func, const ARMControlFlowInfo& info);
 };
 
 } // namespace Analysis

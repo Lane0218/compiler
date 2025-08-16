@@ -7,10 +7,13 @@
 #include "passes/SimplifyCFG.h"
 #include "passes/LoopOptimization.h"
 #include "passes/ArrayStoreToLoad.h"
+#include "passes/GlobalLoadStoreOptimization.h"
 #include "passes/TailRecursionElimination.h"
 #include "passes/FunctionInlining.h"
+#include "passes/SimplifyInstructions.h"
 // #include "passes/AutoParallelization.h"  // 文件不存在，暂时注释
 #include "passes/Parallelization/LoopParallel.h"
+#include "passes/Parallelization/LoopBodyExtract.h"
 #include "Debug.h"
 #include <iostream>
 
@@ -46,29 +49,30 @@ bool IROptimizer::optimize(sysy::Module *module) {
 }
 
 void IROptimizer::setupDefaultPasses() {
+    setupDefaultPasses(true); // 默认启用所有优化
+}
+
+void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
+    if(enableenableAllOpt){
     passManager->addPass(std::make_unique<Mem2RegPass>()); // 先运行mem2reg
-    passManager->addPass(std::make_unique<ArrayStoreToLoadPass>()); // 数组Store-to-Load传播
-    passManager->addPass(std::make_unique<TailRecursionEliminationPass>()); // 尾递归优化 - 重新启用
-    passManager->addPass(std::make_unique<FunctionInliningPass>()); // 函数内联优化 - 在常量传播之前运行
+    passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
+    //passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
+    //passManager->addPass(std::make_unique<ArrayStoreToLoadPass>()); // 数组Store-to-Load传播
     passManager->addPass(std::make_unique<CSE>()); // 公共子表达式消除
     passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
     passManager->addPass(std::make_unique<SimplifyCFG>()); // 简化控制流图 - 必须在循环优化前运行以清理CFG
-    passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
+    //passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
 
     std::cerr << "[IROptimizer] 正在添加LoopParallelPass..." << std::endl;
     passManager->addPass(std::make_unique<LoopParallelPass>());           // 集成式并行化Pass
     std::cerr << "[IROptimizer] LoopParallelPass已添加" << std::endl;
 
-    // passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除 - 暂时禁用，测试其他改进
+    passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除 - 暂时禁用，测试其他改进
 
 
 
 }
-void IROptimizer::printOptimizationSummary() const {
-    // 示例：打印优化统计信息
-    std::cout << "Total passes run: " << passManager->getPassesRun() << "\n";
-    std::cout << "Transformations applied: " << passManager->getTransformations() << "\n";
-}
+
 } // namespace IR
 
 

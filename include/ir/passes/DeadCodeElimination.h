@@ -10,7 +10,7 @@
 
 namespace IRpass {
 
-class DeadCodeElimination : public IRpass::FunctionPass {
+class DeadCodeElimination : public FunctionPass {
 private:
     int instructionsRemoved;
     int variablesRemoved;
@@ -28,7 +28,7 @@ private:
     void performDCE(sysy::Function* function);
 
 public:
-    DeadCodeElimination() : IRpass::FunctionPass("DeadCodeElimination"), 
+    DeadCodeElimination() : FunctionPass("DeadCodeElimination"), 
                            instructionsRemoved(0), variablesRemoved(0) {}
     
     bool runOnTarget(sysy::Function* function) override;

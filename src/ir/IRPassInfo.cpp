@@ -103,6 +103,11 @@ ParallelizabilityInfo* IRPassInfoManager::getParallelizabilityInfo(sysy::Functio
     if (it == mParallelizabilityInfo.end()) {
         mParallelizabilityInfo[f] = std::make_unique<ParallelizabilityInfo>(f);
         it = mParallelizabilityInfo.find(f);
+
+        // 设置LoopInfo依赖
+        auto* loopInfo = getLoopInfo(f);
+        it->second->setLoopInfo(loopInfo);
+
         // 首次创建时进行分析
         it->second->refresh();
     }

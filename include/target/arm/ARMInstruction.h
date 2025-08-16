@@ -91,11 +91,6 @@ public:
                 return "UNKNOWN";
         }
     }
-    
-    // 创建sp寄存器操作数（栈指针）
-    static ARMOperand createStackPointer() {
-        return createRegister(RegisterManager::getStackPointer(), ARMRegType::POINTER); // 使用专用的栈指针编号
-    }
 
     // 创建xzr寄存器操作数（零寄存器）
     static ARMOperand createZeroRegister() {
@@ -128,13 +123,6 @@ public:
         return op;
     }
 
-    static ARMOperand createLargeImmediate(int64_t imm) {
-        ARMOperand op;
-        op.type = ARMOperandType::LARGEIMM;
-        op.label="="+std::to_string(imm);
-        return op;
-    }
-    
     // 创建内存操作数 [base, offset]
     static ARMOperand createMemory(int baseReg, int offset = 0) {
         ARMOperand op;
@@ -246,13 +234,7 @@ public:
     
     // 获取标签名
     const std::string& getLabel() const { return label; }
-    
-    // 获取移位量
-    int getShift() const { return shift; }
-    
-    // 获取移位类型
-    int getShiftType() const { return shiftType; }
-    
+
     // 判断是否为栈指针寄存器
     bool isStackPointer() const { return RegisterManager::isStackPointer(value); }
     
@@ -261,23 +243,16 @@ public:
     
     // 判断是否为立即数操作数
     bool isImmediate() const { return type == ARMOperandType::IMMEDIATE; }
-
-    bool isLargeImmediate() const { return type == ARMOperandType::LARGEIMM; }
     
     // 判断是否为内存操作数
     bool isMemory() const { return type == ARMOperandType::MEMORY; }
     
     // 判断是否为标签操作数
     bool isLabel() const { return type == ARMOperandType::LABEL; }
-    
-    // 判断是否为条件码操作数
-    bool isCondition() const { return type == ARMOperandType::CONDITION; }
 
     bool isFrameIndex() const { return type == ARMOperandType::FRAME_INDEX; }
 
     bool isSpillSlot() const { return type == ARMOperandType::SPILL_SLOT; }
-
-    bool isAlloca() const { return ifAlloca; }
 
     void setAlloca(bool alloca) { ifAlloca=alloca; }
     
@@ -350,7 +325,6 @@ public:
     ARMCondition getCondition() const { return condition; }
     
     // 设置移位值
-    void setShift(int shiftValue) { shift = shiftValue; }
     int getShift() const { return shift; }
     
     /**
