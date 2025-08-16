@@ -10,6 +10,11 @@
 
 namespace IRpass {
 
+// 前置声明
+struct MemoryAccess;
+struct AffineIndex;
+enum class ReductionType;
+
 // 完善的循环信息结构
 struct SimpleLoopInfo {
     // 核心循环块
@@ -139,6 +144,22 @@ private:
     bool hasComplexControlFlow(const SimpleLoopInfo& loop);
     bool mayAlias(sysy::Value* addr1, sysy::Value* addr2);
     bool hasArrayIndexDependency(sysy::Value* storeAddr, sysy::Value* loadAddr);
+
+    // 新增：归约变量分析方法
+    std::vector<sysy::Value*> findReductionVariables(const SimpleLoopInfo& loop);
+    bool isReductionVariable(sysy::Value* phi, const SimpleLoopInfo& loop);
+    bool isReductionUpdate(sysy::Instruction* inst, sysy::Value* phi);
+
+    // 新增：内存访问分析方法
+    void collectMemoryAccessesFromLoop(const SimpleLoopInfo& loop, std::vector<MemoryAccess>& accesses);
+    void groupAccessesByBase(const std::vector<MemoryAccess>& accesses, std::map<sysy::Value*, std::vector<MemoryAccess*>>& baseGroups);
+    bool hasLoopCarriedDependenceInGroup(const std::vector<MemoryAccess*>& accesses, sysy::Value* inductionVar, const std::vector<sysy::Value*>& reductionVars);
+    bool isAccessToReductionVar(MemoryAccess* access, sysy::Value* reductionVar);
+
+    // 新增：循环检测方法（使用现有LoopInfo系统）
+    std::vector<SimpleLoopInfo> detectSimpleLoopsByNaming(sysy::Function* function); // 原实现重命名
+    void convertLoopToSimpleLoop(const Loop* loop, SimpleLoopInfo& simpleLoop);
+    int calculateLoopDepth(const Loop* loop);
 
     // 注意：循环层次分析应该使用现有的LoopInfo系统，而不是重新实现
 };

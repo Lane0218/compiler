@@ -36,23 +36,24 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     // 注意：即使LoopSimplify返回false（没有变化），我们仍然可以继续并行化分析
     // 因为循环可能已经是规范形式了
     std::cout << "[LoopParallel] 继续进行并行化分析..." << std::endl;
-
+/*
     std::cout << "\n[LoopParallel] 步骤2: 循环体提取..." << std::endl;
-    std::cout << "[LoopParallel] ⚠️  循环体提取已暂时关闭，仅进行循环规范化测试" << std::endl;
+    std::cout << "[LoopParallel] 启用修复后的循环体提取" << std::endl;
 
-    // 2. 循环体提取 - 暂时关闭
-    // LoopBodyExtractPass extractPass;
-    // extractPass.setPassInfoManager(passInfo); // 传递PassInfo
-    // bool extracted = extractPass.runOnTarget(function);
-    // if (!extracted) {
-    //     std::cout << "[LoopParallel] 循环体提取未发现可并行化的循环" << std::endl;
-    //     return false;
-    // }
 
-    // 获取提取的循环信息 - 暂时关闭
-    // extractedLoops = extractPass.getExtractedLoops();
-    // stats.totalLoopsAnalyzed = extractedLoops.size();
-    stats.totalLoopsAnalyzed = 0;
+
+
+    // 2. 循环体提取 - 使用修复后的实现
+    LoopBodyExtractPass extractPass;
+    extractPass.setPassInfoManager(passInfo); // 传递PassInfo
+    bool extracted = extractPass.runOnTarget(function);
+
+    // 获取提取的循环信息
+    extractedLoops = extractPass.getExtractedLoops();
+    stats.totalLoopsAnalyzed = extractedLoops.size();
+
+    std::cout << "[LoopParallel] 循环体提取结果: " << (extracted ? "成功" : "无变化") << std::endl;
+    std::cout << "[LoopParallel] 分析了 " << stats.totalLoopsAnalyzed << " 个循环" << std::endl;
 
     std::cout << "\n[LoopParallel] 步骤3: 生成并行调度代码..." << std::endl;
     std::cout << "[LoopParallel] ⚠️  并行调度代码生成已暂时关闭" << std::endl;
@@ -99,6 +100,7 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     std::cout << "[LoopParallel] 结果: ✅ 循环规范化成功" << std::endl;
 
     return simplified; // 返回循环规范化的结果
+    */
 }
 
 // 实现头文件中声明的createRuntimeFunctionDeclarations方法
