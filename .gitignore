@@ -90,3 +90,7 @@ temp_file/test_results/performance_statistics.csv
 # 例外规则
 !/.vscode*
 !sylib/libsysy.a
+
+*.json
+*.json.backup
+*.html
