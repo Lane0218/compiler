@@ -30,6 +30,4 @@ void cloneInstructionsAt(sysy::BasicBlock* src, sysy::BasicBlock* dst,
                          std::list<std::unique_ptr<sysy::Instruction>>::iterator insertPos,
                          std::map<sysy::Value*, sysy::Value*>& valueMap);
 
-
-
 }

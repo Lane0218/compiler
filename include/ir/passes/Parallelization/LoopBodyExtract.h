@@ -6,9 +6,30 @@
 #include <vector>
 #include <map>
 #include <string>
+#include <set>
+#include <optional>
 
 using namespace sysy;
 namespace IRpass {
+
+// 简化的循环结构，用于标准化的循环
+struct SimplifiedLoop {
+    BasicBlock* header = nullptr;
+    std::vector<BasicBlock*> bodyBlocks;  // 多个循环体块
+    BasicBlock* latch = nullptr;          // 循环回跳块
+    BasicBlock* exit = nullptr;
+
+    // 归纳变量信息
+    Value* inductionVar = nullptr;
+    Value* startValue = nullptr;
+    Value* endValue = nullptr;
+    Value* stepValue = nullptr;
+
+    // 循环体包含的所有块
+    std::set<BasicBlock*> allBlocks;
+
+    bool isValid = false;
+};
 
 struct ExtractedParallelLoopInfo{
     Function* extractedFunc = nullptr;
@@ -29,6 +50,15 @@ private:
     std::vector<ExtractedParallelLoopInfo> extractedLoops;
     /// 查找可并行化循环（调用已有分析）
     std::vector<ParallelizationInfo> findParallelizableLoops(Function* function);
+
+    /// 分析并简化循环结构
+    std::optional<SimplifiedLoop> analyzeAndSimplifyLoop(const ParallelizationInfo& parallelInfo);
+
+    /// 检查循环是否已标准化
+    bool isStandardizedLoop(const ParallelizationInfo& parallelInfo);
+
+    /// 识别循环的各个组成块
+    bool identifyLoopBlocks(const ParallelizationInfo& parallelInfo, SimplifiedLoop& simplified);
 
     /// 将循环体提取为新的函数
     Function* extractLoopToNewFunction(const ParallelizationInfo& parallelInfo, Function* function);
@@ -52,13 +82,11 @@ private:
                                GlobalValue* payload, const std::vector<Value*>& inputs,
                                const std::vector<Value*>& outputs);
 
-    /// 克隆一条指令，并映射其操作数
-    Instruction* cloneInstructionWithMapping(Instruction* original,
-                                             std::map<Value*, Value*>& valueMap,
-                                             IRBuilder& builder);
-
     /// 用函数调用替换原循环
     void replaceLoopWithCall(const ParallelizationInfo& parallelInfo, Function* extractedFunc);
+
+    /// 删除循环块（除了 header）
+    void removeLoopBlocks(const ParallelizationInfo& parallelInfo);
 
     /// 生成新函数名
     std::string generateExtractedFunctionName();
