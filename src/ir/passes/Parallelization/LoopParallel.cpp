@@ -20,6 +20,9 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     // 重置统计信息
     stats = ParallelizationStats{};
 
+    // 初始化变化标志
+    bool changed = false;
+
     // 清空之前的结果
     candidateLoops.clear();
     parallelizationInfos.clear();
@@ -36,7 +39,7 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     // 注意：即使LoopSimplify返回false（没有变化），我们仍然可以继续并行化分析
     // 因为循环可能已经是规范形式了
     std::cout << "[LoopParallel] 继续进行并行化分析..." << std::endl;
-/*
+
     std::cout << "\n[LoopParallel] 步骤2: 循环体提取..." << std::endl;
 
     // 2. 循环体提取
@@ -52,6 +55,7 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
         extractedLoops = extractPass.getExtractedLoops();
         stats.totalLoopsAnalyzed = extractedLoops.size();
         std::cout << "[LoopParallel] 成功提取 " << extractedLoops.size() << " 个循环" << std::endl;
+        changed = true;
     }
 
     std::cout << "\n[LoopParallel] 步骤3: 生成并行调度代码..." << std::endl;
@@ -100,8 +104,7 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     std::cout << "[LoopParallel] 分析的循环数: " << stats.totalLoopsAnalyzed << std::endl;
     std::cout << "[LoopParallel] 结果: ✅ 循环并行化处理完成" << std::endl;
 
-    return simplified; // 返回循环规范化的结果
-    */
+    return changed; // 返回是否有变化
 }
 
 // 实现头文件中声明的createRuntimeFunctionDeclarations方法

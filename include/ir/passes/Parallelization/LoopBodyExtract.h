@@ -92,7 +92,8 @@ private:
     sysy::Function* createParallelBodyFunction(sysy::Function* loopBodyFunc,
                                               const SimpleLoopInfo& originalLoop,
                                               const ParallelizationInfo& parallelInfo,
-                                              sysy::Module* module);
+                                              sysy::Module* module,
+                                              const std::vector<sysy::Value*>& capturedVars);
 
     // 克隆循环体到新函数
     void cloneLoopBodyToFunction(const SimpleLoopInfo& loop, sysy::Function* targetFunc,
@@ -101,7 +102,9 @@ private:
     // 生成并行体代码
     void generateParallelBodyCode(sysy::Function* parallelFunc, sysy::Function* loopBodyFunc,
                                  const ParallelizationInfo& parallelInfo,
-                                 const SimpleLoopInfo& originalLoop);
+                                 const SimpleLoopInfo& originalLoop,
+                                 const std::vector<sysy::Value*>& capturedVars,
+                                 sysy::Module* module);
     
     // 处理归约变量
     void handleReductionVariables(sysy::Function* parallelFunc, 
@@ -196,6 +199,15 @@ private:
     // 参数存储和传递机制（参考reference实现）
     sysy::Value* createGlobalParameterStorage(sysy::Module* module, sysy::Value* parameter);
     void fixGivPhiNode(sysy::Value* giv, sysy::Value* callInst, const SimpleLoopInfo& loop);
+
+    // 循环边界分析
+    std::pair<sysy::Value*, sysy::Value*> analyzeLoopBounds(const SimpleLoopInfo& loop);
+
+    // 修复统一出口的返回值
+    void fixExitBlockReturnValue(sysy::BasicBlock* exitBlock, sysy::Value* parallelCallResult, const SimpleLoopInfo& loop);
+
+    // 替换统一出口块中对PHI节点的引用为并行体函数调用结果
+    void replacePhiUsageWithParallelResult(sysy::BasicBlock* exitBlock, sysy::Value* parallelCallResult, const SimpleLoopInfo& loop);
 
 
 
