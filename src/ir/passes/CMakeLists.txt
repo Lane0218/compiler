@@ -51,7 +51,16 @@ set(IR_PASSES_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/passes/Parallelization/LoopSimplify.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/Parallelization/LoopBodyExtract.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/Parallelization/LoopSplit.h
-    # ${CMAKE_SOURCE_DIR}/include/ir/passes/Parallelization/LoopParallel.h  # 暂时禁用
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/Parallelization/LoopParallel.h  # 暂时禁用
+)
+
+set(IR_PASSES_SOURCES
+    ${IR_PASSES_SOURCES}
+    ${CMAKE_SOURCE_DIR}/src/ir/passes/DeadCodeElimination.cpp
+    ${CMAKE_SOURCE_DIR}/src/ir/passes/CommonSubexpressionElimination.cpp
+    ${CMAKE_SOURCE_DIR}/src/ir/passes/Mem2Reg.cpp
+    ${CMAKE_SOURCE_DIR}/src/ir/passes/SCCP.cpp
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/Parallelization/LoopParallel.h  # 暂时禁用
 )
 
 # 创建静态库

@@ -1684,7 +1684,10 @@ public:
     bool isExternal() const {
         return external;
     }
-
+    Module *getParent() const{
+        return parent;
+    }
+    
     Type *getReturnType() const
     {
         return getType()->as<FunctionType>()->getReturnType();

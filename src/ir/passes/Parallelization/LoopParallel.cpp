@@ -53,7 +53,7 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     } else {
         std::cout << "[LoopParallel] 循环分裂已禁用，跳过..." << std::endl;
     }
-/*
+
     std::cout << "\n[LoopParallel] 步骤2: 循环体提取..." << std::endl;
 
     // 2. 循环体提取
@@ -118,7 +118,7 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     std::cout << "[LoopParallel] 结果: ✅ 循环并行化处理完成" << std::endl;
 
     return simplified; // 返回循环规范化的结果
-    */
+
 
     // 暂时返回true表示处理完成
     return true;
