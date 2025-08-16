@@ -261,8 +261,12 @@ static bool performInterchange(Loop* outerLoop, Loop* innerLoop) {
     std::cout << "[LoopInterchange] 保存原始归纳变量信息" << std::endl;
     g_originalOuterLoop = outerLoop;
     g_originalInnerLoop = innerLoop;
-    g_originalOuterLoopInfo = IRpass::analyzeLoopInstructions(outerLoop);
-    g_originalInnerLoopInfo = IRpass::analyzeLoopInstructions(innerLoop);
+
+    // 创建ParallelizabilityInfo实例来分析归纳变量
+    auto* function = outerLoop->header->getParent();
+    ParallelizabilityInfo parallelInfo(function);
+    g_originalOuterLoopInfo = parallelInfo.analyzeLoopInstructions(outerLoop);
+    g_originalInnerLoopInfo = parallelInfo.analyzeLoopInstructions(innerLoop);
 
     std::cout << "[LoopInterchange] 外层循环归纳变量数量: " << g_originalOuterLoopInfo.inductionVars.size() << std::endl;
     std::cout << "[LoopInterchange] 内层循环归纳变量数量: " << g_originalInnerLoopInfo.inductionVars.size() << std::endl;
@@ -552,7 +556,9 @@ static LoopComponents analyzeLoopComponents(Loop* loop) {
         std::cout << "[LoopInterchange] 使用已保存的内层循环归纳变量信息" << std::endl;
     } else {
         // 如果不是原始的两个循环，则重新分析
-        components.instInfo = IRpass::analyzeLoopInstructions(loop);
+        auto* function = loop->header->getParent();
+        ParallelizabilityInfo parallelInfo(function);
+        components.instInfo = parallelInfo.analyzeLoopInstructions(loop);
         std::cout << "[LoopInterchange] 重新分析未知循环的归纳变量信息" << std::endl;
     }
 

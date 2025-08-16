@@ -36,19 +36,65 @@ struct PhiAnalysisResult {
     std::vector<std::string> analysisReasons; // 分析结果说明
 };
 
+// 归纳变量信息结构
+struct InductionVariableInfo {
+    sysy::PhiInst* phi = nullptr;           // 归纳变量的PHI节点
+    sysy::Value* initValue = nullptr;       // 初始值
+    sysy::Value* stepValue = nullptr;       // 步长值
+    sysy::Instruction* stepInst = nullptr;  // 步长计算指令
+    sysy::Value* boundValue = nullptr;      // 边界值 - 结束值
+    sysy::Instruction* cmpInst = nullptr;   // 比较指令
+    bool isValid = false;                   // 是否有效
+
+    void print(std::ostream& os) const {
+        os << "InductionVariableInfo:\n";
+        os << "  phi: " << (phi ? phi->getName() : "null") << "\n";
+        os << "  initValue: " << (initValue ? initValue->getName() : "null") << "\n";
+        os << "  stepValue: " << (stepValue ? stepValue->getName() : "null") << "\n";
+        os << "  stepInst: " << (stepInst ? stepInst->getName() : "null") << "\n";
+        os << "  boundValue: " << (boundValue ? boundValue->getName() : "null") << "\n";
+        os << "  cmpInst: " << (cmpInst ? cmpInst->getName() : "null") << "\n";
+        os << "  isValid: " << (isValid ? "true" : "false") << "\n";
+    }
+};
+
+// 循环相关指令信息结构
+struct LoopInstructionInfo {
+    std::vector<InductionVariableInfo> inductionVars;  // 归纳变量列表
+    std::vector<sysy::PhiInst*> otherPhis;            // 其他PHI节点
+    std::vector<sysy::Instruction*> bodyInsts;        // 循环体指令
+    bool isValid = false;                             // 是否有效
+
+    void print(std::ostream& os) const {
+        os << "LoopInstructionInfo:\n";
+        os << "  inductionVars: " << inductionVars.size() << " variables\n";
+        for (size_t i = 0; i < inductionVars.size(); ++i) {
+            os << "  [" << i << "] ";
+            inductionVars[i].print(os);
+        }
+        os << "  otherPhis: " << otherPhis.size() << " phi nodes\n";
+        os << "  bodyInsts: " << bodyInsts.size() << " instructions\n";
+        os << "  isValid: " << (isValid ? "true" : "false") << "\n";
+    }
+};
+
 // 并行化分析结果,对于loop
 struct ParallelizationInfo {
     bool isParallelizable = false;
     ParallelStrategy strategy = ParallelStrategy::None;
 
     // 变量分类
-    std::vector<const Value*> inductionVars;  // 归纳变量
+   // std::vector<const Value*> inductionVars;  // 归纳变量
     std::vector<const Value*> reductionVars;  // 归约变量
 
     // PHI指令分析结果
     sysy::Value* inductionVar = nullptr;      // 主归纳变量
     sysy::Value* generalInductionVar = nullptr; // 通用归纳变量
     int phiCount = 0;                         // PHI指令数量
+
+    // 归纳变量详细信息
+    std::vector<InductionVariableInfo> detailedInductionVars;  // ####新的详细归纳变量信息
+    LoopInstructionInfo loopInstructionInfo;                   // 循环指令信息
 
     // 收益评估
     std::optional<int64_t> estimatedIterations;
@@ -72,6 +118,16 @@ public:
     const std::map<const BasicBlock*, ParallelizationInfo>& getAllResults() const {
         return loopResults_;
     }
+
+    // 归纳变量分析函数 - 公有接口
+    InductionVariableInfo analyzeInductionVariable(Loop* loop, sysy::PhiInst* phi);
+    LoopInstructionInfo analyzeLoopInstructions(Loop* loop);
+
+    // 循环交换时的归纳变量处理函数 - 公有接口
+    bool swapInductionVariables(const LoopInstructionInfo& outerInfo,
+                               const LoopInstructionInfo& innerInfo,
+                               sysy::BasicBlock* outerHeader,
+                               sysy::BasicBlock* innerHeader);
 
     // AnalysisInfo接口实现
     void clear() override {

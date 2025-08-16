@@ -67,7 +67,7 @@ private:
 
     // 生成并行调度代码
     void generateParallelSchedulingCode(const LoopInfo& originalLoop,
-                                       const sysy::IRpass::ExtractedParallelLoopInfo& extractedInfo,
+                                       const ExtractedParallelLoopInfo& extractedInfo,
                                        sysy::Function* function,
                                        sysy::Module* module);
 
@@ -77,7 +77,7 @@ private:
     // 生成线程创建代码
     void generateThreadCreationCode(sysy::BasicBlock* setupBlock,
                                    sysy::Function* parallelBodyFunc,
-                                   const sysy::IRpass::ExtractedParallelLoopInfo& extractedInfo);
+                                   const ExtractedParallelLoopInfo& extractedInfo);
 
     // 生成线程等待代码
     void generateThreadWaitCode(sysy::BasicBlock* waitBlock,
@@ -100,15 +100,15 @@ private:
     // 生成不同运行时的代码
     void generateCloneBasedCode(sysy::BasicBlock* launchBlock,
                                sysy::Function* parallelBodyFunc,
-                               const sysy::IRpass::ExtractedParallelLoopInfo& extractedInfo);
+                               const ExtractedParallelLoopInfo& extractedInfo);
 
     void generatePthreadCode(sysy::BasicBlock* launchBlock,
                             sysy::Function* parallelBodyFunc,
-                            const sysy::IRpass::ExtractedParallelLoopInfo& extractedInfo);
+                            const ExtractedParallelLoopInfo& extractedInfo);
 
     void generateOpenMPCode(sysy::BasicBlock* launchBlock,
                            sysy::Function* parallelBodyFunc,
-                           const sysy::IRpass::ExtractedParallelLoopInfo& extractedInfo);
+                           const ExtractedParallelLoopInfo& extractedInfo);
     
     // 辅助函数
     sysy::Function* getRuntimeFunction(const std::string& name, sysy::Module* module);
@@ -122,7 +122,7 @@ private:
     // === 内部数据结构 ===
     std::vector<LoopInfo> candidateLoops;                    // 候选循环
     std::vector<ParallelizationInfo> parallelizationInfos;   // 并行化分析结果
-    std::vector<sysy::IRpass::ExtractedParallelLoopInfo> extractedLoops;   // 提取的循环信息
+    std::vector<ExtractedParallelLoopInfo> extractedLoops;   // 提取的循环信息
 
     // 函数创建
     sysy::Function* createLoopBodyFunction(const LoopInfo& loop,
