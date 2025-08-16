@@ -36,7 +36,7 @@ struct PhiAnalysisResult {
     std::vector<std::string> analysisReasons; // 分析结果说明
 };
 
-// 并行化分析结果 - 核心数据结构
+// 并行化分析结果,对于loop
 struct ParallelizationInfo {
     bool isParallelizable = false;
     ParallelStrategy strategy = ParallelStrategy::None;
@@ -56,9 +56,6 @@ struct ParallelizationInfo {
 
     // 调试信息
     std::vector<std::string> reasons;  // 不可并行的原因
-
-    // 注意：内部依赖分析数据已移至实现文件中
-    // 外部代码无需直接访问这些实现细节
 };
 
 // 并行化分析信息类 - 继承自AnalysisInfo，集成到IRPassInfo系统

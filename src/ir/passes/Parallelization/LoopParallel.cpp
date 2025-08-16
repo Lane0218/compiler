@@ -78,6 +78,8 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     // TODO: 获取模块的正确方法
     Module* module = nullptr; // 暂时设为nullptr
     bool codeGenerated = false;
+    (void)module;        // 消除未使用变量警告
+    (void)codeGenerated; // 消除未使用变量警告
 
     // for (const auto& extractedInfo : extractedLoops) {
     //     if (extractedInfo.parallelInfo.isParallelizable) {
@@ -127,6 +129,8 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
 // 实现头文件中声明的createRuntimeFunctionDeclarations方法
 
 void LoopParallelPass::createRuntimeFunctionDeclarations(sysy::Module* module) {
+    (void)module; // 消除未使用参数警告
+
     std::cout << "[LoopParallel] 创建运行时函数声明..." << std::endl;
 
     // TODO: 创建必要的运行时函数声明
