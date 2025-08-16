@@ -68,10 +68,8 @@ public:
     std::set<sysy::BasicBlock*> exits;
     std::set<sysy::BasicBlock*> latches;
     std::set<Loop*> subLoops;
-
-    // 默认构造函数
+    
     Loop() : header(nullptr), parent(nullptr), parentLoop(nullptr) {}
-
     Loop(sysy::BasicBlock* h, sysy::Function* f)
         : header(h), parent(f), parentLoop(nullptr) {}
     

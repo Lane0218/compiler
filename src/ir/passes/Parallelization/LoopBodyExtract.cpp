@@ -135,19 +135,20 @@ std::vector<Value*> LoopBodyExtractPass::analyzeOutputValues(const Parallelizati
 GlobalValue* LoopBodyExtractPass::createGlobalPayload(Module* module,
                                                      const std::vector<Value*>& inputs,
                                                      const std::vector<Value*>& outputs) {
-    // 计算需要的存储空间（简化：每个值占用4字节）
+    // 计算需要的存储空间
     size_t totalValues = inputs.size() + outputs.size();
     if (totalValues == 0) totalValues = 1; // 至少分配1个元素
 
-    // 创建 int32 数组类型
-    Type* arrayType = Type::getArrayType(Type::getI32Type(), {totalValues});
+    // 创建 void* 指针数组类型
+    Type* voidPtrType = Type::getPointerType(Type::getVoidType());
+    Type* arrayType = Type::getArrayType(voidPtrType, {totalValues});
 
     // 创建全局变量
     std::string globalName = "loop_payload_" + std::to_string(globalPayloadCounter++);
     GlobalValue* globalVar = module->createGlobalValue(globalName, arrayType);
 
     std::cout << "[LoopBodyExtract] 创建全局payload: " << globalName
-              << " 大小: " << totalValues << " 个int32" << std::endl;
+              << " 大小: " << totalValues << " 个void*指针" << std::endl;
 
     return globalVar;
 }
@@ -175,8 +176,8 @@ Function* LoopBodyExtractPass::extractLoopToNewFunction(const ParallelizationInf
 
     // 4. 在入口块中创建参数
     BasicBlock* entryBlock = newFunc->getEntryBlock();
-    entryBlock->createArgument(Type::getI32Type(), "loop_start");
-    entryBlock->createArgument(Type::getI32Type(), "loop_end");
+    entryBlock->createArgument(Type::getI32Type(), "induc_start");
+    entryBlock->createArgument(Type::getI32Type(), "induc_end");
 
     // 5. 存储 payload 映射关系
     functionToPayload[newFunc] = payload;
@@ -283,14 +284,30 @@ void LoopBodyExtractPass::copyLoopBodyToFunction(const ParallelizationInfo& para
     std::map<Value*, Value*> valueMap;
     for (size_t i = 0; i < inputs.size(); ++i) {
         // 创建常量索引
-        Value* index = ConstantValue::get(static_cast<int>(i));
+        Value* arrayIndex = ConstantValue::get(0);      // 数组基址索引
+        Value* elementIndex = ConstantValue::get(static_cast<int>(i)); // 元素索引
 
-        // 创建 GEP 指令访问 payload[i] (简化实现)
-        std::vector<Value*> indices = {index};
-        Value* gep = builder.createLoadInst(payload, indices);
+        // 创建 GEP 指令访问 payload[0][i]
+        std::vector<Value*> indices = {arrayIndex, elementIndex};
+        Type* voidPtrType = Type::getPointerType(Type::getVoidType());
+        Value* gep = builder.createGetElementPtrInst(voidPtrType, payload, indices);
 
-        // 简化：直接使用加载的值
-        valueMap[inputs[i]] = gep;
+        // 从 payload 加载 void* 指针
+        Value* voidPtr = builder.createLoadInst(gep);
+
+        // 转换为正确的类型并加载实际值
+        Type* originalType = inputs[i]->getType();
+        if (originalType->getKind() == Type::kPointer) {
+            // 如果原始值是指针类型，直接使用（简化：假设类型兼容）
+            valueMap[inputs[i]] = voidPtr;
+        } else {
+            // 如果原始值是值类型，需要转换为指针类型再加载
+            // 简化实现：直接使用 void* 指针，假设类型兼容
+            Value* actualValue = builder.createLoadInst(voidPtr);
+            valueMap[inputs[i]] = actualValue;
+        }
+
+        std::cout << "[LoopBodyExtract] 从 payload[" << i << "] 加载参数" << std::endl;
     }
 
     // 2. 获取循环参数（loop_start, loop_end）
@@ -314,17 +331,49 @@ void LoopBodyExtractPass::copyLoopBodyToFunction(const ParallelizationInfo& para
         valueMap[parallelInfo.inductionVar] = loopStart; // 简化：直接使用loopStart
     }
 
-    // 4. 复制循环体指令（简化实现）
-    // TODO: 这里需要实际复制和转换指令
+    // 4. 复制循环体指令
+    for (BasicBlock* block : parallelInfo.loop.blocks) {
+        // 跳过循环控制相关的块
+        if (block == parallelInfo.loop.header) {   // 跳过头块
+            continue;
+        }
 
+        // 跳过出口块（出口块通常不在循环内，但为了安全起见检查一下）
+        bool isExitBlock = false;
+        for (BasicBlock* exitBlock : parallelInfo.loop.exits) {
+            if (block == exitBlock) {
+                isExitBlock = true;
+                break;
+            }
+        }
+        if (isExitBlock) {
+            continue;
+        }
+
+        std::cout << "[LoopBodyExtract] 复制循环体块: " << block->getName() << std::endl;
+        auto insertPos = entryBlock->getInstructions().end();
+        cloneInstructionsAt(block, entryBlock, insertPos, valueMap);
+    }
     // 5. 将输出值存储到 payload（如果有输出）
     for (size_t i = 0; i < outputs.size(); ++i) {
         size_t outputOffset = inputs.size() + i;
-        Value* index = ConstantValue::get(static_cast<int>(outputOffset));
+        Value* arrayIndex = ConstantValue::get(0);
+        Value* elementIndex = ConstantValue::get(static_cast<int>(outputOffset));
 
-        // 简化：暂时跳过输出值存储
-        // TODO: 实现实际的输出值计算和存储
-        (void)index; // 避免未使用变量警告
+        // 创建 GEP 指令访问 payload[0][outputOffset]
+        std::vector<Value*> indices = {arrayIndex, elementIndex};
+        Type* voidPtrType = Type::getPointerType(Type::getVoidType());
+        Value* gep = builder.createGetElementPtrInst(voidPtrType, payload, indices);
+
+        // 获取计算出的输出值（从 valueMap 中查找）
+        Value* outputValue = valueMap[outputs[i]];
+        if (outputValue) {
+            // 简化：直接存储指针值
+            builder.createStoreInst(outputValue, gep);
+            std::cout << "[LoopBodyExtract] 存储输出值到 payload[" << outputOffset << "]" << std::endl;
+        } else {
+            std::cout << "[LoopBodyExtract] 警告: 找不到输出值 " << i << std::endl;
+        }
     }
 
     // 6. 添加返回指令
@@ -333,16 +382,6 @@ void LoopBodyExtractPass::copyLoopBodyToFunction(const ParallelizationInfo& para
     std::cout << "[LoopBodyExtract] 循环体复制完成" << std::endl;
 }
 
-Instruction* LoopBodyExtractPass::cloneInstructionWithMapping(Instruction* original,
-                                                            std::map<Value*, Value*>& valueMap,
-                                                            IRBuilder& builder) {
-    (void)original;  // 消除未使用参数警告
-    (void)valueMap;  // 消除未使用参数警告
-    (void)builder;   // 消除未使用参数警告
-
-    // 简化实现：暂时返回nullptr
-    return nullptr;
-}
 
 void LoopBodyExtractPass::replaceLoopWithCall(const ParallelizationInfo& parallelInfo,
                                              Function* extractedFunc) {
@@ -369,21 +408,33 @@ void LoopBodyExtractPass::replaceLoopWithCall(const ParallelizationInfo& paralle
 
     // 2. 存储输入参数到 payload
     for (size_t i = 0; i < inputs.size(); ++i) {
-        Value* index = ConstantValue::get(static_cast<int>(i));
-        std::vector<Value*> indices = {index};
-        builder.createStoreInst(inputs[i], payload, indices);
+        Value* arrayIndex = ConstantValue::get(0);
+        Value* elementIndex = ConstantValue::get(static_cast<int>(i));
+
+        // 创建 GEP 指令访问 payload[0][i]
+        std::vector<Value*> indices = {arrayIndex, elementIndex};
+        Type* voidPtrType = Type::getPointerType(Type::getVoidType());
+        Value* gep = builder.createGetElementPtrInst(voidPtrType, payload, indices);
+
+        // 存储参数值
+        Value* inputValue = inputs[i];
+        if (inputValue->getType()->getKind() == Type::kPointer) {
+            // 如果是指针类型，直接存储
+            builder.createStoreInst(inputValue, gep);
+        } else {
+            // 如果是值类型，需要先分配内存存储值，再存储地址
+            Value* allocaInst = builder.createAllocaInst(inputValue->getType(), {}, "input_alloca");
+            builder.createStoreInst(inputValue, allocaInst);
+            builder.createStoreInst(allocaInst, gep);
+        }
+
+        std::cout << "[LoopBodyExtract] 存储输入参数到 payload[" << i << "]" << std::endl;
     }
 
     // 3. 准备循环边界参数
-    Value* loopStart = ConstantValue::get(0);  // 简化：从0开始
-    Value* loopEnd = ConstantValue::get(100);  // 简化：固定结束值
-
-    // TODO: 从实际的循环分析中获取正确的边界值
-    if (parallelInfo.inductionVar) {
-        // 这里应该分析实际的循环边界
-        // loopStart = ...;
-        // loopEnd = ...;
-    }
+    auto incudtionInfo=parallelInfo.detailedInductionVars[0];
+    Value* loopStart = incudtionInfo.initValue;  // 简化：从0开始
+    Value* loopEnd = incudtionInfo.boundValue;  // 简化：固定结束值
 
     // 4. 创建函数调用
     std::vector<Value*> callArgs = {loopStart, loopEnd};
@@ -393,18 +444,55 @@ void LoopBodyExtractPass::replaceLoopWithCall(const ParallelizationInfo& paralle
     // 5. 从 payload 读取输出值（如果有）
     for (size_t i = 0; i < outputs.size(); ++i) {
         size_t outputOffset = inputs.size() + i;
-        Value* index = ConstantValue::get(static_cast<int>(outputOffset));
-        std::vector<Value*> indices = {index};
-        Value* loadedValue = builder.createLoadInst(payload, indices);
+        Value* arrayIndex = ConstantValue::get(0);
+        Value* elementIndex = ConstantValue::get(static_cast<int>(outputOffset));
+
+        // 创建 GEP 指令访问 payload[0][outputOffset]
+        std::vector<Value*> indices = {arrayIndex, elementIndex};
+        Type* voidPtrType = Type::getPointerType(Type::getVoidType());
+        Value* gep = builder.createGetElementPtrInst(voidPtrType, payload, indices);
+
+        // 从 payload 加载输出值
+        Value* loadedPtr = builder.createLoadInst(gep);
+
+        // 如果输出值是值类型，需要再次加载
+        Type* outputType = outputs[i]->getType();
+        Value* finalValue;
+        if (outputType->getKind() == Type::kPointer) {
+            finalValue = loadedPtr;
+        } else {
+            finalValue = builder.createLoadInst(loadedPtr);
+        }
 
         // 替换原来的值的所有使用
-        outputs[i]->replaceAllUsesWith(loadedValue);
+        outputs[i]->replaceAllUsesWith(finalValue);
+
+        std::cout << "[LoopBodyExtract] 从 payload[" << outputOffset << "] 读取输出值" << std::endl;
     }
 
-    // 6. 清除原循环的其他指令（简化：只保留调用）
-    // TODO: 实际应该更仔细地处理控制流
+    // 6. 删除原循环的所有块（除了 header，header 已经被修改为包含函数调用）
+    removeLoopBlocks(parallelInfo);
 
     std::cout << "[LoopBodyExtract] 循环替换为函数调用完成" << std::endl;
+}
+
+void LoopBodyExtractPass::removeLoopBlocks(const ParallelizationInfo& parallelInfo) {
+    // 收集要删除的循环块（除了 header，因为 header 现在包含函数调用）
+    std::vector<BasicBlock*> blocksToRemove;
+
+    for (BasicBlock* block : parallelInfo.loop.blocks) {
+        if (block != parallelInfo.loop.header) {
+            blocksToRemove.push_back(block);
+        }
+    }
+
+    // 使用 IRUtils 中的安全删除函数
+    for (BasicBlock* block : blocksToRemove) {
+        std::cout << "[LoopBodyExtract] 删除循环块: " << block->getName() << std::endl;
+        removeBasicBlockSafe(block);
+    }
+
+    std::cout << "[LoopBodyExtract] 删除了 " << blocksToRemove.size() << " 个循环块" << std::endl;
 }
 
 std::string LoopBodyExtractPass::generateExtractedFunctionName() {

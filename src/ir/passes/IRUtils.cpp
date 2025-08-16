@@ -725,12 +725,4 @@ void removePhiIncomingFrom(sysy::BasicBlock* block, sysy::BasicBlock* pred) {
     }
 }
 
-
-
-
-
-
-
-
-
 } // namespace IRpass
