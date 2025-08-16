@@ -1112,36 +1112,76 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
     }
     case MIR::MachineOpcode::STORE:
     {
-        // 普通内存存储
-        auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
-
         // 添加源寄存器和目标内存地址
         if (mirInst->getNumOperands() >= 2)
         {
             auto src = convertOperand(mirInst->getOperand(0), func); // 源寄存器
             auto dst = convertOperand(mirInst->getOperand(1), func); // 目标内存地址
 
-            // 检查目标内存操作数的偏移量是否超出ARM64立即数范围
-            if (dst.isMemory())
-            {
-                int offset = dst.getOffset();
-                // ARM64 STR指令的偏移量范围：-256到+252（4字节对齐）
-                if (offset < -256 || offset > 252 || (offset % 4 != 0))
-                {
-                    // 偏移量超出范围，需要分解为基址+偏移量（64位地址计算）
-                    int baseReg = dst.getValue();
+            // 特殊处理：如果源操作数是alloca变量且目标是全局变量的内存地址
+            // 这种情况下需要存储alloca变量的地址而不是值
+            const auto& srcMirOp = mirInst->getOperand(0);
+            bool isAllocaToGlobalStore = false;
+
+            if (srcMirOp.getType() == MIR::OperandType::Register) {
+                int srcRegNum = srcMirOp.getRegister();
+                bool srcIsAlloca = func && func->isAllocaVReg(srcRegNum);
+
+                if (srcIsAlloca && dst.isMemory()) {
+                    // 这是alloca变量地址存储到全局变量的情况
+                    isAllocaToGlobalStore = true;
+
+                    // 生成计算alloca地址的指令：SUB tempReg, x29, FrameIndex
                     int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
 
-                    // 1. 计算新的基址：ADD tempReg, baseReg, #offset
-                    if (offset >= -4095 && offset <= 4095)
+                    auto subInst = std::make_unique<ARMInstruction>(ARMInstrType::SUB);
+                    subInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                    subInst->addOperand(ARMOperand::createRegister(RegisterManager::getFramePointerRegister(), ARMRegType::POINTER)); // x29
+
+                    // 使用FrameIndex占位符，实际偏移量会在后续阶段计算
+                    // 获取alloca变量对应的frameIndex
+                    int frameIndex = func->getFrameIndexForVReg(srcRegNum);
+                    if (frameIndex == -1) {
+                        Utils::Debug::error("无法找到alloca变量对应的frameIndex: vreg" + std::to_string(srcRegNum));
+                        return {}; // 返回空的指令向量
+                    }
+                    subInst->addOperand(ARMOperand::createFIOPerand(frameIndex)); // 使用正确的FrameIndex占位符
+
+                    armInsts.push_back(std::move(subInst));
+
+                    // 生成STR指令存储地址
+                    auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
+                    strInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                    strInst->addOperand(dst);
+                    armInsts.push_back(std::move(strInst));
+                }
+            }
+
+            if (!isAllocaToGlobalStore) {
+                // 普通内存存储
+                auto strInst = std::make_unique<ARMInstruction>(ARMInstrType::STR);
+
+                // 检查目标内存操作数的偏移量是否超出ARM64立即数范围
+                if (dst.isMemory())
+                {
+                    int offset = dst.getOffset();
+                    // ARM64 STR指令的偏移量范围：-256到+252（4字节对齐）
+                    if (offset < -256 || offset > 252 || (offset % 4 != 0))
                     {
-                        if (offset >= 0)
+                        // 偏移量超出范围，需要分解为基址+偏移量（64位地址计算）
+                        int baseReg = dst.getValue();
+                        int tempReg = RegisterManager::allocateARMTempRegister(Target::ARM::ARMRegType::POINTER);
+
+                        // 1. 计算新的基址：ADD tempReg, baseReg, #offset
+                        if (offset >= -4095 && offset <= 4095)
                         {
-                            auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
-                            addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
-                            addInst->addOperand(ARMOperand::createRegister(baseReg, ARMRegType::POINTER));
-                            addInst->addOperand(ARMOperand::createImmediate(offset));
-                            armInsts.push_back(std::move(addInst));
+                            if (offset >= 0)
+                            {
+                                auto addInst = std::make_unique<ARMInstruction>(ARMInstrType::ADD);
+                                addInst->addOperand(ARMOperand::createRegister(tempReg, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createRegister(baseReg, ARMRegType::POINTER));
+                                addInst->addOperand(ARMOperand::createImmediate(offset));
+                                armInsts.push_back(std::move(addInst));
                         }
                         else
                         {
@@ -1206,11 +1246,11 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMemoryInst(co
                 {
                     strInst->addOperand(src);
                 }
+                }
+                strInst->addOperand(dst);
+                armInsts.push_back(std::move(strInst));
             }
-            strInst->addOperand(dst);
         }
-
-        armInsts.push_back(std::move(strInst));
         break;
     }
     case MIR::MachineOpcode::ADRP:
