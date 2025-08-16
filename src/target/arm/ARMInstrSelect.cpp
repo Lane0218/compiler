@@ -2200,8 +2200,8 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectMoveInst(cons
                             movInst->addOperand(src);
 
                             // *** 调试信息 ***
-                            std::cout << "[DEBUG] Generated MOV instruction: "
-                                      << "dst=" << dst.getValue() << " src=" << src.getValue() << std::endl;
+                            // std::cout << "[DEBUG] Generated MOV instruction: "
+                            //           << "dst=" << dst.getValue() << " src=" << src.getValue() << std::endl;
 
                             armInsts.push_back(std::move(movInst));
                         }

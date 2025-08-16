@@ -263,15 +263,15 @@ namespace ARM
         }
 
         // *** 新增：2. 预着色函数参数、返回值和调用参数（在收集虚拟寄存器之后） ***
-        std::cout << "[DEBUG] Starting precoloring for function: " << func->getName() << std::endl;
-        std::cout << "[DEBUG] Collected " << intVRegs.size() << " int vregs, " << fpVRegs.size() << " fp vregs" << std::endl;
+        // std::cout << "[DEBUG] Starting precoloring for function: " << func->getName() << std::endl;
+        // std::cout << "[DEBUG] Collected " << intVRegs.size() << " int vregs, " << fpVRegs.size() << " fp vregs" << std::endl;
 
         precolorFunctionArguments(func);
         precolorReturnValues(func);        // 处理函数自身返回值
         precolorCallReturnValues(func);    // 处理函数调用返回值
         precolorCallArguments(func);
 
-        std::cout << "[DEBUG] After precoloring: " << precoloredVRegs.size() << " vregs precolored" << std::endl;
+        // std::cout << "[DEBUG] After precoloring: " << precoloredVRegs.size() << " vregs precolored" << std::endl;
 
         // 3. 构建干涉图（分别为整数和浮点寄存器）
         buildInterferenceGraph(func, livenessInfo, cfInfo);
@@ -282,14 +282,14 @@ namespace ARM
         std::set<int> fpVRegsToAllocate = fpVRegs;
 
         // *** 新增：从待分配集合中排除预着色的寄存器 ***
-        std::cout << "[DEBUG] Excluding precolored vregs from allocation:" << std::endl;
+        // std::cout << "[DEBUG] Excluding precolored vregs from allocation:" << std::endl;
         for (int precoloredVReg : precoloredVRegs) {
-            std::cout << "[DEBUG] Excluding vreg " << precoloredVReg << std::endl;
+            // std::cout << "[DEBUG] Excluding vreg " << precoloredVReg << std::endl;
             intVRegsToAllocate.erase(precoloredVReg);
             fpVRegsToAllocate.erase(precoloredVReg);
         }
-        std::cout << "[DEBUG] After exclusion: " << intVRegsToAllocate.size() << " int vregs, "
-                  << fpVRegsToAllocate.size() << " fp vregs to allocate" << std::endl;
+        // std::cout << "[DEBUG] After exclusion: " << intVRegsToAllocate.size() << " int vregs, "
+                //   << fpVRegsToAllocate.size() << " fp vregs to allocate" << std::endl;
 
         // 5. 分别进行图着色
         bool intSuccess = true;
@@ -306,12 +306,12 @@ namespace ARM
         }
 
         // *** 调试信息：输出最终的颜色分配结果 ***
-        std::cout << "[DEBUG] Final color mapping for function " << func->getName() << ":" << std::endl;
+        // std::cout << "[DEBUG] Final color mapping for function " << func->getName() << ":" << std::endl;
         for (const auto& [vreg, physReg] : colorMapping) {
-            std::cout << "[DEBUG] vreg " << vreg << " -> physReg " << physReg << std::endl;
+            // std::cout << "[DEBUG] vreg " << vreg << " -> physReg " << physReg << std::endl;
         }
         for (const auto& [vreg, physReg] : fpColorMapping) {
-            std::cout << "[DEBUG] fp vreg " << vreg << " -> physReg " << physReg << std::endl;
+            // std::cout << "[DEBUG] fp vreg " << vreg << " -> physReg " << physReg << std::endl;
         }
 
         return intSuccess && fpSuccess;
@@ -1232,8 +1232,8 @@ namespace ARM
                 if (hasVirtualReg)
                 {
                     // *** 调试信息：显示正在处理的指令 ***
-                    std::cout << "[DEBUG] Processing instruction with virtual registers: "
-                              << static_cast<int>(armInst->getType()) << std::endl;
+                    // std::cout << "[DEBUG] Processing instruction with virtual registers: "
+                            //   << static_cast<int>(armInst->getType()) << std::endl;
 
                     // 复制指令并替换成功分配的虚拟寄存器
                     auto newInst = std::make_unique<ARMInstruction>(armInst->getType());
@@ -1265,7 +1265,7 @@ namespace ARM
                                     Target::ARM::ARMRegType vregType = RegisterManager::getRegisterType(vreg);
 
                                     // *** 调试信息 ***
-                                    std::cout << "[DEBUG] Replacing vreg " << vreg << " with physReg " << physReg << std::endl;
+                                    // std::cout << "[DEBUG] Replacing vreg " << vreg << " with physReg " << physReg << std::endl;
 
                                     // 检查类型一致性，如果不一致则使用虚拟寄存器的类型
                                     Target::ARM::ARMRegType finalType = originalType;
@@ -1308,7 +1308,7 @@ namespace ARM
 
                     //     if (dst.isRegister() && src.isRegister() &&
                     //         dst.getValue() == src.getValue() && dst.getRegType() == src.getRegType()) {
-                    //         std::cout << "[DEBUG] Skipping redundant MOV instruction: "
+                    //         // std::cout << "[DEBUG] Skipping redundant MOV instruction: "
                     //                   << dst.getValue() << " -> " << src.getValue() << std::endl;
                     //         shouldSkipInstruction = true;
                     //     }
@@ -1347,7 +1347,7 @@ namespace ARM
     // ===== 预着色机制实现 =====
 
     void ARMRegisterAllocator::precolorFunctionArguments(ARMFunction* func) {
-        std::cout << "[DEBUG] precolorFunctionArguments called for function: " << func->getName() << std::endl;
+        // std::cout << "[DEBUG] precolorFunctionArguments called for function: " << func->getName() << std::endl;
 
         precoloredVRegs.clear();
         argumentVRegMapping.clear();
@@ -1355,7 +1355,7 @@ namespace ARM
         // 获取MIR函数信息
         const MIR::MachineFunction* mirFunc = func->getMIRFunction();
         if (!mirFunc) {
-            std::cout << "[DEBUG] No MIR function found, skipping argument precoloring" << std::endl;
+            // std::cout << "[DEBUG] No MIR function found, skipping argument precoloring" << std::endl;
             return;  // 没有MIR函数信息，跳过预着色
         }
 
@@ -1363,8 +1363,8 @@ namespace ARM
         const auto& parameterVRegs = mirFunc->getParameterVRegs();     // 有序的寄存器参数虚拟寄存器列表
         const auto& parameterTypes = mirFunc->getParameterTypes();     // 有序的参数类型列表
 
-        std::cout << "[DEBUG] Found " << parameterVRegs.size() << " parameter vregs" << std::endl;
-        std::cout << "[DEBUG] Found " << parameterTypes.size() << " parameter types" << std::endl;
+        // std::cout << "[DEBUG] Found " << parameterVRegs.size() << " parameter vregs" << std::endl;
+        // std::cout << "[DEBUG] Found " << parameterTypes.size() << " parameter types" << std::endl;
 
         // 按参数顺序进行精确预着色
         int intArgIndex = 0;
@@ -1427,96 +1427,96 @@ namespace ARM
     }
 
     void ARMRegisterAllocator::precolorReturnValues(ARMFunction* func) {
-        std::cout << "[DEBUG] precolorReturnValues called for function: " << func->getName() << std::endl;
+        // std::cout << "[DEBUG] precolorReturnValues called for function: " << func->getName() << std::endl;
 
         // 获取MIR函数信息
         const MIR::MachineFunction* mirFunc = func->getMIRFunction();
         if (!mirFunc) {
-            std::cout << "[DEBUG] No MIR function found, skipping return value precoloring" << std::endl;
+            // std::cout << "[DEBUG] No MIR function found, skipping return value precoloring" << std::endl;
             return;  // 没有MIR函数信息，跳过预着色
         }
 
         // 获取返回值虚拟寄存器列表
         const auto& returnValueVRegs = mirFunc->getReturnValueVRegs();
-        std::cout << "[DEBUG] Found " << returnValueVRegs.size() << " return value vregs" << std::endl;
+        // std::cout << "[DEBUG] Found " << returnValueVRegs.size() << " return value vregs" << std::endl;
 
         // 获取函数返回类型
         RegisterType returnType = mirFunc->getReturnType();
-        std::cout << "[DEBUG] Function return type: " << (returnType == RegisterType::FLOAT ? "FLOAT" :
-                     returnType == RegisterType::INTEGER ? "INTEGER" : "POINTER") << std::endl;
+        // std::cout << "[DEBUG] Function return type: " << (returnType == RegisterType::FLOAT ? "FLOAT" :
+                    //  returnType == RegisterType::INTEGER ? "INTEGER" : "POINTER") << std::endl;
 
         for (int vreg : returnValueVRegs) {
-            std::cout << "[DEBUG] Precoloring return value vreg " << vreg;
+            // std::cout << "[DEBUG] Precoloring return value vreg " << vreg;
 
             // 根据函数返回类型预着色到对应的返回值寄存器
             if (returnType == RegisterType::FLOAT) {
                 int physReg = RegisterManager::getReturnRegister(true);  // V0
                 fpColorMapping[vreg] = physReg;
                 precoloredVRegs.insert(vreg);
-                std::cout << " to V0 (physReg " << physReg << ")" << std::endl;
+                // std::cout << " to V0 (physReg " << physReg << ")" << std::endl;
             } else {
                 int physReg = RegisterManager::getReturnRegister(false); // X0
                 colorMapping[vreg] = physReg;
                 precoloredVRegs.insert(vreg);
-                std::cout << " to X0 (physReg " << physReg << ")" << std::endl;
+                // std::cout << " to X0 (physReg " << physReg << ")" << std::endl;
             }
         }
 
-        std::cout << "[DEBUG] Total precolored vregs: " << precoloredVRegs.size() << std::endl;
+        // std::cout << "[DEBUG] Total precolored vregs: " << precoloredVRegs.size() << std::endl;
     }
 
     void ARMRegisterAllocator::precolorCallReturnValues(ARMFunction* func) {
-        std::cout << "[DEBUG] precolorCallReturnValues called for function: " << func->getName() << std::endl;
+        // std::cout << "[DEBUG] precolorCallReturnValues called for function: " << func->getName() << std::endl;
 
         // 获取MIR函数信息
         const MIR::MachineFunction* mirFunc = func->getMIRFunction();
         if (!mirFunc) {
-            std::cout << "[DEBUG] No MIR function found, skipping call return value precoloring" << std::endl;
+            // std::cout << "[DEBUG] No MIR function found, skipping call return value precoloring" << std::endl;
             return;  // 没有MIR函数信息，跳过预着色
         }
 
         // 获取函数调用返回值虚拟寄存器列表
         const auto& callReturnValueVRegs = mirFunc->getCallReturnValueVRegs();
-        std::cout << "[DEBUG] Found " << callReturnValueVRegs.size() << " call return value vregs" << std::endl;
+        // std::cout << "[DEBUG] Found " << callReturnValueVRegs.size() << " call return value vregs" << std::endl;
 
         for (const auto& [vreg, regType] : callReturnValueVRegs) {
-            std::cout << "[DEBUG] Precoloring call return value vreg " << vreg;
+            // std::cout << "[DEBUG] Precoloring call return value vreg " << vreg;
 
             // 根据记录的返回类型预着色到对应的返回值寄存器
             if (regType == MIR::VRegType::FLOAT) {
                 int physReg = RegisterManager::getReturnRegister(true);  // V0
                 fpColorMapping[vreg] = physReg;
                 precoloredVRegs.insert(vreg);
-                std::cout << " to V0 (physReg " << physReg << ")" << std::endl;
+                // std::cout << " to V0 (physReg " << physReg << ")" << std::endl;
             } else {
                 int physReg = RegisterManager::getReturnRegister(false); // X0
                 colorMapping[vreg] = physReg;
                 precoloredVRegs.insert(vreg);
-                std::cout << " to X0 (physReg " << physReg << ")" << std::endl;
+                // std::cout << " to X0 (physReg " << physReg << ")" << std::endl;
             }
         }
 
-        std::cout << "[DEBUG] Total call return value precolored vregs: " << callReturnValueVRegs.size() << std::endl;
+        // std::cout << "[DEBUG] Total call return value precolored vregs: " << callReturnValueVRegs.size() << std::endl;
     }
 
     void ARMRegisterAllocator::precolorCallArguments(ARMFunction* func) {
-        std::cout << "[DEBUG] precolorCallArguments called for function: " << func->getName() << std::endl;
+        // std::cout << "[DEBUG] precolorCallArguments called for function: " << func->getName() << std::endl;
 
         // 获取MIR函数信息
         const MIR::MachineFunction* mirFunc = func->getMIRFunction();
         if (!mirFunc) {
-            std::cout << "[DEBUG] No MIR function found, skipping call argument precoloring" << std::endl;
+            // std::cout << "[DEBUG] No MIR function found, skipping call argument precoloring" << std::endl;
             return;  // 没有MIR函数信息，跳过预着色
         }
 
         // 获取函数调用列表（按函数调用分组）
         const auto& functionCalls = mirFunc->getFunctionCalls();
-        std::cout << "[DEBUG] Found " << functionCalls.size() << " function calls" << std::endl;
+        // std::cout << "[DEBUG] Found " << functionCalls.size() << " function calls" << std::endl;
 
         // 为每个函数调用分别处理参数预着色
         for (size_t callIndex = 0; callIndex < functionCalls.size(); callIndex++) {
             const auto& call = functionCalls[callIndex];
-            std::cout << "[DEBUG] Processing call " << callIndex << " with " << call.argumentVRegs.size() << " arguments" << std::endl;
+            // std::cout << "[DEBUG] Processing call " << callIndex << " with " << call.argumentVRegs.size() << " arguments" << std::endl;
 
             // 每个函数调用都从X0/V0开始
             int intArgIndex = 0;
@@ -1526,33 +1526,33 @@ namespace ARM
                 // 获取虚拟寄存器类型
                 RegisterType vregType = RegisterManager::getRegisterType(vreg);
 
-                std::cout << "[DEBUG] Precoloring call " << callIndex << " argument vreg " << vreg;
+                // std::cout << "[DEBUG] Precoloring call " << callIndex << " argument vreg " << vreg;
 
                 if (vregType == RegisterType::FLOAT) {
                     if (floatArgIndex < 8) {  // V0-V7
                         int physReg = RegisterManager::getPhysicalRegister(floatArgIndex, true);
                         fpColorMapping[vreg] = physReg;
                         precoloredVRegs.insert(vreg);
-                        std::cout << " to V" << floatArgIndex << " (physReg " << physReg << ")" << std::endl;
+                        // std::cout << " to V" << floatArgIndex << " (physReg " << physReg << ")" << std::endl;
                         floatArgIndex++;
                     } else {
-                        std::cout << " - too many float arguments, skipping precoloring" << std::endl;
+                        // std::cout << " - too many float arguments, skipping precoloring" << std::endl;
                     }
                 } else {
                     if (intArgIndex < 8) {  // X0-X7
                         int physReg = RegisterManager::getPhysicalRegister(intArgIndex, false);
                         colorMapping[vreg] = physReg;
                         precoloredVRegs.insert(vreg);
-                        std::cout << " to X" << intArgIndex << " (physReg " << physReg << ")" << std::endl;
+                        // std::cout << " to X" << intArgIndex << " (physReg " << physReg << ")" << std::endl;
                         intArgIndex++;
                     } else {
-                        std::cout << " - too many int arguments, skipping precoloring" << std::endl;
+                        // std::cout << " - too many int arguments, skipping precoloring" << std::endl;
                     }
                 }
             }
         }
 
-        std::cout << "[DEBUG] Call arguments precolored for " << functionCalls.size() << " function calls" << std::endl;
+        // std::cout << "[DEBUG] Call arguments precolored for " << functionCalls.size() << " function calls" << std::endl;
     }
 
 } // namespace ARM
