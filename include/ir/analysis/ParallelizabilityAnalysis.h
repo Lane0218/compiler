@@ -38,6 +38,7 @@ struct PhiAnalysisResult {
 
 // 并行化分析结果,对于loop
 struct ParallelizationInfo {
+    Loop loop;
     bool isParallelizable = false;
     ParallelStrategy strategy = ParallelStrategy::None;
 
