@@ -30,7 +30,7 @@ bool LoopBodyExtractPass::runOnTarget(Function* function) {
     auto loopsinfo = findParallelizableLoops(function);
 
     for (const auto& parallelInfo : loopsinfo) {
-        if (true) {
+        if (parallelInfo.isParallelizable) {
             // 2. 提取循环体到新函数
             Function* extractedFunc = extractLoopToNewFunction(parallelInfo, function);
 
@@ -195,9 +195,9 @@ GlobalValue* LoopBodyExtractPass::createGlobalPayload(Module* module,
 
 Function* LoopBodyExtractPass::extractLoopToNewFunction(const ParallelizationInfo& parallelInfo,
                                                        Function* function) {
-    /*if (!parallelInfo.isParallelizable || !function) {
+    if (!parallelInfo.isParallelizable || !function) {
         return nullptr;
-    }*/
+    }
 
     Module* module = function->getParent();
 
