@@ -232,10 +232,14 @@ private:
     ParallelizationInfo analyzeLoop(const Loop* loop);
     std::vector<MemoryAccess> collectMemoryAccesses(const Loop* loop);
     std::set<DepEdge> analyzeDependencies(const std::vector<MemoryAccess>& accesses, const Loop* loop);
+    std::set<DepEdge> analyzeDependenciesWithInfo(const std::vector<MemoryAccess>& accesses, const ParallelizationInfo& info);
     std::vector<const Value*> findReductionVars(const Loop* loop);
     double calculateBenefit(const ParallelizationInfo& info);
     ParallelStrategy selectStrategy(const ParallelizationInfo& info);
     bool hasLoopCarriedDep(const MemoryAccess& a, const MemoryAccess& b, const Loop* loop);
+    bool hasLoopCarriedDepWithInfo(const MemoryAccess& a, const MemoryAccess& b, const ParallelizationInfo& info);
+    bool hasIndexConflict(const Value* indexA, const Value* indexB, const Value* inductionVar);
+    bool extractLinearPattern(const Value* index, const Value* inductionVar, int& coefficient, int& constant);
     bool isInductionVar(const Value* v, const Loop* loop);
     bool isReductionVar(const Value* v, const Loop* loop);
 };

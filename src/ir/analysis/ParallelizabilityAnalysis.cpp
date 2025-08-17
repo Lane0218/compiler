@@ -154,19 +154,23 @@ ParallelizationInfo ParallelizabilityInfo::analyzeLoop(const Loop* loop) {
 
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 开始详细分析循环...");
 
-    // 1. 收集内存访问 - 利用Loop对象已有的blocks集合
+    // 1. 先分析归纳变量和循环指令 - 为依赖分析提供基础信息
+    LoopInstructionInfo loopInstInfo = analyzeLoopInstructions(const_cast<Loop*>(loop));
+    info.loopInstructionInfo = loopInstInfo;
+    info.detailedInductionVars = loopInstInfo.inductionVars;
+
+    // 设置兼容字段
+    if (!info.detailedInductionVars.empty()) {
+        info.inductionVar = info.detailedInductionVars[0].phi;
+    }
+
+    // 2. 收集内存访问 - 利用Loop对象已有的blocks集合
     auto accesses = collectMemoryAccesses(loop);
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 收集到 " + std::to_string(accesses.size()) + " 个内存访问");
 
-    // 2. 分析依赖关系
-    auto dependencies = analyzeDependencies(accesses, loop);
+    // 3. 分析依赖关系 - 现在可以使用归纳变量信息
+    auto dependencies = analyzeDependenciesWithInfo(accesses, info);
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 分析到 " + std::to_string(dependencies.size()) + " 个依赖关系");
-
-    // 3. 识别变量类型 - 利用LoopAnalysis已有功能
-
-    // 3.1 分析归纳变量和循环指令
-    LoopInstructionInfo loopInstInfo = analyzeLoopInstructions(const_cast<Loop*>(loop));
-    info.loopInstructionInfo = loopInstInfo;
 
     info.reductionVars = findReductionVars(loop);
 
@@ -257,11 +261,47 @@ ParallelizabilityInfo::analyzeDependencies(const std::vector<MemoryAccess>& acce
             }
         }
     }
-
     return deps;
 }
 
+std::set<DepEdge>
+ParallelizabilityInfo::analyzeDependenciesWithInfo(const std::vector<MemoryAccess>& accesses,
+                                                   const ParallelizationInfo& info) {
+    std::set<DepEdge> deps;
 
+    for (size_t i = 0; i < accesses.size(); ++i) {
+        for (size_t j = i + 1; j < accesses.size(); ++j) {
+            const auto& a = accesses[i];
+            const auto& b = accesses[j];
+
+            if (hasLoopCarriedDepWithInfo(a, b, info)) {
+                DepEdge edge;
+                edge.from_id = a.id;
+                edge.to_id = b.id;
+
+                // 确定依赖类型
+                if (a.isWrite && b.isRead) {
+                    edge.type = DependenceType::Flow;
+                } else if (a.isRead && b.isWrite) {
+                    edge.type = DependenceType::Anti;
+                } else if (a.isWrite && b.isWrite) {
+                    edge.type = DependenceType::Output;
+                }
+
+                // 检查是否为归约模式
+                if (edge.type != DependenceType::None) {
+                    if (a.base == b.base &&
+                        (isReductionVar(a.inst, &info.loop) || isReductionVar(b.inst, &info.loop))) {
+                        edge.type = DependenceType::Reduction;
+                    }
+                    deps.insert(edge);
+                }
+            }
+        }
+    }
+
+    return deps;
+}
 
 std::vector<const sysy::Value*>
 ParallelizabilityInfo::findReductionVars(const Loop* loop) {
@@ -313,17 +353,196 @@ ParallelStrategy ParallelizabilityInfo::selectStrategy(const ParallelizationInfo
 bool ParallelizabilityInfo::hasLoopCarriedDep(const MemoryAccess& a,
                                                const MemoryAccess& b,
                                                const Loop* loop) {
-    // 利用Loop对象已有信息，避免重复检查
-    if (a.base != b.base) return false;
+    // 1. 基本检查
+    if (a.base != b.base) return false;        // 不同基址，无依赖
+    if (!a.isWrite && !b.isWrite) return false; // 都是读，无依赖
 
-    // 简化的循环携带依赖检查：
-    // 如果两个内存访问访问同一个基址，且至少有一个是写操作，
-    // 则保守地认为可能存在循环携带依赖
-    if (a.isWrite || b.isWrite) {
-        return true; // 保守估计：有写操作就可能有依赖
+    // 2. 获取循环归纳变量 - 从循环头的PHI中找归纳变量（简化版本）
+    sysy::Value* inductionVar = nullptr;
+    for (auto& inst : loop->header->getInstructions()) {
+        if (auto* phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
+            // 检查PHI是否有来自循环内外的incoming（归纳变量特征）
+            bool hasExternalIncoming = false;
+            bool hasInternalIncoming = false;
+            for (int i = 0; i < phi->getNumIncomings(); ++i) {
+                sysy::BasicBlock* incomingBlock = phi->getIncomingBlock(i);
+                if (loop->blocks.find(incomingBlock) == loop->blocks.end()) {
+                    hasExternalIncoming = true;
+                } else {
+                    hasInternalIncoming = true;
+                }
+            }
+            if (hasExternalIncoming && hasInternalIncoming) {
+                inductionVar = phi;
+                break;
+            }
+        }
     }
 
-    return false; // 都是读操作，没有依赖
+    if (!inductionVar) {
+        return true; // 找不到归纳变量，保守返回有依赖
+    }
+
+    // 3. 分析两个内存访问的索引模式
+    return hasIndexConflict(a.index, b.index, inductionVar);
+}
+
+bool ParallelizabilityInfo::hasLoopCarriedDepWithInfo(const MemoryAccess& a,
+                                                      const MemoryAccess& b,
+                                                      const ParallelizationInfo& info) {
+    // 1. 基本检查
+    if (a.base != b.base) return false;        // 不同基址，无依赖
+    if (!a.isWrite && !b.isWrite) return false; // 都是读，无依赖
+
+    // 2. 使用已有的归纳变量分析结果
+    sysy::Value* inductionVar = nullptr;
+    if (!info.detailedInductionVars.empty()) {
+        // 使用第一个有效的归纳变量
+        const auto& firstInduction = info.detailedInductionVars[0];
+        if (firstInduction.isValid && firstInduction.phi) {
+            inductionVar = firstInduction.phi;
+        }
+    }
+
+    // 备选方案：使用旧的 inductionVar 字段
+    if (!inductionVar && info.inductionVar) {
+        inductionVar = info.inductionVar;
+    }
+
+    if (!inductionVar) {
+        return true; // 找不到归纳变量，保守返回有依赖
+    }
+
+    // 3. 分析两个内存访问的索引模式
+    return hasIndexConflict(a.index, b.index, inductionVar);
+}
+
+bool ParallelizabilityInfo::hasIndexConflict(const sysy::Value* indexA,
+                                             const sysy::Value* indexB,
+                                             const sysy::Value* inductionVar) {
+    // 简化的索引模式识别和冲突检查
+
+    // 情况1：两个索引完全相同
+    if (indexA == indexB) {
+        return true; // 同一位置，有依赖
+    }
+
+    // 情况2：都是简单的归纳变量访问 (如 a[i])
+    if (indexA == inductionVar && indexB == inductionVar) {
+        return true; // 同一位置，有依赖
+    }
+
+    // 情况3：一个是归纳变量，一个是常数
+    if ((indexA == inductionVar && indexA && indexA->getKind() == sysy::Value::kConstant) ||
+        (indexB == inductionVar && indexB && indexB->getKind() == sysy::Value::kConstant)) {
+        return false; // 不同位置，无依赖
+    }
+
+    // 情况4：分析线性表达式 (如 i+1, i-1, 2*i)
+    int coeffA, constA, coeffB, constB;
+    bool linearA = extractLinearPattern(indexA, inductionVar, coeffA, constA);
+    bool linearB = extractLinearPattern(indexB, inductionVar, coeffB, constB);
+
+    if (linearA && linearB) {
+        // 两个都是线性表达式：A = coeffA * i + constA, B = coeffB * i + constB
+        // 检查是否存在跨迭代冲突
+
+        if (coeffA == coeffB) {
+            // 系数相同，检查常数项
+            return constA == constB; // 常数项相同才有冲突
+        } else {
+            // 系数不同，检查是否存在整数解
+            int coeffDiff = coeffA - coeffB;
+            int constDiff = constB - constA;
+
+            if (coeffDiff != 0 && constDiff % coeffDiff == 0) {
+                int iterDiff = constDiff / coeffDiff;
+                return iterDiff > 0 && iterDiff < 1000; // 合理范围内的跨迭代依赖
+            }
+            return false;
+        }
+    }
+
+    // 情况5：复杂表达式，保守处理
+    return true; // 无法分析，保守返回有依赖
+}
+
+bool ParallelizabilityInfo::extractLinearPattern(const sysy::Value* index,
+                                                 const sysy::Value* inductionVar,
+                                                 int& coefficient, int& constant) {
+    coefficient = 0;
+    constant = 0;
+
+    if (!index) return false;
+
+    // 直接是归纳变量：i
+    if (index == inductionVar) {
+        coefficient = 1;
+        constant = 0;
+        return true;
+    }
+
+    // 常数
+    if (index->getKind() == sysy::Value::kConstant) {
+        if (auto* constVal = dynamic_cast<const sysy::ConstantValue*>(index)) {
+            coefficient = 0;
+            constant = constVal->getInt();
+            return true;
+        }
+    }
+
+    // 二元运算
+    if (auto* binOp = dynamic_cast<const sysy::BinaryInst*>(index)) {
+        sysy::Value* left = binOp->getOperand(0);
+        sysy::Value* right = binOp->getOperand(1);
+
+        switch (binOp->getKind()) {
+            case sysy::Value::kAdd:
+                // i + c 或 c + i
+                if (left == inductionVar && right->getKind() == sysy::Value::kConstant) {
+                    coefficient = 1;
+                    constant = dynamic_cast<const sysy::ConstantValue*>(right)->getInt();
+                    return true;
+                } else if (right == inductionVar && left->getKind() == sysy::Value::kConstant) {
+                    coefficient = 1;
+                    constant = dynamic_cast<const sysy::ConstantValue*>(left)->getInt();
+                    return true;
+                }
+                break;
+
+            case sysy::Value::kSub:
+                // i - c
+                if (left == inductionVar && right->getKind() == sysy::Value::kConstant) {
+                    coefficient = 1;
+                    constant = -dynamic_cast<const sysy::ConstantValue*>(right)->getInt();
+                    return true;
+                }
+                break;
+
+            case sysy::Value::kMul:
+                // c * i 或 i * c
+                if (left == inductionVar && right->getKind() == sysy::Value::kConstant) {
+                    coefficient = dynamic_cast<const sysy::ConstantValue*>(right)->getInt();
+                    constant = 0;
+                    return true;
+                } else if (right == inductionVar && left->getKind() == sysy::Value::kConstant) {
+                    coefficient = dynamic_cast<const sysy::ConstantValue*>(left)->getInt();
+                    constant = 0;
+                    return true;
+                }
+                break;
+        }
+    }
+
+    // GEP 指令：分析最后一个索引
+    if (auto* gep = dynamic_cast<const sysy::GetElementPtrInst*>(index)) {
+        if (gep->getNumOperands() > 1) {
+            return extractLinearPattern(gep->getOperand(gep->getNumOperands() - 1),
+                                       inductionVar, coefficient, constant);
+        }
+    }
+
+    return false; // 非线性模式
 }
 
 bool ParallelizabilityInfo::isInductionVar(const sysy::Value* v, const Loop* loop) {
