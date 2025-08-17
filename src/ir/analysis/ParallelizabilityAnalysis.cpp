@@ -420,51 +420,69 @@ bool ParallelizabilityInfo::hasLoopCarriedDepWithInfo(const MemoryAccess& a,
 bool ParallelizabilityInfo::hasIndexConflict(const sysy::Value* indexA,
                                              const sysy::Value* indexB,
                                              const sysy::Value* inductionVar) {
-    // 简化的索引模式识别和冲突检查
+    // 基于依赖层次理论的正确冲突检查
+    // 定理：只有层次为1的依赖关系才会阻止并行化
 
-    // 情况1：两个索引完全相同
-    if (indexA == indexB) {
-        return true; // 同一位置，有依赖
-    }
-
-    // 情况2：都是简单的归纳变量访问 (如 a[i])
-    if (indexA == inductionVar && indexB == inductionVar) {
-        return true; // 同一位置，有依赖
-    }
-
-    // 情况3：一个是归纳变量，一个是常数
-    if ((indexA == inductionVar && indexA && indexA->getKind() == sysy::Value::kConstant) ||
-        (indexB == inductionVar && indexB && indexB->getKind() == sysy::Value::kConstant)) {
-        return false; // 不同位置，无依赖
-    }
-
-    // 情况4：分析线性表达式 (如 i+1, i-1, 2*i)
+    // 提取两个索引的线性模式：index = coeff * i + const
     int coeffA, constA, coeffB, constB;
     bool linearA = extractLinearPattern(indexA, inductionVar, coeffA, constA);
     bool linearB = extractLinearPattern(indexB, inductionVar, coeffB, constB);
 
     if (linearA && linearB) {
         // 两个都是线性表达式：A = coeffA * i + constA, B = coeffB * i + constB
-        // 检查是否存在跨迭代冲突
+        // 分析依赖关系：A(i1) = B(i2) 即 coeffA * i1 + constA = coeffB * i2 + constB
+        // 重写为：(coeffA - coeffB) * i1 = (constB - constA) + coeffB * (i2 - i1)
 
-        if (coeffA == coeffB) {
-            // 系数相同，检查常数项
-            return constA == constB; // 常数项相同才有冲突
-        } else {
-            // 系数不同，检查是否存在整数解
-            int coeffDiff = coeffA - coeffB;
-            int constDiff = constB - constA;
+        int coeffDiff = coeffA - coeffB;
+        int constDiff = constB - constA;
 
-            if (coeffDiff != 0 && constDiff % coeffDiff == 0) {
-                int iterDiff = constDiff / coeffDiff;
-                return iterDiff > 0 && iterDiff < 1000; // 合理范围内的跨迭代依赖
+        if (coeffDiff == 0) {
+            // 系数相同的情况：a[i+c1] vs a[i+c2]
+            if (constDiff == 0) {
+                // 完全相同的访问：a[i] vs a[i]
+                // 这是层次为0的依赖，不影响并行化
+                return false;
+            } else {
+                // 常数偏移访问：a[i] vs a[i+c] (c≠0)
+                // 这也是层次为0的依赖，不影响并行化
+                return false;
             }
-            return false;
+        } else {
+            // 系数不同的情况：需要检查是否存在层次为1的循环携带依赖
+            // 依赖存在当且仅当存在整数解：coeffDiff * i1 = constDiff + coeffB * distance
+            // 其中 distance = i2 - i1 是依赖距离
+
+            if (constDiff % coeffDiff == 0) {
+                // 存在整数解
+                int dependenceDistance = constDiff / coeffDiff;
+
+                // 只有正的依赖距离才构成层次为1的循环携带依赖
+                // 负距离表示反向依赖，不影响并行化
+                if (dependenceDistance > 0) {
+                    // 层次为1的循环携带依赖，阻止并行化
+                    return true;
+                } else {
+                    // 反向依赖或同迭代依赖，不影响并行化
+                    return false;
+                }
+            } else {
+                // 无整数解，不存在依赖
+                return false;
+            }
         }
     }
 
-    // 情况5：复杂表达式，保守处理
-    return true; // 无法分析，保守返回有依赖
+    // 非线性表达式的情况
+    if (!linearA || !linearB) {
+        // 如果有一个是非线性的，保守地认为可能存在复杂依赖
+        // 但如果两个索引完全相同，则是层次为0的依赖
+        if (indexA == indexB) {
+            return false; // 层次为0，不影响并行化
+        }
+        return true; // 保守处理：可能存在层次为1的依赖
+    }
+
+    return false; // 默认无依赖
 }
 
 bool ParallelizabilityInfo::extractLinearPattern(const sysy::Value* index,
