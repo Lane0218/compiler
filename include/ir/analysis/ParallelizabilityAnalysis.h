@@ -13,12 +13,95 @@ using namespace sysy;
 
 namespace IRpass {
 
-// 前置声明 - 内部实现细节
-enum class DependenceType;
-enum class DirectionElement;
-struct MemoryAccess;
-struct DepEdge;
-struct NestedLoopInfo;
+
+// 依赖类型
+enum class DependenceType {
+    None,       // 无依赖
+    Flow,       // RAW (Read After Write)
+    Anti,       // WAR (Write After Read)
+    Output,     // WAW (Write After Write)
+    Reduction   // 归约依赖
+};
+
+// 嵌套循环信息
+struct NestedLoopInfo {
+    std::vector<const Loop*> loops;  // 从外到内的循环层次
+    std::vector<sysy::Value*> inductionVars;  // 各层归纳变量
+    int depth = 0;  // 嵌套深度
+
+    bool isValid() const {
+        return depth > 0 && loops.size() == static_cast<size_t>(depth) &&
+               inductionVars.size() == static_cast<size_t>(depth);
+    }
+};
+
+// 内存访问信息
+struct MemoryAccess {
+    int id = -1;                              // 访问的唯一ID
+    const sysy::Instruction* inst = nullptr;  // 对应的指令
+    const sysy::Value* base = nullptr;        // 数组基址
+    std::vector<const sysy::Value*> indices;  // 多维索引表达式
+    bool isRead = false;
+    bool isWrite = false;
+    NestedLoopInfo nestedInfo;  // 嵌套循环信息
+};
+
+// 方向向量元素
+enum class DirectionElement {
+    Zero = 0,    // =
+    Positive = 1, // <
+    Negative = -1, // >
+    Star = 2     // * (任意)
+};
+
+// 依赖边
+struct DepEdge {
+    int from_id = -1;
+    int to_id = -1;
+    DependenceType type = DependenceType::None;
+    std::vector<int> distances;  // 各层的依赖距离
+    std::vector<DirectionElement> directionVector;  // 方向向量
+    int dependenceLevel = -1;  // 依赖层次（最外层为1）
+
+    bool operator<(const DepEdge& other) const {
+        if (from_id != other.from_id) return from_id < other.from_id;
+        if (to_id != other.to_id) return to_id < other.to_id;
+        return static_cast<int>(type) < static_cast<int>(other.type);
+    }
+
+    // 检查是否为特定层次的依赖
+    bool hasLevelDependence(int level) const {
+        if (level <= 0 || level > static_cast<int>(directionVector.size())) {
+            return false;
+        }
+
+        // 检查前面的层次是否都为0，当前层次是否为1
+        for (int i = 0; i < level - 1; ++i) {
+            if (directionVector[i] != DirectionElement::Zero) {
+                return false;
+            }
+        }
+        return directionVector[level - 1] == DirectionElement::Positive;
+    }
+};
+
+// 辅助函数
+inline bool isLoadInst(const sysy::Instruction* inst) {
+    return inst && inst->getKind() == sysy::Value::kLoad;
+}
+
+inline bool isStoreInst(const sysy::Instruction* inst) {
+    return inst && inst->getKind() == sysy::Value::kStore;
+}
+
+inline bool isPhiInst(const sysy::Instruction* inst) {
+    return inst && inst->getKind() == sysy::Value::kPhi;
+}
+
+inline bool isBinaryInst(const sysy::Instruction* inst) {
+    return inst && inst->isBinary();
+}
+
 
 // 并行化策略
 enum class ParallelStrategy {
@@ -28,15 +111,6 @@ enum class ParallelStrategy {
     PipelineParallel    // 流水线并行
 };
 
-// PHI指令分析结果
-struct PhiAnalysisResult {
-    bool isValid = false;                    // 分析是否成功
-    sysy::Value* inductionVar = nullptr;     // 主归纳变量（循环索引）
-    sysy::Value* generalInductionVar = nullptr; // 通用归纳变量（如累加器）
-    int phiCount = 0;                        // PHI指令总数
-    std::vector<sysy::Value*> allPhiInsts;   // 所有PHI指令
-    std::vector<std::string> analysisReasons; // 分析结果说明
-};
 
 // 归纳变量信息结构
 struct InductionVariableInfo {
@@ -148,51 +222,46 @@ struct InductionVariableInfo {
     }
 };
 
-// 循环相关指令信息结构
-struct LoopInstructionInfo {
-    std::vector<InductionVariableInfo> inductionVars;  // 归纳变量列表
-    std::vector<sysy::PhiInst*> otherPhis;            // 其他PHI节点
-    std::vector<sysy::Instruction*> bodyInsts;        // 循环体指令
-    bool isValid = false;                             // 是否有效
 
-    void print(std::ostream& os) const {
-        os << "LoopInstructionInfo:\n";
-        os << "  inductionVars: " << inductionVars.size() << " variables\n";
-        for (size_t i = 0; i < inductionVars.size(); ++i) {
-            os << "  [" << i << "] ";
-            inductionVars[i].print(os);
-        }
-        os << "  otherPhis: " << otherPhis.size() << " phi nodes\n";
-        os << "  bodyInsts: " << bodyInsts.size() << " instructions\n";
-        os << "  isValid: " << (isValid ? "true" : "false") << "\n";
+
+// 基础循环分析信息（不包含并行化决策）
+struct LoopAnalysisInfo {
+    Loop loop;
+    std::vector<InductionVariableInfo> inductionVars;
+    std::vector<MemoryAccess> memoryAccesses;
+    std::vector<const Value*> reductionVars;
+    double estimatedBenefit = 0.0;
+    std::optional<int64_t> estimatedIterations;
+    std::vector<std::string> analysisNotes;  // 分析过程记录
+};
+
+// 嵌套循环组
+struct NestedLoopGroup {
+    std::vector<const Loop*> levels;           // 从外到内的循环层次
+    std::vector<LoopAnalysisInfo*> levelInfos; // 对应的分析信息
+    std::set<DepEdge> dependencies;            // 整个嵌套结构的依赖关系
+    int depth = 0;                             // 嵌套深度
+
+    bool isValid() const {
+        return depth > 0 && levels.size() == levelInfos.size();
     }
 };
 
-// 并行化分析结果,对于loop
+// 并行化决策结果
 struct ParallelizationInfo {
     Loop loop;
     bool isParallelizable = false;
     ParallelStrategy strategy = ParallelStrategy::None;
+    int selectedLevel = -1;  // 在嵌套结构中被选中的层次（-1表示未选中）
 
-    // 变量分类
-   // std::vector<const Value*> inductionVars;  // 归纳变量
-    std::vector<const Value*> reductionVars;  // 归约变量
-
-    // PHI指令分析结果
-    sysy::Value* inductionVar = nullptr;      // 主归纳变量
-    sysy::Value* generalInductionVar = nullptr; // 通用归纳变量
-    int phiCount = 0;                         // PHI指令数量
-
-    // 归纳变量详细信息
-    std::vector<InductionVariableInfo> detailedInductionVars;  // ####新的详细归纳变量信息
-    LoopInstructionInfo loopInstructionInfo;                   // 循环指令信息
-
-    // 收益评估
-    std::optional<int64_t> estimatedIterations;
+    // 从基础分析信息中复制的关键信息
+    std::vector<InductionVariableInfo> detailedInductionVars;
+    std::vector<const Value*> reductionVars;
     double benefitScore = 0.0;
+    std::optional<int64_t> estimatedIterations;
 
-    // 调试信息
-    std::vector<std::string> reasons;  // 不可并行的原因
+    // 决策信息
+    std::vector<std::string> reasons;  // 并行化决策原因
 };
 
 // 前置声明
@@ -215,7 +284,7 @@ public:
 
     // 归纳变量分析函数 - 公有接口
     InductionVariableInfo analyzeInductionVariable(Loop* loop, sysy::PhiInst* phi);
-    LoopInstructionInfo analyzeLoopInstructions(Loop* loop);
+    std::vector<InductionVariableInfo> analyzeInductionVariables(Loop* loop);
 
     // AnalysisInfo接口实现
     void clear() override {
@@ -227,25 +296,39 @@ protected:
     void performAnalysis() override;
 
 private:
-    std::map<const BasicBlock*, ParallelizationInfo> loopResults_;
+    // 两阶段分析的数据结构
+    std::map<const BasicBlock*, LoopAnalysisInfo> loopBasicInfo_;      // 阶段一：基础分析信息
+    std::vector<NestedLoopGroup> nestedLoopGroups_;                    // 嵌套循环组
+    std::map<const BasicBlock*, ParallelizationInfo> loopResults_;     // 阶段二：并行化决策结果
+
     IRPassInfoManager* passInfoManager_;  // 用于获取依赖的分析信息
 
-    // 内部分析方法 - 实现细节，外部不可见
-    ParallelizationInfo analyzeLoop(const Loop* loop);
+    // 阶段一：基础分析方法
+    LoopAnalysisInfo analyzeLoopBasics(const Loop* loop);
     std::vector<MemoryAccess> collectMemoryAccesses(const Loop* loop);
-    std::set<DepEdge> analyzeDependenciesWithInfo(const std::vector<MemoryAccess>& accesses, const ParallelizationInfo& info);
     std::vector<const Value*> findReductionVars(const Loop* loop);
-    double calculateBenefit(const ParallelizationInfo& info);
-    ParallelStrategy selectStrategy(const ParallelizationInfo& info);
-    bool hasLoopCarriedDepWithInfo(const MemoryAccess& a, const MemoryAccess& b, const ParallelizationInfo& info);
+    double calculateBasicBenefit(const LoopAnalysisInfo& info);
+
+    // 阶段二：嵌套循环组构建和并行化决策
+    void buildNestedLoopRelationships();
+    void makeGlobalParallelizationDecisions();
+    std::set<DepEdge> analyzeNestedDependencies(const NestedLoopGroup& group);
+    int findBestParallelLevel(const NestedLoopGroup& group);
+    void markParallelizationDecisions(const NestedLoopGroup& group, int bestLevel);
+
+    // 工具方法
+    bool hasLoopCarriedDep(const MemoryAccess& a, const MemoryAccess& b, const LoopAnalysisInfo& info);
     bool hasIndexConflict(const Value* indexA, const Value* indexB, const Value* inductionVar);
     bool extractLinearPattern(const Value* index, const Value* inductionVar, int& coefficient, int& constant);
     bool isInductionVar(const Value* v, const Loop* loop);
     bool isReductionVar(const Value* v, const Loop* loop);
+    ParallelStrategy selectStrategy(const LoopAnalysisInfo& info);
 
-    // 新增：嵌套循环并行化判定函数
     DepEdge analyzeNestedLoopDependence(const MemoryAccess& a, const MemoryAccess& b, const NestedLoopInfo& nestedInfo);
     bool canParallelizeLevel(int level, const std::vector<DepEdge>& dependencies);
+
+    // 嵌套循环构建函数
+    NestedLoopInfo buildNestedLoopInfo(const Loop* outerLoop);
 };
 
 // 注意：ParallelizabilityAnalysisPass 已被移除

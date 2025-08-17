@@ -197,8 +197,8 @@ std::vector<Value*> LoopBodyExtractPass::analyzeRequiredParameters(const Paralle
     }
 
     // 1. 添加循环索引参数
-    if (parallelInfo.inductionVar) {
-        parameters.push_back(parallelInfo.inductionVar);
+    if (!parallelInfo.detailedInductionVars.empty() && parallelInfo.detailedInductionVars[0].phi) {
+        parameters.push_back(parallelInfo.detailedInductionVars[0].phi);
     }
 
     // 2. 分析循环体中使用的外部变量
@@ -326,9 +326,9 @@ void LoopBodyExtractPass::copyLoopBodyToFunction(const ParallelizationInfo& para
     }
 
     // 3. 创建循环结构: for(i = loopStart; i < loopEnd; i++)
-    if (loopStart && loopEnd && parallelInfo.inductionVar) {
+    if (loopStart && loopEnd && !parallelInfo.detailedInductionVars.empty() && parallelInfo.detailedInductionVars[0].phi) {
         // 映射归纳变量
-        valueMap[parallelInfo.inductionVar] = loopStart; // 简化：直接使用loopStart
+        valueMap[parallelInfo.detailedInductionVars[0].phi] = loopStart; // 简化：直接使用loopStart
     }
 
     // 4. 复制循环体指令
