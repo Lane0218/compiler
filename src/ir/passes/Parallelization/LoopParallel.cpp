@@ -27,16 +27,19 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
 
     std::cout << "\n[LoopParallel] 步骤1: 循环规范化..." << std::endl;
 
-    // 1. 循环规范化
-    LoopSimplifyPass simplifyPass;
-    simplifyPass.setPassInfoManager(passInfo); // 传递PassInfo
-    std::cout << "[LoopParallel] 正在调用LoopSimplifyPass..." << std::endl;
-    bool simplified = simplifyPass.runOnTarget(function);
-    std::cout << "[LoopParallel] LoopSimplifyPass返回结果: " << (simplified ? "true" : "false") << std::endl;
+    // 1. 循环规范化 - 暂时关闭以避免段错误
+    // LoopSimplifyPass simplifyPass;
+    // simplifyPass.setPassInfoManager(passInfo); // 传递PassInfo
+    // std::cout << "[LoopParallel] 正在调用LoopSimplifyPass..." << std::endl;
+    // bool simplified = simplifyPass.runOnTarget(function);
+    // std::cout << "[LoopParallel] LoopSimplifyPass返回结果: " << (simplified ? "true" : "false") << std::endl;
+
+    std::cout << "[LoopParallel] ⚠️  循环规范化已暂时关闭，避免与循环展开冲突" << std::endl;
+    bool simplified = false; // 暂时返回false
 
     std::cout << "\n========== [LoopParallel] 处理完成 ==========\n";
     std::cout << "[LoopParallel] 循环规范化测试完成" << std::endl;
-    std::cout << "[LoopParallel] 结果: ✅ 循环规范化成功" << std::endl;
+    std::cout << "[LoopParallel] 结果: ✅ 循环规范化跳过" << std::endl;
 
     return simplified; // 返回循环规范化的结果
 }

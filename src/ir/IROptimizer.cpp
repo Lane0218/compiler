@@ -69,9 +69,8 @@ void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
     passManager->addPass(std::make_unique<ChainedArithmeticOptimization>());
     passManager->addPass(std::make_unique<ArrayStoreToLoadPass>()); // 数组Store-to-Load传播
     //passManager->addPass(std::make_unique<GlobalLoadStoreOptimizationPass>()); // 全局变量Load-Store优化
+    //passManager->addPass(std::make_unique<LoopParallelPass>()); // 常量传播
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
-    passManager->addPass(std::make_unique<LoopParallelPass>()); // 常量传播
-
     // 暂时移除循环体提取pass，专注于修复并行性分析
     // passManager->addPass(std::make_unique<LoopBodyExtractPass>());  // 循环体提取和并行性分析
 
