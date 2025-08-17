@@ -18,14 +18,35 @@ enum class DependenceType {
     Reduction   // 归约依赖
 };
 
+// 嵌套循环信息
+struct NestedLoopInfo {
+    std::vector<const Loop*> loops;  // 从外到内的循环层次
+    std::vector<sysy::Value*> inductionVars;  // 各层归纳变量
+    int depth = 0;  // 嵌套深度
+
+    bool isValid() const {
+        return depth > 0 && loops.size() == static_cast<size_t>(depth) &&
+               inductionVars.size() == static_cast<size_t>(depth);
+    }
+};
+
 // 内存访问信息
 struct MemoryAccess {
     int id = -1;                              // 访问的唯一ID
     const sysy::Instruction* inst = nullptr;  // 对应的指令
     const sysy::Value* base = nullptr;        // 数组基址
-    const sysy::Value* index = nullptr;       // 索引表达式
+    std::vector<const sysy::Value*> indices;  // 多维索引表达式
     bool isRead = false;
     bool isWrite = false;
+    NestedLoopInfo nestedInfo;  // 嵌套循环信息
+};
+
+// 方向向量元素
+enum class DirectionElement {
+    Zero = 0,    // =
+    Positive = 1, // <
+    Negative = -1, // >
+    Star = 2     // * (任意)
 };
 
 // 依赖边
@@ -33,12 +54,29 @@ struct DepEdge {
     int from_id = -1;
     int to_id = -1;
     DependenceType type = DependenceType::None;
-    std::optional<int> distance;  // 依赖距离，未知时为nullopt
+    std::vector<int> distances;  // 各层的依赖距离
+    std::vector<DirectionElement> directionVector;  // 方向向量
+    int dependenceLevel = -1;  // 依赖层次（最外层为1）
 
     bool operator<(const DepEdge& other) const {
         if (from_id != other.from_id) return from_id < other.from_id;
         if (to_id != other.to_id) return to_id < other.to_id;
         return static_cast<int>(type) < static_cast<int>(other.type);
+    }
+
+    // 检查是否为特定层次的依赖
+    bool hasLevelDependence(int level) const {
+        if (level <= 0 || level > static_cast<int>(directionVector.size())) {
+            return false;
+        }
+
+        // 检查前面的层次是否都为0，当前层次是否为1
+        for (int i = 0; i < level - 1; ++i) {
+            if (directionVector[i] != DirectionElement::Zero) {
+                return false;
+            }
+        }
+        return directionVector[level - 1] == DirectionElement::Positive;
     }
 };
 
@@ -174,23 +212,24 @@ ParallelizationInfo ParallelizabilityInfo::analyzeLoop(const Loop* loop) {
 
     info.reductionVars = findReductionVars(loop);
 
-    // 4. 判断是否可并行化
-    bool hasCarriedDep = std::any_of(dependencies.begin(), dependencies.end(),
-        [](const DepEdge& edge) {
-            return edge.type != DependenceType::None && edge.type != DependenceType::Reduction;
-        });
+    // 4. 使用新的嵌套循环并行化判定理论
+    // 注意：这里简化为单层循环处理，多层循环需要额外的嵌套信息
+    std::vector<DepEdge> depVector(dependencies.begin(), dependencies.end());
+
+    // 对于单层循环，检查第1层是否可并行化
+    bool canParallelize = canParallelizeLevel(1, depVector);
 
     // 5. 计算收益和选择策略
     info.benefitScore = calculateBenefit(info);
     info.strategy = selectStrategy(info);
 
-    // 6. 最终决策
-    info.isParallelizable = !hasCarriedDep && info.strategy != ParallelStrategy::None;
+    // 6. 最终决策 - 基于嵌套循环并行化定理
+    info.isParallelizable = canParallelize && info.strategy != ParallelStrategy::None;
 
     // 7. 记录原因
     if (!info.isParallelizable) {
-        if (hasCarriedDep) {
-            info.reasons.push_back("存在循环携带依赖");
+        if (!canParallelize) {
+            info.reasons.push_back("根据嵌套循环并行化定理，存在阻止并行化的依赖关系");
         }
         if (info.strategy == ParallelStrategy::None) {
             info.reasons.push_back("无合适的并行化策略");
@@ -217,7 +256,10 @@ ParallelizabilityInfo::collectMemoryAccesses(const Loop* loop) {
                 access.isRead = isLoadInst(inst.get());
                 access.isWrite = isStoreInst(inst.get());
                 access.base = extractBase(getAddressOperand(inst.get()));
-                access.index = getAddressOperand(inst.get());
+                // 简化处理：将单个索引放入indices数组
+                if (auto* addr = getAddressOperand(inst.get())) {
+                    access.indices.push_back(addr);
+                }
                 accesses.push_back(access);
             }
         }
@@ -226,43 +268,6 @@ ParallelizabilityInfo::collectMemoryAccesses(const Loop* loop) {
     return accesses;
 }
 
-std::set<DepEdge>
-ParallelizabilityInfo::analyzeDependencies(const std::vector<MemoryAccess>& accesses,
-                                           const Loop* loop) {
-    std::set<DepEdge> deps;
-
-    for (size_t i = 0; i < accesses.size(); ++i) {
-        for (size_t j = i + 1; j < accesses.size(); ++j) {
-            const auto& a = accesses[i];
-            const auto& b = accesses[j];
-
-            if (hasLoopCarriedDep(a, b, loop)) {
-                DepEdge edge;
-                edge.from_id = a.id;
-                edge.to_id = b.id;
-
-                // 确定依赖类型
-                if (a.isWrite && b.isRead) {
-                    edge.type = DependenceType::Flow;
-                } else if (a.isRead && b.isWrite) {
-                    edge.type = DependenceType::Anti;
-                } else if (a.isWrite && b.isWrite) {
-                    edge.type = DependenceType::Output;
-                }
-
-                // 检查是否为归约模式
-                if (edge.type != DependenceType::None) {
-                    if (a.base == b.base &&
-                        (isReductionVar(a.inst, loop) || isReductionVar(b.inst, loop))) {
-                        edge.type = DependenceType::Reduction;
-                    }
-                    deps.insert(edge);
-                }
-            }
-        }
-    }
-    return deps;
-}
 
 std::set<DepEdge>
 ParallelizabilityInfo::analyzeDependenciesWithInfo(const std::vector<MemoryAccess>& accesses,
@@ -350,42 +355,7 @@ ParallelStrategy ParallelizabilityInfo::selectStrategy(const ParallelizationInfo
     return ParallelStrategy::SimpleParallel;
 }
 
-bool ParallelizabilityInfo::hasLoopCarriedDep(const MemoryAccess& a,
-                                               const MemoryAccess& b,
-                                               const Loop* loop) {
-    // 1. 基本检查
-    if (a.base != b.base) return false;        // 不同基址，无依赖
-    if (!a.isWrite && !b.isWrite) return false; // 都是读，无依赖
 
-    // 2. 获取循环归纳变量 - 从循环头的PHI中找归纳变量（简化版本）
-    sysy::Value* inductionVar = nullptr;
-    for (auto& inst : loop->header->getInstructions()) {
-        if (auto* phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
-            // 检查PHI是否有来自循环内外的incoming（归纳变量特征）
-            bool hasExternalIncoming = false;
-            bool hasInternalIncoming = false;
-            for (int i = 0; i < phi->getNumIncomings(); ++i) {
-                sysy::BasicBlock* incomingBlock = phi->getIncomingBlock(i);
-                if (loop->blocks.find(incomingBlock) == loop->blocks.end()) {
-                    hasExternalIncoming = true;
-                } else {
-                    hasInternalIncoming = true;
-                }
-            }
-            if (hasExternalIncoming && hasInternalIncoming) {
-                inductionVar = phi;
-                break;
-            }
-        }
-    }
-
-    if (!inductionVar) {
-        return true; // 找不到归纳变量，保守返回有依赖
-    }
-
-    // 3. 分析两个内存访问的索引模式
-    return hasIndexConflict(a.index, b.index, inductionVar);
-}
 
 bool ParallelizabilityInfo::hasLoopCarriedDepWithInfo(const MemoryAccess& a,
                                                       const MemoryAccess& b,
@@ -413,8 +383,10 @@ bool ParallelizabilityInfo::hasLoopCarriedDepWithInfo(const MemoryAccess& a,
         return true; // 找不到归纳变量，保守返回有依赖
     }
 
-    // 3. 分析两个内存访问的索引模式
-    return hasIndexConflict(a.index, b.index, inductionVar);
+    // 3. 分析两个内存访问的索引模式 - 使用第一个索引进行简化分析
+    const sysy::Value* indexA = a.indices.empty() ? nullptr : a.indices[0];
+    const sysy::Value* indexB = b.indices.empty() ? nullptr : b.indices[0];
+    return hasIndexConflict(indexA, indexB, inductionVar);
 }
 
 bool ParallelizabilityInfo::hasIndexConflict(const sysy::Value* indexA,
@@ -603,6 +575,120 @@ bool ParallelizabilityInfo::isReductionVar(const sysy::Value* v, const Loop* loo
     return false;
 }
 
+// ==================== 新增：嵌套循环并行化判定函数 ====================
+
+// 分析嵌套循环的方向向量
+DepEdge ParallelizabilityInfo::analyzeNestedLoopDependence(const MemoryAccess& a,
+                                                           const MemoryAccess& b,
+                                                           const NestedLoopInfo& nestedInfo) {
+    DepEdge edge;
+    edge.from_id = a.id;
+    edge.to_id = b.id;
+
+    // 基本检查
+    if (a.base != b.base) {
+        edge.type = DependenceType::None;
+        return edge;
+    }
+
+    // 确定依赖类型
+    if (a.isWrite && b.isRead) {
+        edge.type = DependenceType::Flow;
+    } else if (a.isRead && b.isWrite) {
+        edge.type = DependenceType::Anti;
+    } else if (a.isWrite && b.isWrite) {
+        edge.type = DependenceType::Output;
+    } else {
+        edge.type = DependenceType::None;
+        return edge;
+    }
+
+    // 分析各层的依赖距离和方向向量
+    edge.distances.resize(nestedInfo.depth);
+    edge.directionVector.resize(nestedInfo.depth);
+    edge.dependenceLevel = -1;  // 初始化为无依赖层次
+
+    for (int level = 0; level < nestedInfo.depth; ++level) {
+        const sysy::Value* inductionVar = nestedInfo.inductionVars[level];
+
+        // 获取该层的索引表达式
+        const sysy::Value* indexA = (level < static_cast<int>(a.indices.size())) ? a.indices[level] : nullptr;
+        const sysy::Value* indexB = (level < static_cast<int>(b.indices.size())) ? b.indices[level] : nullptr;
+
+        if (!indexA || !indexB) {
+            edge.directionVector[level] = DirectionElement::Star;
+            continue;
+        }
+
+        // 使用Lamport测试法分析该层的依赖
+        int coeffA, constA, coeffB, constB;
+        bool linearA = extractLinearPattern(indexA, inductionVar, coeffA, constA);
+        bool linearB = extractLinearPattern(indexB, inductionVar, coeffB, constB);
+
+        if (linearA && linearB && coeffA == coeffB) {
+            int b_coeff = coeffA;
+            int constDiff = constB - constA;
+
+            if (b_coeff == 0) {
+                // 常数索引
+                if (constDiff == 0) {
+                    edge.distances[level] = 0;
+                    edge.directionVector[level] = DirectionElement::Zero;
+                } else {
+                    edge.type = DependenceType::None;  // 不同常数，无依赖
+                    return edge;
+                }
+            } else if (constDiff % b_coeff == 0) {
+                int distance = constDiff / b_coeff;
+                edge.distances[level] = distance;
+
+                if (distance == 0) {
+                    edge.directionVector[level] = DirectionElement::Zero;
+                } else if (distance > 0) {
+                    edge.directionVector[level] = DirectionElement::Positive;
+                    if (edge.dependenceLevel == -1) {
+                        edge.dependenceLevel = level + 1;  // 记录第一个非零层次
+                    }
+                } else {
+                    edge.directionVector[level] = DirectionElement::Negative;
+                    if (edge.dependenceLevel == -1) {
+                        edge.dependenceLevel = level + 1;
+                    }
+                }
+            } else {
+                edge.type = DependenceType::None;  // 无整数解，无依赖
+                return edge;
+            }
+        } else {
+            // 非线性或系数不同，保守处理
+            edge.directionVector[level] = DirectionElement::Star;
+        }
+    }
+
+    return edge;
+}
+
+// 根据嵌套循环并行化定理判断第l层是否可并行化
+bool ParallelizabilityInfo::canParallelizeLevel(int level,
+                                                const std::vector<DepEdge>& dependencies) {
+    // 定理：嵌套循环L=(L1,L2,···,Lm)中的第l层循环Ll是可并行化的，当且仅当
+    // L中不存在层次为l的依赖关系，或者
+    // 不存在方向向量为L1=L2=···Ll-1=0，Ll=1，Ll+1=···=Lm=*的依赖关系
+
+    for (const auto& dep : dependencies) {
+        if (dep.type == DependenceType::None || dep.type == DependenceType::Reduction) {
+            continue;  // 忽略无依赖和归约依赖
+        }
+
+        // 检查是否存在层次为level的依赖关系
+        if (dep.hasLevelDependence(level)) {
+            return false;  // 存在该层次的依赖，不可并行化
+        }
+    }
+
+    return true;  // 不存在该层次的依赖，可以并行化
+}
+
 
 
 
@@ -756,12 +842,5 @@ LoopInstructionInfo ParallelizabilityInfo::analyzeLoopInstructions(Loop* loop) {
     info.isValid = !info.inductionVars.empty();
     return info;
 }
-
-
-
-
-
-
-
 
 } // namespace IRpass

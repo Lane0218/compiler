@@ -15,8 +15,10 @@ namespace IRpass {
 
 // 前置声明 - 内部实现细节
 enum class DependenceType;
+enum class DirectionElement;
 struct MemoryAccess;
 struct DepEdge;
+struct NestedLoopInfo;
 
 // 并行化策略
 enum class ParallelStrategy {
@@ -231,17 +233,19 @@ private:
     // 内部分析方法 - 实现细节，外部不可见
     ParallelizationInfo analyzeLoop(const Loop* loop);
     std::vector<MemoryAccess> collectMemoryAccesses(const Loop* loop);
-    std::set<DepEdge> analyzeDependencies(const std::vector<MemoryAccess>& accesses, const Loop* loop);
     std::set<DepEdge> analyzeDependenciesWithInfo(const std::vector<MemoryAccess>& accesses, const ParallelizationInfo& info);
     std::vector<const Value*> findReductionVars(const Loop* loop);
     double calculateBenefit(const ParallelizationInfo& info);
     ParallelStrategy selectStrategy(const ParallelizationInfo& info);
-    bool hasLoopCarriedDep(const MemoryAccess& a, const MemoryAccess& b, const Loop* loop);
     bool hasLoopCarriedDepWithInfo(const MemoryAccess& a, const MemoryAccess& b, const ParallelizationInfo& info);
     bool hasIndexConflict(const Value* indexA, const Value* indexB, const Value* inductionVar);
     bool extractLinearPattern(const Value* index, const Value* inductionVar, int& coefficient, int& constant);
     bool isInductionVar(const Value* v, const Loop* loop);
     bool isReductionVar(const Value* v, const Loop* loop);
+
+    // 新增：嵌套循环并行化判定函数
+    DepEdge analyzeNestedLoopDependence(const MemoryAccess& a, const MemoryAccess& b, const NestedLoopInfo& nestedInfo);
+    bool canParallelizeLevel(int level, const std::vector<DepEdge>& dependencies);
 };
 
 // 注意：ParallelizabilityAnalysisPass 已被移除
