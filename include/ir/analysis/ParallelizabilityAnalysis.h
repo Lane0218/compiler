@@ -307,6 +307,7 @@ private:
     LoopAnalysisInfo analyzeLoopBasics(const Loop* loop);
     std::vector<MemoryAccess> collectMemoryAccesses(const Loop* loop);
     std::vector<const Value*> findReductionVars(const Loop* loop);
+    std::optional<int64_t> estimateLoopIterations(const Loop* loop, const std::vector<InductionVariableInfo>& inductionVars);
     double calculateBasicBenefit(const LoopAnalysisInfo& info);
 
     // 阶段二：嵌套循环组构建和并行化决策

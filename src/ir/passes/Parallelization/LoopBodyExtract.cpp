@@ -182,10 +182,11 @@ GlobalValue* LoopBodyExtractPass::createGlobalPayload(Module* module,
     // 创建 void* 指针数组类型
     Type* voidPtrType = Type::getPointerType(Type::getVoidType());
     Type* arrayType = Type::getArrayType(voidPtrType, {totalValues});
+    Type* arrayPtrType = Type::getPointerType(arrayType);  // 数组的指针类型
 
     // 创建全局变量
     std::string globalName = "loop_payload_" + std::to_string(globalPayloadCounter++);
-    GlobalValue* globalVar = module->createGlobalValue(globalName, arrayType);
+    GlobalValue* globalVar = module->createGlobalValue(globalName, arrayPtrType);
 
     std::cout << "[LoopBodyExtract] 创建全局payload: " << globalName
               << " 大小: " << totalValues << " 个void*指针" << std::endl;

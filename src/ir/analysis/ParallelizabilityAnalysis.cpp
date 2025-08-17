@@ -125,8 +125,6 @@ ParallelizabilityInfo::collectMemoryAccesses(const Loop* loop) {
 }
 
 
-// 注意：旧的 analyzeDependenciesWithInfo 函数已被整合到 analyzeNestedDependencies 中
-
 std::vector<const sysy::Value*>
 ParallelizabilityInfo::findReductionVars(const Loop* loop) {
     std::vector<const sysy::Value*> redVars;
@@ -553,7 +551,15 @@ LoopAnalysisInfo ParallelizabilityInfo::analyzeLoopBasics(const Loop* loop) {
     // info.analysisNotes.push_back("找到 " + std::to_string(info.reductionVars.size()) + " 个归约变量");
     info.analysisNotes.push_back("归约分析已禁用");
 
-    // 4. 计算基础收益
+    // 4. 估算循环次数
+    info.estimatedIterations = estimateLoopIterations(loop, info.inductionVars);
+    if (info.estimatedIterations.has_value()) {
+        info.analysisNotes.push_back("估算循环次数: " + std::to_string(info.estimatedIterations.value()));
+    } else {
+        info.analysisNotes.push_back("无法估算循环次数");
+    }
+
+    // 5. 计算基础收益
     info.estimatedBenefit = calculateBasicBenefit(info);
     info.analysisNotes.push_back("估算收益: " + std::to_string(info.estimatedBenefit));
 
@@ -563,7 +569,66 @@ LoopAnalysisInfo ParallelizabilityInfo::analyzeLoopBasics(const Loop* loop) {
     return info;
 }
 
-// 计算基础收益（不考虑并行化策略）
+// 估算循环次数（基于归纳变量的上界、下界和步长）
+std::optional<int64_t> ParallelizabilityInfo::estimateLoopIterations(const Loop* loop, const std::vector<InductionVariableInfo>& inductionVars) {
+    if (inductionVars.empty()) {
+        return std::nullopt;
+    }
+
+    // 查找主要的归纳变量（通常是第一个）
+    const auto& primaryInduction = inductionVars[0];
+
+    // 检查归纳变量是否有效且有必要的信息
+    if (!primaryInduction.isValid || !primaryInduction.initValue ||
+        !primaryInduction.stepValue || !primaryInduction.boundValue) {
+        return std::nullopt;
+    }
+
+    // 从ConstantValue中提取常量值
+    auto extractConstantValue = [](const Value* value) -> std::optional<int64_t> {
+        if (!value) return std::nullopt;
+
+        // 尝试转换为ConstantValue
+        if (auto* constVal = dynamic_cast<const ConstantValue*>(value)) {
+            if (constVal->isI32() || constVal->isInt()) {
+                return static_cast<int64_t>(constVal->getInt());
+            }
+        }
+
+        return std::nullopt;
+    };
+
+    // 提取初始值、步长和边界值
+    auto initOpt = extractConstantValue(primaryInduction.initValue);
+    auto stepOpt = extractConstantValue(primaryInduction.stepValue);
+    auto boundOpt = extractConstantValue(primaryInduction.boundValue);
+
+    if (!initOpt || !stepOpt || !boundOpt) {
+        return std::nullopt;
+    }
+
+    int64_t init = initOpt.value();
+    int64_t step = stepOpt.value();
+    int64_t bound = boundOpt.value();
+
+    // 计算循环次数
+    if (step > 0) {
+        // 向上计数：for(i=init; i<bound; i+=step)
+        if (bound > init) {
+            return (bound - init + step - 1) / step;  // 向上取整
+        }
+    } else if (step < 0) {
+        // 向下计数：for(i=init; i>bound; i+=step)
+        if (init > bound) {
+            return (init - bound - step - 1) / (-step);  // 向上取整
+        }
+    }
+
+    // 步长为0或者边界条件不满足，无法确定次数
+    return std::nullopt;
+}
+
+// 计算基础收益（主要基于循环次数）
 double ParallelizabilityInfo::calculateBasicBenefit(const LoopAnalysisInfo& info) {
     double benefit = 0.0;
 
@@ -772,10 +837,21 @@ void ParallelizabilityInfo::markParallelizationDecisions(const NestedLoopGroup& 
     }
 }
 
-// 选择并行化策略（基于LoopAnalysisInfo）
+// 选择并行化策略（基于循环次数和收益）
 ParallelStrategy ParallelizabilityInfo::selectStrategy(const LoopAnalysisInfo& info) {
-    if (info.estimatedBenefit < 10.0) {
-        return ParallelStrategy::None;
+    // 优先基于循环次数判断
+    if (info.estimatedIterations.has_value()) {
+        int64_t iterations = info.estimatedIterations.value();
+        if (iterations < 100) {
+            // 少于100次，不值得并行化
+            return ParallelStrategy::None;
+        }
+        // 超过100次，值得并行化
+    } else {
+        // 无法估算次数时，基于收益分数保守判断
+        if (info.estimatedBenefit < 50.0) {
+            return ParallelStrategy::None;
+        }
     }
 
     // 归约并行策略暂时注释掉，专注于基本并行化
