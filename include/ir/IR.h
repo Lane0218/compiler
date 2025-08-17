@@ -11,11 +11,11 @@
 #include <memory>
 #include <ostream>
 #include <string>
-#include "Debug.h"
+#include "utils/Debug.h"
 #include <type_traits>
 #include <vector>
 #include <algorithm>
-#include "Register.h"
+#include "utils/Register.h"
 
 namespace sysy
 {

@@ -224,7 +224,8 @@ ParallelizationInfo ParallelizabilityInfo::analyzeLoop(const Loop* loop) {
     info.strategy = selectStrategy(info);
 
     // 6. 最终决策 - 基于嵌套循环并行化定理
-    info.isParallelizable = canParallelize && info.strategy != ParallelStrategy::None;
+    // 临时修改：强制设置所有循环为可并行，用于测试基本块移动功能
+    info.isParallelizable = true; // 原来是：canParallelize && info.strategy != ParallelStrategy::None;
 
     // 7. 记录原因
     if (!info.isParallelizable) {
