@@ -79,10 +79,10 @@ bool ARMPostRegAllocInstructionCombining::combineInstructions(ARMBasicBlock* bb)
     }
 
     // 4. 优化ARM寻址模式 (在寄存器分配后进行，因为需要看到最终的物理寄存器)
-    if (optimizeAddressingModes(bb)) {
-        changed = true;
-    }
-    
+    //if (optimizeAddressingModes(bb)) {
+        //changed = true;
+    //}
+    /*
     // 5. 相邻指令合并
     bool adjacentChanged = true;
     while (adjacentChanged) {
@@ -120,7 +120,7 @@ bool ARMPostRegAllocInstructionCombining::combineInstructions(ARMBasicBlock* bb)
             }
         }
     }
-    
+    */
     return changed;
 }
 
