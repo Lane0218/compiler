@@ -420,8 +420,8 @@ bool ParallelizabilityInfo::hasLoopCarriedDepWithInfo(const MemoryAccess& a,
 bool ParallelizabilityInfo::hasIndexConflict(const sysy::Value* indexA,
                                              const sysy::Value* indexB,
                                              const sysy::Value* inductionVar) {
-    // 基于依赖层次理论的正确冲突检查
-    // 定理：只有层次为1的依赖关系才会阻止并行化
+    // 使用Lamport测试法进行数据依赖关系测试
+    // 适用场景：下标表达式只包含一个索引变量，且两个表达式的索引变量的因子相同
 
     // 提取两个索引的线性模式：index = coeff * i + const
     int coeffA, constA, coeffB, constB;
@@ -429,57 +429,72 @@ bool ParallelizabilityInfo::hasIndexConflict(const sysy::Value* indexA,
     bool linearB = extractLinearPattern(indexB, inductionVar, coeffB, constB);
 
     if (linearA && linearB) {
-        // 两个都是线性表达式：A = coeffA * i + constA, B = coeffB * i + constB
-        // 分析依赖关系：A(i1) = B(i2) 即 coeffA * i1 + constA = coeffB * i2 + constB
-        // 重写为：(coeffA - coeffB) * i1 = (constB - constA) + coeffB * (i2 - i1)
+        // Lamport测试法：
+        // 对于 A(..., b*i₁+c₁, ...) 和 A(..., b*i₂+c₂, ...)
+        // 依赖问题转换为是否存在i₁和i₂满足：b*i₁+c₁ = b*i₂+c₂
 
-        int coeffDiff = coeffA - coeffB;
-        int constDiff = constB - constA;
+        // 检查因子是否相同（Lamport测试法的适用条件）
+        if (coeffA != coeffB) {
+            // 因子不同，不适用Lamport测试法，保守处理
+            return true;
+        }
 
-        if (coeffDiff == 0) {
-            // 系数相同的情况：a[i+c1] vs a[i+c2]
+        // 因子相同的情况：b*i₁+c₁ = b*i₂+c₂
+        // 简化为：b*(i₁-i₂) = c₂-c₁
+        int b = coeffA; // 公共因子
+        int constDiff = constB - constA; // c₂-c₁
+
+        if (b == 0) {
+            // 特殊情况：常数索引 a[c₁] vs a[c₂]
             if (constDiff == 0) {
-                // 完全相同的访问：a[i] vs a[i]
-                // 这是层次为0的依赖，不影响并行化
+                // 相同常数索引：a[c] vs a[c] - 层次为0依赖
                 return false;
             } else {
-                // 常数偏移访问：a[i] vs a[i+c] (c≠0)
-                // 这也是层次为0的依赖，不影响并行化
+                // 不同常数索引：a[c₁] vs a[c₂] - 无依赖
+                return false;
+            }
+        }
+
+        // 一般情况：b ≠ 0
+        // 上面的方程有整数解当且仅当 (c₂-c₁) 能被 b 整除
+        if (constDiff % b == 0) {
+            // 存在整数解
+            int d = constDiff / b; // 依赖距离 d = i₁-i₂ = (c₁-c₂)/b
+
+            // 根据Lamport测试法：
+            // - 如果 |d| ≤ Ui-Li，则存在依赖
+            // - d > 0 ⇒ 流依赖（真依赖）
+            // - d = 0 ⇒ 循环无关依赖（层次为0）
+            // - d < 0 ⇒ 反依赖
+
+            // 简化处理：假设循环范围足够大，|d| ≤ Ui-Li 总是成立
+            // 实际应用中可以根据具体循环边界进行更精确的判断
+
+            if (d == 0) {
+                // 循环无关依赖（层次为0），不影响并行化
+                return false;
+            } else if (d > 0) {
+                // 流依赖（层次为1的循环携带依赖），阻止并行化
+                return true;
+            } else {
+                // 反依赖（d < 0），在并行化中通常不构成问题
+                // 因为我们关心的是数据流的正向依赖
                 return false;
             }
         } else {
-            // 系数不同的情况：需要检查是否存在层次为1的循环携带依赖
-            // 依赖存在当且仅当存在整数解：coeffDiff * i1 = constDiff + coeffB * distance
-            // 其中 distance = i2 - i1 是依赖距离
-
-            if (constDiff % coeffDiff == 0) {
-                // 存在整数解
-                int dependenceDistance = constDiff / coeffDiff;
-
-                // 只有正的依赖距离才构成层次为1的循环携带依赖
-                // 负距离表示反向依赖，不影响并行化
-                if (dependenceDistance > 0) {
-                    // 层次为1的循环携带依赖，阻止并行化
-                    return true;
-                } else {
-                    // 反向依赖或同迭代依赖，不影响并行化
-                    return false;
-                }
-            } else {
-                // 无整数解，不存在依赖
-                return false;
-            }
+            // 无整数解，不存在依赖
+            return false;
         }
     }
 
     // 非线性表达式的情况
     if (!linearA || !linearB) {
-        // 如果有一个是非线性的，保守地认为可能存在复杂依赖
-        // 但如果两个索引完全相同，则是层次为0的依赖
+        // 如果有一个是非线性的，不适用Lamport测试法
+        // 保守地认为可能存在复杂依赖
         if (indexA == indexB) {
-            return false; // 层次为0，不影响并行化
+            return false; // 完全相同的表达式，层次为0依赖
         }
-        return true; // 保守处理：可能存在层次为1的依赖
+        return true; // 保守处理：可能存在依赖
     }
 
     return false; // 默认无依赖
