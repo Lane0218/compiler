@@ -47,6 +47,18 @@ private:
     /// 分析循环内定义但循环外使用的值（输出值）
     std::vector<Value*> analyzeOutputValues(const ParallelizationInfo& parallelInfo);
 
+    /// 分析循环中对局部数组的写操作
+    std::vector<Value*> analyzeLocalArrayWrites(const ParallelizationInfo& parallelInfo);
+
+    /// 为局部数组创建对应的全局数组
+    void createGlobalArraysForLocalArrays(Module* module, const std::vector<Value*>& localArrays);
+
+    /// 替换循环中所有对局部数组的操作为对全局数组的操作
+    void replaceLocalArrayUsesWithGlobalArrays(const ParallelizationInfo& parallelInfo);
+
+    /// 替换原函数中所有对局部数组的使用为对全局数组的使用
+    void replaceLocalArrayUsesInOriginalFunction(Function* originalFunc);
+
 
 
     /// 复制出口块到目标函数（不移动原始块）
@@ -55,7 +67,7 @@ private:
 
     /// 修复entry块，添加跳转到循环头
     void fixEntryBlockJump(Function* targetFunc, const ParallelizationInfo& parallelInfo,
-                          const std::map<Value*, Value*>& valueMap);
+                          std::map<Value*, Value*>& valueMap, BasicBlock* originalLoopHeader);
 
     /// 创建全局 payload 来存储参数和返回值
     GlobalValue* createGlobalPayload(Module* module, Function* targetFunc,
