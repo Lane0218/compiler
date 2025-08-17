@@ -67,7 +67,18 @@ public:
     std::set<sysy::BasicBlock*> blocks;
     std::set<sysy::BasicBlock*> exits;
     std::set<sysy::BasicBlock*> latches;
-    std::set<Loop*> subLoops;
+
+    // 循环比较器：按循环嵌套深度排序（基本块数量少的循环嵌套更深，排在后面）
+    struct LoopComparator {
+        bool operator()(const Loop* a, const Loop* b) const {
+            if (a->blocks.size() != b->blocks.size()) {
+                return a->blocks.size() > b->blocks.size(); // 基本块多的排在前面（嵌套浅的）
+            }
+            return a < b; // 如果基本块数量相同，按指针地址排序保证唯一性
+        }
+    };
+
+    std::set<Loop*, LoopComparator> subLoops;
     
     Loop() : header(nullptr), parent(nullptr), parentLoop(nullptr) {}
     Loop(sysy::BasicBlock* h, sysy::Function* f)
@@ -80,13 +91,13 @@ public:
     const std::set<sysy::BasicBlock*>& getBlocks() const { return blocks; }
     const std::set<sysy::BasicBlock*>& getExits() const { return exits; }
     const std::set<sysy::BasicBlock*>& getLatches() const { return latches; }
-    const std::set<Loop*>& getSubLoops() const { return subLoops; }
-    
+    const std::set<Loop*, LoopComparator>& getSubLoops() const { return subLoops; }
+
     // 修改器方法
     std::set<sysy::BasicBlock*>& getBlocks() { return blocks; }
     std::set<sysy::BasicBlock*>& getExits() { return exits; }
     std::set<sysy::BasicBlock*>& getLatches() { return latches; }
-    std::set<Loop*>& getSubLoops() { return subLoops; }
+    std::set<Loop*, LoopComparator>& getSubLoops() { return subLoops; }
 };
 
 // 循环分析信息
