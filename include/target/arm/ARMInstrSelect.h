@@ -98,7 +98,15 @@ private:
      * @return ARM指令序列
      */
     std::vector<std::unique_ptr<ARMInstruction>> selectArithmeticInst(const MIR::MachineInstruction* mirInst,ARMFunction* func);
-    
+
+    /**
+     * @brief 选择位移指令
+     *
+     * @param mirInst MIR指令
+     * @return ARM指令序列
+     */
+    std::vector<std::unique_ptr<ARMInstruction>> selectShiftInst(const MIR::MachineInstruction* mirInst,ARMFunction* func);
+
     /**
      * @brief 选择内存指令
      * 

@@ -30,6 +30,8 @@ const std::unordered_map<Opcode, std::string> InstructionSet::opcodeNames = {
     { Opcode::MOV, "MOV" }, {Opcode::NEG, "NEG" },
     // 位运算指令
     { Opcode::AND, "AND" }, { Opcode::ORR, "ORR" }, { Opcode::EOR, "EOR" },
+    // 位移指令
+    { Opcode::LSL, "lsl" }, { Opcode::LSR, "lsr" }, { Opcode::ASR, "asr" },
     { Opcode::MOVZ, "MOVZ" }, { Opcode::MOVK, "MOVK" }, { Opcode::MOVN, "MOVN" },
     { Opcode::LDR, "LDR" },
     { Opcode::STR, "STR" }, { Opcode::CMP, "CMP" }, { Opcode::CSET, "CSET" }, { Opcode::CSEL, "CSEL" }, { Opcode::CBNZ, "CBNZ" },

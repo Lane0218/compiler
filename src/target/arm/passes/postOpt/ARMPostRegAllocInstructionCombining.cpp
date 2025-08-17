@@ -69,9 +69,9 @@ bool ARMPostRegAllocInstructionCombining::combineInstructions(ARMBasicBlock* bb)
     }
     
     // 2. 优化被其他指令分隔的相关MOV指令
-    if (optimizeNonAdjacentMoves(bb)) {
-        changed = true;
-    }
+    //if (optimizeNonAdjacentMoves(bb)) {
+        //changed = true;
+    //}
     
     // 3. 优化栈操作周围的寄存器传输
     if (optimizeRegisterTransferAroundStackOps(bb)) {

@@ -639,11 +639,15 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
                     return true;
                 }
 
-                // 按位与运算，如果掩码的最高位为0，结果非负
-                // TODO: 需要更精确的掩码分析
+                // 比较指令的结果（0或1）总是非负
+                if (kind == sysy::Value::kICmpEQ || kind == sysy::Value::kICmpNE ||
+                    kind == sysy::Value::kICmpLT || kind == sysy::Value::kICmpGT ||
+                    kind == sysy::Value::kICmpLE || kind == sysy::Value::kICmpGE) {
+                    return true;  // 比较结果是0或1
+                }
 
-                // 其他可能产生非负结果的运算可以在这里添加
-                // 例如：绝对值、平方等
+                // 其他可能产生非负结果的运算
+                // 例如：绝对值、平方、位移等
             }
         }
 

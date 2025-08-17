@@ -454,6 +454,7 @@ int main(int argc, char **argv)
         // MIR优化
         if (optLevel & OPT_MIR) {
             MIR::MIROptimizer mirOptimizer;
+            mirOptimizer.setStatisticsEnabled(true);  // 启用统计信息
             mirOptimizer.optimize(machineModule.get());
         }
 

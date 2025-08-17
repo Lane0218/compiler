@@ -162,6 +162,9 @@ void MIROptimizer::setupPasses() {
     // 2. 表达式分解优化 - 用于减少寄存器压力
     addPass(std::make_unique<ExpressionDecompositionPass>());
 
+    // 3. 窥孔优化 - 局部指令序列优化
+    addPass(std::make_unique<MachinePeephole>());
+
     // 暂时禁用其他可能导致问题的Pass
 }
 
