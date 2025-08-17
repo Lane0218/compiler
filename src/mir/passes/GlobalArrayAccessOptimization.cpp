@@ -5,7 +5,7 @@
 
 #include "passes/GlobalArrayAccessOptimization.h"
 #include "Debug.h"
-#include "utils/Register.h"
+#include "Register.h"
 #include "MIRUtils.h"
 #include <algorithm>
 #include <iterator>
@@ -20,7 +20,7 @@ bool GlobalArrayAccessOptimizationPass::runOnFunction(MachineFunction* func) {
     cleanup();
     resetStatistics();
 
-    DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_OPT,
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT,
                     "Running GlobalArrayAccessOptimization on function: " + func->getName());
 
     // 1. 收集所有全局数组访存
