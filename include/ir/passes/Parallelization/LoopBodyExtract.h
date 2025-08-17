@@ -32,9 +32,11 @@ private:
     std::map<Function*, std::vector<Value*>> extractedFunctionInputs;
     std::map<Function*, std::vector<Value*>> extractedFunctionOutputs;
 
-    // 存储每个变量对应的全局变量映射
-    std::map<Function*, std::vector<GlobalValue*>> extractedFunctionInputGlobals;
-    std::map<Function*, std::vector<GlobalValue*>> extractedFunctionOutputGlobals;
+    // 新的全局指针数组方案：存储所有变量和全局指针数组的映射
+    std::map<Function*, std::vector<Value*>> extractedFunctionAllVars;  // 所有变量（输入+输出）
+    std::map<Function*, size_t> extractedFunctionInputCount;            // 输入变量数量
+    std::map<Function*, size_t> extractedFunctionOutputCount;           // 输出变量数量
+    std::map<Function*, GlobalValue*> extractedFunctionGlobalArray;     // 全局指针数组
     /// 查找可并行化循环（调用已有分析）
     std::vector<ParallelizationInfo> findParallelizableLoops(Function* function);
 
@@ -82,6 +84,21 @@ private:
 
     /// 生成新函数名
     std::string generateExtractedFunctionName();
+
+    // TODO: 全局指针数组方案的占位函数
+    /// 在原函数中存储变量地址到全局指针数组
+    void storeVariableAddressesToGlobalArray(Function* originalFunc, Function* extractedFunc,
+                                            const std::vector<Value*>& variables);
+
+    /// 在提取函数中从全局指针数组加载变量指针
+    void loadVariablePointersFromGlobalArray(Function* extractedFunc,
+                                            const std::vector<Value*>& variables,
+                                            std::map<Value*, Value*>& valueMap);
+
+    /// 处理数组类型变量的特殊情况
+    void handleArrayTypeVariables(Function* extractedFunc,
+                                 const std::vector<Value*>& variables,
+                                 std::map<Value*, Value*>& valueMap);
 };
 
 } // namespace IRpass

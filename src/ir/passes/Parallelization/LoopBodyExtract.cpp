@@ -233,78 +233,49 @@ std::vector<Value*> LoopBodyExtractPass::analyzeOutputValues(const Parallelizati
     return outputs;
 }
 
-// 为每个变量创建对应类型的全局变量
+// 创建全局指针数组来保存变量地址（占位实现）
 GlobalValue* LoopBodyExtractPass::createGlobalPayload(Module* module, Function* targetFunc,
                                                      const std::vector<Value*>& inputs,
                                                      const std::vector<Value*>& outputs) {
-    std::cout << "[LoopBodyExtract] 开始为变量创建全局变量..." << std::endl;
+    std::cout << "[LoopBodyExtract] 开始创建全局指针数组（占位实现）..." << std::endl;
 
-    // 为输入变量创建全局变量
-    std::vector<GlobalValue*> inputGlobals;
-    for (size_t i = 0; i < inputs.size(); ++i) {
-        Value* inputVar = inputs[i];
-        if (inputVar && inputVar->getType()) {
-            std::string globalName = "input_global_" + std::to_string(globalPayloadCounter) + "_" + std::to_string(i);
-            // 创建指向该类型的指针类型，并提供初始值
-            Type* ptrType = Type::getPointerType(inputVar->getType());
-            Value* initValue = nullptr;
-            if (inputVar->getType()->isI32()) {
-                initValue = ConstantValue::get(0);  // 整型初始值为0
-            } else if (inputVar->getType()->isFloat()) {
-                initValue = ConstantValue::get(0.0f);  // 浮点型初始值为0.0
-            }
-            GlobalValue* globalVar = module->createGlobalValue(globalName, ptrType, {}, initValue);
-            inputGlobals.push_back(globalVar);
-            std::cout << "[LoopBodyExtract] 创建输入全局变量: " << globalName
-                      << " (指向类型: " << static_cast<int>(inputVar->getType()->getKind()) << ")" << std::endl;
-        }
+    // 计算总的变量数量
+    size_t totalVars = inputs.size() + outputs.size();
+
+    if (totalVars == 0) {
+        std::cout << "[LoopBodyExtract] 没有变量需要传递" << std::endl;
+        return nullptr;
     }
 
-    // 为输出变量创建全局变量
-    std::vector<GlobalValue*> outputGlobals;
-    GlobalValue* firstOutputGlobal = nullptr;
-    for (size_t i = 0; i < outputs.size(); ++i) {
-        Value* outputVar = outputs[i];
-        if (outputVar && outputVar->getType()) {
-            std::string globalName = "output_global_" + std::to_string(globalPayloadCounter) + "_" + std::to_string(i);
-            // 创建指向该类型的指针类型，并提供初始值
-            Type* ptrType = Type::getPointerType(outputVar->getType());
-            Value* initValue = nullptr;
-            if (outputVar->getType()->isI32()) {
-                initValue = ConstantValue::get(0);  // 整型初始值为0
-            } else if (outputVar->getType()->isFloat()) {
-                initValue = ConstantValue::get(0.0f);  // 浮点型初始值为0.0
-            }
-            GlobalValue* globalVar = module->createGlobalValue(globalName, ptrType, {}, initValue);
-            outputGlobals.push_back(globalVar);
-            std::cout << "[LoopBodyExtract] 创建输出全局变量: " << globalName
-                      << " (指向类型: " << static_cast<int>(outputVar->getType()->getKind()) << ")" << std::endl;
+    // TODO: 实现全局指针数组方案
+    // 设计思路：
+    // 1. 创建一个全局的void*指针数组来保存所有变量的地址
+    // 2. 在原函数中，在函数调用前将变量地址存储到数组中
+    // 3. 在提取函数中，从数组中加载指针并间接访问变量
+    // 4. 支持数组类型：直接传递数组的基地址，在提取函数中正常使用GEP指令
+    // 5. 对于局部数组，可以直接传递alloca指令的结果作为基地址
 
-            // 记录第一个输出变量的全局变量
-            if (i == 0) {
-                firstOutputGlobal = globalVar;
-            }
-        }
-    }
+    std::string arrayName = "global_var_ptrs_" + std::to_string(globalPayloadCounter);
+    std::cout << "[LoopBodyExtract] 计划创建全局指针数组: " << arrayName
+              << " (大小: " << totalVars << ")" << std::endl;
 
-    // 存储全局变量映射
-    extractedFunctionInputGlobals[targetFunc] = inputGlobals;
-    extractedFunctionOutputGlobals[targetFunc] = outputGlobals;
+    // 存储变量信息以便后续使用
+    std::vector<Value*> allVars;
+    allVars.insert(allVars.end(), inputs.begin(), inputs.end());
+    allVars.insert(allVars.end(), outputs.begin(), outputs.end());
+
+    extractedFunctionAllVars[targetFunc] = allVars;
+    extractedFunctionInputCount[targetFunc] = inputs.size();
+    extractedFunctionOutputCount[targetFunc] = outputs.size();
+    // extractedFunctionGlobalArray[targetFunc] = globalArray; // TODO: 实际创建后取消注释
 
     globalPayloadCounter++;
 
-    // 如果没有变量，创建一个占位符
-    if (inputs.empty() && outputs.empty()) {
-        std::string globalName = "placeholder_global_" + std::to_string(globalPayloadCounter++);
-        GlobalValue* globalVar = module->createGlobalValue(globalName, Type::getI32Type());
-        std::cout << "[LoopBodyExtract] 创建占位符全局变量: " << globalName << std::endl;
-        return globalVar;
-    }
+    std::cout << "[LoopBodyExtract] 全局指针数组占位完成，输入变量: " << inputs.size()
+              << " 个，输出变量: " << outputs.size() << " 个" << std::endl;
 
-    std::cout << "[LoopBodyExtract] 全局变量创建完成，输入: " << inputGlobals.size()
-              << " 个，输出: " << outputGlobals.size() << " 个" << std::endl;
-
-    return firstOutputGlobal; // 返回第一个输出变量的全局变量（兼容性）
+    // 暂时返回nullptr，实际实现时返回创建的全局数组
+    return nullptr;
 }
 
 bool LoopBodyExtractPass::extractLoopToNewFunction(const ParallelizationInfo& parallelInfo,
@@ -551,7 +522,7 @@ void LoopBodyExtractPass::replaceLoopWithCallBeforeMove(const ParallelizationInf
         builder.setInsertPoint(preheader);
     }
 
-    // 准备循环边界参数（简化版本）
+    // 准备循环边界参数
     Value* loopStart = nullptr;
     Value* loopEnd = nullptr;
 
@@ -610,62 +581,24 @@ void LoopBodyExtractPass::replaceLoopWithCallBeforeMove(const ParallelizationInf
 void LoopBodyExtractPass::replaceOutputValuesInOriginalFunctionImmediate(const ParallelizationInfo& parallelInfo,
                                                                         Function* extractedFunc,
                                                                         const std::vector<Value*>& outputs) {
-    std::cout << "[LoopBodyExtract] 立即处理输出值替换..." << std::endl;
+    std::cout << "[LoopBodyExtract] 立即处理输出值替换（占位实现）..." << std::endl;
 
     if (outputs.empty()) {
         std::cout << "[LoopBodyExtract] 没有输出值需要处理" << std::endl;
         return;
     }
 
-    // 获取对应的全局变量
-    auto outputGlobalsIt = extractedFunctionOutputGlobals.find(extractedFunc);
-    if (outputGlobalsIt == extractedFunctionOutputGlobals.end()) {
-        std::cout << "[LoopBodyExtract] 没有找到输出全局变量映射" << std::endl;
-        return;
-    }
+    // TODO: 实现全局指针数组方案的输出值替换
+    // 设计思路：
+    // 1. 在函数调用后，从全局指针数组中加载输出变量的指针
+    // 2. 通过指针间接加载计算结果
+    // 3. 替换所有使用原输出值的地方
+    // 4. 支持数组类型的输出值处理
 
-    const auto& outputGlobals = outputGlobalsIt->second;
+    std::cout << "[LoopBodyExtract] TODO: 实现全局指针数组的输出值替换，输出变量数量: "
+              << outputs.size() << std::endl;
 
-    // 找到exit块
-    BasicBlock* exitBlock = nullptr;
-    if (!parallelInfo.loop.exits.empty()) {
-        exitBlock = *parallelInfo.loop.exits.begin();
-    }
-
-    if (!exitBlock) {
-        std::cout << "[LoopBodyExtract] 没有找到exit块" << std::endl;
-        return;
-    }
-
-    std::cout << "[LoopBodyExtract] 在exit块 " << exitBlock->getName() << " 中立即添加load并替换" << std::endl;
-
-    // 在exit块的开头插入load指令
-    auto& instructions = exitBlock->getInstructions();
-    BasicBlock::iterator insertPos = instructions.begin();
-    IRBuilder builder(exitBlock, insertPos);
-
-    // 为每个输出值创建load指令并立即替换使用
-    for (size_t i = 0; i < outputs.size() && i < outputGlobals.size(); ++i) {
-        Value* originalOutput = outputs[i];
-        GlobalValue* outputGlobal = outputGlobals[i];
-
-        if (originalOutput && outputGlobal) {
-            // 从全局变量加载值
-            Value* loadedValue = builder.createLoadInst(outputGlobal, {});
-
-            std::string originalName = originalOutput->hasName() ? originalOutput->getName() : "unnamed";
-            std::cout << "[LoopBodyExtract] 创建load指令: " << loadedValue->getName()
-                      << " = load " << outputGlobal->getName() << std::endl;
-
-            // 立即替换所有使用原输出值的地方
-            originalOutput->replaceAllUsesWith(loadedValue);
-
-            std::cout << "[LoopBodyExtract] 立即替换所有使用: " << originalName
-                      << " -> " << loadedValue->getName() << std::endl;
-        }
-    }
-
-    std::cout << "[LoopBodyExtract] 立即输出值替换完成" << std::endl;
+    // 暂时不做任何替换，避免编译错误
 }
 
 void LoopBodyExtractPass::copyExitBlocks(const std::vector<BasicBlock*>& exitBlocks,
@@ -683,41 +616,13 @@ void LoopBodyExtractPass::copyExitBlocks(const std::vector<BasicBlock*>& exitBlo
 
         IRBuilder builder(newExitBlock);
 
-        // === 新增：将循环内计算的结果存储到对应的全局变量 ===
-        auto outputGlobalsIt = extractedFunctionOutputGlobals.find(targetFunc);
-        auto outputsIt = extractedFunctionOutputs.find(targetFunc);
+        // TODO: 实现全局指针数组方案的输出值存储
+        // 设计思路：
+        // 1. 从全局指针数组中获取输出变量的指针
+        // 2. 通过指针间接存储计算结果
+        // 3. 支持数组类型的输出
 
-        if (outputGlobalsIt != extractedFunctionOutputGlobals.end() &&
-            outputsIt != extractedFunctionOutputs.end()) {
-
-            const auto& outputGlobals = outputGlobalsIt->second;
-            const auto& outputs = outputsIt->second;
-
-            std::cout << "[LoopBodyExtract] 在exit块中找到 " << outputGlobals.size() << " 个输出全局变量" << std::endl;
-
-            // 为每个输出值存储到对应的全局变量
-            for (size_t i = 0; i < outputs.size() && i < outputGlobals.size(); ++i) {
-                Value* originalOutput = outputs[i];
-                GlobalValue* outputGlobal = outputGlobals[i];
-
-                // 获取要存储的输出值（通过valueMap映射）
-                Value* outputValue = nullptr;
-                auto mapIt = valueMap.find(originalOutput);
-                if (mapIt != valueMap.end()) {
-                    outputValue = mapIt->second;
-                } else {
-                    outputValue = originalOutput;  // 如果没有映射，使用原值
-                }
-
-                if (outputValue && outputGlobal) {
-                    // 直接将输出值存储到全局变量
-                    builder.createStoreInst(outputValue, outputGlobal);
-                    std::cout << "[LoopBodyExtract] 存储输出值到全局变量: " << outputGlobal->getName() << std::endl;
-                }
-            }
-        } else {
-            std::cout << "[LoopBodyExtract] 在exit块中没有找到对应的输出全局变量" << std::endl;
-        }
+        std::cout << "[LoopBodyExtract] TODO: 实现全局指针数组的输出值存储" << std::endl;
 
         // 添加返回指令
         builder.createReturnInst();
@@ -727,6 +632,9 @@ void LoopBodyExtractPass::copyExitBlocks(const std::vector<BasicBlock*>& exitBlo
     }
 }
 
+
+
+//===========================这个函数是为了修复entry块的跳转，添加参数，并修复cond块PHI节点和比较指令==============================
 void LoopBodyExtractPass::fixEntryBlockJump(Function* targetFunc,
                                            const ParallelizationInfo& parallelInfo,
                                            const std::map<Value*, Value*>& valueMap) {
@@ -892,6 +800,50 @@ void LoopBodyExtractPass::fixEntryBlockJump(Function* targetFunc,
             }
         }
     }
+}
+
+// TODO: 全局指针数组方案的占位函数实现
+
+void LoopBodyExtractPass::storeVariableAddressesToGlobalArray(Function* originalFunc, Function* extractedFunc,
+                                                             const std::vector<Value*>& variables) {
+    std::cout << "[LoopBodyExtract] TODO: 在原函数中存储变量地址到全局指针数组" << std::endl;
+    std::cout << "[LoopBodyExtract] 原函数: " << originalFunc->getName()
+              << ", 提取函数: " << extractedFunc->getName()
+              << ", 变量数量: " << variables.size() << std::endl;
+
+    // TODO: 实现逻辑
+    // 1. 获取全局指针数组
+    // 2. 在函数调用前，将每个变量的地址存储到数组中
+    // 3. 对于数组类型，直接存储alloca指令的结果
+    // 4. 对于标量类型，存储变量的地址
+}
+
+void LoopBodyExtractPass::loadVariablePointersFromGlobalArray(Function* extractedFunc,
+                                                             const std::vector<Value*>& variables,
+                                                             std::map<Value*, Value*>& valueMap) {
+    std::cout << "[LoopBodyExtract] TODO: 在提取函数中从全局指针数组加载变量指针" << std::endl;
+    std::cout << "[LoopBodyExtract] 提取函数: " << extractedFunc->getName()
+              << ", 变量数量: " << variables.size() << std::endl;
+
+    // TODO: 实现逻辑
+    // 1. 获取全局指针数组
+    // 2. 在函数入口处，从数组中加载每个变量的指针
+    // 3. 更新valueMap，将原变量映射到加载的指针
+    // 4. 后续的指令可以通过指针间接访问变量
+}
+
+void LoopBodyExtractPass::handleArrayTypeVariables(Function* extractedFunc,
+                                                   const std::vector<Value*>& variables,
+                                                   std::map<Value*, Value*>& valueMap) {
+    std::cout << "[LoopBodyExtract] TODO: 处理数组类型变量的特殊情况" << std::endl;
+    std::cout << "[LoopBodyExtract] 提取函数: " << extractedFunc->getName()
+              << ", 变量数量: " << variables.size() << std::endl;
+
+    // TODO: 实现逻辑
+    // 1. 识别数组类型的变量
+    // 2. 对于局部数组，将原来的alloca指令替换为从全局数组加载的指针
+    // 3. 更新所有GEP指令，使用新的基地址
+    // 4. 确保数组访问的正确性
 }
 
 } // namespace IRpass
