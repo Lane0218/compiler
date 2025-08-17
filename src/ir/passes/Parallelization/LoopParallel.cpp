@@ -1,8 +1,8 @@
-#include "ir/passes/Parallelization/LoopParallel.h"
-#include "ir/analysis/LoopAnalysis.h"
-#include "ir/analysis/ParallelizabilityAnalysis.h"
-#include "ir/passes/Parallelization/LoopSimplify.h"
-#include "ir/passes/Parallelization/LoopBodyExtract.h"
+#include "passes/Parallelization/LoopParallel.h"
+#include "analysis/LoopAnalysis.h"
+#include "analysis/ParallelizabilityAnalysis.h"
+#include "passes/Parallelization/LoopSimplify.h"
+#include "passes/Parallelization/LoopBodyExtract.h"
 #include "Debug.h"
 #include <iostream>
 #include <memory>
