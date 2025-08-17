@@ -42,6 +42,20 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     // 暂时禁用循环分裂
     std::cout << "[LoopParallel] 循环分裂已禁用，跳过..." << std::endl;
 
+    // 1.6. 确保有并行化分析信息
+    std::cout << "\n[LoopParallel] 步骤1.6: 检查并行化分析..." << std::endl;
+
+    if (passInfo) {
+        ParallelizabilityInfo* parallelInfo = passInfo->getParallelizabilityInfo(function);
+        if (parallelInfo) {
+            std::cout << "[LoopParallel] 找到并行化分析信息" << std::endl;
+        } else {
+            std::cout << "[LoopParallel] 未找到并行化分析信息，LoopBodyExtract将创建临时分析" << std::endl;
+        }
+    } else {
+        std::cout << "[LoopParallel] 警告: 没有PassInfo管理器" << std::endl;
+    }
+
     std::cout << "\n[LoopParallel] 步骤2: 循环体提取..." << std::endl;
 
     // 2. 循环体提取

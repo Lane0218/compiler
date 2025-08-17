@@ -3,6 +3,7 @@
 #include "ir/IRBuilder.h"
 #include "ir/analysis/LoopAnalysis.h"
 #include "ir/analysis/ParallelizabilityAnalysis.h"
+#include "IRUtils.h"
 
 #include <iostream>
 #include <memory>
@@ -67,8 +68,10 @@ std::vector<ParallelizationInfo> LoopBodyExtractPass::findParallelizableLoops(Fu
     // 获取已有的并行化分析结果
     ParallelizabilityInfo* analysis = passInfo->getParallelizabilityInfo(function);
     if (!analysis) {
-        std::cout << "[LoopBodyExtract] 警告: 无法获取并行化分析信息" << std::endl;
-        return parallelLoops;
+        std::cout << "[LoopBodyExtract] 没有并行化分析信息，创建临时分析..." << std::endl;
+        // 创建临时的并行化分析
+        analysis = new ParallelizabilityInfo(function, passInfo);
+        std::cout << "[LoopBodyExtract] 临时并行化分析创建完成" << std::endl;
     }
 
     std::cout << "\n========== [LoopBodyExtract] 并行化分析结果测试 ==========" << std::endl;
@@ -109,19 +112,26 @@ std::vector<ParallelizationInfo> LoopBodyExtractPass::findParallelizableLoops(Fu
     }
 
     // 分析每个循环
+    std::cout << "[LoopBodyExtract] 找到 " << loopInfo->loops.size() << " 个循环" << std::endl;
     for (Loop* loop : loopInfo->loops) {
         auto loopHeader = loop->header;
-        
+        std::cout << "[LoopBodyExtract] 分析循环头: " << (loopHeader ? loopHeader->getName() : "null") << std::endl;
+
         // 正确处理 optional 返回值
         std::optional<ParallelizationInfo> optParallelInfo = analysis->getLoopParallelizationInfo(loopHeader);
-        
+
         if (optParallelInfo.has_value()) {
             const ParallelizationInfo& parallelInfo = optParallelInfo.value();
-            
+            std::cout << "[LoopBodyExtract] 循环 " << loopHeader->getName() << " 可并行化: "
+                      << (parallelInfo.isParallelizable ? "是" : "否") << std::endl;
+
             // 只添加可并行化的循环
             if (parallelInfo.isParallelizable) {
                 parallelLoops.push_back(parallelInfo);  // 使用 push_back
+                std::cout << "[LoopBodyExtract] 添加可并行化循环: " << loopHeader->getName() << std::endl;
             }
+        } else {
+            std::cout << "[LoopBodyExtract] 循环 " << loopHeader->getName() << " 没有并行化信息" << std::endl;
         }
     }
 
@@ -361,10 +371,14 @@ void LoopBodyExtractPass::copyLoopBodyToFunction(const ParallelizationInfo& para
         valueMap[parallelInfo.detailedInductionVars[0].phi] = loopStart; // 简化：直接使用loopStart
     }
 
-    // 4. 复制循环体指令
+    // 4. 使用基本块移动功能复制循环体
+    // 4.1 准备要移动的基本块列表
+    std::vector<BasicBlock*> blocksToMove;
+    Function* sourceFunc = parallelInfo.loop.header->getParent();
+
     for (BasicBlock* block : parallelInfo.loop.blocks) {
         // 跳过循环控制相关的块
-        if (block == parallelInfo.loop.header) {   // 跳过头块
+        /*if (block == parallelInfo.loop.header) {   // 跳过头块
             continue;
         }
 
@@ -378,11 +392,52 @@ void LoopBodyExtractPass::copyLoopBodyToFunction(const ParallelizationInfo& para
         }
         if (isExitBlock) {
             continue;
-        }
+        }*/
 
-        std::cout << "[LoopBodyExtract] 复制循环体块: " << block->getName() << std::endl;
-        auto insertPos = entryBlock->getInstructions().end();
-        cloneInstructionsAt(block, entryBlock, insertPos, valueMap);
+        blocksToMove.push_back(block);
+        std::cout << "[LoopBodyExtract] 准备移动循环体块: " << block->getName() << std::endl;
+    }
+
+    // 4.2 如果有基本块需要移动，使用基本块移动功能
+    if (!blocksToMove.empty() && sourceFunc != targetFunc) {
+        std::cout << "[LoopBodyExtract] 使用基本块移动功能..." << std::endl;
+
+        BasicBlockMoveRequest moveRequest;
+        moveRequest.sourceFunc = sourceFunc;
+        moveRequest.targetFunc = targetFunc;
+        moveRequest.blocksToMove = blocksToMove;
+        moveRequest.insertAfter = nullptr; // 插入到目标函数末尾
+        moveRequest.preserveOrder = true;
+
+        BasicBlockMoveResult moveResult = moveBasicBlocks(moveRequest);
+
+        if (moveResult.success) {
+            std::cout << "[LoopBodyExtract] 基本块移动成功，移动了 "
+                      << moveResult.blockMap.size() << " 个基本块" << std::endl;
+
+            // 合并值映射
+            for (const auto& pair : moveResult.valueMap) {
+                valueMap[pair.first] = pair.second;
+            }
+        } else {
+            std::cout << "[LoopBodyExtract] 基本块移动失败: " << moveResult.errorMessage
+                      << "，回退到指令级复制" << std::endl;
+
+            // 回退到原有的指令级复制方式
+            for (BasicBlock* block : blocksToMove) {
+                std::cout << "[LoopBodyExtract] 复制循环体块: " << block->getName() << std::endl;
+                auto insertPos = entryBlock->getInstructions().end();
+                cloneInstructionsAt(block, entryBlock, insertPos, valueMap);
+            }
+        }
+    } else {
+        // 使用原有的指令级复制方式
+        std::cout << "[LoopBodyExtract] 使用指令级复制方式..." << std::endl;
+        for (BasicBlock* block : blocksToMove) {
+            std::cout << "[LoopBodyExtract] 复制循环体块: " << block->getName() << std::endl;
+            auto insertPos = entryBlock->getInstructions().end();
+            cloneInstructionsAt(block, entryBlock, insertPos, valueMap);
+        }
     }
     // 5. 将输出值存储到 payload（如果有输出）
     for (size_t i = 0; i < outputs.size(); ++i) {

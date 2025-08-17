@@ -65,17 +65,13 @@ void DeadCodeElimination::performDCE(sysy::Function* function) {
             }
         }
         
-        // 对于分支指令，只标记其控制依赖的关键指令为活跃
+        // 对于分支指令，标记其控制依赖的指令为活跃
         if (inst->isBranch()) {
-            // 只标记分支指令的后继块中的PHI节点和有副作用的指令为活跃
-            // 这样可以避免过于保守地标记所有指令
+            // 标记分支指令的所有后继块中的指令为活跃
             for (auto* succ : inst->getParent()->getSuccessors()) {
                 for (auto& succInst : succ->getInstructions()) {
-                    // 只标记PHI节点和有副作用的指令
-                    if (succInst->getKind() == sysy::Value::kPhi || hasSideEffects(succInst.get())) {
-                        if (liveInstructions.insert(succInst.get()).second) {
-                            worklist.push(succInst.get());
-                        }
+                    if (liveInstructions.insert(succInst.get()).second) {
+                        worklist.push(succInst.get());
                     }
                 }
             }

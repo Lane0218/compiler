@@ -1,7 +1,7 @@
 #pragma once
-#include "IR.h"
-#include "IRBuilder.h"
-#include "IRPassInfo.h"
+#include "ir/IR.h"
+#include "ir/IRBuilder.h"
+#include "ir/IRPassInfo.h"
 #include <vector>
 #include <ostream>
 #include <map>
@@ -11,6 +11,22 @@ using namespace sysy;
 namespace IRpass
 {
 
+// 基本块移动请求结构
+struct BasicBlockMoveRequest {
+    sysy::Function* sourceFunc;                    // 源函数
+    sysy::Function* targetFunc;                    // 目标函数
+    std::vector<sysy::BasicBlock*> blocksToMove;   // 要移动的基本块列表（按顺序）
+    sysy::BasicBlock* insertAfter = nullptr;       // 在目标函数中的插入位置（nullptr表示插入到末尾）
+    bool preserveOrder = true;                     // 是否保持基本块的相对顺序
+};
+
+// 基本块移动结果
+struct BasicBlockMoveResult {
+    bool success = false;                          // 移动是否成功
+    std::map<sysy::BasicBlock*, sysy::BasicBlock*> blockMap;  // 原基本块 -> 新基本块的映射
+    std::map<sysy::Value*, sysy::Value*> valueMap;            // 原值 -> 新值的映射
+    std::string errorMessage;                      // 错误信息（如果失败）
+};
 
 // 通用IR指令删除工具函数
 void removeInstruction(sysy::Instruction* inst);
@@ -29,5 +45,46 @@ std::unique_ptr<sysy::Instruction> cloneInstruction(const sysy::Instruction* ins
 void cloneInstructionsAt(sysy::BasicBlock* src, sysy::BasicBlock* dst,
                          std::list<std::unique_ptr<sysy::Instruction>>::iterator insertPos,
                          std::map<sysy::Value*, sysy::Value*>& valueMap);
+
+// ========== 基本块移动相关函数 ==========
+
+// 主要接口：移动多个基本块到另一个函数
+BasicBlockMoveResult moveBasicBlocks(const BasicBlockMoveRequest& request);
+
+// 辅助函数：分析基本块移动的可行性
+bool canMoveBasicBlocks(const BasicBlockMoveRequest& request, std::string& errorMsg);
+
+// 辅助函数：克隆基本块到目标函数
+std::vector<sysy::BasicBlock*> cloneBasicBlocksToFunction(
+    const std::vector<sysy::BasicBlock*>& sourceBlocks,
+    sysy::Function* targetFunc,
+    sysy::BasicBlock* insertAfter,
+    std::map<sysy::BasicBlock*, sysy::BasicBlock*>& blockMap,
+    std::map<sysy::Value*, sysy::Value*>& valueMap);
+
+// 辅助函数：更新控制流连接
+void updateControlFlowConnections(
+    const std::vector<sysy::BasicBlock*>& clonedBlocks,
+    const std::map<sysy::BasicBlock*, sysy::BasicBlock*>& blockMap,
+    const std::map<sysy::Value*, sysy::Value*>& valueMap);
+
+// 辅助函数：处理PHI节点更新
+void updatePhiNodesAfterMove(
+    const std::vector<sysy::BasicBlock*>& clonedBlocks,
+    const std::map<sysy::BasicBlock*, sysy::BasicBlock*>& blockMap,
+    const std::map<sysy::Value*, sysy::Value*>& valueMap);
+
+// 辅助函数：从源函数中移除已移动的基本块
+void removeMovedBlocksFromSource(
+    const std::vector<sysy::BasicBlock*>& sourceBlocks,
+    sysy::Function* sourceFunc);
+
+// 辅助函数：验证基本块移动后的IR正确性
+bool validateIRAfterMove(sysy::Function* sourceFunc, sysy::Function* targetFunc,
+                        const BasicBlockMoveResult& result);
+
+// 辅助函数：打印基本块移动的详细信息
+void printMoveDetails(const BasicBlockMoveRequest& request,
+                     const BasicBlockMoveResult& result);
 
 }
