@@ -87,7 +87,8 @@ std::vector<ParallelizationInfo> LoopBodyExtractPass::findParallelizableLoops(Fu
         std::cout << "  - 选择层次: " << info.selectedLevel << std::endl;
         std::cout << "  - 收益分数: " << info.benefitScore << std::endl;
         std::cout << "  - 归纳变量数量: " << info.detailedInductionVars.size() << std::endl;
-        std::cout << "  - 归约变量数量: " << info.reductionVars.size() << std::endl;
+        // std::cout << "  - 归约变量数量: " << info.reductionVars.size() << std::endl;
+        std::cout << "  - 归约变量数量: 已禁用" << std::endl;
 
         // 打印决策原因
         if (!info.reasons.empty()) {

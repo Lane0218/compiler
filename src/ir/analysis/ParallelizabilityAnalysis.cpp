@@ -548,9 +548,10 @@ LoopAnalysisInfo ParallelizabilityInfo::analyzeLoopBasics(const Loop* loop) {
     info.memoryAccesses = collectMemoryAccesses(loop);
     info.analysisNotes.push_back("收集到 " + std::to_string(info.memoryAccesses.size()) + " 个内存访问");
 
-    // 3. 查找归约变量
-    info.reductionVars = findReductionVars(loop);
-    info.analysisNotes.push_back("找到 " + std::to_string(info.reductionVars.size()) + " 个归约变量");
+    // 3. 查找归约变量 (暂时注释掉，专注于基本依赖分析)
+    // info.reductionVars = findReductionVars(loop);
+    // info.analysisNotes.push_back("找到 " + std::to_string(info.reductionVars.size()) + " 个归约变量");
+    info.analysisNotes.push_back("归约分析已禁用");
 
     // 4. 计算基础收益
     info.estimatedBenefit = calculateBasicBenefit(info);
@@ -574,8 +575,8 @@ double ParallelizabilityInfo::calculateBasicBenefit(const LoopAnalysisInfo& info
     // 基于内存访问数量的收益
     benefit += info.memoryAccesses.size() * 5.0;
 
-    // 归约操作的额外收益
-    benefit += info.reductionVars.size() * 10.0;
+    // 归约操作的额外收益 (暂时注释掉)
+    // benefit += info.reductionVars.size() * 10.0;
 
     return std::max(0.0, benefit);
 }
@@ -777,9 +778,10 @@ ParallelStrategy ParallelizabilityInfo::selectStrategy(const LoopAnalysisInfo& i
         return ParallelStrategy::None;
     }
 
-    if (!info.reductionVars.empty()) {
-        return ParallelStrategy::ReductionParallel;
-    }
+    // 归约并行策略暂时注释掉，专注于基本并行化
+    // if (!info.reductionVars.empty()) {
+    //     return ParallelStrategy::ReductionParallel;
+    // }
 
     return ParallelStrategy::SimpleParallel;
 }
@@ -808,8 +810,10 @@ void ParallelizabilityInfo::printAnalysisResults() {
         }
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
             "  - 内存访问: " + std::to_string(basicInfo.memoryAccesses.size()) + " 个");
+        // Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        //     "  - 归约变量: " + std::to_string(basicInfo.reductionVars.size()) + " 个");
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
-            "  - 归约变量: " + std::to_string(basicInfo.reductionVars.size()) + " 个");
+            "  - 归约变量: 已禁用");
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
             "  - 基础收益: " + std::to_string(basicInfo.estimatedBenefit));
 
