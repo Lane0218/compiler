@@ -77,6 +77,10 @@ void ParallelizabilityInfo::performAnalysis() {
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 两阶段分析完成，共分析 " +
                       std::to_string(loopBasicInfo_.size()) + " 个循环，" +
                       std::to_string(loopResults_.size()) + " 个并行化决策");
+
+    // 打印详细的分析结果
+    printAnalysisResults();
+
     setValid(true);
 }
 
@@ -685,21 +689,51 @@ int ParallelizabilityInfo::findBestParallelLevel(const NestedLoopGroup& group) {
 
     std::vector<DepEdge> depVector(group.dependencies.begin(), group.dependencies.end());
 
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "[ParallelizabilityAnalysis] 开始分析最优并行化层次，嵌套深度: " + std::to_string(group.depth) +
+        "，依赖关系数量: " + std::to_string(depVector.size()));
+
+    // 打印所有依赖关系
+    for (size_t i = 0; i < depVector.size(); ++i) {
+        const auto& dep = depVector[i];
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "[ParallelizabilityAnalysis] 依赖" + std::to_string(i) + ": " +
+            std::to_string(dep.from_id) + " -> " + std::to_string(dep.to_id) +
+            " (类型: " + std::to_string(static_cast<int>(dep.type)) +
+            ", 层次: " + std::to_string(dep.dependenceLevel) + ")");
+    }
+
     // 分析每一层的并行性
     for (int level = 1; level <= group.depth; ++level) {
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "[ParallelizabilityAnalysis] 检查第" + std::to_string(level) + "层是否可并行化...");
+
         bool canParallelize = canParallelizeLevel(level, depVector);
+
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "[ParallelizabilityAnalysis] 第" + std::to_string(level) + "层可并行化: " +
+            (canParallelize ? "是" : "否"));
 
         if (canParallelize && level <= static_cast<int>(group.levelInfos.size())) {
             double benefit = group.levelInfos[level - 1]->estimatedBenefit;
             // 外层优先策略
             benefit += (group.depth - level + 1) * 10.0;
 
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                "[ParallelizabilityAnalysis] 第" + std::to_string(level) + "层收益: " + std::to_string(benefit));
+
             if (benefit > bestBenefit) {
                 bestBenefit = benefit;
                 bestLevel = level;
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                    "[ParallelizabilityAnalysis] 更新最优层次为: " + std::to_string(bestLevel));
             }
         }
     }
+
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "[ParallelizabilityAnalysis] 最终选择层次: " + std::to_string(bestLevel) +
+        " (收益: " + std::to_string(bestBenefit) + ")");
 
     return bestLevel;
 }
@@ -748,6 +782,91 @@ ParallelStrategy ParallelizabilityInfo::selectStrategy(const LoopAnalysisInfo& i
     }
 
     return ParallelStrategy::SimpleParallel;
+}
+
+// ================================ 调试和测试函数 ================================
+
+void ParallelizabilityInfo::printAnalysisResults() {
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "\n========== [ParallelizabilityAnalysis] 详细分析结果 ==========");
+
+    // 打印基础分析结果
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "=== 阶段一：基础分析结果 ===");
+    for (const auto& [header, basicInfo] : loopBasicInfo_) {
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "循环 " + header->getName() + ":");
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  - 归纳变量: " + std::to_string(basicInfo.inductionVars.size()) + " 个");
+        for (size_t i = 0; i < basicInfo.inductionVars.size(); ++i) {
+            const auto& iv = basicInfo.inductionVars[i];
+            if (iv.phi) {
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                    "    [" + std::to_string(i) + "] " + iv.phi->getName() +
+                    " (有效: " + (iv.isValid ? "是" : "否") + ")");
+            }
+        }
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  - 内存访问: " + std::to_string(basicInfo.memoryAccesses.size()) + " 个");
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  - 归约变量: " + std::to_string(basicInfo.reductionVars.size()) + " 个");
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  - 基础收益: " + std::to_string(basicInfo.estimatedBenefit));
+
+        // 打印分析备注
+        for (const auto& note : basicInfo.analysisNotes) {
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                "  - 备注: " + note);
+        }
+    }
+
+    // 打印嵌套循环组
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "\n=== 嵌套循环组信息 ===");
+    for (size_t i = 0; i < nestedLoopGroups_.size(); ++i) {
+        const auto& group = nestedLoopGroups_[i];
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "嵌套组 " + std::to_string(i) + " (深度: " + std::to_string(group.depth) + "):");
+        for (size_t j = 0; j < group.levels.size(); ++j) {
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                "  第" + std::to_string(j+1) + "层: " + group.levels[j]->header->getName());
+        }
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  依赖关系: " + std::to_string(group.dependencies.size()) + " 个");
+
+        // 打印依赖详情
+        for (const auto& dep : group.dependencies) {
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                "    依赖: " + std::to_string(dep.from_id) + " -> " + std::to_string(dep.to_id) +
+                " (类型: " + std::to_string(static_cast<int>(dep.type)) +
+                ", 层次: " + std::to_string(dep.dependenceLevel) + ")");
+        }
+    }
+
+    // 打印最终决策
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "\n=== 阶段二：并行化决策结果 ===");
+    for (const auto& [header, decision] : loopResults_) {
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "循环 " + header->getName() + ":");
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  - 可并行化: " + std::string(decision.isParallelizable ? "✓ 是" : "✗ 否"));
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  - 策略: " + std::to_string(static_cast<int>(decision.strategy)));
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  - 选择层次: " + std::to_string(decision.selectedLevel));
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  - 收益分数: " + std::to_string(decision.benefitScore));
+
+        // 打印决策原因
+        for (const auto& reason : decision.reasons) {
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                "  - 原因: " + reason);
+        }
+    }
+
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "========== 分析结果输出完成 ==========\n");
 }
 
 } // namespace IRpass

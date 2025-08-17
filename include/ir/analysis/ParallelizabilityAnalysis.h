@@ -329,6 +329,9 @@ private:
 
     // 嵌套循环构建函数
     NestedLoopInfo buildNestedLoopInfo(const Loop* outerLoop);
+
+    // 调试和测试函数
+    void printAnalysisResults();
 };
 
 // 注意：ParallelizabilityAnalysisPass 已被移除

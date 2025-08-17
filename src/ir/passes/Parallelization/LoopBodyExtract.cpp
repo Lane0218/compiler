@@ -71,6 +71,35 @@ std::vector<ParallelizationInfo> LoopBodyExtractPass::findParallelizableLoops(Fu
         return parallelLoops;
     }
 
+    std::cout << "\n========== [LoopBodyExtract] 并行化分析结果测试 ==========" << std::endl;
+    std::cout << "[LoopBodyExtract] 成功获取并行化分析信息" << std::endl;
+    std::cout << "[LoopBodyExtract] 分析对象地址: " << analysis << std::endl;
+
+    // 获取所有分析结果进行测试
+    const auto& allResults = analysis->getAllResults();
+    std::cout << "[LoopBodyExtract] 总共分析了 " << allResults.size() << " 个循环" << std::endl;
+
+    // 打印每个循环的分析结果
+    for (const auto& [header, info] : allResults) {
+        std::cout << "[LoopBodyExtract] 循环 " << header->getName() << ":" << std::endl;
+        std::cout << "  - 可并行化: " << (info.isParallelizable ? "✓ 是" : "✗ 否") << std::endl;
+        std::cout << "  - 策略: " << static_cast<int>(info.strategy) << std::endl;
+        std::cout << "  - 选择层次: " << info.selectedLevel << std::endl;
+        std::cout << "  - 收益分数: " << info.benefitScore << std::endl;
+        std::cout << "  - 归纳变量数量: " << info.detailedInductionVars.size() << std::endl;
+        std::cout << "  - 归约变量数量: " << info.reductionVars.size() << std::endl;
+
+        // 打印决策原因
+        if (!info.reasons.empty()) {
+            std::cout << "  - 决策原因:" << std::endl;
+            for (const auto& reason : info.reasons) {
+                std::cout << "    * " << reason << std::endl;
+            }
+        }
+        std::cout << std::endl;
+    }
+    std::cout << "========================================================\n" << std::endl;
+
     // 获取函数中的所有循环
     LoopInfo* loopInfo = passInfo->getLoopInfo(function);
     if (!loopInfo) {
