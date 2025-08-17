@@ -697,7 +697,6 @@ void LoopBodyExtractPass::replaceLoopWithCallBeforeMove(const ParallelizationInf
                 preheader->removeInstructionSafe(lastInst);
             }
         }
-
         // 重新设置插入点到preheader的末尾
         builder.setInsertPoint(preheader);
 
@@ -767,13 +766,91 @@ void LoopBodyExtractPass::fixEntryBlockJump(Function* targetFunc,
         entryBlock->removeInstructionSafe(lastInst);
     }
 
-    // 添加跳转到循环头的指令
+    // 获取函数参数
+    auto args = entryBlock->getArguments();
+    Value* inductStart = nullptr;
+    Value* inductEnd = nullptr;
+
+    auto argIt = args.begin();
+    if (argIt != args.end()) {
+        inductStart = argIt->get();
+        ++argIt;
+        if (argIt != args.end()) {
+            inductEnd = argIt->get();
+        }
+    }
+
+    // 添加跳转到循环头的指令，并传递参数
     IRBuilder builder(entryBlock);
-    std::vector<Value*> emptyArgs;
-    builder.createUncondBrInst(movedLoopHeader, emptyArgs);
+    std::vector<Value*> jumpArgs;
+
+    // 为循环头的PHI节点准备参数
+    if (inductStart) {
+        jumpArgs.push_back(inductStart);  // 传递起始值作为归纳变量的初值
+    }
+    if (!parallelInfo.detailedInductionVars.empty()) {
+        // 添加其他PHI节点需要的初值（如累加器等）
+        jumpArgs.push_back(ConstantValue::get(0));  // 累加器初值
+        jumpArgs.push_back(inductStart ? inductStart : ConstantValue::get(0));  // 循环索引初值
+    }
+
+    builder.createUncondBrInst(movedLoopHeader, jumpArgs);
 
     std::cout << "[LoopBodyExtract] 修复entry块跳转: " << entryBlock->getName()
-              << " -> " << movedLoopHeader->getName() << std::endl;
+              << " -> " << movedLoopHeader->getName() << " (传递 " << jumpArgs.size() << " 个参数)" << std::endl;
+
+    // 使用已有的归纳变量信息来修复PHI节点和比较指令
+    if (inductStart && inductEnd && !parallelInfo.detailedInductionVars.empty()) {
+        auto& inductionVar = parallelInfo.detailedInductionVars[0]; // 主归纳变量
+
+        // 1. 修复归纳变量PHI节点的初值
+        if (inductionVar.phi) {
+            std::cout << "[LoopBodyExtract] 尝试修复PHI节点: " << inductionVar.phi->getName() << std::endl;
+
+            // 通过valueMap找到移动后的PHI节点
+            auto phiIt = valueMap.find(inductionVar.phi);
+            if (phiIt != valueMap.end()) {
+                auto* movedPhi = static_cast<Instruction*>(phiIt->second);
+                std::cout << "[LoopBodyExtract] 找到移动后的PHI节点，操作数数量: " << movedPhi->getNumOperands() << std::endl;
+
+                // 修改PHI节点的初值（来自entry块的值）
+                for (int i = 0; i < movedPhi->getNumOperands(); i += 2) {
+                    Value* incomingValue = movedPhi->getOperand(i);
+                    Value* incomingBlock = movedPhi->getOperand(i + 1);
+                    std::cout << "[LoopBodyExtract] PHI操作数[" << i << "]: value=" << incomingValue->getName()
+                              << ", block=" << incomingBlock->getName() << std::endl;
+
+                    if (incomingBlock->getName() == "entry") {
+                        movedPhi->setOperand(i, inductStart);
+                        std::cout << "[LoopBodyExtract] 修复归纳变量PHI初值: "
+                                  << inductionVar.phi->getName() << " -> inductStart" << std::endl;
+                        break;
+                    }
+                }
+            } else {
+                std::cout << "[LoopBodyExtract] 警告: 在valueMap中找不到PHI节点" << std::endl;
+            }
+        }
+
+        // 2. 修复比较指令的边界值
+        if (inductionVar.cmpInst) {
+            // 通过valueMap找到移动后的比较指令
+            auto cmpIt = valueMap.find(inductionVar.cmpInst);
+            if (cmpIt != valueMap.end()) {
+                auto* movedCmp = static_cast<Instruction*>(cmpIt->second);
+
+                // 修改比较指令的边界值（通常是第二个操作数）
+                if (movedCmp->getNumOperands() >= 2) {
+                    Value* boundOperand = movedCmp->getOperand(1);
+                    if (boundOperand == inductionVar.boundValue) {
+                        movedCmp->setOperand(1, inductEnd);
+                        std::cout << "[LoopBodyExtract] 修复循环边界: "
+                                  << inductionVar.cmpInst->getName() << " -> inductEnd" << std::endl;
+                    }
+                }
+            }
+        }
+    }
 }
 
 } // namespace IRpass
