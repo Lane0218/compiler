@@ -48,6 +48,10 @@ public:
 
 private:
     std::vector<ExtractedParallelLoopInfo> extractedLoops;
+
+    // 存储预分析的参数信息，避免在基本块移动后访问已删除的基本块
+    std::map<Function*, std::vector<Value*>> extractedFunctionInputs;
+    std::map<Function*, std::vector<Value*>> extractedFunctionOutputs;
     /// 查找可并行化循环（调用已有分析）
     std::vector<ParallelizationInfo> findParallelizableLoops(Function* function);
 
@@ -61,13 +65,21 @@ private:
     bool identifyLoopBlocks(const ParallelizationInfo& parallelInfo, SimplifiedLoop& simplified);
 
     /// 将循环体提取为新的函数
-    Function* extractLoopToNewFunction(const ParallelizationInfo& parallelInfo, Function* function);
+    bool extractLoopToNewFunction(const ParallelizationInfo& parallelInfo, Function* extractedFunc);
 
     /// 分析循环体需要传递给新函数的参数
     std::vector<Value*> analyzeRequiredParameters(const ParallelizationInfo& parallelInfo);
 
     /// 分析循环内定义但循环外使用的值（输出值）
     std::vector<Value*> analyzeOutputValues(const ParallelizationInfo& parallelInfo);
+
+    /// 在基本块移动后重新分析所需参数（使用值映射）
+    std::vector<Value*> analyzeRequiredParametersAfterMove(const ParallelizationInfo& parallelInfo,
+                                                          const std::map<Value*, Value*>& valueMap);
+
+    /// 在基本块移动后重新分析输出值（使用值映射）
+    std::vector<Value*> analyzeOutputValuesAfterMove(const ParallelizationInfo& parallelInfo,
+                                                    const std::map<Value*, Value*>& valueMap);
 
     /// 创建全局 payload 来存储参数和返回值
     GlobalValue* createGlobalPayload(Module* module,
@@ -83,7 +95,10 @@ private:
                                const std::vector<Value*>& outputs);
 
     /// 用函数调用替换原循环
-    void replaceLoopWithCall(const ParallelizationInfo& parallelInfo, Function* extractedFunc);
+    void replaceLoopWithCall(const ParallelizationInfo& parallelInfo, Function* extractedFunc, BasicBlock* preheader);
+
+    /// 在基本块移动之前替换循环为函数调用（简化版本）
+    void replaceLoopWithCallBeforeMove(const ParallelizationInfo& parallelInfo, Function* extractedFunc, BasicBlock* preheader);
 
     /// 删除循环块（除了 header）
     void removeLoopBlocks(const ParallelizationInfo& parallelInfo);

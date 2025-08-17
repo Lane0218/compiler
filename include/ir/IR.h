@@ -821,6 +821,11 @@ public:
         predecessors.clear();
     }
 
+    // 新增：清除所有后继
+    void clearSuccessors() {
+        successors.clear();
+    }
+
     Argument *createArgument(Type *type, const std::string &name = "") {
         auto arg = new Argument(type, this, arguments.size(), name);
         assert(arg);

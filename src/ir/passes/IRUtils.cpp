@@ -749,10 +749,13 @@ BasicBlockMoveResult moveBasicBlocks(const BasicBlockMoveRequest& request) {
             return result;
         }
 
-        // 3. 更新控制流连接
+        // 3. 克隆终止指令和完善PHI节点
+        cloneTerminatorsAndFixPhiNodes(request.blocksToMove, clonedBlocks, result.blockMap, result.valueMap);
+
+        // 4. 更新控制流连接
         updateControlFlowConnections(clonedBlocks, result.blockMap, result.valueMap);
 
-        // 4. 处理PHI节点
+        // 5. 处理PHI节点
         updatePhiNodesAfterMove(clonedBlocks, result.blockMap, result.valueMap);
 
         // 5. 从源函数中移除原基本块
@@ -1012,21 +1015,144 @@ void removeMovedBlocksFromSource(
     std::cout << "[BasicBlockMover] 开始从源函数移除基本块..." << std::endl;
 
     for (sysy::BasicBlock* block : sourceBlocks) {
+        // 在删除前保存基本块名称
+        std::string blockName = block->getName();
+
         // 清理与其他基本块的连接
-        for (sysy::BasicBlock* pred : block->getPredecessors()) {
+        // 先复制前驱和后继列表，避免在迭代过程中修改
+        auto predecessors = block->getPredecessors();
+        auto successors = block->getSuccessors();
+
+        for (sysy::BasicBlock* pred : predecessors) {
             pred->removeSuccessor(block);
         }
-        for (sysy::BasicBlock* succ : block->getSuccessors()) {
+        for (sysy::BasicBlock* succ : successors) {
             succ->removePredecessor(block);
         }
+
+        // 清理基本块自身的前驱和后继列表
+        block->clearPredecessors();
+        block->clearSuccessors();
 
         // 从函数中移除基本块
         sourceFunc->removeBasicBlock(block);
 
-        std::cout << "[BasicBlockMover] 移除基本块: " << block->getName() << std::endl;
+        std::cout << "[BasicBlockMover] 移除基本块: " << blockName << std::endl;
     }
 
     std::cout << "[BasicBlockMover] 源函数基本块移除完成" << std::endl;
+}
+
+void cloneTerminatorsAndFixPhiNodes(
+    const std::vector<sysy::BasicBlock*>& sourceBlocks,
+    const std::vector<sysy::BasicBlock*>& clonedBlocks,
+    const std::map<sysy::BasicBlock*, sysy::BasicBlock*>& blockMap,
+    std::map<sysy::Value*, sysy::Value*>& valueMap) {
+
+    std::cout << "[BasicBlockMover] 开始克隆终止指令和修复PHI节点..." << std::endl;
+
+    for (size_t i = 0; i < sourceBlocks.size(); ++i) {
+        sysy::BasicBlock* sourceBlock = sourceBlocks[i];
+        sysy::BasicBlock* clonedBlock = clonedBlocks[i];
+
+        sysy::IRBuilder builder(clonedBlock);
+
+        // 1. 克隆终止指令
+        sysy::Instruction* terminator = sourceBlock->getTerminator();
+        if (terminator) {
+            sysy::Instruction* newTerminator = nullptr;
+
+            switch (terminator->getKind()) {
+                case sysy::Value::kBr: {
+                    auto* brInst = dynamic_cast<sysy::UncondBrInst*>(terminator);
+                    if (brInst) {
+                        sysy::BasicBlock* targetBlock = brInst->getBlock();
+                        std::vector<sysy::Value*> args; // 空参数列表
+                        newTerminator = builder.createUncondBrInst(targetBlock, args);
+                    }
+                    break;
+                }
+                case sysy::Value::kCondBr: {
+                    auto* condBrInst = dynamic_cast<sysy::CondBrInst*>(terminator);
+                    if (condBrInst) {
+                        sysy::Value* condition = condBrInst->getCondition();
+                        sysy::BasicBlock* thenBlock = condBrInst->getThenBlock();
+                        sysy::BasicBlock* elseBlock = condBrInst->getElseBlock();
+
+                        // 如果条件值在valueMap中有映射，使用映射后的值
+                        sysy::Value* newCondition = valueMap.count(condition) ?
+                                                   valueMap[condition] : condition;
+
+                        std::vector<sysy::Value*> thenArgs, elseArgs; // 空参数列表
+                        newTerminator = builder.createCondBrInst(newCondition, thenBlock, elseBlock, thenArgs, elseArgs);
+                    }
+                    break;
+                }
+                case sysy::Value::kReturn: {
+                    auto* retInst = dynamic_cast<sysy::ReturnInst*>(terminator);
+                    if (retInst) {
+                        if (retInst->hasReturnValue()) {
+                            sysy::Value* retValue = retInst->getReturnValue();
+                            sysy::Value* newRetValue = valueMap.count(retValue) ?
+                                                      valueMap[retValue] : retValue;
+                            newTerminator = builder.createReturnInst(newRetValue);
+                        } else {
+                            newTerminator = builder.createReturnInst();
+                        }
+                    }
+                    break;
+                }
+                case sysy::Value::kUnreachable: {
+                    newTerminator = builder.createUnreachableInst();
+                    break;
+                }
+                default:
+                    std::cout << "[BasicBlockMover] 警告: 未知的终止指令类型: "
+                              << terminator->getKind() << std::endl;
+                    break;
+            }
+
+            if (newTerminator) {
+                valueMap[terminator] = newTerminator;
+                std::cout << "[BasicBlockMover] 克隆终止指令: " << sourceBlock->getName() << std::endl;
+            }
+        }
+
+        // 2. 修复PHI节点的incoming关系
+        for (auto& instPtr : clonedBlock->getInstructions()) {
+            sysy::PhiInst* phiInst = dynamic_cast<sysy::PhiInst*>(instPtr.get());
+            if (!phiInst) continue;
+
+            // 查找对应的原始PHI节点
+            sysy::PhiInst* originalPhi = nullptr;
+            for (auto& originalInstPtr : sourceBlock->getInstructions()) {
+                if (valueMap.count(originalInstPtr.get()) &&
+                    valueMap[originalInstPtr.get()] == phiInst) {
+                    originalPhi = dynamic_cast<sysy::PhiInst*>(originalInstPtr.get());
+                    break;
+                }
+            }
+
+            if (originalPhi) {
+                // 复制原始PHI节点的incoming关系
+                for (int j = 0; j < originalPhi->getNumIncomings(); ++j) {
+                    sysy::Value* incomingValue = originalPhi->getIncomingValue(j);
+                    sysy::BasicBlock* incomingBlock = originalPhi->getIncomingBlock(j);
+
+                    // 如果incoming值在valueMap中有映射，使用映射后的值
+                    sysy::Value* newIncomingValue = valueMap.count(incomingValue) ?
+                                                   valueMap[incomingValue] : incomingValue;
+
+                    phiInst->addIncoming(newIncomingValue, incomingBlock);
+                }
+
+                std::cout << "[BasicBlockMover] 修复PHI节点，添加了 "
+                          << originalPhi->getNumIncomings() << " 个incoming关系" << std::endl;
+            }
+        }
+    }
+
+    std::cout << "[BasicBlockMover] 终止指令克隆和PHI节点修复完成" << std::endl;
 }
 
 bool validateIRAfterMove(sysy::Function* sourceFunc, sysy::Function* targetFunc,

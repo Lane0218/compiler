@@ -62,6 +62,13 @@ std::vector<sysy::BasicBlock*> cloneBasicBlocksToFunction(
     std::map<sysy::BasicBlock*, sysy::BasicBlock*>& blockMap,
     std::map<sysy::Value*, sysy::Value*>& valueMap);
 
+// 辅助函数：克隆终止指令和修复PHI节点
+void cloneTerminatorsAndFixPhiNodes(
+    const std::vector<sysy::BasicBlock*>& sourceBlocks,
+    const std::vector<sysy::BasicBlock*>& clonedBlocks,
+    const std::map<sysy::BasicBlock*, sysy::BasicBlock*>& blockMap,
+    std::map<sysy::Value*, sysy::Value*>& valueMap);
+
 // 辅助函数：更新控制流连接
 void updateControlFlowConnections(
     const std::vector<sysy::BasicBlock*>& clonedBlocks,
