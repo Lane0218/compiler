@@ -78,6 +78,9 @@ private:
     // 寄存器替换映射 (旧寄存器 -> 新寄存器)
     std::unordered_map<int, int> registerReplacements;
 
+    // entry块中为每个全局符号分配的寄存器
+    std::unordered_map<std::string, int> entryBlockRegisters;
+
 public:
     GlobalArrayAccessOptimizationPass() 
         : MachineFunctionPass("GlobalArrayAccessOptimization") {}
@@ -160,6 +163,26 @@ private:
      */
     bool processRedundantAccesses(const std::vector<GlobalArrayAccess>& accesses,
                                  MachineFunction* func);
+
+    /**
+     * @brief 简化的优化策略：在entry块插入全局变量访存，删除其他所有访存
+     * @param accesses 所有访存列表
+     * @param func 目标函数
+     * @return 是否进行了修改
+     */
+    bool optimizeWithEntryBlockInsertion(const std::vector<GlobalArrayAccess>& accesses,
+                                        MachineFunction* func);
+
+    /**
+     * @brief 在entry块开头为全局符号插入ADRP+ADRPL指令
+     * @param entryBlock entry基本块
+     * @param symbolToRegister 全局符号到寄存器的映射
+     * @param func 目标函数
+     * @return 是否进行了修改
+     */
+    bool insertGlobalAccessesInEntryBlock(MachineBasicBlock* entryBlock,
+                                         const std::unordered_map<std::string, int>& symbolToRegister,
+                                         MachineFunction* func);
     
     /**
      * @brief 替换函数中使用旧寄存器的地方为新寄存器
