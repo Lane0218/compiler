@@ -249,6 +249,13 @@ bool LoopBodyExtractPass::extractLoopToNewFunction(const ParallelizationInfo& pa
     entryBlock->createArgument(Type::getI32Type(), "induc_start");
     entryBlock->createArgument(Type::getI32Type(), "induc_end");
 
+    // 1.1 移除entry块中默认创建的返回指令（如果有的话）
+    auto& instructions = entryBlock->getInstructions();
+    while (!instructions.empty()) {
+        Instruction* lastInst = instructions.back().get();
+        entryBlock->removeInstructionSafe(lastInst);
+    }
+
     // 2. 复制循环体到新函数（延迟参数分析到移动之后）
     copyLoopBodyToFunction(parallelInfo, extractedFunc, nullptr, {}, {});
 
@@ -371,22 +378,16 @@ void LoopBodyExtractPass::copyLoopBodyToFunction(const ParallelizationInfo& para
     Function* sourceFunc = parallelInfo.loop.header->getParent();
 
     for (BasicBlock* block : parallelInfo.loop.blocks) {
-        // 跳过出口块（出口块通常不在循环内，但为了安全起见检查一下）
-        bool isExitBlock = false;
-        for (BasicBlock* exitBlock : parallelInfo.loop.exits) {
-            if (block == exitBlock) {
-                isExitBlock = true;
-                break;
-            }
-        }
-        if (isExitBlock) {
-            std::cout << "[LoopBodyExtract] 跳过出口块: " << block->getName() << std::endl;
-            continue;
-        }
-
         // 移动所有循环块，包括循环头
         blocksToMove.push_back(block);
         std::cout << "[LoopBodyExtract] 准备移动循环块: " << block->getName() << std::endl;
+    }
+
+    // 3.2 准备要复制（但不移动）的出口块列表
+    std::vector<BasicBlock*> exitBlocksToCopy;
+    for (BasicBlock* exitBlock : parallelInfo.loop.exits) {
+        exitBlocksToCopy.push_back(exitBlock);
+        std::cout << "[LoopBodyExtract] 准备复制出口块: " << exitBlock->getName() << std::endl;
     }
 
     // 3.2 如果有基本块需要移动，使用基本块移动功能
@@ -430,6 +431,12 @@ void LoopBodyExtractPass::copyLoopBodyToFunction(const ParallelizationInfo& para
             std::cout << "[LoopBodyExtract] 重新分析完成，输入参数: " << newInputs.size()
                       << "，输出参数: " << newOutputs.size() << std::endl;
 
+            // 4.4 复制出口块（不移动，只复制）
+            copyExitBlocks(exitBlocksToCopy, targetFunc, valueMap);
+
+            // 4.5 修复entry块，添加跳转到循环头
+            fixEntryBlockJump(targetFunc, parallelInfo, valueMap);
+
         } else {
             std::cout << "[LoopBodyExtract] 基本块移动失败: " << moveResult.errorMessage
                       << "，回退到指令级复制" << std::endl;
@@ -450,8 +457,6 @@ void LoopBodyExtractPass::copyLoopBodyToFunction(const ParallelizationInfo& para
             cloneInstructionsAt(block, entryBlock, insertPos, valueMap);
         }
     }
-    // 5. 添加返回指令
-    builder.createReturnInst();
 
     std::cout << "[LoopBodyExtract] 循环体复制完成" << std::endl;
 }
@@ -704,6 +709,71 @@ void LoopBodyExtractPass::replaceLoopWithCallBeforeMove(const ParallelizationInf
     }
 
     std::cout << "[LoopBodyExtract] 循环替换为函数调用完成（简化版本）" << std::endl;
+}
+
+void LoopBodyExtractPass::copyExitBlocks(const std::vector<BasicBlock*>& exitBlocks,
+                                        Function* targetFunc,
+                                        const std::map<Value*, Value*>& valueMap) {
+    if (exitBlocks.empty()) {
+        std::cout << "[LoopBodyExtract] 没有出口块需要复制" << std::endl;
+        return;
+    }
+
+    for (BasicBlock* originalExitBlock : exitBlocks) {
+        // 创建新的出口块
+        std::string newBlockName = originalExitBlock->getName() + "_exit";
+        BasicBlock* newExitBlock = targetFunc->addBasicBlock(newBlockName);
+
+        // 只添加一个 ret void 指令，不复制原始指令
+        IRBuilder builder(newExitBlock);
+        builder.createReturnInst();
+
+        std::cout << "[LoopBodyExtract] 复制出口块: " << originalExitBlock->getName()
+                  << " -> " << newBlockName << std::endl;
+    }
+}
+
+void LoopBodyExtractPass::fixEntryBlockJump(Function* targetFunc,
+                                           const ParallelizationInfo& parallelInfo,
+                                           const std::map<Value*, Value*>& valueMap) {
+    BasicBlock* entryBlock = targetFunc->getEntryBlock();
+    if (!entryBlock) {
+        std::cout << "[LoopBodyExtract] 错误: 找不到entry块" << std::endl;
+        return;
+    }
+
+    // 找到移动后的循环头
+    BasicBlock* movedLoopHeader = nullptr;
+    BasicBlock* originalHeader = parallelInfo.loop.header;
+
+    // 在目标函数中查找移动后的循环头
+    for (auto& block : targetFunc->getBasicBlocks()) {
+        if (block->getName().find(originalHeader->getName()) != std::string::npos &&
+            block->getName().find("_moved") != std::string::npos) {
+            movedLoopHeader = block.get();
+            break;
+        }
+    }
+
+    if (!movedLoopHeader) {
+        std::cout << "[LoopBodyExtract] 错误: 找不到移动后的循环头" << std::endl;
+        return;
+    }
+
+    // 移除entry块中的所有现有指令（包括返回指令）
+    auto& instructions = entryBlock->getInstructions();
+    while (!instructions.empty()) {
+        Instruction* lastInst = instructions.back().get();
+        entryBlock->removeInstructionSafe(lastInst);
+    }
+
+    // 添加跳转到循环头的指令
+    IRBuilder builder(entryBlock);
+    std::vector<Value*> emptyArgs;
+    builder.createUncondBrInst(movedLoopHeader, emptyArgs);
+
+    std::cout << "[LoopBodyExtract] 修复entry块跳转: " << entryBlock->getName()
+              << " -> " << movedLoopHeader->getName() << std::endl;
 }
 
 } // namespace IRpass

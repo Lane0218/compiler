@@ -81,6 +81,14 @@ private:
     std::vector<Value*> analyzeOutputValuesAfterMove(const ParallelizationInfo& parallelInfo,
                                                     const std::map<Value*, Value*>& valueMap);
 
+    /// 复制出口块到目标函数（不移动原始块）
+    void copyExitBlocks(const std::vector<BasicBlock*>& exitBlocks, Function* targetFunc,
+                       const std::map<Value*, Value*>& valueMap);
+
+    /// 修复entry块，添加跳转到循环头
+    void fixEntryBlockJump(Function* targetFunc, const ParallelizationInfo& parallelInfo,
+                          const std::map<Value*, Value*>& valueMap);
+
     /// 创建全局 payload 来存储参数和返回值
     GlobalValue* createGlobalPayload(Module* module,
                                     const std::vector<Value*>& inputs,
