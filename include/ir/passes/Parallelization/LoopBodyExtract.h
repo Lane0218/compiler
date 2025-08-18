@@ -39,7 +39,7 @@ private:
     std::vector<ParallelizationInfo> findParallelizableLoops(Function* function);
 
     /// 将循环体提取为新的函数
-    bool extractLoopToNewFunction(const ParallelizationInfo& parallelInfo, Function* extractedFunc);
+    bool extractLoopToNewFunction(const ParallelizationInfo& parallelInfo, Function* extractedFunc, BasicBlock* preheader);
 
     /// 分析循环体需要传递给新函数的参数
     std::vector<Value*> analyzeRequiredParameters(const ParallelizationInfo& parallelInfo);
@@ -67,7 +67,8 @@ private:
 
     /// 修复entry块，添加跳转到循环头
     void fixEntryBlockJump(Function* targetFunc, const ParallelizationInfo& parallelInfo,
-                          std::map<Value*, Value*>& valueMap, BasicBlock* originalLoopHeader);
+                          std::map<Value*, Value*>& valueMap, BasicBlock* originalLoopHeader,
+                          BasicBlock* movedLoopHeader = nullptr);
 
     /// 创建全局 payload 来存储参数和返回值
     GlobalValue* createGlobalPayload(Module* module, Function* targetFunc,
@@ -80,7 +81,7 @@ private:
     /// 复制循环体到新函数
     void copyLoopBodyToFunction(const ParallelizationInfo& parallelInfo, Function* targetFunc,
                                GlobalValue* payload, const std::vector<Value*>& inputs,
-                               const std::vector<Value*>& outputs);
+                               const std::vector<Value*>& outputs, BasicBlock* preheader);
 
 
 
@@ -88,6 +89,16 @@ private:
     void replaceOutputValuesInOriginalFunctionImmediate(const ParallelizationInfo& parallelInfo,
                                                        Function* extractedFunc,
                                                        const std::vector<Value*>& outputs);
+
+    /// 替换提取函数中的输入参数使用为从全局变量的加载
+    void replaceInputParametersInExtractedFunction(Function* extractedFunc,
+                                                  const std::vector<Value*>& inputs);
+
+    /// 修复提取函数中phi指令的incoming块引用
+    void fixPhiIncomingBlocks(Function* extractedFunc,
+                             const ParallelizationInfo& parallelInfo,
+                             const std::map<BasicBlock*, BasicBlock*>& blockMap,
+                             BasicBlock* originalPreheader);
 
     /// 在基本块移动之前替换循环为函数调用（简化版本）
     void replaceLoopWithCallBeforeMove(const ParallelizationInfo& parallelInfo, Function* extractedFunc, BasicBlock* preheader);
