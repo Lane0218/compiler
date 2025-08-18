@@ -82,7 +82,7 @@ bool ARMPostRegAllocInstructionCombining::combineInstructions(ARMBasicBlock* bb)
     //if (optimizeAddressingModes(bb)) {
         //changed = true;
     //}
-    /*
+    
     // 5. 相邻指令合并
     bool adjacentChanged = true;
     while (adjacentChanged) {
@@ -120,7 +120,7 @@ bool ARMPostRegAllocInstructionCombining::combineInstructions(ARMBasicBlock* bb)
             }
         }
     }
-    */
+    
     return changed;
 }
 
@@ -381,7 +381,7 @@ std::unique_ptr<ARMInstruction> ARMPostRegAllocInstructionCombining::tryCombineM
             inst1Mem.getValue() == inst2Mem.getValue()) {
 
             // 如果是访问连续的内存位置的32位寄存器（相差4字节）
-            if (abs(inst1Mem.getOffset() - inst2Mem.getOffset()) == 4) {
+            if (abs(inst1Mem.getOffset() - inst2Mem.getOffset()) == 8) {
                 // 创建LDP或STP指令
                 ARMInstrType newType = (inst1->getType() == ARMInstrType::LDR) ?
                                        ARMInstrType::LDP : ARMInstrType::STP;

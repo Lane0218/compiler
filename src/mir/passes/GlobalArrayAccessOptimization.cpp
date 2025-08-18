@@ -444,7 +444,7 @@ bool GlobalArrayAccessOptimizationPass::canOptimizeAccess(
     if (!isSameGlobalSymbol(currentAccess.globalSymbol, firstAccess.globalSymbol)) {
         return false;
     }
-
+    return true;
     // 新的优化条件：检查从入口点到当前指令的所有路径是否都包含该符号的访存
     return allPathsContainAccess(currentAccess.block, currentAccess.adrpInst,
                                 currentAccess.globalSymbol, func);
