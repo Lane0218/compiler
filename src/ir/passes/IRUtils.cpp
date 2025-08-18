@@ -763,8 +763,8 @@ BasicBlockMoveResult moveBasicBlocks(const BasicBlockMoveRequest& request) {
         // 5. 处理PHI节点
         updatePhiNodesAfterMove(clonedBlocks, result.blockMap, result.valueMap);
 
-        // 5. 从源函数中移除原基本块
-        removeMovedBlocksFromSource(request.blocksToMove, request.sourceFunc);
+        // 5. 不在此处移除原基本块。正确顺序应由上层在完成外部使用替换、
+        //    修复preheader跳转等操作后再调用 removeMovedBlocksFromSource。
 
         result.success = true;
         std::cout << "[BasicBlockMover] 成功移动 " << request.blocksToMove.size()

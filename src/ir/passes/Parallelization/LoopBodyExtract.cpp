@@ -239,6 +239,36 @@ Function* LoopBodyExtractPass::extractLoopToNewFunction(const ParallelizationInf
 
     std::cout << "[LoopBodyExtract] 找到preheader: " << preheader->getName() << std::endl;
 
+    // 0.5. 查找循环的出口块
+    std::cout << "[LoopBodyExtract] 查找循环的出口块..." << std::endl;
+    BasicBlock* exitBlock = nullptr;
+
+    // 查找循环的出口块（循环外部的后继块）
+    for (BasicBlock* loopBlock : parallelInfo.loop.blocks) {
+        for (BasicBlock* successor : loopBlock->getSuccessors()) {
+            // 检查后继是否在循环外部
+            bool isExternal = true;
+            for (BasicBlock* innerBlock : parallelInfo.loop.blocks) {
+                if (successor == innerBlock) {
+                    isExternal = false;
+                    break;
+                }
+            }
+            if (isExternal) {
+                exitBlock = successor;
+                break;
+            }
+        }
+        if (exitBlock) break;
+    }
+
+    if (!exitBlock) {
+        std::cout << "[LoopBodyExtract] 警告: 找不到循环出口块，使用默认处理" << std::endl;
+        // 可以创建一个临时的出口块或使用其他默认处理
+    } else {
+        std::cout << "[LoopBodyExtract] 找到出口块: " << exitBlock->getName() << std::endl;
+    }
+
     // 1. 分析输入和输出（只计算一次，避免重复）
     std::cout << "[LoopBodyExtract] 分析输入和输出参数..." << std::endl;
     std::vector<Value*> inputs = analyzeRequiredParameters(parallelInfo);
@@ -260,18 +290,19 @@ Function* LoopBodyExtractPass::extractLoopToNewFunction(const ParallelizationInf
     entryBlock->createArgument(Type::getI32Type(), "induc_start");
     entryBlock->createArgument(Type::getI32Type(), "induc_end");
 
-    // 5. 存储输入输出和preheader信息到映射中（避免重复计算）
+    // 5. 存储输入输出、preheader和出口块信息到映射中（避免重复计算）
     extractedFunctionInputs[newFunc] = inputs;
     extractedFunctionOutputs[newFunc] = outputs;
     extractedFunctionPreheaders[newFunc] = preheader;
-    
+    extractedFunctionexits[newFunc] = exitBlock;  // 添加出口块映射
+
     // 保存输出参数的类型信息，避免后续访问已释放的指令
     std::vector<Type*> outputTypes;
     for (Value* output : outputs) {
         outputTypes.push_back(output->getType());
     }
     extractedFunctionOutputTypes[newFunc] = outputTypes;
-    std::cout << "[LoopBodyExtract] 输入输出、preheader和输出类型信息已存储到映射中" << std::endl;
+    std::cout << "[LoopBodyExtract] 输入输出、preheader、出口块和输出类型信息已存储到映射中" << std::endl;
 
     // 6. 存储 payload 映射关系
     functionToPayload[newFunc] = payload;
@@ -293,18 +324,10 @@ std::vector<Value*> LoopBodyExtractPass::analyzeRequiredParameters(const Paralle
     }
     std::cout << "[LoopBodyExtract] 循环头: " << parallelInfo.loop.header->getName() << std::endl;
 
-    // 1. 添加循环索引参数
-    std::cout << "[LoopBodyExtract] 检查归纳变量..." << std::endl;
-    std::cout << "[LoopBodyExtract] 归纳变量数量: " << parallelInfo.detailedInductionVars.size() << std::endl;
-
-    if (!parallelInfo.detailedInductionVars.empty()) {
-        auto& firstInductVar = parallelInfo.detailedInductionVars[0];
-        std::cout << "[LoopBodyExtract] 第一个归纳变量phi: " << (firstInductVar.phi ? "有效" : "无效") << std::endl;
-        if (firstInductVar.phi) {
-            parameters.push_back(firstInductVar.phi);
-            std::cout << "[LoopBodyExtract] 添加归纳变量phi到参数列表" << std::endl;
-        }
-    }
+    // 1. 不再将循环内部的phi（归纳变量）加入参数
+    //    归纳变量通过提取后的函数形参(induc_start/induc_end)传递，
+    //    若把phi纳入inputs，会在移动并删除原循环块后留下悬挂引用
+    std::cout << "[LoopBodyExtract] 跳过将归纳变量phi加入参数" << std::endl;
 
     // 2. 分析循环体中使用的外部变量
     std::cout << "[LoopBodyExtract] 分析循环体中的外部变量..." << std::endl;
@@ -905,6 +928,8 @@ void LoopBodyExtractPass::replaceLoopWithCall(const ParallelizationInfo& paralle
     }
     const std::vector<Type*>& outputTypes = outputTypesIt->second;
     
+    // 准备旧输出到新值的替换映射
+    std::vector<std::pair<Value*, Value*>> outputReplacements;
     for (size_t i = 0; i < outputTypes.size(); ++i) {
         size_t outputOffset = inputs.size() + i;
         Value* elementIndex = ConstantValue::get(static_cast<int>(outputOffset));
@@ -935,15 +960,48 @@ void LoopBodyExtractPass::replaceLoopWithCall(const ParallelizationInfo& paralle
             finalValue = builder.createLoadInst(loadedI8Ptr, {}, "final_value_" + std::to_string(i));
         }
 
-        // 注意：这里需要在循环提取之前就处理好输出值的替换
-        // 暂时跳过这个替换，因为相关的值可能已经不存在了
-        std::cout << "[LoopBodyExtract] 跳过输出值替换（值可能已被移动）" << std::endl;
+        // 记录替换映射：用新值替换原循环输出在循环外的使用
+        if (i < outputs.size() && outputs[i]) {
+            outputReplacements.emplace_back(outputs[i], finalValue);
+        }
 
         std::cout << "[LoopBodyExtract] 从 payload[" << outputOffset << "] 读取输出值" << std::endl;
     }
 
-    // 7. 修改preheader的跳转：从跳转到循环头改为跳转到循环出口
+    // 先执行外部使用替换，再修改preheader跳转，最后安全删除原循环体
+    for (auto& pair : outputReplacements) {
+        Value* oldOutput = pair.first;
+        Value* newValue  = pair.second;
+        if (!oldOutput || !newValue) continue;
+        // 仅替换循环外部的使用，避免破坏循环内部的SSA结构
+        const auto& usesList = oldOutput->getUses();
+        std::vector<Use*> usesCopy(usesList.begin(), usesList.end());
+        for (Use* use : usesCopy) {
+            if (!use) continue;
+            User* user = use->getUser();
+            auto* userInst = dynamic_cast<Instruction*>(user);
+            if (!userInst) continue;
+            BasicBlock* userBlock = userInst->getParent();
+            const auto& blocks = parallelInfo.loop.getBlocks();
+            if (!blocks.count(userBlock)) {
+                userInst->setOperand(use->getIndex(), newValue);
+            }
+        }
+    }
+
+    // 修改preheader的跳转：从跳转到循环头改为跳转到循环出口
     fixPreheaderJump(parallelInfo, preheader);
+
+    // 在完成替换与CFG修复后，删除原函数中的循环体基本块
+    if (!parallelInfo.loop.blocks.empty()) {
+        Function* sourceFunc = preheader ? preheader->getParent() : (parallelInfo.loop.header ? parallelInfo.loop.header->getParent() : nullptr);
+        if (sourceFunc) {
+            std::vector<BasicBlock*> blocksVec;
+            blocksVec.reserve(parallelInfo.loop.blocks.size());
+            for (BasicBlock* b : parallelInfo.loop.blocks) blocksVec.push_back(b);
+            removeMovedBlocksFromSource(blocksVec, sourceFunc);
+        }
+    }
 
     std::cout << "[LoopBodyExtract] 循环替换为函数调用完成" << std::endl;
 }
