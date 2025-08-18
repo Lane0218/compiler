@@ -50,6 +50,12 @@ private:
     /// 分析循环中对局部数组的写操作
     std::vector<Value*> analyzeLocalArrayWrites(const ParallelizationInfo& parallelInfo);
 
+    /// 分析循环中涉及的所有局部数组（读写操作）
+    std::vector<Value*> analyzeLocalArrayAccesses(const ParallelizationInfo& parallelInfo);
+
+    /// 检查循环是否使用了函数参数数组
+    bool containsFunctionParameterArrays(const ParallelizationInfo& parallelInfo);
+
     /// 为局部数组创建对应的全局数组
     void createGlobalArraysForLocalArrays(Module* module, const std::vector<Value*>& localArrays);
 

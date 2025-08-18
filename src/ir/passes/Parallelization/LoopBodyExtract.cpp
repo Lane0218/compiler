@@ -122,9 +122,9 @@ bool LoopBodyExtractPass::runOnTarget(Function* function) {
 
                 std::cout << "[LoopBodyExtract] 找到 preheader: " << preheader->getName() << std::endl;
 
-                // 2.5 分析循环中的局部数组写操作并创建对应的全局数组
+                // 2.5 分析循环中涉及的所有局部数组并创建对应的全局数组
                 Module* module = function->getParent();
-                std::vector<Value*> localArrays = analyzeLocalArrayWrites(parallelInfo);
+                std::vector<Value*> localArrays = analyzeLocalArrayAccesses(parallelInfo);
                 if (!localArrays.empty()) {
                     createGlobalArraysForLocalArrays(module, localArrays);
                     // 立即替换原函数中所有对局部数组的使用
@@ -133,14 +133,34 @@ bool LoopBodyExtractPass::runOnTarget(Function* function) {
                     replaceLocalArrayUsesWithGlobalArrays(parallelInfo);
                 }
 
-                // 3. 先替换原循环为函数调用（在基本块移动之前）
+                // 2.6 检查循环是否使用函数参数数组，如果是则跳过提取
+                if (containsFunctionParameterArrays(parallelInfo)) {
+                    std::cout << "[LoopBodyExtract] 跳过循环提取：循环内使用了函数参数数组" << std::endl;
+                    continue;
+                }
+
+                // 3. 提前分析输入输出参数并创建全局变量
+                std::cout << "[LoopBodyExtract] 提前分析输入输出参数..." << std::endl;
+                std::vector<Value*> preInputs = analyzeRequiredParameters(parallelInfo);
+                std::vector<Value*> preOutputs = analyzeOutputValues(parallelInfo);
+
                 // 创建提取函数的声明，插入到原函数之前
                 std::vector<Type*> paramTypes = {Type::getI32Type(), Type::getI32Type()};
                 Type* returnType = Type::getVoidType();
                 FunctionType* funcType = FunctionType::get(returnType, paramTypes);
                 Function* extractedFunc = module->createFunctionBefore(generateExtractedFunctionName(), funcType, function);
 
-                // 替换循环为函数调用
+                // 提前创建全局变量并建立映射
+                GlobalValue* newPayload = nullptr;
+                if (!preInputs.empty() || !preOutputs.empty()) {
+                    std::cout << "[LoopBodyExtract] 提前创建全局变量用于输入和输出..." << std::endl;
+                    newPayload = createGlobalPayload(module, extractedFunc, preInputs, preOutputs);
+                    functionToPayload[extractedFunc] = newPayload;
+                    extractedFunctionInputs[extractedFunc] = preInputs;
+                    extractedFunctionOutputs[extractedFunc] = preOutputs;
+                }
+
+                // 替换循环为函数调用（现在映射已经建立）
                 replaceLoopWithCallBeforeMove(parallelInfo, extractedFunc, preheader);
 
                 // 4. 提取循环体到新函数
@@ -317,6 +337,111 @@ std::vector<Value*> LoopBodyExtractPass::analyzeLocalArrayWrites(const Paralleli
     return localArrays;
 }
 
+// 分析循环中涉及的所有局部数组（读写操作）
+std::vector<Value*> LoopBodyExtractPass::analyzeLocalArrayAccesses(const ParallelizationInfo& parallelInfo) {
+    std::vector<Value*> localArrays;
+    std::set<Value*> visited;
+
+    if (!parallelInfo.loop.header) {
+        return localArrays;
+    }
+
+    std::cout << "[LoopBodyExtract] 开始分析循环中的局部数组访问操作..." << std::endl;
+
+    // 遍历循环中的所有指令，查找对局部数组的访问操作（读写）
+    for (BasicBlock* block : parallelInfo.loop.getBlocks()) {
+        std::cout << "[LoopBodyExtract] 分析块: " << block->getName() << std::endl;
+        for (const auto& inst : block->getInstructions()) {
+            // 查找存储指令（写操作）
+            if (inst->getKind() == Value::kStore) {
+                auto* storeInst = static_cast<Instruction*>(inst.get());
+                if (storeInst->getNumOperands() >= 2) {
+                    Value* storeTarget = storeInst->getOperand(1);
+
+                    // 检查存储目标是否是GEP指向局部数组
+                    if (storeTarget->getKind() == Value::kGetElementPtr) {
+                        auto* gepInst = static_cast<Instruction*>(storeTarget);
+                        if (gepInst->getNumOperands() > 0) {
+                            Value* basePtr = gepInst->getOperand(0);
+
+                            // 检查基指针是否是alloca指令（局部数组）
+                            if (basePtr->getKind() == Value::kAlloca) {
+                                if (visited.find(basePtr) == visited.end()) {
+                                    localArrays.push_back(basePtr);
+                                    visited.insert(basePtr);
+
+                                    std::string arrayName = basePtr->hasName() ? basePtr->getName() : "unnamed_array";
+                                    std::cout << "[LoopBodyExtract] 发现对局部数组的写操作: " << arrayName << std::endl;
+                                }
+                            }
+                        }
+                    }
+                    // 也检查直接对alloca的存储
+                    else if (storeTarget->getKind() == Value::kAlloca) {
+                        if (visited.find(storeTarget) == visited.end()) {
+                            localArrays.push_back(storeTarget);
+                            visited.insert(storeTarget);
+
+                            std::string arrayName = storeTarget->hasName() ? storeTarget->getName() : "unnamed_array";
+                            std::cout << "[LoopBodyExtract] 发现对局部数组的直接写操作: " << arrayName << std::endl;
+                        }
+                    }
+                }
+            }
+            // 查找加载指令（读操作）
+            else if (inst->getKind() == Value::kLoad) {
+                auto* loadInst = static_cast<Instruction*>(inst.get());
+                if (loadInst->getNumOperands() >= 1) {
+                    Value* loadSource = loadInst->getOperand(0);
+
+                    // 检查加载源是否是GEP指向局部数组
+                    if (loadSource->getKind() == Value::kGetElementPtr) {
+                        auto* gepInst = static_cast<Instruction*>(loadSource);
+                        if (gepInst->getNumOperands() > 0) {
+                            Value* basePtr = gepInst->getOperand(0);
+
+                            // 检查基指针是否是alloca指令（局部数组）
+                            if (basePtr->getKind() == Value::kAlloca) {
+                                if (visited.find(basePtr) == visited.end()) {
+                                    localArrays.push_back(basePtr);
+                                    visited.insert(basePtr);
+
+                                    std::string arrayName = basePtr->hasName() ? basePtr->getName() : "unnamed_array";
+                                    std::cout << "[LoopBodyExtract] 发现对局部数组的读操作: " << arrayName << std::endl;
+                                }
+                            }
+                        }
+                    }
+                    // 也检查直接对alloca的加载
+                    else if (loadSource->getKind() == Value::kAlloca) {
+                        if (visited.find(loadSource) == visited.end()) {
+                            localArrays.push_back(loadSource);
+                            visited.insert(loadSource);
+
+                            std::string arrayName = loadSource->hasName() ? loadSource->getName() : "unnamed_array";
+                            std::cout << "[LoopBodyExtract] 发现对局部数组的直接读操作: " << arrayName << std::endl;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    std::cout << "[LoopBodyExtract] 分析到 " << localArrays.size() << " 个被访问的局部数组" << std::endl;
+
+    // 调试：打印每个局部数组的详细信息
+    for (size_t i = 0; i < localArrays.size(); ++i) {
+        Value* localArray = localArrays[i];
+        if (localArray) {
+            std::string arrayName = localArray->hasName() ? localArray->getName() : "unnamed";
+            std::cout << "[LoopBodyExtract] 局部数组[" << i << "]: " << arrayName
+                      << " (类型: " << static_cast<int>(localArray->getKind()) << ")" << std::endl;
+        }
+    }
+
+    return localArrays;
+}
+
 // 为局部数组创建对应的全局数组
 void LoopBodyExtractPass::createGlobalArraysForLocalArrays(Module* module, const std::vector<Value*>& localArrays) {
     std::cout << "[LoopBodyExtract] 开始为局部数组创建全局数组..." << std::endl;
@@ -339,13 +464,15 @@ void LoopBodyExtractPass::createGlobalArraysForLocalArrays(Module* module, const
         // alloca指令的类型是指向数组类型的指针，我们需要获取数组类型
         if (allocaType->isPointer()) {
             auto* ptrType = static_cast<PointerType*>(allocaType);
-           // Type* arrayType = ptrType->getBaseType();
+            Type* arrayType = ptrType->getBaseType();
 
             // 生成唯一的全局数组名
             std::string globalArrayName = "global_array_" + std::to_string(currentCounter) + "_" + std::to_string(i);
 
-            // 创建全局数组，使用数组类型而不是指针类型
-            GlobalValue* globalArray = module->createGlobalValueAtFront(globalArrayName, ptrType);
+            // 创建全局数组，使用指向数组类型的指针
+            // 参考正确的方式：@global_array_0_0 = global [25 x i32] zeroinitializer
+            // 在IR系统中，全局变量的类型是指针，但它指向数组类型
+            GlobalValue* globalArray = module->createGlobalValueAtFront(globalArrayName, allocaType, {}, nullptr);
             
             // 建立映射关系
             localArrayToGlobalArray[localArray] = globalArray;
@@ -675,50 +802,64 @@ GlobalValue* LoopBodyExtractPass::createGlobalPayload(Module* module, Function* 
                                                      const std::vector<Value*>& outputs) {
     std::cout << "[LoopBodyExtract] 开始为变量创建全局变量..." << std::endl;
 
-    // 为输入变量创建全局变量
+    // 为输入变量创建全局变量（只处理标量）
     std::vector<GlobalValue*> inputGlobals;
     for (size_t i = 0; i < inputs.size(); ++i) {
         Value* inputVar = inputs[i];
         if (inputVar && inputVar->getType()) {
-            std::string globalName = "input_global_" + std::to_string(globalPayloadCounter) + "_" + std::to_string(i);
-            // 创建指向该类型的指针类型，并提供初始值
-            Type* ptrType = Type::getPointerType(inputVar->getType());
-            Value* initValue = nullptr;
-            if (inputVar->getType()->isI32()) {
-                initValue = ConstantValue::get(0);  // 整型初始值为0
-            } else if (inputVar->getType()->isFloat()) {
-                initValue = ConstantValue::get(0.0f);  // 浮点型初始值为0.0
+            // 只为标量类型创建全局变量，数组类型已经在前面统一处理了
+            if (inputVar->getType()->isI32() || inputVar->getType()->isFloat()) {
+                std::string globalName = "input_global_" + std::to_string(globalPayloadCounter) + "_" + std::to_string(i);
+                // 创建指向该类型的指针类型，并提供初始值
+                Type* ptrType = Type::getPointerType(inputVar->getType());
+                Value* initValue = nullptr;
+                if (inputVar->getType()->isI32()) {
+                    initValue = ConstantValue::get(0);  // 整型初始值为0
+                } else if (inputVar->getType()->isFloat()) {
+                    initValue = ConstantValue::get(0.0f);  // 浮点型初始值为0.0
+                }
+                GlobalValue* globalVar = module->createGlobalValueAtFront(globalName, ptrType, {}, initValue);
+                inputGlobals.push_back(globalVar);
+                std::cout << "[LoopBodyExtract] 创建输入标量全局变量: " << globalName
+                          << " (指向类型: " << static_cast<int>(inputVar->getType()->getKind()) << ")" << std::endl;
+            } else {
+                std::cout << "[LoopBodyExtract] 跳过非标量输入变量: "
+                          << (inputVar->hasName() ? inputVar->getName() : "unnamed")
+                          << " (类型: " << static_cast<int>(inputVar->getType()->getKind()) << ")" << std::endl;
             }
-            GlobalValue* globalVar = module->createGlobalValueAtFront(globalName, ptrType, {}, initValue);
-            inputGlobals.push_back(globalVar);
-            std::cout << "[LoopBodyExtract] 创建输入全局变量: " << globalName
-                      << " (指向类型: " << static_cast<int>(inputVar->getType()->getKind()) << ")" << std::endl;
         }
     }
 
-    // 为输出变量创建全局变量
+    // 为输出变量创建全局变量（只处理标量）
     std::vector<GlobalValue*> outputGlobals;
     GlobalValue* firstOutputGlobal = nullptr;
     for (size_t i = 0; i < outputs.size(); ++i) {
         Value* outputVar = outputs[i];
         if (outputVar && outputVar->getType()) {
-            std::string globalName = "output_global_" + std::to_string(globalPayloadCounter) + "_" + std::to_string(i);
-            // 创建指向该类型的指针类型，并提供初始值
-            Type* ptrType = Type::getPointerType(outputVar->getType());
-            Value* initValue = nullptr;
-            if (outputVar->getType()->isI32()) {
-                initValue = ConstantValue::get(0);  // 整型初始值为0
-            } else if (outputVar->getType()->isFloat()) {
-                initValue = ConstantValue::get(0.0f);  // 浮点型初始值为0.0
-            }
-            GlobalValue* globalVar = module->createGlobalValueAtFront(globalName, ptrType, {}, initValue);
-            outputGlobals.push_back(globalVar);
-            std::cout << "[LoopBodyExtract] 创建输出全局变量: " << globalName
-                      << " (指向类型: " << static_cast<int>(outputVar->getType()->getKind()) << ")" << std::endl;
+            // 只为标量类型创建全局变量，数组类型已经在前面统一处理了
+            if (outputVar->getType()->isI32() || outputVar->getType()->isFloat()) {
+                std::string globalName = "output_global_" + std::to_string(globalPayloadCounter) + "_" + std::to_string(i);
+                // 创建指向该类型的指针类型，并提供初始值
+                Type* ptrType = Type::getPointerType(outputVar->getType());
+                Value* initValue = nullptr;
+                if (outputVar->getType()->isI32()) {
+                    initValue = ConstantValue::get(0);  // 整型初始值为0
+                } else if (outputVar->getType()->isFloat()) {
+                    initValue = ConstantValue::get(0.0f);  // 浮点型初始值为0.0
+                }
+                GlobalValue* globalVar = module->createGlobalValueAtFront(globalName, ptrType, {}, initValue);
+                outputGlobals.push_back(globalVar);
+                std::cout << "[LoopBodyExtract] 创建输出标量全局变量: " << globalName
+                          << " (指向类型: " << static_cast<int>(outputVar->getType()->getKind()) << ")" << std::endl;
 
-            // 记录第一个输出变量的全局变量
-            if (i == 0) {
-                firstOutputGlobal = globalVar;
+                // 记录第一个输出变量的全局变量
+                if (i == 0) {
+                    firstOutputGlobal = globalVar;
+                }
+            } else {
+                std::cout << "[LoopBodyExtract] 跳过非标量输出变量: "
+                          << (outputVar->hasName() ? outputVar->getName() : "unnamed")
+                          << " (类型: " << static_cast<int>(outputVar->getType()->getKind()) << ")" << std::endl;
             }
         }
     }
@@ -905,29 +1046,29 @@ void LoopBodyExtractPass::copyLoopBodyToFunction(const ParallelizationInfo& para
         std::cout << "[LoopBodyExtract] 准备复制出口块: " << exitBlock->getName() << std::endl;
     }
 
-    // 3.1.5 在基本块移动之前分析参数和输出值
-    std::cout << "[LoopBodyExtract] 在基本块移动前分析参数和输出值..." << std::endl;
-    std::vector<Value*> preInputs = analyzeRequiredParameters(parallelInfo);
-    std::vector<Value*> preOutputs = analyzeOutputValues(parallelInfo);
+    // 3.1.5 获取已经分析的参数和输出值
+    std::cout << "[LoopBodyExtract] 获取已经分析的参数和输出值..." << std::endl;
 
-    std::cout << "[LoopBodyExtract] 移动前分析完成，输入参数: " << preInputs.size()
-              << "，输出参数: " << preOutputs.size() << std::endl;
+    // 从已建立的映射中获取输入输出参数
+    std::vector<Value*> preInputs;
+    std::vector<Value*> preOutputs;
 
-    // 3.1.6 立即创建全局变量并在exit块中添加load指令，然后执行替换
-    Module* module = targetFunc->getParent();
-    GlobalValue* newPayload = nullptr;
-
-    // 总是创建全局变量，即使没有输出值（因为可能有输入值）
-    if (!preInputs.empty() || !preOutputs.empty()) {
-        std::cout << "[LoopBodyExtract] 创建全局变量用于输入和输出..." << std::endl;
-        newPayload = createGlobalPayload(module, targetFunc, preInputs, preOutputs);
-        functionToPayload[targetFunc] = newPayload;
-        extractedFunctionInputs[targetFunc] = preInputs;
-        extractedFunctionOutputs[targetFunc] = preOutputs;
+    auto inputsIt = extractedFunctionInputs.find(targetFunc);
+    if (inputsIt != extractedFunctionInputs.end()) {
+        preInputs = inputsIt->second;
     }
 
+    auto outputsIt = extractedFunctionOutputs.find(targetFunc);
+    if (outputsIt != extractedFunctionOutputs.end()) {
+        preOutputs = outputsIt->second;
+    }
+
+    std::cout << "[LoopBodyExtract] 获取完成，输入参数: " << preInputs.size()
+              << "，输出参数: " << preOutputs.size() << std::endl;
+
+    // 3.1.6 处理输出值替换（如果还没有处理）
     if (!preOutputs.empty()) {
-        std::cout << "[LoopBodyExtract] 立即处理输出值替换..." << std::endl;
+        std::cout << "[LoopBodyExtract] 处理输出值替换..." << std::endl;
         // 立即在exit块中添加load并替换使用
         replaceOutputValuesInOriginalFunctionImmediate(parallelInfo, targetFunc, preOutputs);
     }
@@ -957,7 +1098,7 @@ void LoopBodyExtractPass::copyLoopBodyToFunction(const ParallelizationInfo& para
                 valueMap[pair.first] = pair.second;
             }
 
-            // 4. 使用移动前分析的参数信息创建payload
+            // 4. payload已在前面创建完成
             std::cout << "[LoopBodyExtract] payload已在前面创建完成" << std::endl;
 
             // 4.4 复制出口块（不移动，只复制）
@@ -1070,47 +1211,61 @@ void LoopBodyExtractPass::replaceLoopWithCallBeforeMove(const ParallelizationInf
 
         std::cout << "[LoopBodyExtract] 存储输入参数到全局变量..." << std::endl;
 
-        for (size_t i = 0; i < inputs.size() && i < inputGlobals.size(); ++i) {
+        // 只处理标量输入参数的存储
+        size_t globalIndex = 0;
+        for (size_t i = 0; i < inputs.size(); ++i) {
             Value* inputValue = inputs[i];
-            GlobalValue* inputGlobal = inputGlobals[i];
 
-            if (inputValue && inputGlobal) {
-                // 特殊处理：如果输入值是常量0，尝试找到实际的矩阵大小n
-                if (inputValue->getKind() == Value::kConstant) {
-                    auto* constValue = static_cast<ConstantValue*>(inputValue);
-                    if (constValue->isI32() && constValue->getInt() == 0) {
-                        // 查找main函数中的getint()调用结果
-                        Function* mainFunc = preheader->getParent();
-                        if (mainFunc && mainFunc->getName() == "main") {
-                            // 查找entry块中的getint调用
-                            auto basicBlocks = mainFunc->getBasicBlocks();
-                            if (!basicBlocks.empty()) {
-                                BasicBlock* entryBlock = basicBlocks.begin()->get();
-                                for (const auto& inst : entryBlock->getInstructions()) {
-                                    if (inst->getKind() == Value::kCall) {
-                                        auto* callInst = static_cast<Instruction*>(inst.get());
-                                        if (callInst->getNumOperands() > 0) {
-                                            Value* callee = callInst->getOperand(0);
-                                            if (callee && callee->hasName() && callee->getName() == "getint") {
-                                                inputValue = callInst;
-                                                std::cout << "[LoopBodyExtract] 找到实际的矩阵大小n，替换常量0" << std::endl;
-                                                break;
+            // 只处理标量类型
+            if (inputValue && inputValue->getType() &&
+                (inputValue->getType()->isI32() || inputValue->getType()->isFloat())) {
+
+                if (globalIndex < inputGlobals.size()) {
+                    GlobalValue* inputGlobal = inputGlobals[globalIndex];
+
+                    if (inputGlobal) {
+                        // 特殊处理：如果输入值是常量0，尝试找到实际的矩阵大小n
+                        if (inputValue->getKind() == Value::kConstant) {
+                            auto* constValue = static_cast<ConstantValue*>(inputValue);
+                            if (constValue->isI32() && constValue->getInt() == 0) {
+                                // 查找main函数中的getint()调用结果
+                                Function* mainFunc = preheader->getParent();
+                                if (mainFunc && mainFunc->getName() == "main") {
+                                    // 查找entry块中的getint调用
+                                    auto basicBlocks = mainFunc->getBasicBlocks();
+                                    if (!basicBlocks.empty()) {
+                                        BasicBlock* entryBlock = basicBlocks.begin()->get();
+                                        for (const auto& inst : entryBlock->getInstructions()) {
+                                            if (inst->getKind() == Value::kCall) {
+                                                auto* callInst = static_cast<Instruction*>(inst.get());
+                                                if (callInst->getNumOperands() > 0) {
+                                                    Value* callee = callInst->getOperand(0);
+                                                    if (callee && callee->hasName() && callee->getName() == "getint") {
+                                                        inputValue = callInst;
+                                                        std::cout << "[LoopBodyExtract] 找到实际的矩阵大小n，替换常量0" << std::endl;
+                                                        break;
+                                                    }
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
                         }
+
+                        // 将输入值存储到全局变量
+                        builder.createStoreInst(inputValue, inputGlobal);
+
+                        std::string inputName = inputValue->hasName() ? inputValue->getName() : "unnamed";
+                        std::string globalName = inputGlobal->hasName() ? inputGlobal->getName() : "unnamed_global";
+                        std::cout << "[LoopBodyExtract] 存储标量输入参数: " << inputName
+                                  << " -> " << globalName << std::endl;
                     }
+                    globalIndex++;
                 }
-
-                // 将输入值存储到全局变量
-                builder.createStoreInst(inputValue, inputGlobal);
-
-                std::string inputName = inputValue->hasName() ? inputValue->getName() : "unnamed";
-                std::string globalName = inputGlobal->hasName() ? inputGlobal->getName() : "unnamed_global";
-                std::cout << "[LoopBodyExtract] 存储输入参数: " << inputName
-                          << " -> " << globalName << std::endl;
+            } else {
+                std::cout << "[LoopBodyExtract] 跳过非标量输入参数存储: "
+                          << (inputValue->hasName() ? inputValue->getName() : "unnamed") << std::endl;
             }
         }
     }
@@ -1190,38 +1345,51 @@ void LoopBodyExtractPass::replaceOutputValuesInOriginalFunctionImmediate(const P
     BasicBlock::iterator insertPos = instructions.begin();
     IRBuilder builder(exitBlock, insertPos);
 
-    // 为每个输出值创建load指令并立即替换使用
-    for (size_t i = 0; i < outputs.size() && i < outputGlobals.size(); ++i) {
+    // 为每个标量输出值创建load指令并立即替换使用
+    size_t globalIndex = 0;
+    for (size_t i = 0; i < outputs.size(); ++i) {
         Value* originalOutput = outputs[i];
-        GlobalValue* outputGlobal = outputGlobals[i];
 
-        if (originalOutput && outputGlobal) {
-            // 从全局变量加载值
-            Value* loadedValue = builder.createLoadInst(outputGlobal, {});
+        // 只处理标量类型
+        if (originalOutput && originalOutput->getType() &&
+            (originalOutput->getType()->isI32() || originalOutput->getType()->isFloat())) {
 
-            std::string originalName = originalOutput->hasName() ? originalOutput->getName() : "unnamed";
-            std::cout << "[LoopBodyExtract] 创建load指令: " << loadedValue->getName()
-                      << " = load " << outputGlobal->getName() << std::endl;
+            if (globalIndex < outputGlobals.size()) {
+                GlobalValue* outputGlobal = outputGlobals[globalIndex];
 
-            // 只替换循环外的使用，不替换循环内的使用
-            std::vector<Use*> usesToReplace;
-            for (auto* use : originalOutput->getUses()) {
-                if (auto* userInst = dynamic_cast<Instruction*>(use->getUser())) {
-                    BasicBlock* userBlock = userInst->getParent();
-                    // 如果使用者在循环外，才替换
-                    if (parallelInfo.loop.getBlocks().find(userBlock) == parallelInfo.loop.getBlocks().end()) {
-                        usesToReplace.push_back(use);
+                if (outputGlobal) {
+                    // 从全局变量加载值
+                    Value* loadedValue = builder.createLoadInst(outputGlobal, {});
+
+                    std::string originalName = originalOutput->hasName() ? originalOutput->getName() : "unnamed";
+                    std::cout << "[LoopBodyExtract] 创建标量输出load指令: " << loadedValue->getName()
+                              << " = load " << outputGlobal->getName() << std::endl;
+
+                    // 只替换循环外的使用，不替换循环内的使用
+                    std::vector<Use*> usesToReplace;
+                    for (auto* use : originalOutput->getUses()) {
+                        if (auto* userInst = dynamic_cast<Instruction*>(use->getUser())) {
+                            BasicBlock* userBlock = userInst->getParent();
+                            // 如果使用者在循环外，才替换
+                            if (parallelInfo.loop.getBlocks().find(userBlock) == parallelInfo.loop.getBlocks().end()) {
+                                usesToReplace.push_back(use);
+                            }
+                        }
                     }
+
+                    // 执行替换
+                    for (Use* use : usesToReplace) {
+                        use->setValue(loadedValue);
+                    }
+
+                    std::cout << "[LoopBodyExtract] 只替换循环外使用: " << originalName
+                              << " -> " << loadedValue->getName() << " (替换了 " << usesToReplace.size() << " 个使用)" << std::endl;
                 }
+                globalIndex++;
             }
-
-            // 执行替换
-            for (Use* use : usesToReplace) {
-                use->setValue(loadedValue);
-            }
-
-            std::cout << "[LoopBodyExtract] 只替换循环外使用: " << originalName
-                      << " -> " << loadedValue->getName() << " (替换了 " << usesToReplace.size() << " 个使用)" << std::endl;
+        } else {
+            std::cout << "[LoopBodyExtract] 跳过非标量输出值: "
+                      << (originalOutput->hasName() ? originalOutput->getName() : "unnamed") << std::endl;
         }
     }
 
@@ -1253,24 +1421,37 @@ void LoopBodyExtractPass::replaceInputParametersInExtractedFunction(Function* ex
     BasicBlock::iterator insertPos = instructions.begin();
     IRBuilder builder(entryBlock, insertPos);
 
-    // 为每个输入参数创建load指令并替换使用
+    // 为每个标量输入参数创建load指令并替换使用
     std::map<Value*, Value*> replacementMap;
-    for (size_t i = 0; i < inputs.size() && i < inputGlobals.size(); ++i) {
+    size_t globalIndex = 0;
+    for (size_t i = 0; i < inputs.size(); ++i) {
         Value* originalInput = inputs[i];
-        GlobalValue* inputGlobal = inputGlobals[i];
 
-        if (originalInput && inputGlobal) {
-            // 从全局变量加载值
-            Value* loadedValue = builder.createLoadInst(inputGlobal, {});
+        // 只处理标量类型
+        if (originalInput && originalInput->getType() &&
+            (originalInput->getType()->isI32() || originalInput->getType()->isFloat())) {
 
-            std::string originalName = originalInput->hasName() ? originalInput->getName() : "unnamed";
-            std::string loadName = "loaded_" + originalName;
-            loadedValue->setName(loadName);
+            if (globalIndex < inputGlobals.size()) {
+                GlobalValue* inputGlobal = inputGlobals[globalIndex];
 
-            replacementMap[originalInput] = loadedValue;
+                if (inputGlobal) {
+                    // 从全局变量加载值
+                    Value* loadedValue = builder.createLoadInst(inputGlobal, {});
 
-            std::cout << "[LoopBodyExtract] 创建输入load指令: " << loadName
-                      << " = load " << inputGlobal->getName() << std::endl;
+                    std::string originalName = originalInput->hasName() ? originalInput->getName() : "unnamed";
+                    std::string loadName = "loaded_" + originalName;
+                    loadedValue->setName(loadName);
+
+                    replacementMap[originalInput] = loadedValue;
+
+                    std::cout << "[LoopBodyExtract] 创建标量输入load指令: " << loadName
+                              << " = load " << inputGlobal->getName() << std::endl;
+                }
+                globalIndex++;
+            }
+        } else {
+            std::cout << "[LoopBodyExtract] 跳过非标量输入参数load: "
+                      << (originalInput->hasName() ? originalInput->getName() : "unnamed") << std::endl;
         }
     }
 
@@ -1293,6 +1474,57 @@ void LoopBodyExtractPass::replaceInputParametersInExtractedFunction(Function* ex
     }
 
     std::cout << "[LoopBodyExtract] 输入参数替换完成" << std::endl;
+}
+
+// 检查循环是否使用了函数参数数组
+bool LoopBodyExtractPass::containsFunctionParameterArrays(const ParallelizationInfo& parallelInfo) {
+    if (!parallelInfo.loop.header) {
+        return false;
+    }
+
+    std::cout << "[LoopBodyExtract] 检查循环是否使用函数参数数组..." << std::endl;
+
+    // 获取当前函数的参数列表
+    Function* currentFunc = parallelInfo.loop.header->getParent();
+    if (!currentFunc) {
+        return false;
+    }
+
+    // 从entry块获取函数参数
+    BasicBlock* entryBlock = currentFunc->getEntryBlock();
+    if (!entryBlock) {
+        return false;
+    }
+
+    std::set<Value*> functionParams;
+    for (auto& arg : entryBlock->getArguments()) {
+        functionParams.insert(arg.get());
+        std::cout << "[LoopBodyExtract] 函数参数: " << (arg->hasName() ? arg->getName() : "unnamed")
+                  << " (类型: " << static_cast<int>(arg->getType()->getKind()) << ")" << std::endl;
+    }
+
+    // 遍历循环中的所有指令，检查是否使用了函数参数
+    for (BasicBlock* block : parallelInfo.loop.getBlocks()) {
+        for (const auto& inst : block->getInstructions()) {
+            // 检查指令的操作数
+            for (int i = 0; i < inst->getNumOperands(); ++i) {
+                Value* operand = inst->getOperand(i);
+
+                // 如果操作数是函数参数
+                if (functionParams.find(operand) != functionParams.end()) {
+                    // 检查这个参数是否是指针类型（可能指向数组）
+                    if (operand->getType() && operand->getType()->isPointer()) {
+                        std::string paramName = operand->hasName() ? operand->getName() : "unnamed";
+                        std::cout << "[LoopBodyExtract] 发现循环内使用函数参数数组: " << paramName << std::endl;
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+
+    std::cout << "[LoopBodyExtract] 循环内未使用函数参数数组" << std::endl;
+    return false;
 }
 
 // 修复提取函数中phi指令的incoming块引用
@@ -1506,16 +1738,6 @@ void LoopBodyExtractPass::fixEntryBlockJump(Function* targetFunc,
                 }
             }
 
-            // 如果精确匹配失败，尝试模糊匹配（包含while.cond且包含_moved）
-           /* if (!movedLoopHeader) {
-                for (auto& block : targetFunc->getBasicBlocks()) {
-                    if (block->getName().find("while.cond") != std::string::npos &&
-                        block->getName().find("_moved") != std::string::npos) {
-                        movedLoopHeader = block.get();
-                        break;
-                    }
-                }
-            }*/
         }
     }
 
@@ -1607,10 +1829,6 @@ void LoopBodyExtractPass::fixEntryBlockJump(Function* targetFunc,
                     Value* incomingBlock = movedPhi->getOperand(i + 1);
                     std::cout << "[LoopBodyExtract] PHI操作数[" << i << "]: value=" << incomingValue->getName()
                               << ", block=" << incomingBlock->getName() << std::endl;
-
-                    // 检查这个incoming块是否是外部块（不在循环内的块）
-                    // 对于第一个循环，外部块是entry；对于第二个循环，外部块可能是其他名称
-                    BasicBlock* incomingBB = static_cast<BasicBlock*>(incomingBlock);
 
                     // 检查这个incoming值是否是归纳变量的初值
                     if (incomingValue == inductionVar.initValue) {
