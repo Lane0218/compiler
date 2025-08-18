@@ -424,6 +424,42 @@ std::vector<Value*> LoopBodyExtractPass::analyzeLocalArrayAccesses(const Paralle
                     }
                 }
             }
+            // 查找GEP指令（数组访问）
+            else if (inst->getKind() == Value::kGetElementPtr) {
+                auto* gepInst = static_cast<Instruction*>(inst.get());
+                if (gepInst->getNumOperands() > 0) {
+                    Value* basePtr = gepInst->getOperand(0);
+
+                    // 检查基指针是否是alloca指令（局部数组）
+                    if (basePtr->getKind() == Value::kAlloca) {
+                        if (visited.find(basePtr) == visited.end()) {
+                            localArrays.push_back(basePtr);
+                            visited.insert(basePtr);
+
+                            std::string arrayName = basePtr->hasName() ? basePtr->getName() : "unnamed_array";
+                            std::cout << "[LoopBodyExtract] 发现对局部数组的GEP访问: " << arrayName << std::endl;
+                        }
+                    }
+                }
+            }
+            // 查找GEP指令（数组访问）
+            else if (inst->getKind() == Value::kGetElementPtr) {
+                auto* gepInst = static_cast<Instruction*>(inst.get());
+                if (gepInst->getNumOperands() > 0) {
+                    Value* basePtr = gepInst->getOperand(0);
+
+                    // 检查基指针是否是alloca指令（局部数组）
+                    if (basePtr->getKind() == Value::kAlloca) {
+                        if (visited.find(basePtr) == visited.end()) {
+                            localArrays.push_back(basePtr);
+                            visited.insert(basePtr);
+
+                            std::string arrayName = basePtr->hasName() ? basePtr->getName() : "unnamed_array";
+                            std::cout << "[LoopBodyExtract] 发现对局部数组的GEP访问: " << arrayName << std::endl;
+                        }
+                    }
+                }
+            }
         }
     }
 
