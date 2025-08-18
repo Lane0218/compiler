@@ -94,4 +94,28 @@ bool validateIRAfterMove(sysy::Function* sourceFunc, sysy::Function* targetFunc,
 void printMoveDetails(const BasicBlockMoveRequest& request,
                      const BasicBlockMoveResult& result);
 
+// ========== 重构版本的基本块移动辅助函数声明 ==========
+
+// 阶段1: 创建所有基本块的映射
+bool createAllBlockMappings(const BasicBlockMoveRequest& request, BasicBlockMoveResult& result);
+
+// 阶段2: 创建所有指令的空壳映射（不设置操作数）
+bool createAllInstructionShells(const BasicBlockMoveRequest& request, BasicBlockMoveResult& result);
+
+// 阶段3: 设置所有指令的操作数（此时所有映射都已建立）
+bool setAllInstructionOperands(const BasicBlockMoveRequest& request, BasicBlockMoveResult& result);
+
+// 阶段4: 处理PHI节点的incoming关系
+bool fixAllPhiIncomingRelations(const BasicBlockMoveRequest& request, BasicBlockMoveResult& result);
+
+// 阶段5: 处理终止指令的目标块引用
+bool fixAllTerminatorTargets(const BasicBlockMoveRequest& request, BasicBlockMoveResult& result);
+
+// 辅助函数：创建指令空壳（不设置操作数）
+sysy::Instruction* createInstructionShell(sysy::Instruction* sourceInst, sysy::IRBuilder& builder);
+
+// 辅助函数：设置单个指令的操作数
+bool setInstructionOperands(sysy::Instruction* sourceInst, sysy::Instruction* newInst,
+                           const std::map<sysy::Value*, sysy::Value*>& valueMap);
+
 }

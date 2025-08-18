@@ -1937,6 +1937,28 @@ public:
         return func;
     };
 
+    // 在指定函数之前插入新函数
+    Function *createFunctionBefore(const std::string &name, Type *type, Function *beforeFunc, bool isExternal = false)
+    {
+        if (functions.count(name))
+            return nullptr;
+        auto func = new Function(this, type, name, isExternal);
+        assert(func);
+
+        // 找到 beforeFunc 在 children 中的位置
+        auto insertPos = children.end();
+        for (auto it = children.begin(); it != children.end(); ++it) {
+            if ((*it).get() == beforeFunc) {
+                insertPos = it;
+                break;
+            }
+        }
+
+        children.insert(insertPos, std::unique_ptr<Value>(func));
+        functions.emplace(name, func);
+        return func;
+    };
+
     GlobalValue *createGlobalValue(const std::string &name, Type *type, const std::vector<Value *> &dims = {}, Value *init = nullptr, bool isConst = false)
     {
         if (globals.count(name))
@@ -1944,6 +1966,32 @@ public:
         auto global = new GlobalValue(this, type, name, dims, init, isConst);
         assert(global);
         children.emplace_back(global);
+        globals.emplace(name, global);
+        return global;
+    }
+
+    // 在前面插入全局变量的方法
+    GlobalValue *createGlobalValueAtFront(const std::string &name, Type *type, const std::vector<Value *> &dims = {}, Value *init = nullptr, bool isConst = false)
+    {
+        if (globals.count(name))
+            return nullptr;
+        auto global = new GlobalValue(this, type, name, dims, init, isConst);
+        assert(global);
+
+        // 找到第一个非外部函数（即有函数体的函数）的位置，在它之前插入全局变量
+        auto insertPos = children.begin();
+        for (auto it = children.begin(); it != children.end(); ++it) {
+            if ((*it)->getKind() == Value::kFunction) {
+                Function* func = static_cast<Function*>((*it).get());
+                // 如果是非外部函数（有函数体），在它之前插入
+                if (!func->isExternal()) {
+                    insertPos = it;
+                    break;
+                }
+            }
+        }
+
+        children.insert(insertPos, std::unique_ptr<Value>(global));
         globals.emplace(name, global);
         return global;
     }

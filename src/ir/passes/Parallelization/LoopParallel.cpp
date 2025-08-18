@@ -76,7 +76,7 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     std::cout << "\n[LoopParallel] 步骤3: 生成并行调度代码..." << std::endl;
 
     // 3. 为每个提取的循环生成并行调度代码
-    Module* module = function->getParent(); // 获取模块
+    /*Module* module = function->getParent(); // 获取模块
     bool codeGenerated = false;
 
     for (const auto& extractedInfo : extractedLoops) {
@@ -104,7 +104,7 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
         createRuntimeFunctionDeclarations(module);
         std::cout << "[LoopParallel] 运行时函数声明创建完成" << std::endl;
     }
-
+*/
     // 计算估计加速比 - 简单实现
     stats.estimatedSpeedup = 1.0;
 
