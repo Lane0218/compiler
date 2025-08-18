@@ -1086,30 +1086,6 @@ void MIRBuilder::lowerStoreInst(sysy::StoreInst *storeInst)
         }
     }
 
-    // 防止生成内存到内存的存储（如: str [mem], [mem]）
-    // 如果待存储的源是内存操作数，根据类型进行修正：
-    // - 指针类型：应当存储地址本身，使用对应的虚拟寄存器作为源
-    // - 非指针类型：先从源地址加载到临时寄存器，再存储到目标地址
-    if (value.isMemory())
-    {
-        sysy::Value* srcVal = storeInst->getOperand(0);
-        if (srcVal && srcVal->getType()->isPointer())
-        {
-            int vreg = getOrCreateVirtualRegister(srcVal);
-            VRegType vtype = TypeConverter::convertIRTypeToVRegType(srcVal->getType());
-            value = OperandFactory::createVirtualReg(vreg, vtype);
-        }
-        else
-        {
-            VRegType vtype = TypeConverter::convertIRTypeToVRegType(storeInst->getOperand(0)->getType());
-            int tmpReg = RegisterManager::allocateMIRRegister(vtype);
-            MachineOperand tmp = OperandFactory::createVirtualReg(tmpReg, vtype);
-            auto ldForSrc = InstructionFactory::createLoad(tmp, value);
-            ldForSrc->setComment("Load src for store (avoid mem->mem)");
-            currentMBB->addInstruction(std::move(ldForSrc));
-            value = tmp;
-        }
-    }
     auto storeMachineInst = InstructionFactory::createStore(value, addr);
     storeMachineInst->setComment("Store to memory");
     currentMBB->addInstruction(std::move(storeMachineInst));
