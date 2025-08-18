@@ -100,13 +100,9 @@ bool ARMPostRegAllocInstructionCombining::combineInstructions(ARMBasicBlock* bb)
             auto armInst1 = static_cast<ARMInstruction*>(inst1.get());
             auto armInst2 = static_cast<ARMInstruction*>(inst2.get());
             
-            // 尝试合并MOV指令
-            std::unique_ptr<ARMInstruction> combined = tryCombinemovInstructions(armInst1, armInst2);
+        
+            auto combined = tryCombineMemoryInstructions(armInst1, armInst2);
             
-            if (!combined) {
-                // 如果MOV指令合并失败，尝试合并内存指令
-                combined = tryCombineMemoryInstructions(armInst1, armInst2);
-            }
             
             if (combined) {
                 // 合并成功，用新指令替换两条原指令

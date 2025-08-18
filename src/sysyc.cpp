@@ -299,6 +299,7 @@ void writeToFile(const string &content, const string &fileName)
         Utils::Debug::error("Failed to open output file: " + filePath.string());
         return;
     }
+    
     fout << content << endl;
     fout.close();
 }
