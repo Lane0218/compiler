@@ -74,6 +74,11 @@ Type *Type::getI1Type() {
   return &i1Type;
 }
 
+Type *Type::getI8Type() {
+  static Type i8Type(kI8);
+  return &i8Type;
+}
+
 Type *Type::getI32Type() {
   static Type i32Type(kI32);
   return &i32Type;
@@ -113,6 +118,8 @@ int Type::getSize() const {
   switch (kind) {
   case kI1:
     return 1;
+  case kI8:
+    return 1;
   case kI32:
     return 4;
   case kFloat:
@@ -132,6 +139,9 @@ void Type::print(ostream &os) const {
   switch (kind) {
   case kI1:
     os << "i1";
+    break;
+  case kI8:
+    os << "i8";
     break;
   case kI32:
     os << "i32";

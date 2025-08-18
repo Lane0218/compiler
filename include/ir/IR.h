@@ -45,6 +45,7 @@ public:
     enum Kind
     {
         kI1,
+        kI8,
         kI32,
         kFloat,
         kVoid,
@@ -65,6 +66,7 @@ protected:
 
 public:
     static Type *getI1Type();
+    static Type *getI8Type();
     static Type *getI32Type();
     static Type *getFloatType();
     static Type *getVoidType();
@@ -81,6 +83,10 @@ public:
     bool isI1() const
     {
         return kind == kI1;
+    }
+    bool isI8() const
+    {
+        return kind == kI8;
     }
     bool isI32() const
     {
@@ -460,6 +466,10 @@ public:
     bool isBool() const
     {
         return type->isI1();
+    }
+    bool isI8() const
+    {
+        return type->isI8();
     }
     bool isI32() const
     {

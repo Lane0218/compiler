@@ -31,6 +31,9 @@ private:
     // 存储预分析的参数信息，避免在基本块移动后访问已删除的基本块
     std::map<Function*, std::vector<Value*>> extractedFunctionInputs;
     std::map<Function*, std::vector<Value*>> extractedFunctionOutputs;
+    std::map<Function*, BasicBlock*> extractedFunctionPreheaders;  // 存储preheader信息
+    std::map<Function*, BasicBlock*> extractedFunctionexits;      // 存储出口块信息
+    std::map<Function*, std::vector<Type*>> extractedFunctionOutputTypes;  // 存储输出参数的类型信息
 
     // 新的全局指针数组方案：存储所有变量和全局指针数组的映射
     std::map<Function*, std::vector<Value*>> extractedFunctionAllVars;  // 所有变量（输入+输出）
@@ -41,7 +44,7 @@ private:
     std::vector<ParallelizationInfo> findParallelizableLoops(Function* function);
 
     /// 将循环体提取为新的函数
-    bool extractLoopToNewFunction(const ParallelizationInfo& parallelInfo, Function* extractedFunc);
+    Function* extractLoopToNewFunction(const ParallelizationInfo& parallelInfo, Function* function);
 
     /// 分析循环体需要传递给新函数的参数
     std::vector<Value*> analyzeRequiredParameters(const ParallelizationInfo& parallelInfo);
@@ -49,7 +52,16 @@ private:
     /// 分析循环内定义但循环外使用的值（输出值）
     std::vector<Value*> analyzeOutputValues(const ParallelizationInfo& parallelInfo);
 
+    /// 替换循环为函数调用
+    void replaceLoopWithCall(const ParallelizationInfo& parallelInfo, Function* extractedFunc,
+                           const std::vector<Value*>& inputs, const std::vector<Value*>& outputs,
+                           BasicBlock* preheader, BasicBlock* exitBlock = nullptr);
 
+    /// 删除原循环的基本块
+    void removeLoopBlocks(const ParallelizationInfo& parallelInfo);
+
+    /// 修复preheader的跳转，从循环头改为循环出口
+    void fixPreheaderJump(const ParallelizationInfo& parallelInfo, BasicBlock* preheader);
 
     /// 复制出口块到目标函数（不移动原始块）
     void copyExitBlocks(const std::vector<BasicBlock*>& exitBlocks, Function* targetFunc,
@@ -57,10 +69,14 @@ private:
 
     /// 修复entry块，添加跳转到循环头
     void fixEntryBlockJump(Function* targetFunc, const ParallelizationInfo& parallelInfo,
-                          const std::map<Value*, Value*>& valueMap);
+                          const std::map<BasicBlock*, BasicBlock*>& blockMap);
+
+    /// 修复循环头的出口跳转，将跳转到出口块改为返回
+    void fixLoopExitJumps(Function* targetFunc, const ParallelizationInfo& parallelInfo,
+                         const std::map<BasicBlock*, BasicBlock*>& blockMap);
 
     /// 创建全局 payload 来存储参数和返回值
-    GlobalValue* createGlobalPayload(Module* module, Function* targetFunc,
+    GlobalValue* createGlobalPayload(Module* module,
                                     const std::vector<Value*>& inputs,
                                     const std::vector<Value*>& outputs);
 
@@ -74,31 +90,8 @@ private:
 
 
 
-    /// 立即在exit块中添加load并替换输出值使用（在循环体提取之前）
-    void replaceOutputValuesInOriginalFunctionImmediate(const ParallelizationInfo& parallelInfo,
-                                                       Function* extractedFunc,
-                                                       const std::vector<Value*>& outputs);
-
-    /// 在基本块移动之前替换循环为函数调用（简化版本）
-    void replaceLoopWithCallBeforeMove(const ParallelizationInfo& parallelInfo, Function* extractedFunc, BasicBlock* preheader);
-
     /// 生成新函数名
     std::string generateExtractedFunctionName();
-
-    // TODO: 全局指针数组方案的占位函数
-    /// 在原函数中存储变量地址到全局指针数组
-    void storeVariableAddressesToGlobalArray(Function* originalFunc, Function* extractedFunc,
-                                            const std::vector<Value*>& variables);
-
-    /// 在提取函数中从全局指针数组加载变量指针
-    void loadVariablePointersFromGlobalArray(Function* extractedFunc,
-                                            const std::vector<Value*>& variables,
-                                            std::map<Value*, Value*>& valueMap);
-
-    /// 处理数组类型变量的特殊情况
-    void handleArrayTypeVariables(Function* extractedFunc,
-                                 const std::vector<Value*>& variables,
-                                 std::map<Value*, Value*>& valueMap);
 };
 
 } // namespace IRpass

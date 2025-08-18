@@ -199,7 +199,25 @@ std::unique_ptr<sysy::Instruction> cloneInstruction(const sysy::Instruction* ins
             break;
         }
         case sysy::Value::kAlloca: {
-            newInst = builder.createAllocaInst(inst->getType());
+            // 处理alloca指令 - 需要正确处理类型和维度
+            auto* allocaInst = dynamic_cast<const sysy::AllocaInst*>(inst);
+            if (allocaInst) {
+                // 获取维度信息
+                std::vector<sysy::Value*> dims;
+                for (size_t i = 0; i < allocaInst->getNumOperands(); ++i) {
+                    sysy::Value* dim = inst->getOperand(i);  // 在cloneInstruction中不使用valueMap
+                    dims.push_back(dim);
+                }
+                // 获取正确的基础类型（不是指针类型）
+                const sysy::PointerType* ptrType = dynamic_cast<const sysy::PointerType*>(inst->getType());
+                if (ptrType) {
+                    newInst = builder.createAllocaInst(ptrType->getBaseType(), dims);
+                } else {
+                    // 如果类型转换失败，使用原始方法但记录警告
+                    std::cerr << "[Warning] AllocaInst type conversion failed, using fallback" << std::endl;
+                    newInst = builder.createAllocaInst(inst->getType(), dims);
+                }
+            }
             break;
         }
         case sysy::Value::kGetElementPtr: {
@@ -374,20 +392,7 @@ void cloneInstructionsAt(sysy::BasicBlock* src, sysy::BasicBlock* dst,
                 newInst = builder.createGetElementPtrInst(inst->getType(), ptr, indices);
                 break;
             }
-            case sysy::Value::kAlloca: {
-                // 处理alloca指令
-                auto* allocaInst = dynamic_cast<sysy::AllocaInst*>(inst.get());
-                if (allocaInst) {
-                    // 获取维度信息
-                    std::vector<sysy::Value*> dims;
-                    for (size_t i = 0; i < allocaInst->getNumOperands(); ++i) {
-                        sysy::Value* dim = valueMap.count(inst->getOperand(i)) ? valueMap[inst->getOperand(i)] : inst->getOperand(i);
-                        dims.push_back(dim);
-                    }
-                    newInst = builder.createAllocaInst(inst->getType(), dims);
-                }
-                break;
-            }
+
             case sysy::Value::kPhi: {
                 // 处理Phi指令
                 auto* phiInst = dynamic_cast<sysy::PhiInst*>(inst.get());
