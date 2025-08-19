@@ -5,8 +5,11 @@
 
 #include "passes/GlobalArrayAccessOptimization.h"
 #include "Debug.h"
+#include "Register.h"
+#include "MIRUtils.h"
 #include <algorithm>
 #include <iterator>
+#include <memory>
 
 namespace MIR {
 
@@ -17,12 +20,12 @@ bool GlobalArrayAccessOptimizationPass::runOnFunction(MachineFunction* func) {
     cleanup();
     resetStatistics();
 
-    DEBUG_ERROR_CAT(Utils::DebugCategory::MIR_OPT,
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT,
                     "Running GlobalArrayAccessOptimization on function: " + func->getName());
 
     // 1. 收集所有全局数组访存
     auto accesses = collectGlobalArrayAccesses(func);
-    
+
     if (accesses.empty()) {
         DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT,
                         "No global array accesses found in function: " + func->getName());
@@ -32,23 +35,13 @@ bool GlobalArrayAccessOptimizationPass::runOnFunction(MachineFunction* func) {
     DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT,
                     "Found " + std::to_string(accesses.size()) + " global array accesses");
 
-    // 2. 处理冗余访存
-    bool changed = processRedundantAccesses(accesses, func);
-    
+    // 2. 简化的优化策略：在entry块插入全局变量访存，删除其他所有访存
+    bool changed = optimizeWithEntryBlockInsertion(accesses, func);
+
     if (!changed) {
         DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT,
-                        "No redundant accesses found");
+                        "No optimization performed");
         return false;
-    }
-
-    // 3. 替换寄存器使用
-    if (replaceRegisterUsages(func)) {
-        changed = true;
-    }
-
-    // 4. 删除标记的指令
-    if (removeMarkedInstructions(func)) {
-        changed = true;
     }
 
     DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT,
@@ -178,6 +171,71 @@ int GlobalArrayAccessOptimizationPass::getTargetRegister(const MachineInstructio
     }
 
     return -1;
+}
+
+bool GlobalArrayAccessOptimizationPass::optimizeWithEntryBlockInsertion(
+    const std::vector<GlobalArrayAccess>& accesses, MachineFunction* func) {
+
+    if (accesses.empty() || !func) return false;
+
+    auto& blocks = func->getBasicBlocks();
+    if (blocks.empty()) return false;
+
+    MachineBasicBlock* entryBlock = blocks[0].get();
+    if (!entryBlock) return false;
+
+    // 1. 收集所有使用的全局符号，并为每个符号选择一个代表性的寄存器
+    std::unordered_map<std::string, int> symbolToRegister;
+    for (const auto& access : accesses) {
+        const std::string& symbol = access.globalSymbol;
+        if (symbolToRegister.find(symbol) == symbolToRegister.end()) {
+            // 第一次遇到这个符号，保存其寄存器
+            symbolToRegister[symbol] = access.targetRegister;
+            entryBlockRegisters[symbol] = access.targetRegister;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT,
+                            "Selected register " + std::to_string(access.targetRegister) +
+                            " for global symbol: " + symbol);
+        }
+    }
+
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT,
+                    "Found " + std::to_string(symbolToRegister.size()) + " unique global symbols");
+
+    // 2. 为每个全局符号在entry块开头插入ADRP+ADRPL指令
+    bool changed = insertGlobalAccessesInEntryBlock(entryBlock, symbolToRegister, func);
+
+    // 3. 标记所有原有的ADRP+ADRPL指令对为删除，并设置寄存器替换
+    for (const auto& access : accesses) {
+        instructionsToDelete.insert(access.adrpInst);
+        instructionsToDelete.insert(access.adrplInst);
+
+        // 记录寄存器替换：将原寄存器替换为该符号选定的寄存器
+        int selectedRegister = symbolToRegister[access.globalSymbol];
+        if (access.targetRegister != selectedRegister) {
+            registerReplacements[access.targetRegister] = selectedRegister;
+            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT,
+                            "Will replace register " + std::to_string(access.targetRegister) +
+                            " with selected register " + std::to_string(selectedRegister) +
+                            " for symbol: " + access.globalSymbol);
+        }
+    }
+
+    // 4. 替换寄存器使用
+    if (replaceRegisterUsages(func)) {
+        changed = true;
+    }
+
+    // 5. 删除标记的指令
+    if (removeMarkedInstructions(func)) {
+        changed = true;
+    }
+
+    // 更新统计信息
+    redundantAccessesEliminated = accesses.size() - symbolToRegister.size();
+    instructionsRemoved = accesses.size() * 2; // 每个访存包含ADRP+ADRPL
+    registersReused = accesses.size() - symbolToRegister.size();
+
+    return changed;
 }
 
 bool GlobalArrayAccessOptimizationPass::processRedundantAccesses(
@@ -386,7 +444,7 @@ bool GlobalArrayAccessOptimizationPass::canOptimizeAccess(
     if (!isSameGlobalSymbol(currentAccess.globalSymbol, firstAccess.globalSymbol)) {
         return false;
     }
-
+    return true;
     // 新的优化条件：检查从入口点到当前指令的所有路径是否都包含该符号的访存
     return allPathsContainAccess(currentAccess.block, currentAccess.adrpInst,
                                 currentAccess.globalSymbol, func);
@@ -402,10 +460,57 @@ std::vector<MachineBasicBlock*> GlobalArrayAccessOptimizationPass::getSuccessors
     return std::vector<MachineBasicBlock*>(successors.begin(), successors.end());
 }
 
+bool GlobalArrayAccessOptimizationPass::insertGlobalAccessesInEntryBlock(
+    MachineBasicBlock* entryBlock,
+    const std::unordered_map<std::string, int>& symbolToRegister,
+    MachineFunction* func) {
+
+    if (!entryBlock || symbolToRegister.empty()) return false;
+
+    auto& instructions = entryBlock->getInstructions();
+
+    // 在entry块的开头插入ADRP+ADRPL指令对
+    auto insertPos = instructions.begin();
+
+    for (const auto& pair : symbolToRegister) {
+        const std::string& symbol = pair.first;
+        int targetRegister = pair.second;
+
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT,
+                        "Inserting ADRP+ADRPL for symbol: " + symbol +
+                        " into register " + std::to_string(targetRegister));
+
+        // 创建操作数
+        auto targetRegOp = MIR::OperandFactory::createVirtualReg(targetRegister, VRegType::POINTER);
+        auto symbolOp = MachineOperand::createSymbol(symbol);
+
+        // 创建ADRP指令：ADRP targetReg, symbol
+        auto adrpInst = MIR::InstructionFactory::createAdrp(targetRegOp, symbolOp);
+        adrpInst->setParent(entryBlock);
+
+        // 创建ADRPL指令：ADRPL targetReg, symbol
+        auto adrplInst = MIR::InstructionFactory::createAdrpl(targetRegOp, symbolOp);
+        adrplInst->setParent(entryBlock);
+
+        // 插入指令到entry块开头
+        insertPos = instructions.insert(insertPos, std::move(adrpInst));
+        ++insertPos;
+        insertPos = instructions.insert(insertPos, std::move(adrplInst));
+        ++insertPos;
+    }
+
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT,
+                    "Inserted " + std::to_string(symbolToRegister.size() * 2) +
+                    " instructions into entry block");
+
+    return !symbolToRegister.empty();
+}
+
 void GlobalArrayAccessOptimizationPass::cleanup() {
     firstAccesses.clear();
     instructionsToDelete.clear();
     registerReplacements.clear();
+    entryBlockRegisters.clear();
 }
 
 void GlobalArrayAccessOptimizationPass::resetStatistics() {

@@ -299,6 +299,7 @@ void writeToFile(const string &content, const string &fileName)
         Utils::Debug::error("Failed to open output file: " + filePath.string());
         return;
     }
+    
     fout << content << endl;
     fout.close();
 }
@@ -454,6 +455,7 @@ int main(int argc, char **argv)
         // MIR优化
         if (optLevel & OPT_MIR) {
             MIR::MIROptimizer mirOptimizer;
+            mirOptimizer.setStatisticsEnabled(true);  // 启用统计信息
             mirOptimizer.optimize(machineModule.get());
         }
 

@@ -25,6 +25,7 @@ MIR::VRegType TypeConverter::convertIRTypeToVRegType(sysy::Type *irType)
     {
     case sysy::Type::kI1:
     case sysy::Type::kI32:
+    case sysy::Type::kBool:
         return VRegType::INTEGER;
     case sysy::Type::kFloat:
         return VRegType::FLOAT;
@@ -35,7 +36,7 @@ MIR::VRegType TypeConverter::convertIRTypeToVRegType(sysy::Type *irType)
     case sysy::Type::kLabel:
     case sysy::Type::kFunction:
     default:
-        DEBUG_WARN("TypeConverter: unsupported IR type, defaulting to Integer");
+        DEBUG_WARN("TypeConverter: unsupported IR type (kind=" + std::to_string(irType->getKind()) + "), defaulting to Integer");
         return VRegType::INTEGER;
     }
 }
@@ -123,6 +124,8 @@ std::string TypeConverter::getIRTypeName(sysy::Type *irType)
         return "i1";
     case sysy::Type::kI32:
         return "i32";
+    case sysy::Type::kBool:
+        return "bool";
     case sysy::Type::kFloat:
         return "float";
     case sysy::Type::kVoid:

@@ -87,8 +87,8 @@ bool ARMOptimizationManager::runPostRegAllocOptimization(ARMModule* module, int 
 
     // 暂时返回true，等待具体实现
     // 使用optLevel避免未使用参数警告
-    bool success = true; // postRegAllocOptimizer->optimize(module, optLevel);
-    (void)optLevel; // 避免未使用参数警告
+    bool success = false;
+    success |= postRegAllocOptimizer->optimize(module, optLevel);
 
     auto endTime = std::chrono::high_resolution_clock::now();
 

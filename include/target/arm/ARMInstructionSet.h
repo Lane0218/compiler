@@ -60,6 +60,11 @@ enum class Opcode
     ORR, // 按位或
     EOR, // 按位异或
 
+    // 位移指令
+    LSL, // 逻辑左移 (Logical Shift Left)
+    LSR, // 逻辑右移 (Logical Shift Right)
+    ASR, // 算术右移 (Arithmetic Shift Right)
+
     MOV, // 加载立即数
     MOVZ, // 加载立即数并清零其他位 (16位一次)
     MOVK, // 加载立即数并保留其他位 (16位一次)

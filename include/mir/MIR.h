@@ -149,6 +149,11 @@ enum class MachineOpcode
     OR,
     XOR,
 
+    // 位移运算
+    SHL,    // 逻辑左移 (Shift Left)
+    SHR,    // 逻辑右移 (Shift Right)
+    SAR,    // 算术右移 (Shift Arithmetic Right)
+
     // 比较运算 - 整数比较
     CMP_EQ,   // 等于
     CMP_NE,   // 不等于

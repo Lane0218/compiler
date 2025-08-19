@@ -271,15 +271,15 @@ std::vector<int> RegisterManager::getAvailableFPRs() {
     for (int i = 0; i <= 7; i++) {
         regs.push_back(getPhysicalRegister(i, true));
     }
-
-    // 临时浮点寄存器 (V19-V31) - 调用者保存，适合短期使用
-    // 注意：V16,V17,V18保留用于溢出操作，不参与正常寄存器分配
-    for (int i = 19; i <= 31; i++) {
+    
+    // 被调用者保存浮点寄存器 (V8-V15) - 适合局部变量，跨函数调用保持
+    for (int i = 8; i <= 15; i++) {
         regs.push_back(getPhysicalRegister(i, true));
     }
 
-    // 被调用者保存浮点寄存器 (V8-V15) - 适合局部变量，跨函数调用保持
-    for (int i = 8; i <= 15; i++) {
+        // 临时浮点寄存器 (V19-V31) - 调用者保存，适合短期使用
+    // 注意：V16,V17,V18保留用于溢出操作，不参与正常寄存器分配
+    for (int i = 19; i <= 31; i++) {
         regs.push_back(getPhysicalRegister(i, true));
     }
 
