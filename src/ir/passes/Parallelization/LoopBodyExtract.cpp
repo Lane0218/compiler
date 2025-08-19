@@ -308,19 +308,24 @@ std::vector<Value*> LoopBodyExtractPass::analyzeLocalArrayWrites(const Paralleli
 
                     // 检查存储目标是否是GEP指向局部数组
                     if (storeTarget->getKind() == Value::kGetElementPtr) {
+                        // 安全的类型转换检查
+                        if (!storeTarget || storeTarget->getKind() != Value::kGetElementPtr) {
+                            continue;
+                        }
                         auto* gepInst = static_cast<Instruction*>(storeTarget);
-                        if (gepInst->getNumOperands() > 0) {
-                            Value* basePtr = gepInst->getOperand(0);
+                        if (!gepInst || gepInst->getNumOperands() == 0) {
+                            continue;
+                        }
+                        Value* basePtr = gepInst->getOperand(0);
 
-                            // 检查基指针是否是alloca指令（局部数组）
-                            if (basePtr->getKind() == Value::kAlloca) {
-                                if (visited.find(basePtr) == visited.end()) {
-                                    localArrays.push_back(basePtr);
-                                    visited.insert(basePtr);
+                        // 检查基指针是否是alloca指令（局部数组）
+                        if (basePtr->getKind() == Value::kAlloca) {
+                            if (visited.find(basePtr) == visited.end()) {
+                                localArrays.push_back(basePtr);
+                                visited.insert(basePtr);
 
-                                    std::string arrayName = basePtr->hasName() ? basePtr->getName() : "unnamed_array";
-                                    std::cout << "[LoopBodyExtract] 发现对局部数组的写操作: " << arrayName << std::endl;
-                                }
+                                std::string arrayName = basePtr->hasName() ? basePtr->getName() : "unnamed_array";
+                                std::cout << "[LoopBodyExtract] 发现对局部数组的写操作: " << arrayName << std::endl;
                             }
                         }
                     }
@@ -1374,9 +1379,13 @@ void LoopBodyExtractPass::replaceLoopWithCallBeforeMove(const ParallelizationInf
         loopStart = inductionInfo.initValue;  // 循环起始值
 
         // 对于循环边界值，我们需要特别处理
-        // 如果是常量，直接使用；如果是变量，使用常量占位符
+        // 重要修复：对于while(b == 5)这样的循环，边界值应该是变量b的当前值，而不是常数5
+        // 因为循环的语义是：如果b等于5就继续循环，所以起始值和结束值都应该是b的当前值
         if (inductionInfo.boundValue && inductionInfo.boundValue->getKind() == Value::kConstant) {
-            loopEnd = inductionInfo.boundValue;   // 如果是常量，可以直接使用
+            // 特殊处理：对于等值比较循环，使用初值作为边界值
+            // 因为while(b == 5)的语义是：从b开始，如果等于5就继续
+            loopEnd = loopStart;  // 修复：使用初值作为边界值
+            std::cout << "[LoopBodyExtract] 等值比较循环，使用初值作为边界值" << std::endl;
         } else {
             // 如果是变量（如load指令），暂时使用常量占位符
             // 实际的边界检查会在提取的函数内部进行

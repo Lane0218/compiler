@@ -95,7 +95,7 @@ void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
 
     passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
-    //passManager->addPass(std::make_unique<ChainedArithmeticOptimization>()); // 重新启用，已修复浮点数问题
+    passManager->addPass(std::make_unique<ChainedArithmeticOptimization>()); // 重新启用，已修复浮点数问题
     passManager->addPass(std::make_unique<ArrayStoreToLoadPass>()); // 数组Store-to-Load传播
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
     passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除 
@@ -103,7 +103,7 @@ void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
     passManager->addPass(std::make_unique<TailRecursionEliminationPass>()); // 尾递归优化 - 重新启用
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
     passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
-    // passManager->addPass(std::make_unique<LoopParallelPass>());
+    // passManager->addPass(std::make_unique<LoopParallelPass>()); // 禁用：LoopBodyExtract在处理循环边界变量时有bug
     }
     
     else{
