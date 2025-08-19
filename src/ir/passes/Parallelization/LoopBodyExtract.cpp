@@ -555,8 +555,29 @@ void LoopBodyExtractPass::copyLoopBodyToFunction(const ParallelizationInfo& para
             Value* typedPtr = builder.createBitCast(i8Ptr, originalPtrType, "typed_ptr_" + std::to_string(i));
             std::cout << "[LoopBodyExtract] bitcast指令生成成功: " << (typedPtr ? "是" : "否") << std::endl;
 
+            // 添加类型安全检查
+            if (!typedPtr || !typedPtr->getType()) {
+                std::cerr << "[ERROR] typedPtr 或其类型无效!" << std::endl;
+                return;
+            }
+            if (!typedPtr->getType()->isPointer()) {
+                std::cerr << "[ERROR] typedPtr 不是指针类型!" << std::endl;
+                return;
+            }
+            Type* baseType = typedPtr->getType()->as<PointerType>()->getBaseType();
+            if (!baseType) {
+                std::cerr << "[ERROR] 指针的基础类型无效!" << std::endl;
+                return;
+            }
+
             Value* actualValue = builder.createLoadInst(typedPtr, {}, "actual_value_" + std::to_string(i));
             std::cout << "[LoopBodyExtract] 实际值load指令生成成功: " << (actualValue ? "是" : "否") << std::endl;
+
+            // 检查创建的值的类型
+            if (!actualValue || !actualValue->getType()) {
+                std::cerr << "[ERROR] 创建的actualValue或其类型无效!" << std::endl;
+                return;
+            }
             valueMap[inputs[i]] = actualValue;
         }
 
@@ -932,6 +953,16 @@ void LoopBodyExtractPass::replaceLoopWithCall(const ParallelizationInfo& paralle
             std::cout << "[LoopBodyExtract] 生成指针存储指令..." << std::endl;
             Value* i8PtrValue = builder.createBitCast(inputValue, Type::getPointerType(Type::getI8Type()), "ptr_to_i8_" + std::to_string(i));
             std::cout << "[LoopBodyExtract] bitcast指令生成成功: " << (i8PtrValue ? "是" : "否") << std::endl;
+            // 添加安全检查
+            if (!i8PtrValue || !i8PtrValue->getType()) {
+                std::cerr << "[ERROR] i8PtrValue 或其类型无效!" << std::endl;
+                return;
+            }
+            if (!gep || !gep->getType()) {
+                std::cerr << "[ERROR] gep 或其类型无效!" << std::endl;
+                return;
+            }
+
             builder.createStoreInst(i8PtrValue, gep);
             std::cout << "[LoopBodyExtract] 指针存储指令生成完成" << std::endl;
         } else {
@@ -941,10 +972,27 @@ void LoopBodyExtractPass::replaceLoopWithCall(const ParallelizationInfo& paralle
             Value* allocaInst = builder.createAllocaInst(ptrType, {}, "input_alloca_" + std::to_string(i));
             std::cout << "[LoopBodyExtract] alloca指令生成完成: " << (allocaInst ? "是" : "否") << std::endl;
 
+            // 添加安全检查
+            if (!inputValue || !inputValue->getType()) {
+                std::cerr << "[ERROR] inputValue 或其类型无效!" << std::endl;
+                return;
+            }
+            if (!allocaInst || !allocaInst->getType()) {
+                std::cerr << "[ERROR] allocaInst 或其类型无效!" << std::endl;
+                return;
+            }
+
             builder.createStoreInst(inputValue, allocaInst);
             // bitcast T* 到 i8* 后存储
             Value* i8PtrValue = builder.createBitCast(allocaInst, Type::getPointerType(Type::getI8Type()), "alloca_to_i8_" + std::to_string(i));
             std::cout << "[LoopBodyExtract] bitcast指令生成成功: " << (i8PtrValue ? "是" : "否") << std::endl;
+
+            // 添加安全检查
+            if (!i8PtrValue || !i8PtrValue->getType()) {
+                std::cerr << "[ERROR] i8PtrValue 或其类型无效!" << std::endl;
+                return;
+            }
+
             builder.createStoreInst(i8PtrValue, gep);
             std::cout << "[LoopBodyExtract] 值类型存储指令生成完成" << std::endl;
         }

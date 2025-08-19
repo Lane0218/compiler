@@ -61,7 +61,7 @@ void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
         passManager->addPass(std::make_unique<CSE>()); // 公共子表达式消除
         passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
         passManager->addPass(std::make_unique<SimplifyCFG>()); // 简化控制流图 - 必须在循环优化前运行以清理CFG
-        //passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
+        passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
 
         std::cerr << "[IROptimizer] 正在添加LoopParallelPass..." << std::endl;
         passManager->addPass(std::make_unique<LoopParallelPass>());           // 集成式并行化Pass
