@@ -2035,6 +2035,17 @@ inline std::ostream &operator<<(std::ostream &os, const Type &type)
     return os;
 }
 
+// 为Type*添加operator<<重载，让interleave函数能正确输出Type*
+inline std::ostream &operator<<(std::ostream &os, const Type *type)
+{
+    if (type) {
+        type->print(os);
+    } else {
+        os << "null";
+    }
+    return os;
+}
+
 inline std::ostream &operator<<(std::ostream &os, const Value &value)
 {
     value.print(os);

@@ -178,6 +178,21 @@ bool LoopBodyExtractPass::runOnTarget(Function* function) {
                     changed = true;
                     std::cout << "[LoopBodyExtract] 成功提取循环到函数: "
                              << extractedFunc->getName() << std::endl;
+
+                    // 添加详细的调试信息
+                    DEBUG_DEBUG("成功提取循环函数详细信息:");
+                    DEBUG_DEBUG("  函数名: " + extractedFunc->getName());
+                    DEBUG_DEBUG("  函数地址: " + std::to_string(reinterpret_cast<uintptr_t>(extractedFunc)));
+                    DEBUG_DEBUG("  返回类型地址: " + std::to_string(reinterpret_cast<uintptr_t>(extractedFunc->getReturnType())));
+                    auto funcType = extractedFunc->getType()->as<FunctionType>();
+                    DEBUG_DEBUG("  函数类型地址: " + std::to_string(reinterpret_cast<uintptr_t>(funcType)));
+                    auto paramTypes = funcType->getParamTypes();
+                    DEBUG_DEBUG("  参数数量: " + std::to_string(paramTypes.size()));
+                    size_t paramIndex = 0;
+                    for (auto paramType : paramTypes) {
+                        DEBUG_DEBUG("    参数" + std::to_string(paramIndex) + "类型地址: " + std::to_string(reinterpret_cast<uintptr_t>(paramType)));
+                        paramIndex++;
+                    }
                 }
             }
         }
@@ -939,6 +954,21 @@ bool LoopBodyExtractPass::extractLoopToNewFunction(const ParallelizationInfo& pa
     copyLoopBodyToFunction(parallelInfo, extractedFunc, nullptr, {}, {}, preheader);
 
     std::cout << "[LoopBodyExtract] 提取函数完成: " << extractedFunc->getName() << std::endl;
+
+    // 添加详细的调试信息
+    DEBUG_DEBUG("提取函数完成详细信息:");
+    DEBUG_DEBUG("  函数名: " + extractedFunc->getName());
+    DEBUG_DEBUG("  函数地址: " + std::to_string(reinterpret_cast<uintptr_t>(extractedFunc)));
+    DEBUG_DEBUG("  返回类型地址: " + std::to_string(reinterpret_cast<uintptr_t>(extractedFunc->getReturnType())));
+    auto funcType = extractedFunc->getType()->as<FunctionType>();
+    DEBUG_DEBUG("  函数类型地址: " + std::to_string(reinterpret_cast<uintptr_t>(funcType)));
+    auto paramTypes = funcType->getParamTypes();
+    DEBUG_DEBUG("  参数数量: " + std::to_string(paramTypes.size()));
+    size_t paramIndex = 0;
+    for (auto paramType : paramTypes) {
+        DEBUG_DEBUG("    参数" + std::to_string(paramIndex) + "类型地址: " + std::to_string(reinterpret_cast<uintptr_t>(paramType)));
+        paramIndex++;
+    }
     return true;
 }
 
