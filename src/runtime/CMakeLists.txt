@@ -3,7 +3,6 @@ cmake_minimum_required(VERSION 3.16)
 
 # 创建运行时静态库
 add_library(sysy_runtime STATIC
-    ParallelRuntime.cpp
     memset.cpp
     Lookup.cpp
 )
@@ -45,7 +44,4 @@ install(TARGETS sysy_runtime
     LIBRARY DESTINATION lib
 )
 
-install(FILES 
-    ${CMAKE_SOURCE_DIR}/include/runtime/ParallelRuntime.h
-    DESTINATION include/runtime
-)
+# 并行运行时头文件已移除
