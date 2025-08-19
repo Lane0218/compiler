@@ -104,13 +104,32 @@ private:
     void fixPhiIncomingBlocks(Function* extractedFunc,
                              const ParallelizationInfo& parallelInfo,
                              const std::map<BasicBlock*, BasicBlock*>& blockMap,
-                             BasicBlock* originalPreheader);
+                             BasicBlock* originalPreheader,
+                             const std::set<std::string>& originalLoopBlockNames);
+
+    /// 修复原函数中剩余PHI节点的引用
+    void fixRemainingPhiNodesInOriginalFunction(Function* originalFunc,
+                                               const ParallelizationInfo& parallelInfo,
+                                               BasicBlock* preheader,
+                                               const std::set<std::string>& extractedBlockNames);
 
     /// 在基本块移动之前替换循环为函数调用（简化版本）
     void replaceLoopWithCallBeforeMove(const ParallelizationInfo& parallelInfo, Function* extractedFunc, BasicBlock* preheader);
 
     /// 生成新函数名
     std::string generateExtractedFunctionName();
+
+    /// 设置全局数组指针（在基本块移动之前调用）
+    void setGlobalArrayPointers(BasicBlock* preheader);
+
+    /// 立即设置全局数组指针（不依赖于映射，直接使用传入的数组列表）
+    void setGlobalArrayPointersImmediate(BasicBlock* preheader, const std::vector<Value*>& localArrays);
+
+private:
+    int globalPayloadCounter = 0;
+
+    // 存储局部数组到全局数组的映射
+    std::map<Value*, GlobalValue*> localArrayToGlobalArray;
 };
 
 } // namespace IRpass

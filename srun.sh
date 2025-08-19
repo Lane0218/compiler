@@ -217,7 +217,7 @@ else
         rm -f "$OUTPUT_ASM"
     fi
 
-    if ./build/bin/compiler --enable-ir-opt "$TEST_FILE" -v > "$LOG_FILE" 2>&1
+    if ./build/bin/compiler --enable-all-opt "$TEST_FILE" -v > "$LOG_FILE" 2>&1
     then
        echo -e "✅ ${COLOR_SUCCESS}编译成功${COLOR_RESET}"
     else
