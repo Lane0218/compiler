@@ -224,10 +224,7 @@ public:
         return dims;
     }
 
-    static ArrayType *get(Type *elemType, const std::vector<size_t> &dims)
-    {
-        return new ArrayType(elemType, dims);
-    }
+    static ArrayType *get(Type *elemType, const std::vector<size_t> &dims);
 
     static bool classof(const Type *type)
     {

@@ -117,14 +117,18 @@ bool LoopUnrollContext::runInnerToOuter(Loop* loop, sysy::Function* func) {
         return false;
     }
 
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 处理循环头: " + loop->header->getName());
+    // 在处理前保存循环头的名称，避免use-after-free
+    std::string loopHeaderName = loop->header->getName();
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 处理循环头: " + loopHeaderName);
 
     // 输出子循环信息
     auto& subLoops = loop->getSubLoops();
     if (!subLoops.empty()) {
         std::string subLoopNames = "[LoopUnroll] 子循环: ";
         for (auto* subLoop : subLoops) {
-            subLoopNames += subLoop->header->getName() + " ";
+            if (subLoop && subLoop->header) {
+                subLoopNames += subLoop->header->getName() + " ";
+            }
         }
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, subLoopNames);
     }
@@ -133,21 +137,26 @@ bool LoopUnrollContext::runInnerToOuter(Loop* loop, sysy::Function* func) {
         runInnerToOuter(subLoop, func);
     }
     // 再处理当前循环
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始展开循环: " + loop->header->getName());
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始展开循环: " + loopHeaderName);
     runOnLoop(loop, func);
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完成展开循环: " + loop->header->getName());
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完成展开循环: " + loopHeaderName);
 }
 
 bool LoopUnrollContext::shouldUnroll(Loop* loop) {
     // 实际实现中考虑循环规模、嵌套深度等启发式规则
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 检查是否应该展开循环");
 
-    // 调试：打印循环包含的所有基本块
-    std::string blockNames = "[LoopUnroll][Debug] 循环 " + loop->header->getName() + " 包含的基本块: ";
-    for (sysy::BasicBlock* block : loop->getBlocks()) {
-        blockNames += block->getName() + " ";
-    }
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, blockNames);
+    // 跳过调试输出以避免访问已删除的基本块
+    // 在循环展开过程中，Loop对象中的基本块指针可能指向已删除的内存
+    // std::string loopHeaderName = loop->header ? loop->header->getName() : "unknown";
+    // std::string blockNames = "[LoopUnroll][Debug] 循环 " + loopHeaderName + " 包含的基本块: ";
+    // for (sysy::BasicBlock* block : loop->getBlocks()) {
+    //     // 检查基本块是否仍然有效（未被删除）
+    //     if (block && block->getParent()) {
+    //         blockNames += block->getName() + " ";
+    //     }
+    // }
+    // DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, blockNames);
 
 
     // 首先检查迭代次数，对于迭代次数过大的循环直接跳过
@@ -349,7 +358,11 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
             break;
         }
     }
-
+    int unrollFactor = getBestUnrollFactor(loop);
+    if(unrollFactor == 1) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 循环体太小，跳过");
+        return;
+    }
     if (!init) {
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 初值不是常量，跳过");
         return;
@@ -482,7 +495,7 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     }
 
     int stride = step->getInt();
-    int unrollFactor = getBestUnrollFactor(loop);
+    
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 展开因子: " + std::to_string(unrollFactor));
 
     // 计算剩余迭代次数，用于后续的条件检查
@@ -679,11 +692,15 @@ skip_condition_modification:
     // 暂时不重定向，等到完整结构创建后再处理
 
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤9: 分析循环块");
-    std::string blockNames = "[LoopUnroll][Debug] loop->getBlocks() 内容: ";
-    for (auto* bb : loop->getBlocks()) {
-        blockNames += bb->getName() + " ";
-    }
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, blockNames);
+    // 跳过调试输出以避免访问已删除的基本块
+    // std::string blockNames = "[LoopUnroll][Debug] loop->getBlocks() 内容: ";
+    // for (auto* bb : loop->getBlocks()) {
+    //     // 检查基本块是否仍然有效（未被删除）
+    //     if (bb && bb->getParent()) {
+    //         blockNames += bb->getName() + " ";
+    //     }
+    // }
+    // DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, blockNames);
 
     // 9. 创建展开后的循环体 - 在原latch位置插入
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 步骤9: 创建展开后的循环体");
@@ -721,7 +738,10 @@ skip_condition_modification:
     }
     std::string bodyBlockNames = "[LoopUnroll][Debug] 循环体基本块列表: ";
     for (auto* bb : bodyBlocks) {
-        bodyBlockNames += bb->getName() + " ";
+        // 检查基本块是否仍然有效（未被删除）
+        if (bb && bb->getParent()) {
+            bodyBlockNames += bb->getName() + " ";
+        }
     }
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, bodyBlockNames);
 
@@ -762,6 +782,7 @@ skip_condition_modification:
         // 克隆循环体中的每个基本块
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始克隆迭代 " + std::to_string(i) + " 的循环体");
         for (sysy::BasicBlock* origBB : bodyBlocks) {
+            if (!origBB || !origBB->getParent()) continue; // 跳过已删除的基本块
             DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 克隆基本块: " + origBB->getName());
 
             // 使用cloneInstructionsAt函数在末尾插入指令
@@ -1086,6 +1107,7 @@ skip_condition_modification:
 
             // 克隆循环体中的每个基本块（使用与unrolled_body相同的方法）
             for (sysy::BasicBlock* origBB : bodyBlocks) {
+                if (!origBB || !origBB->getParent()) continue; // 跳过已删除的基本块
                 DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue克隆基本块: " + origBB->getName());
 
                 // 使用cloneInstructionsAt函数在末尾插入指令
@@ -1584,26 +1606,18 @@ int LoopUnrollContext::getBestUnrollFactor(Loop* loop) {
 
     // 小循环体且迭代次数少：部分展开 (ARM友好)
     if (loopSize <= 6) {  // 降低阈值
-        if (isLoadStoreIntensive) {
-            // load-store密集型循环可以更积极地展开，利用ARM的多发射能力
-            factor = tripCount > 0 ? std::min(16, tripCount) : 8; // 最大16次展开
-        } else {
             factor = tripCount > 0 ? std::min(8, tripCount) : 4; // 最大8次展开
-        }
     }
     // 中等循环体：部分展开 (降低寄存器压力)
     else if (loopSize <= 15) {  // 显著降低阈值
-        if (isLoadStoreIntensive) {
-            // load-store密集型循环适当增加展开因子
-            factor = tripCount > 0 ? std::min(8, tripCount) : 4; // 最大8次
-        } else {
-            factor = tripCount > 0 ? std::min(4, tripCount) : 4; // 最大4次
-        }
+    
+            factor = tripCount > 0 ? std::min(4, tripCount) : 2; // 最大4次
+        
     }
     // 大循环体：极保守展开 (避免缓存污染)
     else if (loopSize <= 25) {
        
-            factor = tripCount > 0 ? std::min(2, tripCount) : 2; // 最大2次
+            factor = 1; // 最大2次
         
     }
 

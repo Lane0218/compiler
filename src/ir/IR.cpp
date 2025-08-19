@@ -201,6 +201,26 @@ FunctionType *FunctionType::get(Type *returnType,
   return result.first->get();
 }
 
+ArrayType *ArrayType::get(Type *elemType, const std::vector<size_t> &dims) {
+  // 使用静态缓存避免重复创建相同的ArrayType
+  static std::set<std::unique_ptr<ArrayType>> arrayTypes;
+
+  auto iter = std::find_if(arrayTypes.begin(), arrayTypes.end(),
+                          [&](const std::unique_ptr<ArrayType> &type) -> bool {
+                            return type->getBaseElementType() == elemType &&
+                                   type->getDimensions() == dims;
+                          });
+
+  if (iter != arrayTypes.end()) {
+    return iter->get();
+  }
+
+  auto type = new ArrayType(elemType, dims);
+  assert(type);
+  auto result = arrayTypes.emplace(type);
+  return result.first->get();
+}
+
 void Value::replaceAllUsesWith(Value *value) {
     if (!value) {
         DEBUG_ERROR_CAT(Utils::DebugCategory::IR_OPT, "replaceAllUsesWith: value parameter is null");

@@ -69,9 +69,12 @@ public:
     std::set<sysy::BasicBlock*> latches;
     std::set<Loop*> subLoops;
     
-    Loop(sysy::BasicBlock* h, sysy::Function* f) 
+    Loop(sysy::BasicBlock* h, sysy::Function* f)
         : header(h), parent(f), parentLoop(nullptr) {}
-    
+
+    // 虚析构函数确保正确的多态析构
+    virtual ~Loop() = default;
+
     void setParent(Loop* p) { parentLoop = p; }
     Loop* getParent() const { return parentLoop; }
     
@@ -93,6 +96,11 @@ class LoopInfo : public FunctionAnalysisInfo {
 public:
     explicit LoopInfo(sysy::Function* func, DomTreeInfo* domTreeInfo = nullptr)
         : FunctionAnalysisInfo(func), domTreeInfo_(domTreeInfo) {}
+
+    // 析构函数确保Loop对象被正确释放
+    ~LoopInfo() {
+        clear();
+    }
     std::vector<Loop*> loops;
     std::unordered_map<sysy::BasicBlock*, Loop*> headToLoop;
     std::unordered_map<sysy::BasicBlock*, int> loopLevel;
