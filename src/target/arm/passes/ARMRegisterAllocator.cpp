@@ -10,6 +10,8 @@
 #include <algorithm>
 #include <memory>
 #include <iostream>
+#include <climits>
+#include <vector>
 
 namespace Target
 {
@@ -32,6 +34,10 @@ namespace ARM
         // 初始化溢出临时寄存器
         spillTempGPRegisters = RegisterManager::getSpillTemporaryRegisters(false);
         spillTempFPRegisters = RegisterManager::getSpillTemporaryRegisters(true);
+
+        // 初始化溢出候选选择优化相关成员
+        vregUseCount.clear();
+        vregDefCount.clear();
     }
 
     bool ARMRegisterAllocator::runOnFunction(ARMFunction *func)
@@ -62,6 +68,10 @@ namespace ARM
         cachedIntVRegs.clear();
         cachedFpVRegs.clear();
 
+        // 重置溢出候选选择优化相关状态
+        vregUseCount.clear();
+        vregDefCount.clear();
+
         // 1. 控制流分析
         auto cfInfo = cfAnalyzer->analyze(func);
         if (!cfInfo)
@@ -77,6 +87,9 @@ namespace ARM
             Utils::Debug::error("活跃性分析失败");
             return false;
         }
+
+        // 2.5. 收集虚拟寄存器使用统计信息（用于溢出候选选择优化）
+        collectVRegUsageStatistics(func);
 
         // 3. 寄存器分配（支持溢出处理）
         int  maxAttempts = 500; // 大幅增加最大尝试次数，支持更多溢出（处理极端复杂函数如30_many_dimensions）
@@ -403,8 +416,9 @@ namespace ARM
             std::set<int> defs, uses;
             livenessAnalyzer->computeDefUse(armInst, defs, uses);
 
-            // 检查是否为move指令，如果是则记录下来
-            if (armInst->getType() == ARMInstrType::MOV && defs.size() == 1 && uses.size() == 1)
+            // 检查是否为move指令（包括MOV和FMOV），如果是则记录下来
+            if ((armInst->getType() == ARMInstrType::MOV || armInst->getType() == ARMInstrType::FMOV)
+                && defs.size() == 1 && uses.size() == 1)
             {
                 int dst = *defs.begin();
                 int src = *uses.begin();
@@ -749,21 +763,22 @@ namespace ARM
 
             int assignedColorIndex = -1;
 
-            // 对于整数寄存器，首先检查是否可以通过move指令合并来分配颜色
-            if (!isFloatReg)
+            // 首先检查是否可以通过move指令合并来分配颜色（支持整数和浮点寄存器）
             {
-                std::set<int> usedColors = getUsedColorIndices(vreg, false);
+                std::set<int> usedColors = getUsedColorIndices(vreg, isFloatReg);
+                const auto &currentMapping = isFloatReg ? fpColorMapping : colorMapping;
+                const auto &currentAvailableRegs = isFloatReg ? availableFPRegisters : availableGPRegisters;
 
                 for (const auto &moveInst : moveInstructions)
                 {
-                    if (moveInst.dst == vreg && colorMapping.count(moveInst.src) > 0)
+                    if (moveInst.dst == vreg && currentMapping.count(moveInst.src) > 0)
                     {
                         // 这是move指令的目标，尝试使用源寄存器的颜色
-                        int srcPhysReg = colorMapping[moveInst.src];
+                        int srcPhysReg = currentMapping.at(moveInst.src);
                         int srcColorIndex = -1;
-                        for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i)
+                        for (int i = 0; i < static_cast<int>(currentAvailableRegs.size()); ++i)
                         {
-                            if (availableGPRegisters[i] == srcPhysReg)
+                            if (currentAvailableRegs[i] == srcPhysReg)
                             {
                                 srcColorIndex = i;
                                 break;
@@ -775,14 +790,14 @@ namespace ARM
                             break;
                         }
                     }
-                    else if (moveInst.src == vreg && colorMapping.count(moveInst.dst) > 0)
+                    else if (moveInst.src == vreg && currentMapping.count(moveInst.dst) > 0)
                     {
                         // 这是move指令的源，尝试使用目标寄存器的颜色
-                        int dstPhysReg = colorMapping[moveInst.dst];
+                        int dstPhysReg = currentMapping.at(moveInst.dst);
                         int dstColorIndex = -1;
-                        for (int i = 0; i < static_cast<int>(availableGPRegisters.size()); ++i)
+                        for (int i = 0; i < static_cast<int>(currentAvailableRegs.size()); ++i)
                         {
-                            if (availableGPRegisters[i] == dstPhysReg)
+                            if (currentAvailableRegs[i] == dstPhysReg)
                             {
                                 dstColorIndex = i;
                                 break;
@@ -797,7 +812,7 @@ namespace ARM
                 }
             }
 
-            // 如果move指令合并失败或者是浮点寄存器，使用常规分配策略
+            // 如果move指令合并失败，使用常规分配策略
             if (assignedColorIndex == -1)
             {
                 assignedColorIndex = assignColor(vreg, isFloatReg);
@@ -816,22 +831,28 @@ namespace ARM
             }
         }
 
-        // 然后尝试为溢出候选分配颜色
-        for (int vreg : spillCandidates)
-        {
-            // 移除跳过溢出寄存器的逻辑，让溢出寄存器在插入load/store后继续参与分配
-            int assignedColorIndex = assignColor(vreg, isFloatReg);
+        // *** 修改点：智能排序溢出候选，优先尝试分配评分好的节点 ***
+        if (!spillCandidates.empty()) {
+            auto sortedCandidates = selectBestSpillCandidates(spillCandidates, isFloatReg);
 
-            if (assignedColorIndex == -1)
-            {
-                // 无法分配颜色，需要溢出
-                spilledSet.insert(vreg);
-            }
-            else
-            {
-                // 将颜色索引映射到物理寄存器ID
-                int physReg = availableRegs[assignedColorIndex];
-                mapping[vreg] = physReg;
+            // 按照智能排序的结果处理溢出候选（评分低的优先溢出，评分高的优先分配）
+            for (auto it = sortedCandidates.rbegin(); it != sortedCandidates.rend(); ++it) {
+                int vreg = it->vreg;
+
+                // 移除跳过溢出寄存器的逻辑，让溢出寄存器在插入load/store后继续参与分配
+                int assignedColorIndex = assignColor(vreg, isFloatReg);
+
+                if (assignedColorIndex == -1)
+                {
+                    // 无法分配颜色，需要溢出
+                    spilledSet.insert(vreg);
+                }
+                else
+                {
+                    // 将颜色索引映射到物理寄存器ID
+                    int physReg = availableRegs[assignedColorIndex];
+                    mapping[vreg] = physReg;
+                }
             }
         }
 
@@ -1553,6 +1574,109 @@ namespace ARM
         }
 
         // std::cout << "[DEBUG] Call arguments precolored for " << functionCalls.size() << " function calls" << std::endl;
+    }
+
+    // ===== 溢出候选选择优化相关方法实现 =====
+
+    void ARMRegisterAllocator::collectVRegUsageStatistics(ARMFunction* func)
+    {
+        vregUseCount.clear();
+        vregDefCount.clear();
+
+        // 遍历所有基本块和指令
+        for (auto& bb : func->getBasicBlocks()) {
+            for (auto& inst : bb->getInstructions()) {
+                ARMInstruction* armInst = static_cast<ARMInstruction*>(inst.get());
+
+                std::set<int> defs, uses;
+                livenessAnalyzer->computeDefUse(armInst, defs, uses);
+
+                // 统计使用次数
+                for (int vreg : uses) {
+                    if (RegisterManager::isAllocatedRegister(vreg)) {
+                        vregUseCount[vreg]++;
+                    }
+                }
+
+                // 统计定义次数
+                for (int vreg : defs) {
+                    if (RegisterManager::isAllocatedRegister(vreg)) {
+                        vregDefCount[vreg]++;
+                    }
+                }
+            }
+        }
+    }
+
+    double ARMRegisterAllocator::calculateUseFrequency(int vreg) const
+    {
+        int uses = vregUseCount.count(vreg) ? vregUseCount.at(vreg) : 0;
+        int defs = vregDefCount.count(vreg) ? vregDefCount.at(vreg) : 0;
+        return static_cast<double>(uses + defs);
+    }
+
+    int ARMRegisterAllocator::calculateLifetimeLength(int vreg, ARMFunction* func) const
+    {
+        int firstUse = INT_MAX;
+        int lastUse = -1;
+        int instructionIndex = 0;
+
+        // 遍历所有指令，找到第一次和最后一次使用
+        for (auto& bb : func->getBasicBlocks()) {
+            for (auto& inst : bb->getInstructions()) {
+                ARMInstruction* armInst = static_cast<ARMInstruction*>(inst.get());
+
+                std::set<int> defs, uses;
+                livenessAnalyzer->computeDefUse(armInst, defs, uses);
+
+                if (uses.count(vreg) > 0 || defs.count(vreg) > 0) {
+                    firstUse = std::min(firstUse, instructionIndex);
+                    lastUse = std::max(lastUse, instructionIndex);
+                }
+
+                instructionIndex++;
+            }
+        }
+
+        return (lastUse >= firstUse) ? (lastUse - firstUse + 1) : 1;
+    }
+
+    double ARMRegisterAllocator::calculateSpillCost(int vreg) const
+    {
+        double useFreq = calculateUseFrequency(vreg);
+
+        // 基础溢出成本：每次使用需要load，每次定义需要store
+        int uses = vregUseCount.count(vreg) ? vregUseCount.at(vreg) : 0;
+        int defs = vregDefCount.count(vreg) ? vregDefCount.at(vreg) : 0;
+
+        // 假设load和store的成本都是1个周期
+        return static_cast<double>(uses + defs);
+    }
+
+    std::vector<ARMRegisterAllocator::SpillCandidate>
+    ARMRegisterAllocator::selectBestSpillCandidates(const std::set<int>& remaining, bool isFloatReg) const
+    {
+        std::vector<SpillCandidate> candidates;
+
+        for (int vreg : remaining) {
+            SpillCandidate candidate;
+            candidate.vreg = vreg;
+            candidate.useFrequency = calculateUseFrequency(vreg);
+            candidate.lifetimeLength = calculateLifetimeLength(vreg, currentFunc);
+            candidate.spillCost = calculateSpillCost(vreg);
+            // 在select阶段，计算与所有候选的干涉度数
+            candidate.interfereDegree = calculateDegree(vreg, remaining, isFloatReg);
+
+            candidates.push_back(candidate);
+        }
+
+        // 按评分排序，评分低的优先溢出
+        std::sort(candidates.begin(), candidates.end(),
+                  [](const SpillCandidate& a, const SpillCandidate& b) {
+                      return a.calculateScore() < b.calculateScore();
+                  });
+
+        return candidates;
     }
 
 } // namespace ARM

@@ -312,6 +312,12 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectInstruction(c
     case MIR::MachineOpcode::XOR:
         return selectArithmeticInst(mirInst, func);
 
+    // 位移指令
+    case MIR::MachineOpcode::SHL:
+    case MIR::MachineOpcode::SHR:
+    case MIR::MachineOpcode::SAR:
+        return selectShiftInst(mirInst, func);
+
     // 浮点算术指令
     case MIR::MachineOpcode::FADD:
     case MIR::MachineOpcode::FSUB:
@@ -939,6 +945,64 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
 
     default:
         throw std::runtime_error("未处理的算术指令: " + MIR::opcodeToString(mirInst->getOpcode()));
+    }
+
+    return armInsts;
+}
+
+std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectShiftInst(const MIR::MachineInstruction *mirInst, ARMFunction *func)
+{
+    std::vector<std::unique_ptr<ARMInstruction>> armInsts;
+
+    switch (mirInst->getOpcode())
+    {
+    case MIR::MachineOpcode::SHL:
+    {
+        // 逻辑左移指令
+        auto lslInst = std::make_unique<ARMInstruction>(ARMInstrType::LSL);
+
+        if (mirInst->getNumOperands() >= 3) {
+            lslInst->addOperand(convertOperand(mirInst->getOperand(0), func)); // 目标寄存器
+            lslInst->addOperand(convertOperand(mirInst->getOperand(1), func)); // 源寄存器
+            lslInst->addOperand(convertOperand(mirInst->getOperand(2), func)); // 移位量
+        }
+
+        armInsts.push_back(std::move(lslInst));
+        break;
+    }
+
+    case MIR::MachineOpcode::SHR:
+    {
+        // 逻辑右移指令
+        auto lsrInst = std::make_unique<ARMInstruction>(ARMInstrType::LSR);
+
+        if (mirInst->getNumOperands() >= 3) {
+            lsrInst->addOperand(convertOperand(mirInst->getOperand(0), func)); // 目标寄存器
+            lsrInst->addOperand(convertOperand(mirInst->getOperand(1), func)); // 源寄存器
+            lsrInst->addOperand(convertOperand(mirInst->getOperand(2), func)); // 移位量
+        }
+
+        armInsts.push_back(std::move(lsrInst));
+        break;
+    }
+
+    case MIR::MachineOpcode::SAR:
+    {
+        // 算术右移指令
+        auto asrInst = std::make_unique<ARMInstruction>(ARMInstrType::ASR);
+
+        if (mirInst->getNumOperands() >= 3) {
+            asrInst->addOperand(convertOperand(mirInst->getOperand(0), func)); // 目标寄存器
+            asrInst->addOperand(convertOperand(mirInst->getOperand(1), func)); // 源寄存器
+            asrInst->addOperand(convertOperand(mirInst->getOperand(2), func)); // 移位量
+        }
+
+        armInsts.push_back(std::move(asrInst));
+        break;
+    }
+
+    default:
+        throw std::runtime_error("未处理的位移指令: " + MIR::opcodeToString(mirInst->getOpcode()));
     }
 
     return armInsts;

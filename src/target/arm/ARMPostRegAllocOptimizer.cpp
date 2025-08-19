@@ -39,13 +39,6 @@ bool ARMPostRegAllocOptimizer::optimize(ARMModule* module, int optLevel) {
             continue; // 跳过外部函数
         }
 
-        // 验证栈布局是否已确定
-        if (!isStackLayoutFinalized(func.get())) {
-            Utils::Debug::warn("ARMPostRegAllocOptimizer: 函数 " + func->getName() + 
-                             " 的栈布局未确定，跳过优化");
-            continue;
-        }
-
         for (auto& pass : passes) {
             if (!shouldRunPass(pass.get(), optLevel)) {
                 continue;
@@ -57,10 +50,10 @@ bool ARMPostRegAllocOptimizer::optimize(ARMModule* module, int optLevel) {
                     totalChanges++;
                 }
 
-                logPassExecution(pass->getName(), changed, func->getName());
+                //logPassExecution(pass->getName(), changed, func->getName());
 
                 // 更新无效化的Pass列表
-                updateInvalidatedPasses(pass->getInvalidatedPasses());
+                //updateInvalidatedPasses(pass->getInvalidatedPasses());
 
             } catch (const std::exception& e) {
                 Utils::Debug::error("ARMPostRegAllocOptimizer: Pass " + pass->getName() + 
@@ -86,11 +79,11 @@ void ARMPostRegAllocOptimizer::initDefaultPasses(int optLevel) {
         // 基础优化Pass
         // 指令合并应该在其他优化之前进行
         addPass(PostRegAllocPassFactory::createInstructionCombining());
-        addPass(PostRegAllocPassFactory::createPostRegAllocMachineCodePeephole());
-        if (stackOptimizationEnabled) {
-            addPass(PostRegAllocPassFactory::createStackOptimization());
-        }
-        addPass(PostRegAllocPassFactory::createRedundantInstructionElimination());
+        //addPass(PostRegAllocPassFactory::createPostRegAllocMachineCodePeephole());
+        //if (stackOptimizationEnabled) {
+            //addPass(PostRegAllocPassFactory::createStackOptimization());
+        //}
+        //addPass(PostRegAllocPassFactory::createRedundantInstructionElimination());
     }
 
     if (optLevel >= 2) {

@@ -87,7 +87,7 @@ void ARMPreRegAllocOptimizer::initDefaultPasses(int optLevel) {
 
     if (optLevel >= 1) {
         // 基础优化Pass
-        addPass(PreRegAllocPassFactory::createInstructionScheduling());
+        // addPass(PreRegAllocPassFactory::createInstructionScheduling());
         // addPass(PreRegAllocPassFactory::createInstructionCombining());
         // addPass(PreRegAllocPassFactory::createPeepholeOptimization());
     }
