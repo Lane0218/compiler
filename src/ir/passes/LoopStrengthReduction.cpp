@@ -73,30 +73,17 @@ static bool isStrengthReductionCandidate(
     auto* lhs = inst->getOperand(0);
     auto* rhs = inst->getOperand(1);
     
-    // 检查操作数是否是循环变量或其派生值
-    auto isLoopVarOrDerivative = [&](sysy::Value* val) -> bool {
-        if (val == loopVar) return true;
-        
-        // 检查是否是循环变量的派生值（加法指令）
-        if (auto* addInst = dynamic_cast<sysy::Instruction*>(val)) {
-            if (addInst->getKind() == sysy::Value::kAdd) {
-                auto* op0 = addInst->getOperand(0);
-                auto* op1 = addInst->getOperand(1);
-                if ((op0 == loopVar && op1->getKind() == sysy::Value::kConstant) ||
-                    (op1 == loopVar && op0->getKind() == sysy::Value::kConstant)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+    // 只检查是否是纯循环变量，不处理派生值
+    auto isLoopVar = [&](sysy::Value* val) -> bool {
+        return val == loopVar;
     };
     
-    // 一个是循环变量或其派生值，一个是常量
-    if (isLoopVarOrDerivative(lhs) && rhs->getKind() == sysy::Value::kConstant) {
+    // 一个是纯循环变量，一个是常量
+    if (isLoopVar(lhs) && rhs->getKind() == sysy::Value::kConstant) {
         constVal = static_cast<sysy::ConstantValue*>(rhs)->getInt();
         return true;
     }
-    if (isLoopVarOrDerivative(rhs) && lhs->getKind() == sysy::Value::kConstant) {
+    if (isLoopVar(rhs) && lhs->getKind() == sysy::Value::kConstant) {
         constVal = static_cast<sysy::ConstantValue*>(lhs)->getInt();
         return true;
     }
@@ -155,13 +142,20 @@ void StrengthReduction(sysy::Function* function, const std::vector<IRpass::Loop>
             }
         }
         
-        // 找到preheader
+        // 找到preheader - 必须是循环头部的唯一外部前驱
         sysy::BasicBlock* preheader = nullptr;
+        std::vector<sysy::BasicBlock*> externalPreds;
+
+        // 收集所有外部前驱
         for (auto* pred : loop.header->getPredecessors()) {
             if (!loop.blocks.count(pred)) {
-                preheader = pred;
-                break;
+                externalPreds.push_back(pred);
             }
+        }
+
+        // 只有当存在唯一外部前驱时，才将其作为preheader
+        if (externalPreds.size() == 1) {
+            preheader = externalPreds[0];
         }
         if (!preheader) continue;
         for (auto& [constVal, mulInstList] : constVal2MulInsts) {
@@ -177,28 +171,20 @@ void StrengthReduction(sysy::Function* function, const std::vector<IRpass::Loop>
             
             std::map<sysy::BasicBlock*, sysy::Value*> lastReductionValue;
 
-            sysy::PhiInst* headerPhi = nullptr;
-            if (!mulInstList.empty()) {
-                headerPhi = getHeaderPhiIfInput(mulInstList.front(), loop.header);
-            }
+            // 总是创建新的强度削弱PHI节点，不复用现有的
             sysy::Value* accumStart = nullptr;
-            sysy::PhiInst* accumPhi = nullptr; // 提前声明
-            if (!headerPhi) {
-                // 计算 (initVal - stepVal) * k
-                auto* preInit = preheaderBuilder.createSubInst(initVal, stepVal);
-                auto* initMul = preheaderBuilder.createMulInst(preInit, sysy::ConstantValue::get(constVal));
-                accumPhi = new sysy::PhiInst(sysy::Type::getI32Type(), loop.header);
-                loop.header->getInstructions().push_front(
-                    std::unique_ptr<sysy::Instruction>(static_cast<sysy::Instruction*>(accumPhi))
-                );
-                // 先加 preheader 的 incoming
-                accumPhi->addIncoming(initMul, preheader);
-                accumStart = accumPhi;
-            } else {
-                // 复用已有PHI
-                accumStart = headerPhi;
-                lastReductionValue[loop.header] = headerPhi;
-            }
+            sysy::PhiInst* accumPhi = nullptr;
+
+            // 计算初始值：(initVal - stepVal) * constVal
+            auto* preInit = preheaderBuilder.createSubInst(initVal, stepVal);
+            auto* initMul = preheaderBuilder.createMulInst(preInit, sysy::ConstantValue::get(constVal));
+            accumPhi = new sysy::PhiInst(sysy::Type::getI32Type(), loop.header);
+            loop.header->getInstructions().push_front(
+                std::unique_ptr<sysy::Instruction>(static_cast<sysy::Instruction*>(accumPhi))
+            );
+            // 先加 preheader 的 incoming
+            accumPhi->addIncoming(initMul, preheader);
+            accumStart = accumPhi;
             // 3.3 计算步长
             int stepValue = 0;
             if (auto* stepConst = dynamic_cast<sysy::ConstantValue*>(stepVal)) {
@@ -223,11 +209,9 @@ void StrengthReduction(sysy::Function* function, const std::vector<IRpass::Loop>
             }
          
             // 2. 所有 addInst 创建完后，再加 latch 的 incoming
-            if (!headerPhi) {
-                for (auto* latch : loop.latches) {
-                    assert(lastReductionValue.count(latch));
-                    accumPhi->addIncoming(lastReductionValue[latch], latch);
-                }
+            for (auto* latch : loop.latches) {
+                assert(lastReductionValue.count(latch));
+                accumPhi->addIncoming(lastReductionValue[latch], latch);
             }
             // 7. 批量删除旧指令
             for (auto* inst : toRemove) {
