@@ -524,7 +524,7 @@ find_and_test_syfiles() {
 
         # 非GCC基准测试模式：编译我们的编译器 - 使用唯一文件名避免冲突
         # 启动编译器进程并记录PID
-        timeout $TIMEOUT_SECONDS ./build/bin/compiler "$syfile" --enable-ir-opt --no-output-dir -o temp_file/test_results/${basename}_test_output.s > /dev/null 2>&1 &
+        timeout $TIMEOUT_SECONDS ./build/bin/compiler "$syfile" --enable-all-opt --no-output-dir -o temp_file/test_results/${basename}_test_output.s > /dev/null 2>&1 &
         current_pid=$!
         wait $current_pid
         compile_exit_code=$?
