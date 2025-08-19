@@ -1,9 +1,10 @@
 #pragma once
 
-#include "IRPassManager.h"
-#include "IR.h"
-#include "passes/Parallelization/LoopSimplify.h"
-#include "passes/Parallelization/LoopBodyExtract.h"
+#include "ir/IRPassManager.h"
+#include "ir/IR.h"
+#include "ir/passes/Parallelization/LoopSimplify.h"
+#include "ir/passes/Parallelization/LoopBodyExtract.h"
+#include "ir/passes/Parallelization/LoopSplit.h"
 #include <vector>
 #include <map>
 
@@ -33,6 +34,11 @@ struct ParallelConfig {
     int chunkSize = -1;  // -1表示自动计算
     bool enableLoadBalancing = true;
     bool enableNUMA = false;
+
+    // 循环优化选项
+    bool enableLoopSplit = true;        // 启用循环分裂
+    bool enableLoopInterchange = false; // 启用循环交换（暂未实现）
+    bool enableLoopTiling = false;      // 启用循环分块（暂未实现）
 };
 
 // 集成式循环并行化Pass - 包含所有并行化阶段
@@ -59,47 +65,50 @@ private:
     ParallelConfig config;
     ParallelizationStats stats;
 
+    // 查找原始的函数调用指令
+    sysy::CallInst* findOriginalCall(sysy::Function* function, sysy::Function* extractedFunc);
+
     // 生成并行调度代码
     void generateParallelSchedulingCode(const LoopInfo& originalLoop,
                                        const ExtractedParallelLoopInfo& extractedInfo,
                                        sysy::Function* function,
                                        sysy::Module* module);
-    
+
     // 创建运行时函数声明
     void createRuntimeFunctionDeclarations(sysy::Module* module);
-    
+
     // 生成线程创建代码
     void generateThreadCreationCode(sysy::BasicBlock* setupBlock,
                                    sysy::Function* parallelBodyFunc,
                                    const ExtractedParallelLoopInfo& extractedInfo);
-    
+
     // 生成线程等待代码
     void generateThreadWaitCode(sysy::BasicBlock* waitBlock,
                                sysy::Value* threadIds,
                                sysy::Value* numThreads);
-    
+
     // 计算线程数和分块大小
     void generateChunkCalculation(sysy::BasicBlock* setupBlock,
                                  const LoopInfo& loop,
                                  sysy::Value*& numThreads,
                                  sysy::Value*& chunkSize,
                                  sysy::Value*& totalIters);
-    
+
     // 处理归约变量的并行化
     void generateReductionParallelization(sysy::BasicBlock* setupBlock,
                                          sysy::BasicBlock* waitBlock,
                                          const std::vector<sysy::Value*>& reductionVars,
                                          const ParallelizationInfo& parallelInfo);
-    
+
     // 生成不同运行时的代码
     void generateCloneBasedCode(sysy::BasicBlock* launchBlock,
                                sysy::Function* parallelBodyFunc,
                                const ExtractedParallelLoopInfo& extractedInfo);
-    
+
     void generatePthreadCode(sysy::BasicBlock* launchBlock,
                             sysy::Function* parallelBodyFunc,
                             const ExtractedParallelLoopInfo& extractedInfo);
-    
+
     void generateOpenMPCode(sysy::BasicBlock* launchBlock,
                            sysy::Function* parallelBodyFunc,
                            const ExtractedParallelLoopInfo& extractedInfo);

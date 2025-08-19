@@ -314,7 +314,7 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                 int notzeroele = result.notZeroele;
                 size_t total = 1;
                 for (auto d : dimensions) total *= d;
-                if (notzeroele < 20 && total > 100) {
+                if (notzeroele < 10 && total > 100) {
                     auto *func = builder.getBasicBlock()->getParent();
                     auto loopCondBlock = std::make_unique<BasicBlock>(name + ".zero.loop.cond");
                     auto loopBodyBlock = std::make_unique<BasicBlock>(name + ".zero.loop.body");
@@ -726,7 +726,7 @@ std::any SysYIRGenerator::processConstDef(
                 int notzeroele = result.notZeroele;
                 size_t total = 1;
                 for (auto d : dimensions) total *= d;
-                if (notzeroele < 20 && total > 100) {
+                if (notzeroele < 10 && total > 100) {
                     // 生成循环IR
                     
                     auto *func = builder.getBasicBlock()->getParent();

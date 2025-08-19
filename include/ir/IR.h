@@ -11,11 +11,11 @@
 #include <memory>
 #include <ostream>
 #include <string>
-#include "Debug.h"
+#include "utils/Debug.h"
 #include <type_traits>
 #include <vector>
 #include <algorithm>
-#include "Register.h"
+#include "utils/Register.h"
 
 namespace sysy
 {
@@ -344,52 +344,59 @@ public:
         kMul = 0x1UL << 2,
         kDiv = 0x1UL << 3,
         kRem = 0x1UL << 4,
+        // Bitwise operations
+        kAnd = 0x1UL << 11,
+        kOr = 0x1UL << 12,
+        kXor = 0x1UL << 13,
+        kShl = 0x1UL << 14,
+        kAShr = 0x1UL << 15,  // Arithmetic shift right
+        kLShr = 0x1UL << 16,  // Logical shift right
         kICmpEQ = 0x1UL << 5,
         kICmpNE = 0x1UL << 6,
         kICmpLT = 0x1UL << 7,
         kICmpGT = 0x1UL << 8,
         kICmpLE = 0x1UL << 9,
         kICmpGE = 0x1UL << 10,
-        kFAdd = 0x1UL << 14,
-        kFSub = 0x1UL << 15,
-        kFMul = 0x1UL << 16,
-        kFDiv = 0x1UL << 17,
-        kFRem = 0x1UL << 18,
-        kFCmpEQ = 0x1UL << 19,
-        kFCmpNE = 0x1UL << 20,
-        kFCmpLT = 0x1UL << 21,
-        kFCmpGT = 0x1UL << 22,
-        kFCmpLE = 0x1UL << 23,
-        kFCmpGE = 0x1UL << 24,
+        kFAdd = 0x1UL << 17,
+        kFSub = 0x1UL << 18,
+        kFMul = 0x1UL << 19,
+        kFDiv = 0x1UL << 20,
+        kFRem = 0x1UL << 21,
+        kFCmpEQ = 0x1UL << 22,
+        kFCmpNE = 0x1UL << 23,
+        kFCmpLT = 0x1UL << 24,
+        kFCmpGT = 0x1UL << 25,
+        kFCmpLE = 0x1UL << 26,
+        kFCmpGE = 0x1UL << 27,
         // Unary
-        kNeg = 0x1UL << 25,
-        kNot = 0x1UL << 26,
-        kFNeg = 0x1UL << 27,
-        kFtoI = 0x1UL << 28,
-        kIToF = 0x1UL << 29,
+        kNeg = 0x1UL << 28,
+        kNot = 0x1UL << 29,
+        kFNeg = 0x1UL << 30,
+        kFtoI = 0x1UL << 31,
+        kIToF = 0x1UL << 32,
         // call
-        kCall = 0x1UL << 30,
+        kCall = 0x1UL << 33,
         // terminator
-        kCondBr = 0x1UL << 31,
-        kBr = 0x1UL << 32,
-        kReturn = 0x1UL << 33,
+        kCondBr = 0x1UL << 34,
+        kBr = 0x1UL << 35,
+        kReturn = 0x1UL << 36,
         // mem op
-        kAlloca = 0x1UL << 34,
-        kLoad = 0x1UL << 35,
-        kStore = 0x1UL << 36,
+        kAlloca = 0x1UL << 37,
+        kLoad = 0x1UL << 38,
+        kStore = 0x1UL << 39,
         kFirstInst = kAdd,
         kLastInst = kStore,
         // others
-        kArgument = 0x1UL << 37,
-        kBasicBlock = 0x1UL << 38,
-        kFunction = 0x1UL << 39,
-        kConstant = 0x1UL << 40,
-        kGlobal = 0x1UL << 41,
-        kGetElementPtr = 0x1UL << 42,
-        kPhi = 0x1UL << 43,
-        kZext = 0x1UL << 44,
-        kMemset = 0x1UL << 45,
-        kUnreachable = 0x1UL << 46,
+        kArgument = 0x1UL << 40,
+        kBasicBlock = 0x1UL << 41,
+        kFunction = 0x1UL << 42,
+        kConstant = 0x1UL << 43,
+        kGlobal = 0x1UL << 44,
+        kGetElementPtr = 0x1UL << 45,
+        kPhi = 0x1UL << 46,
+        kZext = 0x1UL << 47,
+        kMemset = 0x1UL << 48,
+        kUnreachable = 0x1UL << 49,
     };
 
 protected:
@@ -767,6 +774,15 @@ public:
         return instructions;
     }
 
+    // 新增：参考实现需要的insts()方法
+    inst_list &insts() {
+        return instructions;
+    }
+
+    const inst_list &insts() const {
+        return instructions;
+    }
+
     auto getArguments() const {
         return make_range(arguments);
     }
@@ -800,6 +816,11 @@ public:
     // 新增：清除所有前驱
     void clearPredecessors() {
         predecessors.clear();
+    }
+
+    // 新增：清除所有后继
+    void clearSuccessors() {
+        successors.clear();
     }
 
     Argument *createArgument(Type *type, const std::string &name = "") {
@@ -1666,7 +1687,10 @@ public:
     bool isExternal() const {
         return external;
     }
-
+    Module *getParent() const{
+        return parent;
+    }
+    
     Type *getReturnType() const
     {
         return getType()->as<FunctionType>()->getReturnType();
@@ -1682,6 +1706,24 @@ public:
     BasicBlock *getEntryBlock() const
     {
         return blocks.front().get();
+    }
+
+    // 新增：设置入口块 - 参考实现需要的API
+    void setEntry(BasicBlock *block) {
+        if (!block) return;
+
+        // 确保block在blocks列表中
+        auto it = std::find_if(blocks.begin(), blocks.end(),
+            [block](const std::unique_ptr<BasicBlock>& ptr) {
+                return ptr.get() == block;
+            });
+
+        if (it != blocks.end()) {
+            // 将block移动到第一个位置
+            auto blockPtr = std::move(*it);
+            blocks.erase(it);
+            blocks.push_front(std::move(blockPtr));
+        }
     }
     BasicBlock *addBasicBlock(const std::string &name = "")
     {
@@ -1759,6 +1801,15 @@ public:
 
     // 获取基本块列表
     block_list &getBasicBlockList() {
+        return blocks;
+    }
+
+    // 新增：参考实现需要的blocks()方法 - 使用不同的名称避免冲突
+    block_list &getBlocks() {
+        return blocks;
+    }
+
+    const block_list &getBlocks() const {
         return blocks;
     }
     void removeBasicBlock(BasicBlock *block)
@@ -1883,6 +1934,28 @@ public:
         return func;
     };
 
+    // 在指定函数之前插入新函数
+    Function *createFunctionBefore(const std::string &name, Type *type, Function *beforeFunc, bool isExternal = false)
+    {
+        if (functions.count(name))
+            return nullptr;
+        auto func = new Function(this, type, name, isExternal);
+        assert(func);
+
+        // 找到 beforeFunc 在 children 中的位置
+        auto insertPos = children.end();
+        for (auto it = children.begin(); it != children.end(); ++it) {
+            if ((*it).get() == beforeFunc) {
+                insertPos = it;
+                break;
+            }
+        }
+
+        children.insert(insertPos, std::unique_ptr<Value>(func));
+        functions.emplace(name, func);
+        return func;
+    };
+
     GlobalValue *createGlobalValue(const std::string &name, Type *type, const std::vector<Value *> &dims = {}, Value *init = nullptr, bool isConst = false)
     {
         if (globals.count(name))
@@ -1890,6 +1963,32 @@ public:
         auto global = new GlobalValue(this, type, name, dims, init, isConst);
         assert(global);
         children.emplace_back(global);
+        globals.emplace(name, global);
+        return global;
+    }
+
+    // 在前面插入全局变量的方法
+    GlobalValue *createGlobalValueAtFront(const std::string &name, Type *type, const std::vector<Value *> &dims = {}, Value *init = nullptr, bool isConst = false)
+    {
+        if (globals.count(name))
+            return nullptr;
+        auto global = new GlobalValue(this, type, name, dims, init, isConst);
+        assert(global);
+
+        // 找到第一个非外部函数（即有函数体的函数）的位置，在它之前插入全局变量
+        auto insertPos = children.begin();
+        for (auto it = children.begin(); it != children.end(); ++it) {
+            if ((*it)->getKind() == Value::kFunction) {
+                Function* func = static_cast<Function*>((*it).get());
+                // 如果是非外部函数（有函数体），在它之前插入
+                if (!func->isExternal()) {
+                    insertPos = it;
+                    break;
+                }
+            }
+        }
+
+        children.insert(insertPos, std::unique_ptr<Value>(global));
         globals.emplace(name, global);
         return global;
     }
@@ -1930,6 +2029,17 @@ public:
 inline std::ostream &operator<<(std::ostream &os, const Type &type)
 {
     type.print(os);
+    return os;
+}
+
+// 为Type*添加operator<<重载，让interleave函数能正确输出Type*
+inline std::ostream &operator<<(std::ostream &os, const Type *type)
+{
+    if (type) {
+        type->print(os);
+    } else {
+        os << "null";
+    }
     return os;
 }
 

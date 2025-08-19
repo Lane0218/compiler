@@ -111,7 +111,8 @@
         "stack": "cpp",
         "__availability": "cpp",
         "filesystem": "cpp",
-        "*.sy": "c"
+        "*.sy": "c",
+        "climits": "cpp"
     },
     "C_Cpp.errorSquiggles": "enabled",
     "Codegeex.RepoIndex": true,

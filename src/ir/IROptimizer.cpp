@@ -26,23 +26,24 @@ IROptimizer::IROptimizer()
 }
 
 bool IROptimizer::optimize(sysy::Module *module) {
-    return optimize(module, true); // 默认启用所有优化
-}
+    std::cerr << "\n========== [IROptimizer] 开始IR优化 ==========\n";
+    std::cerr << "[IROptimizer] 开始处理模块..." << std::endl;
 
-bool IROptimizer::optimize(sysy::Module *module,bool enableenableAllOpt) {
-    
     // 1. 初始化Pass管理器
     if (!passManager) {
         passManager = std::make_unique<IRPassManager>(module);
     }
     // 注意：不需要单独创建infoManager，IRPassManager已经创建了
     // 2. 设置默认Pass
-    setupDefaultPasses(enableenableAllOpt);
+
+    setupDefaultPasses();
 
     // 3. 执行优化流程
+    std::cerr << "[IROptimizer] 开始执行优化流程..." << std::endl;
     bool changed = passManager->runOnModule(module);
+    std::cerr << "[IROptimizer] 优化流程完成，是否有变化: " << (changed ? "是" : "否") << std::endl;
 
-    printOptimizationSummary();
+    
 
     return changed;
 }
@@ -52,6 +53,7 @@ void IROptimizer::setupDefaultPasses() {
 }
 
 void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
+    enableenableAllOpt=true;
     if(enableenableAllOpt){
     /*passManager->addPass(std::make_unique<Mem2RegPass>()); // 先运行mem2reg
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
@@ -100,7 +102,8 @@ void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
     
     passManager->addPass(std::make_unique<TailRecursionEliminationPass>()); // 尾递归优化 - 重新启用
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
-    passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除 */
+    passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
+    // passManager->addPass(std::make_unique<LoopParallelPass>());
     }
     
     else{
@@ -108,9 +111,10 @@ void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
         passManager->addPass(std::make_unique<FunctionInliningPass>()); // 函数内联优化 - 在常量传播之前运行
         
 
-        std::cerr << "[IROptimizer] 正在添加LoopParallelPass..." << std::endl;
-        //passManager->addPass(std::make_unique<LoopParallelPass>());           // 集成式并行化Pass
-        std::cerr << "[IROptimizer] LoopParallelPass已添加" << std::endl;
+        // 暂时禁用循环并行化，修复基础循环展开问题
+        // std::cerr << "[IROptimizer] 正在添加LoopParallelPass..." << std::endl;
+        // passManager->addPass(std::make_unique<LoopParallelPass>());           // 集成式并行化Pass
+        // std::cerr << "[IROptimizer] LoopParallelPass已添加" << std::endl;
     }
 
 

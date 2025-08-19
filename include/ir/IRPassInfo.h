@@ -68,7 +68,8 @@ public:
     std::set<sysy::BasicBlock*> exits;
     std::set<sysy::BasicBlock*> latches;
     std::set<Loop*> subLoops;
-    
+
+    Loop() : header(nullptr), parent(nullptr), parentLoop(nullptr) {}
     Loop(sysy::BasicBlock* h, sysy::Function* f)
         : header(h), parent(f), parentLoop(nullptr) {}
 
@@ -83,12 +84,14 @@ public:
     const std::set<sysy::BasicBlock*>& getExits() const { return exits; }
     const std::set<sysy::BasicBlock*>& getLatches() const { return latches; }
     const std::set<Loop*>& getSubLoops() const { return subLoops; }
-    
+
+
     // 修改器方法
     std::set<sysy::BasicBlock*>& getBlocks() { return blocks; }
     std::set<sysy::BasicBlock*>& getExits() { return exits; }
     std::set<sysy::BasicBlock*>& getLatches() { return latches; }
     std::set<Loop*>& getSubLoops() { return subLoops; }
+
 };
 
 // 循环分析信息

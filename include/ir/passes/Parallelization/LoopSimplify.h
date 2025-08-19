@@ -33,6 +33,8 @@ private:
                          sysy::BasicBlock* newTarget);
     void updatePhiNodes(sysy::BasicBlock* oldPred, sysy::BasicBlock* newPred,
                        sysy::BasicBlock* target);
+    void updatePhiNodesForPreheader(const std::vector<sysy::BasicBlock*>& externalPreds,
+                                   sysy::BasicBlock* preheader, sysy::BasicBlock* header);
     void updatePhiNodesForDedicatedExit(const std::vector<sysy::BasicBlock*>& exitingBlocks,
                                        sysy::BasicBlock* dedicatedExit, sysy::BasicBlock* exitBlock);
 

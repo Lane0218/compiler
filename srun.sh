@@ -217,7 +217,7 @@ else
         rm -f "$OUTPUT_ASM"
     fi
 
-    if ./build/bin/compiler --enable-ir-opt "$TEST_FILE" -v > "$LOG_FILE" 2>&1
+    if ./build/bin/compiler --enable-all-opt "$TEST_FILE" -v > "$LOG_FILE" 2>&1
     then
        echo -e "✅ ${COLOR_SUCCESS}编译成功${COLOR_RESET}"
     else
@@ -245,19 +245,37 @@ fi
 # =============================================
 # 交叉编译阶段
 # =============================================
-if aarch64-linux-gnu-gcc \
+RUNTIME_OBJ="${OUTPUT_DIR}/ParallelRuntime.o"
+
+# 编译C++运行时
+RUNTIME_COMPILE_LOG="${OUTPUT_DIR}/runtime_compile.log"
+if ! aarch64-linux-gnu-g++ -c -static -march=armv8-a -I. -I./include -o "$RUNTIME_OBJ" ./src/runtime/ParallelRuntime.cpp 2>"$RUNTIME_COMPILE_LOG"; then
+    echo -e "❌ ${COLOR_ERROR}C++运行时编译失败${COLOR_RESET}"
+    echo -e "${COLOR_ERROR}错误信息:${COLOR_RESET}"
+    cat "$RUNTIME_COMPILE_LOG" | sed 's/^/  /'
+    rm -f "$RUNTIME_OBJ" "$RUNTIME_COMPILE_LOG"
+    exit 1
+fi
+
+# 链接最终可执行文件
+LINK_LOG="${OUTPUT_DIR}/link.log"
+if ! aarch64-linux-gnu-g++ \
     -static \
     -march=armv8-a \
     -I./sylib \
     -o "$OUTPUT_BIN" \
     "$OUTPUT_ASM" \
-    ./sylib/sylib.c
-then
-    echo -e "✅ ${COLOR_SUCCESS}链接成功${COLOR_RESET}"
-else
+    ./sylib/sylib_arm.o \
+    "$RUNTIME_OBJ" 2>"$LINK_LOG"; then
     echo -e "❌ ${COLOR_ERROR}链接失败${COLOR_RESET}"
+    echo -e "${COLOR_ERROR}错误信息:${COLOR_RESET}"
+    cat "$LINK_LOG" | sed 's/^/  /'
+    rm -f "$RUNTIME_OBJ" "$LINK_LOG"
     exit 1
 fi
+
+echo -e "✅ ${COLOR_SUCCESS}链接成功${COLOR_RESET}"
+rm -f "$RUNTIME_OBJ" "$RUNTIME_COMPILE_LOG" "$LINK_LOG"
 
 # =============================================
 # 执行测试
@@ -322,19 +340,19 @@ if [ -f "$EXPECTED_OUTPUT_FILE" ]; then
         if [ "$IS_PERFORMANCE_TEST" = true ]; then
             echo ""
             echo -e "${COLOR_INFO}====== 性能分析 ======${COLOR_RESET}"
-            echo -e "${COLOR_INFO}我们编译器执行时间: ${COLOR_RESET}${OUR_EXECUTION_TIME}s"
 
             # 从缓存中获取GCC基准时间
             GCC_TIME=$(get_gcc_benchmark_time "$BASE_NAME")
 
             if [ "$GCC_TIME" = "NOT_FOUND" ]; then
                 echo -e "${COLOR_WARNING}未找到GCC基准数据，请先运行: ./bench.sh -g${COLOR_RESET}"
+                echo -e "${COLOR_INFO}我们编译器执行时间: ${COLOR_RESET}${OUR_EXECUTION_TIME}s"
             else
-                echo -e "${COLOR_INFO}GCC基准执行时间: ${COLOR_RESET}${GCC_TIME}s"
-
                 # 计算性能得分：100 / (我们的时间 / GCC时间)
                 PERFORMANCE_SCORE=$(echo "scale=2; 100 / ($OUR_EXECUTION_TIME / $GCC_TIME)" | bc -l)
-                echo -e "${COLOR_SUCCESS}性能得分: ${PERFORMANCE_SCORE}${COLOR_RESET}"
+
+                # 输出格式与bench.sh保持一致
+                echo -e "${COLOR_SUCCESS}✅ ${BASE_NAME}\t\t\t(我们: ${OUR_EXECUTION_TIME}s, GCC: ${GCC_TIME}s, 得分: ${PERFORMANCE_SCORE})${COLOR_RESET}"
             fi
             echo -e "${COLOR_INFO}========================${COLOR_RESET}"
         fi
@@ -380,4 +398,4 @@ echo -e "${COLOR_INFO}========================${COLOR_RESET}"
 # =============================================
 # 清理资源（调试时暂时保留文件）
 # =============================================
-rm -f "$OUTPUT_BIN" "$ACTUAL_OUTPUT_FILE"
+ rm -f "$OUTPUT_BIN" "$ACTUAL_OUTPUT_FILE"
