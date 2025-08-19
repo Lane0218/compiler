@@ -12,30 +12,20 @@ bool LoopSimplifyPass::runOnTarget(sysy::Function* function) {
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n========== [LoopSimplify] 开始处理函数 ==========");
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 函数名: " + function->getName());
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 基本块数量: " + std::to_string(function->getBasicBlocks().size()));
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n========== [LoopSimplify] 开始处理函数 ==========");
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 函数名: " + function->getName());
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 基本块数量: " + std::to_string(function->getBasicBlocks().size()));
 
     // 打印函数的基本块信息
     //printFunctionInfo(function);
-    //printFunctionInfo(function);
 
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n[LoopSimplify] 步骤1: 初始化循环分析...");
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n[LoopSimplify] 步骤1: 初始化循环分析...");
     if (!initializeAnalysis(function)) {
-        Utils::Debug::error(Utils::DebugCategory::IR_OPT, "[LoopSimplify] ❌ 循环分析初始化失败");
         Utils::Debug::error(Utils::DebugCategory::IR_OPT, "[LoopSimplify] ❌ 循环分析初始化失败");
         return false;
     }
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] ✅ 循环分析初始化成功");
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] ✅ 循环分析初始化成功");
 
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n[LoopSimplify] 步骤2: 开始循环规范化...");
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n[LoopSimplify] 步骤2: 开始循环规范化...");
     bool result = simplifyAllLoops(function);
 
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n========== [LoopSimplify] 处理完成 ==========");
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 结果: " + std::string(result ? "✅ 成功" : "❌ 无变化"));
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n========== [LoopSimplify] 处理完成 ==========");
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 结果: " + std::string(result ? "✅ 成功" : "❌ 无变化"));
     return result;
