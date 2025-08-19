@@ -157,18 +157,29 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
             }
             paramIdx++;
         }
+        DEBUG_DEBUG("extractedFunc类型分析:");
+        auto extractedFuncType = extractedInfo.extractedFunc->getType();
+        std::ostringstream extractedFuncTypeOss;
+        extractedFuncType->print(extractedFuncTypeOss);
+
+        // 创建函数指针类型进行对比
+        auto expectedFuncPtrType = PointerType::get(extractedFuncType);
+        std::ostringstream expectedFuncPtrTypeOss;
+        expectedFuncPtrType->print(expectedFuncPtrTypeOss);
+        DEBUG_DEBUG("  期望的函数指针类型: " + expectedFuncPtrTypeOss.str());
+        DEBUG_DEBUG("  期望的函数指针类型ID: " + std::to_string(expectedFuncPtrType->getKind()));
 
         // 3. 创建新的parallelFor调用参数
         // CallInst操作数结构：[被调用函数, 参数1, 参数2, ...]
         // 所以：getOperand(0)=函数, getOperand(1)=start, getOperand(2)=end
         std::vector<Value*> args;
+        
         args.push_back(originalCall->getOperand(1)); // start (0) - 第一个参数
         args.push_back(originalCall->getOperand(2)); // end (100) - 第二个参数
+        args.push_back(extractedInfo.extractedFunc);
+        
         // 详细分析extractedFunc的类型信息
-        DEBUG_DEBUG("extractedFunc类型分析:");
-        auto extractedFuncType = extractedInfo.extractedFunc->getType();
-        std::ostringstream extractedFuncTypeOss;
-        extractedFuncType->print(extractedFuncTypeOss);
+        
         DEBUG_DEBUG("  extractedFunc类型: " + extractedFuncTypeOss.str());
         DEBUG_DEBUG("  extractedFunc类型ID: " + std::to_string(extractedFuncType->getKind()));
 
@@ -186,38 +197,6 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
                 DEBUG_DEBUG("      函数参数" + std::to_string(funcParamIdx) + "类型: " + funcParamTypeOss.str());
                 funcParamIdx++;
             }
-        }
-
-        // 创建函数指针类型进行对比
-        auto expectedFuncPtrType = PointerType::get(extractedFuncType);
-        std::ostringstream expectedFuncPtrTypeOss;
-        expectedFuncPtrType->print(expectedFuncPtrTypeOss);
-        DEBUG_DEBUG("  期望的函数指针类型: " + expectedFuncPtrTypeOss.str());
-        DEBUG_DEBUG("  期望的函数指针类型ID: " + std::to_string(expectedFuncPtrType->getKind()));
-
-        // 修复：创建具有正确指针类型的函数指针
-        // 问题：extractedInfo.extractedFunc是FunctionType，但parallelFor期望PointerType
-        // 解决：创建一个GlobalValue来表示函数指针
-
-        // 方法：在模块中查找或创建对应的GlobalValue
-        std::string funcName = extractedInfo.extractedFunc->getName();
-        GlobalValue* funcGlobalValue = module->getGlobalValue(funcName);
-
-        if (!funcGlobalValue) {
-            // 如果不存在，创建一个GlobalValue来表示函数指针
-            funcGlobalValue = module->createGlobalValue(funcName, expectedFuncPtrType);
-            DEBUG_DEBUG("  创建新的GlobalValue: " + funcName);
-        } else {
-            DEBUG_DEBUG("  找到现有的GlobalValue: " + funcName);
-        }
-
-        if (funcGlobalValue) {
-            args.push_back(funcGlobalValue); // 使用GlobalValue作为函数指针
-            DEBUG_DEBUG("  使用GlobalValue作为函数指针参数");
-        } else {
-            // 回退方案：直接使用Function对象
-            args.push_back(extractedInfo.extractedFunc);
-            DEBUG_DEBUG("  回退：直接使用Function对象");
         }
 
         DEBUG_DEBUG("创建parallelFor调用参数，参数数量: " + std::to_string(args.size()));
