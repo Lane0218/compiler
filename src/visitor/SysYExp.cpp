@@ -862,19 +862,25 @@ std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
     auto rhsBB = std::make_unique<BasicBlock>("lor.rhs." + std::to_string(currentOrID));
     BasicBlock *rhsPtr = rhsBB.get();
 
-    // 处理左侧表达式
-    builder.pushTF(builder.getTrueTarget(), rhsPtr);
+    // 获取当前的true/false目标
+    auto *originalTrueTarget = builder.getTrueTarget();
+    auto *originalFalseTarget = builder.getFalseTarget();
+
+    // 对于OR表达式：左侧为真时直接跳转到true目标，为假时继续计算右侧
+    builder.pushTF(originalTrueTarget, rhsPtr);
     Value *lhs = std::any_cast<Value *>(ctx->lOrExp()->accept(this));
+
     // 重新获取目标块，因为可能在访问过程中被修改
-    auto *trueTarget = builder.getTrueTarget();
-    auto *falseTarget = builder.getFalseTarget();
+    auto tfPair = builder.topTF();
+    auto *trueTarget = tfPair.first;
+    auto *falseTarget = tfPair.second;
     builder.popTF();
 
     lhs = derefIfPointer(lhs);
     // 确保 lhs 是 i1 类型
     lhs = tryAutoCast(lhs, Type::getI1Type());
 
-    // 条件跳转
+    // 条件跳转：如果左侧为真，跳转到true目标；否则跳转到右侧表达式
     std::vector<Value*> emptyArgs;
     builder.createCondBrInst(lhs, trueTarget, falseTarget, emptyArgs, emptyArgs);
     auto *curBB = builder.getBasicBlock();
@@ -882,10 +888,17 @@ std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
     curBB->addSuccessor(falseTarget);
     trueTarget->addPredecessor(curBB);
     falseTarget->addPredecessor(curBB);
+
     // 处理右侧表达式
     func->addBasicBlock(std::move(rhsBB));
     builder.setPosition(rhsPtr, rhsPtr->begin());
-    return ctx->lAndExp()->accept(this);
+
+    // 右侧表达式使用原始的true/false目标
+    builder.pushTF(originalTrueTarget, originalFalseTarget);
+    auto result = ctx->lAndExp()->accept(this);
+    builder.popTF();
+
+    return result;
 }
 
 /**
@@ -911,16 +924,26 @@ std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
     auto *func = builder.getBasicBlock()->getParent();
     auto rhsBB = std::make_unique<BasicBlock>("land.rhs." + std::to_string(currentAndID));
     BasicBlock *rhsPtr = rhsBB.get();
-    // 处理左侧表达式
-    builder.pushTF(rhsPtr, builder.getFalseTarget());
+
+    // 获取当前的true/false目标
+    auto *originalTrueTarget = builder.getTrueTarget();
+    auto *originalFalseTarget = builder.getFalseTarget();
+
+    // 对于AND表达式：左侧为假时直接跳转到false目标，为真时继续计算右侧
+    builder.pushTF(rhsPtr, originalFalseTarget);
     Value *lhs = std::any_cast<Value *>(ctx->lAndExp()->accept(this));
+
     // 重新获取目标块，因为可能在访问过程中被修改
-    auto *trueTarget = builder.getTrueTarget();
-    auto *falseTarget = builder.getFalseTarget();
+    auto tfPair = builder.topTF();
+    auto *trueTarget = tfPair.first;
+    auto *falseTarget = tfPair.second;
     builder.popTF();
+
     lhs = derefIfPointer(lhs);
     // 确保 lhs 是 i1 类型
     lhs = tryAutoCast(lhs, Type::getI1Type());
+
+    // 条件跳转：如果左侧为真，跳转到右侧表达式；否则跳转到false目标
     builder.createCondBrInst(lhs, trueTarget, falseTarget,{},{});
     auto *curBB = builder.getBasicBlock();
     curBB->addSuccessor(trueTarget);
@@ -928,9 +951,16 @@ std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
     trueTarget->addPredecessor(curBB);
     falseTarget->addPredecessor(curBB);
 
+    // 处理右侧表达式
     func->addBasicBlock(std::move(rhsBB));
     builder.setPosition(rhsPtr, rhsPtr->begin());
-    return ctx->eqExp()->accept(this);
+
+    // 右侧表达式使用原始的true/false目标
+    builder.pushTF(originalTrueTarget, originalFalseTarget);
+    auto result = ctx->eqExp()->accept(this);
+    builder.popTF();
+
+    return result;
 }
 
 /**
