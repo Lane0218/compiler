@@ -493,6 +493,54 @@ void LoopBodyExtractPass::copyLoopBodyToFunction(const ParallelizationInfo& para
     std::cout << "[LoopBodyExtract] 输入参数数量: " << inputs.size() << std::endl;
     std::cout << "[LoopBodyExtract] 输出参数数量: " << outputs.size() << std::endl;
 
+    // 1. 在移动循环体之前，保存安全的输出信息（避免use-after-free）
+    std::cout << "[LoopBodyExtract] 保存安全的输出信息..." << std::endl;
+    extractInfo->safeOutputInfos.clear();
+
+    // 收集循环块名称（用于后续判断是否为外部使用）
+    std::set<std::string> loopBlockNames;
+    for (auto* block : parallelInfo.loop.getBlocks()) {
+        if (block && block->hasName()) {
+            loopBlockNames.insert(block->getName());
+        }
+    }
+
+    // 收集输出值的安全信息
+    for (size_t i = 0; i < outputs.size(); ++i) {
+        ExtractedParallelLoopInfo::SafeOutputInfo info;
+        Value* output = outputs[i];
+
+        if (!output) {
+            info.isValid = false;
+            extractInfo->safeOutputInfos.push_back(info);
+            continue;
+        }
+
+        info.type = output->getType();
+        info.name = output->hasName() ? output->getName() : ("unnamed_output_" + std::to_string(i));
+        info.isValid = true;
+
+        // 收集外部使用信息
+        try {
+            for (auto* use : output->getUses()) {
+                if (auto* userInst = dynamic_cast<Instruction*>(use->getUser())) {
+                    if (auto* userBlock = userInst->getParent()) {
+                        // 检查是否为循环外部的使用
+                        if (loopBlockNames.find(userBlock->getName()) == loopBlockNames.end()) {
+                            info.externalUses.emplace_back(userInst, use->getIndex());
+                        }
+                    }
+                }
+            }
+        } catch (...) {
+            std::cout << "[LoopBodyExtract] 警告: 收集输出使用信息时发生异常" << std::endl;
+        }
+
+        extractInfo->safeOutputInfos.push_back(info);
+        std::cout << "[LoopBodyExtract] 保存输出信息 " << i << ": " << info.name <<
+                     " (外部使用: " << info.externalUses.size() << ")" << std::endl;
+    }
+
     if (!targetFunc || !payload) {
         std::cout << "[LoopBodyExtract] 错误: targetFunc或payload为空，退出" << std::endl;
         return;
@@ -864,6 +912,11 @@ void LoopBodyExtractPass::replaceLoopWithCall(const ParallelizationInfo& paralle
     BasicBlock* preheader = extractInfo->preheader;
     BasicBlock* exitBlock = extractInfo->exitBlock;
 
+    // 1. 使用在copyLoopBodyToFunction中保存的安全输出信息
+    std::cout << "[LoopBodyExtract] 使用预先保存的安全输出信息..." << std::endl;
+    const std::vector<ExtractedParallelLoopInfo::SafeOutputInfo>& safeOutputInfos = extractInfo->safeOutputInfos;
+    std::cout << "[LoopBodyExtract] 安全输出信息数量: " << safeOutputInfos.size() << std::endl;
+
     std::cout << "[LoopBodyExtract] 开始替换循环为函数调用" << std::endl;
     std::cout << "[LoopBodyExtract] 循环头: " << (parallelInfo.loop.header ? parallelInfo.loop.header->getName() : "null") << std::endl;
     std::cout << "[LoopBodyExtract] 提取的函数: " << (extractedFunc ? extractedFunc->getName() : "null") << std::endl;
@@ -888,10 +941,29 @@ void LoopBodyExtractPass::replaceLoopWithCall(const ParallelizationInfo& paralle
     }
     std::cout << "[LoopBodyExtract] 在preheader中插入调用代码..." << std::endl;
 
-    // 重要：直接使用传入的inputs参数，避免重复分析导致的use-after-free
-    std::cout << "[LoopBodyExtract] 使用传入的输入参数（避免重复分析）..." << std::endl;
-    const std::vector<Value*>& currentInputs = inputs;
-    std::cout << "[LoopBodyExtract] 输入参数数量: " << currentInputs.size() << std::endl;
+    // 2. 验证输入参数的有效性
+    std::vector<Value*> validInputs;
+    std::vector<Type*> validInputTypes;
+
+    for (size_t i = 0; i < inputs.size(); ++i) {
+        Value* input = inputs[i];
+        if (!input) {
+            std::cout << "[LoopBodyExtract] 警告: 输入参数 " << i << " 为空，跳过" << std::endl;
+            continue;
+        }
+
+        Type* inputType = input->getType();
+        if (!inputType) {
+            std::cout << "[LoopBodyExtract] 警告: 输入参数 " << i << " 类型为空，跳过" << std::endl;
+            continue;
+        }
+
+        validInputs.push_back(input);
+        validInputTypes.push_back(inputType);
+    }
+
+    std::cout << "[LoopBodyExtract] 有效输入参数数量: " << validInputs.size() << std::endl;
+    std::cout << "[LoopBodyExtract] 输出参数数量: " << safeOutputInfos.size() << std::endl;
 
     // 在preheader的末尾插入代码（在终止指令之前）
     IRBuilder builder(preheader);
@@ -903,18 +975,13 @@ void LoopBodyExtractPass::replaceLoopWithCall(const ParallelizationInfo& paralle
     }
     std::cout << "[LoopBodyExtract] IRBuilder设置完成" << std::endl;
 
-    // 1. 使用重新分析的当前有效输入参数（避免use-after-free）
-    std::cout << "[LoopBodyExtract] 使用重新分析的当前有效输入参数" << std::endl;
-    std::cout << "[LoopBodyExtract] 当前输入参数数量: " << currentInputs.size() << std::endl;
-    std::cout << "[LoopBodyExtract] 输出参数数量: " << outputs.size() << std::endl;
-
     // 2. 修复：生成存储输入参数到payload的IR指令（使用i8*）
     std::cout << "[LoopBodyExtract] 生成存储输入参数到payload的IR指令..." << std::endl;
-    for (size_t i = 0; i < currentInputs.size(); ++i) {
-        std::cout << "[LoopBodyExtract] 生成存储指令 " << i << "/" << currentInputs.size() << std::endl;
-        std::cout << "[LoopBodyExtract] 输入参数有效性: " << (currentInputs[i] ? "有效" : "无效") << std::endl;
+    for (size_t i = 0; i < validInputs.size(); ++i) {
+        std::cout << "[LoopBodyExtract] 生成存储指令 " << i << "/" << validInputs.size() << std::endl;
+        std::cout << "[LoopBodyExtract] 输入参数有效性: " << (validInputs[i] ? "有效" : "无效") << std::endl;
 
-        if (!currentInputs[i]) {
+        if (!validInputs[i]) {
             std::cout << "[LoopBodyExtract] 跳过无效输入参数 " << i << std::endl;
             continue;
         }
@@ -927,10 +994,14 @@ void LoopBodyExtractPass::replaceLoopWithCall(const ParallelizationInfo& paralle
         // 修复：创建正确的GEP指令访问数组元素
         std::vector<Value*> indices = {zeroIndex, elementIndex};
         Type* i8PtrType = Type::getPointerType(Type::getI8Type()); // i8*
-        Type* i8arrPtrType = Type::getArrayType(i8PtrType, {currentInputs.size() + outputs.size()});
+
+        // 修复数组类型创建
+        size_t totalSize = validInputs.size() + safeOutputInfos.size();
+        std::vector<size_t> arrayDims = {totalSize};
+        Type* i8arrPtrType = Type::getArrayType(i8PtrType, arrayDims);
 
         // 创建维度信息（payload是一维数组）
-        std::vector<size_t> dimensions = {currentInputs.size() + outputs.size()};
+        std::vector<size_t> dimensions = {totalSize};
         std::vector<size_t> offsets = {8 * i};
 
         Value* gep = builder.createGetElementPtrInst(i8arrPtrType, payload, indices, dimensions, offsets,
@@ -938,7 +1009,7 @@ void LoopBodyExtractPass::replaceLoopWithCall(const ParallelizationInfo& paralle
         std::cout << "[LoopBodyExtract] GEP指令生成成功: " << (gep ? "是" : "否") << std::endl;
 
         // 生成存储参数值的指令
-        Value* inputValue = currentInputs[i];
+        Value* inputValue = validInputs[i];
         Type* inputType = inputValue->getType();
         std::cout << "[LoopBodyExtract] 输入值类型: " << inputType->getKind() << std::endl;
 
@@ -1044,93 +1115,150 @@ void LoopBodyExtractPass::replaceLoopWithCall(const ParallelizationInfo& paralle
     std::cout << "[LoopBodyExtract] 函数调用创建成功: " << (callInst ? "是" : "否") << std::endl;
     (void)callInst; // 避免未使用变量警告
 
-    // 5. 修复：从 payload 读取输出值（使用i8*和正确的bitcast）
-    // 使用extractInfo中的类型信息而不是直接访问已删除的指令
-    const std::vector<Type*>& outputTypes = extractInfo->outputTypes;
-    
-    // 准备旧输出到新值的替换映射
-    std::vector<std::pair<Value*, Value*>> outputReplacements;
-    for (size_t i = 0; i < outputTypes.size(); ++i) {
-        size_t outputOffset = inputs.size() + i;
-        Value* zeroIndex = ConstantValue::get(0);
-        Value* elementIndex = ConstantValue::get(static_cast<int>(outputOffset));
+    // 5. 安全地从payload读取输出值并进行替换
+    std::cout << "[LoopBodyExtract] 开始从payload读取输出值..." << std::endl;
+    std::cout << "[LoopBodyExtract] safeOutputInfos.size(): " << safeOutputInfos.size() << std::endl;
+    std::cout << "[LoopBodyExtract] validInputs.size(): " << validInputs.size() << std::endl;
 
-        // 修复：创建正确的GEP指令访问数组元素
-        std::vector<Value*> indices = {zeroIndex, elementIndex};
-        Type* i8PtrType = Type::getPointerType(Type::getI8Type()); // i8*
-        Type* i8arrPtrType = Type::getArrayType(i8PtrType, {inputs.size() + outputs.size()});
+    // 使用之前收集的安全输出信息
+    std::vector<Value*> newOutputValues;
 
-        // 创建维度信息（payload是一维数组）
-        std::vector<size_t> dimensions = {inputs.size() + outputs.size()};
-        std::vector<size_t> offsets = {8 * outputOffset};
+    for (size_t i = 0; i < safeOutputInfos.size(); ++i) {
+        std::cout << "[LoopBodyExtract] 处理输出 " << i << "/" << safeOutputInfos.size() << std::endl;
 
-        Value* gep = builder.createGetElementPtrInst(i8arrPtrType, payload, indices, dimensions, offsets,
-                                                    "payload_output_gep_" + std::to_string(i));
+        const ExtractedParallelLoopInfo::SafeOutputInfo& outputInfo = safeOutputInfos[i];
+        std::cout << "[LoopBodyExtract] 输出信息获取成功" << std::endl;
 
-        // 添加安全检查
-        if (!gep) {
-            std::cout << "[LoopBodyExtract] 错误: GEP指令创建失败" << std::endl;
+        if (!outputInfo.isValid) {
+            std::cout << "[LoopBodyExtract] 跳过无效输出 " << i << std::endl;
+            newOutputValues.push_back(nullptr);
             continue;
         }
 
-        Value* loadedI8Ptr = builder.createLoadInst(gep, {}, "output_i8ptr_" + std::to_string(i));
+        std::cout << "[LoopBodyExtract] 输出 " << i << " 有效，名称: " << outputInfo.name << std::endl;
 
-        // 修复：根据输出值类型进行正确的转换
-        Type* outputType = outputTypes[i];
-        Value* finalValue;
-        if (outputType->getKind() == Type::kPointer) {
-            // 指针类型：直接使用加载的指针
-            finalValue = loadedI8Ptr;
-        } else {
-            // 值类型：需要bitcast回原始类型再load
-            // 1. bitcast i8* to T* (类型转换)
-            Type* originalPtrType = Type::getPointerType(outputType);
-            Value* castedPtr = builder.createBitCast(loadedI8Ptr, originalPtrType, "output_recast_" + std::to_string(i));
-            // 2. load T from T* (加载值)
-            finalValue = builder.createLoadInst(castedPtr, {}, "final_value_" + std::to_string(i));
-        }
-        
+        // 计算在payload中的偏移
+        size_t outputOffset = validInputs.size() + i;
 
-        // 记录替换映射：用新值替换原循环输出在循环外的使用
-        if (i < outputs.size() && outputs[i]) {
-            outputReplacements.emplace_back(outputs[i], finalValue);
-        }
+        // 创建安全的GEP指令
+        Value* zeroIndex = ConstantValue::get(0);
+        Value* elementIndex = ConstantValue::get(static_cast<int>(outputOffset));
+        std::vector<Value*> indices = {zeroIndex, elementIndex};
 
-        std::cout << "[LoopBodyExtract] 从 payload[" << outputOffset << "] 读取输出值" << std::endl;
-    }
+        Type* i8PtrType = Type::getPointerType(Type::getI8Type());
+        size_t totalSize = validInputs.size() + safeOutputInfos.size();
+        std::vector<size_t> arrayDims = {totalSize};
+        Type* arrayType = Type::getArrayType(i8PtrType, arrayDims);
 
-    // 复制循环块集合，避免后续访问已删除的blocks
-    std::set<BasicBlock*> loopBlocksCopy = parallelInfo.loop.getBlocks();
+        std::vector<size_t> dimensions = {totalSize};
+        std::vector<size_t> offsets = {8 * outputOffset};
 
-    std::cout << "[LoopBodyExtract] 开始替换循环外部的输出值使用..." << std::endl;
-    for (auto& pair : outputReplacements) {
-        Value* oldOutput = pair.first;
-        Value* newValue  = pair.second;
-        if (!oldOutput || !newValue) continue;
-
-        std::cout << "[LoopBodyExtract] 替换输出值: " << (oldOutput->hasName() ? oldOutput->getName() : "unnamed") << std::endl;
-
-        // 仅替换循环外部的使用，避免破坏循环内部的SSA结构
+        Value* gep = nullptr;
         try {
-            const auto& usesList = oldOutput->getUses();
-            std::vector<Use*> usesCopy(usesList.begin(), usesList.end());
-            for (Use* use : usesCopy) {
-                if (!use) continue;
-                User* user = use->getUser();
-                auto* userInst = dynamic_cast<Instruction*>(user);
-                if (!userInst) continue;
-                BasicBlock* userBlock = userInst->getParent();
-                if (!userBlock) continue;
+            gep = builder.createGetElementPtrInst(arrayType, payload, indices, dimensions, offsets,
+                                                 "output_gep_" + std::to_string(i));
+        } catch (...) {
+            std::cout << "[LoopBodyExtract] 错误: 创建输出GEP指令失败 " << i << std::endl;
+            newOutputValues.push_back(nullptr);
+            continue;
+        }
 
-                // 使用复制的循环块集合进行检查
-                if (loopBlocksCopy.find(userBlock) == loopBlocksCopy.end()) {
-                    userInst->setOperand(use->getIndex(), newValue);
-                    std::cout << "[LoopBodyExtract] 替换了一个外部使用" << std::endl;
+        if (!gep) {
+            std::cout << "[LoopBodyExtract] 错误: GEP指令为空 " << i << std::endl;
+            newOutputValues.push_back(nullptr);
+            continue;
+        }
+
+        // 加载i8*指针
+        Value* loadedI8Ptr = nullptr;
+        try {
+            loadedI8Ptr = builder.createLoadInst(gep, {}, "output_i8ptr_" + std::to_string(i));
+        } catch (...) {
+            std::cout << "[LoopBodyExtract] 错误: 创建load指令失败 " << i << std::endl;
+            newOutputValues.push_back(nullptr);
+            continue;
+        }
+
+        if (!loadedI8Ptr) {
+            std::cout << "[LoopBodyExtract] 错误: load指令为空 " << i << std::endl;
+            newOutputValues.push_back(nullptr);
+            continue;
+        }
+
+        // 根据类型进行安全转换
+        Value* finalValue = nullptr;
+        Type* outputType = outputInfo.type;
+
+        if (!outputType) {
+            std::cout << "[LoopBodyExtract] 错误: 输出类型为空 " << i << std::endl;
+            newOutputValues.push_back(nullptr);
+            continue;
+        }
+
+        try {
+            if (outputType->isPointer()) {
+                // 指针类型：bitcast到目标指针类型
+                finalValue = builder.createBitCast(loadedI8Ptr, outputType, "output_ptr_" + std::to_string(i));
+            } else {
+                // 值类型：bitcast到指针类型然后load
+                Type* ptrType = Type::getPointerType(outputType);
+                Value* castedPtr = builder.createBitCast(loadedI8Ptr, ptrType, "output_cast_" + std::to_string(i));
+                if (castedPtr) {
+                    finalValue = builder.createLoadInst(castedPtr, {}, "output_value_" + std::to_string(i));
                 }
             }
         } catch (...) {
-            std::cout << "[LoopBodyExtract] 警告: 替换输出值使用时发生异常，跳过" << std::endl;
+            std::cout << "[LoopBodyExtract] 错误: 类型转换失败 " << i << std::endl;
+            finalValue = nullptr;
         }
+
+        newOutputValues.push_back(finalValue);
+        std::cout << "[LoopBodyExtract] 输出值 " << i << " 读取完成: " << (finalValue ? "成功" : "失败") << std::endl;
+    }
+
+    // 6. 安全地替换循环外部对输出值的使用
+    std::cout << "[LoopBodyExtract] 开始替换循环外部的输出值使用..." << std::endl;
+
+    for (size_t i = 0; i < safeOutputInfos.size(); ++i) {
+        const ExtractedParallelLoopInfo::SafeOutputInfo& outputInfo = safeOutputInfos[i];
+        Value* newValue = (i < newOutputValues.size()) ? newOutputValues[i] : nullptr;
+
+        if (!outputInfo.isValid || !newValue) {
+            std::cout << "[LoopBodyExtract] 跳过无效的输出替换 " << i << std::endl;
+            continue;
+        }
+
+        std::cout << "[LoopBodyExtract] 替换输出值 " << i << " (" << outputInfo.name << ")" << std::endl;
+
+        // 使用预先收集的外部使用信息进行安全替换
+        for (const auto& useInfo : outputInfo.externalUses) {
+            Instruction* userInst = useInfo.first;
+            size_t operandIndex = useInfo.second;
+
+            // 验证指令仍然有效
+            if (!userInst) {
+                std::cout << "[LoopBodyExtract] 警告: 用户指令已无效" << std::endl;
+                continue;
+            }
+
+            // 验证操作数索引有效
+            if (operandIndex >= userInst->getOperands().size()) {
+                std::cout << "[LoopBodyExtract] 警告: 操作数索引超出范围" << std::endl;
+                continue;
+            }
+
+            try {
+                // 执行安全的操作数替换
+                userInst->setOperand(operandIndex, newValue);
+                std::cout << "[LoopBodyExtract] 成功替换外部使用: " <<
+                    (userInst->getParent() ? userInst->getParent()->getName() : "unknown_block") << std::endl;
+            } catch (...) {
+                std::cout << "[LoopBodyExtract] 错误: 替换操作数时发生异常" << std::endl;
+            }
+        }
+
+        std::cout << "[LoopBodyExtract] 输出值 " << i << " 替换完成，共替换 " <<
+            outputInfo.externalUses.size() << " 个使用" << std::endl;
     }
     std::cout << "[LoopBodyExtract] 输出值使用替换完成" << std::endl;
 

@@ -16,10 +16,21 @@ struct ExtractedParallelLoopInfo{
     Function* originalFunction = nullptr;      // 原函数
 
     // 循环分析结果（只分析一次，避免重复和use-after-free）
-    std::vector<Value*> inputs;               // 输入参数
-    std::vector<Value*> outputs;              // 输出参数
-    std::vector<Value*> mappedInputs;               // 输入参数
-    std::vector<Value*> mappedOutputs;              // 输出参数
+    std::vector<Value*> inputs;               // 原函数中的输入参数
+    std::vector<Value*> outputs;              // 原函数中的输出参数（移动前保存）
+
+    // 值映射信息（在循环体移动时保存）
+    std::vector<Value*> mappedInputs;         // 新函数中对应的输入参数
+    std::vector<Value*> mappedOutputs;        // 新函数中对应的输出参数
+
+    // 安全的输出信息（在移动前保存，避免use-after-free）
+    struct SafeOutputInfo {
+        Type* type;                           // 输出值的类型
+        std::string name;                     // 输出值的名称
+        std::vector<std::pair<Instruction*, size_t>> externalUses; // 外部使用信息
+        bool isValid;                         // 是否有效
+    };
+    std::vector<SafeOutputInfo> safeOutputInfos;
     //extractInfo->inputs 保留原始值（调用端用）。
     //另外维护一个 extractInfo->mappedInputs（提取函数用）
     std::vector<Type*> inputTypes;            // 输入参数类型
@@ -39,6 +50,9 @@ struct ExtractedParallelLoopInfo{
         outputs.clear();
         inputTypes.clear();
         outputTypes.clear();
+        mappedInputs.clear();
+        mappedOutputs.clear();
+        safeOutputInfos.clear();
         preheader = nullptr;
         exitBlock = nullptr;
         payload = nullptr;
