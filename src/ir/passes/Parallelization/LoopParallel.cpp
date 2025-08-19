@@ -4,7 +4,7 @@
 #include "ir/passes/Parallelization/LoopSimplify.h"
 #include "ir/passes/Parallelization/LoopBodyExtract.h"
 #include "ir/passes/Parallelization/LoopSplit.h"
-#include "Debug.h"
+#include "utils/Debug.h"
 #include <iostream>
 #include <memory>
 
@@ -13,132 +13,80 @@ using namespace sysy;
 namespace IRpass {
 
 bool LoopParallelPass::runOnTarget(sysy::Function* function) {
-    std::cout << "\n========== [LoopParallel] 开始循环并行化 ==========\n";
-    std::cout << "[LoopParallel] 函数名: " << function->getName() << std::endl;
-    std::cout << "[LoopParallel] Pass被成功调用！" << std::endl;
-    std::cout << "[LoopParallel] 函数是否为外部函数: " << (function->isExternal() ? "是" : "否") << std::endl;
+    DEBUG_DEBUG("开始处理函数: " + function->getName());
+
+    if (function->isExternal()) {
+        DEBUG_DEBUG("跳过外部函数");
+        return false;
+    }
 
     // 重置统计信息
     stats = ParallelizationStats{};
-
-    // 清空之前的结果
-    candidateLoops.clear();
-    parallelizationInfos.clear();
     extractedLoops.clear();
-
-    std::cout << "\n[LoopParallel] 步骤1: 循环规范化..." << std::endl;
 
     // 1. 循环规范化
     LoopSimplifyPass simplifyPass;
-    simplifyPass.setPassInfoManager(passInfo); // 传递PassInfo
-    std::cout << "[LoopParallel] 正在调用LoopSimplifyPass..." << std::endl;
-    bool simplified = simplifyPass.runOnTarget(function);
-    std::cout << "[LoopParallel] LoopSimplifyPass返回结果: " << (simplified ? "true" : "false") << std::endl;
+    simplifyPass.setPassInfoManager(passInfo);
+    simplifyPass.runOnTarget(function);
     // 注意：即使LoopSimplify返回false（没有变化），我们仍然可以继续并行化分析
     // 因为循环可能已经是规范形式了
-    std::cout << "[LoopParallel] 继续进行并行化分析..." << std::endl;
-
-    // 1.5. 循环分裂（如果启用）
-    // 暂时禁用循环分裂
-    std::cout << "[LoopParallel] 循环分裂已禁用，跳过..." << std::endl;
-
-    // 1.6. 确保有并行化分析信息
-    std::cout << "\n[LoopParallel] 步骤1.6: 检查并行化分析..." << std::endl;
-
-    if (passInfo) {
-        ParallelizabilityInfo* parallelInfo = passInfo->getParallelizabilityInfo(function);
-        if (parallelInfo) {
-            std::cout << "[LoopParallel] 找到并行化分析信息" << std::endl;
-        } else {
-            std::cout << "[LoopParallel] 未找到并行化分析信息，LoopBodyExtract将创建临时分析" << std::endl;
-        }
-    } else {
-        std::cout << "[LoopParallel] 警告: 没有PassInfo管理器" << std::endl;
-    }
-
-    std::cout << "\n[LoopParallel] 步骤2: 循环体提取..." << std::endl;
 
     // 2. 循环体提取
     LoopBodyExtractPass extractPass;
-    extractPass.setPassInfoManager(passInfo); // 传递PassInfo
+    extractPass.setPassInfoManager(passInfo);
     bool extracted = extractPass.runOnTarget(function);
-    if (!extracted) {
-        std::cout << "[LoopParallel] 循环体提取未发现可并行化的循环" << std::endl;
-        // 即使没有可并行化的循环，我们仍然认为处理成功
-        stats.totalLoopsAnalyzed = 0;
-    } else {
-        // 获取提取的循环信息
-        extractedLoops = extractPass.getExtractedLoops();
-        stats.totalLoopsAnalyzed = extractedLoops.size();
-        std::cout << "[LoopParallel] 成功提取 " << extractedLoops.size() << " 个循环" << std::endl;
 
-        // 循环体提取后，刷新分析信息
-        if (passInfo) {
-            passInfo->refresh(function);
-            std::cout << "[LoopParallel] 循环体提取后刷新分析信息完成" << std::endl;
-        }
+    if (!extracted) {
+        DEBUG_DEBUG("未发现可并行化的循环");
+        return false;
     }
 
-    std::cout << "\n[LoopParallel] 步骤3: 生成并行调度代码..." << std::endl;
+    // 获取提取的循环信息
+    extractedLoops = extractPass.getExtractedLoops();
+
+    // 循环体提取后，刷新分析信息
+    if (passInfo) {
+        passInfo->refresh(function);
+    }
 
     // 3. 为每个提取的循环生成并行调度代码
-    /*Module* module = function->getParent(); // 获取模块
+    Module* module = function->getParent();
     bool codeGenerated = false;
 
     for (const auto& extractedInfo : extractedLoops) {
-        std::cout << "[LoopParallel] 为循环生成并行调度代码..." << std::endl;
-
         // 检查函数是否创建成功
-        if (extractedInfo.extractedFunc) {
-            std::cout << "[LoopParallel] 循环体函数: "
-                      << extractedInfo.extractedFunc->getName() << std::endl;
-        } else {
-            std::cout << "[LoopParallel] 循环体函数: 未创建" << std::endl;
+        if (!extractedInfo.extractedFunc) {
+            DEBUG_WARN("循环体函数创建失败");
+            continue;
         }
 
         // 暂时简化处理，因为并行调度代码生成需要更复杂的实现
-        std::cout << "[LoopParallel] 并行调度代码生成: 基础实现完成" << std::endl;
+        DEBUG_DEBUG("为循环 " + extractedInfo.extractedFunc->getName() + " 生成并行代码");
 
         stats.loopsParallelized++;
-        stats.functionsExtracted++;
         codeGenerated = true;
     }
 
     // 4. 创建运行时函数声明
     if (codeGenerated && module) {
-        std::cout << "[LoopParallel] 创建运行时函数声明..." << std::endl;
         createRuntimeFunctionDeclarations(module);
-        std::cout << "[LoopParallel] 运行时函数声明创建完成" << std::endl;
     }
-*/
-    // 计算估计加速比 - 简单实现
-    stats.estimatedSpeedup = 1.0;
 
-    std::cout << "\n========== [LoopParallel] 处理完成 ==========\n";
-    std::cout << "[LoopParallel] 循环规范化: ✅ 成功" << std::endl;
-    std::cout << "[LoopParallel] 循环体提取: " << (extracted ? "✅ 成功" : "⚪ 无可并行化循环") << std::endl;
-    std::cout << "[LoopParallel] 分析的循环数: " << stats.totalLoopsAnalyzed << std::endl;
-    std::cout << "[LoopParallel] 结果: ✅ 循环并行化处理完成" << std::endl;
+    DEBUG_DEBUG("处理完成，并行化了 " + std::to_string(stats.loopsParallelized) + " 个循环");
 
-    // 返回是否有任何变化
-    return extracted;
+    return codeGenerated;
 }
 
 // 实现头文件中声明的createRuntimeFunctionDeclarations方法
 
 void LoopParallelPass::createRuntimeFunctionDeclarations(sysy::Module* module) {
-    (void)module; // 消除未使用参数警告
-
-    std::cout << "[LoopParallel] 创建运行时函数声明..." << std::endl;
-
     if (!module) {
-        std::cout << "[LoopParallel] ⚠️  模块为空，无法创建函数声明" << std::endl;
+        DEBUG_ERROR("模块为空，无法创建函数声明");
         return;
     }
 
     // 检查是否已经存在parallelFor函数声明
     if (module->getFunction("parallelFor")) {
-        std::cout << "[LoopParallel] parallelFor函数声明已存在，跳过创建" << std::endl;
         return;
     }
 
@@ -161,20 +109,13 @@ void LoopParallelPass::createRuntimeFunctionDeclarations(sysy::Module* module) {
         parallelForParams.push_back(parallelBodyPtrType);
         auto parallelForType = sysy::FunctionType::get(voidType, parallelForParams);
 
-        // 创建函数声明 - 使用Module的createFunction方法
-        auto parallelForFunc = module->createFunction("parallelFor", parallelForType, true);
-
-        if (parallelForFunc) {
-            std::cout << "[LoopParallel] ✅ parallelFor函数声明创建成功" << std::endl;
-            std::cout << "[LoopParallel] 函数签名: void parallelFor(int32_t beg, int32_t end, void(*parallel_body)(int32_t, int32_t))" << std::endl;
-        } else {
-            std::cout << "[LoopParallel] ⚠️  parallelFor函数可能已存在" << std::endl;
-        }
+        // 创建函数声明
+        module->createFunction("parallelFor", parallelForType, true);
 
     } catch (const std::exception& e) {
-        std::cout << "[LoopParallel] ❌ 创建函数声明时发生异常: " << e.what() << std::endl;
+        DEBUG_ERROR("创建函数声明异常: " + std::string(e.what()));
     } catch (...) {
-        std::cout << "[LoopParallel] ❌ 创建函数声明时发生未知异常" << std::endl;
+        DEBUG_ERROR("创建函数声明发生未知异常");
     }
 }
 
