@@ -637,9 +637,9 @@ void LoopBodyExtractPass::setGlobalArrayPointersImmediate(BasicBlock* preheader,
         }
     }
 
-    // 立即清理映射，避免后续污染
-    localArrayToGlobalArray.clear();
-    std::cout << "[LoopBodyExtract] 已清理数组映射，避免悬空指针" << std::endl;
+    // 注意：暂时不清理映射，避免其他代码访问时出现问题
+    // localArrayToGlobalArray.clear();
+    std::cout << "[LoopBodyExtract] 全局数组指针设置完成" << std::endl;
 }
 
 

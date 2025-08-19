@@ -28,7 +28,16 @@ bool ChainedArithmeticOptimization::runOnTarget(BasicBlock* bb) {
 }
 
 bool ChainedArithmeticOptimization::isAddOrSub(Instruction* inst) {
-    return inst && (inst->getKind() == Value::kAdd || inst->getKind() == Value::kSub);
+    if (!inst || (inst->getKind() != Value::kAdd && inst->getKind() != Value::kSub)) {
+        return false;
+    }
+
+    // 跳过浮点数运算，避免精度问题
+    if (inst->getType()->isFloat()) {
+        return false;
+    }
+
+    return true;
 }
 
 int64_t ChainedArithmeticOptimization::getConstantValue(Value* value) {
@@ -40,6 +49,12 @@ int64_t ChainedArithmeticOptimization::getConstantValue(Value* value) {
     if (constant->getType()->isI32()) {
         return constant->getInt();
     }
+
+    // 不处理浮点数常量，避免精度问题
+    if (constant->getType()->isFloat()) {
+        return 0;  // 返回0表示无法处理
+    }
+
     return 0;
 }
 
