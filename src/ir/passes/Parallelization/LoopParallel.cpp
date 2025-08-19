@@ -4,6 +4,7 @@
 #include "ir/passes/Parallelization/LoopSimplify.h"
 #include "ir/passes/Parallelization/LoopBodyExtract.h"
 #include "ir/passes/Parallelization/LoopSplit.h"
+#include "ir/IRBuilder.h"
 #include "utils/Debug.h"
 #include <sstream>
 #include <iostream>
@@ -50,8 +51,14 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
         passInfo->refresh(function);
     }
 
-    // 3. 为每个提取的循环生成并行调度代码
+    // 3. 先创建运行时函数声明
     Module* module = function->getParent();
+    if (module && !extractedLoops.empty()) {
+        createRuntimeFunctionDeclarations(module);
+        DEBUG_DEBUG("运行时函数声明创建完成");
+    }
+
+    // 4. 为每个提取的循环生成并行调度代码
     bool codeGenerated = false;
 
     DEBUG_DEBUG("开始生成并行调度代码，提取的循环数量: " + std::to_string(extractedLoops.size()));
@@ -77,21 +84,245 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
             paramIndex++;
         }
 
-        // 暂时简化处理，因为并行调度代码生成需要更复杂的实现
         DEBUG_DEBUG("为循环 " + extractedInfo.extractedFunc->getName() + " 生成并行代码");
+
+        // 分析extractedInfo的内容
+        DEBUG_DEBUG("extractedInfo详细信息:");
+        DEBUG_DEBUG("  extractedFunc名称: " + extractedInfo.extractedFunc->getName());
+        DEBUG_DEBUG("  extractedFunc地址: " + std::to_string(reinterpret_cast<uintptr_t>(extractedInfo.extractedFunc)));
+
+        std::ostringstream funcTypeOss;
+        extractedInfo.extractedFunc->getType()->print(funcTypeOss);
+        DEBUG_DEBUG("  extractedFunc类型: " + funcTypeOss.str());
+
+        // 1. 找到原始的函数调用指令
+        CallInst* originalCall = findOriginalCall(function, extractedInfo.extractedFunc);
+        if (!originalCall) {
+            DEBUG_WARN("未找到原始调用指令: " + extractedInfo.extractedFunc->getName());
+            continue;
+        }
+        DEBUG_DEBUG("找到原始调用指令，操作数数量: " + std::to_string(originalCall->getNumOperands()));
+
+        // 详细分析原始调用的操作数
+        for (size_t i = 0; i < originalCall->getNumOperands(); ++i) {
+            Value* operand = originalCall->getOperand(i);
+            DEBUG_DEBUG("  操作数" + std::to_string(i) + ":");
+            DEBUG_DEBUG("    地址: " + std::to_string(reinterpret_cast<uintptr_t>(operand)));
+            DEBUG_DEBUG("    类型: " + std::to_string(reinterpret_cast<uintptr_t>(operand->getType())));
+
+            // 尝试打印操作数的类型信息
+            std::ostringstream typeOss;
+            operand->getType()->print(typeOss);
+            DEBUG_DEBUG("    类型字符串: " + typeOss.str());
+
+            // 检查是否是常量
+            if (operand->isConstant()) {
+                DEBUG_DEBUG("    是常量值");
+                if (auto constVal = dyncast<ConstantValue>(operand)) {
+                    if (constVal->getType()->isI32()) {
+                        DEBUG_DEBUG("    常量值: " + std::to_string(constVal->getInt()));
+                    }
+                }
+            } else {
+                DEBUG_DEBUG("    不是常量值");
+            }
+        }
+
+        // 2. 获取parallelFor函数
+        Function* parallelForFunc = module->getFunction("parallelFor");
+        if (!parallelForFunc) {
+            DEBUG_ERROR("parallelFor函数未找到");
+            continue;
+        }
+        DEBUG_DEBUG("找到parallelFor函数");
+
+        // 详细分析parallelFor函数的类型信息
+        DEBUG_DEBUG("parallelFor函数类型分析:");
+        auto parallelForFuncType = parallelForFunc->getType()->as<FunctionType>();
+        auto parallelForParamTypes = parallelForFuncType->getParamTypes();
+        DEBUG_DEBUG("  参数数量: " + std::to_string(parallelForParamTypes.size()));
+
+        size_t paramIdx = 0;
+        for (auto paramType : parallelForParamTypes) {
+            std::ostringstream paramTypeOss;
+            paramType->print(paramTypeOss);
+            DEBUG_DEBUG("    参数" + std::to_string(paramIdx) + "类型: " + paramTypeOss.str());
+            DEBUG_DEBUG("    参数" + std::to_string(paramIdx) + "类型ID: " + std::to_string(paramType->getKind()));
+            if (paramType->getKind() == Type::kPointer) {
+                auto ptrType = paramType->as<PointerType>();
+                std::ostringstream baseTypeOss;
+                ptrType->getBaseType()->print(baseTypeOss);
+                DEBUG_DEBUG("      指针基类型: " + baseTypeOss.str());
+                DEBUG_DEBUG("      指针基类型ID: " + std::to_string(ptrType->getBaseType()->getKind()));
+            }
+            paramIdx++;
+        }
+
+        // 3. 创建新的parallelFor调用参数
+        // CallInst操作数结构：[被调用函数, 参数1, 参数2, ...]
+        // 所以：getOperand(0)=函数, getOperand(1)=start, getOperand(2)=end
+        std::vector<Value*> args;
+        args.push_back(originalCall->getOperand(1)); // start (0) - 第一个参数
+        args.push_back(originalCall->getOperand(2)); // end (100) - 第二个参数
+        // 详细分析extractedFunc的类型信息
+        DEBUG_DEBUG("extractedFunc类型分析:");
+        auto extractedFuncType = extractedInfo.extractedFunc->getType();
+        std::ostringstream extractedFuncTypeOss;
+        extractedFuncType->print(extractedFuncTypeOss);
+        DEBUG_DEBUG("  extractedFunc类型: " + extractedFuncTypeOss.str());
+        DEBUG_DEBUG("  extractedFunc类型ID: " + std::to_string(extractedFuncType->getKind()));
+
+        // 检查是否是FunctionType
+        if (extractedFuncType->getKind() == Type::kFunction) {
+            DEBUG_DEBUG("  确认是FunctionType");
+            auto funcType = extractedFuncType->as<FunctionType>();
+            auto funcParamTypes = funcType->getParamTypes();
+            DEBUG_DEBUG("    函数参数数量: " + std::to_string(funcParamTypes.size()));
+
+            size_t funcParamIdx = 0;
+            for (auto funcParamType : funcParamTypes) {
+                std::ostringstream funcParamTypeOss;
+                funcParamType->print(funcParamTypeOss);
+                DEBUG_DEBUG("      函数参数" + std::to_string(funcParamIdx) + "类型: " + funcParamTypeOss.str());
+                funcParamIdx++;
+            }
+        }
+
+        // 创建函数指针类型进行对比
+        auto expectedFuncPtrType = PointerType::get(extractedFuncType);
+        std::ostringstream expectedFuncPtrTypeOss;
+        expectedFuncPtrType->print(expectedFuncPtrTypeOss);
+        DEBUG_DEBUG("  期望的函数指针类型: " + expectedFuncPtrTypeOss.str());
+        DEBUG_DEBUG("  期望的函数指针类型ID: " + std::to_string(expectedFuncPtrType->getKind()));
+
+        // 修复：创建具有正确指针类型的函数指针
+        // 问题：extractedInfo.extractedFunc是FunctionType，但parallelFor期望PointerType
+        // 解决：创建一个GlobalValue来表示函数指针
+
+        // 方法：在模块中查找或创建对应的GlobalValue
+        std::string funcName = extractedInfo.extractedFunc->getName();
+        GlobalValue* funcGlobalValue = module->getGlobalValue(funcName);
+
+        if (!funcGlobalValue) {
+            // 如果不存在，创建一个GlobalValue来表示函数指针
+            funcGlobalValue = module->createGlobalValue(funcName, expectedFuncPtrType);
+            DEBUG_DEBUG("  创建新的GlobalValue: " + funcName);
+        } else {
+            DEBUG_DEBUG("  找到现有的GlobalValue: " + funcName);
+        }
+
+        if (funcGlobalValue) {
+            args.push_back(funcGlobalValue); // 使用GlobalValue作为函数指针
+            DEBUG_DEBUG("  使用GlobalValue作为函数指针参数");
+        } else {
+            // 回退方案：直接使用Function对象
+            args.push_back(extractedInfo.extractedFunc);
+            DEBUG_DEBUG("  回退：直接使用Function对象");
+        }
+
+        DEBUG_DEBUG("创建parallelFor调用参数，参数数量: " + std::to_string(args.size()));
+
+        // 详细分析每个参数
+        for (size_t i = 0; i < args.size(); ++i) {
+            Value* arg = args[i];
+            DEBUG_DEBUG("  参数" + std::to_string(i) + ":");
+            DEBUG_DEBUG("    地址: " + std::to_string(reinterpret_cast<uintptr_t>(arg)));
+
+            std::ostringstream argTypeOss;
+            arg->getType()->print(argTypeOss);
+            DEBUG_DEBUG("    类型: " + argTypeOss.str());
+
+            if (arg->isConstant()) {
+                DEBUG_DEBUG("    是常量");
+                if (auto constVal = dyncast<ConstantValue>(arg)) {
+                    if (constVal->getType()->isI32()) {
+                        DEBUG_DEBUG("    常量值: " + std::to_string(constVal->getInt()));
+                    }
+                }
+            } else {
+                DEBUG_DEBUG("    不是常量，名称: " + arg->getName());
+            }
+        }
+
+        // 类型匹配分析
+        DEBUG_DEBUG("类型匹配分析:");
+        if (args.size() >= 3) {
+            // 检查第三个参数（函数指针）的类型是否与parallelFor期望的类型匹配
+            auto actualThirdParamType = args[2]->getType();
+            auto expectedThirdParamType = parallelForParamTypes.begin();
+            std::advance(expectedThirdParamType, 2); // 获取第三个参数类型
+
+            std::ostringstream actualTypeOss, expectedTypeOss;
+            actualThirdParamType->print(actualTypeOss);
+            (*expectedThirdParamType)->print(expectedTypeOss);
+
+            DEBUG_DEBUG("  实际第三个参数类型: " + actualTypeOss.str());
+            DEBUG_DEBUG("  期望第三个参数类型: " + expectedTypeOss.str());
+            DEBUG_DEBUG("  类型是否匹配: " + std::string(actualThirdParamType == *expectedThirdParamType ? "是" : "否"));
+            DEBUG_DEBUG("  实际类型ID: " + std::to_string(actualThirdParamType->getKind()));
+            DEBUG_DEBUG("  期望类型ID: " + std::to_string((*expectedThirdParamType)->getKind()));
+        }
+
+        // 4. 创建新的调用指令
+        // 找到原始调用在基本块中的位置
+        auto& instructionList = originalCall->getParent()->getInstructions();
+        auto insertPos = std::find_if(instructionList.begin(), instructionList.end(),
+                                     [originalCall](const auto& inst) { return inst.get() == originalCall; });
+
+        DEBUG_DEBUG("准备创建IRBuilder和新的调用指令");
+        DEBUG_DEBUG("  目标函数: " + parallelForFunc->getName());
+        DEBUG_DEBUG("  基本块: " + originalCall->getParent()->getName());
+
+        // 在原始调用位置创建IRBuilder
+        IRBuilder builder(originalCall->getParent(), insertPos);
+        CallInst* parallelCall = builder.createCallInst(parallelForFunc, args);
+        DEBUG_DEBUG("创建parallelFor调用指令成功");
+
+        // 分析创建的新调用指令
+        DEBUG_DEBUG("新创建的调用指令信息:");
+        DEBUG_DEBUG("  操作数数量: " + std::to_string(parallelCall->getNumOperands()));
+        for (size_t i = 0; i < parallelCall->getNumOperands(); ++i) {
+            Value* operand = parallelCall->getOperand(i);
+            std::ostringstream operandTypeOss;
+            operand->getType()->print(operandTypeOss);
+            DEBUG_DEBUG("    操作数" + std::to_string(i) + "类型: " + operandTypeOss.str());
+        }
+
+        // 5. 替换原始调用
+        originalCall->replaceAllUsesWith(parallelCall);
+        // 从基本块中删除原始指令
+        auto erasePos = std::find_if(instructionList.begin(), instructionList.end(),
+                                    [originalCall](const auto& inst) { return inst.get() == originalCall; });
+        if (erasePos != instructionList.end()) {
+            instructionList.erase(erasePos);
+        }
+        DEBUG_DEBUG("替换原始调用完成");
 
         stats.loopsParallelized++;
         codeGenerated = true;
     }
 
-    // 4. 创建运行时函数声明
-    if (codeGenerated && module) {
-        createRuntimeFunctionDeclarations(module);
-    }
-
     DEBUG_DEBUG("处理完成，并行化了 " + std::to_string(stats.loopsParallelized) + " 个循环");
 
     return codeGenerated;
+}
+
+CallInst* LoopParallelPass::findOriginalCall(Function* function, Function* extractedFunc) {
+    DEBUG_DEBUG("查找函数 " + extractedFunc->getName() + " 的原始调用");
+
+    for (auto& bb : function->getBasicBlocks()) {
+        for (auto& inst : bb->getInstructions()) {
+            if (auto call = dyncast<CallInst>(inst.get())) {
+                if (call->getCallee() == extractedFunc) {
+                    DEBUG_DEBUG("找到原始调用，位置: " + bb->getName());
+                    return call;
+                }
+            }
+        }
+    }
+
+    DEBUG_WARN("未找到函数 " + extractedFunc->getName() + " 的原始调用");
+    return nullptr;
 }
 
 // 实现头文件中声明的createRuntimeFunctionDeclarations方法

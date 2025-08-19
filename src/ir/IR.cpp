@@ -35,7 +35,7 @@ ostream &interleave(ostream &os, const T &container, const string sep = ", ") {
 }
 
 static inline ostream &printVarName(ostream &os, const Value *var) {
-  if (dyncast<GlobalValue>(var)) {
+  if (dyncast<GlobalValue>(var) || dyncast<Function>(var)) {
     return os << '@' << var->getName();
   } else {
     // 对于IR层的虚拟寄存器，使用新的格式化器

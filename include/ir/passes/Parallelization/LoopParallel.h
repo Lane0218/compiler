@@ -65,6 +65,9 @@ private:
     ParallelConfig config;
     ParallelizationStats stats;
 
+    // 查找原始的函数调用指令
+    sysy::CallInst* findOriginalCall(sysy::Function* function, sysy::Function* extractedFunc);
+
     // 生成并行调度代码
     void generateParallelSchedulingCode(const LoopInfo& originalLoop,
                                        const ExtractedParallelLoopInfo& extractedInfo,
