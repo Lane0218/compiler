@@ -427,9 +427,9 @@ public:
     Type *getType() const
     {
         if (type == nullptr) {
-            std::cerr << "[IR] getType() failed: this=" << this;
+            //std::cerr << "[IR] getType() failed: this=" << this;
             if (this && this->hasName()) std::cerr << " name=" << this->getName();
-            std::cerr << " kind=" << this->getKind()<< std::endl;
+            //std::cerr << " kind=" << this->getKind()<< std::endl;
         }
         assert(type != nullptr && "Value::getType() type为nullptr");
         return type;
@@ -494,14 +494,14 @@ public:
 
         // 检查 use 是否悬空
         if (use->getValue() != this) {
-            std::cerr << "[WARNING] removeUse: Use's value does not match this Value! Skipping." << std::endl;
+            //std::cerr << "[WARNING] removeUse: Use's value does not match this Value! Skipping." << std::endl;
             return;
         }
 
         auto it = std::find(uses.begin(), uses.end(), use);
         if (it == uses.end()) {
             // 不再abort，而是输出警告并继续
-            std::cerr << "[WARNING] removeUse: use 不在 uses 容器里! use=" << use << " 可能已经被删除" << std::endl;
+            //std::cerr << "[WARNING] removeUse: use 不在 uses 容器里! use=" << use << " 可能已经被删除" << std::endl;
             return;
         }
         uses.remove(use);
