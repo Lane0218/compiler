@@ -97,19 +97,13 @@ bool LoopSimplifyPass::simplifyAllLoops(sysy::Function* function) {
     });
 
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n[LoopSimplify] 步骤2.2: 开始逐个规范化循环...");
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n[LoopSimplify] 步骤2.2: 开始逐个规范化循环...");
     for (size_t i = 0; i < loops.size(); i++) {
-        // 在处理每个循环之前清理无效指针
-        cleanupInvalidPointers(function);
-
         // 在处理每个循环之前清理无效指针
         cleanupInvalidPointers(function);
 
         auto* loop = loops[i];
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n--- 处理循环 " + std::to_string(i) + ": " + loop->header->getName() + " ---");
-        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n--- 处理循环 " + std::to_string(i) + ": " + loop->header->getName() + " ---");
 
-        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 步骤2.2." + std::to_string(i+1) + ".1: 确保preheader...");
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 步骤2.2." + std::to_string(i+1) + ".1: 确保preheader...");
         if (ensurePreheader(loop, function)) {
             Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  ✅ preheader处理完成");
@@ -242,40 +236,7 @@ void LoopSimplifyPass::cleanupInvalidPointers(sysy::Function* function) {
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  ✅ 无效指针清理完成");
 }
 
-// 清理基本块的前驱/后继列表中的无效指针
-void LoopSimplifyPass::cleanupInvalidPointers(sysy::Function* function) {
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  清理无效指针...");
 
-    // 收集所有有效的基本块指针
-    std::set<sysy::BasicBlock*> validBlocks;
-    for (auto& block : function->getBasicBlockList()) {
-        validBlocks.insert(block.get());
-    }
-
-    for (auto& block : function->getBasicBlockList()) {
-        // 清理前驱列表
-        auto& predecessors = block->getPredecessors();
-        predecessors.erase(
-            std::remove_if(predecessors.begin(), predecessors.end(),
-                [&validBlocks](sysy::BasicBlock* pred) {
-                    return pred == nullptr || validBlocks.find(pred) == validBlocks.end();
-                }),
-            predecessors.end()
-        );
-
-        // 清理后继列表
-        auto& successors = block->getSuccessors();
-        successors.erase(
-            std::remove_if(successors.begin(), successors.end(),
-                [&validBlocks](sysy::BasicBlock* succ) {
-                    return succ == nullptr || validBlocks.find(succ) == validBlocks.end();
-                }),
-            successors.end()
-        );
-    }
-
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  ✅ 无效指针清理完成");
-}
 
 void LoopSimplifyPass::printBasicBlockInfo(sysy::BasicBlock* bb) {
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "基本块 " + bb->getName() + ":");
@@ -605,9 +566,6 @@ bool LoopSimplifyPass::ensureDedicatedExits(Loop* loop, sysy::Function* function
             // 更新PHI节点：移除所有exiting blocks，添加专用出口
             updatePhiNodesForDedicatedExit(exitingBlocks, dedicatedExit, exitBlock);
 
-            // 更新PHI节点：移除所有exiting blocks，添加专用出口
-            updatePhiNodesForDedicatedExit(exitingBlocks, dedicatedExit, exitBlock);
-
             // 专用出口跳转到原出口 - 使用IRBuilder创建无条件分支
             sysy::IRBuilder builder(dedicatedExit);
             builder.createUncondBrInst(exitBlock, {});
@@ -854,55 +812,6 @@ void LoopSimplifyPass::updatePhiNodesForDedicatedExit(const std::vector<sysy::Ba
     }
 }
 
-void LoopSimplifyPass::updatePhiNodesForDedicatedExit(const std::vector<sysy::BasicBlock*>& exitingBlocks,
-                                                     sysy::BasicBlock* dedicatedExit, sysy::BasicBlock* exitBlock) {
-    // 为专用出口创建PHI节点来合并来自多个exiting blocks的值
-    std::map<sysy::PhiInst*, sysy::PhiInst*> exitPhiToDedicatedPhi;
 
-    for (auto& inst : exitBlock->getInstructions()) {
-        if (auto* exitPhi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
-            // 在专用出口中创建对应的PHI节点
-            auto dedicatedPhi = new sysy::PhiInst(exitPhi->getType(), dedicatedExit, "");
-
-            // 收集来自exiting blocks的值
-            std::vector<std::pair<sysy::Value*, sysy::BasicBlock*>> incomingValues;
-            for (auto exitingBlock : exitingBlocks) {
-                for (int i = 0; i < exitPhi->getNumIncomings(); ++i) {
-                    if (exitPhi->getIncomingBlock(i) == exitingBlock) {
-                        incomingValues.push_back({exitPhi->getIncomingValue(i), exitingBlock});
-                    }
-                }
-            }
-
-            // 添加incoming values到专用出口的PHI节点
-            for (auto& [value, block] : incomingValues) {
-                dedicatedPhi->addIncoming(value, block);
-            }
-
-            // 将专用出口的PHI节点添加到基本块
-            dedicatedExit->getInstructions().emplace_back(dedicatedPhi);
-            exitPhiToDedicatedPhi[exitPhi] = dedicatedPhi;
-        }
-    }
-
-    // 更新原出口的PHI节点：移除所有exiting blocks，添加专用出口
-    for (auto& inst : exitBlock->getInstructions()) {
-        if (auto* exitPhi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
-            // 移除所有来自exiting blocks的incoming
-            for (auto exitingBlock : exitingBlocks) {
-                for (int i = exitPhi->getNumIncomings() - 1; i >= 0; --i) {
-                    if (exitPhi->getIncomingBlock(i) == exitingBlock) {
-                        exitPhi->removeIncoming(i);
-                    }
-                }
-            }
-
-            // 添加来自专用出口的incoming
-            if (exitPhiToDedicatedPhi.count(exitPhi)) {
-                exitPhi->addIncoming(exitPhiToDedicatedPhi[exitPhi], dedicatedExit);
-            }
-        }
-    }
-}
 
 } // namespace IRpass
