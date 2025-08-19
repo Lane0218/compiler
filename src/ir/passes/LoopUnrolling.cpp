@@ -117,9 +117,7 @@ bool LoopUnrollContext::runInnerToOuter(Loop* loop, sysy::Function* func) {
         return false;
     }
 
-    // 保存循环名称，避免在展开后访问已删除的BasicBlock
-    std::string loopName = loop->header->getName();
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 处理循环头: " + loopName);
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 处理循环头: " + loop->header->getName());
 
     // 输出子循环信息
     auto& subLoops = loop->getSubLoops();
@@ -132,19 +130,12 @@ bool LoopUnrollContext::runInnerToOuter(Loop* loop, sysy::Function* func) {
     }
     // 先递归处理所有子循环
     for (auto* subLoop : subLoops) {
-        if (runInnerToOuter(subLoop, func)) {
-            return true; // 如果任何子循环被展开，立即返回
-        }
+        runInnerToOuter(subLoop, func);
     }
     // 再处理当前循环
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始展开循环: " + loopName);
-    bool unrolled = runOnLoop(loop, func);
-    if (unrolled) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完成展开循环: " + loopName);
-        return true;
-    }
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 跳过展开循环: " + loopName);
-    return false;
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始展开循环: " + loop->header->getName());
+    runOnLoop(loop, func);
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完成展开循环: " + loop->header->getName());
 }
 
 bool LoopUnrollContext::shouldUnroll(Loop* loop) {
@@ -239,18 +230,15 @@ bool LoopUnrollContext::isConstBound(Loop* loop) {
     return false;
 }
 
-bool LoopUnrollContext::runOnLoop(Loop* loop, sysy::Function* func) {
+void LoopUnrollContext::runOnLoop(Loop* loop, sysy::Function* func) {
     if (!shouldUnroll(loop)) {
-        return false;
+        return;
     }
     if (isConstBound(loop)) {
         constUnroll(loop, func);
-        return true; // 表示进行了循环展开
     } /*else {
         dynamicUnroll(loop, func);
-        return true; // 表示进行了循环展开
     }*/
-    return false;
 }
 
 void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {

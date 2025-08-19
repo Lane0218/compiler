@@ -31,7 +31,7 @@ public:
 
 private:
     bool shouldUnroll(Loop* loop);
-    bool runOnLoop(Loop* loop, sysy::Function* func);
+    void runOnLoop(Loop* loop, sysy::Function* func);
     void constUnroll(Loop* loop, sysy::Function* func);
     void dynamicUnroll(Loop* loop, sysy::Function* func);
 

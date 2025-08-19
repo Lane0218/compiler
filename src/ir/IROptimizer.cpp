@@ -97,7 +97,7 @@ void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
     passManager->addPass(std::make_unique<TailRecursionEliminationPass>()); // 尾递归优化 - 重新启用
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
     passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除 - 暂时禁用，测试其他改进
-    passManager->addPass(std::make_unique<LoopParallelPass>());
+    //passManager->addPass(std::make_unique<LoopParallelPass>());
     }
     
     else{
