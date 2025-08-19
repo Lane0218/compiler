@@ -91,13 +91,14 @@ void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
     passManager->addPass(std::make_unique<SimplifyCFG>()); // 简化控制流图 - 必须在循环优化前运行以清理CFG
     passManager->addPass(std::make_unique<FunctionInliningPass>()); // 函数内联优化 - 在常量传播之前运行
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
-    passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
+    //passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
     passManager->addPass(std::make_unique<ChainedArithmeticOptimization>());
     passManager->addPass(std::make_unique<ArrayStoreToLoadPass>()); // 数组Store-to-Load传播
     passManager->addPass(std::make_unique<TailRecursionEliminationPass>()); // 尾递归优化 - 重新启用
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
     passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除 - 暂时禁用，测试其他改进
-    //passManager->addPass(std::make_unique<LoopParallelPass>());
+    // 暂时禁用循环并行化，修复基础循环展开问题
+    passManager->addPass(std::make_unique<LoopParallelPass>());
     }
     
     else{
@@ -105,9 +106,10 @@ void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
         passManager->addPass(std::make_unique<FunctionInliningPass>()); // 函数内联优化 - 在常量传播之前运行
         
 
-        std::cerr << "[IROptimizer] 正在添加LoopParallelPass..." << std::endl;
-        //passManager->addPass(std::make_unique<LoopParallelPass>());           // 集成式并行化Pass
-        std::cerr << "[IROptimizer] LoopParallelPass已添加" << std::endl;
+        // 暂时禁用循环并行化，修复基础循环展开问题
+        // std::cerr << "[IROptimizer] 正在添加LoopParallelPass..." << std::endl;
+        // passManager->addPass(std::make_unique<LoopParallelPass>());           // 集成式并行化Pass
+        // std::cerr << "[IROptimizer] LoopParallelPass已添加" << std::endl;
     }
 
 

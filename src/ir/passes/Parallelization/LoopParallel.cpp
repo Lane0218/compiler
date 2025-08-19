@@ -37,12 +37,8 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     // 注意：即使LoopSimplify返回false（没有变化），我们仍然可以继续并行化分析
     // 因为循环可能已经是规范形式了
     std::cout << "[LoopParallel] 继续进行并行化分析..." << std::endl;
-
-    // 1.5. 循环分裂（如果启用）
-    // 暂时禁用循环分裂
-    std::cout << "[LoopParallel] 循环分裂已禁用，跳过..." << std::endl;
-
-    // 1.6. 确保有并行化分析信息
+/*
+     // 1.6. 确保有并行化分析信息
     std::cout << "\n[LoopParallel] 步骤1.6: 检查并行化分析..." << std::endl;
 
     if (passInfo) {
@@ -81,6 +77,8 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
 
     std::cout << "\n[LoopParallel] 步骤3: 生成并行调度代码..." << std::endl;
 
+*/
+   
     // 3. 为每个提取的循环生成并行调度代码
     /*Module* module = function->getParent(); // 获取模块
     bool codeGenerated = false;
@@ -112,6 +110,8 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
     }
 */
     // 计算估计加速比 - 简单实现
+
+    /*
     stats.estimatedSpeedup = 1.0;
 
     std::cout << "\n========== [LoopParallel] 处理完成 ==========\n";
@@ -122,6 +122,8 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
 
     // 返回是否有任何变化
     return extracted;
+    */
+    return simplified;
 }
 
 // 实现头文件中声明的createRuntimeFunctionDeclarations方法
