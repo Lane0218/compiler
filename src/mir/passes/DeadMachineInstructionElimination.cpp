@@ -105,14 +105,11 @@ bool DeadMachineInstructionElimination::hasSideEffects(const MachineInstruction*
     if (!instr) return false;
 
     switch (instr->getOpcode()) {
-        // 内存操作
+        // 绝对有副作用的指令
         case MachineOpcode::STORE:
-        case MachineOpcode::LOAD:  // LOAD可能有副作用（如访问设备寄存器）
-            return true;
-
-        // 函数调用
         case MachineOpcode::CALL:
         case MachineOpcode::RETURN:
+        case MachineOpcode::ALLOCA:
             return true;
 
         // 控制流指令
@@ -127,7 +124,12 @@ bool DeadMachineInstructionElimination::hasSideEffects(const MachineInstruction*
         case MachineOpcode::BRANCH_GE:
             return true;
 
-        // 比较指令（可能影响标志位）
+        // LOAD通常是安全的（除非访问设备寄存器，但在用户代码中很少见）
+        case MachineOpcode::LOAD:
+            return false;  // 改为false，更激进的优化
+
+        // 比较指令本身没有副作用，只有当后面有条件分支时才有意义
+        // 这里我们让死代码分析来决定是否需要保留
         case MachineOpcode::CMP_EQ:
         case MachineOpcode::CMP_NE:
         case MachineOpcode::CMP_LT:
@@ -140,11 +142,7 @@ bool DeadMachineInstructionElimination::hasSideEffects(const MachineInstruction*
         case MachineOpcode::FCMP_GT:
         case MachineOpcode::FCMP_LE:
         case MachineOpcode::FCMP_GE:
-            return true;
-
-        // 其他可能有副作用的指令
-        case MachineOpcode::ALLOCA:
-            return true;
+            return false;  // 改为false，让活跃性分析决定
 
         default:
             return false;
