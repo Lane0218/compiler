@@ -1,8 +1,3 @@
-/**
- * @file MachinePeephole.cpp
- * @brief 该文件实现了机器级窥孔优化，通过局部指令序列替换提高代码质量
- */
-
 #include "passes/MachinePeephole.h"
 #include "Debug.h"
 #include <iostream>
@@ -26,62 +21,67 @@ bool MachinePeephole::runOnBasicBlock(MachineBasicBlock* block) {
 
 bool MachinePeephole::optimizeTrivialArithmetic(MachineBasicBlock* block) {
     bool changed = false;
-    
+
+    // 收集需要替换的指令，避免在遍历时修改
+    std::vector<std::pair<size_t, std::unique_ptr<MachineInstruction>>> replacements;
+
     // 遍历基本块中的所有指令
     for (size_t i = 0; i < block->getInstructionCount(); ++i) {
         auto* instr = block->getInstructions()[i].get();
-        
+
         // 检查是否是加法指令
-        if (instr->getOpcode() == MachineOpcode::ADD && 
+        if (instr->getOpcode() == MachineOpcode::ADD &&
             instr->getNumOperands() >= 3) {
-            
+
             // 检查第三个操作数是否为0的立即数
-            if (instr->getOperand(2).isImmediate() && 
+            if (instr->getOperand(2).isImmediate() &&
                 instr->getOperand(2).getImmediate() == 0) {
-                
+
                 // 创建新的移动指令
                 auto moveInstr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
                 moveInstr->addOperand(instr->getOperand(0)); // 目标寄存器
                 moveInstr->addOperand(instr->getOperand(1)); // 源寄存器
-                
-                // 替换原指令
-                block->removeInstruction(i);
-                block->insertInstruction(i, std::move(moveInstr));
-                
+
+                replacements.emplace_back(i, std::move(moveInstr));
                 trivialArithmeticOptimized++;
                 changed = true;
-                
             }
         }
         // 检查是否是乘法指令
-        else if (instr->getOpcode() == MachineOpcode::MUL && 
+        else if (instr->getOpcode() == MachineOpcode::MUL &&
                  instr->getNumOperands() >= 3) {
-            
+
             // 检查第三个操作数是否为1的立即数
-            if (instr->getOperand(2).isImmediate() && 
+            if (instr->getOperand(2).isImmediate() &&
                 instr->getOperand(2).getImmediate() == 1) {
-                
+
                 // 创建新的移动指令
                 auto moveInstr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
                 moveInstr->addOperand(instr->getOperand(0)); // 目标寄存器
                 moveInstr->addOperand(instr->getOperand(1)); // 源寄存器
-                
-                // 替换原指令
-                block->removeInstruction(i);
-                block->insertInstruction(i, std::move(moveInstr));
-                
+
+                replacements.emplace_back(i, std::move(moveInstr));
                 trivialArithmeticOptimized++;
                 changed = true;
-                
             }
         }
     }
-    
+
+    // 执行替换（从后往前，避免索引问题）
+    for (auto it = replacements.rbegin(); it != replacements.rend(); ++it) {
+        size_t index = it->first;
+        block->removeInstruction(index);
+        block->insertInstruction(index, std::move(it->second));
+    }
+
     return changed;
 }
 
 bool MachinePeephole::optimizeStrengthReduction(MachineBasicBlock* block) {
     bool changed = false;
+
+    // 收集需要替换的指令，避免在遍历时修改
+    std::vector<std::pair<size_t, std::unique_ptr<MachineInstruction>>> replacements;
 
     for (size_t i = 0; i < block->getInstructionCount(); ++i) {
         auto* instr = block->getInstructions()[i].get();
@@ -106,9 +106,7 @@ bool MachinePeephole::optimizeStrengthReduction(MachineBasicBlock* block) {
                         addInstr->addOperand(instr->getOperand(1)); // 源寄存器
                         addInstr->addOperand(instr->getOperand(1)); // 同一个源寄存器
 
-                        block->removeInstruction(i);
-                        block->insertInstruction(i, std::move(addInstr));
-
+                        replacements.emplace_back(i, std::move(addInstr));
                         strengthReductionOptimized++;
                         changed = true;
                     }
@@ -120,9 +118,7 @@ bool MachinePeephole::optimizeStrengthReduction(MachineBasicBlock* block) {
                         shlInstr->addOperand(instr->getOperand(1)); // 源寄存器
                         shlInstr->addOperand(MachineOperand::createImmediate(shiftAmount)); // 移位量
 
-                        block->removeInstruction(i);
-                        block->insertInstruction(i, std::move(shlInstr));
-
+                        replacements.emplace_back(i, std::move(shlInstr));
                         strengthReductionOptimized++;
                         changed = true;
                     }
@@ -146,16 +142,20 @@ bool MachinePeephole::optimizeStrengthReduction(MachineBasicBlock* block) {
                         sarInstr->addOperand(instr->getOperand(1)); // 源寄存器
                         sarInstr->addOperand(MachineOperand::createImmediate(shiftAmount)); // 移位量
 
-                        block->removeInstruction(i);
-                        block->insertInstruction(i, std::move(sarInstr));
-
+                        replacements.emplace_back(i, std::move(sarInstr));
                         strengthReductionOptimized++;
                         changed = true;
                     }
                 }
             }
         }
+    }
 
+    // 执行替换（从后往前，避免索引问题）
+    for (auto it = replacements.rbegin(); it != replacements.rend(); ++it) {
+        size_t index = it->first;
+        block->removeInstruction(index);
+        block->insertInstruction(index, std::move(it->second));
     }
 
     return changed;
@@ -165,7 +165,9 @@ bool MachinePeephole::optimizeArithmeticChains(MachineBasicBlock* block) {
     bool changed = false;
 
     // 查找可以合并的算术运算链
-    for (size_t i = 0; i < block->getInstructionCount() - 1; ++i) {
+    // 使用while循环，因为我们可能会删除指令
+    size_t i = 0;
+    while (i < block->getInstructionCount() - 1) {
         auto* instr1 = block->getInstructions()[i].get();
         auto* instr2 = block->getInstructions()[i + 1].get();
 
@@ -197,9 +199,15 @@ bool MachinePeephole::optimizeArithmeticChains(MachineBasicBlock* block) {
 
                     arithmeticChainOptimized++;
                     changed = true;
+
+                    // 不增加i，因为我们删除了一条指令，需要重新检查当前位置
+                    continue;
                 }
             }
         }
+
+        // 只有在没有进行优化时才增加i
+        ++i;
     }
 
     return changed;
