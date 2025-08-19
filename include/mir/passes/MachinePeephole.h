@@ -29,7 +29,9 @@ public:
                        redundantAddressCalcOptimized(0),
                        strengthReductionOptimized(0),
                        redundantMoveOptimized(0),
-                       arithmeticChainOptimized(0) {}
+                       arithmeticChainOptimized(0),
+                       stackLoadOptimized(0),
+                       indirectCopyOptimized(0) {}
 
     /**
      * @brief 在基本块上运行窥孔优化
@@ -110,6 +112,18 @@ private:
      */
     bool optimizeConstantFolding(MachineBasicBlock* block);
 
+    /**
+     * @brief 栈加载消除优化
+     * 如：STORE [addr], Rx; LOAD Ry, [addr] => STORE [addr], Rx; MOVE Ry, Rx
+     */
+    bool optimizeStackLoads(MachineBasicBlock* block);
+
+    /**
+     * @brief 间接复制消除优化
+     * 如：MOVE A, B; MOVE C, A => MOVE A, B; MOVE C, B
+     */
+    bool optimizeIndirectCopy(MachineBasicBlock* block);
+
     // 辅助方法
 
     /**
@@ -144,12 +158,29 @@ private:
      */
     int getInstructionCost(MachineOpcode opcode) const;
 
+    /**
+     * @brief 检查两个地址操作数是否相同
+     */
+    bool isSameAddress(const MachineOperand& addr1, const MachineOperand& addr2) const;
+
+    /**
+     * @brief 检查指令是否可能修改指定地址
+     */
+    bool mayModifyAddress(const MachineInstruction* instr, const MachineOperand& addr) const;
+
+    /**
+     * @brief 检查寄存器在指定范围内是否被修改
+     */
+    bool isRegisterModified(int reg, MachineBasicBlock* block, size_t start, size_t end) const;
+
     // 统计信息
     mutable int trivialArithmeticOptimized;        ///< 平凡算术优化次数
-    mutable int redundantAddressCalcOptimized;     ///< 冗余地址计算优化次数  
+    mutable int redundantAddressCalcOptimized;     ///< 冗余地址计算优化次数
     mutable int strengthReductionOptimized;        ///< 强度削减优化次数
     mutable int redundantMoveOptimized;           ///< 冗余移动优化次数
     mutable int arithmeticChainOptimized;         ///< 算术链优化次数
+    mutable int stackLoadOptimized;               ///< 栈加载优化次数
+    mutable int indirectCopyOptimized;            ///< 间接复制优化次数
 };
 
 } // namespace MIR

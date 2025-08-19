@@ -4,6 +4,8 @@
 #include "passes/MachinePeephole.h"
 #include "passes/ExpressionDecomposition.h"
 #include "passes/GlobalArrayAccessOptimization.h"
+#include "passes/DeadMachineInstructionElimination.h"
+#include "passes/MachineBlockMerging.h"
 #include <iostream>
 #include <algorithm>
 
@@ -162,10 +164,14 @@ void MIROptimizer::setupPasses() {
     // 2. 表达式分解优化 - 用于减少寄存器压力
     addPass(std::make_unique<ExpressionDecompositionPass>());
 
-    // 3. 窥孔优化 - 局部指令序列优化
-    addPass(std::make_unique<MachinePeephole>());
+    // 3. 死代码消除 - 删除未使用的指令 (暂时禁用)
+    // addPass(std::make_unique<DeadMachineInstructionElimination>());
 
-    // 暂时禁用其他可能导致问题的Pass
+    // 4. 基本块合并 - 减少跳转指令
+    addPass(std::make_unique<MachineBlockMerging>());
+
+    // 5. 窥孔优化 - 局部指令序列优化
+    addPass(std::make_unique<MachinePeephole>());
 }
 
 // 活跃变量分析信息访问

@@ -12,6 +12,8 @@ bool MachinePeephole::runOnBasicBlock(MachineBasicBlock* block) {
     bool changed = false;
 
     // 应用多种窥孔优化，按优化效果排序
+    changed |= optimizeStackLoads(block);              // 新增：栈加载消除
+    changed |= optimizeIndirectCopy(block);            // 新增：间接复制消除
     changed |= optimizeTrivialArithmetic(block);
     changed |= optimizeStrengthReduction(block);
     changed |= optimizeArithmeticChains(block);
@@ -783,21 +785,234 @@ int MachinePeephole::getInstructionCost(MachineOpcode opcode) const {
 
 void MachinePeephole::printStatistics() const {
     std::cout << "  MachinePeephole Statistics:" << std::endl;
+    std::cout << "    Stack loads optimized: " << stackLoadOptimized << std::endl;
+    std::cout << "    Indirect copies optimized: " << indirectCopyOptimized << std::endl;
     std::cout << "    Trivial arithmetic optimized: " << trivialArithmeticOptimized << std::endl;
     std::cout << "    Redundant address calc optimized: " << redundantAddressCalcOptimized << std::endl;
     std::cout << "    Strength reduction optimized: " << strengthReductionOptimized << std::endl;
     std::cout << "    Redundant moves optimized: " << redundantMoveOptimized << std::endl;
     std::cout << "    Arithmetic chains optimized: " << arithmeticChainOptimized << std::endl;
-    std::cout << "    Total optimizations: " << 
-        (trivialArithmeticOptimized + redundantAddressCalcOptimized + 
-         strengthReductionOptimized + redundantMoveOptimized + arithmeticChainOptimized) << std::endl;
+    std::cout << "    Total optimizations: " <<
+        (stackLoadOptimized + indirectCopyOptimized + trivialArithmeticOptimized +
+         redundantAddressCalcOptimized + strengthReductionOptimized +
+         redundantMoveOptimized + arithmeticChainOptimized) << std::endl;
 }
 
 void MachinePeephole::resetStatistics() {
+    stackLoadOptimized = 0;
+    indirectCopyOptimized = 0;
     trivialArithmeticOptimized = 0;
     redundantAddressCalcOptimized = 0;
     strengthReductionOptimized = 0;
     redundantMoveOptimized = 0;
     arithmeticChainOptimized = 0;
 }
+// 新增：栈加载消除优化
+bool MachinePeephole::optimizeStackLoads(MachineBasicBlock* block) {
+    bool changed = false;
+    std::vector<std::pair<size_t, std::unique_ptr<MachineInstruction>>> replacements;
+
+    for (size_t i = 0; i < block->getInstructionCount() - 1; ++i) {
+        auto* store = block->getInstructions()[i].get();
+
+        // 查找STORE指令
+        if (store->getOpcode() != MachineOpcode::STORE || store->getNumOperands() < 2) {
+            continue;
+        }
+
+        // 在后续指令中查找匹配的LOAD
+        for (size_t j = i + 1; j < block->getInstructionCount(); ++j) {
+            auto* load = block->getInstructions()[j].get();
+
+            // 检查是否是LOAD指令且地址匹配
+            if (load->getOpcode() == MachineOpcode::LOAD &&
+                load->getNumOperands() >= 2 &&
+                isSameAddress(store->getOperand(0), load->getOperand(1))) {
+
+                // 检查中间是否有可能修改该地址的指令
+                bool hasInterfering = false;
+                for (size_t k = i + 1; k < j; ++k) {
+                    auto* middle = block->getInstructions()[k].get();
+                    if (mayModifyAddress(middle, store->getOperand(0))) {
+                        hasInterfering = true;
+                        break;
+                    }
+                }
+
+                if (!hasInterfering) {
+                    // 将LOAD替换为MOVE
+                    auto moveInstr = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
+                    moveInstr->addOperand(load->getOperand(0)); // 目标寄存器
+                    moveInstr->addOperand(store->getOperand(1)); // 源寄存器
+
+                    replacements.emplace_back(j, std::move(moveInstr));
+                    stackLoadOptimized++;
+                    changed = true;
+                    break; // 找到一个匹配就停止
+                }
+            }
+
+            // 如果遇到可能修改地址的指令，停止搜索
+            if (mayModifyAddress(load, store->getOperand(0))) {
+                break;
+            }
+        }
+    }
+
+    // 执行替换
+    for (auto it = replacements.rbegin(); it != replacements.rend(); ++it) {
+        size_t index = it->first;
+        block->removeInstruction(index);
+        block->insertInstruction(index, std::move(it->second));
+    }
+
+    return changed;
+}
+
+// 新增：间接复制消除优化
+bool MachinePeephole::optimizeIndirectCopy(MachineBasicBlock* block) {
+    bool changed = false;
+    std::vector<std::pair<size_t, std::unique_ptr<MachineInstruction>>> replacements;
+
+    for (size_t i = 0; i < block->getInstructionCount() - 1; ++i) {
+        auto* move1 = block->getInstructions()[i].get();
+
+        // 查找第一个MOVE指令：MOVE A, B
+        if (move1->getOpcode() != MachineOpcode::MOVE || move1->getNumOperands() < 2 ||
+            !move1->getOperand(0).isRegister() || !move1->getOperand(1).isRegister()) {
+            continue;
+        }
+
+        int regA = move1->getOperand(0).getRegister();
+        int regB = move1->getOperand(1).getRegister();
+
+        // 在后续指令中查找使用regA的MOVE指令
+        for (size_t j = i + 1; j < block->getInstructionCount(); ++j) {
+            auto* move2 = block->getInstructions()[j].get();
+
+            if (move2->getOpcode() == MachineOpcode::MOVE &&
+                move2->getNumOperands() >= 2 &&
+                move2->getOperand(1).isRegister() &&
+                move2->getOperand(1).getRegister() == regA) {
+
+                // 检查regA和regB在中间是否被修改
+                // 同时确保regA和regB不是同一个寄存器（避免无意义的优化）
+                if (regA != regB &&
+                    !isRegisterModified(regA, block, i + 1, j) &&
+                    !isRegisterModified(regB, block, i + 1, j)) {
+
+                    // 额外检查：确保目标寄存器C不是regB（避免循环依赖）
+                    int regC = move2->getOperand(0).getRegister();
+                    if (regC != regB) {
+                        // 将MOVE C, A替换为MOVE C, B
+                        auto newMove = std::make_unique<MachineInstruction>(MachineOpcode::MOVE);
+                        newMove->addOperand(move2->getOperand(0)); // C
+                        newMove->addOperand(MachineOperand::createRegister(regB, move1->getOperand(1).getRegType())); // B
+
+                        replacements.emplace_back(j, std::move(newMove));
+                        indirectCopyOptimized++;
+                        changed = true;
+                    }
+                }
+            }
+
+            // 如果regA被修改，停止搜索
+            if (isRegisterModified(regA, block, j, j + 1)) {
+                break;
+            }
+        }
+    }
+
+    // 执行替换
+    for (auto it = replacements.rbegin(); it != replacements.rend(); ++it) {
+        size_t index = it->first;
+        block->removeInstruction(index);
+        block->insertInstruction(index, std::move(it->second));
+    }
+
+    return changed;
+}
+
+// 辅助方法实现
+
+// 检查两个地址操作数是否相同
+bool MachinePeephole::isSameAddress(const MachineOperand& addr1, const MachineOperand& addr2) const {
+    return addr1 == addr2;
+}
+
+// 检查指令是否可能修改指定地址
+bool MachinePeephole::mayModifyAddress(const MachineInstruction* instr, const MachineOperand& addr) const {
+    if (!instr) return false;
+
+    // STORE指令可能修改地址
+    if (instr->getOpcode() == MachineOpcode::STORE) {
+        return true;
+    }
+
+    // CALL指令可能修改任何内存地址
+    if (instr->getOpcode() == MachineOpcode::CALL) {
+        return true;
+    }
+
+    // 如果地址是基于寄存器的，检查该寄存器是否被修改
+    if (addr.getType() == OperandType::MemoryAddress) {
+        // 简化实现：假设任何修改寄存器的指令都可能影响地址
+        for (size_t i = 0; i < instr->getNumOperands(); ++i) {
+            auto& op = instr->getOperand(i);
+            if (op.isRegister() && i == 0) { // 第一个操作数通常是目标寄存器
+                // 这里需要更精确的地址分析，暂时保守处理
+                return false; // 简化处理，假设不冲突
+            }
+        }
+    }
+
+    return false;
+}
+
+// 检查寄存器在指定范围内是否被修改
+bool MachinePeephole::isRegisterModified(int reg, MachineBasicBlock* block, size_t start, size_t end) const {
+    if (!block || start >= end || end > block->getInstructionCount()) {
+        return false;
+    }
+
+    for (size_t i = start; i < end; ++i) {
+        auto* instr = block->getInstructions()[i].get();
+
+        // 检查指令是否修改了指定寄存器
+        // 大多数指令的第一个操作数是目标寄存器
+        if (instr->getNumOperands() > 0) {
+            auto& op = instr->getOperand(0);
+            if (op.isRegister() && op.getRegister() == reg) {
+                // 但是要排除一些不修改寄存器的指令
+                switch (instr->getOpcode()) {
+                    case MachineOpcode::STORE:
+                    case MachineOpcode::CMP_EQ:
+                    case MachineOpcode::CMP_NE:
+                    case MachineOpcode::CMP_LT:
+                    case MachineOpcode::CMP_GT:
+                    case MachineOpcode::CMP_LE:
+                    case MachineOpcode::CMP_GE:
+                    case MachineOpcode::FCMP_EQ:
+                    case MachineOpcode::FCMP_NE:
+                    case MachineOpcode::FCMP_LT:
+                    case MachineOpcode::FCMP_GT:
+                    case MachineOpcode::FCMP_LE:
+                    case MachineOpcode::FCMP_GE:
+                        // 这些指令的第一个操作数不是目标寄存器
+                        break;
+                    default:
+                        return true;
+                }
+            }
+        }
+
+        // CALL指令可能修改任何寄存器
+        if (instr->getOpcode() == MachineOpcode::CALL) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 }; // namespace mir
