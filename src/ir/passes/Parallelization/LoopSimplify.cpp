@@ -284,8 +284,10 @@ bool LoopSimplifyPass::ensurePreheader(Loop* loop, sysy::Function* function) {
     for (auto pred : externalPreds) {
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      重定向: " + pred->getName() + " -> " + preheader->getName());
         redirectBranches(pred, header, preheader);
-        updatePhiNodes(pred, preheader, header);
     }
+
+    // 统一处理所有PHI节点的外部incoming值
+    updatePhiNodesForPreheader(externalPreds, preheader, header);
 
     // preheader跳转到header - 使用IRBuilder创建无条件分支
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    创建preheader到header的分支");
@@ -738,6 +740,77 @@ void LoopSimplifyPass::updatePhiNodesForDedicatedExit(const std::vector<sysy::Ba
             }
         }
     }
+}
+
+void LoopSimplifyPass::updatePhiNodesForPreheader(const std::vector<sysy::BasicBlock*>& externalPreds,
+                                                  sysy::BasicBlock* preheader, sysy::BasicBlock* header) {
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    统一处理PHI节点的外部incoming值...");
+
+    // 为每个PHI节点收集来自外部前驱的值
+    for (auto& inst : header->getInstructions()) {
+        if (auto* phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
+            std::vector<sysy::Value*> externalValues;
+            std::vector<int> indicesToRemove;
+
+            // 收集来自外部前驱的所有incoming值
+            for (int i = 0; i < phi->getNumIncomings(); ++i) {
+                sysy::BasicBlock* incomingBlock = phi->getIncomingBlock(i);
+                if (std::find(externalPreds.begin(), externalPreds.end(), incomingBlock) != externalPreds.end()) {
+                    externalValues.push_back(phi->getIncomingValue(i));
+                    indicesToRemove.push_back(i);
+                }
+            }
+
+            if (!externalValues.empty()) {
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      PHI节点有 " + std::to_string(externalValues.size()) + " 个外部incoming值");
+
+                // 移除所有外部incoming值（从后往前删除以避免索引问题）
+                for (int i = indicesToRemove.size() - 1; i >= 0; --i) {
+                    phi->removeIncoming(indicesToRemove[i]);
+                }
+
+                // 确定要添加的值
+                sysy::Value* valueToAdd = nullptr;
+
+                if (externalValues.size() == 1) {
+                    // 只有一个外部值，直接使用
+                    valueToAdd = externalValues[0];
+                    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      使用单一外部值");
+                } else {
+                    // 多个外部值，检查是否都相同
+                    bool allSame = true;
+                    for (size_t i = 1; i < externalValues.size(); ++i) {
+                        if (externalValues[i] != externalValues[0]) {
+                            allSame = false;
+                            break;
+                        }
+                    }
+
+                    if (allSame) {
+                        // 所有值都相同，使用第一个
+                        valueToAdd = externalValues[0];
+                        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      所有外部值相同，使用第一个");
+                    } else {
+                        // 值不同，需要在preheader中创建PHI节点来合并
+                        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      外部值不同，在preheader中创建PHI节点");
+
+                        auto* mergedPhi = new sysy::PhiInst(phi->getType(), preheader, "");
+                        for (size_t i = 0; i < externalValues.size(); ++i) {
+                            mergedPhi->addIncoming(externalValues[i], externalPreds[i]);
+                        }
+                        preheader->getInstructions().emplace_back(mergedPhi);
+                        valueToAdd = mergedPhi;
+                    }
+                }
+
+                // 添加来自preheader的新incoming值
+                phi->addIncoming(valueToAdd, preheader);
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      添加来自preheader的incoming值");
+            }
+        }
+    }
+
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    PHI节点处理完成");
 }
 
 } // namespace IRpass
