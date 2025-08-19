@@ -725,6 +725,15 @@ void ZextInst::print(std::ostream &os) const {
     printOperand(os, val) << " to " << *getTargetType();
 }
 
+void BitCastInst::print(std::ostream &os) const {
+    if (hasName()) {
+        os << '%' << getName() << " = ";
+    }
+    auto val = getValue();
+    os << "bitcast " << *val->getType() << " ";
+    printOperand(os, val) << " to " << *getTargetType();
+}
+
 void UnreachableInst::print(std::ostream &os) const {
   os << "unreachable";
 }

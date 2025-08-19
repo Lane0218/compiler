@@ -405,7 +405,8 @@ public:
         kPhi = 0x1UL << 46,
         kZext = 0x1UL << 47,
         kMemset = 0x1UL << 48,
-        kUnreachable = 0x1UL << 49,
+        kBitCast = 0x1UL << 49,
+        kUnreachable = 0x1UL << 50,
     };
 
 protected:
@@ -1649,6 +1650,39 @@ public:
     }
     void print(std::ostream &os) const override;
 }; // class ZextInst
+
+//! Bitcast instruction: bitcast a value to another type with the same bit width
+class BitCastInst : public Instruction {
+    friend class IRBuilder;
+protected:
+    BitCastInst(Value *value, Type *targetType, BasicBlock *parent = nullptr, const std::string &name = "")
+        : Instruction(kBitCast, targetType, parent, name)
+    {
+        addOperand(value);
+    }
+public:
+    static bool classof(const Value *value) {
+        return value->getKind() == kBitCast;
+    }
+
+    static BitCastInst* create(Value *value, Type *targetType, BasicBlock *parent = nullptr, const std::string &name = "") {
+        return new BitCastInst(value, targetType, parent, name);
+    }
+
+    Value* getValue() const {
+        return getOperand(0);
+    }
+
+    Type* getSourceType() const {
+        return getValue()->getType();
+    }
+
+    Type* getTargetType() const {
+        return getType();
+    }
+
+    void print(std::ostream &os) const override;
+}; // class BitCastInst
 
 class UnreachableInst : public Instruction {
     friend class IRBuilder;

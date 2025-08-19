@@ -328,6 +328,13 @@ public:
     block->getInstructions().emplace(position, inst);
     return inst;
 }
+
+  BitCastInst *createBitCast(Value *value, Type *targetType, const std::string &name = "") {
+    auto inst = new BitCastInst(value, targetType, block, name);
+    assert(inst);
+    block->getInstructions().emplace(position, inst);
+    return inst;
+  }
 UnreachableInst* createUnreachableInst() {
   auto inst = new UnreachableInst(block);
   assert(inst);
