@@ -4,7 +4,6 @@
 #include <iostream>
 #include <algorithm>
 #include <set>
-#include <set>
 
 namespace IRpass {
 
@@ -12,30 +11,20 @@ bool LoopSimplifyPass::runOnTarget(sysy::Function* function) {
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n========== [LoopSimplify] 开始处理函数 ==========");
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 函数名: " + function->getName());
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 基本块数量: " + std::to_string(function->getBasicBlocks().size()));
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n========== [LoopSimplify] 开始处理函数 ==========");
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 函数名: " + function->getName());
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 基本块数量: " + std::to_string(function->getBasicBlocks().size()));
 
     // 打印函数的基本块信息
     //printFunctionInfo(function);
-    //printFunctionInfo(function);
 
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n[LoopSimplify] 步骤1: 初始化循环分析...");
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n[LoopSimplify] 步骤1: 初始化循环分析...");
     if (!initializeAnalysis(function)) {
-        Utils::Debug::error(Utils::DebugCategory::IR_OPT, "[LoopSimplify] ❌ 循环分析初始化失败");
         Utils::Debug::error(Utils::DebugCategory::IR_OPT, "[LoopSimplify] ❌ 循环分析初始化失败");
         return false;
     }
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] ✅ 循环分析初始化成功");
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] ✅ 循环分析初始化成功");
 
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n[LoopSimplify] 步骤2: 开始循环规范化...");
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n[LoopSimplify] 步骤2: 开始循环规范化...");
     bool result = simplifyAllLoops(function);
 
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n========== [LoopSimplify] 处理完成 ==========");
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 结果: " + std::string(result ? "✅ 成功" : "❌ 无变化"));
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n========== [LoopSimplify] 处理完成 ==========");
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 结果: " + std::string(result ? "✅ 成功" : "❌ 无变化"));
     return result;
@@ -56,39 +45,20 @@ bool LoopSimplifyPass::initializeAnalysis(sysy::Function* function) {
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 直接创建LoopAnalysis结果: " + std::string(loopInfo_ ? "成功" : "失败"));
         return loopInfo_ != nullptr;
     }
-    // 使用PassInfo中的循环分析信息
-    if (passInfo) {
-        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 使用PassInfo获取循环分析信息...");
-        passInfo->ensureFresh(function);
-        loopInfo_ = passInfo->getLoopInfo(function);
-        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] LoopInfo获取结果: " + std::string(loopInfo_ ? "成功" : "失败"));
-        return loopInfo_ != nullptr;
-    } else {
-        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] PassInfo为空，尝试直接创建LoopAnalysis...");
-        LoopAnalysis analyzer;
-        loopInfo_ = analyzer.build(function);
-        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 直接创建LoopAnalysis结果: " + std::string(loopInfo_ ? "成功" : "失败"));
-        return loopInfo_ != nullptr;
-    }
 }
 
 bool LoopSimplifyPass::simplifyAllLoops(sysy::Function* function) {
     auto loops = loopInfo_->getLoops();
     if (loops.empty()) {
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] ❌ 未发现任何循环");
-        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] ❌ 未发现任何循环");
         return false;
     }
 
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] ✅ 发现 " + std::to_string(loops.size()) + " 个循环");
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] ✅ 发现 " + std::to_string(loops.size()) + " 个循环");
 
     // 打印所有循环的详细信息
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n--- 循环详细信息 ---");
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n--- 循环详细信息 ---");
     for (size_t i = 0; i < loops.size(); i++) {
-        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n循环 " + std::to_string(i) + ":");
-        //printLoopInfo(loops[i]);
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n循环 " + std::to_string(i) + ":");
         //printLoopInfo(loops[i]);
     }
@@ -97,58 +67,42 @@ bool LoopSimplifyPass::simplifyAllLoops(sysy::Function* function) {
 
     // 从内层到外层处理循环 - 使用简单的深度计算
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n[LoopSimplify] 步骤2.1: 按深度排序循环...");
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n[LoopSimplify] 步骤2.1: 按深度排序循环...");
     std::sort(loops.begin(), loops.end(), [this](Loop* a, Loop* b) {
         int depthA = getLoopDepth(a);
         int depthB = getLoopDepth(b);
-        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  比较循环深度: " + a->header->getName() + "(" + std::to_string(depthA) + ") vs " + b->header->getName() + "(" + std::to_string(depthB) + ")");
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  比较循环深度: " + a->header->getName() + "(" + std::to_string(depthA) + ") vs " + b->header->getName() + "(" + std::to_string(depthB) + ")");
         return depthA > depthB;
     });
 
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n[LoopSimplify] 步骤2.2: 开始逐个规范化循环...");
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n[LoopSimplify] 步骤2.2: 开始逐个规范化循环...");
     for (size_t i = 0; i < loops.size(); i++) {
-        // 在处理每个循环之前清理无效指针
-        cleanupInvalidPointers(function);
-
         // 在处理每个循环之前清理无效指针
         cleanupInvalidPointers(function);
 
         auto* loop = loops[i];
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n--- 处理循环 " + std::to_string(i) + ": " + loop->header->getName() + " ---");
-        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n--- 处理循环 " + std::to_string(i) + ": " + loop->header->getName() + " ---");
 
-        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 步骤2.2." + std::to_string(i+1) + ".1: 确保preheader...");
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 步骤2.2." + std::to_string(i+1) + ".1: 确保preheader...");
         if (ensurePreheader(loop, function)) {
             Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  ✅ preheader处理完成");
-            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  ✅ preheader处理完成");
             changed = true;
         } else {
             Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  ⚪ preheader无需处理");
-            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  ⚪ preheader无需处理");
         }
 
-        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 步骤2.2." + std::to_string(i+1) + ".2: 确保单一latch...");
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 步骤2.2." + std::to_string(i+1) + ".2: 确保单一latch...");
         if (ensureSingleLatch(loop, function)) {
             Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  ✅ latch处理完成");
-            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  ✅ latch处理完成");
             changed = true;
         } else {
-            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  ⚪ latch无需处理");
             Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  ⚪ latch无需处理");
         }
 
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 步骤2.2." + std::to_string(i+1) + ".3: 确保专用出口...");
-        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] 步骤2.2." + std::to_string(i+1) + ".3: 确保专用出口...");
         if (ensureDedicatedExits(loop, function)) {
-            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  ✅ 出口处理完成");
             Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  ✅ 出口处理完成");
             changed = true;
         } else {
-            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  ⚪ 出口无需处理");
             Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  ⚪ 出口无需处理");
         }
     }
@@ -172,16 +126,11 @@ bool LoopSimplifyPass::containsBlock(Loop* loop, sysy::BasicBlock* block) {
     if (!loop || !block) {
         return false;
     }
-    if (!loop || !block) {
-        return false;
-    }
     return loop->blocks.find(block) != loop->blocks.end();
 }
 
 // 调试打印方法实现
 void LoopSimplifyPass::printFunctionInfo(sysy::Function* function) {
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n--- 函数基本信息 ---");
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "基本块列表:");
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n--- 函数基本信息 ---");
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "基本块列表:");
 
@@ -215,41 +164,6 @@ void LoopSimplifyPass::printLoopInfo(Loop* loop, int depth) {
             printLoopInfo(child, depth + 1);
         }
     }
-}
-
-// 清理基本块的前驱/后继列表中的无效指针
-void LoopSimplifyPass::cleanupInvalidPointers(sysy::Function* function) {
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  清理无效指针...");
-
-    // 收集所有有效的基本块指针
-    std::set<sysy::BasicBlock*> validBlocks;
-    for (auto& block : function->getBasicBlockList()) {
-        validBlocks.insert(block.get());
-    }
-
-    for (auto& block : function->getBasicBlockList()) {
-        // 清理前驱列表
-        auto& predecessors = block->getPredecessors();
-        predecessors.erase(
-            std::remove_if(predecessors.begin(), predecessors.end(),
-                [&validBlocks](sysy::BasicBlock* pred) {
-                    return pred == nullptr || validBlocks.find(pred) == validBlocks.end();
-                }),
-            predecessors.end()
-        );
-
-        // 清理后继列表
-        auto& successors = block->getSuccessors();
-        successors.erase(
-            std::remove_if(successors.begin(), successors.end(),
-                [&validBlocks](sysy::BasicBlock* succ) {
-                    return succ == nullptr || validBlocks.find(succ) == validBlocks.end();
-                }),
-            successors.end()
-        );
-    }
-
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  ✅ 无效指针清理完成");
 }
 
 // 清理基本块的前驱/后继列表中的无效指针
@@ -354,7 +268,6 @@ bool LoopSimplifyPass::ensurePreheader(Loop* loop, sysy::Function* function) {
 
     if (externalPreds.size() <= 1) {
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    ✅ 已满足preheader条件");
-        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    ✅ 已满足preheader条件");
         return false; // 已经满足条件
     }
 
@@ -388,7 +301,6 @@ bool LoopSimplifyPass::ensureSingleLatch(Loop* loop, sysy::Function* function) {
     std::vector<sysy::BasicBlock*> latches;
 
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    检查循环latch...");
-    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    检查循环latch...");
 
     // 收集所有latch
     for (auto pred : header->getPredecessors()) {
@@ -419,13 +331,11 @@ bool LoopSimplifyPass::ensureSingleLatch(Loop* loop, sysy::Function* function) {
 
     if (latches.size() <= 1) {
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    ✅ 已满足单一latch条件");
-        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    ✅ 已满足单一latch条件");
         return false; // 已经满足条件
     }
 
     Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    ⚠️  需要创建统一latch");
 
-    // 创建统一latch - 尝试在exit块之前插入
     // 创建统一latch - 尝试在exit块之前插入
     std::string name = header->getName() + ".latch";
     sysy::BasicBlock* exitBlock = nullptr;
@@ -615,9 +525,6 @@ bool LoopSimplifyPass::ensureDedicatedExits(Loop* loop, sysy::Function* function
             // 更新PHI节点：移除所有exiting blocks，添加专用出口
             updatePhiNodesForDedicatedExit(exitingBlocks, dedicatedExit, exitBlock);
 
-            // 更新PHI节点：移除所有exiting blocks，添加专用出口
-            updatePhiNodesForDedicatedExit(exitingBlocks, dedicatedExit, exitBlock);
-
             // 专用出口跳转到原出口 - 使用IRBuilder创建无条件分支
             sysy::IRBuilder builder(dedicatedExit);
             builder.createUncondBrInst(exitBlock, {});
@@ -626,12 +533,7 @@ bool LoopSimplifyPass::ensureDedicatedExits(Loop* loop, sysy::Function* function
             exitBlock->addPredecessor(dedicatedExit);
             dedicatedExit->addSuccessor(exitBlock);
 
-            // 手动添加前驱/后继关系
-            exitBlock->addPredecessor(dedicatedExit);
-            dedicatedExit->addSuccessor(exitBlock);
-
             changed = true;
-            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] Created dedicated exit: " + name);
             Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[LoopSimplify] Created dedicated exit: " + name);
         }
     }
@@ -642,32 +544,6 @@ bool LoopSimplifyPass::ensureDedicatedExits(Loop* loop, sysy::Function* function
 sysy::BasicBlock* LoopSimplifyPass::createNewBasicBlock(const std::string& name, sysy::Function* function) {
     auto bb = new sysy::BasicBlock(name);
     return function->addBasicBlock(bb);
-}
-
-sysy::BasicBlock* LoopSimplifyPass::createNewBasicBlockBefore(const std::string& name, sysy::Function* function, sysy::BasicBlock* beforeBlock) {
-    auto bb = new sysy::BasicBlock(name);
-    auto newBlock = function->addBasicBlock(bb);
-
-    // 如果指定了beforeBlock，重新排列基本块顺序
-    if (beforeBlock) {
-        std::vector<sysy::BasicBlock*> newOrder;
-
-        // 收集所有基本块，将新块插入到beforeBlock之前
-        for (auto& block : function->getBasicBlocks()) {
-            if (block.get() == beforeBlock) {
-                newOrder.push_back(newBlock);  // 先添加新块
-            }
-            if (block.get() != newBlock) {  // 跳过新块（已经添加过了）
-                newOrder.push_back(block.get());
-            }
-        }
-
-        // 重新排列基本块
-        function->reorderBasicBlocks(newOrder);
-        std::cout << "    ✅ 新基本块 " << name << " 已插入到 " << beforeBlock->getName() << " 之前" << std::endl;
-    }
-
-    return newBlock;
 }
 
 void LoopSimplifyPass::redirectBranches(sysy::BasicBlock* from, sysy::BasicBlock* oldTarget,
@@ -808,57 +684,6 @@ void LoopSimplifyPass::updatePhiNodes(sysy::BasicBlock* oldPred, sysy::BasicBloc
                     phi->addIncoming(value, newPred);
                     break; // 只处理第一个匹配的
                 }
-            }
-        }
-    }
-}
-
-void LoopSimplifyPass::updatePhiNodesForDedicatedExit(const std::vector<sysy::BasicBlock*>& exitingBlocks,
-                                                     sysy::BasicBlock* dedicatedExit, sysy::BasicBlock* exitBlock) {
-    // 为专用出口创建PHI节点来合并来自多个exiting blocks的值
-    std::map<sysy::PhiInst*, sysy::PhiInst*> exitPhiToDedicatedPhi;
-
-    for (auto& inst : exitBlock->getInstructions()) {
-        if (auto* exitPhi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
-            // 在专用出口中创建对应的PHI节点
-            auto dedicatedPhi = new sysy::PhiInst(exitPhi->getType(), dedicatedExit, "");
-
-            // 收集来自exiting blocks的值
-            std::vector<std::pair<sysy::Value*, sysy::BasicBlock*>> incomingValues;
-            for (auto exitingBlock : exitingBlocks) {
-                for (int i = 0; i < exitPhi->getNumIncomings(); ++i) {
-                    if (exitPhi->getIncomingBlock(i) == exitingBlock) {
-                        incomingValues.push_back({exitPhi->getIncomingValue(i), exitingBlock});
-                    }
-                }
-            }
-
-            // 添加incoming values到专用出口的PHI节点
-            for (auto& [value, block] : incomingValues) {
-                dedicatedPhi->addIncoming(value, block);
-            }
-
-            // 将专用出口的PHI节点添加到基本块
-            dedicatedExit->getInstructions().emplace_back(dedicatedPhi);
-            exitPhiToDedicatedPhi[exitPhi] = dedicatedPhi;
-        }
-    }
-
-    // 更新原出口的PHI节点：移除所有exiting blocks，添加专用出口
-    for (auto& inst : exitBlock->getInstructions()) {
-        if (auto* exitPhi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
-            // 移除所有来自exiting blocks的incoming
-            for (auto exitingBlock : exitingBlocks) {
-                for (int i = exitPhi->getNumIncomings() - 1; i >= 0; --i) {
-                    if (exitPhi->getIncomingBlock(i) == exitingBlock) {
-                        exitPhi->removeIncoming(i);
-                    }
-                }
-            }
-
-            // 添加来自专用出口的incoming
-            if (exitPhiToDedicatedPhi.count(exitPhi)) {
-                exitPhi->addIncoming(exitPhiToDedicatedPhi[exitPhi], dedicatedExit);
             }
         }
     }
