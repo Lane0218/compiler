@@ -69,9 +69,9 @@ bool ARMPostRegAllocInstructionCombining::combineInstructions(ARMBasicBlock* bb)
     }
     
     // 2. 优化被其他指令分隔的相关MOV指令
-    if (optimizeNonAdjacentMoves(bb)) {
-        changed = true;
-    }
+    //if (optimizeNonAdjacentMoves(bb)) {
+        //changed = true;
+    //}
     
     // 3. 优化栈操作周围的寄存器传输
     if (optimizeRegisterTransferAroundStackOps(bb)) {
@@ -79,9 +79,9 @@ bool ARMPostRegAllocInstructionCombining::combineInstructions(ARMBasicBlock* bb)
     }
 
     // 4. 优化ARM寻址模式 (在寄存器分配后进行，因为需要看到最终的物理寄存器)
-    if (optimizeAddressingModes(bb)) {
-        changed = true;
-    }
+    //if (optimizeAddressingModes(bb)) {
+        //changed = true;
+    //}
     
     // 5. 相邻指令合并
     bool adjacentChanged = true;
@@ -100,13 +100,9 @@ bool ARMPostRegAllocInstructionCombining::combineInstructions(ARMBasicBlock* bb)
             auto armInst1 = static_cast<ARMInstruction*>(inst1.get());
             auto armInst2 = static_cast<ARMInstruction*>(inst2.get());
             
-            // 尝试合并MOV指令
-            std::unique_ptr<ARMInstruction> combined = tryCombinemovInstructions(armInst1, armInst2);
+        
+            auto combined = tryCombineMemoryInstructions(armInst1, armInst2);
             
-            if (!combined) {
-                // 如果MOV指令合并失败，尝试合并内存指令
-                combined = tryCombineMemoryInstructions(armInst1, armInst2);
-            }
             
             if (combined) {
                 // 合并成功，用新指令替换两条原指令
@@ -381,7 +377,7 @@ std::unique_ptr<ARMInstruction> ARMPostRegAllocInstructionCombining::tryCombineM
             inst1Mem.getValue() == inst2Mem.getValue()) {
 
             // 如果是访问连续的内存位置的32位寄存器（相差4字节）
-            if (abs(inst1Mem.getOffset() - inst2Mem.getOffset()) == 4) {
+            if (abs(inst1Mem.getOffset() - inst2Mem.getOffset()) == 8) {
                 // 创建LDP或STP指令
                 ARMInstrType newType = (inst1->getType() == ARMInstrType::LDR) ?
                                        ARMInstrType::LDP : ARMInstrType::STP;

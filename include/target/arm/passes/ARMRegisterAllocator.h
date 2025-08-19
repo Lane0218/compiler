@@ -350,7 +350,21 @@ private:
     // isCrossCallLiveFP 已删除，合并到 isCrossCallLive() 中
 
     // ===== 溢出处理 =====
-    
+
+    // *** 溢出候选选择优化相关数据结构 ***
+    struct SpillCandidate {
+        int vreg;
+        double useFrequency;     // 使用频率
+        int lifetimeLength;      // 生命周期长度
+        double spillCost;        // 溢出成本
+        int interfereDegree;     // 干涉度数
+
+        double calculateScore() const {
+            // 综合评分：越小越适合溢出
+            return spillCost / (lifetimeLength + 1.0);
+        }
+    };
+
     /**
      * @brief 处理单个寄存器溢出
      *
@@ -369,6 +383,44 @@ private:
      * @param spilledVRegs 需要插入load/store指令的所有溢出寄存器集合
      */
     void insertSpillInstructions(ARMFunction* func, const std::set<int>& spilledVRegs);
+
+    // *** 新增：溢出候选选择优化相关方法 ***
+
+    /**
+     * @brief 统计虚拟寄存器的使用和定义频率
+     * @param func ARM函数
+     */
+    void collectVRegUsageStatistics(ARMFunction* func);
+
+    /**
+     * @brief 计算虚拟寄存器的使用频率
+     * @param vreg 虚拟寄存器ID
+     * @return 使用频率
+     */
+    double calculateUseFrequency(int vreg) const;
+
+    /**
+     * @brief 计算虚拟寄存器的生命周期长度
+     * @param vreg 虚拟寄存器ID
+     * @param func ARM函数
+     * @return 生命周期长度（指令数）
+     */
+    int calculateLifetimeLength(int vreg, ARMFunction* func) const;
+
+    /**
+     * @brief 计算虚拟寄存器的溢出成本
+     * @param vreg 虚拟寄存器ID
+     * @return 溢出成本
+     */
+    double calculateSpillCost(int vreg) const;
+
+    /**
+     * @brief 智能选择溢出候选
+     * @param remaining 剩余的高度数节点
+     * @param isFloatReg 是否为浮点寄存器
+     * @return 按优先级排序的溢出候选列表
+     */
+    std::vector<SpillCandidate> selectBestSpillCandidates(const std::set<int>& remaining, bool isFloatReg) const;
 
 
 
@@ -475,6 +527,10 @@ private:
     std::set<int> precoloredVRegs;                              // 预着色的虚拟寄存器集合
     std::unordered_map<int, int> argumentVRegMapping;           // 参数虚拟寄存器到物理寄存器的映射
     std::unordered_map<int, std::set<int>> physicalRegConflicts; // 虚拟寄存器与物理寄存器的冲突关系
+
+    // *** 新增：溢出候选选择优化相关成员变量 ***
+    std::unordered_map<int, int> vregUseCount;    // 虚拟寄存器使用次数统计
+    std::unordered_map<int, int> vregDefCount;    // 虚拟寄存器定义次数统计
 
 };
 

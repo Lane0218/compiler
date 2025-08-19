@@ -36,7 +36,7 @@ private:
     void dynamicUnroll(Loop* loop, sysy::Function* func);
 
     bool isConstBound(Loop* loop);
-    void runInnerToOuter(Loop* loop, sysy::Function* func);
+    bool runInnerToOuter(Loop* loop, sysy::Function* func);
     int getBestUnrollFactor(Loop* loop);
     int estimateTripCount(Loop* loop);
 

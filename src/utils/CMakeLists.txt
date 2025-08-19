@@ -11,7 +11,6 @@ set(UTILS_HEADERS
     ${CMAKE_SOURCE_DIR}/include/utils/Debug.h
     ${CMAKE_SOURCE_DIR}/include/utils/Error.h
     ${CMAKE_SOURCE_DIR}/include/utils/Register.h
-    ${CMAKE_SOURCE_DIR}/include/utils/ParallelRuntime.h
 )
 
 # 创建静态库
