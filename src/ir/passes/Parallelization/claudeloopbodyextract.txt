@@ -1,0 +1,474 @@
+// 修复后的关键方法实现
+
+void LoopBodyExtractPass::copyLoopBodyToFunction(const ParallelizationInfo& parallelInfo) {
+    ExtractedParallelLoopInfo* extractInfo = findExtractedLoopInfo(parallelInfo.loop.header);
+    if (!extractInfo) {
+        std::cout << "[LoopBodyExtract] 错误: 找不到对应的提取信息" << std::endl;
+        return;
+    }
+
+    std::cout << "[LoopBodyExtract] 开始复制循环体到函数（增强版）" << std::endl;
+
+    Function* targetFunc = extractInfo->extractedFunc;
+    Function* sourceFunc = parallelInfo.loop.header->getParent();
+    GlobalValue* payload = extractInfo->payload;
+
+    // 1. 预处理：构建完整的值映射表，包括全局变量和常量
+    std::map<Value*, Value*> completeValueMap;
+    
+    // 1.1 映射全局变量和常量（这些在新函数中直接可用）
+    Module* module = sourceFunc->getParent();
+    for (auto& global : module->getGlobalValues()) {
+        completeValueMap[global.get()] = global.get(); // 全局变量在新函数中直接可用
+    }
+
+    // 1.2 映射函数参数（如果原循环中用到了函数参数）
+    const auto& sourceArgs = sourceFunc->getArguments();
+    for (const auto& arg : sourceArgs) {
+        // 函数参数需要通过payload传递，这里先标记
+        // 实际映射在后面的payload处理中完成
+    }
+
+    // 2. 构建需要移动的基本块列表（按正确顺序）
+    std::vector<BasicBlock*> blocksToMove;
+    std::set<BasicBlock*> loopBlockSet(parallelInfo.loop.blocks.begin(), parallelInfo.loop.blocks.end());
+    
+    // 确保循环头在第一位
+    blocksToMove.push_back(parallelInfo.loop.header);
+    for (BasicBlock* block : parallelInfo.loop.blocks) {
+        if (block != parallelInfo.loop.header) {
+            blocksToMove.push_back(block);
+        }
+    }
+
+    // 3. 执行基本块移动
+    std::cout << "[LoopBodyExtract] 准备移动 " << blocksToMove.size() << " 个基本块" << std::endl;
+    
+    BasicBlockMoveRequest moveRequest;
+    moveRequest.sourceFunc = sourceFunc;
+    moveRequest.targetFunc = targetFunc;
+    moveRequest.blocksToMove = blocksToMove;
+    moveRequest.insertAfter = nullptr;
+    moveRequest.preserveOrder = true;
+
+    BasicBlockMoveResult moveResult = moveBasicBlocks(moveRequest);
+
+    if (!moveResult.success) {
+        std::cout << "[LoopBodyExtract] 基本块移动失败" << std::endl;
+        return;
+    }
+
+    // 4. 合并值映射
+    for (const auto& pair : moveResult.valueMap) {
+        completeValueMap[pair.first] = pair.second;
+    }
+
+    std::cout << "[LoopBodyExtract] 基本块移动成功，开始修复值引用" << std::endl;
+
+    // 5. 生成payload访问代码
+    BasicBlock* entryBlock = targetFunc->getEntryBlock();
+    IRBuilder builder(entryBlock);
+    
+    // 获取函数参数
+    auto args = entryBlock->getArguments();
+    Value* loopStart = nullptr;
+    Value* loopEnd = nullptr;
+    auto argIt = args.begin();
+    if (argIt != args.end()) {
+        loopStart = argIt->get();
+        ++argIt;
+        if (argIt != args.end()) {
+            loopEnd = argIt->get();
+        }
+    }
+
+    // 6. 生成从payload加载输入参数的代码
+    for (size_t i = 0; i < extractInfo->inputs.size(); ++i) {
+        Value* originalInput = extractInfo->inputs[i];
+        if (!originalInput || originalInput->getType()->isVoid()) continue;
+
+        Value* loadedValue = generatePayloadLoad(builder, payload, i, originalInput->getType());
+        if (loadedValue) {
+            completeValueMap[originalInput] = loadedValue;
+            std::cout << "[LoopBodyExtract] 映射输入参数 " << i << ": " 
+                      << originalInput->getName() << " -> " << loadedValue->getName() << std::endl;
+        }
+    }
+
+    // 7. 修复所有移动后基本块中的值引用
+    for (const auto& [originalBlock, newBlock] : moveResult.blockMap) {
+        fixBlockValueReferences(newBlock, completeValueMap);
+    }
+
+    // 8. 修复控制流
+    BasicBlock* movedLoopHeader = moveResult.blockMap.at(parallelInfo.loop.header);
+    fixEntryBlockJump(targetFunc, movedLoopHeader, loopStart);
+    fixLoopExitJumps(targetFunc, moveResult.blockMap, loopBlockSet);
+
+    // 9. 更新extractInfo中的映射信息
+    updateExtractInfoMappings(extractInfo, completeValueMap);
+
+    std::cout << "[LoopBodyExtract] 循环体复制和修复完成" << std::endl;
+}
+
+// 生成从payload加载值的代码
+Value* LoopBodyExtractPass::generatePayloadLoad(IRBuilder& builder, GlobalValue* payload, 
+                                               size_t index, Type* expectedType) {
+    // 创建GEP访问payload[index]
+    Value* zeroIndex = ConstantValue::get(0);
+    Value* elementIndex = ConstantValue::get(static_cast<int>(index));
+    std::vector<Value*> indices = {zeroIndex, elementIndex};
+    
+    Type* i8PtrType = Type::getPointerType(Type::getI8Type());
+    Type* i8PtrPtrType = Type::getPointerType(i8PtrType);
+    
+    Value* gep = builder.createGetElementPtrInst(i8PtrPtrType, payload, indices, {}, {}, 
+                                                "payload_gep_" + std::to_string(index));
+    
+    // 加载i8*
+    Value* i8Ptr = builder.createLoadInst(gep, {}, "payload_i8ptr_" + std::to_string(index));
+    
+    // 根据期望类型进行转换
+    if (expectedType->isPointer()) {
+        return builder.createBitCast(i8Ptr, expectedType, "loaded_ptr_" + std::to_string(index));
+    } else {
+        Type* ptrType = Type::getPointerType(expectedType);
+        Value* typedPtr = builder.createBitCast(i8Ptr, ptrType, "typed_ptr_" + std::to_string(index));
+        return builder.createLoadInst(typedPtr, {}, "loaded_value_" + std::to_string(index));
+    }
+}
+
+// 修复基本块中的所有值引用
+void LoopBodyExtractPass::fixBlockValueReferences(BasicBlock* block, 
+                                                  const std::map<Value*, Value*>& valueMap) {
+    std::cout << "[LoopBodyExtract] 修复基本块 " << block->getName() << " 中的值引用" << std::endl;
+    
+    auto& instructions = block->getInstructions();
+    for (auto& inst : instructions) {
+        // 修复指令的所有操作数
+        for (size_t opIdx = 0; opIdx < inst->getNumOperands(); ++opIdx) {
+            Value* operand = inst->getOperand(opIdx);
+            auto it = valueMap.find(operand);
+            if (it != valueMap.end() && it->second != operand) {
+                std::cout << "[LoopBodyExtract] 替换操作数: " 
+                          << (operand->hasName() ? operand->getName() : "unnamed") 
+                          << " -> " 
+                          << (it->second->hasName() ? it->second->getName() : "unnamed") << std::endl;
+                inst->setOperand(opIdx, it->second);
+            }
+        }
+        
+        // 特殊处理PHI节点
+        if (auto* phi = dynamic_cast<PhiInst*>(inst.get())) {
+            fixPhiNode(phi, valueMap);
+        }
+    }
+}
+
+// 修复PHI节点
+void LoopBodyExtractPass::fixPhiNode(PhiInst* phi, const std::map<Value*, Value*>& valueMap) {
+    std::cout << "[LoopBodyExtract] 修复PHI节点: " << phi->getName() << std::endl;
+    
+    for (int i = 0; i < phi->getNumIncomings(); ++i) {
+        Value* incomingValue = phi->getIncomingValue(i);
+        BasicBlock* incomingBlock = phi->getIncomingBlock(i);
+        
+        // 更新incoming value
+        auto valueIt = valueMap.find(incomingValue);
+        if (valueIt != valueMap.end()) {
+            phi->setIncomingValue(i, valueIt->second);
+            std::cout << "[LoopBodyExtract] 更新PHI incoming value " << i << std::endl;
+        }
+        
+        // 更新incoming block
+        auto blockIt = valueMap.find(incomingBlock);
+        if (blockIt != valueMap.end()) {
+            if (auto* newBlock = dynamic_cast<BasicBlock*>(blockIt->second)) {
+                phi->setIncomingBlock(i, newBlock);
+                std::cout << "[LoopBodyExtract] 更新PHI incoming block " << i << std::endl;
+            }
+        }
+    }
+}
+
+// 修复entry块跳转（简化版）
+void LoopBodyExtractPass::fixEntryBlockJump(Function* targetFunc, BasicBlock* movedLoopHeader, 
+                                           Value* loopStart) {
+    BasicBlock* entryBlock = targetFunc->getEntryBlock();
+    if (!entryBlock || !movedLoopHeader) return;
+    
+    // 移除旧的终止指令
+    auto* terminator = entryBlock->getTerminator();
+    if (terminator) {
+        entryBlock->removeInstructionSafe(terminator);
+    }
+    
+    IRBuilder builder(entryBlock);
+    
+    // 准备跳转参数（主要是循环起始值）
+    std::vector<Value*> jumpArgs;
+    if (loopStart) {
+        jumpArgs.push_back(loopStart);
+    }
+    
+    // 创建跳转
+    builder.createUncondBrInst(movedLoopHeader, jumpArgs);
+    
+    std::cout << "[LoopBodyExtract] 修复entry块跳转到: " << movedLoopHeader->getName() << std::endl;
+}
+
+// 修复循环出口跳转
+void LoopBodyExtractPass::fixLoopExitJumps(Function* targetFunc, 
+                                          const std::map<BasicBlock*, BasicBlock*>& blockMap,
+                                          const std::set<BasicBlock*>& originalLoopBlocks) {
+    // 创建统一返回块
+    BasicBlock* returnBlock = targetFunc->addBasicBlock("unified_return");
+    IRBuilder returnBuilder(returnBlock);
+    
+    // 生成输出存储指令
+    generateOutputStoreInstructions(returnBuilder);
+    returnBuilder.createReturnInst();
+    
+    // 修复所有跳出循环的分支
+    for (const auto& [originalBlock, movedBlock] : blockMap) {
+        fixBlockExitBranches(movedBlock, blockMap, originalLoopBlocks, returnBlock);
+    }
+    
+    std::cout << "[LoopBodyExtract] 循环出口修复完成" << std::endl;
+}
+
+// 修复基本块的出口分支
+void LoopBodyExtractPass::fixBlockExitBranches(BasicBlock* block, 
+                                              const std::map<BasicBlock*, BasicBlock*>& blockMap,
+                                              const std::set<BasicBlock*>& originalLoopBlocks,
+                                              BasicBlock* returnBlock) {
+    auto* terminator = block->getTerminator();
+    if (!terminator) return;
+    
+    if (auto* condBr = dynamic_cast<CondBrInst*>(terminator)) {
+        BasicBlock* thenBlock = condBr->getThenBlock();
+        BasicBlock* elseBlock = condBr->getElseBlock();
+        
+        // 检查then分支是否跳出循环
+        if (originalLoopBlocks.find(thenBlock) == originalLoopBlocks.end()) {
+            condBr->setOperand(1, returnBlock);
+        } else {
+            // 内部跳转，更新到移动后的块
+            auto it = blockMap.find(thenBlock);
+            if (it != blockMap.end()) {
+                condBr->setOperand(1, it->second);
+            }
+        }
+        
+        // 检查else分支是否跳出循环
+        if (originalLoopBlocks.find(elseBlock) == originalLoopBlocks.end()) {
+            condBr->setOperand(2, returnBlock);
+        } else {
+            // 内部跳转，更新到移动后的块
+            auto it = blockMap.find(elseBlock);
+            if (it != blockMap.end()) {
+                condBr->setOperand(2, it->second);
+            }
+        }
+    } else if (auto* uncondBr = dynamic_cast<UncondBrInst*>(terminator)) {
+        BasicBlock* targetBlock = uncondBr->getBlock();
+        
+        // 检查是否跳出循环
+        if (originalLoopBlocks.find(targetBlock) == originalLoopBlocks.end()) {
+            uncondBr->setOperand(0, returnBlock);
+        } else {
+            // 内部跳转，更新到移动后的块
+            auto it = blockMap.find(targetBlock);
+            if (it != blockMap.end()) {
+                uncondBr->setOperand(0, it->second);
+            }
+        }
+    }
+}
+
+// 更新extractInfo中的映射信息
+void LoopBodyExtractPass::updateExtractInfoMappings(ExtractedParallelLoopInfo* extractInfo,
+                                                    const std::map<Value*, Value*>& valueMap) {
+    // 更新输入映射
+    extractInfo->mappedInputs.clear();
+    for (Value* input : extractInfo->inputs) {
+        auto it = valueMap.find(input);
+        extractInfo->mappedInputs.push_back(it != valueMap.end() ? it->second : input);
+    }
+    
+    // 更新输出映射
+    extractInfo->mappedOutputs.clear();
+    for (Value* output : extractInfo->outputs) {
+        auto it = valueMap.find(output);
+        extractInfo->mappedOutputs.push_back(it != valueMap.end() ? it->second : output);
+    }
+    
+    std::cout << "[LoopBodyExtract] ExtractInfo映射更新完成" << std::endl;
+}
+
+void LoopBodyExtractPass::replaceLoopWithCall(const ParallelizationInfo& parallelInfo) {
+    ExtractedParallelLoopInfo* extractInfo = findExtractedLoopInfo(parallelInfo.loop.header);
+    if (!extractInfo) {
+        std::cout << "[LoopBodyExtract] 错误: 找不到对应的提取信息" << std::endl;
+        return;
+    }
+
+    std::cout << "[LoopBodyExtract] 开始替换循环为函数调用（增强版）" << std::endl;
+
+    BasicBlock* preheader = extractInfo->preheader;
+    BasicBlock* exitBlock = extractInfo->exitBlock;
+    Function* extractedFunc = extractInfo->extractedFunc;
+    GlobalValue* payload = extractInfo->payload;
+
+    if (!preheader || !extractedFunc || !payload) {
+        std::cout << "[LoopBodyExtract] 错误: 必要的组件缺失" << std::endl;
+        return;
+    }
+
+    IRBuilder builder(preheader);
+    // 设置插入点在终止指令之前
+    auto& instructions = preheader->getInstructions();
+    if (!instructions.empty()) {
+        auto lastInst = std::prev(instructions.end());
+        builder.setPosition(lastInst);
+    }
+
+    // 1. 存储输入参数到payload
+    std::vector<Value*> validInputs;
+    for (Value* input : extractInfo->inputs) {
+        if (input && !input->getType()->isVoid()) {
+            validInputs.push_back(input);
+        }
+    }
+
+    for (size_t i = 0; i < validInputs.size(); ++i) {
+        generatePayloadStore(builder, payload, i, validInputs[i]);
+    }
+
+    // 2. 准备循环边界
+    Value* loopStart = nullptr;
+    Value* loopEnd = nullptr;
+    
+    if (!parallelInfo.detailedInductionVars.empty()) {
+        auto& inductionInfo = parallelInfo.detailedInductionVars[0];
+        loopStart = inductionInfo.initValue;
+        loopEnd = inductionInfo.boundValue;
+        
+        // 确保loopEnd在preheader中可用
+        if (loopEnd && !isValueAvailableInBlock(loopEnd, preheader)) {
+            loopEnd = recreateValueInBlock(loopEnd, preheader, builder);
+        }
+    }
+
+    // 3. 创建函数调用
+    std::vector<Value*> callArgs = {loopStart, loopEnd};
+    CallInst* callInst = builder.createCallInst(extractedFunc, callArgs);
+    
+    std::cout << "[LoopBodyExtract] 函数调用创建成功" << std::endl;
+
+    // 4. 从payload加载输出值并替换使用
+    replaceOutputValuesFromPayload(builder, extractInfo, validInputs.size());
+
+    // 5. 修复控制流：preheader直接跳转到exitBlock
+    if (exitBlock) {
+        auto* terminator = preheader->getTerminator();
+        if (auto* brInst = dynamic_cast<UncondBrInst*>(terminator)) {
+            if (brInst->getBlock() == parallelInfo.loop.header) {
+                brInst->setOperand(0, exitBlock);
+                std::cout << "[LoopBodyExtract] preheader控制流修复完成" << std::endl;
+            }
+        }
+    }
+
+    std::cout << "[LoopBodyExtract] 循环替换完成" << std::endl;
+}
+
+// 生成payload存储代码
+void LoopBodyExtractPass::generatePayloadStore(IRBuilder& builder, GlobalValue* payload, 
+                                              size_t index, Value* value) {
+    Value* zeroIndex = ConstantValue::get(0);
+    Value* elementIndex = ConstantValue::get(static_cast<int>(index));
+    std::vector<Value*> indices = {zeroIndex, elementIndex};
+    
+    Type* i8PtrType = Type::getPointerType(Type::getI8Type());
+    Type* i8PtrPtrType = Type::getPointerType(i8PtrType);
+    
+    Value* gep = builder.createGetElementPtrInst(i8PtrPtrType, payload, indices, {}, {}, 
+                                                "store_gep_" + std::to_string(index));
+    
+    Value* valueToStore = nullptr;
+    if (value->getType()->isPointer()) {
+        valueToStore = builder.createBitCast(value, i8PtrType, "ptr_to_i8_" + std::to_string(index));
+    } else {
+        Type* ptrType = Type::getPointerType(value->getType());
+        Value* alloca = builder.createAllocaInst(ptrType, {}, "temp_alloca_" + std::to_string(index));
+        builder.createStoreInst(value, alloca);
+        valueToStore = builder.createBitCast(alloca, i8PtrType, "alloca_to_i8_" + std::to_string(index));
+    }
+    
+    builder.createStoreInst(valueToStore, gep);
+}
+
+// 检查值在指定块中是否可用
+bool LoopBodyExtractPass::isValueAvailableInBlock(Value* value, BasicBlock* block) {
+    if (!value || !block) return false;
+    
+    // 全局变量和常量总是可用的
+    if (value->getKind() == Value::kGlobal || value->getKind() == Value::kConstant) {
+        return true;
+    }
+    
+    // 检查是否是指令，且在当前块或支配块中定义
+    if (auto* inst = dynamic_cast<Instruction*>(value)) {
+        BasicBlock* defBlock = inst->getParent();
+        // 简化检查：如果在同一个块或者是函数参数，认为可用
+        return defBlock == block || value->getKind() == Value::kArgument;
+    }
+    
+    return true; // 其他情况假设可用
+}
+
+// 在指定块中重新创建值
+Value* LoopBodyExtractPass::recreateValueInBlock(Value* originalValue, BasicBlock* targetBlock, 
+                                                IRBuilder& builder) {
+    // 如果是全局变量的load指令，重新创建
+    if (auto* loadInst = dynamic_cast<LoadInst*>(originalValue)) {
+        Value* loadedValue = loadInst->getOperand(0);
+        if (auto* global = dynamic_cast<GlobalValue*>(loadedValue)) {
+            return builder.createLoadInst(global, {}, "recreated_load");
+        }
+    }
+    
+    // 其他情况返回原值
+    return originalValue;
+}
+
+// 从payload替换输出值
+void LoopBodyExtractPass::replaceOutputValuesFromPayload(IRBuilder& builder, 
+                                                        ExtractedParallelLoopInfo* extractInfo,
+                                                        size_t inputCount) {
+    const auto& safeOutputInfos = extractInfo->safeOutputInfos;
+    
+    for (size_t i = 0; i < safeOutputInfos.size(); ++i) {
+        const auto& outputInfo = safeOutputInfos[i];
+        if (!outputInfo.isValid) continue;
+        
+        size_t payloadIndex = inputCount + i;
+        Value* newValue = generatePayloadLoad(builder, extractInfo->payload, payloadIndex, 
+                                            outputInfo.type);
+        
+        if (newValue) {
+            // 替换所有外部使用
+            for (const auto& useInfo : outputInfo.externalUses) {
+                Instruction* userInst = useInfo.first;
+                size_t operandIndex = useInfo.second;
+                
+                if (userInst && operandIndex < userInst->getOperands().size()) {
+                    userInst->setOperand(operandIndex, newValue);
+                }
+            }
+        }
+    }
+    
+    std::cout << "[LoopBodyExtract] 输出值替换完成" << std::endl;
+}
