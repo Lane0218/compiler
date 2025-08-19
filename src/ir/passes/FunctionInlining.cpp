@@ -23,7 +23,7 @@ void FunctionInliningPass::printStatistics() const {
 
 bool FunctionInliningPass::runOnTarget(Module* module) {
     if (!module) return false;
-
+    return false;
     //std::cout << "[FunctionInlining] 开始函数内联优化" << std::endl;
 
     bool changed = false;
@@ -99,36 +99,25 @@ bool FunctionInliningPass::runOnTarget(Module* module) {
 // ========== 选择策略 ==========
 
 bool FunctionInliningPass::shouldInline(Function* f, Module* m) {
-    // 首先检查是否有副作用，有副作用的函数不内联
     if (hasSideEffects(f)) {
-        //std::cout << "[FunctionInlining] 函数 " << f->getName() << " 有副作用，不内联" << std::endl;
-        return false;
+        return false; //有副作用，不可内联
     }
 
-    // 检查是否所有调用点的参数都是常量 - 如果是，优先内联
     if (hasAllConstantArgumentCallSites(f, m)) {
-        //std::cout << "[FunctionInlining] Function " << f->getName() << " has all constant arguments in all call sites, will inline" << std::endl;
         return true;
-    }
+    } //全常参数调用，内联
 
     const int sz = functionSize(f);
-    //std::cout << "[FunctionInlining] 函数 " << f->getName() << " 大小: " << sz << std::endl;
 
     if (sz <= SMALL_FUNC_THRESHOLD) {
-        //std::cout << "[FunctionInlining] 函数 " << f->getName() << " 是小函数，可以内联" << std::endl;
-        return true;           // 小函数直接内联
+        return true; // 小函数直接内联
     }
     if (isLeaf(f) && sz <= LEAF_FUNC_THRESHOLD) {
-        //std::cout << "[FunctionInlining] 函数 " << f->getName() << " 是叶子函数，可以内联" << std::endl;
-        return true; // 叶子函数稍放宽
+        return true; // 叶子函数内联
     }
-    // 也可增加“只被调用一次”：
     if (callSites(f, m).size() == 1 && sz <= LEAF_FUNC_THRESHOLD) {
-        //std::cout << "[FunctionInlining] 函数 " << f->getName() << " 只被调用一次，可以内联" << std::endl;
-        return true;
+        return true; //只调用一次，内联
     }
-
-    //std::cout << "[FunctionInlining] 函数 " << f->getName() << " 不符合内联条件" << std::endl;
     return false;
 }
 
@@ -377,11 +366,6 @@ bool FunctionInliningPass::cloneSingleBlockBody(Function* callee,
 
 // 检查函数是否有副作用
 bool FunctionInliningPass::hasSideEffects(sysy::Function* f) {
-    // 特殊情况：允许内联某些"安全"的有状态函数
-    if (isSafeStatefulFunction(f)) {
-        //std::cout << "[FunctionInlining] 函数 " << f->getName() << " 是安全的有状态函数，允许内联" << std::endl;
-        return false;
-    }
 
     for (auto& bb : f->getBasicBlocks()) {
         for (auto& instUP : bb->getInstructions()) {
@@ -393,19 +377,10 @@ bool FunctionInliningPass::hasSideEffects(sysy::Function* f) {
                 auto* store = dynamic_cast<sysy::StoreInst*>(inst);
                 if (store) {
                     auto* ptr = store->getPointer();
-                    // 如果存储到全局变量，检查是否是安全的
-                    if (auto* global = dynamic_cast<sysy::GlobalValue*>(ptr)) {
-                        // 对于某些全局变量（如状态变量），可能是安全的
-                        if (!isSafeGlobalStore(global, f)) {
-                            return true;
-                        }
-                    } else {
-                        // 存储到局部变量或参数，通常是安全的
-                        // 但如果是通过指针参数修改外部内存，则有副作用
                         if (isExternalMemoryStore(ptr)) {
                             return true;
                         }
-                    }
+                    
                 }
             }
 
