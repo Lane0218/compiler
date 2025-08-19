@@ -45,20 +45,71 @@ void LoopUnrollContext::run(sysy::Function* func, IRPassInfoManager* tp) {
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 找到 " + std::to_string(topLevelLoops.size()) + " 个顶层循环");
 
     // 从内到外处理循环（内层优先）
-    for (auto* loop : topLevelLoops) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始处理顶层循环: " + loop->header->getName());
-        runInnerToOuter(loop, func);
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完成处理顶层循环: " + loop->header->getName());
-    }
+    // 记录已展开的循环名称，避免重复展开
+    std::set<std::string> unrolledLoopNames;
+    bool anyLoopUnrolled = false;
+    int maxIterations = 10; // 防止无限循环的安全措施
+    int iteration = 0;
+
+    do {
+        anyLoopUnrolled = false;
+        iteration++;
+
+        if (iteration > maxIterations) {
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 达到最大迭代次数，停止展开");
+            break;
+        }
+
+        for (auto* loop : topLevelLoops) {
+            std::string loopName = loop->header->getName();
+
+            // 检查是否已经展开过这个循环
+            if (unrolledLoopNames.find(loopName) != unrolledLoopNames.end()) {
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 跳过已展开的循环: " + loopName);
+                continue;
+            }
+
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始处理顶层循环: " + loopName);
+            if (runInnerToOuter(loop, func)) {
+                anyLoopUnrolled = true;
+                unrolledLoopNames.insert(loopName);
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 循环被展开，重新分析: " + loopName);
+                break; // 退出当前循环，重新分析
+            }
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完成处理顶层循环: " + loopName);
+        }
+
+        if (anyLoopUnrolled) {
+            // 重新获取循环信息
+            tp->refresh(func);
+            lpctx = tp->getLoopInfo(func);
+            if (!lpctx) {
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 重新获取循环信息失败");
+                break;
+            }
+
+            // 重新获取所有循环和顶层循环
+            auto loops = lpctx->getLoops();
+            topLevelLoops.clear();
+            for (auto* loop : loops) {
+                if (loop->getParent() == nullptr) {
+                    topLevelLoops.push_back(loop);
+                }
+            }
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 重新分析后找到 " + std::to_string(topLevelLoops.size()) + " 个顶层循环");
+        }
+    } while (anyLoopUnrolled);
 }
 
-void LoopUnrollContext::runInnerToOuter(Loop* loop, sysy::Function* func) {
+bool LoopUnrollContext::runInnerToOuter(Loop* loop, sysy::Function* func) {
     if (!loop || !loop->header) {
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 循环或循环头为空，跳过");
-        return;
+        return false;
     }
 
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 处理循环头: " + loop->header->getName());
+    // 保存循环名称，避免在展开后访问已删除的BasicBlock
+    std::string loopName = loop->header->getName();
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 处理循环头: " + loopName);
 
     // 输出子循环信息
     auto& subLoops = loop->getSubLoops();
@@ -71,12 +122,19 @@ void LoopUnrollContext::runInnerToOuter(Loop* loop, sysy::Function* func) {
     }
     // 先递归处理所有子循环
     for (auto* subLoop : subLoops) {
-        runInnerToOuter(subLoop, func);
+        if (runInnerToOuter(subLoop, func)) {
+            return true; // 如果任何子循环被展开，立即返回
+        }
     }
     // 再处理当前循环
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始展开循环: " + loop->header->getName());
-    runOnLoop(loop, func);
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完成展开循环: " + loop->header->getName());
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 开始展开循环: " + loopName);
+    bool unrolled = runOnLoop(loop, func);
+    if (unrolled) {
+        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 完成展开循环: " + loopName);
+        return true;
+    }
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 跳过展开循环: " + loopName);
+    return false;
 }
 
 bool LoopUnrollContext::shouldUnroll(Loop* loop) {
@@ -160,15 +218,18 @@ bool LoopUnrollContext::isConstBound(Loop* loop) {
     return false;
 }
 
-void LoopUnrollContext::runOnLoop(Loop* loop, sysy::Function* func) {
+bool LoopUnrollContext::runOnLoop(Loop* loop, sysy::Function* func) {
     if (!shouldUnroll(loop)) {
-        return;
+        return false;
     }
     if (isConstBound(loop)) {
         constUnroll(loop, func);
+        return true; // 表示进行了循环展开
     } /*else {
         dynamicUnroll(loop, func);
+        return true; // 表示进行了循环展开
     }*/
+    return false;
 }
 
 void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {

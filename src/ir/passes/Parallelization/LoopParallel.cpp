@@ -71,6 +71,12 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
         extractedLoops = extractPass.getExtractedLoops();
         stats.totalLoopsAnalyzed = extractedLoops.size();
         std::cout << "[LoopParallel] 成功提取 " << extractedLoops.size() << " 个循环" << std::endl;
+
+        // 循环体提取后，刷新分析信息
+        if (passInfo) {
+            passInfo->refresh(function);
+            std::cout << "[LoopParallel] 循环体提取后刷新分析信息完成" << std::endl;
+        }
     }
 
     std::cout << "\n[LoopParallel] 步骤3: 生成并行调度代码..." << std::endl;

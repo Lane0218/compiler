@@ -31,12 +31,12 @@ public:
 
 private:
     bool shouldUnroll(Loop* loop);
-    void runOnLoop(Loop* loop, sysy::Function* func);
+    bool runOnLoop(Loop* loop, sysy::Function* func);
     void constUnroll(Loop* loop, sysy::Function* func);
     void dynamicUnroll(Loop* loop, sysy::Function* func);
 
     bool isConstBound(Loop* loop);
-    void runInnerToOuter(Loop* loop, sysy::Function* func);
+    bool runInnerToOuter(Loop* loop, sysy::Function* func);
     int getBestUnrollFactor(Loop* loop);
     int estimateTripCount(Loop* loop);
 
