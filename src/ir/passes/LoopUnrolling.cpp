@@ -114,7 +114,7 @@ void LoopUnrollContext::run(sysy::Function* func, IRPassInfoManager* tp) {
 bool LoopUnrollContext::runInnerToOuter(Loop* loop, sysy::Function* func) {
     if (!loop || !loop->header) {
         DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 循环或循环头为空，跳过");
-        return;
+        return false;
     }
 
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 处理循环头: " + loop->header->getName());
