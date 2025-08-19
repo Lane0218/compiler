@@ -302,6 +302,8 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
     std::map<sysy::PhiInst*, sysy::Value*> phiUpdateValues; // 记录每个PHI的更新值
     sysy::PhiInst* sumPhi = nullptr;  // 用于记录sum变量的PHI
 
+    // 收集所有PHI变量的信息
+    std::vector<sysy::PhiInst*> allPhis;
     for (auto& instPtr : header->getInstructions()) {
         if (auto* phi = dynamic_cast<sysy::PhiInst*>(instPtr.get())) {
             // 根据incoming block来确定初值和更新值
@@ -319,15 +321,51 @@ void LoopUnrollContext::constUnroll(Loop* loop, sysy::Function* func) {
             if (initValue && updateValue) {
                 phiInitValues[phi] = initValue;
                 phiUpdateValues[phi] = updateValue;
+                allPhis.push_back(phi);
 
-                if (phi != iv) {
-                    sumPhi = phi;  // 非归纳变量的PHI，应该是sum
-                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 记录sum变量PHI");
-                } else {
+                if (phi == iv) {
                     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 记录归纳变量PHI初值");
+                } else {
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 记录其他PHI变量");
                 }
             } else {
                 DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 警告：PHI节点缺少初值或更新值");
+            }
+        }
+    }
+
+    // 智能识别累积变量PHI：寻找在exit块中被使用的非归纳变量PHI
+    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 智能识别累积变量PHI");
+    for (auto* phi : allPhis) {
+        if (phi != iv) {
+            // 检查这个PHI是否在exit块中被使用
+            bool usedInExit = false;
+            for (auto& instPtr : exit->getInstructions()) {
+                auto* inst = instPtr.get();
+                for (int i = 0; i < inst->getNumOperands(); ++i) {
+                    if (inst->getOperand(i) == phi) {
+                        usedInExit = true;
+                        break;
+                    }
+                }
+                if (usedInExit) break;
+            }
+
+            if (usedInExit) {
+                sumPhi = phi;
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 识别到累积变量PHI（在exit块中使用）");
+                break;
+            }
+        }
+    }
+
+    // 如果没有找到在exit块中使用的PHI，使用第一个非归纳变量PHI作为累积变量
+    if (!sumPhi) {
+        for (auto* phi : allPhis) {
+            if (phi != iv) {
+                sumPhi = phi;
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 使用第一个非归纳变量PHI作为累积变量");
+                break;
             }
         }
     }
@@ -668,13 +706,26 @@ skip_condition_modification:
 
     // 当前的其他PHI变量值
     std::map<sysy::PhiInst*, sysy::Value*> currentPhiValues;
+    std::map<sysy::PhiInst*, sysy::Value*> newPhiMap; // 原PHI到新PHI的映射
+
+    // 建立原PHI到新PHI的映射
+    for (auto& pair : headerValueMap) {
+        if (auto* origPhi = dynamic_cast<sysy::PhiInst*>(pair.first)) {
+            if (auto* newPhi = dynamic_cast<sysy::PhiInst*>(pair.second)) {
+                newPhiMap[origPhi] = newPhi;
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 建立PHI映射：原PHI -> 新PHI");
+            }
+        }
+    }
+
+    // 初始化当前PHI变量值，使用新的PHI节点而不是初始值
     for (auto& [origPhi, initValue] : phiInitValues) {
-        if (origPhi == iv) {
-            currentPhiValues[origPhi] = currentIV;
-        } else if (origPhi == sumPhi) {
-            currentPhiValues[origPhi] = currentSum;
+        if (newPhiMap.count(origPhi)) {
+            currentPhiValues[origPhi] = newPhiMap[origPhi];
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 初始化PHI变量值为新PHI节点");
         } else {
             currentPhiValues[origPhi] = initValue;
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 警告：未找到对应的新PHI节点，使用初始值");
         }
     }
 
@@ -1005,14 +1056,22 @@ skip_condition_modification:
         sysy::Value* currentEpiIV = newIV;  // 使用主循环的最终IV值
         sysy::Value* currentEpiSum = newSumPhi;  // 使用主循环的最终sum值
 
+        // 初始化epilogue的值映射，只在开始时设置一次
+        epiValueMap[iv] = currentEpiIV;
+        if (sumPhi) {
+            epiValueMap[sumPhi] = currentEpiSum;
+        }
+        // 为其他PHI变量设置初始映射
+        for (auto& [origPhi, _] : phiInitValues) {
+            if (origPhi != iv && origPhi != sumPhi) {
+                if (newPhiMap.count(origPhi)) {
+                    epiValueMap[origPhi] = newPhiMap[origPhi];
+                }
+            }
+        }
+
         for (int i = 0; i < remain; ++i) {
             DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue迭代 " + std::to_string(i));
-
-            // 为当前迭代设置变量值
-            epiValueMap[iv] = currentEpiIV;
-            if (sumPhi) {
-                epiValueMap[sumPhi] = currentEpiSum;
-            }
 
             // 克隆循环体中的每个基本块（使用与unrolled_body相同的方法）
             for (sysy::BasicBlock* origBB : bodyBlocks) {
@@ -1023,16 +1082,27 @@ skip_condition_modification:
                 IRpass::cloneInstructionsAt(origBB, epilogueBlock, insertPos, epiValueMap);
             }
 
-            // 更新当前变量值为下一次迭代做准备
+            // 更新当前变量值为下一次迭代做准备（累积更新epiValueMap，就像主循环体一样）
             for (auto& [origPhi, _] : phiInitValues) {
                 sysy::Value* origUpdateValue = phiUpdateValues[origPhi];
                 if (epiValueMap.count(origUpdateValue)) {
                     sysy::Value* clonedUpdateValue = epiValueMap[origUpdateValue];
+
+                    // 更新epiValueMap中的映射，这样下一次迭代就会使用新的值
+                    epiValueMap[origPhi] = clonedUpdateValue;
+
+                    // 同时更新当前值用于跟踪
                     if (origPhi == iv) {
                         currentEpiIV = clonedUpdateValue;
+                        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue迭代 " + std::to_string(i) + " 更新归纳变量映射");
                     } else if (origPhi == sumPhi) {
                         currentEpiSum = clonedUpdateValue;
+                        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue迭代 " + std::to_string(i) + " 更新累积变量映射");
+                    } else {
+                        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue迭代 " + std::to_string(i) + " 更新其他PHI变量映射");
                     }
+                } else {
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] epilogue迭代 " + std::to_string(i) + " 未找到更新值的映射");
                 }
             }
         }
@@ -1480,15 +1550,15 @@ int LoopUnrollContext::getBestUnrollFactor(Loop* loop) {
 
     // 小循环体且迭代次数少：部分展开 (ARM友好)
     if (loopSize <= 8) {  // 降低阈值
-        factor = tripCount > 0 ? std::min(8, tripCount) : 8; // 最大8次展开
+        factor = tripCount > 0 ? std::min(8, tripCount) : 4; // 最大8次展开
     }
     // 中等循环体：部分展开 (降低寄存器压力)
     else if (loopSize <= 25) {  // 显著降低阈值
-        factor = tripCount > 0 ? std::min(4, tripCount) : 4; // 最大4次
+        factor = tripCount > 0 ? std::min(4, tripCount) : 2; // 最大4次
     }
     // 大循环体：极保守展开 (避免缓存污染)
-    else {
-        factor = tripCount > 0 ? std::min(2, tripCount) : 2; // 最大2次
+    else if (loopSize <= 35){
+        factor = tripCount > 0 ? std::min(2, tripCount) : 1; // 最大2次
     }
     // 对于部分展开，保证返回值为2的幂（1,2,4,8...）
     if (factor < 1) return 1;

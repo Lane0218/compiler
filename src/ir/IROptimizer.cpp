@@ -91,8 +91,9 @@ void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
     passManager->addPass(std::make_unique<FunctionInliningPass>()); // 函数内联优化 - 在常量传播之前运行
     passManager->addPass(std::make_unique<ChainedArithmeticOptimization>());
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
+
     passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
-    passManager->addPass(std::make_unique<ChainedArithmeticOptimization>());
+    /*passManager->addPass(std::make_unique<ChainedArithmeticOptimization>());
     passManager->addPass(std::make_unique<ArrayStoreToLoadPass>()); // 数组Store-to-Load传播
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
     passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除 
