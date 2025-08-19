@@ -149,9 +149,6 @@ bool LoopUnrollContext::shouldUnroll(Loop* loop) {
     }
     DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, blockNames);
 
-    // 临时禁用所有循环展开，以测试30_many_dimensions.sy
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[LoopUnroll] 临时禁用所有循环展开");
-    return false;
 
     // 首先检查迭代次数，对于迭代次数过大的循环直接跳过
     int tripCount = estimateTripCount(loop);
