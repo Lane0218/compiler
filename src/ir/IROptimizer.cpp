@@ -25,22 +25,23 @@ IROptimizer::IROptimizer()
 {
 }
 
-bool IROptimizer::optimize(sysy::Module *module) {
-    return optimize(module, true); // 默认启用所有优化
-}
-
 bool IROptimizer::optimize(sysy::Module *module,bool enableenableAllOpt) {
-    
+
     // 1. 初始化Pass管理器
     if (!passManager) {
         passManager = std::make_unique<IRPassManager>(module);
     }
     // 注意：不需要单独创建infoManager，IRPassManager已经创建了
     // 2. 设置默认Pass
+
     setupDefaultPasses(enableenableAllOpt);
 
     // 3. 执行优化流程
+    std::cerr << "[IROptimizer] 开始执行优化流程..." << std::endl;
     bool changed = passManager->runOnModule(module);
+    std::cerr << "[IROptimizer] 优化流程完成，是否有变化: " << (changed ? "是" : "否") << std::endl;
+
+    
 
     return changed;
 }
@@ -49,9 +50,8 @@ void IROptimizer::setupDefaultPasses() {
     setupDefaultPasses(true); // 默认启用所有优化
 }
 
-void IROptimizer::setupDefaultPasses(bool enableAllOpt) {
-    // enableAllOpt=true;
-    if(enableAllOpt){
+void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
+    if(enableenableAllOpt){
     /*passManager->addPass(std::make_unique<Mem2RegPass>()); // 先运行mem2reg
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
     passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
@@ -88,18 +88,19 @@ void IROptimizer::setupDefaultPasses(bool enableAllOpt) {
     passManager->addPass(std::make_unique<SCCP>()); // SCCP稀疏条件常量传播
     passManager->addPass(std::make_unique<SimplifyCFG>()); // 简化控制流图 - 必须在循环优化前运行以清理CFG
     passManager->addPass(std::make_unique<FunctionInliningPass>()); // 函数内联优化 - 在常量传播之前运行
+    passManager->addPass(std::make_unique<ChainedArithmeticOptimization>());
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
 
     passManager->addPass(std::make_unique<LoopOptimizationPass>());//循环优化
-   
+    passManager->addPass(std::make_unique<ChainedArithmeticOptimization>()); // 重新启用，已修复浮点数问题
     passManager->addPass(std::make_unique<ArrayStoreToLoadPass>()); // 数组Store-to-Load传播
-    //passManager->addPass(std::make_unique<GlobalLoadStoreOptimizationPass>()); // 全局Load-Store优化
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
     passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除 
     
     passManager->addPass(std::make_unique<TailRecursionEliminationPass>()); // 尾递归优化 - 重新启用
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
-    passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除*/ 
+    passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
+    //passManager->addPass(std::make_unique<LoopParallelPass>()); // 重新启用：已修复LoopBodyExtract的边界值问题
     }
     
     else{
