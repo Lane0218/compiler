@@ -83,39 +83,39 @@ bool ARMPostRegAllocInstructionCombining::combineInstructions(ARMBasicBlock* bb)
         //changed = true;
     //}
     
-    // 5. 相邻指令合并
-    bool adjacentChanged = true;
-    while (adjacentChanged) {
-        adjacentChanged = false;
+    // // 5. 相邻指令合并
+    // bool adjacentChanged = true;
+    // while (adjacentChanged) {
+    //     adjacentChanged = false;
         
-        // 检查相邻指令对
-        for (size_t i = 0; i + 1 < bb->getInstructions().size(); i++) {
-            auto& inst1 = bb->getInstructions()[i];
-            auto& inst2 = bb->getInstructions()[i + 1];
+    //     // 检查相邻指令对
+    //     for (size_t i = 0; i + 1 < bb->getInstructions().size(); i++) {
+    //         auto& inst1 = bb->getInstructions()[i];
+    //         auto& inst2 = bb->getInstructions()[i + 1];
             
-            if (!inst1 || !inst2) {
-                continue;
-            }
+    //         if (!inst1 || !inst2) {
+    //             continue;
+    //         }
             
-            auto armInst1 = static_cast<ARMInstruction*>(inst1.get());
-            auto armInst2 = static_cast<ARMInstruction*>(inst2.get());
+    //         auto armInst1 = static_cast<ARMInstruction*>(inst1.get());
+    //         auto armInst2 = static_cast<ARMInstruction*>(inst2.get());
             
         
-            auto combined = tryCombineMemoryInstructions(armInst1, armInst2);
+    //         auto combined = tryCombineMemoryInstructions(armInst1, armInst2);
             
             
-            if (combined) {
-                // 合并成功，用新指令替换两条原指令
-                bb->removeInstruction(i + 1); // 先删除第二条指令
-                bb->removeInstruction(i);      // 再删除第一条指令
-                bb->insertInstruction(i, std::move(combined)); // 在相同位置插入合并后的指令
+    //         if (combined) {
+    //             // 合并成功，用新指令替换两条原指令
+    //             bb->removeInstruction(i + 1); // 先删除第二条指令
+    //             bb->removeInstruction(i);      // 再删除第一条指令
+    //             bb->insertInstruction(i, std::move(combined)); // 在相同位置插入合并后的指令
                 
-                changed = true;
-                adjacentChanged = true;
-                break; // 重新开始扫描
-            }
-        }
-    }
+    //             changed = true;
+    //             adjacentChanged = true;
+    //             break; // 重新开始扫描
+    //         }
+    //     }
+    // }
     
     return changed;
 }

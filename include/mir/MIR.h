@@ -143,6 +143,7 @@ enum class MachineOpcode
     FMUL,
     FDIV,
     NEG,
+    NEGS,   // 取负并设置标志位
 
     // 位运算
     AND,
@@ -197,6 +198,9 @@ enum class MachineOpcode
     ALLOCA,
     ADRP, //加载 页表值
     ADRPL, //add a,a,lo12:XXX（加载页内偏移量）
+
+    // 条件传输指令
+    CSNEG,  // 条件选择取负 (Conditional Select Negate)
 
     // 分支指令
     BRANCH_COND, // 条件分支

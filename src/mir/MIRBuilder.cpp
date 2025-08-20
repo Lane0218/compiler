@@ -758,6 +758,50 @@ void MIRBuilder::lowerBinaryInst(sysy::Instruction *binInst)
                     currentMBB->addInstruction(InstructionFactory::createAnd(result, lhs, maskOp));
                     optimized = true;
                 }
+                else {
+                    // 对于可能为负数的情况，使用类似GCC的优化
+                    // 实现 x % (2^k) 的正确语义：
+                    // 1. 计算 x & (2^k - 1)
+                    // 2. 如果 x < 0 且结果不为0，则结果 = 结果 - 2^k
+
+                    int mask = divisor - 1;
+
+                    // 物化左操作数（如果需要）
+                    lhs = materializeImmediateIfNeeded(lhs, binInst->getOperand(0));
+
+                    // 创建临时寄存器
+                    MachineOperand tempResult = OperandFactory::createTempVirtualReg(regType);
+                    MachineOperand negX = OperandFactory::createTempVirtualReg(regType);
+                    MachineOperand negXMasked = OperandFactory::createTempVirtualReg(regType);
+
+                    // 步骤1: 计算 x & mask
+                    MachineOperand maskOp;
+                    if (isEncodableAsLogicalImm(mask, regType)) {
+                        maskOp = OperandFactory::createImmediate(mask);
+                    } else {
+                        maskOp = materializeImmediateAsReg(mask, regType);
+                    }
+                    currentMBB->addInstruction(InstructionFactory::createAnd(tempResult, lhs, maskOp));
+
+                    // 步骤2: 计算 -x (使用NEGS指令设置标志位)
+                    auto negsInst = std::make_unique<MachineInstruction>(MachineOpcode::NEGS);
+                    negsInst->addOperand(negX);
+                    negsInst->addOperand(lhs);
+                    currentMBB->addInstruction(std::move(negsInst));
+
+                    // 步骤3: 计算 (-x) & mask
+                    currentMBB->addInstruction(InstructionFactory::createAnd(negXMasked, negX, maskOp));
+
+                    // 步骤4: 使用CSNEG进行条件选择
+                    // 如果 x >= 0 (非MI条件)，选择 tempResult；否则选择 -negXMasked
+                    auto csnegInst = std::make_unique<MachineInstruction>(MachineOpcode::CSNEG);
+                    csnegInst->addOperand(result);
+                    csnegInst->addOperand(tempResult);
+                    csnegInst->addOperand(negXMasked);
+                    currentMBB->addInstruction(std::move(csnegInst));
+
+                    optimized = true;
+                }
             }
         }
 

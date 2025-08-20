@@ -140,6 +140,14 @@ private:
     std::vector<std::unique_ptr<ARMInstruction>> selectCompareInst(const MIR::MachineInstruction* mirInst,ARMFunction* func);
 
     /**
+     * @brief 选择条件传输指令
+     *
+     * @param mirInst MIR指令
+     * @return ARM指令序列
+     */
+    std::vector<std::unique_ptr<ARMInstruction>> selectConditionalInst(const MIR::MachineInstruction* mirInst,ARMFunction* func);
+
+    /**
      * @brief 选择数据移动指令
      *
      * @param mirInst MIR指令

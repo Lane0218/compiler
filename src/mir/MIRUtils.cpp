@@ -234,7 +234,26 @@ std::unique_ptr<MachineInstruction> InstructionFactory::createNeg(const MachineO
         instr->addOperand(src1);  // 第二个操作数是要取负的源操作数
     }
     return instr;
+}
+
+std::unique_ptr<MachineInstruction> InstructionFactory::createNegs(const MachineOperand &dst, const MachineOperand &src1) {
     
+    OperandType type = src1.getType();
+    std::unique_ptr<MIR::MachineInstruction> instr;
+    instr = std::make_unique<MachineInstruction>(MachineOpcode::NEGS);
+    instr->addOperand(dst);   // 第一个操作数是目标寄存器
+    instr->addOperand(src1);  // 第二个操作数是要取负的源操作数
+    return instr;
+}
+
+std::unique_ptr<MachineInstruction> InstructionFactory::createCSNEG(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2) {
+    
+    OperandType type = src1.getType();
+    std::unique_ptr<MIR::MachineInstruction> instr;
+    instr = std::make_unique<MachineInstruction>(MachineOpcode::CSNEG);
+    instr->addOperand(dst);   // 第一个操作数是目标寄存器
+    instr->addOperand(src1);  // 第二个操作数是要取负的源操作数
+    instr->addOperand(src2);
     return instr;
 }
 

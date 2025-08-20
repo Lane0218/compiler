@@ -749,6 +749,8 @@ std::string opcodeToString(MachineOpcode opcode)
         return "mod";
     case MachineOpcode::NEG:
         return "neg";
+    case MachineOpcode::NEGS:
+        return "negs";
     case MachineOpcode::FADD:
         return "fadd";
     case MachineOpcode::FSUB:
@@ -831,6 +833,8 @@ std::string opcodeToString(MachineOpcode opcode)
         return "adrp";
     case MachineOpcode::ADRPL:
         return "add.low";
+    case MachineOpcode::CSNEG:
+        return "csneg";
     default:
         return "unknown_opcode";
     }

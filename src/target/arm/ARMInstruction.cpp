@@ -370,9 +370,12 @@ std::string ARMInstruction::toStringR(ARMModule* module,ARMFunction* funct) cons
         std::string condStr = ::ARM::InstructionSet::getConditionCodeName(condition);
         std::transform(condStr.begin(), condStr.end(), condStr.begin(), ::tolower);
         oss << "b." << condStr;
+    } else if (type == ARMInstrType::CSNEG) {
+        // CSNEG指令特殊处理：默认添加mi条件
+        oss << name;
     } else {
         oss << name;
-        
+
         // 如果有条件码且不是AL（总是执行），则添加条件后缀
         if (condition != ARMCondition::AL) {
             std::string condStr = ::ARM::InstructionSet::getConditionCodeName(condition);
@@ -412,6 +415,12 @@ std::string ARMInstruction::toStringR(ARMModule* module,ARMFunction* funct) cons
             i++; // 跳过下一个操作数，因为已经处理过了
         }
     }
+
+    // CSNEG指令特殊处理：添加mi条件
+    if (type == ARMInstrType::CSNEG) {
+        oss << ", mi";
+    }
+
     // 根据指令类型决定是否支持扩展操作符
     if(have_4&&have_8 && supportsExtension(type))
         oss<<", UXTW";

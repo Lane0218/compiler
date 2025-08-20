@@ -115,6 +115,7 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
     switch (inst->getType()) {
         case ARMInstrType::NEG:
         case ARMInstrType::FNEG:
+        case ARMInstrType::NEGS:
         case ARMInstrType::MOV: {
             // MOV rd, rm: rd是def，rm是use
             if (operands.size() >= 2) {
@@ -131,7 +132,8 @@ void ARMLivenessAnalysis::computeDefUse(ARMInstruction* inst, std::set<int>& def
         case ARMInstrType::ADD:
         case ARMInstrType::SUB:
         case ARMInstrType::MUL:
-        case ARMInstrType::SDIV: {
+        case ARMInstrType::SDIV: 
+        case ARMInstrType::CSNEG:{
             // ADD rd, rn, rm: rd是def，rn和rm是use
             if (operands.size() >= 3) {
                 if (RegisterManager::isAllocatedRegister(operands[0].getValue()) && operands[0].isRegister()) {

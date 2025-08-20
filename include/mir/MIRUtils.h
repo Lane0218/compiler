@@ -107,6 +107,8 @@ public:
     static std::unique_ptr<MachineInstruction> createMul(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
     static std::unique_ptr<MachineInstruction> createDiv(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
     static std::unique_ptr<MachineInstruction> createNeg(const MachineOperand &dst, const MachineOperand &src);
+    static std::unique_ptr<MachineInstruction> createNegs(const MachineOperand &dst, const MachineOperand &src);
+    static std::unique_ptr<MachineInstruction> createCSNEG(const MachineOperand &dst, const MachineOperand &src1,const MachineOperand &src2);
 
     // 位运算指令创建
     static std::unique_ptr<MachineInstruction> createAnd(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);

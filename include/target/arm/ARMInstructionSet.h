@@ -54,6 +54,7 @@ enum class Opcode
     MADD, // 乘加指令 (Multiply-Add): Rd = (Rn × Rm) + Ra
     SDIV, // 有符号整数除法
     NEG, // 取负
+    NEGS, // 取负并设置标志位
 
     // 位运算指令
     AND, // 按位与
@@ -74,6 +75,7 @@ enum class Opcode
     CMP, // 比较
     CSET, // 条件设置
     CSEL, // 条件选择
+    CSNEG, // 条件选择取负
 
     // 2. 控制流指令
     B, // 无条件跳转

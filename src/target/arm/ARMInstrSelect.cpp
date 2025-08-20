@@ -307,6 +307,7 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectInstruction(c
     case MIR::MachineOpcode::DIV:
     case MIR::MachineOpcode::MOD:
     case MIR::MachineOpcode::NEG:
+    case MIR::MachineOpcode::NEGS:
     case MIR::MachineOpcode::AND:
     case MIR::MachineOpcode::OR:
     case MIR::MachineOpcode::XOR:
@@ -345,6 +346,10 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectInstruction(c
     case MIR::MachineOpcode::FCMP_LE:
     case MIR::MachineOpcode::FCMP_GE:
         return selectCompareInst(mirInst, func);
+
+    // 条件传输指令
+    case MIR::MachineOpcode::CSNEG:
+        return selectConditionalInst(mirInst, func);
 
     // 类型转换指令
     case MIR::MachineOpcode::FCVT:
@@ -888,6 +893,22 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectArithmeticIns
                 negInst->addOperand(convertOperand(srcOp, func));
                 armInsts.push_back(std::move(negInst));
             }
+        }
+        break;
+    }
+    case MIR::MachineOpcode::NEGS:
+    {
+        // 取负并设置标志位指令
+        if (mirInst->getNumOperands() >= 2)
+        {
+            auto        dst = convertOperand(mirInst->getOperand(0), func); // 目标寄存器
+            const auto &srcOp = mirInst->getOperand(1); // 源操作数
+
+            // NEGS只支持整数操作
+            auto negsInst = std::make_unique<ARMInstruction>(ARMInstrType::NEGS);
+            negsInst->addOperand(dst);
+            negsInst->addOperand(convertOperand(srcOp, func));
+            armInsts.push_back(std::move(negsInst));
         }
         break;
     }
@@ -2489,6 +2510,33 @@ std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectConversionIns
 
     default:
         throw std::runtime_error("未处理的类型转换指令: " + MIR::opcodeToString(mirInst->getOpcode()));
+    }
+
+    return armInsts;
+}
+
+std::vector<std::unique_ptr<ARMInstruction>> ARMInstrSelect::selectConditionalInst(const MIR::MachineInstruction* mirInst, ARMFunction* func) {
+    std::vector<std::unique_ptr<ARMInstruction>> armInsts;
+
+    switch (mirInst->getOpcode()) {
+    case MIR::MachineOpcode::CSNEG:
+    {
+        // 条件选择取负指令
+        if (mirInst->getNumOperands() >= 3) {
+            auto csNegInst = std::make_unique<ARMInstruction>(ARMInstrType::CSNEG);
+
+            // 添加操作数：目标寄存器，第一个源寄存器，第二个源寄存器
+            csNegInst->addOperand(convertOperand(mirInst->getOperand(0), func)); // 目标寄存器
+            csNegInst->addOperand(convertOperand(mirInst->getOperand(1), func)); // 第一个源寄存器
+            csNegInst->addOperand(convertOperand(mirInst->getOperand(2), func)); // 第二个源寄存器
+
+            armInsts.push_back(std::move(csNegInst));
+        }
+        break;
+    }
+
+    default:
+        throw std::runtime_error("未处理的条件传输指令: " + MIR::opcodeToString(mirInst->getOpcode()));
     }
 
     return armInsts;
