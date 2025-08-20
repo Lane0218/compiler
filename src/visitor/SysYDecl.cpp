@@ -314,11 +314,13 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                 int notzeroele = result.notZeroele;
                 size_t total = 1;
                 for (auto d : dimensions) total *= d;
-                if (notzeroele < 10 && total > 100) {
+                if ( notzeroele < 5 && total > 30) {
                     auto *func = builder.getBasicBlock()->getParent();
-                    auto loopCondBlock = std::make_unique<BasicBlock>(name + ".zero.loop.cond");
-                    auto loopBodyBlock = std::make_unique<BasicBlock>(name + ".zero.loop.body");
-                    auto loopEndBlock  = std::make_unique<BasicBlock>(name + ".zero.loop.end");
+                    static int blockCounter = 0;
+                    std::string blockSuffix = std::to_string(blockCounter++);
+                    auto loopCondBlock = std::make_unique<BasicBlock>(name + ".zero.loop.cond." + blockSuffix);
+                    auto loopBodyBlock = std::make_unique<BasicBlock>(name + ".zero.loop.body." + blockSuffix);
+                    auto loopEndBlock  = std::make_unique<BasicBlock>(name + ".zero.loop.end." + blockSuffix);
                     BasicBlock *condPtr = loopCondBlock.get();
                     BasicBlock *bodyPtr = loopBodyBlock.get();
                     BasicBlock *endPtr  = loopEndBlock.get();
@@ -391,8 +393,8 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                     condPtr->addPredecessor(bodyPtr);
                     builder.setPosition(endPtr, endPtr->begin());
                     mTables.insert(name, alloca, arrayType);
-                    return static_cast<Value*>(alloca);
 
+                    // 在循环结束后，填充非零元素
                     size_t index = 0;
                     std::string symName = mTables.getUniqueName(name);
                     if(notzeroele != 0){
@@ -408,7 +410,7 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                                     remaining %= dimSize;
                                 }
                                 GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
-                                builder.createStoreInst(e, static_cast<Value*>(addr));                 
+                                builder.createStoreInst(e, static_cast<Value*>(addr));
                             }
                             else {
                                 Value *indexValue = ConstantValue::get(static_cast<int>(index));
@@ -421,11 +423,12 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                                     remaining %= dimSize;
                                 }
                                 GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
-                                builder.createStoreInst(ConstantValue::get(0), static_cast<Value*>(addr));                 
+                                builder.createStoreInst(ConstantValue::get(0), static_cast<Value*>(addr));
                             }
                             index++;
                         }
                     }
+                    return static_cast<Value*>(alloca);
                 } else {
                     // 原有展开store逻辑
                     
@@ -726,13 +729,15 @@ std::any SysYIRGenerator::processConstDef(
                 int notzeroele = result.notZeroele;
                 size_t total = 1;
                 for (auto d : dimensions) total *= d;
-                if (notzeroele < 10 && total > 100) {
+                if ( notzeroele < 5 && total > 30) {
                     // 生成循环IR
                     
                     auto *func = builder.getBasicBlock()->getParent();
-                    auto loopCondBlock = std::make_unique<BasicBlock>(name + ".zero.loop.cond");
-                    auto loopBodyBlock = std::make_unique<BasicBlock>(name + ".zero.loop.body");
-                    auto loopEndBlock  = std::make_unique<BasicBlock>(name + ".zero.loop.end");
+                    static int blockCounter2 = 0;
+                    std::string blockSuffix = std::to_string(blockCounter2++);
+                    auto loopCondBlock = std::make_unique<BasicBlock>(name + ".zero.loop.cond." + blockSuffix);
+                    auto loopBodyBlock = std::make_unique<BasicBlock>(name + ".zero.loop.body." + blockSuffix);
+                    auto loopEndBlock  = std::make_unique<BasicBlock>(name + ".zero.loop.end." + blockSuffix);
                     BasicBlock *condPtr = loopCondBlock.get();
                     BasicBlock *bodyPtr = loopBodyBlock.get();
                     BasicBlock *endPtr  = loopEndBlock.get();

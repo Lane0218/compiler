@@ -81,7 +81,7 @@ public:
   }
 
   std::string generateUniqueName(const std::string& originalName) {
-    std::string baseName = originalName.substr(0, 10);  // 截取前10个字符
+    std::string baseName = originalName.substr(0, 20);  // 截取前10个字符
     if (isGlobalScope()) {
       // 全局变量
       return baseName;
