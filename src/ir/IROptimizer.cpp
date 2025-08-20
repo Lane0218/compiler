@@ -49,9 +49,9 @@ void IROptimizer::setupDefaultPasses() {
     setupDefaultPasses(true); // 默认启用所有优化
 }
 
-void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
-    // enableenableAllOpt=true;
-    if(enableenableAllOpt){
+void IROptimizer::setupDefaultPasses(bool enableAllOpt) {
+    // enableAllOpt=true;
+    if(enableAllOpt){
     /*passManager->addPass(std::make_unique<Mem2RegPass>()); // 先运行mem2reg
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
     passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
