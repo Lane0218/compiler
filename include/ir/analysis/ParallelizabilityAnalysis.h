@@ -308,6 +308,7 @@ private:
     std::vector<MemoryAccess> collectMemoryAccesses(const Loop* loop);
     std::vector<const Value*> findReductionVars(const Loop* loop);
     double calculateBasicBenefit(const LoopAnalysisInfo& info);
+    int estimateLoopIterations(const LoopAnalysisInfo& info);
 
     // 阶段二：嵌套循环组构建和并行化决策
     void buildNestedLoopRelationships();

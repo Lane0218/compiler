@@ -27,8 +27,7 @@ public:
     ~IROptimizer() = default;
 
     // 主要优化接口 - 修复：使用正确的类型
-    bool optimize(sysy::Module *module);
-    bool optimize(sysy::Module *module, bool enableAllOpt);
+    bool optimize(sysy::Module *module, bool enableAllOpt=true);
 
     // Pass管理
     void addCustomPass(std::unique_ptr<BasePass> pass);

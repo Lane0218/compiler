@@ -1,6 +1,8 @@
 #include "passes/MachinePeephole.h"
 #include "Debug.h"
 #include <iostream>
+#include <cmath>  // 用于 std::isfinite 和 std::abs
+#include <map>    // 用于 std::map
 
 namespace MIR {
 
@@ -14,6 +16,8 @@ bool MachinePeephole::runOnBasicBlock(MachineBasicBlock* block) {
     // 应用多种窥孔优化，按优化效果排序
     changed |= optimizeStackLoads(block);              // 新增：栈加载消除
     changed |= optimizeIndirectCopy(block);            // 新增：间接复制消除
+    // changed |= optimizeFloatingPointDivision(block);   // 新增：浮点除法转乘法倒数
+    // changed |= optimizeLoopPrefetch(block);            // 新增：循环预取优化 (暂时禁用)
     changed |= optimizeTrivialArithmetic(block);
     changed |= optimizeStrengthReduction(block);
     changed |= optimizeArithmeticChains(block);
@@ -1013,6 +1017,232 @@ bool MachinePeephole::isRegisterModified(int reg, MachineBasicBlock* block, size
     }
 
     return false;
+}
+
+// 精度敏感性分析：判断当前函数是否对浮点精度敏感
+bool MachinePeephole::isPrecisionSensitive(MachineBasicBlock* block) {
+    // 获取函数级别的统计信息
+    static std::map<std::string, bool> functionSensitivityCache;
+
+    // 简化：使用块所属函数的名称作为key（实际实现中应该获取真实函数名）
+    std::string functionKey = "current_function"; // TODO: 获取真实函数名
+
+    if (functionSensitivityCache.find(functionKey) != functionSensitivityCache.end()) {
+        return functionSensitivityCache[functionKey];
+    }
+
+    // 分析整个函数的特征
+    int floatOpCount = 0;
+    int divisionCount = 0;
+    int comparisonCount = 0;
+    int iterativeOpCount = 0;
+    int mathFunctionCount = 0;
+
+    // 遍历当前块（简化分析，实际应该分析整个函数）
+    for (size_t i = 0; i < block->getInstructionCount(); ++i) {
+        auto* instr = block->getInstructions()[i].get();
+
+        switch (instr->getOpcode()) {
+            case MachineOpcode::FADD:
+            case MachineOpcode::FSUB:
+            case MachineOpcode::FMUL:
+                floatOpCount++;
+                break;
+
+            case MachineOpcode::FDIV:
+                divisionCount++;
+                floatOpCount++;
+                break;
+
+            case MachineOpcode::FCMP_EQ:
+            case MachineOpcode::FCMP_NE:
+            case MachineOpcode::FCMP_LT:
+            case MachineOpcode::FCMP_GT:
+            case MachineOpcode::FCMP_LE:
+            case MachineOpcode::FCMP_GE:
+                comparisonCount++;
+                break;
+
+            case MachineOpcode::BRANCH_COND:
+            case MachineOpcode::BRANCH:
+                // 可能是循环，增加迭代操作计数
+                iterativeOpCount++;
+                break;
+
+            case MachineOpcode::CALL:
+                // 检查是否调用数学函数（sin, cos, sqrt等）
+                // 这里简化处理，实际需要检查函数名
+                mathFunctionCount++;
+                break;
+
+            default:
+                break;
+        }
+    }
+
+    // 精度敏感性判断规则 - 非常保守的策略
+    bool isSensitive = false;
+
+    // 规则1：任何包含较多浮点运算的函数都视为精度敏感
+    if (floatOpCount > 10) {
+        isSensitive = true;
+    }
+
+    // 规则2：包含浮点比较的函数（可能是数值算法）
+    if (comparisonCount > 2) {
+        isSensitive = true;
+    }
+
+    // 规则3：包含多个除法的函数（累积误差风险）
+    if (divisionCount > 3) {
+        isSensitive = true;
+    }
+
+    // 规则4：除法密度检查（即使很少的除法也要小心）
+    if (divisionCount > 0 && floatOpCount > 0) {
+        float divisionRatio = (float)divisionCount / floatOpCount;
+        if (divisionRatio > 0.1f && floatOpCount > 5) {
+            isSensitive = true;
+        }
+    }
+
+    functionSensitivityCache[functionKey] = isSensitive;
+
+    if (isSensitive) {
+        std::cout << "[MachinePeephole] 检测到精度敏感函数，禁用浮点除法优化" << std::endl;
+    }
+
+    return isSensitive;
+}
+
+// 浮点除法转乘法倒数优化
+bool MachinePeephole::optimizeFloatingPointDivision(MachineBasicBlock* block) {
+    bool changed = false;
+
+    // 首先进行精度敏感性分析
+    if (isPrecisionSensitive(block)) {
+        return false; // 精度敏感，跳过优化
+    }
+
+    // 收集需要替换的指令
+    std::vector<std::pair<size_t, std::vector<std::unique_ptr<MachineInstruction>>>> replacements;
+
+    for (size_t i = 0; i < block->getInstructionCount(); ++i) {
+        auto* instr = block->getInstructions()[i].get();
+
+        // 查找浮点除法指令: FDIV rd, rs1, rs2 (rd = rs1 / rs2)
+        if (instr->getOpcode() == MachineOpcode::FDIV && instr->getNumOperands() >= 3) {
+
+            // 检查除数是否是浮点常量
+            if (instr->getOperand(2).getType() == OperandType::FloatImmediate) {
+                // 获取浮点立即数值，需要进行类型转换
+                int64_t immValue = instr->getOperand(2).getImmediate();
+                float divisor = *reinterpret_cast<float*>(&immValue);
+
+                // 智能精度检查：根据除数特征决定优化策略
+                if (std::abs(divisor) > 1e-6f && std::abs(divisor) < 1e6f && std::isfinite(divisor)) {
+                    float reciprocal = 1.0f / divisor;
+
+                    // 检查是否是精确可表示的值
+                    bool canOptimize = false;
+                    std::string optimizationType;
+
+                    // 策略1：2的幂次（完全精确）
+                    bool isPowerOfTwo = false;
+                    float temp = divisor;
+
+                    // 检查2的正幂次
+                    while (temp >= 2.0f && temp == std::floor(temp)) {
+                        if (temp == 2.0f) { isPowerOfTwo = true; break; }
+                        temp /= 2.0f;
+                    }
+
+                    // 检查2的负幂次
+                    temp = divisor;
+                    while (temp <= 0.5f && temp > 0.0f) {
+                        if (temp == 0.5f) { isPowerOfTwo = true; break; }
+                        temp *= 2.0f;
+                    }
+
+                    if (divisor == 1.0f) { isPowerOfTwo = true; }
+
+                    if (isPowerOfTwo) {
+                        canOptimize = true;
+                        optimizationType = "精确(2的幂次)";
+                    }
+
+                    // 策略2：只对最安全的常数进行优化
+                    else {
+                        // 只优化最安全的整数值（避免数学常数如π等）
+                        const float ultraSafeConstants[] = {
+                            2.0f, 4.0f, 8.0f, 10.0f,           // 2的幂次和10
+                            0.5f, 0.25f, 0.125f, 0.1f          // 简单的2的负幂次和0.1
+                        };
+
+                        for (float constant : ultraSafeConstants) {
+                            if (std::abs(divisor - constant) < 1e-6f) {
+                                canOptimize = true;
+                                optimizationType = "超安全常数";
+                                break;
+                            }
+                        }
+
+                    }
+
+                    if (canOptimize && std::isfinite(reciprocal)) {
+
+                        // 创建替换指令：FMUL rd, rs1, #reciprocal
+                        std::vector<std::unique_ptr<MachineInstruction>> newInstructions;
+
+                        auto mulInstr = std::make_unique<MachineInstruction>(MachineOpcode::FMUL);
+                        mulInstr->addOperand(instr->getOperand(0)); // 目标寄存器
+                        mulInstr->addOperand(instr->getOperand(1)); // 被除数
+
+                        // 将倒数转换为int64_t存储
+                        int64_t reciprocalBits = *reinterpret_cast<int64_t*>(&reciprocal);
+                        mulInstr->addOperand(MachineOperand::createFloatImmediate(reciprocalBits)); // 倒数
+
+                        newInstructions.push_back(std::move(mulInstr));
+                        replacements.emplace_back(i, std::move(newInstructions));
+
+                        std::cout << "[MachinePeephole] 浮点除法优化: FDIV -> FMUL (除数: " << divisor
+                                  << " -> 倒数: " << reciprocal << ", 类型: " << optimizationType << ")" << std::endl;
+                        changed = true;
+                    }
+                }
+            }
+            // 对于寄存器除数，暂时禁用优化以避免精度问题
+            // 非常数除法优化可能引入累积的舍入误差，影响数值计算精度
+            else if (instr->getOperand(2).isRegister()) {
+                // 暂时禁用非常数除法优化
+                // 原因：a/b -> (1.0/b)*a 会引入两次舍入误差，可能影响数学计算的精度
+                // 特别是在复杂的数值计算中，这种累积误差可能导致结果不匹配
+
+                // TODO: 未来可以考虑在以下情况下启用：
+                // 1. 除数是循环不变量且在热点循环中
+                // 2. 可以证明精度损失在可接受范围内
+                // 3. 有专门的快速数学模式标志
+
+                std::cout << "[MachinePeephole] 跳过非常数浮点除法优化（精度保护）" << std::endl;
+            }
+        }
+    }
+
+    // 应用替换
+    for (auto it = replacements.rbegin(); it != replacements.rend(); ++it) {
+        size_t index = it->first;
+        auto& newInstructions = it->second;
+
+        // 删除原指令
+        block->removeInstruction(index);
+
+        // 插入新指令
+        for (size_t j = 0; j < newInstructions.size(); ++j) {
+            block->insertInstruction(index + j, std::move(newInstructions[j]));
+        }
+    }
+
+    return changed;
 }
 
 }; // namespace mir

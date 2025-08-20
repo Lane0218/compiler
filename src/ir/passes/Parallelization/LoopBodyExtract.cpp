@@ -72,12 +72,38 @@ bool LoopBodyExtractPass::runOnTarget(Function* function) {
 
             // 提前检查循环边界值是否为常量，如果不是则跳过提取
             bool hasValidBounds = true;
-            for (const auto& inductionInfo : parallelInfo.detailedInductionVars) {
-                if (inductionInfo.boundValue && inductionInfo.boundValue->getKind() != Value::kConstant) {
-                    std::cout << "[LoopBodyExtract] 跳过循环 " << parallelInfo.loop.header->getName()
-                              << "：循环边界值不是常量，跳过提取以避免复杂依赖" << std::endl;
-                    hasValidBounds = false;
-                    break;
+
+            // 首先检查是否有归纳变量信息
+            if (parallelInfo.detailedInductionVars.empty()) {
+                std::cout << "[LoopBodyExtract] 跳过循环 " << parallelInfo.loop.header->getName()
+                          << "：没有找到有效的归纳变量信息" << std::endl;
+                hasValidBounds = false;
+            } else {
+                // 检查每个归纳变量的边界值
+                for (const auto& inductionInfo : parallelInfo.detailedInductionVars) {
+                    // 检查是否有边界值
+                    if (!inductionInfo.boundValue) {
+                        std::cout << "[LoopBodyExtract] 跳过循环 " << parallelInfo.loop.header->getName()
+                                  << "：归纳变量缺少边界值" << std::endl;
+                        hasValidBounds = false;
+                        break;
+                    }
+
+                    // 检查边界值是否为常量
+                    if (inductionInfo.boundValue->getKind() != Value::kConstant) {
+                        std::cout << "[LoopBodyExtract] 跳过循环 " << parallelInfo.loop.header->getName()
+                                  << "：循环边界值不是常量，跳过提取以避免复杂依赖" << std::endl;
+                        hasValidBounds = false;
+                        break;
+                    }
+
+                    // 检查是否有初始值
+                    if (!inductionInfo.initValue) {
+                        std::cout << "[LoopBodyExtract] 跳过循环 " << parallelInfo.loop.header->getName()
+                                  << "：归纳变量缺少初始值" << std::endl;
+                        hasValidBounds = false;
+                        break;
+                    }
                 }
             }
 
@@ -1371,36 +1397,39 @@ void LoopBodyExtractPass::replaceLoopWithCallBeforeMove(const ParallelizationInf
         builder.setInsertPoint(preheader);
     }
 
-    // 准备循环边界参数（简化版本）
+    // 准备循环边界参数
     Value* loopStart = nullptr;
     Value* loopEnd = nullptr;
 
-    if (!parallelInfo.detailedInductionVars.empty()) {
-        auto inductionInfo = parallelInfo.detailedInductionVars[0];
-        loopStart = inductionInfo.initValue;  // 循环起始值
+    // 此时我们已经确保parallelInfo.detailedInductionVars不为空且有有效数据
+    auto inductionInfo = parallelInfo.detailedInductionVars[0];
+    loopStart = inductionInfo.initValue;  // 循环起始值
 
-        // 对于循环边界值，我们需要特别处理
-        // 重要修复：对于while(b == 5)这样的循环，边界值应该是变量b的当前值，而不是常数5
-        // 因为循环的语义是：如果b等于5就继续循环，所以起始值和结束值都应该是b的当前值
-        if (inductionInfo.boundValue && inductionInfo.boundValue->getKind() == Value::kConstant) {
-            // 特殊处理：对于等值比较循环，使用初值作为边界值
-            // 因为while(b == 5)的语义是：从b开始，如果等于5就继续
-            loopEnd = inductionInfo.boundValue;
-            std::cout << "[LoopBodyExtract] 等值比较循环，使用初值作为边界值" << std::endl;
-        } else {
-            // 如果是变量（如load指令），暂时使用常量占位符
-            // 实际的边界检查会在提取的函数内部进行
-            loopEnd = ConstantValue::get(0);  // 使用占位符
-            std::cout << "[LoopBodyExtract] 循环边界是变量，使用占位符" << std::endl;
+    // 正确处理循环边界值
+    if (inductionInfo.boundValue && inductionInfo.boundValue->getKind() == Value::kConstant) {
+        loopEnd = inductionInfo.boundValue;  // 使用实际的边界值
+        std::cout << "[LoopBodyExtract] 使用常量边界值: " << inductionInfo.boundValue->getName() << std::endl;
+    } else {
+        // 这种情况不应该发生，因为我们已经在前面检查过了
+        std::cout << "[LoopBodyExtract] 错误：到达了不应该到达的分支" << std::endl;
+        return; // 直接返回，不进行提取
+    }
+
+    // 验证边界值的有效性
+    if (!loopStart || !loopEnd) {
+        std::cout << "[LoopBodyExtract] 错误：循环边界值无效，跳过提取" << std::endl;
+        return;
+    }
+
+    // 额外的安全检查：确保起始值和结束值不相等（避免空循环）
+    if (loopStart->getKind() == Value::kConstant && loopEnd->getKind() == Value::kConstant) {
+        auto* startConst = static_cast<ConstantValue*>(loopStart);
+        auto* endConst = static_cast<ConstantValue*>(loopEnd);
+        if (startConst->getInt() == endConst->getInt()) {
+            std::cout << "[LoopBodyExtract] 跳过空循环：起始值等于结束值 ("
+                      << startConst->getInt() << ")" << std::endl;
+            return;
         }
-    }
-
-    // 如果没有找到归纳变量信息，使用默认值
-    if (!loopStart) {
-        loopStart = ConstantValue::get(0);
-    }
-    if (!loopEnd) {
-        loopEnd = ConstantValue::get(0);  // 改为0，避免使用未定义的变量
     }
 
     // 注意：全局数组指针的设置已移到外部函数中，在基本块移动之前执行

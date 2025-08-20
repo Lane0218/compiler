@@ -130,8 +130,12 @@ static ParallelForEntry& selectNumberOfThreads(CmmcForLoop func,
 }
 
 void parallelFor(int32_t beg, int32_t end, CmmcForLoop func) {
+  // 调试输出：验证parallelFor是否被调用
+  fprintf(stderr, "[DEBUG] parallelFor called: beg=%d, end=%d\n", beg, end);
+
   // Handle the case where end <= beg
   if (end == beg) {
+    fprintf(stderr, "[DEBUG] parallelFor: early return (beg == end)\n");
     return;
   }
 
@@ -142,11 +146,16 @@ void parallelFor(int32_t beg, int32_t end, CmmcForLoop func) {
   const auto size = static_cast<uint32_t>(isForward ? end - beg : beg - end);
   constexpr uint32_t smallTask = 16;
 
+  fprintf(stderr, "[DEBUG] parallelFor: size=%u, smallTask=%u\n", size, smallTask);
+
   // If the range is too small, execute it directly in the main thread
   if (size < smallTask) {
+    fprintf(stderr, "[DEBUG] parallelFor: using serial execution (size < smallTask)\n");
     func(beg, end);
     return;
   }
+
+  fprintf(stderr, "[DEBUG] parallelFor: using parallel execution\n");
 
   auto spawnAndJoin = [&](uint32_t threads) {
     if (threads == 1) {

@@ -567,6 +567,14 @@ LoopAnalysisInfo ParallelizabilityInfo::analyzeLoopBasics(const Loop* loop) {
 double ParallelizabilityInfo::calculateBasicBenefit(const LoopAnalysisInfo& info) {
     double benefit = 0.0;
 
+    // 首先估算循环迭代次数
+    int estimatedIterations = estimateLoopIterations(info);
+
+    // 如果迭代次数太少，直接返回0（不值得并行化）
+    if (estimatedIterations < 100) {
+        return 0.0;  // 小于100次迭代的循环不并行化
+    }
+
     // 基于归纳变量的收益
     if (!info.inductionVars.empty()) {
         benefit += 20.0;
@@ -575,10 +583,54 @@ double ParallelizabilityInfo::calculateBasicBenefit(const LoopAnalysisInfo& info
     // 基于内存访问数量的收益
     benefit += info.memoryAccesses.size() * 5.0;
 
+    // 基于迭代次数的收益加成
+    if (estimatedIterations >= 1000) {
+        benefit *= 2.0;  // 大循环加倍收益
+    } else if (estimatedIterations >= 500) {
+        benefit *= 1.5;  // 中等循环1.5倍收益
+    }
+
     // 归约操作的额外收益 (暂时注释掉)
     // benefit += info.reductionVars.size() * 10.0;
 
     return std::max(0.0, benefit);
+}
+
+// 估算循环迭代次数
+int ParallelizabilityInfo::estimateLoopIterations(const LoopAnalysisInfo& info) {
+    // 如果没有归纳变量，无法估算
+    if (info.inductionVars.empty()) {
+        return 0;
+    }
+
+    // 取第一个归纳变量进行分析
+    const auto& inductionVar = info.inductionVars[0];
+
+    // 检查是否有常量边界值和初值
+    if (!inductionVar.initValue || !inductionVar.boundValue || !inductionVar.stepValue) {
+        return 1000;  // 无法确定，假设是大循环
+    }
+
+    // 检查是否都是常量
+    auto initConst = dyncast<ConstantValue>(inductionVar.initValue);
+    auto boundConst = dyncast<ConstantValue>(inductionVar.boundValue);
+    auto stepConst = dyncast<ConstantValue>(inductionVar.stepValue);
+
+    if (!initConst || !boundConst || !stepConst) {
+        return 1000;  // 有变量边界，假设是大循环
+    }
+
+    // 计算迭代次数
+    int initVal = initConst->getInt();
+    int boundVal = boundConst->getInt();
+    int stepVal = stepConst->getInt();
+
+    if (stepVal <= 0) {
+        return 0;  // 无效步长
+    }
+
+    int iterations = (boundVal - initVal + stepVal - 1) / stepVal;  // 向上取整
+    return std::max(0, iterations);
 }
 
 // ================================ 阶段二：全局决策函数 ================================
@@ -716,12 +768,21 @@ int ParallelizabilityInfo::findBestParallelLevel(const NestedLoopGroup& group) {
             (canParallelize ? "是" : "否"));
 
         if (canParallelize && level <= static_cast<int>(group.levelInfos.size())) {
-            double benefit = group.levelInfos[level - 1]->estimatedBenefit;
-            // 外层优先策略
-            benefit += (group.depth - level + 1) * 10.0;
+            double baseBenefit = group.levelInfos[level - 1]->estimatedBenefit;
+
+            // 首先检查基础收益是否足够（必须大于0）
+            if (baseBenefit <= 0.0) {
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                    "[ParallelizabilityAnalysis] 第" + std::to_string(level) + "层基础收益不足: " + std::to_string(baseBenefit) + "，跳过");
+                continue;
+            }
+
+            // 外层优先策略（只在基础收益足够时才添加）
+            double benefit = baseBenefit + (group.depth - level + 1) * 10.0;
 
             Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
-                "[ParallelizabilityAnalysis] 第" + std::to_string(level) + "层收益: " + std::to_string(benefit));
+                "[ParallelizabilityAnalysis] 第" + std::to_string(level) + "层收益: " + std::to_string(benefit) +
+                " (基础: " + std::to_string(baseBenefit) + ")");
 
             if (benefit > bestBenefit) {
                 bestBenefit = benefit;

@@ -260,20 +260,14 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
             if (auto startConst = dyncast<ConstantValue>(args[0])) {
                 if (startConst->getType()->isI32()) {
                     int startVal = startConst->getInt();
-                    DEBUG_DEBUG("验证start参数: " + std::to_string(startVal) + " (期望: 0)");
-                    if (startVal != 0) {
-                        DEBUG_ERROR("❌ start参数值错误！期望0，实际" + std::to_string(startVal));
-                    }
+                    DEBUG_DEBUG("验证start参数: " + std::to_string(startVal));
                 }
             }
 
             if (auto endConst = dyncast<ConstantValue>(args[1])) {
                 if (endConst->getType()->isI32()) {
                     int endVal = endConst->getInt();
-                    DEBUG_DEBUG("验证end参数: " + std::to_string(endVal) + " (期望: 100)");
-                    if (endVal != 100) {
-                        DEBUG_ERROR("❌ end参数值错误！期望100，实际" + std::to_string(endVal));
-                    }
+                    DEBUG_DEBUG("验证end参数: " + std::to_string(endVal));
                 }
             }
         }
