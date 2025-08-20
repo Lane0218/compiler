@@ -88,13 +88,13 @@ void ARMPostRegAllocOptimizer::initDefaultPasses(int optLevel) {
 
     if (optLevel >= 2) {
         // 高级优化Pass
-        if (branchOptimizationEnabled) {
-            addPass(PostRegAllocPassFactory::createBranchOptimization());
-        }
-        addPass(PostRegAllocPassFactory::createRegisterCoalescing());
-        addPass(PostRegAllocPassFactory::createTailCallOptimization());
-        addPass(PostRegAllocPassFactory::createAddressComputationOptimization());
-        addPass(PostRegAllocPassFactory::createPrologueEpilogueOptimization());
+        // if (branchOptimizationEnabled) {
+        //     addPass(PostRegAllocPassFactory::createBranchOptimization());
+        // }
+        // addPass(PostRegAllocPassFactory::createRegisterCoalescing());
+        // addPass(PostRegAllocPassFactory::createTailCallOptimization());
+        // addPass(PostRegAllocPassFactory::createAddressComputationOptimization());
+        // addPass(PostRegAllocPassFactory::createPrologueEpilogueOptimization());
     }
 
     if (dependencyCheckEnabled) {
