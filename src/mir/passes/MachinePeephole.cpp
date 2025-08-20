@@ -20,7 +20,7 @@ bool MachinePeephole::runOnBasicBlock(MachineBasicBlock* block) {
     // changed |= optimizeLoopPrefetch(block);            // 新增：循环预取优化 (暂时禁用)
     changed |= optimizeTrivialArithmetic(block);
     changed |= optimizeStrengthReduction(block);
-    changed |= optimizeArithmeticChains(block);
+    //changed |= optimizeArithmeticChains(block);
     changed |= optimizeRedundantMoves(block);           // 新增
     changed |= optimizeLoadStorePatterns(block);       // 新增
     changed |= optimizeComparePatterns(block);         // 新增
