@@ -1,6 +1,6 @@
-#include "ir/passes/Parallelization/LoopSplit.h"
-#include "ir/analysis/LoopAnalysis.h"
-#include "ir/analysis/DominatorTree.h"
+#include "passes/Parallelization/LoopSplit.h"
+#include "analysis/LoopAnalysis.h"
+#include "analysis/DominatorTree.h"
 #include <set>
 #include <cassert>
 #include <map>

@@ -1,10 +1,10 @@
 #pragma once
 
-#include "ir/IRPassManager.h"
-#include "ir/IR.h"
-#include "ir/passes/Parallelization/LoopSimplify.h"
-#include "ir/passes/Parallelization/LoopBodyExtract.h"
-#include "ir/passes/Parallelization/LoopSplit.h"
+#include "IRPassManager.h"
+#include "IR.h"
+#include "passes/Parallelization/LoopSimplify.h"
+#include "passes/Parallelization/LoopBodyExtract.h"
+#include "passes/Parallelization/LoopSplit.h"
 #include <vector>
 #include <map>
 

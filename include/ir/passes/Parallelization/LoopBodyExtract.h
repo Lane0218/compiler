@@ -1,8 +1,8 @@
 #pragma once
-#include "ir/IRPassManager.h"
-#include "ir/IR.h"
-#include "ir/analysis/LoopAnalysis.h"
-#include "ir/analysis/ParallelizabilityAnalysis.h"
+#include "IRPassManager.h"
+#include "IR.h"
+#include "analysis/LoopAnalysis.h"
+#include "analysis/ParallelizabilityAnalysis.h"
 #include <vector>
 #include <map>
 #include <string>

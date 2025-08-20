@@ -1,11 +1,12 @@
 #include "Parallelization/LoopBodyExtract.h"
-#include "ir/IR.h"
-#include "ir/IRBuilder.h"
-#include "ir/analysis/LoopAnalysis.h"
-#include "ir/analysis/ParallelizabilityAnalysis.h"
+#include "IR.h"
+#include "IRBuilder.h"
+#include "analysis/LoopAnalysis.h"
+#include "analysis/ParallelizabilityAnalysis.h"
 #include "IRUtils.h"
 
 #include <iostream>
+#include <sstream>
 #include <map>
 #include <set>
 using namespace std;
