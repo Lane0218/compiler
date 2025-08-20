@@ -47,6 +47,7 @@ static bool isStrengthReductionCandidate(
     sysy::Instruction* inst,
     sysy::Value* loopVar,
     int& constVal,
+    int& offset,
     sysy::Instruction*& loopVarAddInst
 ) {
     loopVarAddInst = nullptr;
@@ -73,18 +74,48 @@ static bool isStrengthReductionCandidate(
     auto* lhs = inst->getOperand(0);
     auto* rhs = inst->getOperand(1);
     
-    // 只检查是否是纯循环变量，不处理派生值
-    auto isLoopVar = [&](sysy::Value* val) -> bool {
-        return val == loopVar;
+    // 检查操作数是否是循环变量或其派生值，并返回偏移量
+    auto getLoopVarOffset = [&](sysy::Value* val) -> std::pair<bool, int> {
+        if (val == loopVar) return {true, 0};  // 纯循环变量，偏移为0
+
+        // 检查是否是循环变量的派生值（加法指令）
+        if (auto* addInst = dynamic_cast<sysy::Instruction*>(val)) {
+            if (addInst->getKind() == sysy::Value::kAdd) {
+                auto* op0 = addInst->getOperand(0);
+                auto* op1 = addInst->getOperand(1);
+
+                // 检查 loopVar + constant
+                if (op0 == loopVar && op1->getKind() == sysy::Value::kConstant) {
+                    int offset = static_cast<sysy::ConstantValue*>(op1)->getInt();
+                    return {true, offset};
+                }
+                // 检查 constant + loopVar
+                if (op1 == loopVar && op0->getKind() == sysy::Value::kConstant) {
+                    int offset = static_cast<sysy::ConstantValue*>(op0)->getInt();
+                    return {true, offset};
+                }
+            }
+        }
+        return {false, 0};
     };
-    
-    // 一个是纯循环变量，一个是常量
-    if (isLoopVar(lhs) && rhs->getKind() == sysy::Value::kConstant) {
+
+    // 检查左操作数是否是循环变量或派生值，右操作数是常量
+    auto [isLhsLoopVar, lhsOffset] = getLoopVarOffset(lhs);
+    if (isLhsLoopVar && rhs->getKind() == sysy::Value::kConstant) {
         constVal = static_cast<sysy::ConstantValue*>(rhs)->getInt();
+        offset = lhsOffset;
+        // 过滤掉倍数为0的情况，因为 i*0 总是0，不需要强度削弱
+        if (constVal == 0) return false;
         return true;
     }
-    if (isLoopVar(rhs) && lhs->getKind() == sysy::Value::kConstant) {
+
+    // 检查右操作数是否是循环变量或派生值，左操作数是常量
+    auto [isRhsLoopVar, rhsOffset] = getLoopVarOffset(rhs);
+    if (isRhsLoopVar && lhs->getKind() == sysy::Value::kConstant) {
         constVal = static_cast<sysy::ConstantValue*>(lhs)->getInt();
+        offset = rhsOffset;
+        // 过滤掉倍数为0的情况，因为 i*0 总是0，不需要强度削弱
+        if (constVal == 0) return false;
         return true;
     }
     
@@ -131,13 +162,14 @@ void StrengthReduction(sysy::Function* function, const std::vector<IRpass::Loop>
             continue;
         }
         // 2. 查找可优化的乘法指令
-        std::map<int, std::vector<sysy::Instruction*>> constVal2MulInsts;
+        std::map<std::pair<int,int>, std::vector<sysy::Instruction*>> constValOffset2MulInsts;
         for (sysy::BasicBlock* block : loop.blocks) {
             for (auto& instPtr : block->getInstructions()) {
                 int constVal = 0;
+                int offset = 0;
                 sysy::Instruction* loopVarAddInst = nullptr;
-                if (isStrengthReductionCandidate(instPtr.get(), loopVar, constVal, loopVarAddInst)) {
-                    constVal2MulInsts[constVal].push_back(instPtr.get());
+                if (isStrengthReductionCandidate(instPtr.get(), loopVar, constVal, offset, loopVarAddInst)) {
+                    constValOffset2MulInsts[{constVal, offset}].push_back(instPtr.get());
                 }
             }
         }
@@ -158,26 +190,42 @@ void StrengthReduction(sysy::Function* function, const std::vector<IRpass::Loop>
             preheader = externalPreds[0];
         }
         if (!preheader) continue;
-        for (auto& [constVal, mulInstList] : constVal2MulInsts) {
+        for (auto& [constValOffset, mulInstList] : constValOffset2MulInsts) {
             if (mulInstList.empty()) continue;
-            
-            // 3.1 preheader: 创建 initMul
+
+            int constVal = constValOffset.first;
+            int offset = constValOffset.second;
+
+            // 3.1 preheader: 创建初始值
             auto& preInstList = preheader->getInstructions();
             auto preTermIt = preInstList.end();
             if (!preInstList.empty()) {
                 --preTermIt;
             }
             sysy::IRBuilder preheaderBuilder(preheader, preTermIt);
-            
+
             std::map<sysy::BasicBlock*, sysy::Value*> lastReductionValue;
 
             // 总是创建新的强度削弱PHI节点，不复用现有的
             sysy::Value* accumStart = nullptr;
             sysy::PhiInst* accumPhi = nullptr;
 
-            // 计算初始值：(initVal - stepVal) * constVal
+            // 计算初始值：(initVal - stepVal + offset) * constVal
+            // 第一步：计算 initVal - stepVal
             auto* preInit = preheaderBuilder.createSubInst(initVal, stepVal);
-            auto* initMul = preheaderBuilder.createMulInst(preInit, sysy::ConstantValue::get(constVal));
+
+            // 第二步：如果有offset，处理 preInit + offset
+            sysy::Value* baseValue = preInit;
+            if (offset != 0) {
+                if (offset > 0) {
+                    baseValue = preheaderBuilder.createAddInst(preInit, sysy::ConstantValue::get(offset));
+                } else {
+                    baseValue = preheaderBuilder.createSubInst(preInit, sysy::ConstantValue::get(-offset));
+                }
+            }
+
+            // 第三步：计算 baseValue * constVal
+            auto* initMul = preheaderBuilder.createMulInst(baseValue, sysy::ConstantValue::get(constVal));
             accumPhi = new sysy::PhiInst(sysy::Type::getI32Type(), loop.header);
             loop.header->getInstructions().push_front(
                 std::unique_ptr<sysy::Instruction>(static_cast<sysy::Instruction*>(accumPhi))
