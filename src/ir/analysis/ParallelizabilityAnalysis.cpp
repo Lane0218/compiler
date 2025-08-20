@@ -768,12 +768,21 @@ int ParallelizabilityInfo::findBestParallelLevel(const NestedLoopGroup& group) {
             (canParallelize ? "是" : "否"));
 
         if (canParallelize && level <= static_cast<int>(group.levelInfos.size())) {
-            double benefit = group.levelInfos[level - 1]->estimatedBenefit;
-            // 外层优先策略
-            benefit += (group.depth - level + 1) * 10.0;
+            double baseBenefit = group.levelInfos[level - 1]->estimatedBenefit;
+
+            // 首先检查基础收益是否足够（必须大于0）
+            if (baseBenefit <= 0.0) {
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                    "[ParallelizabilityAnalysis] 第" + std::to_string(level) + "层基础收益不足: " + std::to_string(baseBenefit) + "，跳过");
+                continue;
+            }
+
+            // 外层优先策略（只在基础收益足够时才添加）
+            double benefit = baseBenefit + (group.depth - level + 1) * 10.0;
 
             Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
-                "[ParallelizabilityAnalysis] 第" + std::to_string(level) + "层收益: " + std::to_string(benefit));
+                "[ParallelizabilityAnalysis] 第" + std::to_string(level) + "层收益: " + std::to_string(benefit) +
+                " (基础: " + std::to_string(baseBenefit) + ")");
 
             if (benefit > bestBenefit) {
                 bestBenefit = benefit;

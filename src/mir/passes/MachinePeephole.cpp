@@ -16,7 +16,7 @@ bool MachinePeephole::runOnBasicBlock(MachineBasicBlock* block) {
     // 应用多种窥孔优化，按优化效果排序
     changed |= optimizeStackLoads(block);              // 新增：栈加载消除
     changed |= optimizeIndirectCopy(block);            // 新增：间接复制消除
-    changed |= optimizeFloatingPointDivision(block);   // 新增：浮点除法转乘法倒数
+    // changed |= optimizeFloatingPointDivision(block);   // 新增：浮点除法转乘法倒数
     // changed |= optimizeLoopPrefetch(block);            // 新增：循环预取优化 (暂时禁用)
     changed |= optimizeTrivialArithmetic(block);
     changed |= optimizeStrengthReduction(block);
