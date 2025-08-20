@@ -245,17 +245,16 @@ fi
 # =============================================
 # 交叉编译阶段
 # =============================================
-RUNTIME_OBJ="${OUTPUT_DIR}/ParallelRuntime.o"
 
 # 编译C++运行时
 RUNTIME_COMPILE_LOG="${OUTPUT_DIR}/runtime_compile.log"
-if ! aarch64-linux-gnu-g++ -c -static -march=armv8-a -I. -I./include -o "$RUNTIME_OBJ" ./src/runtime/ParallelRuntime.cpp 2>"$RUNTIME_COMPILE_LOG"; then
-    echo -e "❌ ${COLOR_ERROR}C++运行时编译失败${COLOR_RESET}"
-    echo -e "${COLOR_ERROR}错误信息:${COLOR_RESET}"
-    cat "$RUNTIME_COMPILE_LOG" | sed 's/^/  /'
-    rm -f "$RUNTIME_OBJ" "$RUNTIME_COMPILE_LOG"
-    exit 1
-fi
+# if ! aarch64-linux-gnu-g++ -c -static -march=armv8-a -I. -I./include -o   2>"$RUNTIME_COMPILE_LOG"; then
+#     echo -e "❌ ${COLOR_ERROR}C++运行时编译失败${COLOR_RESET}"
+#     echo -e "${COLOR_ERROR}错误信息:${COLOR_RESET}"
+#     cat "$RUNTIME_COMPILE_LOG" | sed 's/^/  /'
+#     rm -f  "$RUNTIME_COMPILE_LOG"
+#     exit 1
+# fi
 
 # 链接最终可执行文件
 LINK_LOG="${OUTPUT_DIR}/link.log"
@@ -266,16 +265,16 @@ if ! aarch64-linux-gnu-g++ \
     -o "$OUTPUT_BIN" \
     "$OUTPUT_ASM" \
     ./sylib/sylib_arm.o \
-    "$RUNTIME_OBJ" 2>"$LINK_LOG"; then
+     2>"$LINK_LOG"; then
     echo -e "❌ ${COLOR_ERROR}链接失败${COLOR_RESET}"
     echo -e "${COLOR_ERROR}错误信息:${COLOR_RESET}"
     cat "$LINK_LOG" | sed 's/^/  /'
-    rm -f "$RUNTIME_OBJ" "$LINK_LOG"
+    rm -f  "$LINK_LOG"
     exit 1
 fi
 
 echo -e "✅ ${COLOR_SUCCESS}链接成功${COLOR_RESET}"
-rm -f "$RUNTIME_OBJ" "$RUNTIME_COMPILE_LOG" "$LINK_LOG"
+rm -f  "$RUNTIME_COMPILE_LOG" "$LINK_LOG"
 
 # =============================================
 # 执行测试

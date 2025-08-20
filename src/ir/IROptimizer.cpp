@@ -11,9 +11,6 @@
 #include "passes/TailRecursionElimination.h"
 #include "passes/FunctionInlining.h"
 #include "passes/SimplifyInstructions.h"
-// #include "passes/AutoParallelization.h"  // 文件不存在，暂时注释
-#include "passes/Parallelization/LoopParallel.h"
-#include "passes/Parallelization/LoopBodyExtract.h"
 #include "Debug.h"
 #include <iostream>
 
@@ -94,7 +91,7 @@ void IROptimizer::setupDefaultPasses(bool enableAllOpt) {
     
     passManager->addPass(std::make_unique<TailRecursionEliminationPass>()); // 尾递归优化 - 重新启用
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
-    passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除*///passManager->addPass(std::make_unique<LoopParallelPass>()); // 重新启用：已修复LoopBodyExtract的边界值问题
+    passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
     }
     
     else{

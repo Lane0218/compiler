@@ -4,7 +4,6 @@ project(utils)
 set(UTILS_SOURCES
     Debug.cpp
     Register.cpp
-    # ParallelRuntime.c
 )
 
 set(UTILS_HEADERS
