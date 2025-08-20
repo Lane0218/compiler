@@ -60,6 +60,9 @@ void LoopAnalysis::analyze(sysy::Function* func, DomTreeInfo* domTreeInfo, LoopI
         }
     }
 
+    // 注意：subLoops现在使用自定义比较器的std::set，会自动按循环级别排序
+    // 基本块数量多的循环（嵌套浅的）排在前面，基本块数量少的循环（嵌套深的）排在后面
+
 }
 
 LoopInfo* LoopAnalysis::build(sysy::Function* func) {

@@ -1,163 +1,136 @@
 #pragma once
-
 #include "IRPassManager.h"
 #include "IR.h"
-#include "passes/Parallelization/LoopSimplify.h"
+#include "analysis/LoopAnalysis.h"
 #include "analysis/ParallelizabilityAnalysis.h"
 #include <vector>
 #include <map>
-#include <set>
+#include <string>
 
+using namespace sysy;
 namespace IRpass {
 
-// 简化的循环信息结构
-struct SimpleLoopInfo {
-    sysy::BasicBlock* header = nullptr;
-    sysy::BasicBlock* body = nullptr;
-    sysy::BasicBlock* exit = nullptr;
-    sysy::BasicBlock* preheader = nullptr;
-    sysy::BasicBlock* latch = nullptr;
-    std::vector<sysy::BasicBlock*> exitBlocks;
-    std::vector<sysy::BasicBlock*> blocks;
-    bool isSimpleLoop = true;
-    bool hasMultipleExits = false;
-    int loopDepth = 1;
+struct ExtractedParallelLoopInfo{
+    Function* extractedFunc = nullptr;
+    BasicBlock* originalLoopHeader = nullptr;  // 原循环头
+    Function* originalFunction = nullptr;      // 原函数
+};//对于单个循环
 
-    // 检查循环结构是否有效
-    bool isValid() const {
-        return header && body;
-    }
-};
-
-// 循环体提取信息
-struct ExtractedParallelLoopInfo {
-    sysy::Function* loopBodyFunction = nullptr;      // 提取的循环体函数
-    sysy::Function* parallelBodyFunction = nullptr;  // 并行执行函数
-    std::vector<sysy::Value*> capturedVars; // 捕获的变量
-    std::vector<sysy::Type*> paramTypes;    // 参数类型
-    const LoopInfo* originalLoop = nullptr;          // 原始循环信息指针
-    ParallelizationInfo parallelInfo;      // 并行化信息
-};
-
-// 循环体提取Pass
 class LoopBodyExtractPass : public GenericPass<sysy::Function> {
 public:
     LoopBodyExtractPass() : GenericPass<sysy::Function>("LoopBodyExtract") {}
-    
-    bool runOnTarget(sysy::Function* function) override;
-    
-    // 获取提取的循环信息
-    const std::vector<ExtractedParallelLoopInfo>& getExtractedLoops() const { 
-        return extractedLoops; 
-    }
-    
+    /// 入口：对一个函数执行循环体提取
+    bool runOnTarget(Function* function) override;
+
+    /// 获取提取的循环信息
+    const std::vector<ExtractedParallelLoopInfo>& getExtractedLoops() const { return extractedLoops; }
+
 private:
     std::vector<ExtractedParallelLoopInfo> extractedLoops;
-    
-    // 提取单个循环体
-    ExtractedParallelLoopInfo extractLoopBody(const SimpleLoopInfo& loop, const ParallelizationInfo& parallelInfo,
-                                     sysy::Module* module);
 
-    // 分析需要捕获的变量
-    std::vector<sysy::Value*> analyzeCapturedVariables(const SimpleLoopInfo& loop);
+    // 存储预分析的参数信息，避免在基本块移动后访问已删除的基本块
+    std::map<Function*, std::vector<Value*>> extractedFunctionInputs;
+    std::map<Function*, std::vector<Value*>> extractedFunctionOutputs;
 
-    // 创建循环体函数
-    sysy::Function* createLoopBodyFunction(const SimpleLoopInfo& loop,
-                                          const std::vector<sysy::Value*>& capturedVars,
-                                          sysy::Module* module);
+    // 存储每个变量对应的全局变量映射
+    std::map<Function*, std::vector<GlobalValue*>> extractedFunctionInputGlobals;
+    std::map<Function*, std::vector<GlobalValue*>> extractedFunctionOutputGlobals;
+    /// 查找可并行化循环（调用已有分析）
+    std::vector<ParallelizationInfo> findParallelizableLoops(Function* function);
 
-    // 创建并行体函数
-    sysy::Function* createParallelBodyFunction(sysy::Function* loopBodyFunc,
-                                              const SimpleLoopInfo& originalLoop,
-                                              const ParallelizationInfo& parallelInfo,
-                                              sysy::Module* module);
+    /// 将循环体提取为新的函数
+    bool extractLoopToNewFunction(const ParallelizationInfo& parallelInfo, Function* extractedFunc, BasicBlock* preheader);
 
-    // 克隆循环体到新函数
-    void cloneLoopBodyToFunction(const SimpleLoopInfo& loop, sysy::Function* targetFunc,
-                                const std::vector<sysy::Value*>& capturedVars);
-    
-    // 生成并行体代码
-    void generateParallelBodyCode(sysy::Function* parallelFunc, sysy::Function* loopBodyFunc,
-                                 const ParallelizationInfo& parallelInfo);
-    
-    // 处理归约变量
-    void handleReductionVariables(sysy::Function* parallelFunc, 
-                                 const std::vector<sysy::Value*>& reductionVars,
-                                 const ParallelizationInfo& parallelInfo);
-    
-    // 辅助函数
-    std::string generateLoopBodyName(const SimpleLoopInfo& loop);
-    std::string generateParallelBodyName(const SimpleLoopInfo& loop);
+    /// 分析循环体需要传递给新函数的参数
+    std::vector<Value*> analyzeRequiredParameters(const ParallelizationInfo& parallelInfo);
 
-    // 新增的辅助方法
-    std::vector<SimpleLoopInfo> detectSimpleLoops(sysy::Function* function);
-    sysy::Module* getModuleFromFunction(sysy::Function* function);
-    bool analyzeLoopParallelizability(const SimpleLoopInfo& loop, ParallelizationInfo& info);
-    bool needsCapture(sysy::Value* value, const SimpleLoopInfo& loop);
-    
-    // 值映射和指令克隆
-    std::unique_ptr<sysy::Instruction> cloneInstruction(const sysy::Instruction* original,
-                                                       std::map<sysy::Value*, sysy::Value*>& valueMap);
+    /// 分析循环内定义但循环外使用的值（输出值）
+    std::vector<Value*> analyzeOutputValues(const ParallelizationInfo& parallelInfo);
 
-    void updateValueMapping(std::map<sysy::Value*, sysy::Value*>& valueMap,
-                           sysy::Value* oldValue, sysy::Value* newValue);
-    
-    // 参数传递分析
-    bool needsParameterPassing(sysy::Value* value, const SimpleLoopInfo& loop);
-    sysy::Type* getParameterType(sysy::Value* value);
+    /// 分析循环中对局部数组的写操作
+    std::vector<Value*> analyzeLocalArrayWrites(const ParallelizationInfo& parallelInfo);
 
-    // 循环边界处理
-    void extractLoopBounds(const SimpleLoopInfo& loop, sysy::Function* parallelFunc,
-                          sysy::Value*& startParam, sysy::Value*& endParam);
+    /// 分析循环中涉及的所有局部数组（读写操作）
+    std::vector<Value*> analyzeLocalArrayAccesses(const ParallelizationInfo& parallelInfo);
 
-    // 移植的并行性检查方法
-    bool hasLoopCarriedDependencies(const SimpleLoopInfo& loop);
-    bool hasComplexControlFlow(const SimpleLoopInfo& loop);
-    bool mayAlias(sysy::Value* addr1, sysy::Value* addr2);
-    bool hasArrayIndexDependency(sysy::Value* storeAddr, sysy::Value* loadAddr);
-    bool isLoopStructureValid(const SimpleLoopInfo& loop);
-    bool isPhiInstruction(sysy::Value* value);
-    sysy::Value* findInductionVariable(const SimpleLoopInfo& loop);
-    sysy::Value* findGeneralInductionVariable(const SimpleLoopInfo& loop, sysy::Value* mainInductionVar);
-    bool isBasicInductionVariable(sysy::Value* phi, const SimpleLoopInfo& loop);
-    bool isGeneralInductionVariable(sysy::Value* phi, const SimpleLoopInfo& loop);
+    /// 检查循环是否使用了函数参数数组
+    bool containsFunctionParameterArrays(const ParallelizationInfo& parallelInfo);
 
-    // PHI分析结果结构（前向声明）
-    struct PhiAnalysisResult {
-        bool isValid = false;
-        int phiCount = 0;
-        sysy::Value* inductionVar = nullptr;
-        sysy::Value* generalInductionVar = nullptr;
-        std::vector<sysy::Value*> allPhiInsts;
-        std::vector<std::string> analysisReasons;
-    };
+    /// 为局部数组创建对应的全局数组
+    void createGlobalArraysForLocalArrays(Module* module, const std::vector<Value*>& localArrays);
 
-    PhiAnalysisResult analyzePhiInstructions(const SimpleLoopInfo& loop);
-};
+    /// 替换循环中所有对局部数组的操作为对全局数组的操作
+    void replaceLocalArrayUsesWithGlobalArrays(const ParallelizationInfo& parallelInfo);
 
-// 并行体生成Pass
-class ParallelBodyExtractPass : public GenericPass<sysy::Function> {
-public:
-    ParallelBodyExtractPass() : GenericPass<sysy::Function>("ParallelBodyExtract") {}
-    
-    bool runOnTarget(sysy::Function* function) override;
-    
+    /// 替换原函数中所有对局部数组的使用为对全局数组的使用
+    void replaceLocalArrayUsesInOriginalFunction(Function* originalFunc);
+
+
+
+    /// 复制出口块到目标函数（不移动原始块）
+    void copyExitBlocks(const std::vector<BasicBlock*>& exitBlocks, Function* targetFunc,
+                       const std::map<Value*, Value*>& valueMap);
+
+    /// 修复entry块，添加跳转到循环头
+    void fixEntryBlockJump(Function* targetFunc, const ParallelizationInfo& parallelInfo,
+                          std::map<Value*, Value*>& valueMap, BasicBlock* originalLoopHeader,
+                          BasicBlock* movedLoopHeader = nullptr);
+
+    /// 创建全局 payload 来存储参数和返回值
+    GlobalValue* createGlobalPayload(Module* module, Function* targetFunc,
+                                    const std::vector<Value*>& inputs,
+                                    const std::vector<Value*>& outputs);
+
+    /// 判断一个值是否为循环体外部值（需要作为参数传递）
+    bool isExternalToLoop(Value* value, const ParallelizationInfo& parallelInfo);
+
+    /// 复制循环体到新函数
+    void copyLoopBodyToFunction(const ParallelizationInfo& parallelInfo, Function* targetFunc,
+                               GlobalValue* payload, const std::vector<Value*>& inputs,
+                               const std::vector<Value*>& outputs, BasicBlock* preheader);
+
+
+
+    /// 立即在exit块中添加load并替换输出值使用（在循环体提取之前）
+    void replaceOutputValuesInOriginalFunctionImmediate(const ParallelizationInfo& parallelInfo,
+                                                       Function* extractedFunc,
+                                                       const std::vector<Value*>& outputs);
+
+    /// 替换提取函数中的输入参数使用为从全局变量的加载
+    void replaceInputParametersInExtractedFunction(Function* extractedFunc,
+                                                  const std::vector<Value*>& inputs);
+
+    /// 修复提取函数中phi指令的incoming块引用
+    void fixPhiIncomingBlocks(Function* extractedFunc,
+                             const ParallelizationInfo& parallelInfo,
+                             const std::map<BasicBlock*, BasicBlock*>& blockMap,
+                             BasicBlock* originalPreheader,
+                             const std::set<std::string>& originalLoopBlockNames);
+
+    /// 修复原函数中剩余PHI节点的引用
+    void fixRemainingPhiNodesInOriginalFunction(Function* originalFunc,
+                                               const ParallelizationInfo& parallelInfo,
+                                               BasicBlock* preheader,
+                                               const std::set<std::string>& extractedBlockNames);
+
+    /// 在基本块移动之前替换循环为函数调用（简化版本）
+    void replaceLoopWithCallBeforeMove(const ParallelizationInfo& parallelInfo, Function* extractedFunc, BasicBlock* preheader);
+
+    /// 生成新函数名
+    std::string generateExtractedFunctionName();
+
+    /// 设置全局数组指针（在基本块移动之前调用）
+    void setGlobalArrayPointers(BasicBlock* preheader);
+
+    /// 立即设置全局数组指针（不依赖于映射，直接使用传入的数组列表）
+    void setGlobalArrayPointersImmediate(BasicBlock* preheader, const std::vector<Value*>& localArrays);
+
 private:
-    // 为每个提取的循环体创建并行版本
-    void createParallelVersion(ExtractedParallelLoopInfo& extractedInfo, sysy::Module* module);
-    
-    // 生成线程分块代码
-    void generateChunkingCode(sysy::Function* parallelFunc, sysy::Function* loopBodyFunc,
-                             const ParallelizationInfo& parallelInfo);
-    
-    // 生成归约合并代码
-    void generateReductionCode(sysy::Function* parallelFunc,
-                              const std::vector<sysy::Value*>& reductionVars,
-                              const ParallelizationInfo& parallelInfo);
-    
-    // 处理私有变量
-    void handlePrivateVariables(sysy::Function* parallelFunc,
-                               const std::vector<sysy::Value*>& privateVars);
+    int globalPayloadCounter = 0;
+
+    // 存储局部数组到全局数组的映射
+    std::map<Value*, GlobalValue*> localArrayToGlobalArray;
 };
 
 } // namespace IRpass
+

@@ -104,6 +104,13 @@ ConstantPropagationValueInfo ConstantPropagationAnalysis::foldBinaryInst(BinaryI
                 case Value::kRem:
                     if (rhs->getInt() == 0) { newInfo.markBottom(); return newInfo; }
                     result_val = lhs->getInt() % rhs->getInt(); break;
+                // Bitwise operations
+                case Value::kAnd: result_val = lhs->getInt() & rhs->getInt(); break;
+                case Value::kOr: result_val = lhs->getInt() | rhs->getInt(); break;
+                case Value::kXor: result_val = lhs->getInt() ^ rhs->getInt(); break;
+                case Value::kShl: result_val = lhs->getInt() << rhs->getInt(); break;
+                case Value::kAShr: result_val = lhs->getInt() >> rhs->getInt(); break;
+                case Value::kLShr: result_val = ((unsigned int)lhs->getInt()) >> rhs->getInt(); break;
                 default: newInfo.markBottom(); return newInfo;
             }
             Value* result = ConstantValue::get(result_val);
@@ -528,6 +535,43 @@ Value* ConstantPropagationAnalysis::simplifyArithmeticExpression(BinaryInst* ins
                 // 注意：这里我们需要创建一个右移指令，但当前IR可能没有右移指令
                 // 暂时返回nullptr，让常量折叠处理
                 return nullptr;
+            }
+            break;
+
+        case Value::kRem:
+            // rem(0, x) = 0 (x != 0)
+            if (lhsConst && lhsConst->getInt() == 0) {
+                return ConstantValue::get(0);
+            }
+            // rem(x, 1) = 0
+            if (rhsConst && rhsConst->getInt() == 1) {
+                return ConstantValue::get(0);
+            }
+            // rem(x, x) = 0 (如果x是同一个值且x != 0)
+            if (lhs == rhs) {
+                return ConstantValue::get(0);
+            }
+            // rem(x, 2^k) -> x & (2^k - 1) (位运算优化) - 这是关键优化！
+            if (rhsConst && isPowerOfTwo(rhsConst->getInt())) {
+                int mask = rhsConst->getInt() - 1;
+                auto* maskConst = ConstantValue::get(mask);
+
+                // 创建位运算指令替代模运算
+                // 在当前位置创建AND指令
+                auto* parent = inst->getParent();
+                if (parent) {
+                    auto& instList = parent->getInstructions();
+                    auto it = instList.begin();
+                    while (it != instList.end() && it->get() != inst) {
+                        ++it;
+                    }
+
+                    if (it != instList.end()) {
+                        sysy::IRBuilder builder(parent, it);
+                        auto* andInst = builder.createAndInst(lhs, maskConst);
+                        return andInst;
+                    }
+                }
             }
             break;
 

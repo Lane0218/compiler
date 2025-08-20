@@ -41,7 +41,46 @@ class MachineOperand
 public:
     // 使用统一的类型别名，避免冲突
     using Type = OperandType;
+    // 重载相等运算符
+    bool operator==(const MachineOperand& other) const {
+        if (this == &other) {
+            return true;
+        }
+        if (type != other.type) {
+            return false;
+        }
 
+        switch (type) {
+            case OperandType::Register:
+                return value.reg.id == other.value.reg.id && 
+                       value.reg.regType == other.value.reg.regType;
+            
+            case OperandType::Immediate:
+                return value.immediate == other.value.immediate;
+            
+            case OperandType::FloatImmediate:
+                return value.floatImmediate == other.value.floatImmediate;
+            
+            case OperandType::MemoryAddress:
+                return value.memory.baseReg == other.value.memory.baseReg &&
+                       value.memory.Offset == other.value.memory.Offset;
+            
+            case OperandType::BasicBlock:
+            case OperandType::BasicBlockLabel:
+                return value.basicBlock == other.value.basicBlock;
+            
+            case OperandType::GlobalSymbol:
+                return symbolName == other.symbolName;
+            
+            default:
+                return false;
+        }
+    }
+
+    // 重载不等运算符
+    bool operator!=(const MachineOperand& other) const {
+        return !(*this == other);
+        }
 private:
     OperandType type;
     VRegType    regType; // 添加寄存器类型成员

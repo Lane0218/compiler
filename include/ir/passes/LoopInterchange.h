@@ -23,7 +23,7 @@ struct LoopComponents {
     sysy::BasicBlock* body = nullptr;        // 循环体
     sysy::Value* inductionVar = nullptr;     // 归纳变量（保持兼容性）
     sysy::Value* bound = nullptr;            // 循环边界（保持兼容性）
-    IRpass::LoopInstructionInfo instInfo;   // 详细的指令信息
+    std::vector<IRpass::InductionVariableInfo> inductionVars;  // 归纳变量信息
     bool isValid = false;                    // 是否有效
 };
 

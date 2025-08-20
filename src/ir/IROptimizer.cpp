@@ -42,8 +42,6 @@ bool IROptimizer::optimize(sysy::Module *module,bool enableenableAllOpt) {
     // 3. 执行优化流程
     bool changed = passManager->runOnModule(module);
 
-    printOptimizationSummary();
-
     return changed;
 }
 
@@ -52,6 +50,7 @@ void IROptimizer::setupDefaultPasses() {
 }
 
 void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
+    // enableenableAllOpt=true;
     if(enableenableAllOpt){
     /*passManager->addPass(std::make_unique<Mem2RegPass>()); // 先运行mem2reg
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
@@ -108,9 +107,10 @@ void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
         passManager->addPass(std::make_unique<FunctionInliningPass>()); // 函数内联优化 - 在常量传播之前运行
         
 
-        std::cerr << "[IROptimizer] 正在添加LoopParallelPass..." << std::endl;
-        //passManager->addPass(std::make_unique<LoopParallelPass>());           // 集成式并行化Pass
-        std::cerr << "[IROptimizer] LoopParallelPass已添加" << std::endl;
+        // 暂时禁用循环并行化，修复基础循环展开问题
+        // std::cerr << "[IROptimizer] 正在添加LoopParallelPass..." << std::endl;
+        // passManager->addPass(std::make_unique<LoopParallelPass>());           // 集成式并行化Pass
+        // std::cerr << "[IROptimizer] LoopParallelPass已添加" << std::endl;
     }
 
 

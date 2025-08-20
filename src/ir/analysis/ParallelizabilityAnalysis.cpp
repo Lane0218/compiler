@@ -1,109 +1,12 @@
 #include "analysis/ParallelizabilityAnalysis.h"
+#include "IRPassInfo.h"
+#include "Debug.h"
 #include <algorithm>
 #include <unordered_set>
-
+#include <set>
+#include <functional>
 #include "Debug.h"
-
-
 namespace IRpass {
-
-// PHI指令分析结果结构
-struct PhiAnalysisResult {
-    bool isValid = false;
-    int phiCount = 0;
-    sysy::Value* inductionVar = nullptr;
-    sysy::Value* generalInductionVar = nullptr;
-    std::vector<sysy::Value*> allPhiInsts;
-    std::vector<std::string> analysisReasons;
-};
-
-// 简化的循环信息结构（用于兼容移植的代码）
-// 注意：为了避免内存管理问题，我们只存储必要的指针，不复制容器
-struct SimpleLoopInfo {
-    sysy::BasicBlock* header = nullptr;
-    sysy::BasicBlock* body = nullptr;
-    sysy::BasicBlock* preheader = nullptr;
-    sysy::BasicBlock* latch = nullptr;
-    // 移除这些向量以避免内存管理问题
-    // std::vector<sysy::BasicBlock*> exitBlocks;
-    // std::vector<sysy::BasicBlock*> blocks;
-    bool isSimpleLoop = true;
-    bool hasMultipleExits = false;
-    int loopDepth = 1;
-
-    // 检查循环结构是否有效
-    bool isValid() const {
-        return header && body;
-    }
-};
-
-// 将Loop对象转换为SimpleLoopInfo（用于兼容移植的代码）
-// 注意：为了避免内存管理问题，我们不复制blocks向量，而是在需要时动态查询
-SimpleLoopInfo convertToSimpleLoopInfo(const Loop* loop) {
-    SimpleLoopInfo info;
-    if (!loop) return info;
-
-    info.header = loop->header;
-    // 不复制blocks向量，避免内存管理问题
-    // info.blocks = std::vector<sysy::BasicBlock*>(loop->blocks.begin(), loop->blocks.end());
-
-    // 查找循环体（通常是header的第一个后继，且在循环内）
-    for (auto* succ : loop->header->getSuccessors()) {
-        if (loop->blocks.count(succ)) {
-            info.body = succ;
-            break;
-        }
-    }
-
-    // 查找latch（回边块）
-    for (auto* pred : loop->header->getPredecessors()) {
-        if (loop->blocks.count(pred)) {
-            info.latch = pred;
-            break;
-        }
-    }
-
-    // 查找preheader（循环外的前驱）
-    for (auto* pred : loop->header->getPredecessors()) {
-        if (!loop->blocks.count(pred)) {
-            info.preheader = pred;
-            break;
-        }
-    }
-
-    // 查找出口块（也不复制，避免内存问题）
-    // for (auto* bb : loop->blocks) {
-    //     for (auto* succ : bb->getSuccessors()) {
-    //         if (!loop->blocks.count(succ)) {
-    //             info.exitBlocks.push_back(succ);
-    //         }
-    //     }
-    // }
-
-    // 简化处理，只记录基本信息
-    info.isSimpleLoop = true;
-    info.hasMultipleExits = false;
-    info.loopDepth = 1;
-
-    return info;
-}
-
-// 辅助函数
-inline bool isLoadInst(const sysy::Instruction* inst) {
-    return inst && inst->getKind() == sysy::Value::kLoad;
-}
-
-inline bool isStoreInst(const sysy::Instruction* inst) {
-    return inst && inst->getKind() == sysy::Value::kStore;
-}
-
-inline bool isPhiInst(const sysy::Instruction* inst) {
-    return inst && inst->getKind() == sysy::Value::kPhi;
-}
-
-inline bool isBinaryInst(const sysy::Instruction* inst) {
-    return inst && inst->isBinary();
-}
 
 // 获取内存操作的地址操作数
 const sysy::Value* getAddressOperand(const sysy::Instruction* inst) {
@@ -133,37 +36,51 @@ const sysy::Value* extractBase(const sysy::Value* addr) {
     return addr;
 }
 
-//==================== ParallelizabilityInfo ====================
 
+// ==============================================函数级别的分析========================================
 void ParallelizabilityInfo::performAnalysis() {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "\n========== [ParallelizabilityAnalysis] 开始并行化分析 ==========");
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 函数名: " + passUnit->getName());
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "\n========== [ParallelizabilityAnalysis] 开始并行化分析 ==========");
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 函数名: " + passUnit->getName());
 
     // 清空之前的结果
     loopResults_.clear();
 
-    // 检查是否有LoopInfo依赖
-    if (!loopInfo_) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 警告: 没有LoopInfo依赖，跳过分析");
+    // 检查是否有PassInfoManager
+    if (!passInfoManager_) {
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 警告: 没有PassInfoManager，无法进行完整分析");
         setValid(true);
         return;
     }
-
-    // 对每个循环进行并行性分析
-    const auto& loops = loopInfo_->getLoops();
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 分析 " + std::to_string(loops.size()) + " 个循环");
-
-    for (auto* loop : loops) {
+    // 获取循环分析信息
+    LoopInfo* loopInfo = passInfoManager_->getLoopInfo(passUnit);
+    if (!loopInfo || !loopInfo->getValid()) {
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 警告: 无法获取有效的循环分析信息");
+        setValid(true);
+        return;
+    }
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 找到 " + std::to_string(loopInfo->getLoops().size()) + " 个循环");
+    // 阶段一：对所有循环进行基础分析
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] === 阶段一：基础分析 ===");
+    for (const auto* loop : loopInfo->getLoops()) {
         if (loop && loop->header) {
-            auto parallelInfo = analyzeLoop(loop);
-            loopResults_[loop->header] = parallelInfo;
-
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 循环 " + loop->header->getName() +
-                           " 可并行: " + (parallelInfo.isParallelizable ? "是" : "否"));
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 基础分析循环: " + loop->header->getName());
+            LoopAnalysisInfo basicInfo = analyzeLoopBasics(loop);
+            loopBasicInfo_[loop->header] = basicInfo;
         }
     }
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 分析完成，标记为有效");
+    // 阶段二：构建嵌套循环关系并做全局并行化决策
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] === 阶段二：全局决策 ===");
+    buildNestedLoopRelationships();
+    makeGlobalParallelizationDecisions();
+
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 两阶段分析完成，共分析 " +
+                      std::to_string(loopBasicInfo_.size()) + " 个循环，" +
+                      std::to_string(loopResults_.size()) + " 个并行化决策");
+
+    // 打印详细的分析结果
+    printAnalysisResults();
+
     setValid(true);
 }
 
@@ -173,140 +90,13 @@ ParallelizabilityInfo::getLoopParallelizationInfo(const sysy::BasicBlock* loopHe
     return (it != loopResults_.end()) ? std::make_optional(it->second) : std::nullopt;
 }
 
-ParallelizationInfo ParallelizabilityInfo::analyzeLoop(const Loop* loop) {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 开始循环分析...");
 
-    // 首先尝试使用增强的分析方法
-    ParallelizationInfo enhancedInfo = analyzeLoopEnhanced(loop);
-    if (enhancedInfo.isParallelizable || !enhancedInfo.reasons.empty()) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 使用增强分析结果");
-        return enhancedInfo;
-    }
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 回退到简化分析...");
+// 注意：旧的单循环分析函数已被重构为两阶段分析
+// 现在使用 analyzeLoopBasics (阶段一) + makeGlobalParallelizationDecisions (阶段二)
 
-    ParallelizationInfo info;
 
-    // 简化的并行性分析：基于循环结构的启发式判断
-
-    // 1. 收集内存访问
-    info.accesses = collectMemoryAccesses(loop);
-
-    // 2. 检查是否是内层循环（有父循环）
-    bool isInnerLoop = (loop->getParent() != nullptr);
-
-    // 3. 简化的依赖分析：检查是否有明显的循环携带依赖
-    bool hasCarriedDep = false;
-
-    // 收集所有的内存访问
-    std::vector<std::pair<const sysy::Instruction*, const sysy::Value*>> memAccesses;
-
-    for (auto* bb : loop->blocks) {
-        for (auto& inst : bb->getInstructions()) {
-            if (isStoreInst(inst.get()) || isLoadInst(inst.get())) {
-                auto* addr = getAddressOperand(inst.get());
-                memAccesses.emplace_back(inst.get(), addr);
-            }
-        }
-    }
-
-    // 检查是否有读写同一个数组基址的情况
-    for (size_t i = 0; i < memAccesses.size(); ++i) {
-        for (size_t j = i + 1; j < memAccesses.size(); ++j) {
-            auto [inst1, addr1] = memAccesses[i];
-            auto [inst2, addr2] = memAccesses[j];
-
-            // 检查是否访问同一个数组
-            auto* base1 = extractBase(addr1);
-            auto* base2 = extractBase(addr2);
-
-            if (base1 && base2 && base1 == base2) {
-                // 如果一个是store，一个是load，且访问的是同一个数组
-                bool hasStoreLoad = (isStoreInst(inst1) && isLoadInst(inst2)) ||
-                                   (isLoadInst(inst1) && isStoreInst(inst2));
-                bool hasStoreStore = isStoreInst(inst1) && isStoreInst(inst2);
-
-                if (hasStoreLoad || hasStoreStore) {
-                    // 检查是否访问相同的内存位置（读-写依赖）
-                    if (isSameMemoryLocation(addr1, addr2)) {
-                        hasCarriedDep = true;
-                        info.reasons.push_back("检测到读-写依赖（同一内存位置）");
-                        break;
-                    }
-
-                    // 检查索引是否有依赖关系（如 j-1 模式）
-                    if ((addr1 && addr1->getKind() == sysy::Value::kGetElementPtr) ||
-                        (addr2 && addr2->getKind() == sysy::Value::kGetElementPtr)) {
-
-                        // 检查是否有 j-1 这样的模式
-                        auto checkForDependentIndex = [](const sysy::Value* addr) {
-                            if (addr && addr->getKind() == sysy::Value::kGetElementPtr) {
-                                const auto* gep = dynamic_cast<const sysy::GetElementPtrInst*>(addr);
-                                if (gep && gep->getNumOperands() > 2) {
-                                    for (int k = 1; k < gep->getNumOperands(); ++k) {
-                                        auto* index = gep->getOperand(k);
-                                        if (index && index->getKind() == sysy::Value::kSub) {
-                                            return true;
-                                        }
-                                    }
-                                }
-                            }
-                            return false;
-                        };
-
-                        if (checkForDependentIndex(addr1) || checkForDependentIndex(addr2)) {
-                            hasCarriedDep = true;
-                            info.reasons.push_back("检测到循环携带依赖（减法索引模式）");
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-        if (hasCarriedDep) break;
-    }
-
-    // 3. 简化的归纳变量识别
-    info.inductionVars = findInductionVars(loop);
-
-    // 4. 基于启发式规则判断并行性
-    if (isInnerLoop) {
-        // 内层循环：如果有依赖则不可并行
-        info.isParallelizable = !hasCarriedDep && !info.inductionVars.empty();
-        if (hasCarriedDep) {
-            info.isParallelizable = false;
-        }
-    } else {
-        // 外层循环：更宽松的判断，只要有归纳变量就可能可以并行
-        // 外层循环通常处理不同的数据行/块，相互独立
-        info.isParallelizable = !info.inductionVars.empty();
-
-        // 但如果检测到明显的跨迭代依赖，则不可并行
-        if (hasCarriedDep) {
-            // 进一步检查：如果依赖只在内层循环内，外层循环仍可能并行
-            // 这里简化处理：如果是外层循环，给它更多机会
-            info.isParallelizable = !info.inductionVars.empty();
-        }
-    }
-
-    // 5. 设置策略和原因
-    if (info.isParallelizable) {
-        info.strategy = ParallelStrategy::SimpleParallel;
-        info.benefitScore = isInnerLoop ? 60.0 : 80.0; // 外层循环收益更高
-    } else {
-        info.strategy = ParallelStrategy::None;
-        info.benefitScore = 0.0;
-        if (hasCarriedDep) {
-            info.reasons.push_back(isInnerLoop ? "内层循环存在循环携带依赖" : "外层循环存在循环携带依赖");
-        }
-        if (info.inductionVars.empty()) {
-            info.reasons.push_back("未找到归纳变量");
-        }
-    }
-
-    return info;
-}
-
+// ============================辅助函数=============================
 std::vector<MemoryAccess>
 ParallelizabilityInfo::collectMemoryAccesses(const Loop* loop) {
     std::vector<MemoryAccess> accesses;
@@ -322,7 +112,10 @@ ParallelizabilityInfo::collectMemoryAccesses(const Loop* loop) {
                 access.isRead = isLoadInst(inst.get());
                 access.isWrite = isStoreInst(inst.get());
                 access.base = extractBase(getAddressOperand(inst.get()));
-                access.index = getAddressOperand(inst.get());
+                // 简化处理：将单个索引放入indices数组
+                if (auto* addr = getAddressOperand(inst.get())) {
+                    access.indices.push_back(addr);
+                }
                 accesses.push_back(access);
             }
         }
@@ -331,58 +124,8 @@ ParallelizabilityInfo::collectMemoryAccesses(const Loop* loop) {
     return accesses;
 }
 
-std::set<DepEdge>
-ParallelizabilityInfo::analyzeDependencies(const std::vector<MemoryAccess>& accesses,
-                                           const Loop* loop) {
-    std::set<DepEdge> deps;
 
-    for (size_t i = 0; i < accesses.size(); ++i) {
-        for (size_t j = i + 1; j < accesses.size(); ++j) {
-            const auto& a = accesses[i];
-            const auto& b = accesses[j];
-
-            if (hasLoopCarriedDep(a, b, loop)) {
-                DepEdge edge;
-                edge.from_id = a.id;
-                edge.to_id = b.id;
-
-                // 确定依赖类型
-                if (a.isWrite && b.isRead) {
-                    edge.type = DependenceType::Flow;
-                } else if (a.isRead && b.isWrite) {
-                    edge.type = DependenceType::Anti;
-                } else if (a.isWrite && b.isWrite) {
-                    edge.type = DependenceType::Output;
-                }
-
-                // 检查是否为归约模式
-                if (edge.type != DependenceType::None) {
-                    if (a.base == b.base &&
-                        (isReductionVar(a.inst, loop) || isReductionVar(b.inst, loop))) {
-                        edge.type = DependenceType::Reduction;
-                    }
-                    deps.insert(edge);
-                }
-            }
-        }
-    }
-
-    return deps;
-}
-
-std::vector<const sysy::Value*>
-ParallelizabilityInfo::findInductionVars(const Loop* loop) {
-    std::vector<const sysy::Value*> indVars;
-
-    // 利用LoopAnalysis的findLoopHeaderValue功能
-    for (auto& inst : loop->header->getInstructions()) {
-        if (isPhiInst(inst.get()) && isInductionVar(inst.get(), loop)) {
-            indVars.push_back(inst.get());
-        }
-    }
-
-    return indVars;
-}
+// 注意：旧的 analyzeDependenciesWithInfo 函数已被整合到 analyzeNestedDependencies 中
 
 std::vector<const sysy::Value*>
 ParallelizabilityInfo::findReductionVars(const Loop* loop) {
@@ -400,47 +143,85 @@ ParallelizabilityInfo::findReductionVars(const Loop* loop) {
     return redVars;
 }
 
-double ParallelizabilityInfo::calculateBenefit(const ParallelizationInfo& info) {
-    double benefit = 0.0;
+// 注意：旧的 calculateBenefit 和 selectStrategy 函数已被重构
+// 现在使用 calculateBasicBenefit 和新的 selectStrategy(LoopAnalysisInfo)
 
-    // 基于迭代次数的收益
-    if (info.estimatedIterations) {
-        benefit += *info.estimatedIterations * 0.1;
-    } else {
-        benefit += 100.0;  // 默认假设有一定收益
+bool ParallelizabilityInfo::extractLinearPattern(const sysy::Value* index,
+                                                 const sysy::Value* inductionVar,
+                                                 int& coefficient, int& constant) {
+    coefficient = 0;
+    constant = 0;
+
+    if (!index) return false;
+
+    // 直接是归纳变量：i
+    if (index == inductionVar) {
+        coefficient = 1;
+        constant = 0;
+        return true;
     }
 
-    // 依赖的惩罚
-    for (const auto& dep : info.dependencies) {
-        if (dep.type != DependenceType::None && dep.type != DependenceType::Reduction) {
-            benefit -= 50.0;
+    // 常数
+    if (index->getKind() == sysy::Value::kConstant) {
+        if (auto* constVal = dynamic_cast<const sysy::ConstantValue*>(index)) {
+            coefficient = 0;
+            constant = constVal->getInt();
+            return true;
         }
     }
 
-    return std::max(0.0, benefit);
-}
+    // 二元运算
+    if (auto* binOp = dynamic_cast<const sysy::BinaryInst*>(index)) {
+        sysy::Value* left = binOp->getOperand(0);
+        sysy::Value* right = binOp->getOperand(1);
 
-ParallelStrategy ParallelizabilityInfo::selectStrategy(const ParallelizationInfo& info) {
-    if (info.benefitScore < 10.0) {
-        return ParallelStrategy::None;
+        switch (binOp->getKind()) {
+            case sysy::Value::kAdd:
+                // i + c 或 c + i
+                if (left == inductionVar && right->getKind() == sysy::Value::kConstant) {
+                    coefficient = 1;
+                    constant = dynamic_cast<const sysy::ConstantValue*>(right)->getInt();
+                    return true;
+                } else if (right == inductionVar && left->getKind() == sysy::Value::kConstant) {
+                    coefficient = 1;
+                    constant = dynamic_cast<const sysy::ConstantValue*>(left)->getInt();
+                    return true;
+                }
+                break;
+
+            case sysy::Value::kSub:
+                // i - c
+                if (left == inductionVar && right->getKind() == sysy::Value::kConstant) {
+                    coefficient = 1;
+                    constant = -dynamic_cast<const sysy::ConstantValue*>(right)->getInt();
+                    return true;
+                }
+                break;
+
+            case sysy::Value::kMul:
+                // c * i 或 i * c
+                if (left == inductionVar && right->getKind() == sysy::Value::kConstant) {
+                    coefficient = dynamic_cast<const sysy::ConstantValue*>(right)->getInt();
+                    constant = 0;
+                    return true;
+                } else if (right == inductionVar && left->getKind() == sysy::Value::kConstant) {
+                    coefficient = dynamic_cast<const sysy::ConstantValue*>(left)->getInt();
+                    constant = 0;
+                    return true;
+                }
+                break;
+        }
     }
 
-    if (!info.reductionVars.empty()) {
-        return ParallelStrategy::ReductionParallel;
+    // GEP 指令：分析最后一个索引
+    if (auto* gep = dynamic_cast<const sysy::GetElementPtrInst*>(index)) {
+        if (gep->getNumOperands() > 1) {
+            return extractLinearPattern(gep->getOperand(gep->getNumOperands() - 1),
+                                       inductionVar, coefficient, constant);
+        }
     }
 
-    return ParallelStrategy::SimpleParallel;
-}
-
-bool ParallelizabilityInfo::hasLoopCarriedDep(const MemoryAccess& a,
-                                               const MemoryAccess& b,
-                                               const Loop* loop) {
-    // 利用Loop对象已有信息，避免重复检查
-    if (a.base != b.base) return false;
-
-    // 检查索引是否涉及归纳变量
-    auto indVars = findInductionVars(loop);
-    return !indVars.empty(); // 简化检查
+    return false; // 非线性模式
 }
 
 bool ParallelizabilityInfo::isInductionVar(const sysy::Value* v, const Loop* loop) {
@@ -468,479 +249,628 @@ bool ParallelizabilityInfo::isReductionVar(const sysy::Value* v, const Loop* loo
     return false;
 }
 
-// ==================== 移植的并行性检查逻辑 ====================
+// ==================== 新增：嵌套循环并行化判定函数 ====================
 
-// 检查是否有相同的内存位置访问
-bool ParallelizabilityInfo::isSameMemoryLocation(const sysy::Value* addr1, const sysy::Value* addr2) {
-    if (!addr1 || !addr2) return false;
+// 分析嵌套循环的方向向量
+DepEdge ParallelizabilityInfo::analyzeNestedLoopDependence(const MemoryAccess& a,
+                                                           const MemoryAccess& b,
+                                                           const NestedLoopInfo& nestedInfo) {
+    DepEdge edge;
+    edge.from_id = a.id;
+    edge.to_id = b.id;
 
-    // 简单的相等性检查
-    if (addr1 == addr2) return true;
+    // 基本检查
+    if (a.base != b.base) {
+        edge.type = DependenceType::None;
+        return edge;
+    }
 
-    // 如果都是GEP指令，检查是否访问相同的位置
-    if (addr1->getKind() == sysy::Value::kGetElementPtr &&
-        addr2->getKind() == sysy::Value::kGetElementPtr) {
+    // 确定依赖类型
+    if (a.isWrite && b.isRead) {
+        edge.type = DependenceType::Flow;
+    } else if (a.isRead && b.isWrite) {
+        edge.type = DependenceType::Anti;
+    } else if (a.isWrite && b.isWrite) {
+        edge.type = DependenceType::Output;
+    } else {
+        edge.type = DependenceType::None;
+        return edge;
+    }
 
-        const auto* gep1 = dynamic_cast<const sysy::GetElementPtrInst*>(addr1);
-        const auto* gep2 = dynamic_cast<const sysy::GetElementPtrInst*>(addr2);
+    // 分析各层的依赖距离和方向向量
+    edge.distances.resize(nestedInfo.depth);
+    edge.directionVector.resize(nestedInfo.depth);
+    edge.dependenceLevel = -1;  // 初始化为无依赖层次
 
-        if (gep1 && gep2) {
-            // 检查基址是否相同
-            if (gep1->getOperand(0) != gep2->getOperand(0)) return false;
+    for (int level = 0; level < nestedInfo.depth; ++level) {
+        const sysy::Value* inductionVar = nestedInfo.inductionVars[level];
 
-            // 检查索引是否相同
-            if (gep1->getNumOperands() != gep2->getNumOperands()) return false;
+        // 获取该层的索引表达式
+        const sysy::Value* indexA = (level < static_cast<int>(a.indices.size())) ? a.indices[level] : nullptr;
+        const sysy::Value* indexB = (level < static_cast<int>(b.indices.size())) ? b.indices[level] : nullptr;
 
-            for (int i = 1; i < gep1->getNumOperands(); ++i) {
-                if (gep1->getOperand(i) != gep2->getOperand(i)) return false;
+        if (!indexA || !indexB) {
+            edge.directionVector[level] = DirectionElement::Star;
+            continue;
+        }
+
+        // 使用Lamport测试法分析该层的依赖
+        int coeffA, constA, coeffB, constB;
+        bool linearA = extractLinearPattern(indexA, inductionVar, coeffA, constA);
+        bool linearB = extractLinearPattern(indexB, inductionVar, coeffB, constB);
+
+        if (linearA && linearB && coeffA == coeffB) {
+            int b_coeff = coeffA;
+            int constDiff = constB - constA;
+
+            if (b_coeff == 0) {
+                // 常数索引
+                if (constDiff == 0) {
+                    edge.distances[level] = 0;
+                    edge.directionVector[level] = DirectionElement::Zero;
+                } else {
+                    edge.type = DependenceType::None;  // 不同常数，无依赖
+                    return edge;
+                }
+            } else if (constDiff % b_coeff == 0) {
+                int distance = constDiff / b_coeff;
+                edge.distances[level] = distance;
+
+                if (distance == 0) {
+                    edge.directionVector[level] = DirectionElement::Zero;
+                } else if (distance > 0) {
+                    edge.directionVector[level] = DirectionElement::Positive;
+                    if (edge.dependenceLevel == -1) {
+                        edge.dependenceLevel = level + 1;  // 记录第一个非零层次
+                    }
+                } else {
+                    edge.directionVector[level] = DirectionElement::Negative;
+                    if (edge.dependenceLevel == -1) {
+                        edge.dependenceLevel = level + 1;
+                    }
+                }
+            } else {
+                edge.type = DependenceType::None;  // 无整数解，无依赖
+                return edge;
             }
-
-            return true;
+        } else {
+            // 非线性或系数不同，保守处理
+            edge.directionVector[level] = DirectionElement::Star;
         }
     }
 
-    return false;
+    return edge;
 }
 
-// 增强的循环并行化分析（移植自LoopBodyExtract）
-ParallelizationInfo ParallelizabilityInfo::analyzeLoopEnhanced(const Loop* loop) {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 开始增强的循环并行化分析...");
+// 根据嵌套循环并行化定理判断第l层是否可并行化
+bool ParallelizabilityInfo::canParallelizeLevel(int level,
+                                                const std::vector<DepEdge>& dependencies) {
+    // 定理：嵌套循环L=(L1,L2,···,Lm)中的第l层循环Ll是可并行化的，当且仅当
+    // L中不存在层次为l的依赖关系，或者
+    // 不存在方向向量为L1=L2=···Ll-1=0，Ll=1，Ll+1=···=Lm=*的依赖关系
 
-    ParallelizationInfo info;
-
-    // 转换为SimpleLoopInfo以兼容移植的代码
-    SimpleLoopInfo simpleLoop = convertToSimpleLoopInfo(loop);
-
-    // 初始化为可并行化
-    info.isParallelizable = true;
-    info.strategy = ParallelStrategy::SimpleParallel;
-
-    // 1. 检查循环结构的完整性
-    if (!isLoopStructureValidEnhanced(simpleLoop)) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ 循环结构不完整，不可并行化");
-        info.isParallelizable = false;
-        info.reasons.push_back("循环结构不完整");
-        return info;
-    }
-
-    // 2. 分析PHI指令
-    auto phiAnalysis = analyzePhiInstructionsEnhanced(simpleLoop);
-    if (!phiAnalysis.isValid) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ PHI指令分析失败，不可并行化");
-        info.isParallelizable = false;
-        info.reasons.push_back("PHI指令分析失败");
-        for (const auto& reason : phiAnalysis.analysisReasons) {
-            info.reasons.push_back("PHI分析: " + reason);
+    for (const auto& dep : dependencies) {
+        if (dep.type == DependenceType::None || dep.type == DependenceType::Reduction) {
+            continue;  // 忽略无依赖和归约依赖
         }
+
+        // 检查是否存在层次为level的依赖关系
+        if (dep.hasLevelDependence(level)) {
+            return false;  // 存在该层次的依赖，不可并行化
+        }
+    }
+
+    return true;  // 不存在该层次的依赖，可以并行化
+}
+
+//==================== 归纳变量分析函数实现 ====================
+// 归纳变量分析函数--------这里只分析了加减模式
+InductionVariableInfo ParallelizabilityInfo::analyzeInductionVariable(Loop* loop, sysy::PhiInst* phi) {
+    InductionVariableInfo info;
+
+    if (!loop || !phi || !loop->header) {
         return info;
     }
+    info.phi = phi;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 分析PHI节点: " + phi->getName());
+    // 步骤1：检查这个PHI是否在循环头的比较指令中使用
+    auto* term = loop->header->getTerminator();
+    if (term && term->getKind() == sysy::Value::kCondBr) {
+        auto* condBr = static_cast<sysy::CondBrInst*>(term);
+        sysy::Value* cond = condBr->getCondition();
+        if (auto* cmp = dynamic_cast<sysy::BinaryInst*>(cond)) {
+            if (cmp->isCmp()) {
+                // 检查PHI是否在比较指令中使用
+                if (cmp->getOperand(0) == phi || cmp->getOperand(1) == phi) {
+                    info.cmpInst = cmp;
+                    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   PHI在比较指令中使用");
 
-    // 3. 基本的依赖分析
-    if (hasLoopCarriedDependenciesEnhanced(simpleLoop)) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ 发现循环携带依赖，不可并行化");
-        info.isParallelizable = false;
-        info.reasons.push_back("发现循环携带依赖");
-        return info;
+                    // 找到边界值（比较指令的另一个操作数）
+                    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   比较指令操作数数量: " + std::to_string(cmp->getNumOperands()));
+                    for (int i = 0; i < cmp->getNumOperands(); ++i) {
+                        auto* operand = cmp->getOperand(i);
+                        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   操作数 " + std::to_string(i) + ": " + operand->getName() +
+                                          " (是否为PHI: " + (operand == phi ? "是" : "否") + ")");
+                        if (operand != phi) {
+                            info.boundValue = operand;
+                            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   找到边界值: " + info.boundValue->getName());
+                            break;
+                        }
+                    }
+                }
+            }
+        }
     }
-
-    // 4. 检查复杂控制流
-    if (hasComplexControlFlowEnhanced(simpleLoop)) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ⚠️  发现复杂控制流，谨慎并行化");
-        info.reasons.push_back("存在复杂控制流");
-        // 暂时仍然允许并行化，但标记为需要特殊处理
+    // 步骤2：分析PHI节点的incoming值，寻找初值和步长模式
+    for (int i = 0; i < phi->getNumIncomings(); ++i) {
+        sysy::BasicBlock* incomingBlock = phi->getIncomingBlock(i);
+        sysy::Value* incomingValue = phi->getIncomingValue(i);
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   incoming " + std::to_string(i) + " 来自块: " + incomingBlock->getName());
+        // 检查是否来自循环外（preheader）
+        if (loop->blocks.find(incomingBlock) == loop->blocks.end()) {
+            // 来自循环外的是初值
+            info.initValue = incomingValue;
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   找到初值来自循环外: " + incomingBlock->getName());
+        } else {
+            // 来自循环内的，分析是否是步长模式
+            if (auto* binOp = dynamic_cast<sysy::BinaryInst*>(incomingValue)) {
+                info.stepInst = binOp;
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   分析步长指令: " + binOp->getName());
+                if (binOp->getKind() == sysy::Value::kAdd) {
+                    // 检查是否是 phi + constant 的形式
+                    if (binOp->getOperand(0) == phi && binOp->getOperand(1)->getKind() == sysy::Value::kConstant) {
+                        info.stepValue = binOp->getOperand(1);
+                        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   找到步长常数（phi + const）");
+                    } else if (binOp->getOperand(1) == phi && binOp->getOperand(0)->getKind() == sysy::Value::kConstant) {
+                        info.stepValue = binOp->getOperand(0);
+                        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   找到步长常数（const + phi）");
+                    }
+                } else if (binOp->getKind() == sysy::Value::kSub) {
+                    // 检查是否是 phi - constant 的形式
+                    if (binOp->getOperand(0) == phi && binOp->getOperand(1)->getKind() == sysy::Value::kConstant) {
+                        info.stepValue = binOp->getOperand(1);
+                        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis]   找到步长常数（phi - const）");
+                    }
+                }
+            }
+        }
     }
-
-    // 5. 保存PHI分析结果到归纳变量列表
-    if (phiAnalysis.inductionVar) {
-        info.inductionVars.push_back(phiAnalysis.inductionVar);
-    }
-    if (phiAnalysis.generalInductionVar) {
-        info.inductionVars.push_back(phiAnalysis.generalInductionVar);
-    }
-
-    // 6. 收集内存访问信息
-    info.accesses = collectMemoryAccesses(loop);
-
-    // 7. 设置收益评估
-    if (info.isParallelizable) {
-        info.benefitScore = 70.0; // 基础收益分数
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ 循环可以并行化");
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] - 归纳变量数量: " + std::to_string(info.inductionVars.size()));
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] - PHI指令数量: " + std::to_string(phiAnalysis.phiCount));
-        info.reasons.push_back("通过增强分析，确认可并行化");
+    // 验证归纳变量的有效性
+    info.isValid = (info.phi != nullptr &&
+                   info.initValue != nullptr &&
+                   info.stepValue != nullptr &&
+                   info.cmpInst != nullptr &&
+                   info.boundValue != nullptr);
+    // 添加调试信息
+    if (info.isValid) {
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 归纳变量分析成功，详细信息:");
     } else {
-        info.strategy = ParallelStrategy::None;
-        info.benefitScore = 0.0;
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 归纳变量分析失败，详细信息:");
     }
+    info.print(std::cout);
+    return info;
+}
+
+// 简化的归纳变量分析函数
+std::vector<InductionVariableInfo> ParallelizabilityInfo::analyzeInductionVariables(Loop* loop) {
+    std::vector<InductionVariableInfo> inductionVars;
+    if (!loop || !loop->header) {
+        return inductionVars;
+    }
+
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 开始分析循环条件中的PHI节点...");
+
+    // 分析比较指令中的PHI操作数
+    auto* term = loop->header->getTerminator();
+    if (term && term->getKind() == sysy::Value::kCondBr) {
+        auto* condBr = static_cast<sysy::CondBrInst*>(term);
+        sysy::Value* cond = condBr->getCondition();
+        if (auto* cmp = dynamic_cast<sysy::BinaryInst*>(cond)) {
+            if (cmp->isCmp()) {
+                for (int i = 0; i < cmp->getNumOperands(); ++i) {
+                    if (auto* phi = dynamic_cast<sysy::PhiInst*>(cmp->getOperand(i))) {
+                        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 发现比较指令中的PHI操作数: " + phi->getName());
+
+                        InductionVariableInfo ivInfo = analyzeInductionVariable(loop, phi);
+                        if (ivInfo.isValid) {
+                            inductionVars.push_back(ivInfo);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return inductionVars;
+}
+
+// 构建嵌套循环信息 - 从最外层循环递归收集所有嵌套层次
+NestedLoopInfo ParallelizabilityInfo::buildNestedLoopInfo(const Loop* outerLoop) {
+    NestedLoopInfo nestedInfo;
+
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "[ParallelizabilityAnalysis] 开始构建嵌套循环信息，起始循环: " + outerLoop->header->getName());
+
+    // 递归收集从外到内的所有循环层次
+    std::function<void(const Loop*)> collectLevels = [&](const Loop* loop) {
+        nestedInfo.loops.push_back(loop);
+
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "[ParallelizabilityAnalysis] 收集第" + std::to_string(nestedInfo.loops.size()) +
+            "层循环: " + loop->header->getName());
+
+        // 分析当前层的归纳变量
+        auto inductionVars = analyzeInductionVariables(const_cast<Loop*>(loop));
+        if (!inductionVars.empty()) {
+            nestedInfo.inductionVars.push_back(inductionVars[0].phi);
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                "[ParallelizabilityAnalysis] 第" + std::to_string(nestedInfo.loops.size()) +
+                "层找到归纳变量: " + inductionVars[0].phi->getName());
+        } else {
+            nestedInfo.inductionVars.push_back(nullptr);
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                "[ParallelizabilityAnalysis] 第" + std::to_string(nestedInfo.loops.size()) +
+                "层未找到有效归纳变量");
+        }
+
+        // 递归处理子循环（简化：只处理第一个子循环）
+        if (!loop->subLoops.empty()) {
+            const Loop* firstChild = *loop->subLoops.begin();
+            collectLevels(firstChild);
+        }
+        // 如果没有子循环，递归自然结束
+    };
+
+    collectLevels(outerLoop);
+    nestedInfo.depth = nestedInfo.loops.size();
+
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "[ParallelizabilityAnalysis] 嵌套循环信息构建完成，总深度: " + std::to_string(nestedInfo.depth));
+
+    return nestedInfo;
+}
+
+// ================================ 阶段一：基础分析函数 ================================
+
+// 基础循环分析（不做并行化决策）
+LoopAnalysisInfo ParallelizabilityInfo::analyzeLoopBasics(const Loop* loop) {
+    LoopAnalysisInfo info;
+    info.loop = *loop;
+
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "[ParallelizabilityAnalysis] 开始基础分析循环: " + loop->header->getName());
+
+    // 1. 分析归纳变量
+    info.inductionVars = analyzeInductionVariables(const_cast<Loop*>(loop));
+    info.analysisNotes.push_back("找到 " + std::to_string(info.inductionVars.size()) + " 个归纳变量");
+
+    // 2. 收集内存访问
+    info.memoryAccesses = collectMemoryAccesses(loop);
+    info.analysisNotes.push_back("收集到 " + std::to_string(info.memoryAccesses.size()) + " 个内存访问");
+
+    // 3. 查找归约变量 (暂时注释掉，专注于基本依赖分析)
+    // info.reductionVars = findReductionVars(loop);
+    // info.analysisNotes.push_back("找到 " + std::to_string(info.reductionVars.size()) + " 个归约变量");
+    info.analysisNotes.push_back("归约分析已禁用");
+
+    // 4. 计算基础收益
+    info.estimatedBenefit = calculateBasicBenefit(info);
+    info.analysisNotes.push_back("估算收益: " + std::to_string(info.estimatedBenefit));
+
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "[ParallelizabilityAnalysis] 循环 " + loop->header->getName() + " 基础分析完成");
 
     return info;
 }
 
-// 检查循环结构的完整性（增强版）
-bool ParallelizabilityInfo::isLoopStructureValidEnhanced(const SimpleLoopInfo& loop) {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 检查循环结构完整性...");
+// 计算基础收益（不考虑并行化策略）
+double ParallelizabilityInfo::calculateBasicBenefit(const LoopAnalysisInfo& info) {
+    double benefit = 0.0;
 
-    // 1. 基本结构检查
-    if (!loop.header || !loop.body) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ 缺少循环头或循环体");
-        return false;
+    // 基于归纳变量的收益
+    if (!info.inductionVars.empty()) {
+        benefit += 20.0;
     }
 
-    // 2. 检查循环头是否有PHI指令
-    bool hasPhiInHeader = false;
-    for (const auto& inst : loop.header->getInstructions()) {
-        if (isPhiInstructionEnhanced(inst.get())) {
-            hasPhiInHeader = true;
-            break;
-        }
-    }
+    // 基于内存访问数量的收益
+    benefit += info.memoryAccesses.size() * 5.0;
 
-    if (!hasPhiInHeader) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ⚠️  循环头没有PHI指令，可能不是标准循环");
-        // 不直接返回false，允许简单循环
-    }
+    // 归约操作的额外收益 (暂时注释掉)
+    // benefit += info.reductionVars.size() * 10.0;
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ 循环结构检查通过");
-    return true;
+    return std::max(0.0, benefit);
 }
 
-// 分析循环中的PHI指令（增强版）
-PhiAnalysisResult ParallelizabilityInfo::analyzePhiInstructionsEnhanced(const SimpleLoopInfo& loop) {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 开始PHI指令分析...");
+// ================================ 阶段二：全局决策函数 ================================
 
-    PhiAnalysisResult result;
-    result.isValid = false;
+// 构建嵌套循环关系
+void ParallelizabilityInfo::buildNestedLoopRelationships() {
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "[ParallelizabilityAnalysis] 开始构建嵌套循环关系...");
 
-    if (!loop.header) {
-        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ 循环头为空，无法分析PHI指令");
-        result.analysisReasons.push_back("循环头为空");
-        return result;
-    }
+    nestedLoopGroups_.clear();
 
-    // 1. 收集所有PHI指令
-    for (const auto& inst : loop.header->getInstructions()) {
-        if (isPhiInstructionEnhanced(inst.get())) {
-            result.allPhiInsts.push_back(inst.get());
-            result.phiCount++;
-        }
-    }
+    // 找到所有最外层循环，构建嵌套组
+    for (const auto& [header, basicInfo] : loopBasicInfo_) {
+        const Loop* loop = &basicInfo.loop;
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 发现 " + std::to_string(result.phiCount) + " 个PHI指令");
+        // 只处理最外层循环
+        if (loop->getParent() == nullptr) {
+            NestedLoopGroup group;
 
-    // 2. 根据参考实现，限制PHI指令数量（最多2个：归纳变量+通用归纳变量）
-    if (result.phiCount > 2) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ PHI指令过多(" + std::to_string(result.phiCount) + " > 2)，不支持并行化");
-        result.analysisReasons.push_back("PHI指令数量超过限制");
-        return result;
-    }
+            // 构建嵌套信息
+            NestedLoopInfo nestedInfo = buildNestedLoopInfo(loop);
+            group.levels = nestedInfo.loops;
+            group.depth = nestedInfo.depth;
 
-    if (result.phiCount == 0) {
-        DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ⚠️  没有PHI指令，可能是简单循环");
-        result.isValid = true;
-        result.analysisReasons.push_back("无PHI指令的简单循环");
-        return result;
-    }
-
-    // 3. 识别主归纳变量
-    result.inductionVar = findInductionVariableEnhanced(loop);
-    if (result.inductionVar) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ 找到主归纳变量");
-        result.analysisReasons.push_back("成功识别主归纳变量");
-    }
-
-    // 4. 识别通用归纳变量
-    result.generalInductionVar = findGeneralInductionVariableEnhanced(loop, result.inductionVar);
-    if (result.generalInductionVar) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ 找到通用归纳变量");
-        result.analysisReasons.push_back("成功识别通用归纳变量");
-    }
-
-    // 5. 验证分析结果（改进版：更宽松的条件）
-    if (result.phiCount == 1) {
-        // 只有一个PHI指令，应该是主归纳变量
-        if (result.inductionVar) {
-            result.isValid = true;
-            result.analysisReasons.push_back("单归纳变量循环");
-        }
-    } else if (result.phiCount == 2) {
-        // 两个PHI指令的情况：
-        // 1. 理想情况：主归纳变量 + 通用归纳变量
-        // 2. 嵌套循环情况：主归纳变量 + 从内层循环传递的值
-        if (result.inductionVar && result.generalInductionVar) {
-            result.isValid = true;
-            result.analysisReasons.push_back("双归纳变量循环");
-        } else if (result.inductionVar) {
-            // 只要有主归纳变量就认为可能可以并行（放宽条件）
-            result.isValid = true;
-            result.analysisReasons.push_back("主归纳变量循环（嵌套循环场景）");
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ 找到主归纳变量，采用宽松模式");
-        }
-    }
-
-    if (result.isValid) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ PHI指令分析成功");
-    } else {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ PHI指令分析失败");
-        result.analysisReasons.push_back("无法识别有效的归纳变量模式");
-    }
-
-    return result;
-}
-
-// 检查值是否为PHI指令（增强版）
-bool ParallelizabilityInfo::isPhiInstructionEnhanced(sysy::Value* value) {
-    if (!value) return false;
-
-    // 检查指令类型是否为PHI
-    return value->getKind() == sysy::Value::kPhi;
-}
-
-// 查找主归纳变量（循环索引变量）（增强版）
-sysy::Value* ParallelizabilityInfo::findInductionVariableEnhanced(const SimpleLoopInfo& loop) {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 查找主归纳变量...");
-
-    if (!loop.header || !loop.body) return nullptr;
-
-    // 遍历循环头中的所有PHI指令
-    for (const auto& inst : loop.header->getInstructions()) {
-        if (isPhiInstructionEnhanced(inst.get())) {
-            if (isBasicInductionVariableEnhanced(inst.get(), loop)) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ 找到主归纳变量（基本归纳变量）");
-                return inst.get();
-            }
-        }
-    }
-
-    DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ⚠️  未找到主归纳变量");
-    return nullptr;
-}
-
-// 查找通用归纳变量（如累加器变量）（增强版）
-sysy::Value* ParallelizabilityInfo::findGeneralInductionVariableEnhanced(const SimpleLoopInfo& loop, sysy::Value* mainInductionVar) {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 查找通用归纳变量...");
-
-    if (!loop.header) return nullptr;
-
-    // 基于参考实现：遍历循环头中的所有PHI指令，排除主归纳变量
-    // 第一个不是主归纳变量的PHI指令就是通用归纳变量
-    for (const auto& inst : loop.header->getInstructions()) {
-        if (isPhiInstructionEnhanced(inst.get()) && inst.get() != mainInductionVar) {
-            if (isGeneralInductionVariableEnhanced(inst.get(), loop)) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ 找到通用归纳变量（累加器或其他归纳变量）");
-                return inst.get();
-            }
-        }
-    }
-
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ⚠️  未找到通用归纳变量");
-    return nullptr;
-}
-
-// 检查是否为基本归纳变量（主归纳变量）（增强版）
-bool ParallelizabilityInfo::isBasicInductionVariableEnhanced(sysy::Value* phi, const SimpleLoopInfo& loop) {
-    if (!phi || !isPhiInstructionEnhanced(phi)) return false;
-
-    auto* inst = dynamic_cast<sysy::Instruction*>(phi);
-    if (!inst || inst->getParent() != loop.header) return false;
-
-    std::cout << "[ParallelizabilityAnalysis] 分析PHI指令是否为基本归纳变量: " << phi->getName() << std::endl;
-
-    // 分析PHI指令的更新模式
-    // 基本归纳变量的模式：phi = [初始值, 前驱], [phi + 步长, 循环体]
-
-    // 检查PHI指令是否有来自循环体的更新
-    bool hasLoopUpdate = false;
-
-    // 查找循环体和锁存块中是否有对这个PHI的更新
-    std::vector<sysy::BasicBlock*> blocksToCheck;
-    if (loop.body) {
-        blocksToCheck.push_back(loop.body);
-        std::cout << "[ParallelizabilityAnalysis] 检查循环体: " << loop.body->getName() << std::endl;
-    }
-    if (loop.latch) {
-        blocksToCheck.push_back(loop.latch);
-        std::cout << "[ParallelizabilityAnalysis] 检查锁存块: " << loop.latch->getName() << std::endl;
-    }
-
-    for (auto* block : blocksToCheck) {
-        std::cout << "[ParallelizabilityAnalysis] 在块 " << block->getName() << " 中查找PHI " << phi->getName() << " 的更新" << std::endl;
-        for (const auto& inst : block->getInstructions()) {
-            // 检查是否是加法指令，且第一个操作数是当前PHI
-            if (inst->getKind() == sysy::Value::kAdd) {
-                if (inst->getNumOperands() >= 2) {
-                    sysy::Value* op0 = inst->getOperand(0);
-                    sysy::Value* op1 = inst->getOperand(1);
-
-                    std::cout << "[ParallelizabilityAnalysis] 发现加法指令: " << inst->getName()
-                              << ", op0=" << (op0 ? op0->getName() : "null")
-                              << ", op1=" << (op1 ? op1->getName() : "null") << std::endl;
-
-                    // 检查是否为 phi + 常数 的模式
-                    if (op0 == phi || op1 == phi) {
-                        hasLoopUpdate = true;
-                        std::cout << "[ParallelizabilityAnalysis] 发现基本归纳变量更新模式: phi + 步长 (在 "
-                                  << block->getName() << ")" << std::endl;
-                        break;
-                    }
+            // 收集对应的分析信息
+            for (const Loop* levelLoop : group.levels) {
+                auto it = loopBasicInfo_.find(levelLoop->header);
+                if (it != loopBasicInfo_.end()) {
+                    group.levelInfos.push_back(&it->second);
                 }
             }
+
+            nestedLoopGroups_.push_back(group);
+
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                "[ParallelizabilityAnalysis] 构建嵌套组，深度: " + std::to_string(group.depth) +
+                "，起始循环: " + loop->header->getName());
         }
-        if (hasLoopUpdate) break;
     }
 
-    if (hasLoopUpdate) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ✅ 确认为基本归纳变量");
-        return true;
-    }
-
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ 不是基本归纳变量模式");
-    return false;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "[ParallelizabilityAnalysis] 构建完成，共 " + std::to_string(nestedLoopGroups_.size()) + " 个嵌套组");
 }
 
-// 检查是否为通用归纳变量（增强版）
-bool ParallelizabilityInfo::isGeneralInductionVariableEnhanced(sysy::Value* phi, const SimpleLoopInfo& loop) {
-    if (!phi || !isPhiInstructionEnhanced(phi)) return false;
+// 全局并行化决策
+void ParallelizabilityInfo::makeGlobalParallelizationDecisions() {
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "[ParallelizabilityAnalysis] 开始全局并行化决策...");
 
-    auto* inst = dynamic_cast<sysy::Instruction*>(phi);
-    if (!inst || inst->getParent() != loop.header) return false;
+    for (auto& group : nestedLoopGroups_) {
+        // 分析整个嵌套结构的依赖关系
+        group.dependencies = analyzeNestedDependencies(group);
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 分析PHI指令是否为通用归纳变量...");
+        // 找到最优并行化层次
+        int bestLevel = findBestParallelLevel(group);
 
-    // 通用归纳变量的模式：phi = [初始值, 前驱], [phi op value, 循环体]
-    // 常见模式：累加器 sum = sum + array[i]
+        // 标记并行化决策
+        markParallelizationDecisions(group, bestLevel);
 
-    // 查找循环体中是否有对这个PHI的更新
-    if (loop.body) {
-        for (const auto& bodyInst : loop.body->getInstructions()) {
-            // 检查各种可能的更新模式
-            if (bodyInst->getKind() == sysy::Value::kAdd ||
-                bodyInst->getKind() == sysy::Value::kMul ||
-                bodyInst->getKind() == sysy::Value::kSub) {
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "[ParallelizabilityAnalysis] 嵌套组决策完成，选择层次: " + std::to_string(bestLevel));
+    }
 
-                if (bodyInst->getNumOperands() >= 2) {
-                    sysy::Value* op0 = bodyInst->getOperand(0);
-                    sysy::Value* op1 = bodyInst->getOperand(1);
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "[ParallelizabilityAnalysis] 全局决策完成，共产生 " + std::to_string(loopResults_.size()) + " 个决策");
+}
 
-                    // 检查是否为 phi op value 的模式
-                    if (op0 == phi || op1 == phi) {
-                        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 发现通用归纳变量更新模式: phi op value");
-                        return true;
-                    }
-                }
+// 分析嵌套循环的依赖关系
+std::set<DepEdge> ParallelizabilityInfo::analyzeNestedDependencies(const NestedLoopGroup& group) {
+    std::set<DepEdge> allDeps;
+
+    // 收集所有层次的内存访问
+    std::vector<MemoryAccess> allAccesses;
+    for (const LoopAnalysisInfo* levelInfo : group.levelInfos) {
+        allAccesses.insert(allAccesses.end(),
+                          levelInfo->memoryAccesses.begin(),
+                          levelInfo->memoryAccesses.end());
+    }
+
+    // 构建嵌套循环信息
+    NestedLoopInfo nestedInfo;
+    nestedInfo.loops = group.levels;
+    nestedInfo.depth = group.depth;
+    for (const LoopAnalysisInfo* levelInfo : group.levelInfos) {
+        if (!levelInfo->inductionVars.empty()) {
+            nestedInfo.inductionVars.push_back(levelInfo->inductionVars[0].phi);
+        } else {
+            nestedInfo.inductionVars.push_back(nullptr);
+        }
+    }
+
+    // 分析依赖关系
+    for (size_t i = 0; i < allAccesses.size(); ++i) {
+        for (size_t j = i + 1; j < allAccesses.size(); ++j) {
+            DepEdge edge = analyzeNestedLoopDependence(allAccesses[i], allAccesses[j], nestedInfo);
+            if (edge.type != DependenceType::None) {
+                allDeps.insert(edge);
             }
         }
     }
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] ❌ 不是通用归纳变量模式");
-    return false;
+    return allDeps;
 }
 
-// 检查循环是否有循环携带依赖（增强版）
-bool ParallelizabilityInfo::hasLoopCarriedDependenciesEnhanced(const SimpleLoopInfo& loop) {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 检查循环携带依赖...");
+// 找到最优并行化层次
+int ParallelizabilityInfo::findBestParallelLevel(const NestedLoopGroup& group) {
+    int bestLevel = -1;
+    double bestBenefit = 0.0;
 
-    if (!loop.body) {
-        return false;
+    std::vector<DepEdge> depVector(group.dependencies.begin(), group.dependencies.end());
+
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "[ParallelizabilityAnalysis] 开始分析最优并行化层次，嵌套深度: " + std::to_string(group.depth) +
+        "，依赖关系数量: " + std::to_string(depVector.size()));
+
+    // 打印所有依赖关系
+    for (size_t i = 0; i < depVector.size(); ++i) {
+        const auto& dep = depVector[i];
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "[ParallelizabilityAnalysis] 依赖" + std::to_string(i) + ": " +
+            std::to_string(dep.from_id) + " -> " + std::to_string(dep.to_id) +
+            " (类型: " + std::to_string(static_cast<int>(dep.type)) +
+            ", 层次: " + std::to_string(dep.dependenceLevel) + ")");
     }
 
-    // 收集循环中的所有内存访问
-    std::vector<sysy::Instruction*> loads;
-    std::vector<sysy::Instruction*> stores;
+    // 分析每一层的并行性
+    for (int level = 1; level <= group.depth; ++level) {
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "[ParallelizabilityAnalysis] 检查第" + std::to_string(level) + "层是否可并行化...");
 
-    for (const auto& inst : loop.body->getInstructions()) {
-        if (inst->getKind() == sysy::Value::kLoad) {
-            loads.push_back(inst.get());
-        } else if (inst->getKind() == sysy::Value::kStore) {
-            stores.push_back(inst.get());
-        }
-    }
+        bool canParallelize = canParallelizeLevel(level, depVector);
 
-    std::cout << "[ParallelizabilityAnalysis] 发现 " << loads.size() << " 个load, "
-              << stores.size() << " 个store" << std::endl;
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "[ParallelizabilityAnalysis] 第" + std::to_string(level) + "层可并行化: " +
+            (canParallelize ? "是" : "否"));
 
-    // 检查是否有数组访问模式 array[i-1] 或 array[i+1]
-    for (auto* store : stores) {
-        sysy::Value* storeAddr = store->getOperand(1); // store的地址操作数
+        if (canParallelize && level <= static_cast<int>(group.levelInfos.size())) {
+            double benefit = group.levelInfos[level - 1]->estimatedBenefit;
+            // 外层优先策略
+            benefit += (group.depth - level + 1) * 10.0;
 
-        for (auto* load : loads) {
-            sysy::Value* loadAddr = load->getOperand(0); // load的地址操作数
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                "[ParallelizabilityAnalysis] 第" + std::to_string(level) + "层收益: " + std::to_string(benefit));
 
-            if (mayAliasEnhanced(storeAddr, loadAddr)) {
-                DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 发现可能的内存依赖");
-
-                // 简单的启发式：如果是数组访问且涉及循环变量的偏移，可能有依赖
-                if (hasArrayIndexDependencyEnhanced(storeAddr, loadAddr)) {
-                    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 确认循环携带依赖：数组索引依赖");
-                    return true;
-                }
+            if (benefit > bestBenefit) {
+                bestBenefit = benefit;
+                bestLevel = level;
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                    "[ParallelizabilityAnalysis] 更新最优层次为: " + std::to_string(bestLevel));
             }
         }
     }
 
-    return false;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "[ParallelizabilityAnalysis] 最终选择层次: " + std::to_string(bestLevel) +
+        " (收益: " + std::to_string(bestBenefit) + ")");
+
+    return bestLevel;
 }
 
-// 检查是否有复杂控制流（增强版）
-bool ParallelizabilityInfo::hasComplexControlFlowEnhanced(const SimpleLoopInfo& loop) {
-    // 简单实现：检查循环体中是否有分支指令
-    if (!loop.body) {
-        return false;
+// 标记并行化决策
+void ParallelizabilityInfo::markParallelizationDecisions(const NestedLoopGroup& group, int bestLevel) {
+    for (int level = 1; level <= group.depth; ++level) {
+        const Loop* loop = group.levels[level - 1];
+        const LoopAnalysisInfo* basicInfo = group.levelInfos[level - 1];
+
+        ParallelizationInfo decision;
+        decision.loop = basicInfo->loop;
+        decision.detailedInductionVars = basicInfo->inductionVars;
+        decision.reductionVars = basicInfo->reductionVars;
+        decision.benefitScore = basicInfo->estimatedBenefit;
+        decision.estimatedIterations = basicInfo->estimatedIterations;
+
+        if (level == bestLevel) {
+            decision.isParallelizable = true;
+            decision.selectedLevel = level;
+            decision.strategy = selectStrategy(*basicInfo);
+            decision.reasons.push_back("选择为最优并行化层次");
+        } else {
+            decision.isParallelizable = false;
+            decision.selectedLevel = -1;
+            decision.strategy = ParallelStrategy::None;
+            if (bestLevel > 0) {
+                decision.reasons.push_back("第" + std::to_string(bestLevel) + "层被选择为最优");
+            } else {
+                decision.reasons.push_back("嵌套结构中无可并行化层次");
+            }
+        }
+
+        loopResults_[loop->header] = decision;
+    }
+}
+
+// 选择并行化策略（基于LoopAnalysisInfo）
+ParallelStrategy ParallelizabilityInfo::selectStrategy(const LoopAnalysisInfo& info) {
+    if (info.estimatedBenefit < 10.0) {
+        return ParallelStrategy::None;
     }
 
-    for (const auto& inst : loop.body->getInstructions()) {
-        if (inst->getKind() == sysy::Value::kCondBr) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 发现条件分支，标记为复杂控制流");
-            return true;
+    // 归约并行策略暂时注释掉，专注于基本并行化
+    // if (!info.reductionVars.empty()) {
+    //     return ParallelStrategy::ReductionParallel;
+    // }
+
+    return ParallelStrategy::SimpleParallel;
+}
+
+// ================================ 调试和测试函数 ================================
+
+void ParallelizabilityInfo::printAnalysisResults() {
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "\n========== [ParallelizabilityAnalysis] 详细分析结果 ==========");
+
+    // 打印基础分析结果
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "=== 阶段一：基础分析结果 ===");
+    for (const auto& [header, basicInfo] : loopBasicInfo_) {
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "循环 " + header->getName() + ":");
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  - 归纳变量: " + std::to_string(basicInfo.inductionVars.size()) + " 个");
+        for (size_t i = 0; i < basicInfo.inductionVars.size(); ++i) {
+            const auto& iv = basicInfo.inductionVars[i];
+            if (iv.phi) {
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                    "    [" + std::to_string(i) + "] " + iv.phi->getName() +
+                    " (有效: " + (iv.isValid ? "是" : "否") + ")");
+            }
+        }
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  - 内存访问: " + std::to_string(basicInfo.memoryAccesses.size()) + " 个");
+        // Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        //     "  - 归约变量: " + std::to_string(basicInfo.reductionVars.size()) + " 个");
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  - 归约变量: 已禁用");
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  - 基础收益: " + std::to_string(basicInfo.estimatedBenefit));
+
+        // 打印分析备注
+        for (const auto& note : basicInfo.analysisNotes) {
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                "  - 备注: " + note);
         }
     }
 
-    return false;
-}
+    // 打印嵌套循环组
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "\n=== 嵌套循环组信息 ===");
+    for (size_t i = 0; i < nestedLoopGroups_.size(); ++i) {
+        const auto& group = nestedLoopGroups_[i];
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "嵌套组 " + std::to_string(i) + " (深度: " + std::to_string(group.depth) + "):");
+        for (size_t j = 0; j < group.levels.size(); ++j) {
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                "  第" + std::to_string(j+1) + "层: " + group.levels[j]->header->getName());
+        }
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  依赖关系: " + std::to_string(group.dependencies.size()) + " 个");
 
-// 检查两个地址是否可能指向同一内存位置（增强版）
-bool ParallelizabilityInfo::mayAliasEnhanced(sysy::Value* addr1, sysy::Value* addr2) {
-    if (!addr1 || !addr2) return false;
-
-    // 简单的别名分析：如果是同一个值，肯定别名
-    if (addr1 == addr2) return true;
-
-    // 如果都是GEP指令，检查基址
-    if (addr1->getKind() == sysy::Value::kGetElementPtr &&
-        addr2->getKind() == sysy::Value::kGetElementPtr) {
-
-        auto* gep1 = dynamic_cast<sysy::GetElementPtrInst*>(addr1);
-        auto* gep2 = dynamic_cast<sysy::GetElementPtrInst*>(addr2);
-
-        if (gep1 && gep2) {
-            // 如果基址相同，可能别名
-            return gep1->getOperand(0) == gep2->getOperand(0);
+        // 打印依赖详情
+        for (const auto& dep : group.dependencies) {
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                "    依赖: " + std::to_string(dep.from_id) + " -> " + std::to_string(dep.to_id) +
+                " (类型: " + std::to_string(static_cast<int>(dep.type)) +
+                ", 层次: " + std::to_string(dep.dependenceLevel) + ")");
         }
     }
 
-    return false; // 保守估计：不别名
-}
+    // 打印最终决策
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "\n=== 阶段二：并行化决策结果 ===");
+    for (const auto& [header, decision] : loopResults_) {
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "循环 " + header->getName() + ":");
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  - 可并行化: " + std::string(decision.isParallelizable ? "✓ 是" : "✗ 否"));
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  - 策略: " + std::to_string(static_cast<int>(decision.strategy)));
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  - 选择层次: " + std::to_string(decision.selectedLevel));
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+            "  - 收益分数: " + std::to_string(decision.benefitScore));
 
-// 检查数组索引是否有依赖（增强版）
-bool ParallelizabilityInfo::hasArrayIndexDependencyEnhanced(sysy::Value* storeAddr, sysy::Value* loadAddr) {
-    // 这是一个简化的实现
-    // 真正的实现需要分析GEP指令的索引表达式
-
-    // 如果两个地址都是GEP指令且基址相同，检查索引
-    if (storeAddr->getKind() == sysy::Value::kGetElementPtr &&
-        loadAddr->getKind() == sysy::Value::kGetElementPtr) {
-
-        auto* storeGep = dynamic_cast<sysy::GetElementPtrInst*>(storeAddr);
-        auto* loadGep = dynamic_cast<sysy::GetElementPtrInst*>(loadAddr);
-
-        if (storeGep && loadGep &&
-            storeGep->getOperand(0) == loadGep->getOperand(0)) {
-
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[ParallelizabilityAnalysis] 检测到相同基址的数组访问，可能有索引依赖");
-            return true; // 保守估计：有依赖
+        // 打印决策原因
+        for (const auto& reason : decision.reasons) {
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+                "  - 原因: " + reason);
         }
     }
 
-    return false;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT,
+        "========== 分析结果输出完成 ==========\n");
 }
 
 } // namespace IRpass

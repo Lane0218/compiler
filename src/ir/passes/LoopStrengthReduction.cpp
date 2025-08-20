@@ -8,6 +8,46 @@
 
 namespace IRpass {
 
+// 前向声明
+static bool isPowerOfTwoModulo(sysy::Instruction* inst);
+static bool isPowerOfTwoDivision(sysy::Instruction* inst);
+
+// 检查是否是2的幂的模运算
+static bool isPowerOfTwoModulo(sysy::Instruction* inst) {
+    if (inst->getKind() != sysy::Value::kRem || inst->getNumOperands() != 2) {
+        return false;
+    }
+
+    auto* divisor = inst->getOperand(1);
+    if (auto* constVal = dynamic_cast<sysy::ConstantValue*>(divisor)) {
+        int val = constVal->getInt();
+        return val > 0 && (val & (val - 1)) == 0; // 检查是否是2的幂
+    }
+    return false;
+}
+
+// 检查是否是2的幂的除法
+static bool isPowerOfTwoDivision(sysy::Instruction* inst) {
+    if (inst->getKind() != sysy::Value::kDiv || inst->getNumOperands() != 2) {
+        return false;
+    }
+
+    auto* divisor = inst->getOperand(1);
+    if (auto* constVal = dynamic_cast<sysy::ConstantValue*>(divisor)) {
+        int val = constVal->getInt();
+        return val > 0 && (val & (val - 1)) == 0; // 检查是否是2的幂
+    }
+    return false;
+}
+
+// 判断指令是否适合强度削减
+static bool isStrengthReductionTarget(sysy::Instruction* inst) {
+    if (!inst->getType()->isI32()) return false;
+
+    // 目前只处理乘法优化，其他优化等IR支持更多指令类型后再添加
+    return inst->getKind() == sysy::Value::kMul;
+}
+
 // 判断是否为循环计数变量的PHI节点
 static bool isInductionPhi(sysy::PhiInst* phi, const std::set<sysy::BasicBlock*>& loopBlocks, 
                           sysy::Value*& initVal, sysy::Value*& stepVal) {
@@ -63,8 +103,8 @@ static bool isStrengthReductionCandidate(
         return false;
     }
     
-    // 只处理整数乘法
-    if (inst->getKind() != sysy::Value::kMul || !inst->getType()->isI32()) {
+    // 处理多种可优化的运算
+    if (!isStrengthReductionTarget(inst)) {
         return false;
     }
    
@@ -268,6 +308,26 @@ void StrengthReduction(sysy::Function* function, const std::vector<IRpass::Loop>
             
         }
     }
+}
+
+// 优化模运算 (x % 2 -> x & 1)
+// 注意：当前IR不支持位运算指令，暂时跳过此优化
+static bool optimizeModulo(sysy::Instruction* inst) {
+    if (!isPowerOfTwoModulo(inst)) return false;
+
+    // TODO: 当IR支持位运算指令时，实现 x % 2 -> x & 1 的优化
+    std::cout << "[StrengthReduction] 发现可优化的模运算，但IR暂不支持位运算指令" << std::endl;
+    return false;
+}
+
+// 优化除法运算 (x / 2 -> x >> 1)
+// 注意：当前IR不支持移位指令，暂时跳过此优化
+static bool optimizeDivision(sysy::Instruction* inst) {
+    if (!isPowerOfTwoDivision(inst)) return false;
+
+    // TODO: 当IR支持移位指令时，实现 x / 2 -> x >> 1 的优化
+    std::cout << "[StrengthReduction] 发现可优化的除法运算，但IR暂不支持移位指令" << std::endl;
+    return false;
 }
 
 } // namespace IRpass

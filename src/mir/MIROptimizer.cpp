@@ -4,6 +4,10 @@
 #include "passes/MachinePeephole.h"
 #include "passes/ExpressionDecomposition.h"
 #include "passes/GlobalArrayAccessOptimization.h"
+#include "passes/DeadMachineInstructionElimination.h"
+#include "passes/MachineBlockMerging.h"
+#include "passes/MachineConstantFolding.h"
+#include "passes/RegisterCoalescing.h"
 #include <iostream>
 #include <algorithm>
 
@@ -153,7 +157,7 @@ void MIROptimizer::setupPasses() {
 
 
     // 添加调试信息，打印MIR指令类型
-
+    //目前1+2+4+7得分最高。3和6实现有点问题。5是常量折叠，加上分数反而变低，暂时禁用。
     // 启用优化Pass
 
     // 1. 全局数组访存优化 - 消除冗余的全局数组地址计算
@@ -162,10 +166,20 @@ void MIROptimizer::setupPasses() {
     // 2. 表达式分解优化 - 用于减少寄存器压力
     addPass(std::make_unique<ExpressionDecompositionPass>());
 
-    // 3. 窥孔优化 - 局部指令序列优化
-    addPass(std::make_unique<MachinePeephole>());
+    // 3. 死代码消除 - 删除未使用的指令 (暂时禁用调试)
+    //addPass(std::make_unique<DeadMachineInstructionElimination>());
 
-    // 暂时禁用其他可能导致问题的Pass
+    // 4. 基本块合并 - 减少跳转指令
+    addPass(std::make_unique<MachineBlockMerging>());
+
+    // 5. 机器级常量折叠 - 补充IR级别遗漏的常量计算
+    //addPass(std::make_unique<MachineConstantFolding>());
+
+    // 6. 寄存器合并 - 消除不必要的MOVE指令 (暂时禁用调试)
+    // addPass(std::make_unique<RegisterCoalescing>());
+
+    // 7. 窥孔优化 - 局部指令序列优化
+    addPass(std::make_unique<MachinePeephole>());
 }
 
 // 活跃变量分析信息访问

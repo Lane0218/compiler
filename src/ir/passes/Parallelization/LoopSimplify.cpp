@@ -136,30 +136,30 @@ void LoopSimplifyPass::printFunctionInfo(sysy::Function* function) {
 
     int bbIndex = 0;
     for (const auto& bb : function->getBasicBlocks()) {
-        std::cout << "  [" << bbIndex++ << "] " << bb->getName()
-                  << " (前驱: " << bb->getPredecessors().size()
-                  << ", 后继: " << bb->getSuccessors().size()
-                  << ", 指令: " << bb->getInstructions().size() << ")" << std::endl;
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  [" + std::to_string(bbIndex++) + "] " + bb->getName()
+                  + " (前驱: " + std::to_string(bb->getPredecessors().size())
+                  + ", 后继: " + std::to_string(bb->getSuccessors().size())
+                  + ", 指令: " + std::to_string(bb->getInstructions().size()) + ")");
     }
 }
 
 void LoopSimplifyPass::printLoopInfo(Loop* loop, int depth) {
     std::string indent(depth * 2, ' ');
-    std::cout << indent << "循环信息:" << std::endl;
-    std::cout << indent << "  头部: " << (loop->header ? loop->header->getName() : "null") << std::endl;
-    std::cout << indent << "  深度: " << getLoopDepth(loop) << std::endl;
-    std::cout << indent << "  包含基本块数: " << loop->blocks.size() << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, indent + "循环信息:");
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, indent + "  头部: " + (loop->header ? loop->header->getName() : "null"));
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, indent + "  深度: " + std::to_string(getLoopDepth(loop)));
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, indent + "  包含基本块数: " + std::to_string(loop->blocks.size()));
 
     if (!loop->blocks.empty()) {
-        std::cout << indent << "  包含的基本块: ";
+        std::string blockList = indent + "  包含的基本块: ";
         for (auto* bb : loop->blocks) {
-            std::cout << bb->getName() << " ";
+            blockList += bb->getName() + " ";
         }
-        std::cout << std::endl;
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, blockList);
     }
 
     if (!loop->getSubLoops().empty()) {
-        std::cout << indent << "  子循环数: " << loop->getSubLoops().size() << std::endl;
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, indent + "  子循环数: " + std::to_string(loop->getSubLoops().size()));
         for (auto* child : loop->getSubLoops()) {
             printLoopInfo(child, depth + 1);
         }
@@ -202,20 +202,21 @@ void LoopSimplifyPass::cleanupInvalidPointers(sysy::Function* function) {
 }
 
 void LoopSimplifyPass::printBasicBlockInfo(sysy::BasicBlock* bb) {
-    std::cout << "基本块 " << bb->getName() << ":" << std::endl;
-    std::cout << "  前驱: ";
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "基本块 " + bb->getName() + ":");
+
+    std::string predList = "  前驱: ";
     for (auto* pred : bb->getPredecessors()) {
-        std::cout << pred->getName() << " ";
+        predList += pred->getName() + " ";
     }
-    std::cout << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, predList);
 
-    std::cout << "  后继: ";
+    std::string succList = "  后继: ";
     for (auto* succ : bb->getSuccessors()) {
-        std::cout << succ->getName() << " ";
+        succList += succ->getName() + " ";
     }
-    std::cout << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, succList);
 
-    std::cout << "  指令数: " << bb->getInstructions().size() << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "  指令数: " + std::to_string(bb->getInstructions().size()));
 }
 
 bool LoopSimplifyPass::ensurePreheader(Loop* loop, sysy::Function* function) {
@@ -227,20 +228,20 @@ bool LoopSimplifyPass::ensurePreheader(Loop* loop, sysy::Function* function) {
 
     // 添加安全检查
     if (!header) {
-        std::cout << "    ❌ header为空指针！" << std::endl;
+        Utils::Debug::error(Utils::DebugCategory::IR_OPT, "    ❌ header为空指针！");
         return false;
     }
 
     // 收集外部前驱
-    std::cout << "    开始遍历前驱..." << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    开始遍历前驱...");
     auto predecessors = header->getPredecessors();
-    std::cout << "    前驱列表大小: " << predecessors.size() << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    前驱列表大小: " + std::to_string(predecessors.size()));
 
     int predIndex = 0;
     for (auto pred : predecessors) {
-        std::cout << "    处理前驱[" << predIndex << "]..." << std::endl;
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    处理前驱[" + std::to_string(predIndex) + "]...");
         if (!pred) {
-            std::cout << "      前驱[" << predIndex << "]: <nullptr> (跳过)" << std::endl;
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      前驱[" + std::to_string(predIndex) + "]: <nullptr> (跳过)");
             predIndex++;
             continue;
         }
@@ -248,49 +249,52 @@ bool LoopSimplifyPass::ensurePreheader(Loop* loop, sysy::Function* function) {
         // 添加更强的安全检查
         try {
             std::string predName = pred->getName();
-            std::cout << "      前驱[" << predIndex << "]: " << predName;
+            std::string message = "      前驱[" + std::to_string(predIndex) + "]: " + predName;
             if (!containsBlock(loop, pred)) {
-                std::cout << " (外部)";
+                message += " (外部)";
                 externalPreds.push_back(pred);
             } else {
-                std::cout << " (内部)";
+                message += " (内部)";
             }
-            std::cout << std::endl;
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, message);
         } catch (...) {
-            std::cout << "      前驱[" << predIndex << "]: <无效指针> (跳过)" << std::endl;
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      前驱[" + std::to_string(predIndex) + "]: <无效指针> (跳过)");
         }
         predIndex++;
     }
-    std::cout << "    前驱遍历完成" << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    前驱遍历完成");
 
-    std::cout << "    外部前驱数: " << externalPreds.size() << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    外部前驱数: " + std::to_string(externalPreds.size()));
 
     if (externalPreds.size() <= 1) {
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    ✅ 已满足preheader条件");
         return false; // 已经满足条件
     }
 
-    std::cout << "    ⚠️  需要创建preheader" << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    ⚠️  需要创建preheader");
 
-    // 创建preheader
+    // 创建preheader - 使用IR的insertBasicBlockBefore函数插入到header之前
     std::string name = header->getName() + ".preheader";
-    auto preheader = createNewBasicBlock(name, function);
-    std::cout << "    创建新基本块: " << name << std::endl;
+    auto preheader = new sysy::BasicBlock(name);
+    function->insertBasicBlockBefore(preheader, header);
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    创建新基本块: " + name + " (在 " + header->getName() + " 之前)");
 
     // 重定向外部前驱
-    std::cout << "    重定向外部前驱..." << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    重定向外部前驱...");
     for (auto pred : externalPreds) {
-        std::cout << "      重定向: " << pred->getName() << " -> " << preheader->getName() << std::endl;
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      重定向: " + pred->getName() + " -> " + preheader->getName());
         redirectBranches(pred, header, preheader);
-        updatePhiNodes(pred, preheader, header);
     }
 
+    // 统一处理所有PHI节点的外部incoming值
+    updatePhiNodesForPreheader(externalPreds, preheader, header);
+
     // preheader跳转到header - 使用IRBuilder创建无条件分支
-    std::cout << "    创建preheader到header的分支" << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    创建preheader到header的分支");
     sysy::IRBuilder builder(preheader);
     builder.createUncondBrInst(header, {});
 
-    std::cout << "    ✅ preheader创建完成: " << name << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    ✅ preheader创建完成: " + name);
     return true;
 }
 
@@ -303,7 +307,7 @@ bool LoopSimplifyPass::ensureSingleLatch(Loop* loop, sysy::Function* function) {
     // 收集所有latch
     for (auto pred : header->getPredecessors()) {
         if (!pred) {
-            std::cout << "      前驱: <nullptr> (跳过)" << std::endl;
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      前驱: <nullptr> (跳过)");
             continue;
         }
 
@@ -315,24 +319,24 @@ bool LoopSimplifyPass::ensureSingleLatch(Loop* loop, sysy::Function* function) {
             predName = "<无效指针>";
         }
 
-        std::cout << "      前驱: " << predName;
+        std::string message = "      前驱: " + predName;
         if (containsBlock(loop, pred)) {
-            std::cout << " (latch)";
+            message += " (latch)";
             latches.push_back(pred);
         } else {
-            std::cout << " (外部)";
+            message += " (外部)";
         }
-        std::cout << std::endl;
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, message);
     }
 
-    std::cout << "    latch数量: " << latches.size() << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    latch数量: " + std::to_string(latches.size()));
 
     if (latches.size() <= 1) {
         Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    ✅ 已满足单一latch条件");
         return false; // 已经满足条件
     }
 
-    std::cout << "    ⚠️  需要创建统一latch" << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    ⚠️  需要创建统一latch");
 
     // 创建统一latch - 尝试在exit块之前插入
     std::string name = header->getName() + ".latch";
@@ -361,15 +365,18 @@ bool LoopSimplifyPass::ensureSingleLatch(Loop* loop, sysy::Function* function) {
 
     sysy::BasicBlock* unifiedLatch;
     if (exitBlock) {
-        std::cout << "    创建新基本块: " << name << " (在 " << exitBlock->getName() << " 之前)" << std::endl;
-        unifiedLatch = createNewBasicBlockBefore(name, function, exitBlock);
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    创建新基本块: " + name + " (在 " + exitBlock->getName() + " 之前)");
+        // 创建新的基本块
+        unifiedLatch = new sysy::BasicBlock(name);
+        // 使用 IR.h 中的 insertBasicBlockBefore 函数
+        function->insertBasicBlockBefore(unifiedLatch, exitBlock);
     } else {
-        std::cout << "    创建新基本块: " << name << " (在函数末尾)" << std::endl;
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    创建新基本块: " + name + " (在函数末尾)");
         unifiedLatch = createNewBasicBlock(name, function);
     }
 
     // 第一步：收集header中PHI节点的信息
-    std::cout << "    收集header PHI节点信息..." << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    收集header PHI节点信息...");
     std::vector<sysy::PhiInst*> headerPhis;
     for (auto& inst : header->getInstructions()) {
         if (auto* phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
@@ -378,7 +385,7 @@ bool LoopSimplifyPass::ensureSingleLatch(Loop* loop, sysy::Function* function) {
     }
 
     // 第二步：在unifiedLatch中创建合并PHI节点
-    std::cout << "    在unifiedLatch中创建合并PHI节点..." << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    在unifiedLatch中创建合并PHI节点...");
     sysy::IRBuilder builder(unifiedLatch);
     std::vector<sysy::Value*> mergedValues;
 
@@ -391,8 +398,8 @@ bool LoopSimplifyPass::ensureSingleLatch(Loop* loop, sysy::Function* function) {
             for (int i = 0; i < headerPhi->getNumIncomings(); ++i) {
                 if (headerPhi->getIncomingBlock(i) == latch) {
                     mergedPhi->addIncoming(headerPhi->getIncomingValue(i), latch);
-                    std::cout << "      添加incoming: " << headerPhi->getIncomingValue(i)->getName()
-                              << " from " << latch->getName() << std::endl;
+                    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      添加incoming: " + headerPhi->getIncomingValue(i)->getName()
+                              + " from " + latch->getName());
                     break;
                 }
             }
@@ -401,14 +408,14 @@ bool LoopSimplifyPass::ensureSingleLatch(Loop* loop, sysy::Function* function) {
     }
 
     // 第三步：重定向所有latch到unifiedLatch
-    std::cout << "    重定向所有latch..." << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    重定向所有latch...");
     for (auto latch : latches) {
-        std::cout << "      重定向: " << latch->getName() << " -> " << unifiedLatch->getName() << std::endl;
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      重定向: " + latch->getName() + " -> " + unifiedLatch->getName());
         redirectBranches(latch, header, unifiedLatch);
     }
 
     // 第四步：更新header PHI节点，移除旧的latch incoming，添加新的unifiedLatch incoming
-    std::cout << "    更新header PHI节点..." << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    更新header PHI节点...");
     for (size_t i = 0; i < headerPhis.size(); ++i) {
         auto* headerPhi = headerPhis[i];
         auto* mergedValue = mergedValues[i];
@@ -418,26 +425,26 @@ bool LoopSimplifyPass::ensureSingleLatch(Loop* loop, sysy::Function* function) {
             for (int j = headerPhi->getNumIncomings() - 1; j >= 0; --j) {
                 if (headerPhi->getIncomingBlock(j) == latch) {
                     headerPhi->removeIncoming(j);
-                    std::cout << "      移除incoming from " << latch->getName() << std::endl;
+                    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      移除incoming from " + latch->getName());
                 }
             }
         }
 
         // 添加来自unifiedLatch的新incoming
         headerPhi->addIncoming(mergedValue, unifiedLatch);
-        std::cout << "      添加新incoming from " << unifiedLatch->getName() << std::endl;
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      添加新incoming from " + unifiedLatch->getName());
     }
 
     // 第五步：统一latch跳转到header
-    std::cout << "    创建统一latch到header的分支" << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    创建统一latch到header的分支");
     builder.createUncondBrInst(header, {});
 
     // 手动添加前驱/后继关系
-    std::cout << "    添加前驱/后继关系: " << name << " -> " << header->getName() << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    添加前驱/后继关系: " + name + " -> " + header->getName());
     header->addPredecessor(unifiedLatch);
     unifiedLatch->addSuccessor(header);
 
-    std::cout << "    ✅ 统一latch创建完成: " << name << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    ✅ 统一latch创建完成: " + name);
     return true;
 }
 
@@ -448,13 +455,13 @@ bool LoopSimplifyPass::ensureDedicatedExits(Loop* loop, sysy::Function* function
     for (auto* bb : loop->getBlocks()) {
         // 跳过新创建的latch块，避免为其创建专用出口
         if (bb->getName().find(".latch") != std::string::npos) {
-            std::cout << "    跳过latch块: " << bb->getName() << std::endl;
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    跳过latch块: " + bb->getName());
             continue;
         }
 
         // 跳过没有指令的基本块
         if (bb->getInstructions().empty()) {
-            std::cout << "    跳过空基本块: " << bb->getName() << std::endl;
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    跳过空基本块: " + bb->getName());
             continue;
         }
 
@@ -471,7 +478,7 @@ bool LoopSimplifyPass::ensureDedicatedExits(Loop* loop, sysy::Function* function
             for (auto target : targets) {
                 // 也跳过指向latch块的跳转，这些不是真正的出口
                 if (target->getName().find(".latch") != std::string::npos) {
-                    std::cout << "    跳过指向latch的跳转: " << bb->getName() << " -> " << target->getName() << std::endl;
+                    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    跳过指向latch的跳转: " + bb->getName() + " -> " + target->getName());
                     continue;
                 }
 
@@ -490,7 +497,7 @@ bool LoopSimplifyPass::ensureDedicatedExits(Loop* loop, sysy::Function* function
             // 检查是否已经是专用出口，避免重复创建
             std::string exitName = exitBlock->getName();
             if (exitName.find(".loopexit") != std::string::npos) {
-                std::cout << "    跳过已存在的专用出口: " << exitName << std::endl;
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    跳过已存在的专用出口: " + exitName);
                 continue;
             }
 
@@ -506,7 +513,7 @@ bool LoopSimplifyPass::ensureDedicatedExits(Loop* loop, sysy::Function* function
             }
 
             if (nameExists) {
-                std::cout << "    跳过重复的专用出口: " << name << std::endl;
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    跳过重复的专用出口: " + name);
                 continue;
             }
 
@@ -541,43 +548,17 @@ sysy::BasicBlock* LoopSimplifyPass::createNewBasicBlock(const std::string& name,
     return function->addBasicBlock(bb);
 }
 
-sysy::BasicBlock* LoopSimplifyPass::createNewBasicBlockBefore(const std::string& name, sysy::Function* function, sysy::BasicBlock* beforeBlock) {
-    auto bb = new sysy::BasicBlock(name);
-    auto newBlock = function->addBasicBlock(bb);
-
-    // 如果指定了beforeBlock，重新排列基本块顺序
-    if (beforeBlock) {
-        std::vector<sysy::BasicBlock*> newOrder;
-
-        // 收集所有基本块，将新块插入到beforeBlock之前
-        for (auto& block : function->getBasicBlocks()) {
-            if (block.get() == beforeBlock) {
-                newOrder.push_back(newBlock);  // 先添加新块
-            }
-            if (block.get() != newBlock) {  // 跳过新块（已经添加过了）
-                newOrder.push_back(block.get());
-            }
-        }
-
-        // 重新排列基本块
-        function->reorderBasicBlocks(newOrder);
-        std::cout << "    ✅ 新基本块 " << name << " 已插入到 " << beforeBlock->getName() << " 之前" << std::endl;
-    }
-
-    return newBlock;
-}
-
 void LoopSimplifyPass::redirectBranches(sysy::BasicBlock* from, sysy::BasicBlock* oldTarget,
                                        sysy::BasicBlock* newTarget) {
-    std::cout << "        重定向分支: " << from->getName() << " 从 " << oldTarget->getName()
-              << " 到 " << newTarget->getName() << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "        重定向分支: " + from->getName() + " 从 " + oldTarget->getName()
+              + " 到 " + newTarget->getName());
 
     // 找到需要替换的终结指令
     auto& instructions = from->getInstructions();
 
     // 检查基本块是否有指令
     if (instructions.empty()) {
-        std::cout << "          ⚠️  基本块 " << from->getName() << " 没有指令，跳过重定向" << std::endl;
+        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "          ⚠️  基本块 " + from->getName() + " 没有指令，跳过重定向");
         return;
     }
 
@@ -586,17 +567,17 @@ void LoopSimplifyPass::redirectBranches(sysy::BasicBlock* from, sysy::BasicBlock
 
         // 添加空指针检查
         if (!inst || !inst.get()) {
-            std::cout << "          ⚠️  发现空指令，跳过" << std::endl;
+            Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "          ⚠️  发现空指令，跳过");
             continue;
         }
 
         if (auto* br = dynamic_cast<sysy::UncondBrInst*>(inst.get())) {
             if (br->getBlock() == oldTarget) {
-                std::cout << "          找到无条件分支，重定向到 " << newTarget->getName() << std::endl;
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "          找到无条件分支，重定向到 " + newTarget->getName());
 
                 // 更新前驱/后继关系
-                std::cout << "          更新无条件分支: " << oldTarget->getName()
-                          << " -> " << newTarget->getName() << std::endl;
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "          更新无条件分支: " + oldTarget->getName()
+                          + " -> " + newTarget->getName());
                 oldTarget->removePredecessor(from);
                 from->removeSuccessor(oldTarget);
                 // 避免重复添加
@@ -616,7 +597,7 @@ void LoopSimplifyPass::redirectBranches(sysy::BasicBlock* from, sysy::BasicBlock
                 // 创建新的无条件分支指令
                 sysy::IRBuilder builder(from);
                 builder.createUncondBrInst(newTarget, {});
-                std::cout << "          ✅ 无条件分支重定向完成" << std::endl;
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "          ✅ 无条件分支重定向完成");
                 return;
             }
         } else if (auto* condBr = dynamic_cast<sysy::CondBrInst*>(inst.get())) {
@@ -628,12 +609,12 @@ void LoopSimplifyPass::redirectBranches(sysy::BasicBlock* from, sysy::BasicBlock
             if (trueTarget == oldTarget) {
                 trueTarget = newTarget;
                 needsUpdate = true;
-                std::cout << "          找到条件分支true目标，重定向到 " << newTarget->getName() << std::endl;
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "          找到条件分支true目标，重定向到 " + newTarget->getName());
             }
             if (falseTarget == oldTarget) {
                 falseTarget = newTarget;
                 needsUpdate = true;
-                std::cout << "          找到条件分支false目标，重定向到 " << newTarget->getName() << std::endl;
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "          找到条件分支false目标，重定向到 " + newTarget->getName());
             }
 
             if (needsUpdate) {
@@ -643,8 +624,8 @@ void LoopSimplifyPass::redirectBranches(sysy::BasicBlock* from, sysy::BasicBlock
 
                 // 更新前驱/后继关系
                 if (trueTarget != originalTrueTarget) {
-                    std::cout << "          更新true分支: " << originalTrueTarget->getName()
-                              << " -> " << trueTarget->getName() << std::endl;
+                    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "          更新true分支: " + originalTrueTarget->getName()
+                              + " -> " + trueTarget->getName());
                     // 移除旧的前驱/后继关系
                     originalTrueTarget->removePredecessor(from);
                     from->removeSuccessor(originalTrueTarget);
@@ -661,8 +642,8 @@ void LoopSimplifyPass::redirectBranches(sysy::BasicBlock* from, sysy::BasicBlock
                     }
                 }
                 if (falseTarget != originalFalseTarget) {
-                    std::cout << "          更新false分支: " << originalFalseTarget->getName()
-                              << " -> " << falseTarget->getName() << std::endl;
+                    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "          更新false分支: " + originalFalseTarget->getName()
+                              + " -> " + falseTarget->getName());
                     // 移除旧的前驱/后继关系
                     originalFalseTarget->removePredecessor(from);
                     from->removeSuccessor(originalFalseTarget);
@@ -684,13 +665,13 @@ void LoopSimplifyPass::redirectBranches(sysy::BasicBlock* from, sysy::BasicBlock
                 // 创建新的条件分支指令
                 sysy::IRBuilder builder(from);
                 builder.createCondBrInst(condition, trueTarget, falseTarget, {}, {});
-                std::cout << "          ✅ 条件分支重定向完成" << std::endl;
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "          ✅ 条件分支重定向完成");
                 return;
             }
         }
     }
 
-    std::cout << "          ⚠️  未找到需要重定向的分支指令" << std::endl;
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "          ⚠️  未找到需要重定向的分支指令");
 }
 
 void LoopSimplifyPass::updatePhiNodes(sysy::BasicBlock* oldPred, sysy::BasicBlock* newPred,
@@ -759,6 +740,77 @@ void LoopSimplifyPass::updatePhiNodesForDedicatedExit(const std::vector<sysy::Ba
             }
         }
     }
+}
+
+void LoopSimplifyPass::updatePhiNodesForPreheader(const std::vector<sysy::BasicBlock*>& externalPreds,
+                                                  sysy::BasicBlock* preheader, sysy::BasicBlock* header) {
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    统一处理PHI节点的外部incoming值...");
+
+    // 为每个PHI节点收集来自外部前驱的值
+    for (auto& inst : header->getInstructions()) {
+        if (auto* phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
+            std::vector<sysy::Value*> externalValues;
+            std::vector<int> indicesToRemove;
+
+            // 收集来自外部前驱的所有incoming值
+            for (int i = 0; i < phi->getNumIncomings(); ++i) {
+                sysy::BasicBlock* incomingBlock = phi->getIncomingBlock(i);
+                if (std::find(externalPreds.begin(), externalPreds.end(), incomingBlock) != externalPreds.end()) {
+                    externalValues.push_back(phi->getIncomingValue(i));
+                    indicesToRemove.push_back(i);
+                }
+            }
+
+            if (!externalValues.empty()) {
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      PHI节点有 " + std::to_string(externalValues.size()) + " 个外部incoming值");
+
+                // 移除所有外部incoming值（从后往前删除以避免索引问题）
+                for (int i = indicesToRemove.size() - 1; i >= 0; --i) {
+                    phi->removeIncoming(indicesToRemove[i]);
+                }
+
+                // 确定要添加的值
+                sysy::Value* valueToAdd = nullptr;
+
+                if (externalValues.size() == 1) {
+                    // 只有一个外部值，直接使用
+                    valueToAdd = externalValues[0];
+                    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      使用单一外部值");
+                } else {
+                    // 多个外部值，检查是否都相同
+                    bool allSame = true;
+                    for (size_t i = 1; i < externalValues.size(); ++i) {
+                        if (externalValues[i] != externalValues[0]) {
+                            allSame = false;
+                            break;
+                        }
+                    }
+
+                    if (allSame) {
+                        // 所有值都相同，使用第一个
+                        valueToAdd = externalValues[0];
+                        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      所有外部值相同，使用第一个");
+                    } else {
+                        // 值不同，需要在preheader中创建PHI节点来合并
+                        Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      外部值不同，在preheader中创建PHI节点");
+
+                        auto* mergedPhi = new sysy::PhiInst(phi->getType(), preheader, "");
+                        for (size_t i = 0; i < externalValues.size(); ++i) {
+                            mergedPhi->addIncoming(externalValues[i], externalPreds[i]);
+                        }
+                        preheader->getInstructions().emplace_back(mergedPhi);
+                        valueToAdd = mergedPhi;
+                    }
+                }
+
+                // 添加来自preheader的新incoming值
+                phi->addIncoming(valueToAdd, preheader);
+                Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "      添加来自preheader的incoming值");
+            }
+        }
+    }
+
+    Utils::Debug::debug(Utils::DebugCategory::IR_OPT, "    PHI节点处理完成");
 }
 
 } // namespace IRpass

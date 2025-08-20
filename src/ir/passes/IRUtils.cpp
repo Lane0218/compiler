@@ -12,9 +12,6 @@
 
 namespace IRpass {
 
-// 前向声明
-static sysy::Value* traceToConstantInitValue(sysy::Value* value);
-
 // 辅助函数：获取值的名称或指针地址
 static std::string getNameOrPtr(sysy::Value* value) {
     if (!value) return "nullptr";
@@ -368,13 +365,36 @@ void cloneInstructionsAt(sysy::BasicBlock* src, sysy::BasicBlock* dst,
             }
             case sysy::Value::kGetElementPtr: {
                 // 处理gep指令
-                sysy::Value* ptr = valueMap.count(inst->getOperand(0)) ? valueMap[inst->getOperand(0)] : inst->getOperand(0);
+                sysy::Value* originalPtr = inst->getOperand(0);
+                sysy::Value* ptr = valueMap.count(originalPtr) ? valueMap[originalPtr] : originalPtr;
+
+                // 调试信息：检查指针类型
+                std::cout << "[IRUtils] GEP指令克隆 - 原始指针: " << originalPtr->getName()
+                          << " (类型: " << (originalPtr->getType()->isPointer() ? "指针" : "非指针") << ")" << std::endl;
+                std::cout << "[IRUtils] GEP指令克隆 - 映射后指针: " << ptr->getName()
+                          << " (类型: " << (ptr->getType()->isPointer() ? "指针" : "非指针") << ")" << std::endl;
+
+                // 如果映射后的值不是指针类型，使用原始值
+                if (!ptr->getType()->isPointer()) {
+                    std::cout << "[IRUtils] 警告: 映射后的值不是指针类型，使用原始值" << std::endl;
+                    ptr = originalPtr;
+                }
+
                 std::vector<sysy::Value*> indices;
                 for (size_t i = 1; i < inst->getNumOperands(); ++i) {
                     sysy::Value* index = valueMap.count(inst->getOperand(i)) ? valueMap[inst->getOperand(i)] : inst->getOperand(i);
                     indices.push_back(index);
                 }
-                newInst = builder.createGetElementPtrInst(inst->getType(), ptr, indices);
+
+                // 获取原始GEP指令的维度信息
+                auto* gepInst = dynamic_cast<sysy::GetElementPtrInst*>(inst.get());
+                std::vector<size_t> dims, cur_dims;
+                if (gepInst) {
+                    dims = gepInst->getDims();
+                    cur_dims = gepInst->getCurDims();
+                }
+
+                newInst = builder.createGetElementPtrInst(inst->getType(), ptr, indices, dims, cur_dims);
                 break;
             }
             case sysy::Value::kAlloca: {
@@ -725,239 +745,527 @@ void removePhiIncomingFrom(sysy::BasicBlock* block, sysy::BasicBlock* pred) {
     }
 }
 
-// 归纳变量分析函数（借用LoopUnroll思路，不依赖latch概念）
-InductionVariableInfo analyzeInductionVariable(Loop* loop, sysy::PhiInst* phi) {
-    InductionVariableInfo info;
+// ========== 基本块移动相关函数实现 ==========
 
-    if (!loop || !phi || !loop->header) {
-        return info;
+BasicBlockMoveResult moveBasicBlocks(const BasicBlockMoveRequest& request) {
+    BasicBlockMoveResult result;
+
+    // 1. 验证请求的有效性
+    if (!canMoveBasicBlocks(request, result.errorMessage)) {
+        result.success = false;
+        return result;
     }
 
-    info.phi = phi;
-    std::cout << "[IRUtils] 分析PHI节点: " << phi->getName() << std::endl;
+    try {
+        // 2. 克隆基本块到目标函数
+        std::vector<sysy::BasicBlock*> clonedBlocks = cloneBasicBlocksToFunction(
+            request.blocksToMove,
+            request.targetFunc,
+            request.insertAfter,
+            result.blockMap,
+            result.valueMap
+        );
 
-    // 步骤1：检查这个PHI是否在循环头的比较指令中使用
-    auto* term = loop->header->getTerminator();
-    if (term && term->getKind() == sysy::Value::kCondBr) {
-        auto* condBr = static_cast<sysy::CondBrInst*>(term);
-        sysy::Value* cond = condBr->getCondition();
-        if (auto* cmp = dynamic_cast<sysy::BinaryInst*>(cond)) {
-            if (cmp->isCmp()) {
-                // 检查PHI是否在比较指令中使用
-                if (cmp->getOperand(0) == phi || cmp->getOperand(1) == phi) {
-                    info.cmpInst = cmp;
-                    std::cout << "[IRUtils]   PHI在比较指令中使用" << std::endl;
-
-                    // 找到边界值（比较指令的另一个操作数）
-                    for (int i = 0; i < cmp->getNumOperands(); ++i) {
-                        if (cmp->getOperand(i) != phi) {
-                            info.boundValue = cmp->getOperand(i);
-                            std::cout << "[IRUtils]   找到边界值: " << info.boundValue->getName() << std::endl;
-                            break;
-                        }
-                    }
-                }
-            }
+        if (clonedBlocks.empty()) {
+            result.success = false;
+            result.errorMessage = "Failed to clone basic blocks";
+            return result;
         }
+
+        // 3. 克隆终止指令和完善PHI节点
+        cloneTerminatorsAndFixPhiNodes(request.blocksToMove, clonedBlocks, result.blockMap, result.valueMap);
+
+        // 4. 更新控制流连接
+        updateControlFlowConnections(clonedBlocks, result.blockMap, result.valueMap);
+
+        // 5. 处理PHI节点
+        updatePhiNodesAfterMove(clonedBlocks, result.blockMap, result.valueMap);
+
+        // 5. 从源函数中移除原基本块
+        removeMovedBlocksFromSource(request.blocksToMove, request.sourceFunc);
+
+        result.success = true;
+        std::cout << "[BasicBlockMover] 成功移动 " << request.blocksToMove.size()
+                  << " 个基本块从 " << request.sourceFunc->getName()
+                  << " 到 " << request.targetFunc->getName() << std::endl;
+
+    } catch (const std::exception& e) {
+        result.success = false;
+        result.errorMessage = std::string("Exception during move: ") + e.what();
     }
 
-    // 步骤2：分析PHI节点的incoming值，寻找初值和步长模式
-    for (int i = 0; i < phi->getNumIncomings(); ++i) {
-        sysy::BasicBlock* incomingBlock = phi->getIncomingBlock(i);
-        sysy::Value* incomingValue = phi->getIncomingValue(i);
-
-        std::cout << "[IRUtils]   incoming " << i << " 来自块: " << incomingBlock->getName() << std::endl;
-
-        // 检查是否来自循环外（preheader）
-        if (loop->blocks.find(incomingBlock) == loop->blocks.end()) {
-            // 来自循环外的是初值
-            info.initValue = incomingValue;
-            std::cout << "[IRUtils]   找到初值来自循环外: " << incomingBlock->getName() << std::endl;
-        } else {
-            // 来自循环内的，分析是否是步长模式
-            if (auto* binOp = dynamic_cast<sysy::BinaryInst*>(incomingValue)) {
-                info.stepInst = binOp;
-                std::cout << "[IRUtils]   分析步长指令: " << binOp->getName() << std::endl;
-
-                if (binOp->getKind() == sysy::Value::kAdd) {
-                    // 检查是否是 phi + constant 的形式
-                    if (binOp->getOperand(0) == phi && binOp->getOperand(1)->getKind() == sysy::Value::kConstant) {
-                        info.stepValue = binOp->getOperand(1);
-                        std::cout << "[IRUtils]   找到步长常数（phi + const）" << std::endl;
-                    } else if (binOp->getOperand(1) == phi && binOp->getOperand(0)->getKind() == sysy::Value::kConstant) {
-                        info.stepValue = binOp->getOperand(0);
-                        std::cout << "[IRUtils]   找到步长常数（const + phi）" << std::endl;
-                    }
-                } else if (binOp->getKind() == sysy::Value::kSub) {
-                    // 检查是否是 phi - constant 的形式
-                    if (binOp->getOperand(0) == phi && binOp->getOperand(1)->getKind() == sysy::Value::kConstant) {
-                        info.stepValue = binOp->getOperand(1);
-                        std::cout << "[IRUtils]   找到步长常数（phi - const）" << std::endl;
-                    }
-                }
-            }
-        }
-    }
-
-    // 验证归纳变量的有效性
-    info.isValid = (info.phi != nullptr &&
-                   info.initValue != nullptr &&
-                   info.stepValue != nullptr &&
-                   info.cmpInst != nullptr &&
-                   info.boundValue != nullptr);
-
-    // 添加调试信息
-    if (!info.isValid) {
-        std::cout << "[IRUtils] 归纳变量分析失败，PHI: " << (info.phi ? info.phi->getName() : "null") << std::endl;
-        std::cout << "[IRUtils]   - initValue: " << (info.initValue ? info.initValue->getName() : "null") << std::endl;
-        std::cout << "[IRUtils]   - stepValue: " << (info.stepValue ? info.stepValue->getName() : "null") << std::endl;
-        std::cout << "[IRUtils]   - stepInst: " << (info.stepInst ? info.stepInst->getName() : "null") << std::endl;
-        std::cout << "[IRUtils]   - cmpInst: " << (info.cmpInst ? info.cmpInst->getName() : "null") << std::endl;
-        std::cout << "[IRUtils]   - boundValue: " << (info.boundValue ? info.boundValue->getName() : "null") << std::endl;
-    }
-
-    return info;
+    return result;
 }
 
-LoopInstructionInfo analyzeLoopInstructions(Loop* loop) {
-    LoopInstructionInfo info;
-
-    if (!loop || !loop->header) {
-        return info;
-    }
-
-    // 分析循环头中的PHI节点
-    for (auto& inst : loop->header->getInstructions()) {
-        if (auto* phi = dynamic_cast<sysy::PhiInst*>(inst.get())) {
-            // 尝试分析为归纳变量
-            InductionVariableInfo ivInfo = analyzeInductionVariable(loop, phi);
-            if (ivInfo.isValid) {
-                info.inductionVars.push_back(ivInfo);
-            } else {
-                info.otherPhis.push_back(phi);
-            }
-        }
-    }
-
-    // 收集循环体中的所有指令
-    for (auto* block : loop->blocks) {
-        if (block != loop->header) {  // 排除循环头
-            for (auto& inst : block->getInstructions()) {
-                info.bodyInsts.push_back(inst.get());
-            }
-        }
-    }
-
-    info.isValid = !info.inductionVars.empty();
-    return info;
-}
-
-// 循环交换时的归纳变量处理函数
-bool swapInductionVariables(const LoopInstructionInfo& outerInfo,
-                           const LoopInstructionInfo& innerInfo,
-                           sysy::BasicBlock* outerHeader,
-                           sysy::BasicBlock* innerHeader) {
-
-    if (!outerInfo.isValid || !innerInfo.isValid ||
-        !outerHeader || !innerHeader) {
+bool canMoveBasicBlocks(const BasicBlockMoveRequest& request, std::string& errorMsg) {
+    // 基本有效性检查
+    if (!request.sourceFunc || !request.targetFunc) {
+        errorMsg = "Source or target function is null";
         return false;
     }
 
-    std::cout << "[LoopInterchange] 开始交换归纳变量" << std::endl;
-    std::cout << "[LoopInterchange] 外层循环归纳变量数量: " << outerInfo.inductionVars.size() << std::endl;
-    std::cout << "[LoopInterchange] 内层循环归纳变量数量: " << innerInfo.inductionVars.size() << std::endl;
+    if (request.blocksToMove.empty()) {
+        errorMsg = "No blocks to move";
+        return false;
+    }
 
-    // 创建值映射表，用于更新指令中的操作数
-    std::map<sysy::Value*, sysy::Value*> valueMap;
+    // 检查所有要移动的基本块都属于源函数
+    for (sysy::BasicBlock* block : request.blocksToMove) {
+        if (!block) {
+            errorMsg = "Null block in move request";
+            return false;
+        }
 
-    // 交换归纳变量的边界值
-    for (const auto& outerIV : outerInfo.inductionVars) {
-        for (const auto& innerIV : innerInfo.inductionVars) {
-            // 交换比较指令中的边界值
-            if (outerIV.cmpInst && innerIV.cmpInst) {
-                // 找到比较指令中的边界值操作数位置
-                for (int i = 0; i < outerIV.cmpInst->getNumOperands(); ++i) {
-                    if (outerIV.cmpInst->getOperand(i) == outerIV.boundValue) {
-                        // 暂存原边界值
-                        sysy::Value* tempBound = outerIV.boundValue;
+        if (block->getParent() != request.sourceFunc) {
+            errorMsg = "Block " + block->getName() + " does not belong to source function";
+            return false;
+        }
+    }
 
-                        // 交换边界值
-                        outerIV.cmpInst->setOperand(i, innerIV.boundValue);
+    // 检查插入位置是否有效
+    if (request.insertAfter && request.insertAfter->getParent() != request.targetFunc) {
+        errorMsg = "Insert position does not belong to target function";
+        return false;
+    }
 
-                        // 在内层循环中找到对应位置并设置
-                        for (int j = 0; j < innerIV.cmpInst->getNumOperands(); ++j) {
-                            if (innerIV.cmpInst->getOperand(j) == innerIV.boundValue) {
-                                innerIV.cmpInst->setOperand(j, tempBound);
-                                break;
-                            }
-                        }
-                        break;
+    // 检查是否试图移动函数的入口块
+    sysy::BasicBlock* entryBlock = request.sourceFunc->getEntryBlock();
+    for (sysy::BasicBlock* block : request.blocksToMove) {
+        if (block == entryBlock) {
+            errorMsg = "Cannot move function entry block";
+            return false;
+        }
+    }
+
+    return true;
+}
+
+std::vector<sysy::BasicBlock*> cloneBasicBlocksToFunction(
+    const std::vector<sysy::BasicBlock*>& sourceBlocks,
+    sysy::Function* targetFunc,
+    sysy::BasicBlock* insertAfter,
+    std::map<sysy::BasicBlock*, sysy::BasicBlock*>& blockMap,
+    std::map<sysy::Value*, sysy::Value*>& valueMap) {
+
+    std::vector<sysy::BasicBlock*> clonedBlocks;
+
+    // 第一阶段：创建空的基本块并建立映射
+    for (sysy::BasicBlock* sourceBlock : sourceBlocks) {
+        // 创建新的基本块
+        std::string newName = sourceBlock->hasName() ?
+            sourceBlock->getName() + "_moved" : "moved_block";
+        sysy::BasicBlock* clonedBlock = new sysy::BasicBlock(newName);
+
+        // 添加到目标函数
+        if (insertAfter) {
+            targetFunc->insertBasicBlockBefore(clonedBlock, insertAfter);
+            insertAfter = clonedBlock; // 下一个块插入到当前克隆块之后
+        } else {
+            targetFunc->addBasicBlock(clonedBlock);
+        }
+
+        clonedBlocks.push_back(clonedBlock);
+        blockMap[sourceBlock] = clonedBlock;
+
+        std::cout << "[BasicBlockMover] 创建基本块: " << sourceBlock->getName()
+                  << " -> " << clonedBlock->getName() << std::endl;
+    }
+
+    // 第二阶段：克隆基本块参数
+    for (size_t i = 0; i < sourceBlocks.size(); ++i) {
+        sysy::BasicBlock* sourceBlock = sourceBlocks[i];
+        sysy::BasicBlock* clonedBlock = clonedBlocks[i];
+
+        // 克隆基本块参数
+        auto args = sourceBlock->getArguments();
+        for (auto argIt = args.begin(); argIt != args.end(); ++argIt) {
+            sysy::Argument* sourceArg = argIt->get();
+            sysy::Argument* clonedArg = clonedBlock->createArgument(
+                sourceArg->getType(),
+                sourceArg->hasName() ? sourceArg->getName() + "_moved" : ""
+            );
+            valueMap[sourceArg] = clonedArg;
+        }
+    }
+
+    // 第三阶段：克隆指令
+    for (size_t i = 0; i < sourceBlocks.size(); ++i) {
+        sysy::BasicBlock* sourceBlock = sourceBlocks[i];
+        sysy::BasicBlock* clonedBlock = clonedBlocks[i];
+
+        // 使用现有的cloneInstructionsAt函数克隆指令
+        auto insertPos = clonedBlock->getInstructions().end();
+        cloneInstructionsAt(sourceBlock, clonedBlock, insertPos, valueMap);
+
+        std::cout << "[BasicBlockMover] 克隆指令完成: " << sourceBlock->getName()
+                  << " (" << sourceBlock->getNumInstructions() << " 条指令)" << std::endl;
+    }
+
+    return clonedBlocks;
+}
+
+void updateControlFlowConnections(
+    const std::vector<sysy::BasicBlock*>& clonedBlocks,
+    const std::map<sysy::BasicBlock*, sysy::BasicBlock*>& blockMap,
+    const std::map<sysy::Value*, sysy::Value*>& valueMap) {
+
+    std::cout << "[BasicBlockMover] 开始更新控制流连接..." << std::endl;
+
+    for (sysy::BasicBlock* clonedBlock : clonedBlocks) {
+        // 获取终止指令
+        sysy::Instruction* terminator = clonedBlock->getTerminator();
+        if (!terminator) {
+            std::cout << "[BasicBlockMover] 警告: 基本块 " << clonedBlock->getName()
+                      << " 没有终止指令" << std::endl;
+            continue;
+        }
+
+        // 更新分支指令的目标
+        if (terminator->getKind() == sysy::Value::kBr) {
+            // 无条件分支
+            sysy::UncondBrInst* brInst = dynamic_cast<sysy::UncondBrInst*>(terminator);
+            if (brInst) {
+                sysy::BasicBlock* targetBlock = brInst->getBlock();
+                if (blockMap.count(targetBlock)) {
+                    // 目标块也被移动了，更新引用
+                    brInst->setOperand(0, blockMap.at(targetBlock));
+                    std::cout << "[BasicBlockMover] 更新无条件分支目标: "
+                              << targetBlock->getName() << " -> "
+                              << blockMap.at(targetBlock)->getName() << std::endl;
+                }
+            }
+        } else if (terminator->getKind() == sysy::Value::kCondBr) {
+            // 条件分支
+            sysy::CondBrInst* condBrInst = dynamic_cast<sysy::CondBrInst*>(terminator);
+            if (condBrInst) {
+                sysy::BasicBlock* thenBlock = condBrInst->getThenBlock();
+                sysy::BasicBlock* elseBlock = condBrInst->getElseBlock();
+
+                // 更新then分支目标
+                if (blockMap.count(thenBlock)) {
+                    condBrInst->setOperand(1, blockMap.at(thenBlock));
+                    std::cout << "[BasicBlockMover] 更新条件分支then目标: "
+                              << thenBlock->getName() << " -> "
+                              << blockMap.at(thenBlock)->getName() << std::endl;
+                }
+
+                // 更新else分支目标
+                if (blockMap.count(elseBlock)) {
+                    condBrInst->setOperand(2, blockMap.at(elseBlock));
+                    std::cout << "[BasicBlockMover] 更新条件分支else目标: "
+                              << elseBlock->getName() << " -> "
+                              << blockMap.at(elseBlock)->getName() << std::endl;
+                }
+            }
+        }
+
+        // 更新前驱后继关系
+        clonedBlock->clearPredecessors();
+        for (sysy::BasicBlock* otherBlock : clonedBlocks) {
+            sysy::Instruction* otherTerminator = otherBlock->getTerminator();
+            if (!otherTerminator) continue;
+
+            // 检查otherBlock是否跳转到当前块
+            if (otherTerminator->getKind() == sysy::Value::kBr) {
+                sysy::UncondBrInst* brInst = dynamic_cast<sysy::UncondBrInst*>(otherTerminator);
+                if (brInst && brInst->getBlock() == clonedBlock) {
+                    clonedBlock->addPredecessor(otherBlock);
+                    otherBlock->addSuccessor(clonedBlock);
+                }
+            } else if (otherTerminator->getKind() == sysy::Value::kCondBr) {
+                sysy::CondBrInst* condBrInst = dynamic_cast<sysy::CondBrInst*>(otherTerminator);
+                if (condBrInst) {
+                    if (condBrInst->getThenBlock() == clonedBlock ||
+                        condBrInst->getElseBlock() == clonedBlock) {
+                        clonedBlock->addPredecessor(otherBlock);
+                        otherBlock->addSuccessor(clonedBlock);
                     }
                 }
             }
         }
     }
 
-    // 更新PHI节点的incoming关系
-    // 这部分需要根据新的控制流结构来调整PHI节点的incoming blocks
-
-    std::cout << "[LoopInterchange] 归纳变量交换完成" << std::endl;
-    return true;
+    std::cout << "[BasicBlockMover] 控制流连接更新完成" << std::endl;
 }
 
-// 追溯到真正的初值（递归追溯PHI节点）
-static sysy::Value* traceToConstantInitValue(sysy::Value* value) {
-    if (!value) {
-        return nullptr;
-    }
+void updatePhiNodesAfterMove(
+    const std::vector<sysy::BasicBlock*>& clonedBlocks,
+    const std::map<sysy::BasicBlock*, sysy::BasicBlock*>& blockMap,
+    const std::map<sysy::Value*, sysy::Value*>& valueMap) {
 
-    // 如果已经是常量，直接返回
-    if (auto* constant = dynamic_cast<sysy::ConstantValue*>(value)) {
-        return constant;
-    }
+    std::cout << "[BasicBlockMover] 开始更新PHI节点..." << std::endl;
 
-    // 如果是PHI节点，需要递归追溯其初值
-    if (auto* phi = dynamic_cast<sysy::PhiInst*>(value)) {
-        // 查找来自循环外部的初值（通常是第一个incoming，来自preheader）
-        for (int i = 0; i < phi->getNumIncomings(); ++i) {
-            sysy::BasicBlock* incomingBlock = phi->getIncomingBlock(i);
-            sysy::Value* incomingValue = phi->getIncomingValue(i);
+    for (sysy::BasicBlock* clonedBlock : clonedBlocks) {
+        // 遍历基本块中的所有指令，查找PHI节点
+        for (auto& instPtr : clonedBlock->getInstructions()) {
+            sysy::PhiInst* phiInst = dynamic_cast<sysy::PhiInst*>(instPtr.get());
+            if (!phiInst) continue;
 
-            // 通常第一个incoming是来自循环外部的初值
-            // 或者我们可以通过块名判断（entry, preheader等）
-            if (incomingBlock && (incomingBlock->getName() == "entry" ||
-                                 incomingBlock->getName().find("preheader") != std::string::npos ||
-                                 i == 0)) {  // 简单策略：取第一个incoming作为初值
-                return traceToConstantInitValue(incomingValue);  // 递归追溯
-            }
-        }
+            std::cout << "[BasicBlockMover] 处理PHI节点，incoming数量: "
+                      << phiInst->getNumIncomings() << std::endl;
 
-        // 如果没有找到明确的初值分支，返回第一个incoming
-        if (phi->getNumIncomings() > 0) {
-            return traceToConstantInitValue(phi->getIncomingValue(0));
-        }
-    }
+            // 更新PHI节点的incoming块引用
+            for (int i = 0; i < phiInst->getNumIncomings(); ++i) {
+                sysy::BasicBlock* incomingBlock = phiInst->getIncomingBlock(i);
+                sysy::Value* incomingValue = phiInst->getIncomingValue(i);
 
-    // 如果是指令，尝试追溯
-    if (auto* inst = dynamic_cast<sysy::Instruction*>(value)) {
-        // 对于简单的赋值或加载指令，继续追溯
-        if (inst->getKind() == sysy::Value::kLoad) {
-            // 这是一个load指令，我们需要找到对应的store
-            // 但这比较复杂，暂时返回常量0作为默认值
-            return sysy::ConstantValue::get(0);
-        }
+                // 如果incoming块也被移动了，更新块引用
+                if (blockMap.count(incomingBlock)) {
+                    sysy::BasicBlock* newIncomingBlock = blockMap.at(incomingBlock);
+                    phiInst->setOperand(2 * i + 1, newIncomingBlock);
+                    std::cout << "[BasicBlockMover] 更新PHI incoming块: "
+                              << incomingBlock->getName() << " -> "
+                              << newIncomingBlock->getName() << std::endl;
+                }
 
-        // 对于其他指令，检查操作数是否有常量
-        for (int i = 0; i < inst->getNumOperands(); ++i) {
-            auto* operand = inst->getOperand(i);
-            if (auto* constant = dynamic_cast<sysy::ConstantValue*>(operand)) {
-                return constant;
+                // 如果incoming值也被重映射了，更新值引用
+                if (valueMap.count(incomingValue)) {
+                    sysy::Value* newIncomingValue = valueMap.at(incomingValue);
+                    phiInst->setIncomingValue(i, newIncomingValue);
+                    std::cout << "[BasicBlockMover] 更新PHI incoming值" << std::endl;
+                }
             }
         }
     }
 
-    // 如果无法追溯到常量，返回常量0作为默认值
-    return sysy::ConstantValue::get(0);
+    std::cout << "[BasicBlockMover] PHI节点更新完成" << std::endl;
+}
+
+void removeMovedBlocksFromSource(
+    const std::vector<sysy::BasicBlock*>& sourceBlocks,
+    sysy::Function* sourceFunc) {
+
+    std::cout << "[BasicBlockMover] 开始从源函数移除基本块..." << std::endl;
+
+    for (sysy::BasicBlock* block : sourceBlocks) {
+        // 在删除前保存基本块名称
+        std::string blockName = block->getName();
+
+        // 清理与其他基本块的连接
+        // 先复制前驱和后继列表，避免在迭代过程中修改
+        auto predecessors = block->getPredecessors();
+        auto successors = block->getSuccessors();
+
+        for (sysy::BasicBlock* pred : predecessors) {
+            pred->removeSuccessor(block);
+        }
+        for (sysy::BasicBlock* succ : successors) {
+            succ->removePredecessor(block);
+        }
+
+        // 清理基本块自身的前驱和后继列表
+        block->clearPredecessors();
+        block->clearSuccessors();
+
+        // 从函数中移除基本块
+        sourceFunc->removeBasicBlock(block);
+
+        std::cout << "[BasicBlockMover] 移除基本块: " << blockName << std::endl;
+    }
+
+    std::cout << "[BasicBlockMover] 源函数基本块移除完成" << std::endl;
+}
+
+void cloneTerminatorsAndFixPhiNodes(
+    const std::vector<sysy::BasicBlock*>& sourceBlocks,
+    const std::vector<sysy::BasicBlock*>& clonedBlocks,
+    const std::map<sysy::BasicBlock*, sysy::BasicBlock*>& blockMap,
+    std::map<sysy::Value*, sysy::Value*>& valueMap) {
+
+    std::cout << "[BasicBlockMover] 开始克隆终止指令和修复PHI节点..." << std::endl;
+
+    for (size_t i = 0; i < sourceBlocks.size(); ++i) {
+        sysy::BasicBlock* sourceBlock = sourceBlocks[i];
+        sysy::BasicBlock* clonedBlock = clonedBlocks[i];
+
+        sysy::IRBuilder builder(clonedBlock);
+
+        // 1. 克隆终止指令
+        sysy::Instruction* terminator = sourceBlock->getTerminator();
+        if (terminator) {
+            sysy::Instruction* newTerminator = nullptr;
+
+            switch (terminator->getKind()) {
+                case sysy::Value::kBr: {
+                    auto* brInst = dynamic_cast<sysy::UncondBrInst*>(terminator);
+                    if (brInst) {
+                        sysy::BasicBlock* targetBlock = brInst->getBlock();
+                        std::vector<sysy::Value*> args; // 空参数列表
+                        newTerminator = builder.createUncondBrInst(targetBlock, args);
+                    }
+                    break;
+                }
+                case sysy::Value::kCondBr: {
+                    auto* condBrInst = dynamic_cast<sysy::CondBrInst*>(terminator);
+                    if (condBrInst) {
+                        sysy::Value* condition = condBrInst->getCondition();
+                        sysy::BasicBlock* thenBlock = condBrInst->getThenBlock();
+                        sysy::BasicBlock* elseBlock = condBrInst->getElseBlock();
+
+                        // 如果条件值在valueMap中有映射，使用映射后的值
+                        sysy::Value* newCondition = valueMap.count(condition) ?
+                                                   valueMap[condition] : condition;
+
+                        std::vector<sysy::Value*> thenArgs, elseArgs; // 空参数列表
+                        newTerminator = builder.createCondBrInst(newCondition, thenBlock, elseBlock, thenArgs, elseArgs);
+                    }
+                    break;
+                }
+                case sysy::Value::kReturn: {
+                    auto* retInst = dynamic_cast<sysy::ReturnInst*>(terminator);
+                    if (retInst) {
+                        if (retInst->hasReturnValue()) {
+                            sysy::Value* retValue = retInst->getReturnValue();
+                            sysy::Value* newRetValue = valueMap.count(retValue) ?
+                                                      valueMap[retValue] : retValue;
+                            newTerminator = builder.createReturnInst(newRetValue);
+                        } else {
+                            newTerminator = builder.createReturnInst();
+                        }
+                    }
+                    break;
+                }
+                case sysy::Value::kUnreachable: {
+                    newTerminator = builder.createUnreachableInst();
+                    break;
+                }
+                default:
+                    std::cout << "[BasicBlockMover] 警告: 未知的终止指令类型: "
+                              << terminator->getKind() << std::endl;
+                    break;
+            }
+
+            if (newTerminator) {
+                valueMap[terminator] = newTerminator;
+                std::cout << "[BasicBlockMover] 克隆终止指令: " << sourceBlock->getName() << std::endl;
+            }
+        }
+
+        // 2. 修复PHI节点的incoming关系
+        for (auto& instPtr : clonedBlock->getInstructions()) {
+            sysy::PhiInst* phiInst = dynamic_cast<sysy::PhiInst*>(instPtr.get());
+            if (!phiInst) continue;
+
+            // 查找对应的原始PHI节点
+            sysy::PhiInst* originalPhi = nullptr;
+            for (auto& originalInstPtr : sourceBlock->getInstructions()) {
+                if (valueMap.count(originalInstPtr.get()) &&
+                    valueMap[originalInstPtr.get()] == phiInst) {
+                    originalPhi = dynamic_cast<sysy::PhiInst*>(originalInstPtr.get());
+                    break;
+                }
+            }
+
+            if (originalPhi) {
+                std::cout << "找到原始的phi结点...\n";
+                // 复制原始PHI节点的incoming关系
+                for (int j = 0; j < originalPhi->getNumIncomings(); ++j) {
+                    sysy::Value* incomingValue = originalPhi->getIncomingValue(j);
+                    sysy::BasicBlock* incomingBlock = originalPhi->getIncomingBlock(j);
+
+                    // 如果incoming值在valueMap中有映射，使用映射后的值
+                    sysy::Value* newIncomingValue = valueMap.count(incomingValue) ?
+                                                   valueMap[incomingValue] : incomingValue;
+
+                    phiInst->addIncoming(incomingValue, incomingBlock);
+                }
+
+                std::cout << "[BasicBlockMover] 修复PHI节点，添加了 "
+                          << originalPhi->getNumIncomings() << " 个incoming关系" << std::endl;
+            }
+        }
+    }
+
+    std::cout << "[BasicBlockMover] 终止指令克隆和PHI节点修复完成" << std::endl;
+}
+
+bool validateIRAfterMove(sysy::Function* sourceFunc, sysy::Function* targetFunc,
+                        const BasicBlockMoveResult& result) {
+    if (!result.success) {
+        std::cout << "[BasicBlockMover] 验证跳过：移动失败" << std::endl;
+        return false;
+    }
+
+    std::cout << "[BasicBlockMover] 开始验证IR正确性..." << std::endl;
+
+    bool isValid = true;
+
+    // 验证目标函数中的基本块
+    for (const auto& pair : result.blockMap) {
+        sysy::BasicBlock* clonedBlock = pair.second;
+
+        // 检查基本块是否正确属于目标函数
+        if (clonedBlock->getParent() != targetFunc) {
+            std::cout << "[BasicBlockMover] 错误: 克隆的基本块 " << clonedBlock->getName()
+                      << " 不属于目标函数" << std::endl;
+            isValid = false;
+        }
+
+        // 检查基本块是否有终止指令
+        sysy::Instruction* terminator = clonedBlock->getTerminator();
+        if (!terminator || !terminator->isTerminator()) {
+            std::cout << "[BasicBlockMover] 错误: 基本块 " << clonedBlock->getName()
+                      << " 缺少有效的终止指令" << std::endl;
+            isValid = false;
+        }
+
+        // 检查基本块中的指令是否都有有效的父块
+        for (const auto& instPtr : clonedBlock->getInstructions()) {
+            if (instPtr->getParent() != clonedBlock) {
+                std::cout << "[BasicBlockMover] 错误: 指令的父块设置不正确" << std::endl;
+                isValid = false;
+            }
+        }
+    }
+
+    // 验证值映射的正确性
+    for (const auto& pair : result.valueMap) {
+        sysy::Value* oldValue = pair.first;
+        sysy::Value* newValue = pair.second;
+
+        if (!newValue) {
+            std::cout << "[BasicBlockMover] 错误: 值映射中存在空指针" << std::endl;
+            isValid = false;
+            continue;
+        }
+
+        // 检查类型是否匹配
+        if (oldValue->getType() != newValue->getType()) {
+            std::cout << "[BasicBlockMover] 错误: 值映射中类型不匹配" << std::endl;
+            isValid = false;
+        }
+    }
+
+    if (isValid) {
+        std::cout << "[BasicBlockMover] ✅ IR验证通过" << std::endl;
+    } else {
+        std::cout << "[BasicBlockMover] ❌ IR验证失败" << std::endl;
+    }
+
+    return isValid;
+}
+
+void printMoveDetails(const BasicBlockMoveRequest& request,
+                     const BasicBlockMoveResult& result) {
+    std::cout << "\n========== 基本块移动详情 ==========" << std::endl;
+    std::cout << "源函数: " << request.sourceFunc->getName() << std::endl;
+    std::cout << "目标函数: " << request.targetFunc->getName() << std::endl;
+    std::cout << "移动状态: " << (result.success ? "成功" : "失败") << std::endl;
+
+    if (!result.success) {
+        std::cout << "错误信息: " << result.errorMessage << std::endl;
+        std::cout << "================================\n" << std::endl;
+        return;
+    }
+
+    std::cout << "移动的基本块数量: " << request.blocksToMove.size() << std::endl;
+    std::cout << "基本块映射:" << std::endl;
+    for (const auto& pair : result.blockMap) {
+        std::cout << "  " << pair.first->getName() << " -> " << pair.second->getName() << std::endl;
+    }
+
+    std::cout << "值映射数量: " << result.valueMap.size() << std::endl;
+    std::cout << "================================\n" << std::endl;
 }
 
 } // namespace IRpass
