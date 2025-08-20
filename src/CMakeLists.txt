@@ -33,7 +33,6 @@ target_link_libraries(compiler PUBLIC
     utils            # 工具库
     ir               # IR层
     visitor          # 访问者
-    sysy_runtime     # 并行运行时库
 )
 add_dependencies(compiler
     antlr4_sysy
@@ -42,5 +41,4 @@ add_dependencies(compiler
     utils            # 工具库
     ir               # IR层
     visitor          # 访问者
-    sysy_runtime     # 并行运行时库
 )

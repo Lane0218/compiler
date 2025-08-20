@@ -301,15 +301,9 @@ get_gcc_performance() {
     } > "$temp_c_file"
 
     # 先编译C++运行时
-    local runtime_obj="$gcc_temp_dir/runtime.o"
-    if ! aarch64-linux-gnu-g++ -c -O2 -static -I. -I./include -o "$runtime_obj" ./src/runtime/ParallelRuntime.cpp 2>/dev/null; then
-        rm -rf "$gcc_temp_dir"
-        echo "ERROR"
-        return 1
-    fi
 
     # 使用ARM交叉编译器编译
-    if ! aarch64-linux-gnu-g++ -O2 -static -I./sylib -o "$gcc_output" "$temp_c_file" ./sylib/sylib_arm.o "$runtime_obj" 2>/dev/null; then
+    if ! aarch64-linux-gnu-g++ -O2 -static -I./sylib -o "$gcc_output" "$temp_c_file" ./sylib/sylib_arm.o  2>/dev/null; then
         rm -rf "$gcc_temp_dir"
         echo "ERROR"
         return 1
@@ -395,16 +389,8 @@ run_gcc_benchmark() {
             -e 's/const float \([A-Za-z_][A-Za-z0-9_]*\) *=\s*\([0-9.]*\);/#define \1 \2/' "$syfile"
     } > "$temp_c_file"
 
-    # 先编译C++运行时
-    local runtime_obj="$gcc_temp_dir/runtime.o"
-    if ! aarch64-linux-gnu-g++ -c -O2 -static -march=armv8-a -I. -I./include -o "$runtime_obj" ./src/runtime/ParallelRuntime.cpp 2>/dev/null; then
-        rm -rf "$gcc_temp_dir"
-        echo "COMPILE_ERROR"
-        return 1
-    fi
-
     # 使用ARM交叉编译器编译
-    if ! aarch64-linux-gnu-g++ -O2 -static -march=armv8-a -I./sylib -o "$gcc_output" "$temp_c_file" ./sylib/sylib_arm.o "$runtime_obj" 2>/dev/null; then
+    if ! aarch64-linux-gnu-g++ -O2 -static -march=armv8-a -I./sylib -o "$gcc_output" "$temp_c_file" ./sylib/sylib_arm.o 2>/dev/null; then
         rm -rf "$gcc_temp_dir"
         echo "COMPILE_ERROR"
         return 1
@@ -574,14 +560,6 @@ find_and_test_syfiles() {
         if [ "$is_performance_test" = true ]; then
             # 性能测试：完全按照run.sh的逻辑
 
-            # 先编译C++运行时
-            local runtime_obj="temp_file/test_results/${basename}_runtime.o"
-            if ! aarch64-linux-gnu-g++ -c -static -march=armv8-a -I. -I./include -o "$runtime_obj" ./src/runtime/ParallelRuntime.cpp 2>/dev/null; then
-                log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(C++运行时编译失败)${NC}"
-                failed=$((failed + 1))
-                continue
-            fi
-
             # 再进行链接步骤
             if ! aarch64-linux-gnu-g++ \
                 -static \
@@ -590,13 +568,11 @@ find_and_test_syfiles() {
                 -o "temp_file/test_results/${basename}_test_output" \
                 "temp_file/test_results/${basename}_test_output.s" \
                 ./sylib/sylib_arm.o \
-                "$runtime_obj" 2>/dev/null; then
+                 2>/dev/null; then
                 log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(链接失败)${NC}"
-                rm -f "$runtime_obj"
                 failed=$((failed + 1))
                 continue
             fi
-            rm -f "$runtime_obj"
 
             # 执行测试并测量时间 - 直接复制run.sh的逻辑
             local actual_output_file="temp_file/test_results/${basename}.actual"
@@ -675,14 +651,6 @@ find_and_test_syfiles() {
         else
             # 普通测试模式：只检查输出正确性 - 使用与性能测试相同的逻辑
 
-            # 先编译C++运行时
-            local runtime_obj="temp_file/test_results/${basename}_runtime.o"
-            if ! aarch64-linux-gnu-g++ -c -static -march=armv8-a -I. -I./include -o "$runtime_obj" ./src/runtime/ParallelRuntime.cpp 2>/dev/null; then
-                log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(C++运行时编译失败)${NC}"
-                failed=$((failed + 1))
-                continue
-            fi
-
             # 再进行链接步骤
             if ! aarch64-linux-gnu-g++ \
                 -static \
@@ -691,13 +659,11 @@ find_and_test_syfiles() {
                 -o "temp_file/test_results/${basename}_test_output" \
                 "temp_file/test_results/${basename}_test_output.s" \
                 ./sylib/sylib_arm.o \
-                "$runtime_obj" 2>/dev/null; then
+                 2>/dev/null; then
                 log_echo "${RED}${CROSS_MARK} $progress $basename\t\t\t(链接失败)${NC}"
-                rm -f "$runtime_obj"
                 failed=$((failed + 1))
                 continue
             fi
-            rm -f "$runtime_obj"
 
             # 执行测试
             local actual_output_file="temp_file/test_results/${basename}.actual"
