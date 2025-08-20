@@ -101,6 +101,9 @@ enum class Opcode
     STP, // 存储对
     ADRP, // 计算地址高21位
 
+    // 4.5. 预取指令 (ARM64)
+    PRFM, // 内存预取指令 (Prefetch Memory)
+
     // 5. NEON向量指令
     LD1, // 加载向量
     ST1, // 存储向量
