@@ -64,7 +64,7 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
         // 运行强度削弱优化
        StrengthReduction(function, loopObjs);
 
-       // runLoopUnroll(function, passInfo); // 循环展开 - 禁用：有bug，会改变循环语义
+        runLoopUnroll(function, passInfo); 
         passInfo->refresh(function);
 
         return true;
