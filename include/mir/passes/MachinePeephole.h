@@ -124,6 +124,19 @@ private:
      */
     bool optimizeIndirectCopy(MachineBasicBlock* block);
 
+    /**
+     * @brief 浮点除法转乘法倒数优化
+     * 如：FDIV Rx, Ry, #2.0 => FMUL Rx, Ry, #0.5
+     */
+    bool optimizeFloatingPointDivision(MachineBasicBlock* block);
+
+    /**
+     * @brief 精度敏感性分析
+     * 判断当前函数是否对浮点精度敏感，决定是否应用浮点优化
+     */
+    bool isPrecisionSensitive(MachineBasicBlock* block);
+
+
     // 辅助方法
 
     /**
