@@ -240,18 +240,8 @@ bool CSE::runOnTarget(sysy::Function* function) {
 
         // 删除被消除的指令
         for (auto* inst : toDelete) {
-            // 1. 清理操作数关系，避免悬空指针
-            for (int i = 0; i < inst->getNumOperands(); ++i) {
-                inst->setOperand(i, nullptr);
-            }
-
-            // 2. 从基本块中删除指令
-            for (auto it = instList.begin(); it != instList.end(); ++it) {
-                if (it->get() == inst) {
-                    instList.erase(it);
-                    break;
-                }
-            }
+            // 使用安全的指令删除方法
+            bb->removeInstructionSafe(inst);
         }
     }
 
