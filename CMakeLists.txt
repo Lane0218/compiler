@@ -41,6 +41,7 @@ include_directories(${CMAKE_SOURCE_DIR}/include/target)
 include_directories(${CMAKE_SOURCE_DIR}/include/target/arm)
 include_directories(${CMAKE_SOURCE_DIR}/include/utils)
 include_directories(${CMAKE_SOURCE_DIR}/include/visitor)
+include_directories(${CMAKE_SOURCE_DIR}/include/runtime)
 include_directories(${CMAKE_SOURCE_DIR}/include)
 include_directories(${CMAKE_BINARY_DIR}/src)
 
