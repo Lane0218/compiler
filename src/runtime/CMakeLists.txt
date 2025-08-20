@@ -10,7 +10,7 @@ add_library(sysy_runtime STATIC
 
 # 设置包含目录
 target_include_directories(sysy_runtime PUBLIC 
-    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/include/runtime
 )
 
 # 编译选项 - 高性能优化
