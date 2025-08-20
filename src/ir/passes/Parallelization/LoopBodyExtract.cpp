@@ -6,6 +6,7 @@
 #include "IRUtils.h"
 
 #include <iostream>
+#include <sstream>
 #include <map>
 #include <set>
 using namespace std;
@@ -1384,7 +1385,7 @@ void LoopBodyExtractPass::replaceLoopWithCallBeforeMove(const ParallelizationInf
         if (inductionInfo.boundValue && inductionInfo.boundValue->getKind() == Value::kConstant) {
             // 特殊处理：对于等值比较循环，使用初值作为边界值
             // 因为while(b == 5)的语义是：从b开始，如果等于5就继续
-            loopEnd = loopStart;  // 修复：使用初值作为边界值
+            loopEnd = inductionInfo.boundValue;
             std::cout << "[LoopBodyExtract] 等值比较循环，使用初值作为边界值" << std::endl;
         } else {
             // 如果是变量（如load指令），暂时使用常量占位符

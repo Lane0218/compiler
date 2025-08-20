@@ -173,9 +173,40 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
         // CallInst操作数结构：[被调用函数, 参数1, 参数2, ...]
         // 所以：getOperand(0)=函数, getOperand(1)=start, getOperand(2)=end
         std::vector<Value*> args;
-        
-        args.push_back(originalCall->getOperand(1)); // start (0) - 第一个参数
-        args.push_back(originalCall->getOperand(2)); // end (100) - 第二个参数
+
+        // 详细分析原始调用的参数
+        DEBUG_DEBUG("=== 原始调用参数详细分析 ===");
+        Value* startParam = originalCall->getOperand(1);
+        Value* endParam = originalCall->getOperand(2);
+
+        DEBUG_DEBUG("原始调用start参数分析:");
+        DEBUG_DEBUG("  地址: " + std::to_string(reinterpret_cast<uintptr_t>(startParam)));
+        std::ostringstream startTypeOss;
+        startParam->getType()->print(startTypeOss);
+        DEBUG_DEBUG("  类型: " + startTypeOss.str());
+        if (auto constStart = dyncast<ConstantValue>(startParam)) {
+            if (constStart->getType()->isI32()) {
+                DEBUG_DEBUG("  常量值: " + std::to_string(constStart->getInt()));
+            }
+        } else {
+            DEBUG_DEBUG("  不是常量，名称: " + startParam->getName());
+        }
+
+        DEBUG_DEBUG("原始调用end参数分析:");
+        DEBUG_DEBUG("  地址: " + std::to_string(reinterpret_cast<uintptr_t>(endParam)));
+        std::ostringstream endTypeOss;
+        endParam->getType()->print(endTypeOss);
+        DEBUG_DEBUG("  类型: " + endTypeOss.str());
+        if (auto constEnd = dyncast<ConstantValue>(endParam)) {
+            if (constEnd->getType()->isI32()) {
+                DEBUG_DEBUG("  常量值: " + std::to_string(constEnd->getInt()));
+            }
+        } else {
+            DEBUG_DEBUG("  不是常量，名称: " + endParam->getName());
+        }
+
+        args.push_back(startParam); // start参数
+        args.push_back(endParam);   // end参数
         args.push_back(extractedInfo.extractedFunc);
         
         // 详细分析extractedFunc的类型信息
@@ -220,6 +251,30 @@ bool LoopParallelPass::runOnTarget(sysy::Function* function) {
                 }
             } else {
                 DEBUG_DEBUG("    不是常量，名称: " + arg->getName());
+            }
+        }
+
+        // 验证参数值的正确性
+        DEBUG_DEBUG("=== 参数值验证 ===");
+        if (args.size() >= 2) {
+            if (auto startConst = dyncast<ConstantValue>(args[0])) {
+                if (startConst->getType()->isI32()) {
+                    int startVal = startConst->getInt();
+                    DEBUG_DEBUG("验证start参数: " + std::to_string(startVal) + " (期望: 0)");
+                    if (startVal != 0) {
+                        DEBUG_ERROR("❌ start参数值错误！期望0，实际" + std::to_string(startVal));
+                    }
+                }
+            }
+
+            if (auto endConst = dyncast<ConstantValue>(args[1])) {
+                if (endConst->getType()->isI32()) {
+                    int endVal = endConst->getInt();
+                    DEBUG_DEBUG("验证end参数: " + std::to_string(endVal) + " (期望: 100)");
+                    if (endVal != 100) {
+                        DEBUG_ERROR("❌ end参数值错误！期望100，实际" + std::to_string(endVal));
+                    }
+                }
             }
         }
 

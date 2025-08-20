@@ -417,9 +417,9 @@ int main(int argc, char **argv)
             }
             
             // 生成并保存优化后的IR文件
-            moduleIR->print(optIrStream);
-            string optIrOutput = optIrStream.str();
-            writeToFile(optIrOutput, baseFileName + ".opt.ir");
+            // moduleIR->print(optIrStream);
+            // string optIrOutput = optIrStream.str();
+            // writeToFile(optIrOutput, baseFileName + ".opt.ir");
         }
         else
         {
