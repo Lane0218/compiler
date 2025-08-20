@@ -1,11 +1,11 @@
-#include "ir/analysis/ParallelizabilityAnalysis.h"
-#include "ir/IRPassInfo.h"
+#include "analysis/ParallelizabilityAnalysis.h"
+#include "IRPassInfo.h"
 #include "Debug.h"
 #include <algorithm>
 #include <unordered_set>
 #include <set>
 #include <functional>
-#include "utils/Debug.h"
+#include "Debug.h"
 namespace IRpass {
 
 // 获取内存操作的地址操作数

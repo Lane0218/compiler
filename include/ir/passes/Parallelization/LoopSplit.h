@@ -1,10 +1,10 @@
 
 #pragma once
 
-#include "ir/IRPassManager.h"
-#include "ir/IR.h"
-#include "ir/analysis/LoopAnalysis.h"
-#include "ir/passes/LoopUnrolling.h"
+#include "IRPassManager.h"
+#include "IR.h"
+#include "analysis/LoopAnalysis.h"
+#include "passes/LoopUnrolling.h"
 #include <vector>
 #include <map>
 #include <unordered_set>

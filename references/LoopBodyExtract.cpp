@@ -1,6 +1,6 @@
 
 // #define DEBUG
-#include "ir/ir.hpp"
+#include "IR.hpp"
 #include "pass/pass.hpp"
 #include "pass/analysis/ControlFlowGraph.hpp"
 #include "pass/analysis/indvar.hpp"

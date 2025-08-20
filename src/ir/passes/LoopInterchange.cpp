@@ -1,4 +1,4 @@
-#include "ir/passes/LoopOptimization.h"
+#include "passes/LoopOptimization.h"
 
 namespace IRpass {
 

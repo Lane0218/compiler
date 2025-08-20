@@ -1,8 +1,8 @@
 //ParallelizabilityAnalysis.h
 #pragma once
-#include "ir/IR.h"
-#include "ir/analysis/LoopAnalysis.h"
-#include "ir/IRPassInfo.h"
+#include "IR.h"
+#include "analysis/LoopAnalysis.h"
+#include "IRPassInfo.h"
 #include <vector>
 #include <set>
 #include <map>

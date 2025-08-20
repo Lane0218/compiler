@@ -1,4 +1,4 @@
-#include "runtime/ParallelRuntime.h"
+#include "ParallelRuntime.h"
 
 #include <array>
 #include <algorithm>
