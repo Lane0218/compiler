@@ -62,9 +62,9 @@ bool LoopOptimizationPass::runOnTarget(sysy::Function* function) {
         LICM(function, loopObjs);
 
         // 运行强度削弱优化
-        StrengthReduction(function, loopObjs);
+       StrengthReduction(function, loopObjs);
 
-        // runLoopUnroll(function, passInfo); // 循环展开
+       runLoopUnroll(function, passInfo); // 循环展开
         passInfo->refresh(function);
 
         return true;

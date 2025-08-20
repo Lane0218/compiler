@@ -280,7 +280,7 @@ void LICM(sysy::Function* function, const std::vector<IRpass::Loop>& loops) {
         bool changed = true;
         std::set<sysy::Instruction*> movedInsts;
         int hoistedCount = 0;
-        const int MAX_HOIST_PER_LOOP = 20; // 限制每个循环最多外提的指令数
+        const int MAX_HOIST_PER_LOOP = 5; // 限制每个循环最多外提的指令数
 
         while (changed && hoistedCount < MAX_HOIST_PER_LOOP) {
             changed = false;

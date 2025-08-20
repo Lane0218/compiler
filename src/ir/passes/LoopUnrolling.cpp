@@ -1549,15 +1549,15 @@ int LoopUnrollContext::getBestUnrollFactor(Loop* loop) {
     int factor = 1;
 
     // 小循环体且迭代次数少：部分展开 (ARM友好)
-    if (loopSize <= 8) {  // 降低阈值
+    if (loopSize <= 6) {  // 降低阈值
         factor = tripCount > 0 ? std::min(8, tripCount) : 4; // 最大8次展开
     }
     // 中等循环体：部分展开 (降低寄存器压力)
-    else if (loopSize <= 25) {  // 显著降低阈值
+    else if (loopSize <= 10) {  // 显著降低阈值
         factor = tripCount > 0 ? std::min(4, tripCount) : 2; // 最大4次
     }
     // 大循环体：极保守展开 (避免缓存污染)
-    else if (loopSize <= 35){
+    else if (loopSize <= 16){
         factor = tripCount > 0 ? std::min(2, tripCount) : 1; // 最大2次
     }
     // 对于部分展开，保证返回值为2的幂（1,2,4,8...）
