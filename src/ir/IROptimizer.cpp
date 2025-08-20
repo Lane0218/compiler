@@ -25,7 +25,7 @@ IROptimizer::IROptimizer()
 {
 }
 
-bool IROptimizer::optimize(sysy::Module *module,bool enableenableAllOpt) {
+bool IROptimizer::optimize(sysy::Module *module, bool enableAllOpt) {
 
     // 1. 初始化Pass管理器
     if (!passManager) {
@@ -34,7 +34,7 @@ bool IROptimizer::optimize(sysy::Module *module,bool enableenableAllOpt) {
     // 注意：不需要单独创建infoManager，IRPassManager已经创建了
     // 2. 设置默认Pass
 
-    setupDefaultPasses(enableenableAllOpt);
+    setupDefaultPasses(enableAllOpt);
 
     // 3. 执行优化流程
     std::cerr << "[IROptimizer] 开始执行优化流程..." << std::endl;
@@ -46,12 +46,9 @@ bool IROptimizer::optimize(sysy::Module *module,bool enableenableAllOpt) {
     return changed;
 }
 
-void IROptimizer::setupDefaultPasses() {
-    setupDefaultPasses(true); // 默认启用所有优化
-}
 
-void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
-    if(enableenableAllOpt){
+void IROptimizer::setupDefaultPasses(bool enableAllOpt) {
+    if(enableAllOpt){
     /*passManager->addPass(std::make_unique<Mem2RegPass>()); // 先运行mem2reg
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
     passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
@@ -100,7 +97,7 @@ void IROptimizer::setupDefaultPasses(bool enableenableAllOpt) {
     passManager->addPass(std::make_unique<TailRecursionEliminationPass>()); // 尾递归优化 - 重新启用
     passManager->addPass(std::make_unique<ConstantPropagation>()); // 常量传播
     passManager->addPass(std::make_unique<DeadCodeElimination>()); // 死代码删除
-    //passManager->addPass(std::make_unique<LoopParallelPass>()); // 重新启用：已修复LoopBodyExtract的边界值问题
+    passManager->addPass(std::make_unique<LoopParallelPass>()); // 重新启用：已修复LoopBodyExtract的边界值问题，禁用循环展开
     }
     
     else{
