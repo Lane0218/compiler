@@ -47,6 +47,9 @@ const std::unordered_map<Opcode, std::string> InstructionSet::opcodeNames = {
     // 4. 内存与栈操作
     { Opcode::LDP, "LDP" }, { Opcode::STP, "STP" }, { Opcode::ADRP, "ADRP" },
 
+    // 4.5. 预取指令 (ARM64)
+    { Opcode::PRFM, "prfm" },
+
     // 5. NEON向量指令
     { Opcode::LD1, "LD1" }, { Opcode::ST1, "ST1" }, { Opcode::VFADD, "FADD" }, // 向量版本
     { Opcode::VFSUB, "FSUB" }, // 向量版本
@@ -110,6 +113,7 @@ bool InstructionSet::isMemoryOperation(Opcode op)
     case Opcode::LD1:
     case Opcode::ST1:
     case Opcode::ADRP:
+    case Opcode::PRFM:
         return true;
     default:
         return false;

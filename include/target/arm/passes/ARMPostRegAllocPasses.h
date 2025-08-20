@@ -11,6 +11,7 @@
 
 #include "passes/ARMPassNew.h"
 #include "passes/postOpt/ARMPostRegAllocInstructionCombining.h"
+#include "passes/postOpt/ARMLoopPrefetchOptimization.h"
 #include "ARM.h"
 #include <unordered_map>
 #include <unordered_set>

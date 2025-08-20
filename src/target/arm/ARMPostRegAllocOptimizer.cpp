@@ -5,6 +5,7 @@
 
 #include "ARMPostRegAllocOptimizer.h"
 #include "passes/ARMPostRegAllocPasses.h"
+#include "passes/postOpt/ARMLoopPrefetchOptimization.h"
 #include "Debug.h"
 #include <algorithm>
 
@@ -79,22 +80,12 @@ void ARMPostRegAllocOptimizer::initDefaultPasses(int optLevel) {
         // 基础优化Pass
         // 指令合并应该在其他优化之前进行
         addPass(PostRegAllocPassFactory::createInstructionCombining());
-        //addPass(PostRegAllocPassFactory::createPostRegAllocMachineCodePeephole());
+        // 添加循环预取优化Pass
+        addPass(std::make_unique<ARMLoopPrefetchOptimization>());//addPass(PostRegAllocPassFactory::createPostRegAllocMachineCodePeephole());
         //if (stackOptimizationEnabled) {
             //addPass(PostRegAllocPassFactory::createStackOptimization());
         //}
         //addPass(PostRegAllocPassFactory::createRedundantInstructionElimination());
-    }
-
-    if (optLevel >= 2) {
-        // 高级优化Pass
-        // if (branchOptimizationEnabled) {
-        //     addPass(PostRegAllocPassFactory::createBranchOptimization());
-        // }
-        // addPass(PostRegAllocPassFactory::createRegisterCoalescing());
-        // addPass(PostRegAllocPassFactory::createTailCallOptimization());
-        // addPass(PostRegAllocPassFactory::createAddressComputationOptimization());
-        // addPass(PostRegAllocPassFactory::createPrologueEpilogueOptimization());
     }
 
     if (dependencyCheckEnabled) {
@@ -147,17 +138,25 @@ void ARMPostRegAllocOptimizer::sortPassesByDependency() {
 
 bool ARMPostRegAllocOptimizer::shouldRunPass(const PostRegAllocPass* pass, int optLevel) const {
     if (!pass) return false;
-    
+
+    // 添加调试信息
+    Utils::Debug::debug("检查Pass: " + pass->getName() +
+                       ", 当前优化级别: " + std::to_string(optLevel) +
+                       ", 最小优化级别: " + std::to_string(pass->getMinOptLevel()));
+
     // 检查优化级别
     if (!pass->shouldRun(optLevel)) {
+        Utils::Debug::debug("Pass " + pass->getName() + " 被跳过：优化级别不足");
         return false;
     }
 
     // 检查Pass是否被无效化
     if (invalidatedPasses.find(pass->getName()) != invalidatedPasses.end()) {
+        Utils::Debug::debug("Pass " + pass->getName() + " 被跳过：已被无效化");
         return false;
     }
 
+    Utils::Debug::debug("Pass " + pass->getName() + " 将被执行");
     return true;
 }
 
