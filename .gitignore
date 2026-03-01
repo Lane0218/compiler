@@ -94,3 +94,11 @@ temp_file/test_results/performance_statistics.csv
 *.json
 *.json.backup
 *.html
+# AI assistant configs
+/.augment/
+/.cursor/
+/.agents/
+/.codex/
+/.claude/
+/.github/copilot-instructions.md
+/AGENTS.md
