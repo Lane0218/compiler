@@ -37,10 +37,12 @@ private:
     MachineFunction                                            *currentMF = nullptr;
     MachineBasicBlock                                          *currentMBB = nullptr;
     std::unordered_map<sysy::BasicBlock *, MachineBasicBlock *> basicBlockMap;
-    // std::unordered_map<sysy::Value *, MIR::MachineOperand>      valueMap;
 
     // Phi指令延迟处理
     std::vector<PhiInfo> pendingPhis;
+
+    // 栈参数加载跟踪
+    std::unordered_set<sysy::Value*> loadedStackParams;
 
     // 统计信息
     int totalInstructionsGenerated;
@@ -54,23 +56,8 @@ public:
     // 主要转换接口
     std::unique_ptr<MachineModule> lowerModule(sysy::Module *irModule);
 
-    // 统计信息
-    int getTotalInstructionsGenerated() const
-    {
-        return totalInstructionsGenerated;
-    }
-    int getTotalBasicBlocksGenerated() const
-    {
-        return totalBasicBlocksGenerated;
-    }
-    int getTotalFunctionsGenerated() const
-    {
-        return totalFunctionsGenerated;
-    }
-
     // 调试接口
     void printStatistics() const;
-    void validateGeneratedMIR() const;
 
 private:
     // 模块级转换
@@ -79,7 +66,6 @@ private:
 
     // 函数级转换
     std::unique_ptr<MachineFunction> lowerFunction(sysy::Function *irFunc);
-    void                             lowerBasicBlocks(sysy::Function *irFunc);
     void                             buildControlFlowGraph(sysy::Function *irFunc);
 
     // 基本块级转换
@@ -98,7 +84,6 @@ private:
     void lowerAllocaInst(sysy::AllocaInst *allocaInst);
     void lowerCallInst(sysy::CallInst *callInst);
     void lowerReturnInst(sysy::ReturnInst *retInst);
-    // void lowerBranchInst(sysy::BranchInst *brInst);
     void lowerBranchInst(sysy::Instruction *brInst);
     void lowerGetElementPtrInst(sysy::GetElementPtrInst *gepInst);
     void lowerPhiInst(sysy::PhiInst *phiInst);
@@ -126,11 +111,7 @@ private:
 
     // 函数调用处理
     void setupFunctionParameters(sysy::Function *irFunc, MachineFunction *machineFunc);
-    void handleFunctionCall(sysy::CallInst *callInst);
-
-    // 错误处理和验证
-    void reportError(const std::string &message);
-    void validateInstruction(sysy::Instruction *irInst);
+    void ensureStackParameterLoaded(sysy::Value *val);
 
     // 清理和重置
     void reset();

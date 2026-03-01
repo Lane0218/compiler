@@ -1,6 +1,7 @@
 #include "SysYIRGenerator.h"
 using namespace std;
 #include <cxxabi.h>
+#include "Debug.h"
 namespace sysy
 {
 /**
@@ -32,11 +33,9 @@ std::any SysYIRGenerator::visitModule(SysYParser::ModuleContext *ctx)
  */
 std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
 {
-    std::cerr << "===== ENTER visitCompUnit =====\n";
 
     // 进入全局作用域
     SymbolTable::GlobalScope scope(mTables);
-    std::cerr << "Global scope entered. SymbolTable address: " << &mTables << "\n";
 
     // ===== 新增：注册运行时库函数 =====
     addPredefinedFunctions();
@@ -44,49 +43,41 @@ std::any SysYIRGenerator::visitCompUnit(SysYParser::CompUnitContext *ctx)
     try
     {
         // 处理全局声明
-        std::cerr << "Processing " << ctx->decl().size() << " global declarations...\n";
         for (auto decl : ctx->decl())
         {
-            std::cerr << "--- Processing declaration ---\n";
             auto result = visitDecl(decl);
 
             if (!result.has_value())
             {
-                std::cerr << "WARNING: decl returned empty value\n";
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_GEN, "decl returned empty value");
                 continue;
             }
 
             try
             {
                 auto values = std::any_cast<std::vector<Value *>>(result);
-                std::cerr << "Decl added " << values.size() << " globals:\n";
                 for (auto *val : values)
                 {
-                    std::cerr << "  " << val->getName() << " at " << val << " (type: "
-                              << ")\n";
                 }
             }
             catch (const std::bad_any_cast &e)
             {
-                std::cerr << "ERROR: Invalid decl return type: " << e.what() << "\n";
+                DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "Invalid decl return type: " + std::string(e.what()));
             }
         }
 
         // 处理函数定义
-        std::cerr << "\nProcessing " << ctx->funcDef().size() << " functions...\n";
         for (auto funcDef : ctx->funcDef())
         {
-            std::cerr << "--- Processing function: " << funcDef->IDENT()->getText() << " ---\n";
             visitFuncDef(funcDef); // 函数定义的返回值通常可忽略
         }
     }
     catch (const std::exception &e)
     {
-        std::cerr << "CRASH in visitCompUnit: " << e.what() << "\n";
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "CRASH in visitCompUnit: " + std::string(e.what()));
         throw; // 重新抛出以便外部捕获
     }
 
-    std::cerr << "===== EXIT visitCompUnit =====\n";
     return nullptr;
 }
 
@@ -245,7 +236,7 @@ std::any SysYIRGenerator::visitFuncType(SysYParser::FuncTypeContext *ctx)
     {
         return Type::getFloatType();
     }
-    std::cerr << "invalid function type: " << ctx->getText() << std::endl;
+    DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "invalid function type: " + ctx->getText());
     assert(false && "invalid return type");
     return Type::getVoidType(); // 返回一个有效的类型而不是 nullptr
 }
@@ -399,8 +390,6 @@ std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
 
     // 特别关注starttime和stoptime函数调用,并重命名
     if (funcName == "starttime" || funcName == "stoptime") {
-        std::cout << "转换 " << funcName << "() 调用，位置：第" << location.line 
-                  << "行，第" << location.charPosition << "列" << std::endl;
         funcName = "_sysy_" + funcName;
         // 将行号作为参数
         paramValues.push_back(ConstantValue::get(static_cast<int>(location.line)));
@@ -455,11 +444,9 @@ std::any SysYIRGenerator::visitCall(SysYParser::CallContext *ctx)
 Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
 {
     // 先检查类型是否完全相同 - 修复：使用getKind()比较而不是指针比较
-    if (from->getType()->getKind() == to->getKind()) {
+    if (from->getType()->getKind() == to->getKind()&&(to->isI1() || to->isI32() || to->isFloat())) {
         // 对于基本类型（i1, i32, float），如果kind相同就直接返回
-        if (to->isI1() || to->isI32() || to->isFloat()) {
             return from;
-        }
     }
     
     // 数组退化逻辑
@@ -467,32 +454,27 @@ Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
         auto fromElemType = static_cast<PointerType*>(from->getType())->getBaseType();
         auto toElemType = static_cast<PointerType*>(to)->getBaseType();
         
-        // 如果指针指向的类型也相同，直接返回
-        if (fromElemType->getKind() == toElemType->getKind()) {
-            return from;
-        }
-        
         // 只处理标准的数组退化：[n x T]* -> T*
         if (fromElemType->isArray()) {
             auto fromArrayType = static_cast<ArrayType*>(fromElemType);
             if(toElemType->isArray()){
                 auto toArrayType = static_cast<ArrayType*>(toElemType);
                 if(fromArrayType->getdims().size()==17||fromArrayType->getdims().size()==18){
-                    std::cerr << "  fromArray dims: [";
+                    std::string fromDims = "[";
                     for (size_t i = 0; i < fromArrayType->getdims().size(); ++i) {
-                        std::cerr << fromArrayType->getdims()[i];
-                        if (i + 1 != fromArrayType->getdims().size()) std::cerr << ", ";
+                        fromDims += std::to_string(fromArrayType->getdims()[i]);
+                        if (i + 1 != fromArrayType->getdims().size()) fromDims += ", ";
                     }
-                    std::cerr << "]  toArray dims: [";
-                    for (size_t i = 0; i < toArrayType->getdims().size(); ++i) {
-                        std::cerr << toArrayType->getdims()[i];
-                        if (i + 1 != toArrayType->getdims().size()) std::cerr << ", ";
-                    }
-                    std::cerr << "]";
-                }
-                
-                std::cerr <<endl;
+                    fromDims += "]";
 
+                    std::string toDims = "[";
+                    for (size_t i = 0; i < toArrayType->getdims().size(); ++i) {
+                        toDims += std::to_string(toArrayType->getdims()[i]);
+                        if (i + 1 != toArrayType->getdims().size()) toDims += ", ";
+                    }
+                    toDims += "]";
+
+                }
                 if(fromArrayType->equals(toArrayType)){
                     return from;
                 }
@@ -505,16 +487,21 @@ Value *SysYIRGenerator::tryAutoCast(Value *from, Type *to)
                     return builder.createGetElementPtrInst(to, from, indices);
                 }
             }
-            
-            // 检查是否是直接的一层退化
-            //如果toElemType是 baseType(int,float等)
-            if (fromArrayType->getElementType()->getKind() == toElemType->getKind()) {
-                std::vector<Value*> indices = {
-                    ConstantValue::get(0),
-                    ConstantValue::get(0)   // 获取第一个元素的地址
-                };
-                return builder.createGetElementPtrInst(to, from, indices);
-            }
+            else{
+                // 检查是否是直接的一层退化
+                //如果toElemType是 baseType(int,float等)
+                if (fromArrayType->getElementType()->getKind() == toElemType->getKind()) {
+                    std::vector<Value*> indices = {
+                        ConstantValue::get(0),
+                        ConstantValue::get(0)   // 获取第一个元素的地址
+                    };
+                    return builder.createGetElementPtrInst(to, from, indices);
+                }
+            }   
+        }
+        // 如果指针指向的类型也相同，直接返回
+        if (fromElemType->getKind() == toElemType->getKind()) {
+            return from;
         }
     }
 
@@ -642,11 +629,10 @@ std::any SysYIRGenerator::visitBlockItem(SysYParser::BlockItemContext *ctx)
 
 void SysYIRGenerator::printUseRelations(Value* value) {
     if (!value) {
-        std::cout << "[ERROR] Null value pointer!" << std::endl;
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "[ERROR] Null value pointer!");
         return;
     }
 
-    std::cout << "\n=== Use Relations for " << (value->hasName() ? value->getName() : "unnamed") << " ===" << std::endl;
     
     // 检查类型是否有效
     auto kind = value->getKind();
@@ -659,6 +645,13 @@ void SysYIRGenerator::printUseRelations(Value* value) {
         case Value::kMul: kindStr = "Mul"; break;
         case Value::kDiv: kindStr = "Div"; break;
         case Value::kRem: kindStr = "Rem"; break;
+        // Bitwise operations
+        case Value::kAnd: kindStr = "And"; break;
+        case Value::kOr: kindStr = "Or"; break;
+        case Value::kXor: kindStr = "Xor"; break;
+        case Value::kShl: kindStr = "Shl"; break;
+        case Value::kAShr: kindStr = "AShr"; break;
+        case Value::kLShr: kindStr = "LShr"; break;
         case Value::kAlloca: kindStr = "Alloca"; break;
         case Value::kLoad: kindStr = "Load"; break;
         case Value::kStore: kindStr = "Store"; break;
@@ -669,25 +662,22 @@ void SysYIRGenerator::printUseRelations(Value* value) {
         default: kindStr = "Unknown";
     }
     
-    std::cout << "Value type: " << kindStr << " (" << kind << ")" << std::endl;
-    
+
     // 打印所有使用点
-    std::cout << "Uses:" << std::endl;
-    
+
     // 获取 uses 列表的副本
     const auto& uses = value->getUses();
     if (uses.empty()) {
-        std::cout << "  No uses found" << std::endl;
     } else {
         for (const auto& use : uses) {
             if (!use) {
-                std::cout << "  [WARNING] Null use found!" << std::endl;
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_GEN, "  [WARNING] Null use found!");
                 continue;
             }
-            
+
             auto user = use->getUser();
             if (!user) {
-                std::cout << "  [WARNING] Null user found!" << std::endl;
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_GEN, "  [WARNING] Null user found!");
                 continue;
             }
             
@@ -700,6 +690,13 @@ void SysYIRGenerator::printUseRelations(Value* value) {
                 case Value::kMul: userKindStr = "Mul"; break;
                 case Value::kDiv: userKindStr = "Div"; break;
                 case Value::kRem: userKindStr = "Rem"; break;
+                // Bitwise operations
+                case Value::kAnd: userKindStr = "And"; break;
+                case Value::kOr: userKindStr = "Or"; break;
+                case Value::kXor: userKindStr = "Xor"; break;
+                case Value::kShl: userKindStr = "Shl"; break;
+                case Value::kAShr: userKindStr = "AShr"; break;
+                case Value::kLShr: userKindStr = "LShr"; break;
                 case Value::kAlloca: userKindStr = "Alloca"; break;
                 case Value::kLoad: userKindStr = "Load"; break;
                 case Value::kStore: userKindStr = "Store"; break;
@@ -710,22 +707,17 @@ void SysYIRGenerator::printUseRelations(Value* value) {
                 default: userKindStr = "Unknown";
             }
             
-            std::cout << "  - User: " << (user->hasName() ? user->getName() : "unnamed") 
-                      << " (Type: " << userKindStr << ")" << std::endl;
-            std::cout << "    Index: " << use->getIndex() << std::endl;
-            
+
             // 安全地打印指令信息
             if (userKind >= Value::kFirstInst && userKind <= Value::kLastInst) {
                 if (auto inst = dynamic_cast<Instruction*>(user)) {
-                    std::cout << "    Instruction: ";
-                    inst->print(std::cout);
-                    std::cout << std::endl;
+                    std::ostringstream oss;
+                    inst->print(oss);
                 }
             }
         }
     }
     
-    std::cout << "=== End of Use Relations ===\n" << std::endl;
 }
 
 // 工具函数：获取语法节点的位置信息

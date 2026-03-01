@@ -161,10 +161,6 @@ public:
     size_t getTransformations() const { return totalTransformations; }  // ✅ New getter
     //size_t getPassesRun() const { return passesRun; }                   // ✅ New getter
 
-    // 调试
-    void listPasses() const;
-    bool hasPass(const std::string &passName) const;
-
     // 禁用拷贝
     IRPassManager(const IRPassManager &) = delete;
     IRPassManager &operator=(const IRPassManager &) = delete;

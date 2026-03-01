@@ -18,10 +18,9 @@
 #define ARM_ARM_H
 
 #include "ARMInstructionSet.h"
-#include "ARMRegisterInfo.h"
 #include "ARMInstruction.h"
 #include "Debug.h" // 添加Debug头文件
-#include "utils/VirtualRegister.h"
+#include "Register.h"
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -40,6 +39,11 @@ class ARMOperand;
 }
 }
 
+// 前向声明MIR中的类
+namespace MIR {
+class MachineFunction;
+}
+
 // 定义我们自己的类，使用不同的名称
 namespace Target {
 namespace ARM {
@@ -48,7 +52,6 @@ namespace ARM {
 class ARMModule;
 class ARMFunction;
 class ARMBasicBlock;
-using Register = ::ARM::Register;
 
 // ARM Basic Block class
 class ARMBasicBlock {
@@ -86,14 +89,6 @@ public:
     const std::vector<ARMBasicBlock*>& getPredecessors() const { return predecessors; }
     const std::vector<ARMBasicBlock*>& getSuccessors() const { return successors; }
     
-    // 特殊位置指令插入
-    void insertInstAfterPrologue(std::unique_ptr<ARMInstruction> instr);
-    void insertInstBeforeTerminator(std::unique_ptr<ARMInstruction> instr);
-    void insertInstBefore(std::vector<std::unique_ptr<ARMInstruction>>::iterator pos, 
-                         std::unique_ptr<ARMInstruction> instr);
-    void insertInstAfter(std::vector<std::unique_ptr<ARMInstruction>>::iterator pos, 
-                         std::unique_ptr<ARMInstruction> instr);
-    
     bool empty() const { return instructions.empty(); }
     
     // No copy constructor or assignment
@@ -110,20 +105,44 @@ private:
     
     // Function attributes
     bool isExternal;
-    
+
+    // *** 新增：MIR函数引用，用于获取参数信息 ***
+    const MIR::MachineFunction* mirFunction = nullptr;
+
+    // Callee-saved 区域信息
+    int calleeSavedAreaOffset = 0;  // 相对 FP（x29）的偏移
+    int calleeSavedAreaSize   = 0;  // 字节数
+
+    // Caller-saved 区域信息
+    int callerSavedAreaOffset = 0;  // 相对 FP（x29）的偏移
+    int callerSavedAreaSize   = 0;  // 字节数
+
+    // Spill slot 区域信息
+    int spillAreaOffset = 0;  // 相对 FP 的偏移
+    int spillAreaSize   = 0;  // 字节数
+
+    // 局部变量区域信息
+    int localVarAreaOffset = 0;  // 相对 FP 的偏移
+    int localVarAreaSize   = 0;  // 字节数
+
     // Stack frame information
     int stackFrameSize;
     std::unordered_map<int, int> spillSlots; // Virtual register to stack slot mapping
 
-    // Virtual register management for temporary registers
-    // 注意：临时虚拟寄存器现在由VirtualRegisterManager统一管理
+    struct FrameIndexInfo {
+        int vreg;     // 对应的虚拟寄存器
+        int size;     // 栈槽大小
+        int offset;   // 栈偏移（RA 后计算）
+    };
 
+    std::vector<FrameIndexInfo> frameIndices;
+    std::unordered_map<int, int> vregToFrameIndex; // vreg → frameIndex
 public:
     int currentStackSize;
     int argsNum;
     std::set<int> spilledRegs;
-    std::set<ARM::Register> usedCallersaved;
-    std::set<ARM::Register> usedCalleesaved;
+    std::set<int> usedCallersaved;  // 使用物理寄存器ID
+    std::set<int> usedCalleesaved;  // 使用物理寄存器ID
     ARMFunction(const std::string& name);
     ~ARMFunction() = default;
     
@@ -141,25 +160,91 @@ public:
     
     void setExternal(bool ext) { isExternal = ext; }
     bool getExternal() const { return isExternal; }
-    
+
+    // *** 新增：设置和获取MIR函数引用 ***
+    void setMIRFunction(const MIR::MachineFunction* mirFunc) {
+        mirFunction = mirFunc;
+    }
+
+    const MIR::MachineFunction* getMIRFunction() const {
+        return mirFunction;
+    }
+
+    // *** 新增：非const版本，用于修改MIR函数 ***
+    MIR::MachineFunction* getMIRFunction() {
+        return const_cast<MIR::MachineFunction*>(mirFunction);
+    }
+
     // Stack frame management
     void setStackFrameSize(int size) { stackFrameSize = size; }
     int getStackFrameSize() const { return stackFrameSize; }
     void setSpillSlot(int vreg, int slot) { spillSlots[vreg] = slot; }
     int getSpillSlot(int vreg) const;
 
-    
-    // 虚拟寄存器管理
-    int getNextVirtualRegister() const { return 200; } // 暂时固定值，后续扩展
-    int createTempVirtualRegister(); // 创建临时虚拟寄存器
+    // Callee-saved area management
+    void setCalleeSavedAreaOffset(int offset) { calleeSavedAreaOffset = offset; }
+    int getCalleeSavedAreaOffset() const { return calleeSavedAreaOffset; }
+    void setCalleeSavedAreaSize(int size) { calleeSavedAreaSize = size; }
+
+    // Caller-saved area management
+    void setCallerSavedAreaOffset(int offset) { callerSavedAreaOffset = offset; }
+    int getCallerSavedAreaOffset() const { return callerSavedAreaOffset; }
+    void setCallerSavedAreaSize(int size) { callerSavedAreaSize = size; }
+    int getCallerSavedAreaSize() const { return callerSavedAreaSize; }
+
+    // Spill area management
+    void setSpillAreaOffset(int offset) { spillAreaOffset = offset; }
+    int getSpillAreaOffset() const { return spillAreaOffset; }
+    void setSpillAreaSize(int size) { spillAreaSize = size; }
+
+    // Local variable area management
+    void setLocalVarAreaOffset(int offset) { localVarAreaOffset = offset; }
+    int getLocalVarAreaOffset() const { return localVarAreaOffset; }
+    void setLocalVarAreaSize(int size) { localVarAreaSize = size; }
     
     // Statistics
     size_t getInstructionCount() const;
+
+    // 创建一个 FrameIndex（alloca 的时候用）
+    int createFrameIndex(int vreg, int size) {
+        frameIndices.push_back({vreg, size, INT32_MIN});
+        vregToFrameIndex[vreg] = (int)frameIndices.size() - 1;
+        return (int)frameIndices.size() - 1;
+    }
+
+    // 设置 FrameIndex 偏移（stack layout 后用）
+    void setFrameIndexOffset(int fi, int offset) {
+        frameIndices[fi].offset = offset;
+    }
+
+    // 获取 FrameIndex 偏移
+    int getFrameIndexOffset(int fi) const {
+        return frameIndices[fi].offset;
+    }
+
+    // 获取 FrameIndex 大小
+    int getFrameIndexSize(int fi) const {
+        return frameIndices[fi].size;
+    }
+
+    int getNumFrameIndices() const {
+        return (int)frameIndices.size();
+    }
+
+    bool isAllocaVReg(int vreg) const {
+        return vregToFrameIndex.find(vreg) != vregToFrameIndex.end();
+    }
+
+    int getFrameIndexForVReg(int vreg) const {
+        auto it = vregToFrameIndex.find(vreg);
+        if (it != vregToFrameIndex.end())
+            return it->second;
+        return -1;
+    }
     
     // No copy constructor or assignment
     ARMFunction(const ARMFunction&) = delete;
     ARMFunction& operator=(const ARMFunction&) = delete;
-    std::unordered_map<int,int> allocas;
 };
 
 // ARM Global Variable class
@@ -169,14 +254,19 @@ private:
     size_t size;
     size_t alignment;
     bool isConstant;
+    RegisterType regType;  // 添加类型字段
     std::vector<uint8_t> initialData;
-    
+
 public:
-    ARMGlobalVariable(const std::string& name, size_t size);
+    ARMGlobalVariable(const std::string& name, size_t size, RegisterType type);
     ~ARMGlobalVariable() = default;
-    
+
     // Basic information
     const std::string& getName() const { return name; }
+
+    // Type information
+    RegisterType getRegType() const { return regType; }
+    void setRegType(RegisterType type) { regType = type; }
     
     void setConstant(bool constant) { isConstant = constant; }
     bool getConstant() const { return isConstant; }
@@ -227,10 +317,6 @@ private:
         RegisterWidthStats() : totalChecks(0), mismatchCount(0), fixedCount(0) {}
     };
     
-    // 函数到变量分配信息的映射
-    std::unordered_map<ARMFunction*, std::unordered_map<int,VarAllocation>> varAllocations;
-    std::unordered_map<ARMFunction*, std::queue<int>> AllocationOrder;
-    
     // 溢出寄存器信息
     std::unordered_map<ARMFunction*, std::unordered_map<int, int>> spilledRegs; // vreg -> offset
     
@@ -259,23 +345,28 @@ public:
     const std::string& getName() const { return name; }
     
     // 栈变量分配管理
-    void recordVarAllocation(ARMFunction* func, int regNum, int size);
     void recordSpilledReg(ARMFunction* func, int vreg, int size);
-    void calculateLocalVarLayout(ARMFunction* func);
     void ReplaceAllocas(ARMFunction* func);
     void calculateStackLayout(ARMFunction* func);
-    int getVarOffset(ARMFunction* func, int regNum);
-    void addCallerSaved_and_adjustLocalVariable(ARMFunction* func);
+    ARMOperand getAllocaBaseOperand(ARMFunction* func, const ARMOperand& vregOp);
+    void resolveFrameIndices(ARMFunction* func);
+    void resolveSpillSlots(ARMFunction* func);
+    void handleLargeOffsetSpillInstruction(ARMInstruction* inst, ARMFunction* func,
+                                          std::vector<std::unique_ptr<ARMInstruction>>& newInstructions);
+
+    void addCallerSaved(ARMFunction* func);
+    int estimateFrameIndexOffset(ARMFunction* func, int frameIndex);
+    int computeStackLayout(ARMFunction* func, bool includeSpills);
+
+    // 大立即数加载 - 返回指令序列和目标寄存器操作数
+    std::pair<std::vector<std::unique_ptr<ARMInstruction>>, std::shared_ptr<ARMOperand>>
+    loadLargeImmediate(int64_t imm, int destReg, ARMRegType regType = ARMRegType::POINTER);
     
     // 寄存器宽度管理
     void recordRegWidthCheck() { regWidthStats.totalChecks++; }
     void recordRegWidthMismatch() { regWidthStats.mismatchCount++; }
     void recordRegWidthFixed() { regWidthStats.fixedCount++; }
-    const RegisterWidthStats& getRegWidthStats() const { return regWidthStats; }
     void printRegWidthStats() const {
-        Utils::Debug::info("寄存器宽度检查统计: 总检查次数=" + std::to_string(regWidthStats.totalChecks) + 
-                         ", 发现不匹配=" + std::to_string(regWidthStats.mismatchCount) + 
-                         ", 已修复=" + std::to_string(regWidthStats.fixedCount));
     }
     
     // No copy constructor or assignment

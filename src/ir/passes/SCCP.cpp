@@ -1,4 +1,6 @@
 #include "passes/SCCP.h"
+#include "Debug.h"
+#include "IRPassInfo.h"
 
 
 
@@ -6,13 +8,57 @@ using namespace sysy;
 
 namespace IRpass {
 
+// 辅助函数：检查一个值是否依赖于指定的phi节点
+bool isValueDependentOnPhi(Value* value, PhiInst* targetPhi, std::unordered_set<Value*>& visited) {
+    if (!value || !targetPhi) return false;
+
+    // 避免无限递归
+    if (visited.find(value) != visited.end()) return false;
+    visited.insert(value);
+
+    // 如果值就是目标phi节点，返回true
+    if (value == targetPhi) return true;
+
+    // 如果值是指令，检查其操作数
+    if (auto inst = dynamic_cast<Instruction*>(value)) {
+        for (int i = 0; i < inst->getNumOperands(); i++) {
+            if (isValueDependentOnPhi(inst->getOperand(i), targetPhi, visited)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+bool isValueDependentOnPhi(Value* value, PhiInst* targetPhi) {
+    std::unordered_set<Value*> visited;
+    return isValueDependentOnPhi(value, targetPhi, visited);
+}
+
+SCCPAnalysis::SCCPAnalysis(sysy::Function* func) : function(func) {
+    constantPropagation = std::make_unique<ConstantPropagationAnalysis>(func);
+}
+
 void SCCPAnalysis::analyze() {
     if (!function) return;
-    
+
     // 初始化状态
-    valueState.clear();
+    constantPropagation->clearState();
     executableBlocks.clear();
     executableEdges.clear();
+
+    // 为函数参数设置BOTTOM状态（非常数）
+    if (!function->getBasicBlocks().empty()) {
+        BasicBlock* entryBlock = function->getEntryBlock();
+        for (auto& arg : entryBlock->getArguments()) {
+            SCCPValueInfo bottomInfo;
+            bottomInfo.state = ConstantPropagationValueState::BOTTOM;
+            bottomInfo.constantValue = nullptr;
+            constantPropagation->setValueState(arg.get(), bottomInfo);
+            //std::cerr << "[SCCP] 初始化函数参数: " << arg->getName() << " 为BOTTOM状态" << std::endl;
+        }
+    }
     
     // 清空工作列表
     while (!instWorkList.empty()) instWorkList.pop();
@@ -21,7 +67,6 @@ void SCCPAnalysis::analyze() {
     // 标记入口基本块为可执行
     if (!function->getBasicBlocks().empty()) {
         BasicBlock* entry = function->getEntryBlock();
-        std::cout << "插入 entry block: " << entry << " name=" << entry->getName() << std::endl;
         executableBlocks.insert(entry);
 
         // 先处理 phi 指令
@@ -100,247 +145,73 @@ bool SCCPAnalysis::isExecutable(BasicBlock* from, BasicBlock* to) const {
 }
 
 SCCPValueInfo SCCPAnalysis::getValueInfo(Value* value) {
-    if (!value) return SCCPValueInfo();
-    
-    // 常量值直接返回
-    if (value->getKind() == Value::kConstant) {
-        return SCCPValueInfo(value);
-    }
-    
-    // 全局常量
-    if (value->getKind() == Value::kGlobal) {
-        auto global = static_cast<GlobalValue*>(value);
-        if (global->isConstant()) {
-            return SCCPValueInfo(value);
-        }
-    }
-    
-    // 查找分析结果
-    auto it = valueState.find(value);
-    if (it != valueState.end()) {
-        return it->second;
-    }
-    
-    return SCCPValueInfo(); // TOP 状态
+    return constantPropagation->getValueInfo(value);
 }
 
 SCCPValueInfo SCCPAnalysis::meetValues(const SCCPValueInfo& a, const SCCPValueInfo& b) {
-    if (a.isTop()) return b;
-    if (b.isTop()) return a;
-    if (a.isBottom() || b.isBottom()) {
-        SCCPValueInfo result;
-        result.markBottom();
-        return result;
-    }
-    
-    // 两个都是常量，检查是否相等
-    if (a.isConstant() && b.isConstant()) {
-        if (a.constantValue == b.constantValue) {
-            return a;
-        }
-        
-        // 比较常量值
-        if (a.constantValue->getKind() == Value::kConstant && 
-            b.constantValue->getKind() == Value::kConstant) {
-            auto c1 = static_cast<ConstantValue*>(a.constantValue);
-            auto c2 = static_cast<ConstantValue*>(b.constantValue);
-            
-            if (c1->getType()->isI32() && c2->getType()->isI32()) {
-                if (c1->getInt() == c2->getInt()) return a;
-            } else if (c1->getType()->isFloat() && c2->getType()->isFloat()) {
-                if (c1->getFloat() == c2->getFloat()) return a;
-            }
-        }
-    }
-    
-    SCCPValueInfo result;
-    result.markBottom();
-    return result;
+    return constantPropagation->meetValues(a, b);
 }
 
-SCCPValueInfo SCCPAnalysis::foldBinaryInst(BinaryInst* inst) {
-    SCCPValueInfo newInfo;
-    SCCPValueInfo lhsInfo = getValueInfo(inst->getLhs());
-    SCCPValueInfo rhsInfo = getValueInfo(inst->getRhs());
-
-    if (lhsInfo.isConstant() && rhsInfo.isConstant()) {
-        auto lhs = static_cast<ConstantValue*>(lhsInfo.constantValue);
-        auto rhs = static_cast<ConstantValue*>(rhsInfo.constantValue);
-        
-        if (inst->getType()->isI32()) {
-            int result_val = 0;
-            switch (inst->getKind()) {
-                case Value::kAdd: result_val = lhs->getInt() + rhs->getInt(); break;
-                case Value::kSub: result_val = lhs->getInt() - rhs->getInt(); break;
-                case Value::kMul: result_val = lhs->getInt() * rhs->getInt(); break;
-                case Value::kDiv: 
-                    if (rhs->getInt() == 0) { newInfo.markBottom(); return newInfo; }
-                    result_val = lhs->getInt() / rhs->getInt(); break;
-                case Value::kRem: 
-                    if (rhs->getInt() == 0) { newInfo.markBottom(); return newInfo; }
-                    result_val = lhs->getInt() % rhs->getInt(); break;
-                default: newInfo.markBottom(); return newInfo;
-            }
-            Value* result = ConstantValue::get(result_val);
-            newInfo.setConstant(result);
-        } else if (inst->getType()->isFloat()) {
-            float result_val = 0.0f;
-            switch (inst->getKind()) {
-                case Value::kFAdd: result_val = lhs->getFloat() + rhs->getFloat(); break;
-                case Value::kFSub: result_val = lhs->getFloat() - rhs->getFloat(); break;
-                case Value::kFMul: result_val = lhs->getFloat() * rhs->getFloat(); break;
-                case Value::kFDiv: 
-                    if (std::fabs(rhs->getFloat()) < 1e-8f) { newInfo.markBottom(); return newInfo; }
-                    result_val = lhs->getFloat() / rhs->getFloat(); break;
-                default: newInfo.markBottom(); return newInfo;
-            }
-            newInfo.setConstant(ConstantValue::get(result_val));
-        }
-    } else if (lhsInfo.isBottom() || rhsInfo.isBottom()) {
-        newInfo.markBottom();
-    }
-    return newInfo;
-}
-
-SCCPValueInfo SCCPAnalysis::foldUnaryInst(UnaryInst* inst) {
-    SCCPValueInfo newInfo;
-    SCCPValueInfo operandInfo = getValueInfo(inst->getOperand());
-
-    if (operandInfo.isConstant()) {
-        auto operand = static_cast<ConstantValue*>(operandInfo.constantValue);
-        if (inst->getType()->isI32() || inst->getType()->isI1()) {
-            int result_val = 0;
-            switch (inst->getKind()) {
-                case Value::kNeg: result_val = -operand->getInt(); break;
-                case Value::kNot: result_val = !operand->getInt(); break;
-                default: newInfo.markBottom(); return newInfo;
-            }
-            newInfo.setConstant(ConstantValue::get(result_val));
-        } else if (inst->getType()->isFloat()) {
-            float result_val = 0.0f;
-            switch (inst->getKind()) {
-                case Value::kFNeg: result_val = -operand->getFloat(); break;
-                default: newInfo.markBottom(); return newInfo;
-            }
-            newInfo.setConstant(ConstantValue::get(result_val));
-        }
-    } else if (operandInfo.isBottom()) {
-        newInfo.markBottom();
-    }
-    return newInfo;
-}
-
-SCCPValueInfo SCCPAnalysis::foldCmpInst(Instruction* inst) {
-    SCCPValueInfo newInfo;
-    SCCPValueInfo lhsInfo = getValueInfo(inst->getOperand(0));
-    SCCPValueInfo rhsInfo = getValueInfo(inst->getOperand(1));
-
-    if (lhsInfo.isConstant() && rhsInfo.isConstant()) {
-        auto lhs = static_cast<ConstantValue*>(lhsInfo.constantValue);
-        auto rhs = static_cast<ConstantValue*>(rhsInfo.constantValue);
-        bool result = false;
-        if (lhs->getType()->isI32() && rhs->getType()->isI32()) {
-            switch (inst->getKind()) {
-                case Value::kICmpEQ: result = (lhs->getInt() == rhs->getInt()); break;
-                case Value::kICmpNE: result = (lhs->getInt() != rhs->getInt()); break;
-                case Value::kICmpLT: result = (lhs->getInt() < rhs->getInt()); break;
-                case Value::kICmpLE: result = (lhs->getInt() <= rhs->getInt()); break;
-                case Value::kICmpGT: result = (lhs->getInt() > rhs->getInt()); break;
-                case Value::kICmpGE: result = (lhs->getInt() >= rhs->getInt()); break;
-                default: newInfo.markBottom(); return newInfo;
-            }
-            newInfo.setConstant(ConstantValue::get(result));
-        } else if (lhs->getType()->isFloat() && rhs->getType()->isFloat()) {
-            switch (inst->getKind()) {
-                case Value::kFCmpEQ: result = (lhs->getFloat() == rhs->getFloat()); break;
-                case Value::kFCmpNE: result = (lhs->getFloat() != rhs->getFloat()); break;
-                case Value::kFCmpLT: result = (lhs->getFloat() < rhs->getFloat()); break;
-                case Value::kFCmpLE: result = (lhs->getFloat() <= rhs->getFloat()); break;
-                case Value::kFCmpGT: result = (lhs->getFloat() > rhs->getFloat()); break;
-                case Value::kFCmpGE: result = (lhs->getFloat() >= rhs->getFloat()); break;
-                default: newInfo.markBottom(); return newInfo;
-            }
-            newInfo.setConstant(ConstantValue::get(result));
-        }
-    } else if (lhsInfo.isBottom() || rhsInfo.isBottom()) {
-        newInfo.markBottom();
-    }
-    return newInfo;
-}
-
-SCCPValueInfo SCCPAnalysis::foldCastInst(Instruction* inst) {
-    SCCPValueInfo newInfo;
-    SCCPValueInfo operandInfo = getValueInfo(inst->getOperand(0));
-    if (operandInfo.isConstant()) {
-        auto operand = static_cast<ConstantValue*>(operandInfo.constantValue);
-        if (inst->getKind() == Value::kFtoI && operand->getType()->isFloat()) {
-            newInfo.setConstant(ConstantValue::get(static_cast<int>(operand->getFloat())));
-        } else if (inst->getKind() == Value::kIToF && operand->getType()->isI32()) {
-            newInfo.setConstant(ConstantValue::get(static_cast<float>(operand->getInt())));
-        }
-    } else if (operandInfo.isBottom()) {
-        newInfo.markBottom();
-    }
-    return newInfo;
+SCCPValueInfo SCCPAnalysis::foldLoadInst(LoadInst* inst) {
+    // 直接调用常量传播分析器的foldLoadInst方法
+    return constantPropagation->foldLoadInst(inst);
 }
 
 void SCCPAnalysis::processInstruction(Instruction* inst) {
     if (!inst) return;
-    
+
     if (auto phi = dynamic_cast<PhiInst*>(inst)) {
         processPhiInstruction(phi);
         return; // Phi 指令特殊处理后直接返回
-    } 
-    
+    }
+
     if (inst->isTerminator()) {
         processBranchInstruction(inst);
         return; // 终结指令处理后直接返回
     }
-    
-    // 使用新的派发逻辑处理普通指令
+
+    // 使用常量传播模块处理普通指令
     SCCPValueInfo newInfo;
 
     if (auto binary = dynamic_cast<BinaryInst*>(inst)) {
         if (inst->getKind() >= Value::kICmpEQ && inst->getKind() <= Value::kFCmpGE) {
-            newInfo = foldCmpInst(binary);
+            newInfo = constantPropagation->foldCmpInst(binary);
         } else {
-            newInfo = foldBinaryInst(binary);
+            newInfo = constantPropagation->foldBinaryInst(binary);
         }
     } else if (auto unary = dynamic_cast<UnaryInst*>(inst)) {
         if (inst->getKind() == Value::kFtoI || inst->getKind() == Value::kIToF) {
-            newInfo = foldCastInst(inst);
+            newInfo = constantPropagation->foldCastInst(inst);
         } else {
-            newInfo = foldUnaryInst(unary);
+            newInfo = constantPropagation->foldUnaryInst(unary);
         }
     } else if (auto load = dynamic_cast<LoadInst*>(inst)) {
-        // Load 指令目前保守处理，未来可以结合别名分析
-        newInfo.markBottom();
+        // 尝试处理从全局常量数组的加载
+        newInfo = foldLoadInst(load);
     } else {
         // 其他指令（如 Call, Store, GEP等）保守处理
         newInfo.markBottom();
     }
-    
-    // 更新值状态
-    auto it = valueState.find(inst);
-    if (it == valueState.end()) {
-        if (!newInfo.isTop()) {
-            valueState[inst] = newInfo;
-            for (auto& use : inst->getUses()) {
-                if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
-                    addInstructionToWorkList(userInst);
-                }
-            }
+
+    // 更新值状态到常量传播模块
+    auto oldInfo = constantPropagation->getValueInfo(inst);
+    SCCPValueInfo meetResult = meetValues(oldInfo, newInfo);
+
+    if (meetResult.state != oldInfo.state ||
+        meetResult.constantValue != oldInfo.constantValue) {
+        constantPropagation->setValueState(inst, meetResult);
+        // 创建使用列表的副本以避免迭代器失效
+        std::vector<Use*> usesCopy;
+        for (auto& use : inst->getUses()) {
+            usesCopy.push_back(use);
         }
-    } else {
-        SCCPValueInfo oldInfo = it->second;
-        SCCPValueInfo meetResult = meetValues(oldInfo, newInfo);
-        
-        if (meetResult.state != oldInfo.state || 
-            meetResult.constantValue != oldInfo.constantValue) {
-            valueState[inst] = meetResult;
-            for (auto& use : inst->getUses()) {
+        for (auto use : usesCopy) {
+            if(use && use->getUser()){
                 if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
-                    addInstructionToWorkList(userInst);
+                    // 验证指令是否仍然有效（在其基本块中）
+                    if (userInst->getParent()) {
+                        addInstructionToWorkList(userInst);
+                    }
                 }
             }
         }
@@ -349,6 +220,12 @@ void SCCPAnalysis::processInstruction(Instruction* inst) {
 
 void SCCPAnalysis::processPhiInstruction(PhiInst* phi) {
     if (!phi) return;
+
+    // 添加调试输出
+    if (phi->getName().find("_phi") != std::string::npos) {
+      //  std::cerr << "[SCCP] 处理PHI节点: " << phi->getName() << std::endl;
+    }
+
     SCCPValueInfo resultInfo;
     bool hasExecutableInput = false;
     for (int i = 0; i < phi->getNumIncomings(); i++) {
@@ -358,36 +235,43 @@ void SCCPAnalysis::processPhiInstruction(PhiInst* phi) {
         if (isExecutable(incomingBB)) {
             hasExecutableInput = true;
             SCCPValueInfo incomingInfo = getValueInfo(incomingValue);
+
+            // 添加调试输出
+            if (phi->getName().find("_phi") != std::string::npos) {
+                //std::cerr << "[SCCP]   incoming[" << i << "]: " << incomingValue << " from " << incomingBB->getName()
+                 //        << " state=" << (incomingInfo.isTop() ? "TOP" : incomingInfo.isConstant() ? "CONST" : "BOTTOM") << std::endl;
+            }
+
             resultInfo = meetValues(resultInfo, incomingInfo);
         }
     }
     if (!hasExecutableInput) {
         return; // 保持 TOP 状态
     }
-    // 更新值状态
-    auto it = valueState.find(phi);
-    if (it == valueState.end()) {
-        if (!resultInfo.isTop()) {
-            valueState[phi] = resultInfo;
-            for (auto& use : phi->getUses()) {
-                if(use&&use->getUser()){
-                    if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
-                        addInstructionToWorkList(userInst);
-                    }
-                }
-            }
+
+    // 更新值状态到常量传播模块
+    auto oldInfo = constantPropagation->getValueInfo(phi);
+    SCCPValueInfo meetResult = meetValues(oldInfo, resultInfo);
+
+    // 添加调试输出
+    if (phi->getName().find("_phi") != std::string::npos) {
+       // std::cerr << "[SCCP]   结果: " << phi->getName()
+           //      << " old_state=" << (oldInfo.isTop() ? "TOP" : oldInfo.isConstant() ? "CONST" : "BOTTOM")
+               //  << " new_state=" << (meetResult.isTop() ? "TOP" : meetResult.isConstant() ? "CONST" : "BOTTOM") << std::endl;
+    }
+
+    if (meetResult.state != oldInfo.state ||
+        meetResult.constantValue != oldInfo.constantValue) {
+        constantPropagation->setValueState(phi, meetResult);
+        // 创建使用列表的副本以避免迭代器失效
+        std::vector<Use*> usesCopy;
+        for (auto& use : phi->getUses()) {
+            usesCopy.push_back(use);
         }
-    } else {
-        SCCPValueInfo oldInfo = it->second;
-        SCCPValueInfo meetResult = meetValues(oldInfo, resultInfo);
-        if (meetResult.state != oldInfo.state || 
-            meetResult.constantValue != oldInfo.constantValue) {
-            valueState[phi] = meetResult;
-            for (auto& use : phi->getUses()) {
-                if(use&&use->getUser()){
-                    if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
-                        addInstructionToWorkList(userInst);
-                    }
+        for (auto use : usesCopy) {
+            if(use && use->getUser()){
+                if (auto userInst = dynamic_cast<Instruction*>(use->getUser())) {
+                    addInstructionToWorkList(userInst);
                 }
             }
         }
@@ -404,9 +288,7 @@ void SCCPAnalysis::processBranchInstruction(Instruction* branch) {
         addEdgeToWorkList(branch->getParent(), target);
     } else if (branch->getKind() == Value::kCondBr) {
         // 条件分支
-        std::cout << "[SCCP] 处理条件分支: " << branch->getParent()->getName() << std::endl;
         if(branch->getParent()->getName()=="if.cond.1"){
-            std::cout<<1;
         }
         auto condBr = static_cast<CondBrInst*>(branch);
         Value* condition = condBr->getCondition();
@@ -443,47 +325,97 @@ void SCCPAnalysis::addEdgeToWorkList(BasicBlock* from, BasicBlock* to) {
     }
 }
 
+void SCCPAnalysis::cleanupAfterBlockDeletion(const std::vector<BasicBlock*>& deletedBlocks,
+                                             const std::vector<Instruction*>& deletedInstructions) {
+    if (deletedBlocks.empty()) return;
+
+
+    // 1. 清理工作列表中指向已删除基本块的边
+    std::queue<std::pair<BasicBlock*, BasicBlock*>> cleanEdgeWorkList;
+    while (!edgeWorkList.empty()) {
+        auto edge = edgeWorkList.front();
+        edgeWorkList.pop();
+
+        bool isValid = true;
+        for (auto* deletedBlock : deletedBlocks) {
+            if (edge.first == deletedBlock || edge.second == deletedBlock) {
+                isValid = false;
+                break;
+            }
+        }
+
+        if (isValid) {
+            cleanEdgeWorkList.push(edge);
+        }
+    }
+    edgeWorkList = std::move(cleanEdgeWorkList);
+
+    // 2. 清理工作列表中指向已删除基本块中指令的指针
+    std::queue<Instruction*> cleanInstWorkList;
+    while (!instWorkList.empty()) {
+        Instruction* inst = instWorkList.front();
+        instWorkList.pop();
+
+        if (!inst) continue;
+
+        BasicBlock* instParent = inst->getParent();
+        bool isValid = true;
+        for (auto* deletedBlock : deletedBlocks) {
+            if (instParent == deletedBlock) {
+                isValid = false;
+                break;
+            }
+        }
+
+        if (isValid) {
+            cleanInstWorkList.push(inst);
+        }
+    }
+    instWorkList = std::move(cleanInstWorkList);
+
+    // 3. 清理可执行基本块集合
+    for (auto* deletedBlock : deletedBlocks) {
+        executableBlocks.erase(deletedBlock);
+    }
+
+    // 4. 清理可执行边集合
+    auto edgeIt = executableEdges.begin();
+    while (edgeIt != executableEdges.end()) {
+        bool shouldRemove = false;
+        for (auto* deletedBlock : deletedBlocks) {
+            if (edgeIt->first == deletedBlock || edgeIt->second == deletedBlock) {
+                shouldRemove = true;
+                break;
+            }
+        }
+
+        if (shouldRemove) {
+            edgeIt = executableEdges.erase(edgeIt);
+        } else {
+            ++edgeIt;
+        }
+    }
+
+    // 5. 清理常量传播分析器中已删除指令的状态
+    if (constantPropagation) {
+        constantPropagation->cleanupDeletedInstructions(deletedInstructions);
+    }
+
+}
+
 bool SCCPAnalysis::isConstant(Value* value) const {
-    // 优先使用 Value 类自带的判断，处理天生就是常量的值
-    if (value->isConstant()) {
-        return true;
-    }
-    
-    // 如果不是，再查询 SCCP 的分析结果
-    auto it = valueState.find(value);
-    if (it != valueState.end()) {
-        return it->second.isConstant();
-    }
-    
-    return false;
+    return constantPropagation->isConstant(value);
 }
 
 Value* SCCPAnalysis::getConstantValue(Value* value) const {
-    // 优先使用 Value 类自带的判断
-    if (value->isConstant()) {
-        // 对于 GlobalValue，需要获取其初始值，而不是地址
-        if (auto gv = dyncast<GlobalValue>(value)) {
-            return gv->init();
-        }
-        // 对于普通 ConstantValue，直接返回值
-        return value;
-    }
-    
-    // 如果不是，再查询 SCCP 的分析结果
-    auto it = valueState.find(value);
-    if (it != valueState.end() && it->second.isConstant()) {
-        return it->second.constantValue;
-    }
-    
-    return nullptr;
+    return constantPropagation->getConstantValue(value);
 }
 
 // SCCP Pass 实现
 bool SCCP::runonfunction(sysy::Function* function) {
     if (!function) return false;
-    
+
     bool changed = false;
-    std::cout << "[SCCP] 开始稀疏条件常量传播: " << function->getName() << std::endl;
     
     // 运行 SCCP 分析
     sccpAnalysis = std::make_unique<SCCPAnalysis>(function);
@@ -498,7 +430,6 @@ bool SCCP::runonfunction(sysy::Function* function) {
         if (!block) continue;
         // 跳过不可执行的基本块
         if (executableBlocks.find(block.get()) == executableBlocks.end()) {
-            std::cout << "[SCCP] 跳过不可执行基本块: " << block->getName() << std::endl;
             continue;
         }
         
@@ -507,17 +438,41 @@ bool SCCP::runonfunction(sysy::Function* function) {
             if (!inst || inst->isTerminator()) continue; // 只跳过终结指令，phi也要处理
 
             try {
-                // 检查指令是否可以被常量替换（包括phi）
-                if (sccpAnalysis->isConstant(inst)) {
-                    Value* constValue = sccpAnalysis->getConstantValue(inst);
-                    if (constValue && constValue != inst) {
-                        toReplace.push_back({inst, constValue});
-                        std::string op1 = getNameOrPtr(inst->getOperand(0));
-                        std::string op2 = getNameOrPtr(inst->getOperand(1));
-                        std::string constname = getNameOrPtr(constValue);
-                        std::cout << inst->getOpcodeName() << " " << op1 << " " << op2 << " ";
-                        std::cout<<"is replace to "<<constname<<std::endl;
-                        changed = true;
+                // 对phi节点进行特殊检查，避免错误替换循环中的phi节点
+                if (auto phi = dynamic_cast<PhiInst*>(inst)) {
+                    // 检查phi节点是否在循环中且依赖于自身
+                    bool isLoopPhi = false;
+                    for (int i = 0; i < phi->getNumIncomings(); i++) {
+                        Value* incomingValue = phi->getIncomingValue(i);
+                        // BasicBlock* incomingBB = phi->getIncomingBlock(i); // 不需要这个变量
+
+                        // 检查是否有来自循环回边的值（即依赖于phi自身的值）
+                        if (isValueDependentOnPhi(incomingValue, phi)) {
+                            isLoopPhi = true;
+                            break;
+                        }
+                    }
+
+                    // 如果不是循环phi，才考虑常量替换
+                    if (!isLoopPhi && sccpAnalysis->isConstant(inst)) {
+                        Value* constValue = sccpAnalysis->getConstantValue(inst);
+                        if (constValue && constValue != inst) {
+                            toReplace.push_back({inst, constValue});
+                            std::string constname = getNameOrPtr(constValue);
+                            changed = true;
+                        }
+                    }
+                } else {
+                    // 非phi指令的常量替换
+                    if (sccpAnalysis->isConstant(inst)) {
+                        Value* constValue = sccpAnalysis->getConstantValue(inst);
+                        if (constValue && constValue != inst) {
+                            toReplace.push_back({inst, constValue});
+                            std::string op1 = getNameOrPtr(inst->getOperand(0));
+                            std::string op2 = getNameOrPtr(inst->getOperand(1));
+                            std::string constname = getNameOrPtr(constValue);
+                            changed = true;
+                        }
                     }
                 }
             } catch (...) {
@@ -535,155 +490,165 @@ bool SCCP::runonfunction(sysy::Function* function) {
         }
     }
 
+    // 折叠常量条件分支
+    bool foldedBranches = false;
+    for (auto& block : function->getBasicBlocks()) {
+        if (!block) continue;
+        // 跳过不可执行的基本块
+        if (executableBlocks.find(block.get()) == executableBlocks.end()) {
+            continue;
+        }
+
+        // 检查终结指令是否为常量条件分支
+        auto& instructions = block->getInstructions();
+        if (!instructions.empty()) {
+            auto& lastInst = instructions.back();
+            if (lastInst && lastInst->getKind() == Value::kCondBr) {
+                auto condBr = static_cast<CondBrInst*>(lastInst.get());
+                Value* condition = condBr->getCondition();
+                if (sccpAnalysis->isConstant(condition)) {
+                    Value* constValue = sccpAnalysis->getConstantValue(condition);
+                    if (auto constCond = dyncast<ConstantValue>(constValue)) {
+                        bool condValue = constCond->getBool();
+                        BasicBlock* target = condValue ? condBr->getThenBlock() : condBr->getElseBlock();
+                        BasicBlock* unused = condValue ? condBr->getElseBlock() : condBr->getThenBlock();
+
+                        // 更新未使用分支中的PHI节点，移除来自当前基本块的条目
+                        for (auto& instPtr : unused->getInstructions()) {
+                            if (auto phi = dyncast<PhiInst>(instPtr.get())) {
+                                // 移除来自当前基本块的PHI条目
+                                phi->removeIncomingValue(block.get());
+                            }
+                        }
+
+                        // 更新CFG关系：移除到未使用分支的边
+                        block->removeSuccessor(unused);
+                        unused->removePredecessor(block.get());
+
+                        // 创建无条件跳转替换条件跳转
+                        IRBuilder builder(block.get());
+                        block->removeInstructionSafe(lastInst.get());
+                        builder.createUncondBrInst(target, {});
+
+                        changed = true;
+                        foldedBranches = true;
+                    }
+                }
+            }
+        }
+    }
+
+    // 如果折叠了条件分支，CFG结构已改变，但不自动刷新分析结果
+    if (foldedBranches) {
+        // 注意：分析结果现在需要手动刷新，不再自动标记无效
+        return changed; // 返回，让外层决定是否需要刷新分析结果
+    }
+
     // 删除死代码（不可执行的基本块）
     std::vector<BasicBlock*> blocksToDelete;
+    std::vector<Instruction*> instructionsToCleanup; // 收集需要清理的指令
+
     for (auto& block : function->getBasicBlocks()) {
         if (executableBlocks.find(block.get()) == executableBlocks.end()) {
             blocksToDelete.push_back(block.get());
+
+            // 在删除基本块之前，收集其中的所有指令
+            for (auto& instPtr : block->getInstructions()) {
+                if (instPtr) {
+                    instructionsToCleanup.push_back(instPtr.get());
+                }
+            }
         }
     }
     
+    // 在删除不可达基本块之前，先清理所有phi节点中对这些基本块的引用
+    std::set<PhiInst*> phisToCheck;
+    for (auto* blockToDelete : blocksToDelete) {
+        if (!blockToDelete) continue;
+
+        // 遍历所有基本块，查找引用了不可达基本块的phi节点
+        for (auto& block : function->getBasicBlocks()) {
+            if (!block) continue;
+
+            for (auto& instPtr : block->getInstructions()) {
+                if (auto* phi = dynamic_cast<PhiInst*>(instPtr.get())) {
+                    // 检查phi节点是否引用了不可达基本块
+                    for (int i = phi->getNumIncomings() - 1; i >= 0; i--) {
+                        if (phi->getIncomingBlock(i) == blockToDelete) {
+
+                            // 检查是否是自引用的情况
+                            Value* incomingValue = phi->getIncomingValue(i);
+                            if (incomingValue == phi) {
+                                // 对于自引用的情况，直接移除操作数，不调用removeIncomingValue
+                                phi->removeOperand(i * 2);     // 移除值
+                                phi->removeOperand(i * 2);     // 移除基本块
+                            } else {
+                                phi->removeIncoming(i);
+                            }
+                            phisToCheck.insert(phi);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 检查并处理变成无效的phi节点
+    for (auto* phi : phisToCheck) {
+        if (phi->getNumIncomings() == 0) {
+            // 将空的phi节点替换为undef或者删除
+            // 这里我们暂时跳过，让后续的优化处理
+        }
+    }
+
     for (auto* block : blocksToDelete) {
         if (block && block->getParent()) {
-            removeBasicBlockSafe(block);
+            IRpass::removeBasicBlockSafe(block);
             changed = true;
         }
     }
+
+    // 如果删除了基本块，CFG结构已改变
+    if (!blocksToDelete.empty()) {
+        // 注意：分析结果现在需要手动刷新，不再自动标记无效
+        return changed;
+    }
+
+
+
     //std::ofstream fout("myfunc_cfg.dot");
     //IRpass::printCFG(function, fout);
     //fout.close();
     // 然后用 dot -Tpng myfunc_cfg.dot -o myfunc_cfg.png 可视化
-    std::cout << "[SCCP] 完成: " << function->getName() 
-              << " 替换了 " << toReplace.size() << " 个常量" 
-              << " 删除了 " << blocksToDelete.size() << " 个死基本块"
-              << (changed ? " (有变化)" : " (无变化)") << std::endl;
     
     return changed;
 }
 
-void SCCP::removeBasicBlockSafe(BasicBlock *block) {
-    if (!block) return;
-    
-    std::cout << "[SCCP] 删除不可达基本块: " << block->getName() << std::endl;
-    
-    // 1. 处理前驱块的终结指令
-    // 不可达基本块的前驱可能通过条件跳转指向它，但这个分支永远不会执行
-    std::vector<BasicBlock*> predecessors = block->getPredecessors(); // 复制一份，避免迭代时修改
-    
-    for (auto* pred : predecessors) {
-        if (!pred) continue;
-        
-        Instruction* terminator = pred->getTerminator();
-        if (!terminator) continue;
-        
-        if (auto* condBr = dynamic_cast<CondBrInst*>(terminator)) {
-            // 条件跳转指令
-            BasicBlock* thenBlock = condBr->getThenBlock();
-            BasicBlock* elseBlock = condBr->getElseBlock();
-            
-            if (thenBlock == block && elseBlock == block) {
-                // 两个分支都指向不可达块，这种情况很少见
-                // 可能是 br i1 undef, label %dead, label %dead
-                std::cout << "[SCCP] 条件跳转的两个分支都指向不可达块，转换为无条件跳转到第一个后继" << std::endl;
-                
-                if (!block->getSuccessors().empty()) {
-                    pred->removeInstructionSafe(terminator);
-                    IRBuilder builder(pred);
-                    BasicBlock* target = block->getSuccessors()[0];
-                    builder.createUncondBrInst(target,{});
-                    
-                    // 更新 CFG
-                    pred->removeSuccessor(block);
-                    pred->addSuccessor(target);
-                    target->addPredecessor(pred);
-                }
-                
-            } else if (thenBlock == block) {
-                // then 分支指向不可达块，转换为无条件跳转到 else 分支
-                std::cout << "[SCCP] 条件跳转的 then 分支指向不可达块，转换为无条件跳转到 else 分支" << std::endl;
-                
-                pred->removeInstructionSafe(terminator);
-                IRBuilder builder(pred);
-                builder.createUncondBrInst(elseBlock,{});
-                
-                // 更新 CFG：pred 现在只跳转到 elseBlock
-                pred->removeSuccessor(block); // 移除到 block 的连接
-                
-            } else if (elseBlock == block) {
-                // else 分支指向不可达块，转换为无条件跳转到 then 分支
-                std::cout << "[SCCP] 条件跳转的 else 分支指向不可达块，转换为无条件跳转到 then 分支" << std::endl;
-                
-                pred->removeInstructionSafe(terminator);
-                IRBuilder builder(pred);
-                builder.createUncondBrInst(thenBlock,{});
-                
-                // 更新 CFG：pred 现在只跳转到 thenBlock
-                pred->removeSuccessor(block); // 移除到 block 的连接
-            }
-            
-        } else if (auto* br = dynamic_cast<UncondBrInst*>(terminator)) {
-            // 无条件跳转指向不可达块
-            std::cout << "[WARNING] 发现无条件跳转指向不可达块: " 
-                      << pred->getName() << " -> " << block->getName() << std::endl;
-            
-            // 只有当不可达块有且仅有一个后继时，才重定向
-            if (block->getSuccessors().size() == 1) {
-                BasicBlock* target = block->getSuccessors()[0];
-                br->setOperand(0, target);
-                // 更新 CFG
-                pred->removeSuccessor(block);
-                pred->addSuccessor(target);
-                target->addPredecessor(pred);
-            } else {
-                std::cerr << "[ERROR] 无条件跳转指向不可达块，但该块有 "
-                          << block->getSuccessors().size() << " 个后继，无法自动重定向，已断开该跳转: "
-                          << pred->getName() << " -> " << block->getName() << std::endl;
-                // 断开 pred 到 block 的跳转，直接将终结指令替换为 unreachable
-                pred->removeInstructionSafe(terminator);
-                IRBuilder builder(pred);
-                builder.createUnreachableInst();
-                pred->removeSuccessor(block);
-            }
-        }
-    }
-    
-    // 2. 处理后继块中的 phi 节点
-    std::vector<BasicBlock*> successors = block->getSuccessors(); // 复制一份
-    
-    for (auto* succ : successors) {
-        if (!succ) continue;
-        removePhiIncomingFrom(succ, block);
-        // 更新后继块的前驱列表
-        succ->removePredecessor(block);
-    }
-    
-    // 3. 清理当前块的前驱后继关系和指令
-    // 先安全删除所有指令，从后到前删除
-    auto& insts = block->getInstructions();
-    for (auto it = insts.rbegin(); it != insts.rend(); ++it) {
-        if (it->get()) {
-            block->removeInstructionSafe(it->get());
-        }
-    }
 
-    // 最后清空容器
-    block->getSuccessors().clear();
-    block->getPredecessors().clear();
-    // 4. 从函数中移除基本块
-    block->getParent()->removeBasicBlock(block);
-    
-    std::cout << "[SCCP] 成功删除不可达基本块: " << block->getName() << std::endl;
-}
 
 bool SCCP::runOnTarget(sysy::Function* function) {
     bool changed = false;
     bool localChanged;
+    int rounds = 0;
     do {
+        // 记录删除基本块前的数量
+        size_t blockCountBefore = function->getBasicBlocks().size();
+
         localChanged = runonfunction(function);
         changed = changed || localChanged;
-        
+        rounds++;
+
+        // 检查是否删除了基本块
+        size_t blockCountAfter = function->getBasicBlocks().size();
+        // bool blocksDeleted = (blockCountAfter < blockCountBefore); // 不再需要这个变量
+
+        // 限制最大迭代次数以避免无限循环
+        if (rounds >= 10) {
+            break;
+        }
+
     } while (localChanged);
-   
+
     return changed;
 }
 
@@ -700,56 +665,6 @@ void SCCP::replaceInstructionWithConstant(sysy::Instruction* inst, sysy::Value* 
     }
 }
 
-// 工具函数：移除块中所有phi节点来自某前驱的incoming
-void SCCP::removePhiIncomingFrom(BasicBlock* block, BasicBlock* pred) {
-    if (!block || !pred) return; // 防止空指针
-    
-    std::set<PhiInst*> phisToRemove; // 改为 set 判重
-    for (auto& instPtr : block->getInstructions()) {
-        if (auto* phi = dynamic_cast<PhiInst*>(instPtr.get())) {
-            // 检查phi节点是否还有来自pred的incoming值
-            bool hasIncoming = false;
-            for (int i = 0; i < phi->getNumIncomings(); ++i) {
-                if (phi->getIncomingBlock(i) == pred) {
-                    hasIncoming = true;
-                    break;
-                }
-            }
-            
-            if (hasIncoming) {
-                // 移除来自不可达基本块的 phi 操作数
-                phi->removeIncomingValue(pred);
-                std::cout << "[SCCP] 从 phi 节点移除不可达分支: " 
-                            << block->getName() << " -> " << pred->getName() << std::endl;
-                
-                // 检查 phi 节点是否还有操作数
-                if (phi->getNumIncomings() == 0) {
-                    std::cout << "[SCCP] phi 节点没有操作数了，标记删除: " 
-                                << phi->getName() << std::endl;
-                    phisToRemove.insert(phi);
-                } else if (phi->getNumIncomings() == 1) {
-                    // 如果 phi 节点只有一个操作数，可以用该操作数替换整个 phi 节点
-                    Value* singleValue = phi->getIncomingValue(0);
-                    std::string singleName = getNameOrPtr(singleValue);
-                    std::string phiName = getNameOrPtr(phi);
-                    std::cout << "[SCCP] phi 节点"<<phiName<<"只有一个操作数，用 " 
-                                << singleName << " 替换 " 
-                                <<std::endl;
-                    
-                    // 替换所有使用
-                    phi->replaceAllUsesWith(singleValue);
-                    phisToRemove.insert(phi);
-                }
-            }
-        }
-    }
-    
-    // 删除无用的 phi 节点
-    for (auto* phi : phisToRemove) {
-        if (phi && phi->getParent() == block) {
-            block->removeInstructionSafe(phi);
-        }
-    }
-}
+
 
 } // namespace IRpass

@@ -2,30 +2,28 @@
 project(utils)
 
 set(UTILS_SOURCES
-    StringUtils.cpp
-    BitVector.cpp
-    Graph.cpp
     Debug.cpp
-    VirtualRegister.cpp
+    Register.cpp
 )
 
 set(UTILS_HEADERS
-    ${CMAKE_SOURCE_DIR}/include/utils/StringUtils.h
-    ${CMAKE_SOURCE_DIR}/include/utils/BitVector.h
-    ${CMAKE_SOURCE_DIR}/include/utils/Graph.h
     ${CMAKE_SOURCE_DIR}/include/utils/Debug.h
     ${CMAKE_SOURCE_DIR}/include/utils/Error.h
-    ${CMAKE_SOURCE_DIR}/include/utils/VirtualRegister.h
+    ${CMAKE_SOURCE_DIR}/include/utils/Register.h
 )
 
 # 创建静态库
 add_library(utils STATIC ${UTILS_SOURCES} ${UTILS_HEADERS})
 
 # 设置包含目录
-target_include_directories(utils 
+target_include_directories(utils
     PUBLIC ${CMAKE_SOURCE_DIR}/include
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 )
+
+# 链接pthread库（用于并行运行时）
+find_package(Threads REQUIRED)
+target_link_libraries(utils PRIVATE Threads::Threads)
 
 # 编译选项
 target_compile_options(utils PRIVATE

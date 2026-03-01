@@ -60,6 +60,9 @@ void LoopAnalysis::analyze(sysy::Function* func, DomTreeInfo* domTreeInfo, LoopI
         }
     }
 
+    // 注意：subLoops现在使用自定义比较器的std::set，会自动按循环级别排序
+    // 基本块数量多的循环（嵌套浅的）排在前面，基本块数量少的循环（嵌套深的）排在后面
+
 }
 
 LoopInfo* LoopAnalysis::build(sysy::Function* func) {
@@ -132,6 +135,19 @@ sysy::Value* LoopAnalysis::findLoopHeaderValue(sysy::BasicBlock* header, sysy::A
 
 // 私有辅助函数
 void LoopAnalysis::addLoopBlocks(sysy::Function* func, sysy::BasicBlock* header, sysy::BasicBlock* tail, LoopInfo* loopInfo) {
+    // 验证header和tail基本块是否仍然有效
+    bool headerValid = false, tailValid = false;
+    for (auto& blockPtr : func->getBasicBlockList()) {
+        if (blockPtr.get() == header) headerValid = true;
+        if (blockPtr.get() == tail) tailValid = true;
+        if (headerValid && tailValid) break;
+    }
+
+    if (!headerValid || !tailValid) {
+        // 基本块已被删除，跳过此循环
+        return;
+    }
+
     Loop* curLoop = loopInfo->getHead2loop(header);
     if (!curLoop) {
         curLoop = new Loop(header, func);
@@ -147,11 +163,36 @@ void LoopAnalysis::addLoopBlocks(sysy::Function* func, sysy::BasicBlock* header,
     if (tail == header) return;
     while (!bbStack.empty()) {
         auto* curBB = bbStack.top(); bbStack.pop();
+
+        // 验证基本块是否仍然有效（未被SimplifyCFG删除）
+        bool isValidBB = false;
+        for (auto& blockPtr : func->getBasicBlockList()) {
+            if (blockPtr.get() == curBB) {
+                isValidBB = true;
+                break;
+            }
+        }
+
+        if (!isValidBB) {
+            // 基本块已被删除，跳过
+            continue;
+        }
+
         curLoop->blocks.insert(curBB);
         loopInfo->setLooplevel(curBB, loopInfo->getLooplevel(curBB) + 1);
         for (auto* pred : curBB->getPredecessors()) {
             if (pred == header) continue;
-            if (curLoop->blocks.find(pred) == curLoop->blocks.end()) {
+
+            // 验证前驱基本块是否仍然有效
+            bool isValidPred = false;
+            for (auto& blockPtr : func->getBasicBlockList()) {
+                if (blockPtr.get() == pred) {
+                    isValidPred = true;
+                    break;
+                }
+            }
+
+            if (isValidPred && curLoop->blocks.find(pred) == curLoop->blocks.end()) {
                 bbStack.push(pred);
             }
         }

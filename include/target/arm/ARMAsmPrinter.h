@@ -51,26 +51,16 @@ private:
     // Helper methods for formatting output
     void printIndent();
     void printLabel(const std::string &label);
-    void printComment(const std::string &comment);
-    void printDirective(const std::string &directive);
-    void alignToColumn(int column);
     
     // ARM specific methods
     void printARMFunctionPrologue(const ARMFunction *func);
     void printARMFunctionEpilogue(const ARMFunction *func);
     
-    // Operand formatting
-    std::string formatARMOperand(const ARMOperand &op);
-    std::string formatARMMemoryOperand(const ARMOperand &memOp);
-    
-    // Label generation
-    std::string generateTempLabel();
-    
     // Global data printing
     void printARMGlobalData(const ARMModule *module);
-    
-    // Register naming
-    std::string getRegisterName(int regNum, bool isFloat = false);
+
+    // 大立即数处理辅助函数
+    void printLargeImmediateLoad(int64_t imm, const std::string& destReg);
     
 public:
     ARMModule *cur_module;
@@ -87,11 +77,6 @@ public:
     void printARMBasicBlockWithStackCheck(const ARMBasicBlock *block, int stackFrameSize);
     void printARMInstruction(const ARMInstruction *inst);
     void printARMGlobalVariable(const ARMGlobalVariable *globalVar);
-    
-    // Formatting options
-    void setIndentSize(int size) { indentSize = size; }
-    void increaseIndent() { indentLevel++; }
-    void decreaseIndent() { if (indentLevel > 0) indentLevel--; }
     
     // No copy constructor or assignment
     ARMAsmPrinter(const ARMAsmPrinter&) = delete;

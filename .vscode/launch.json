@@ -6,7 +6,7 @@
             "type": "cppdbg",
             "request": "launch",
             "program": "${workspaceFolder}/build/bin/compiler",  // 可执行文件路径
-            "args": ["${workspaceFolder}/testdata/functional/51_short_circuit3.sy", "-v"],        // 运行参数
+            "args": ["${workspaceFolder}/testdata/functional/94_nested_loops.sy", "--enable-ir-opt","-v","2>&1"],        // 运行参数
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",                      // 工作目录
             "environment": [],

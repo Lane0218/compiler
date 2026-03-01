@@ -10,7 +10,7 @@
 #include <unordered_set>
 #include <vector>
 #include <cassert> // 添加缺少的头文件
-#include "utils/VirtualRegister.h"
+#include "Register.h"
 
 namespace MIR
 {
@@ -22,20 +22,11 @@ class MachineBasicBlock;
 class MachineInstruction;
 class MachineOperand;
 
-// 虚拟寄存器类型
-enum class VRegType
-{
-    Integer, // 整数寄存器
-    Float, // 浮点寄存器
-    Pointer // 指针寄存器
-};
-
 // 统一使用一个枚举类型
 enum class OperandType
 {
     Invalid, // ✅ 添加无效类型
-    VirtualRegister,
-    PhysicalRegister,
+    Register,
     Immediate,
     FloatImmediate,
     BasicBlock, // 添加基本块类型
@@ -50,7 +41,46 @@ class MachineOperand
 public:
     // 使用统一的类型别名，避免冲突
     using Type = OperandType;
+    // 重载相等运算符
+    bool operator==(const MachineOperand& other) const {
+        if (this == &other) {
+            return true;
+        }
+        if (type != other.type) {
+            return false;
+        }
 
+        switch (type) {
+            case OperandType::Register:
+                return value.reg.id == other.value.reg.id && 
+                       value.reg.regType == other.value.reg.regType;
+            
+            case OperandType::Immediate:
+                return value.immediate == other.value.immediate;
+            
+            case OperandType::FloatImmediate:
+                return value.floatImmediate == other.value.floatImmediate;
+            
+            case OperandType::MemoryAddress:
+                return value.memory.baseReg == other.value.memory.baseReg &&
+                       value.memory.Offset == other.value.memory.Offset;
+            
+            case OperandType::BasicBlock:
+            case OperandType::BasicBlockLabel:
+                return value.basicBlock == other.value.basicBlock;
+            
+            case OperandType::GlobalSymbol:
+                return symbolName == other.symbolName;
+            
+            default:
+                return false;
+        }
+    }
+
+    // 重载不等运算符
+    bool operator!=(const MachineOperand& other) const {
+        return !(*this == other);
+        }
 private:
     OperandType type;
     VRegType    regType; // 添加寄存器类型成员
@@ -61,7 +91,7 @@ private:
         {
             int      id;
             VRegType regType;
-        } virtualReg;
+        } reg;
 
         int                physicalReg;
         int64_t            immediate;
@@ -87,19 +117,14 @@ public:
     MachineOperand();
 
     // 静态工厂方法
-    static MachineOperand createVReg(int regId, VRegType type);
-    static MachineOperand createPhysReg(int regId, VRegType type);
+    static MachineOperand createRegister(int regId, VRegType type);
     static MachineOperand createImmediate(int64_t imm);
+    static MachineOperand createFloatImmediate(int64_t imm);
     static MachineOperand createMemory(int offset,int baseReg=-1);
     static MachineOperand createLabel(MachineBasicBlock *block);
     static MachineOperand createSymbol(const std::string &name);
     // 添加创建基本块操作数的静态方法
     static MachineOperand createBasicBlock(MachineBasicBlock *bb);
-
-    // 添加为了兼容性，createGlobalSymbol实际上调用createSymbol
-    static MachineOperand createGlobalSymbol(const std::string &name) {
-        return createSymbol(name);
-    }
 
     // 访问器
     OperandType getType() const
@@ -110,8 +135,7 @@ public:
     {
         return regType;
     }
-    int                getVirtualReg() const;
-    int                getPhysicalReg() const;
+    int                getRegister() const;
     int64_t            getImmediate() const;
     int                getMemoryOffset() const;
     int                getMemoryBaseReg() const;
@@ -126,38 +150,15 @@ public:
     // 添加获取基本块的方法
     MachineBasicBlock *getBasicBlock() const;
 
-    // 添加获取浮点立即数的方法
-    float getImmediateFloat() const {
-        if (!isImmediate()) {
-            return 0.0f;
-        }
-        union {
-            float f;
-            int32_t i;
-        } converter;
-        converter.i = static_cast<int32_t>(getImmediate());
-        return converter.f;
-    }
-
     // 工具方法
     bool isRegister() const;
-    bool isVirtualRegister() const;
-    bool isPhysicalRegister() const;
+    bool isAllocatedRegister() const;
     bool isImmediate() const;
     bool isMemory() const;
-    bool isLabel() const;
-    bool isSymbol() const;
-    // 添加类型检查方法
-    bool isBasicBlock() const;
     
     // 添加全局变量辅助方法
     bool isGlobal() const {
         return type == OperandType::GlobalSymbol;
-    }
-    
-    const std::string& getGlobalName() const {
-        assert(isGlobal());
-        return symbolName;
     }
 
     std::string toString() const;
@@ -180,11 +181,33 @@ enum class MachineOpcode
     FSUB,
     FMUL,
     FDIV,
-    NEG, 
+    NEG,
 
-    // 比较运算
-    CMP,
-    FCMP,
+    // 位运算
+    AND,
+    OR,
+    XOR,
+
+    // 位移运算
+    SHL,    // 逻辑左移 (Shift Left)
+    SHR,    // 逻辑右移 (Shift Right)
+    SAR,    // 算术右移 (Shift Arithmetic Right)
+
+    // 比较运算 - 整数比较
+    CMP_EQ,   // 等于
+    CMP_NE,   // 不等于
+    CMP_LT,   // 小于
+    CMP_GT,   // 大于
+    CMP_LE,   // 小于等于
+    CMP_GE,   // 大于等于
+
+    // 比较运算 - 浮点比较
+    FCMP_EQ,  // 浮点等于
+    FCMP_NE,  // 浮点不等于
+    FCMP_LT,  // 浮点小于
+    FCMP_GT,  // 浮点大于
+    FCMP_LE,  // 浮点小于等于
+    FCMP_GE,  // 浮点大于等于
 
     // 数据移动
     MOVE,
@@ -283,19 +306,6 @@ public:
     }
 
     // 属性设置
-    void setTerminator(bool term)
-    {
-        isTerminator = term;
-    }
-    void setSideEffect(bool effect)
-    {
-        hasSideEffect = effect;
-    }
-    void setCommutative(bool comm)
-    {
-        isCommutative = comm;
-    }
-
     bool getTerminator() const
     {
         return isTerminator;
@@ -341,6 +351,11 @@ public:
                 case MachineOpcode::DIV:
                 case MachineOpcode::MOD:
                 case MachineOpcode::NEG:
+
+                // 位运算指令
+                case MachineOpcode::AND:
+                case MachineOpcode::OR:
+                case MachineOpcode::XOR:
                 
                 // 浮点算术运算指令
                 case MachineOpcode::FADD:
@@ -360,6 +375,8 @@ public:
                 case MachineOpcode::PHI:
                 case MachineOpcode::SELECT:
                 case MachineOpcode::ALLOCA:
+                case MachineOpcode::ADRP:
+                case MachineOpcode::ADRPL:
                     return true;
                     
                 default:
@@ -371,80 +388,6 @@ public:
         }
         
         return false;
-    }
-
-    // 判断操作数是否为使用操作数
-    bool isUseOperand(size_t index) const {
-        // 首先检查是否为定义操作数，定义操作数通常不是使用操作数
-        if (isDefOperand(index))
-            return false;
-            
-        // 根据指令类型和操作数位置判断
-        switch (opcode) {
-            // 单操作数指令
-            case MachineOpcode::RETURN:
-                return index == 0; // 返回值是使用操作数
-                
-            // 双操作数指令（第二个操作数是使用）
-            case MachineOpcode::MOVE:
-            case MachineOpcode::COPY:
-            case MachineOpcode::FMOV:
-            case MachineOpcode::LOAD:
-            case MachineOpcode::FNEG:
-            case MachineOpcode::FABS:
-            case MachineOpcode::FCVT:
-            case MachineOpcode::FCVTZS:
-                return index == 1;
-                
-            // 特殊情况：STORE指令第一个操作数是使用的值，第二个操作数是定义的内存位置
-            case MachineOpcode::STORE:
-                return index == 0;
-                
-            // 三操作数算术指令（第二、三操作数是使用）
-            case MachineOpcode::ADD:
-            case MachineOpcode::SUB:
-            case MachineOpcode::MUL:
-            case MachineOpcode::DIV:
-            case MachineOpcode::MOD:
-            case MachineOpcode::FADD:
-            case MachineOpcode::FSUB:
-            case MachineOpcode::FMUL:
-            case MachineOpcode::FDIV:
-                return index == 1 || index == 2;
-                
-            // 比较指令，两个操作数都是使用
-            case MachineOpcode::CMP:
-            case MachineOpcode::FCMP:
-                return index == 0 || index == 1;
-                
-            // 所有分支指令的操作数都是使用操作数
-            case MachineOpcode::JUMP:
-            case MachineOpcode::BRANCH:
-            case MachineOpcode::BRANCH_COND:
-            case MachineOpcode::BRANCH_EQ:
-            case MachineOpcode::BRANCH_NE:
-            case MachineOpcode::BRANCH_LT:
-            case MachineOpcode::BRANCH_LE:
-            case MachineOpcode::BRANCH_GT:
-            case MachineOpcode::BRANCH_GE:
-                return true;
-                
-            // PHI指令除第一个操作数外都是使用操作数
-            case MachineOpcode::PHI:
-                return index > 0;
-                
-            // CALL指令的所有操作数都是使用的（包括函数名和参数）
-            case MachineOpcode::CALL:
-                return true;
-                
-            // SELECT指令：第一个是目标，其他是使用
-            case MachineOpcode::SELECT:
-                return index > 0;
-                
-            // 默认情况下，不确定的操作数视为使用操作数（保守处理）
-            default:
-                return !isDefOperand(index);
-        }
     }
 
     // 禁用拷贝构造和赋值
@@ -514,40 +457,6 @@ public:
         return successors;
     }
 
-    // 活跃性分析
-    const std::unordered_set<int> &getLiveIn() const
-    {
-        return liveIn;
-    }
-    const std::unordered_set<int> &getLiveOut() const
-    {
-        return liveOut;
-    }
-    const std::unordered_set<int> &getDef() const
-    {
-        return def;
-    }
-    const std::unordered_set<int> &getUse() const
-    {
-        return use;
-    }
-    void setLiveIn(const std::unordered_set<int> &live)
-    {
-        liveIn = live;
-    }
-    void setLiveOut(const std::unordered_set<int> &live)
-    {
-        liveOut = live;
-    }
-    void setDef(const std::unordered_set<int> &d)
-    {
-        def = d;
-    }
-    void setUse(const std::unordered_set<int> &u)
-    {
-        use = u;
-    }
-
     bool empty() const
     {
         return instructions.empty();
@@ -567,9 +476,6 @@ private:
     std::vector<std::unique_ptr<MachineBasicBlock>> basicBlocks;
     MachineModule                                  *parent;
 
-    // 虚拟寄存器管理
-    std::unordered_map<int, VRegType> virtualRegTypes;
-
     // 函数属性
     std::vector<VRegType> parameterTypes;
     VRegType              returnType;
@@ -581,6 +487,21 @@ private:
 
 public:
     std::unordered_map<void*,int> irArgs;
+    std::unordered_map<void*,int> stackParamIndex; // 栈参数索引映射
+
+    // *** 新增：有序的参数虚拟寄存器映射表 ***
+    std::vector<int> parameterVRegs;  // 按参数顺序存储对应的虚拟寄存器ID（只包含寄存器参数）
+
+    // *** 新增：返回值虚拟寄存器映射表 ***
+    std::vector<int> returnValueVRegs;  // 存储函数自身返回值虚拟寄存器ID（return语句）
+    std::vector<std::pair<int, VRegType>> callReturnValueVRegs;  // 存储函数调用返回值虚拟寄存器ID及其类型
+
+    // *** 新增：函数调用参数传递虚拟寄存器映射表（按函数调用分组） ***
+    struct CallArgumentInfo {
+        std::vector<int> argumentVRegs;  // 该函数调用的参数虚拟寄存器
+    };
+    std::vector<CallArgumentInfo> functionCalls;  // 按函数调用顺序存储
+
     MachineFunction(const std::string &name);
     ~MachineFunction() = default;
 
@@ -593,14 +514,9 @@ public:
     {
         return basicBlocks.size();
     }
-
-    // 虚拟寄存器管理
-    int                                      createVirtualRegister(VRegType type);
-    VRegType                                 getVirtualRegisterType(int regId) const;
-    const std::unordered_map<int, VRegType> &getVirtualRegisters() const;
     int                                      getVirtualRegisterCount() const
     {
-        return VirtualRegisterManager::getMIRRegisterCount() + VirtualRegisterManager::getMIRTempRegisterCount();
+        return RegisterManager::getMIRRegisterCount() + RegisterManager::getMIRTempRegisterCount();
     }
 
     // 基本信息
@@ -622,17 +538,53 @@ public:
     {
         parameterTypes.push_back(type);
     }
+    VRegType getReturnType() const
+    {
+        return returnType;
+    }
     void setReturnType(VRegType type)
     {
         returnType = type;
     }
-    const std::vector<VRegType> &getParameterTypes() const
-    {
+
+    // *** 新增：参数虚拟寄存器管理函数 ***
+    void addParameterVReg(int vreg) {
+        parameterVRegs.push_back(vreg);
+    }
+
+    const std::vector<int>& getParameterVRegs() const {
+        return parameterVRegs;
+    }
+
+    const std::vector<VRegType>& getParameterTypes() const {
         return parameterTypes;
     }
-    VRegType getReturnType() const
-    {
-        return returnType;
+
+    // *** 新增：返回值虚拟寄存器管理函数 ***
+    void addReturnValueVReg(int vreg) {
+        returnValueVRegs.push_back(vreg);
+    }
+
+    const std::vector<int>& getReturnValueVRegs() const {
+        return returnValueVRegs;
+    }
+
+    // *** 新增：函数调用返回值虚拟寄存器管理函数 ***
+    void addCallReturnValueVReg(int vreg, VRegType type) {
+        callReturnValueVRegs.push_back({vreg, type});
+    }
+
+    const std::vector<std::pair<int, VRegType>>& getCallReturnValueVRegs() const {
+        return callReturnValueVRegs;
+    }
+
+    // *** 新增：函数调用参数传递虚拟寄存器管理函数（按函数调用分组） ***
+    void addFunctionCall(const CallArgumentInfo& callInfo) {
+        functionCalls.push_back(callInfo);
+    }
+
+    const std::vector<CallArgumentInfo>& getFunctionCalls() const {
+        return functionCalls;
     }
 
     void setExternal(bool ext)
@@ -705,22 +657,9 @@ public:
     {
         isArray = array;
     }
-    bool getArray() const
-    {
-        return isArray;
-    }
     void setftype(bool type)
     {
         isftype = type;
-    }
-    bool getftype() const
-    {
-        return isftype;
-    }
-
-    void setSize(size_t s)
-    {
-        size = s;
     }
     size_t getSize() const
     {

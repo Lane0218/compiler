@@ -110,7 +110,9 @@
         "queue": "cpp",
         "stack": "cpp",
         "__availability": "cpp",
-        "filesystem": "cpp"
+        "filesystem": "cpp",
+        "*.sy": "c",
+        "climits": "cpp"
     },
     "C_Cpp.errorSquiggles": "enabled",
     "Codegeex.RepoIndex": true,

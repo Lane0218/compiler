@@ -9,7 +9,7 @@ namespace Utils
 {
 
 // 静态成员初始化
-DebugLevel                     Debug::currentLevel = DebugLevel::INFO;
+DebugLevel                     Debug::currentLevel = DebugLevel::DEBUG;
 std::unique_ptr<std::ofstream> Debug::logFile = nullptr;
 bool                           Debug::enableConsole = true;
 bool                           Debug::enableFile = false;
@@ -37,11 +37,6 @@ void Debug::setLogFile(const std::string &filename)
 void Debug::enableConsoleOutput(bool enable)
 {
     enableConsole = enable;
-}
-
-void Debug::enableFileOutput(bool enable)
-{
-    enableFile = enable && (logFile != nullptr) && logFile->is_open();
 }
 
 void Debug::print(DebugLevel level, const std::string &msg)
@@ -79,19 +74,9 @@ void Debug::warn(const std::string &msg)
     print(DebugLevel::WARN, msg);
 }
 
-void Debug::info(const std::string &msg)
-{
-    print(DebugLevel::INFO, msg);
-}
-
 void Debug::debug(const std::string &msg)
 {
     print(DebugLevel::DEBUG, msg);
-}
-
-void Debug::verbose(const std::string &msg)
-{
-    print(DebugLevel::VERBOSE, msg);
 }
 
 void Debug::error(DebugCategory category, const std::string &msg)
@@ -104,19 +89,10 @@ void Debug::warn(DebugCategory category, const std::string &msg)
     print(DebugLevel::WARN, category, msg);
 }
 
-void Debug::info(DebugCategory category, const std::string &msg)
-{
-    print(DebugLevel::INFO, category, msg);
-}
 
 void Debug::debug(DebugCategory category, const std::string &msg)
 {
     print(DebugLevel::DEBUG, category, msg);
-}
-
-void Debug::verbose(DebugCategory category, const std::string &msg)
-{
-    print(DebugLevel::VERBOSE, category, msg);
 }
 
 std::string Debug::levelToString(DebugLevel level)
@@ -129,12 +105,8 @@ std::string Debug::levelToString(DebugLevel level)
         return "ERROR";
     case DebugLevel::WARN:
         return "WARN";
-    case DebugLevel::INFO:
-        return "INFO";
     case DebugLevel::DEBUG:
         return "DEBUG";
-    case DebugLevel::VERBOSE:
-        return "VERBOSE";
     default:
         return "UNKNOWN";
     }
@@ -202,19 +174,6 @@ void Debug::cleanup()
         *logFile << "=== Debug Session Ended at " << getCurrentTime() << " ===\n\n";
         logFile->close();
     }
-}
-
-// 模板函数实现
-template <typename... Args> void Debug::printf(DebugLevel level, const std::string &format, Args... args)
-{
-    if (!shouldPrint(level))
-        return;
-
-    // 简单的格式化实现
-    std::ostringstream oss;
-    oss << format;
-    // 这里可以实现更复杂的格式化，暂时简化
-    print(level, oss.str());
 }
 
 } // namespace Utils

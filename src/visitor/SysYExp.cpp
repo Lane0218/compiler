@@ -2,6 +2,7 @@
 #include <charconv>
 #include <iomanip>
 #include <cmath>
+#include "Debug.h"
 using namespace std;
 
 namespace sysy
@@ -55,7 +56,7 @@ std::any SysYIRGenerator::visitExp(SysYParser::ExpContext *ctx)
             Value* exp = std::any_cast<Value*>(expResult);
             return exp;
         } else {
-            std::cerr << "Unexpected expResult type: " << expResult.type().name() << std::endl;
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "Unexpected expResult type: " + std::string(expResult.type().name()));
             exit(-1);
         }
         
@@ -123,11 +124,6 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
     Value* rval = std::any_cast<Value*>(rightAny);
 
     // 调试输出：显示操作符和操作数类型
-    std::cout << "Visiting AddExp: op = '" << opStr << "'\n";
-    std::cout << "  Left operand type: " << lval->getType() 
-              << ", isConstant: " << lval->isConstant() << "\n";
-    std::cout << "  Right operand type: " << rval->getType()
-              << ", isConstant: " << rval->isConstant() << "\n";
 
     if(lval->isConstant() && rval->isConstant()) {
         auto* lconst = dynamic_cast<ConstantValue*>(lval);
@@ -135,7 +131,6 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
 
         if (lconst && rconst) {
             // 调试输出：进入常量折叠
-            std::cout << "  Performing constant folding...\n";
 
             if (lconst->getType()->isI32() && rconst->getType()->isI32()) {
                 int l = lconst->getInt();
@@ -143,8 +138,6 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
                 int result = isAdd ? (l + r) : (l - r);
                 
                 // 调试输出：整型操作详情
-                std::cout << "  Integer operation: " << l << " " << opStr << " " << r 
-                          << " = " << result << "\n";
                 
                 ConstantValue* res = ConstantValue::get(result);
                 // 设置常量值的名称
@@ -161,8 +154,6 @@ std::any SysYIRGenerator::visitAddExp(SysYParser::AddExpContext *ctx)
                 float result = isAdd ? (l + r) : (l - r);
                 
                 // 调试输出：浮点操作详情
-                std::cerr << "  Float operation: " << l << " " << opStr << " " << r 
-                          << " = " << result << "\n";
                 
                 ConstantValue* res = ConstantValue::get(result);
                 // 设置常量值的名称
@@ -311,18 +302,14 @@ std::any SysYIRGenerator::visitLVal(SysYParser::LValContext *ctx)
                                     "[" + std::to_string(dimIdx) + "]");
                 }
                 
-                //std::cerr << "Compile-time bounds check passed: " << varName 
-                //        << "[" << indexValue << "] (dim size: " << currentDimSize << ")" << std::endl;
             }
             else {
                 // 非常量索引，只能在运行时检查
-                std::cerr << "Runtime index for " << varName << "[" << dimIdx << "], skipping compile-time check" << std::endl;
             }
 
             indices.push_back(index);
             dimIdx++;
         }
-        //std::cerr << "Base element type: " << arrType->getBaseElementType() << std::endl;
         
         // 计算结果类型
         Type* resultType;
@@ -596,18 +583,26 @@ std::any SysYIRGenerator::visitUnaryExp(SysYParser::UnaryExpContext *ctx)
                     UnaryInst* fneg = builder.createFNegInst(operand);
                     return static_cast<Value*>(fneg);
                 }
+                else {
+                    // 尝试将操作数转换为i32类型再取负
+                    operand = tryAutoCast(operand, Type::getI32Type());
+                    UnaryInst* neg = builder.createNegInst(operand);
+                    return static_cast<Value*>(neg);
+                }
             }
         }
 
         else if (op == "!")
         {
-            //只要把true_target和false_target交换位置，就可以实现取反，因为没有bool类型
-            cerr << "poccess not operator" << endl;
-            auto true_target = builder.getTrueTarget();
-            auto false_target = builder.getFalseTarget();
-            builder.popTF();
-            builder.pushTF(false_target, true_target);
-            return operand;
+            // 对操作数进行解引用和类型转换
+            operand = derefIfPointer(operand);
+            operand = tryAutoCast(operand, Type::getI1Type());
+
+            // 创建逻辑取反指令：result = operand == false
+            Value* falseValue = ConstantValue::get(false);  // i1 类型的 false
+            Value* notResult = builder.createICmpEQInst(operand, falseValue, "not_result");
+
+            return notResult;
         }
         else
         {
@@ -817,7 +812,7 @@ std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
         if (result.type() == typeid(Value*)) {
             val = std::any_cast<Value*>(result);
         } else {
-            std::cerr << "visitLOrExp returned type: " << result.type().name() << std::endl;
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "visitLOrExp returned type: " + std::string(result.type().name()));
             throw std::runtime_error("visitLOrExp returned non-Value* type");
         }
 
@@ -825,7 +820,6 @@ std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
             throw std::runtime_error("visitLOrExp returned null Value*");
         }
 
-        std::cerr << "Condition value type: " << (val->getType() ? val->getType()->kind : -1) << std::endl;
 
         // 如果是指针类型，需要先加载值
         val = derefIfPointer(val);
@@ -835,8 +829,8 @@ std::any SysYIRGenerator::visitCond(SysYParser::CondContext *ctx)
     }
     catch (const std::bad_any_cast &e)
     {
-        std::cerr << "Failed to cast result to Value*: " << e.what() << std::endl;
-        std::cerr << "Result type: " << result.type().name() << std::endl;
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "Failed to cast result to Value*: " + std::string(e.what()));
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "Result type: " + std::string(result.type().name()));
         throw;
     }
 }
@@ -874,32 +868,68 @@ std::any SysYIRGenerator::visitLOrExp(SysYParser::LOrExpContext *ctx)
 
     auto *func = builder.getBasicBlock()->getParent();
     auto rhsBB = std::make_unique<BasicBlock>("lor.rhs." + std::to_string(currentOrID));
-    BasicBlock *rhsPtr = rhsBB.get();
+    auto mergeBB = std::make_unique<BasicBlock>("lor.merge." + std::to_string(currentOrID));
+    auto mergeTrueBB = std::make_unique<BasicBlock>("lor.merge_true." + std::to_string(currentOrID));
 
-    // 处理左侧表达式
-    builder.pushTF(builder.getTrueTarget(), rhsPtr);
+    BasicBlock *rhsPtr = rhsBB.get();
+    BasicBlock *mergePtr = mergeBB.get();
+    BasicBlock *mergeTruePtr = mergeTrueBB.get();
+
+    // 获取当前的true/false目标
+    auto *originalTrueTarget = builder.getTrueTarget();
+    auto *originalFalseTarget = builder.getFalseTarget();
+
+    // 计算左侧表达式，如果为真跳转到merge_true，为假跳转到rhs
+    builder.pushTF(mergeTruePtr, rhsPtr);
     Value *lhs = std::any_cast<Value *>(ctx->lOrExp()->accept(this));
-    // 重新获取目标块，因为可能在访问过程中被修改
-    auto *trueTarget = builder.getTrueTarget();
-    auto *falseTarget = builder.getFalseTarget();
     builder.popTF();
 
     lhs = derefIfPointer(lhs);
-    // 确保 lhs 是 i1 类型
     lhs = tryAutoCast(lhs, Type::getI1Type());
 
-    // 条件跳转
+    // 条件跳转：如果左侧为真，跳转到merge_true；否则跳转到右侧表达式
     std::vector<Value*> emptyArgs;
-    builder.createCondBrInst(lhs, trueTarget, falseTarget, emptyArgs, emptyArgs);
-    auto *curBB = builder.getBasicBlock();
-    curBB->addSuccessor(trueTarget);
-    curBB->addSuccessor(falseTarget);
-    trueTarget->addPredecessor(curBB);
-    falseTarget->addPredecessor(curBB);
+    builder.createCondBrInst(lhs, mergeTruePtr, rhsPtr, emptyArgs, emptyArgs);
+    auto *lhsBB = builder.getBasicBlock();
+    lhsBB->addSuccessor(mergeTruePtr);
+    lhsBB->addSuccessor(rhsPtr);
+    mergeTruePtr->addPredecessor(lhsBB);
+    rhsPtr->addPredecessor(lhsBB);
+
+    // 创建merge_true块：直接跳转到merge
+    func->addBasicBlock(std::move(mergeTrueBB));
+    builder.setPosition(mergeTruePtr, mergeTruePtr->begin());
+    builder.createUncondBrInst(mergePtr, emptyArgs);
+    mergeTruePtr->addSuccessor(mergePtr);
+    mergePtr->addPredecessor(mergeTruePtr);
+
     // 处理右侧表达式
     func->addBasicBlock(std::move(rhsBB));
     builder.setPosition(rhsPtr, rhsPtr->begin());
-    return ctx->lAndExp()->accept(this);
+
+    // 右侧表达式计算完后跳转到merge
+    Value *rhs = std::any_cast<Value *>(ctx->lAndExp()->accept(this));
+    rhs = derefIfPointer(rhs);
+    rhs = tryAutoCast(rhs, Type::getI1Type());
+
+    // 获取当前实际所在的基本块（可能因为嵌套表达式而改变）
+    BasicBlock *actualRhsEndBlock = builder.getBasicBlock();
+
+    builder.createUncondBrInst(mergePtr, emptyArgs);
+    actualRhsEndBlock->addSuccessor(mergePtr);
+    mergePtr->addPredecessor(actualRhsEndBlock);
+
+    // 创建merge块：使用PHI节点合并结果
+    func->addBasicBlock(std::move(mergeBB));
+    builder.setPosition(mergePtr, mergePtr->begin());
+
+    // 创建PHI节点：从merge_true来的是true，从实际的rhs结束块来的是rhs的值
+    Value *trueValue = ConstantValue::get(true);
+    auto phi = builder.createPhiInst(Type::getI1Type(), "lor.result." + std::to_string(currentOrID));
+    phi->addIncoming(trueValue, mergeTruePtr);
+    phi->addIncoming(rhs, actualRhsEndBlock);
+
+    return static_cast<Value*>(phi);
 }
 
 /**
@@ -924,27 +954,68 @@ std::any SysYIRGenerator::visitLAndExp(SysYParser::LAndExpContext *ctx)
 
     auto *func = builder.getBasicBlock()->getParent();
     auto rhsBB = std::make_unique<BasicBlock>("land.rhs." + std::to_string(currentAndID));
-    BasicBlock *rhsPtr = rhsBB.get();
-    // 处理左侧表达式
-    builder.pushTF(rhsPtr, builder.getFalseTarget());
-    Value *lhs = std::any_cast<Value *>(ctx->lAndExp()->accept(this));
-    // 重新获取目标块，因为可能在访问过程中被修改
-    auto *trueTarget = builder.getTrueTarget();
-    auto *falseTarget = builder.getFalseTarget();
-    builder.popTF();
-    lhs = derefIfPointer(lhs);
-    // 确保 lhs 是 i1 类型
-    lhs = tryAutoCast(lhs, Type::getI1Type());
-    builder.createCondBrInst(lhs, trueTarget, falseTarget,{},{});
-    auto *curBB = builder.getBasicBlock();
-    curBB->addSuccessor(trueTarget);
-    curBB->addSuccessor(falseTarget);
-    trueTarget->addPredecessor(curBB);
-    falseTarget->addPredecessor(curBB);
+    auto mergeBB = std::make_unique<BasicBlock>("land.merge." + std::to_string(currentAndID));
+    auto mergeFalseBB = std::make_unique<BasicBlock>("land.merge_false." + std::to_string(currentAndID));
 
+    BasicBlock *rhsPtr = rhsBB.get();
+    BasicBlock *mergePtr = mergeBB.get();
+    BasicBlock *mergeFalsePtr = mergeFalseBB.get();
+
+    // 获取当前的true/false目标
+    auto *originalTrueTarget = builder.getTrueTarget();
+    auto *originalFalseTarget = builder.getFalseTarget();
+
+    // 计算左侧表达式，如果为假跳转到merge_false，为真跳转到rhs
+    builder.pushTF(rhsPtr, mergeFalsePtr);
+    Value *lhs = std::any_cast<Value *>(ctx->lAndExp()->accept(this));
+    builder.popTF();
+
+    lhs = derefIfPointer(lhs);
+    lhs = tryAutoCast(lhs, Type::getI1Type());
+
+    // 条件跳转：如果左侧为真，跳转到右侧表达式；否则跳转到merge_false
+    std::vector<Value*> emptyArgs;
+    builder.createCondBrInst(lhs, rhsPtr, mergeFalsePtr, emptyArgs, emptyArgs);
+    auto *lhsBB = builder.getBasicBlock();
+    lhsBB->addSuccessor(rhsPtr);
+    lhsBB->addSuccessor(mergeFalsePtr);
+    rhsPtr->addPredecessor(lhsBB);
+    mergeFalsePtr->addPredecessor(lhsBB);
+
+    // 创建merge_false块：直接跳转到merge
+    func->addBasicBlock(std::move(mergeFalseBB));
+    builder.setPosition(mergeFalsePtr, mergeFalsePtr->begin());
+    builder.createUncondBrInst(mergePtr, emptyArgs);
+    mergeFalsePtr->addSuccessor(mergePtr);
+    mergePtr->addPredecessor(mergeFalsePtr);
+
+    // 处理右侧表达式
     func->addBasicBlock(std::move(rhsBB));
     builder.setPosition(rhsPtr, rhsPtr->begin());
-    return ctx->eqExp()->accept(this);
+
+    // 右侧表达式计算完后跳转到merge
+    Value *rhs = std::any_cast<Value *>(ctx->eqExp()->accept(this));
+    rhs = derefIfPointer(rhs);
+    rhs = tryAutoCast(rhs, Type::getI1Type());
+
+    // 获取当前实际所在的基本块（可能因为嵌套表达式而改变）
+    BasicBlock *actualRhsEndBlock = builder.getBasicBlock();
+
+    builder.createUncondBrInst(mergePtr, emptyArgs);
+    actualRhsEndBlock->addSuccessor(mergePtr);
+    mergePtr->addPredecessor(actualRhsEndBlock);
+
+    // 创建merge块：使用PHI节点合并结果
+    func->addBasicBlock(std::move(mergeBB));
+    builder.setPosition(mergePtr, mergePtr->begin());
+
+    // 创建PHI节点：从merge_false来的是false，从实际的rhs结束块来的是rhs的值
+    Value *falseValue = ConstantValue::get(false);
+    auto phi = builder.createPhiInst(Type::getI1Type(), "land.result." + std::to_string(currentAndID));
+    phi->addIncoming(falseValue, mergeFalsePtr);
+    phi->addIncoming(rhs, actualRhsEndBlock);
+
+    return static_cast<Value*>(phi);
 }
 
 /**

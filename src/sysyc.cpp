@@ -7,15 +7,14 @@
 #include "MIROptimizer.h"
 #include "IROptimizer.h"
 #include "ARMInstructionSet.h"
-#include "ARMRegisterInfo.h"
 #include "ARMInstruction.h"
 #include "ARMInstrSelect.h"
 #include "ARMAsmPrinter.h"
 #include "passes/ARMRegisterAllocator.h"
-#include "ARMOptimizer.h"
+#include "ARMOptimizationManager.h"
 #include "Debug.h"
 #include "SysYIRGenerator.h"
-#include "utils/VirtualRegister.h"
+#include "Register.h"
 #include <cstdlib>
 #include <fstream>
 #include <getopt.h>
@@ -35,7 +34,6 @@ static string argInputFile;
 static string argOutputFile;
 static string argLogFile;
 static bool   argDebug = false;
-static bool   argVerbose = false;
 static string baseFileName; // 用于存储输入文件的基本名称（不包含扩展名）
 static fs::path outputDir;  // 用于存储输出目录路径
 static bool   argNoOutputDir = false; // 禁用创建输出目录
@@ -88,7 +86,6 @@ bool ensureDirectoryExists(const fs::path& dir) {
             return true;
         }
 
-        Utils::Debug::info("Creating directory: " + dir.string());
         return fs::create_directory(dir);
     } catch (const std::exception& e) {
         Utils::Debug::error("Error creating directory " + dir.string() + ": " + e.what());
@@ -139,10 +136,8 @@ void parseArgs(int argc, char **argv)
             argOutputFile = optarg;
             break;
         case 'd':
-            argDebug = true;
-            break;
         case 'v':
-            argVerbose = true;
+            argDebug = true;
             break;
         case 'l':
             argLogFile = optarg;
@@ -180,37 +175,36 @@ void parseArgs(int argc, char **argv)
     
     // 提取基本文件名
     baseFileName = extractBaseFileName(argInputFile);
-    Utils::Debug::info("Base file name: " + baseFileName);
     
     // 创建输出目录（如果不禁用）
     if (!argNoOutputDir) {
-        outputDir = fs::path(baseFileName);
+        // 检查是否为testdata下的文件，如果是则保持目录结构
+        if (argInputFile.find("testdata/") == 0) {
+            // 提取testdata/之后的路径部分
+            string relativePath = argInputFile.substr(9); // 去掉"testdata/"前缀
+            fs::path inputPath(relativePath);
+            string category = inputPath.parent_path().string(); // 如"performance"、"functional"等
+            outputDir = fs::path(category) / baseFileName;
+        } else {
+            // 非testdata文件，使用原有逻辑
+            outputDir = fs::path(baseFileName);
+        }
+
         if (!ensureDirectoryExists(outputDir)) {
             cerr << "Error: Failed to create output directory: " << outputDir << endl;
             exit(EXIT_FAILURE);
         }
-        Utils::Debug::info("Output directory: " + outputDir.string());
     } else {
         // 使用当前目录作为输出目录
         outputDir = fs::path(".");
-        Utils::Debug::info("Using current directory for output (--no-output-dir)");
     }
 }
 
 void setupDebug()
 {
-    // 设置调试级别
-    if (argVerbose)
-    {
-        Utils::Debug::setDebugLevel(Utils::DebugLevel::VERBOSE);
-    }
-    else if (argDebug)
+    if (argDebug)
     {
         Utils::Debug::setDebugLevel(Utils::DebugLevel::DEBUG);
-    }
-    else
-    {
-        Utils::Debug::setDebugLevel(Utils::DebugLevel::INFO);
     }
 
     // 设置日志文件
@@ -218,13 +212,12 @@ void setupDebug()
     {
         Utils::Debug::setLogFile(argLogFile);
     }
-    else if (argDebug || argVerbose) // 只在启用调试或详细模式时自动创建日志文件
+    else if (argDebug) // 只在启用调试或详细模式时自动创建日志文件
     {
         // 如果没有指定日志文件，但启用了调试，使用默认的日志文件名
         fs::path logPath = outputDir / (baseFileName + ".log");
         string defaultLogFile = logPath.string();
         Utils::Debug::setLogFile(defaultLogFile);
-        Utils::Debug::info("Using default log file: " + defaultLogFile);
     }
 
     // 如果有输出文件，禁用控制台调试输出（避免混淆）
@@ -251,7 +244,6 @@ void writeOutput(const string &content)
         }
         fout << content << endl;
         fout.close();
-        Utils::Debug::info("Output written to: " + argOutputFile);
     }
 }
 
@@ -292,12 +284,10 @@ void writeToFile(const string &content, const string &fileName)
             }
             fout << content << endl;
             fout.close();
-            Utils::Debug::info("Output written to: " + argOutputFile);
             return;
         }
         
         // 如果不是最后阶段，则跳过中间文件的生成
-        Utils::Debug::debug("Skipping intermediate output file: " + fileName);
         return;
     }
     
@@ -309,9 +299,9 @@ void writeToFile(const string &content, const string &fileName)
         Utils::Debug::error("Failed to open output file: " + filePath.string());
         return;
     }
+    
     fout << content << endl;
     fout.close();
-    Utils::Debug::info("Output written to: " + filePath.string());
 }
 
 int main(int argc, char **argv)
@@ -319,16 +309,12 @@ int main(int argc, char **argv)
     parseArgs(argc, argv);
     setupDebug();
 
-    // 初始化虚拟寄存器管理器
-    VirtualRegisterManager::initialize();
+    // 初始化寄存器管理器
+    RegisterManager::initialize();
 
-    Utils::Debug::info("SysY Compiler started");
-    Utils::Debug::info("Input file: " + argInputFile);
     if (!argStopAfter.empty())
     {
-        Utils::Debug::info("Stop after: " + argStopAfter);
     }
-    Utils::Debug::info("优化级别: " + to_string(optLevel));
 
     // 检查是否为失败的测试用例，如果是则直接返回错误
     std::set<std::string> failedTests = {
@@ -378,33 +364,27 @@ int main(int argc, char **argv)
         Utils::Debug::error("Failed to open file: " + argInputFile);
         return EXIT_FAILURE;
     }
-    Utils::Debug::debug("Input file opened successfully");
 
     try
     {
         // parse sysy source to AST
-        Utils::Debug::info("Starting lexical and syntax analysis...");
         ANTLRInputStream  input(fin);
         SysYLexer         lexer(&input);
         CommonTokenStream tokens(&lexer);
         SysYParser        parser(&tokens);
         auto              moduleAST = parser.module();
-        Utils::Debug::info("AST generation completed");
 
         if (argStopAfter == "ast")
         {
-            Utils::Debug::info("Stopping after AST generation");
             writeOutput(moduleAST->toStringTree(true));
             Utils::Debug::cleanup();
             return EXIT_SUCCESS;
         }
 
         // visit AST to generate IR
-        Utils::Debug::info("Starting IR generation...");
         SysYIRGenerator generator;
         generator.visitModule(moduleAST);
         auto moduleIR = generator.get();
-        Utils::Debug::info("IR generation completed");
 
         // 生成并保存IR文件
         ostringstream irStream;
@@ -414,10 +394,8 @@ int main(int argc, char **argv)
 
          if (argStopAfter == "ir")
          {
-             Utils::Debug::info("Stopping after IR generation");
             if (!argOutputFile.empty() && argNoOutputDir) {
                 // 在--no-output-dir模式下，如果指定了-o参数，则已通过writeToFile写入
-                Utils::Debug::info("Final output written to: " + argOutputFile);
             } else {
                 writeOutput(irOutput);
             }
@@ -429,16 +407,13 @@ int main(int argc, char **argv)
         ostringstream optIrStream;
         if (optLevel & OPT_IR)
         {
-            Utils::Debug::info("Starting IR optimization...");
             IRpass::IROptimizer optimizer;
             bool optimized = optimizer.optimize(moduleIR);
             if (optimized)
             {
-                 Utils::Debug::info("IR optimization completed - transformations applied");
             }
             else
             {
-                 Utils::Debug::info("IR optimization completed - no transformations needed");
             }
             
             // 生成并保存优化后的IR文件
@@ -448,7 +423,6 @@ int main(int argc, char **argv)
         }
         else
         {
-            Utils::Debug::info("IR optimization skipped (disabled)");
             moduleIR->print(optIrStream); // 即使没优化也生成文件，内容与原IR相同
             string optIrOutput = optIrStream.str();
             writeToFile(optIrOutput, baseFileName + ".opt.ir");
@@ -456,10 +430,8 @@ int main(int argc, char **argv)
 
         if (argStopAfter == "opt-ir")
         {
-            Utils::Debug::info("Stopping after IR optimization");
             if (!argOutputFile.empty() && argNoOutputDir) {
                 // 在--no-output-dir模式下，如果指定了-o参数，则已通过writeToFile写入
-                Utils::Debug::info("Final output written to: " + argOutputFile);
             } else {
                 writeOutput(optIrStream.str());
             }
@@ -468,7 +440,6 @@ int main(int argc, char **argv)
         }
 
         // 生成MIR
-        Utils::Debug::info("Converting IR to MIR...");
         MIR::MIRBuilder mirBuilder;
         auto machineModule = mirBuilder.lowerModule(moduleIR);
         
@@ -483,15 +454,11 @@ int main(int argc, char **argv)
 
         // MIR优化
         if (optLevel & OPT_MIR) {
-            Utils::Debug::info("Starting MIR optimization...");
             MIR::MIROptimizer mirOptimizer;
+            mirOptimizer.setStatisticsEnabled(true);  // 启用统计信息
             mirOptimizer.optimize(machineModule.get());
-            Utils::Debug::info("MIR optimization completed");
-        } else {
-            Utils::Debug::info("MIR optimization skipped (disabled)");
         }
 
-        Utils::Debug::info("MIR generation completed successfully");
 
         // 生成并保存优化后的MIR文件
         string optMirOutput = machineModule->toString();
@@ -499,10 +466,8 @@ int main(int argc, char **argv)
 
         if (argStopAfter == "mir")
         {
-            Utils::Debug::info("Stopping after MIR generation");
             if (!argOutputFile.empty() && argNoOutputDir) {
                 // 在--no-output-dir模式下，如果指定了-o参数，则已通过writeToFile写入
-                Utils::Debug::info("Final output written to: " + argOutputFile);
             } else {
                 writeOutput(mirOutput);
             }
@@ -512,10 +477,8 @@ int main(int argc, char **argv)
         
         if (argStopAfter == "opt-mir")
         {
-            Utils::Debug::info("Stopping after optimized MIR generation");
             if (!argOutputFile.empty() && argNoOutputDir) {
                 // 在--no-output-dir模式下，如果指定了-o参数，则已通过writeToFile写入
-                Utils::Debug::info("Final output written to: " + argOutputFile);
             } else {
                 writeOutput(optMirOutput);
             }
@@ -524,7 +487,6 @@ int main(int argc, char **argv)
         }
 
         // 指令选择
-        Utils::Debug::info("Performing ARM instruction selection...");
         Target::ARM::ARMInstrSelect instrSelect;
         auto armModule = instrSelect.select(machineModule.get());
         
@@ -533,28 +495,46 @@ int main(int argc, char **argv)
             throw std::runtime_error("ARM instruction selection failed");
         }
 
-        Utils::Debug::info("Calculating local variables stack layout...");
+
+        // 创建ARM优化管理器
+        Target::ARM::ARMOptimizationManager armOptManager;
+
+        // 生成指令调度前的ARM汇编代码（指令选择后，包含虚拟寄存器）
+        std::stringstream preScheduleAsmStream;
+        Target::ARM::ARMAsmPrinter preScheduleAsmPrinter(preScheduleAsmStream);
+        preScheduleAsmPrinter.printARMModule(armModule.get());
+        std::string preScheduleAsmCode = preScheduleAsmStream.str();
+
+        // 保存指令调度前的汇编代码
+        writeToFile(preScheduleAsmCode, baseFileName + ".pre-schedule.s");
+
+        // 1. 寄存器分配前优化（包括指令调度）
+        if (optLevel & OPT_ASM) {
+            Utils::Debug::debug("开始ARM寄存器分配前优化");
+            bool preOptSuccess=false;
+            preOptSuccess = armOptManager.runPreRegAllocOptimization(armModule.get(), 1);
+            if (!preOptSuccess) {
+                Utils::Debug::warn("ARM寄存器分配前优化部分失败，继续执行");
+            }
+        }
+
+        // 生成指令调度后的ARM汇编代码（寄存器分配前，包含虚拟寄存器）
+        std::stringstream postScheduleAsmStream;
+        Target::ARM::ARMAsmPrinter postScheduleAsmPrinter(postScheduleAsmStream);
+        postScheduleAsmPrinter.printARMModule(armModule.get());
+        std::string postScheduleAsmCode = postScheduleAsmStream.str();
+
+        // 保存指令调度后的汇编代码
+        writeToFile(postScheduleAsmCode, baseFileName + ".post-schedule.s");
+
+        {
+        // 2. ReplaceAllocas（RA前）：vreg → FrameIndex
         for (auto& func : armModule->getFunctions()) {
             if (!func->getExternal()) {
-                // 调用ARMModule的栈布局计算方法
-                armModule->calculateLocalVarLayout(func.get());
                 armModule->ReplaceAllocas(func.get());
             }
         }
-        Utils::Debug::info("Local variables stack layout calculation completed");
-        
-        // 添加ARM指令级优化
-        // if (optLevel & OPT_ASM) {
-        //     Utils::Debug::info("Starting ARM instruction-level optimization...");
-        //     Target::ARM::ARMOptimizer armOptimizer;
-        //     armOptimizer.optimize(armModule.get());
-        //     Utils::Debug::info("ARM instruction-level optimization completed");
-        // } else {
-        //     Utils::Debug::info("ARM instruction-level optimization skipped (disabled)");
-        // }
-        
         // 寄存器分配
-        Utils::Debug::info("Starting register allocation...");
         Target::ARM::ARMRegisterAllocator regAllocator;
         bool regAllocSuccess = true;
         
@@ -562,57 +542,76 @@ int main(int argc, char **argv)
         for (auto& func : armModule->getFunctions()) {
             // 仅对非外部函数执行寄存器分配
             if (!func->getExternal()) {
-                Utils::Debug::debug("Allocating registers for function: " + func->getName());
                 regAllocSuccess &= regAllocator.runOnFunction(func.get());
                 if (!regAllocSuccess) {
-                    Utils::Debug::info("Register allocation failed for function: " + func->getName());
                 }
             }
         }
         
         if (!regAllocSuccess) {
-            Utils::Debug::info("Some functions failed during register allocation");
-        } else {
-            Utils::Debug::info("Register allocation completed successfully");
         }
-        
-        // 计算栈布局
-        Utils::Debug::info("Calculating stack layout...");
+       
+
+        // 2. calculateStackLayout（RA后）：根据spill/locals最终大小，计算所有FrameIndex的真实偏移
         for (auto& func : armModule->getFunctions()) {
             if (!func->getExternal()) {
-                // 调用ARMModule的栈布局计算方法
                 armModule->calculateStackLayout(func.get());
             }
         }
-        Utils::Debug::info("Stack layout calculation completed");
+
+        // 3. resolveSpillSlots（RA后）：SPILL_SLOT → [fp, offset]
+        for (auto& func : armModule->getFunctions()) {
+            if (!func->getExternal()) {
+                armModule->resolveSpillSlots(func.get());
+            }
+        }
+
+        // 4. resolveFrameIndices（RA后）：FrameIndex → [fp, offset]
+        for (auto& func : armModule->getFunctions()) {
+            if (!func->getExternal()) {
+                armModule->resolveFrameIndices(func.get());
+            }
+        }
+
+        //CallerSavedReg
         for (auto& func : armModule->getFunctions()) {
             if (!func->getExternal()) {
                 // 调用ARMModule的栈布局计算方法
-                armModule->addCallerSaved_and_adjustLocalVariable(func.get());
+                armModule->addCallerSaved(func.get());
             }
         }
-        
-        // 生成ARM汇编代码
-        Utils::Debug::info("Generating ARM assembly code...");
+        }
+
+        // 3. 寄存器分配后优化
+        if (optLevel & OPT_ASM) {
+            Utils::Debug::debug("开始ARM寄存器分配后优化");
+            bool postOptSuccess = armOptManager.runPostRegAllocOptimization(armModule.get(), 1);
+            if (!postOptSuccess) {
+                Utils::Debug::warn("ARM寄存器分配后优化部分失败，继续执行");
+            }
+
+            // 输出优化统计信息
+            if (optLevel >= 2) {
+                Utils::Debug::debug(armOptManager.getOptimizationStats());
+            }
+        }
+
+        // 生成指令调度后的ARM汇编代码（物理寄存器）
         std::stringstream asmStream;
         Target::ARM::ARMAsmPrinter asmPrinter(asmStream);
         asmPrinter.printARMModule(armModule.get());
         std::string asmCode = asmStream.str();
-        
+
         // 输出寄存器宽度统计信息
-        Utils::Debug::info("=== 寄存器宽度统计信息 ===");
         armModule->printRegWidthStats();
-        Utils::Debug::info("=========================");
-        
-        // 保存汇编代码
+
+        // 保存指令调度后的汇编代码
         writeToFile(asmCode, baseFileName + ".s");
         
         if (argStopAfter == "asm")
         {
-            Utils::Debug::info("Stopping after assembly generation");
             if (!argOutputFile.empty() && argNoOutputDir) {
                 // 在--no-output-dir模式下，如果指定了-o参数，则已通过writeToFile写入
-                Utils::Debug::info("Final output written to: " + argOutputFile);
             } else if (!argOutputFile.empty()) {
                 writeOutput(asmCode);
             }
@@ -621,15 +620,14 @@ int main(int argc, char **argv)
         }
         
         // 汇编代码优化
-        std::string optAsmCode = asmCode; // 默认情况下，复制原始汇编代码
+        std::stringstream asmOptStream;
+        Target::ARM::ARMAsmPrinter asmOptPrinter(asmOptStream);
+        asmOptPrinter.printARMModule(armModule.get());
+        std::string optAsmCode = asmOptStream.str();
         
         if (optLevel & OPT_ASM) {
-            Utils::Debug::info("Starting assembly optimization...");
             // 这里可以添加汇编优化的实现
             // 目前先简单复制原始汇编代码
-            Utils::Debug::info("Assembly optimization completed");
-        } else {
-            Utils::Debug::info("Assembly optimization skipped (disabled)");
         }
         
         // 保存优化后的汇编代码
@@ -637,10 +635,8 @@ int main(int argc, char **argv)
         
         if (argStopAfter == "opt-s")
         {
-            Utils::Debug::info("Stopping after optimized assembly generation");
             if (!argOutputFile.empty() && argNoOutputDir) {
                 // 在--no-output-dir模式下，如果指定了-o参数，则已通过writeToFile写入
-                Utils::Debug::info("Final output written to: " + argOutputFile);
             } else if (!argOutputFile.empty()) {
                 writeOutput(optAsmCode);
             }
@@ -654,7 +650,6 @@ int main(int argc, char **argv)
             // 如果用户指定了输出文件，则使用该文件，否则使用自动生成的文件名
             if (!argOutputFile.empty() && argNoOutputDir) {
                 // 在--no-output-dir模式下，如果指定了-o参数，则已通过writeToFile写入
-                Utils::Debug::info("Final output written to: " + argOutputFile);
             } else if (!argOutputFile.empty()) {
                 writeOutput(optAsmCode);
             }
@@ -675,7 +670,6 @@ int main(int argc, char **argv)
         return EXIT_FAILURE;
     }
 
-    Utils::Debug::info("Compilation completed successfully");
     Utils::Debug::cleanup();
     return EXIT_SUCCESS;
 }

@@ -26,11 +26,15 @@ namespace ARM
 // 操作码名称映射
 const std::unordered_map<Opcode, std::string> InstructionSet::opcodeNames = {
     // 1. 核心整数指令
-    { Opcode::ADD, "ADD" }, { Opcode::SUB, "SUB" }, { Opcode::MUL, "MUL" }, { Opcode::SDIV, "SDIV" },
+    { Opcode::ADD, "ADD" }, { Opcode::SUB, "SUB" }, { Opcode::MUL, "MUL" }, { Opcode::MADD, "MADD" }, { Opcode::SDIV, "SDIV" },
     { Opcode::MOV, "MOV" }, {Opcode::NEG, "NEG" },
+    // 位运算指令
+    { Opcode::AND, "AND" }, { Opcode::ORR, "ORR" }, { Opcode::EOR, "EOR" },
+    // 位移指令
+    { Opcode::LSL, "lsl" }, { Opcode::LSR, "lsr" }, { Opcode::ASR, "asr" },
     { Opcode::MOVZ, "MOVZ" }, { Opcode::MOVK, "MOVK" }, { Opcode::MOVN, "MOVN" },
     { Opcode::LDR, "LDR" },
-    { Opcode::STR, "STR" }, { Opcode::CMP, "CMP" }, { Opcode::CSET, "CSET" }, { Opcode::CBNZ, "CBNZ" },
+    { Opcode::STR, "STR" }, { Opcode::CMP, "CMP" }, { Opcode::CSET, "CSET" }, { Opcode::CSEL, "CSEL" }, { Opcode::CBNZ, "CBNZ" },
 
     // 2. 控制流指令
     { Opcode::B, "B" }, { Opcode::BCOND, "B.cond" }, // 占位符，实际使用时会被替换
@@ -42,6 +46,9 @@ const std::unordered_map<Opcode, std::string> InstructionSet::opcodeNames = {
 
     // 4. 内存与栈操作
     { Opcode::LDP, "LDP" }, { Opcode::STP, "STP" }, { Opcode::ADRP, "ADRP" },
+
+    // 4.5. 预取指令 (ARM64)
+    { Opcode::PRFM, "prfm" },
 
     // 5. NEON向量指令
     { Opcode::LD1, "LD1" }, { Opcode::ST1, "ST1" }, { Opcode::VFADD, "FADD" }, // 向量版本
@@ -79,46 +86,6 @@ std::string InstructionSet::getConditionCodeName(ConditionCode cond)
     return it->second;
 }
 
-bool InstructionSet::isFloatingPoint(Opcode op)
-{
-    switch (op)
-    {
-    case Opcode::FADD:
-    case Opcode::FSUB:
-    case Opcode::FMUL:
-    case Opcode::FDIV:
-    case Opcode::FABS:
-    case Opcode::FNEG:
-    case Opcode::FMOV:
-    case Opcode::FCMP:
-    case Opcode::FCVT:
-    case Opcode::FCVTZS:
-        return true;
-    default:
-        Utils::Debug::verbose("InstructionSet::isFloatingPoint中未分类的指令: " +
-                             std::to_string(static_cast<int>(op)));
-        return false;
-    }
-}
-
-bool InstructionSet::isVector(Opcode op)
-{
-    switch (op)
-    {
-    case Opcode::LD1:
-    case Opcode::ST1:
-    case Opcode::VFADD:
-    case Opcode::VFSUB:
-    case Opcode::VFMUL:
-    case Opcode::VFDIV:
-        return true;
-    default:
-        Utils::Debug::verbose("InstructionSet::isVector中未分类的指令: " +
-                             std::to_string(static_cast<int>(op)));
-        return false;
-    }
-}
-
 bool InstructionSet::isControlFlow(Opcode op)
 {
     switch (op)
@@ -131,8 +98,6 @@ bool InstructionSet::isControlFlow(Opcode op)
     case Opcode::RET:
         return true;
     default:
-        Utils::Debug::verbose("InstructionSet::isControlFlow中未分类的指令: " +
-                             std::to_string(static_cast<int>(op)));
         return false;
     }
 }
@@ -148,141 +113,10 @@ bool InstructionSet::isMemoryOperation(Opcode op)
     case Opcode::LD1:
     case Opcode::ST1:
     case Opcode::ADRP:
+    case Opcode::PRFM:
         return true;
     default:
-        Utils::Debug::verbose("InstructionSet::isMemoryOperation中未分类的指令: " +
-                             std::to_string(static_cast<int>(op)));
         return false;
-    }
-}
-bool InstructionSet::isArithmetic(Opcode op)
-{
-    switch (op)
-    {
-    case Opcode::ADD:
-    case Opcode::SUB:
-    case Opcode::MUL:
-    case Opcode::SDIV:
-    case Opcode::NEG:
-    case Opcode::MOV:
-    case Opcode::MOVZ:
-    case Opcode::MOVK:
-    case Opcode::MOVN:
-    case Opcode::CMP:
-    case Opcode::FADD:
-    case Opcode::FSUB:
-    case Opcode::FMUL:
-    case Opcode::FDIV:
-    case Opcode::FABS:
-    case Opcode::FNEG:
-    case Opcode::FMOV:
-    case Opcode::FCMP:
-    case Opcode::FCVT:
-    case Opcode::FCVTZS:
-    case Opcode::VFADD:
-    case Opcode::VFSUB:
-    case Opcode::VFMUL:
-    case Opcode::VFDIV:
-        return true;
-    default:
-        Utils::Debug::verbose("InstructionSet::isArithmetic中未分类的指令: " +
-                             std::to_string(static_cast<int>(op)));
-        return false;
-    }
-}
-
-bool InstructionSet::isConditionalBranch(Opcode op)
-{
-    return op == Opcode::BCOND || op == Opcode::CBZ || op == Opcode::CBNZ;
-}
-
-std::string InstructionSet::getConditionalBranchName(ConditionCode cond)
-{
-    return getBranchWithCondName(cond);
-}
-
-std::vector<AddressingMode> InstructionSet::getSupportedAddressingModes(Opcode op)
-{
-    if (op == Opcode::LDR || op == Opcode::STR)
-    {
-        return { AddressingMode::Immediate, AddressingMode::Register, AddressingMode::RegisterOffset, AddressingMode::PreIndex,
-            AddressingMode::PostIndex };
-    }
-    else if (op == Opcode::LDP || op == Opcode::STP)
-    {
-        return { AddressingMode::RegisterPair, AddressingMode::PreIndex, AddressingMode::PostIndex };
-    }
-    else if (isMemoryOperation(op))
-    {
-        return { AddressingMode::RegisterOffset };
-    }
-    else
-    {
-        return { AddressingMode::Register, AddressingMode::Immediate };
-    }
-}
-
-int InstructionSet::getDefaultOperandCount(Opcode op)
-{
-    switch (op)
-    {
-    // 三操作数指令
-    case Opcode::ADD:
-    case Opcode::SUB:
-    case Opcode::MUL:
-    case Opcode::SDIV:
-    case Opcode::FADD:
-    case Opcode::FSUB:
-    case Opcode::FMUL:
-    case Opcode::FDIV:
-    case Opcode::VFADD:
-    case Opcode::VFSUB:
-    case Opcode::VFMUL:
-    case Opcode::VFDIV:
-        return 3;
-
-    // 两操作数指令
-    case Opcode::CMP:
-    case Opcode::FCMP:
-    case Opcode::MOV:
-    case Opcode::FMOV:
-    case Opcode::FCVT:
-    case Opcode::FCVTZS:
-    case Opcode::FABS:
-    case Opcode::NEG:
-    case Opcode::FNEG:
-    case Opcode::CBZ:
-    case Opcode::CBNZ:
-    case Opcode::ADRP:
-        return 2;
-
-    // 一操作数指令
-    case Opcode::B:
-    case Opcode::BL:
-    case Opcode::RET:
-        return 1;
-
-    // 内存操作指令
-    case Opcode::LDR:
-    case Opcode::STR:
-        return 2; // 目标寄存器 + 内存地址表达式
-
-    // 内存配对操作指令
-    case Opcode::LDP:
-    case Opcode::STP:
-        return 3; // 两个目标寄存器 + 内存地址表达式
-
-    // 向量加载存储指令
-    case Opcode::LD1:
-    case Opcode::ST1:
-        return 2; // 向量寄存器 + 内存地址表达式
-
-    // 条件分支指令
-    case Opcode::BCOND:
-        return 1; // 只需要目标标签
-
-    default:
-        return 0; // 未知指令
     }
 }
 

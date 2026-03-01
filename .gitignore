@@ -39,6 +39,10 @@
 **/bin/
 **/lib/
 
+# 备份和临时文件夹
+backup/
+ignore/
+
 # 保留.gitkeep文件以保持目录结构
 !testdata/.gitkeep
 
@@ -57,6 +61,7 @@
 temp_file/log/
 temp_file/my_mid/
 temp_file/testLOG/
+*.actual
 # CMake生成文件
 **/CMakeCache.txt
 **/CMakeFiles/
@@ -67,12 +72,25 @@ temp_file/testLOG/
 **/compile_commands.json
 **/CPack*.cmake
 
+# Markdown文件规则
+*.md
+!doc/**/*.md
+!README.md
+
 # 其他
 .cache
 doxygen
 test_statistics.csv
+temp_file/test_results
 temp_file/test_results/test_output
+temp_file/test_results/gcc_performance_cache.txt
+temp_file/test_results/gcc_benchmark_statistics.csv
+temp_file/test_results/performance_statistics.csv
 
 # 例外规则
 !/.vscode*
 !sylib/libsysy.a
+
+*.json
+*.json.backup
+*.html

@@ -2,6 +2,12 @@
 #include "MIROptimizer.h"
 #include "Debug.h"
 #include "passes/MachinePeephole.h"
+#include "passes/ExpressionDecomposition.h"
+#include "passes/GlobalArrayAccessOptimization.h"
+#include "passes/DeadMachineInstructionElimination.h"
+#include "passes/MachineBlockMerging.h"
+#include "passes/MachineConstantFolding.h"
+#include "passes/RegisterCoalescing.h"
 #include <iostream>
 #include <algorithm>
 
@@ -19,13 +25,9 @@ bool MachineFunctionPass::run(MachineModule* module) {
         
         // 跳过外部函数
         if (func->getExternal()) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, 
-                           "Skipping external function: " + func->getName());
             continue;
         }
         
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, 
-                       "Running pass " + getName() + " on function: " + func->getName());
         
         if (runOnFunction(func)) {
             changed = true;
@@ -51,9 +53,6 @@ bool MachineBlockPass::run(MachineModule* module) {
         for (size_t j = 0; j < func->getBasicBlockCount(); ++j) {
             auto* bb = func->getBasicBlocks()[j].get();
             
-            DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_OPT, 
-                            "Running pass " + getName() + 
-                            " on basic block in function: " + func->getName());
             
             if (runOnBasicBlock(bb)) {
                 changed = true;
@@ -71,7 +70,6 @@ MIROptimizer::MIROptimizer()
       statisticsEnabled(false),
       optimizationLevel(0)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, "MIROptimizer created");
 }
 
 bool MIROptimizer::optimize(MachineModule* module) {
@@ -80,7 +78,6 @@ bool MIROptimizer::optimize(MachineModule* module) {
         return false;
     }
     
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT, "Starting MIR optimization");
     
     // 设置Pass
     setupPasses();
@@ -97,13 +94,9 @@ bool MIROptimizer::optimize(MachineModule* module) {
     // 运行所有启用的Pass
     for (auto& pass : passes) {
         if (!pass->isEnabled()) {
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, 
-                           "Skipping disabled pass: " + pass->getName());
             continue;
         }
         
-        DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT, 
-                      "Running pass: " + pass->getName());
         
         pass->setOptimizer(this);
         if (pass->run(module)) {
@@ -118,9 +111,6 @@ bool MIROptimizer::optimize(MachineModule* module) {
         printStatistics();
     }
     
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT, 
-                  "MIR optimization completed with " + 
-                  std::to_string(transformations) + " transformations");
     
     return changed;
 }
@@ -131,8 +121,6 @@ void MIROptimizer::addPass(std::unique_ptr<MIRPass> pass) {
     pass->setOptimizer(this);
     passes.push_back(std::move(pass));
     
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, 
-                   "Added pass: " + passes.back()->getName());
 }
 
 void MIROptimizer::enablePass(const std::string& passName) {
@@ -141,8 +129,6 @@ void MIROptimizer::enablePass(const std::string& passName) {
     for (auto& pass : passes) {
         if (pass->getName() == passName) {
             pass->setEnabled(true);
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, 
-                           "Enabled pass: " + passName);
             break;
         }
     }
@@ -154,8 +140,6 @@ void MIROptimizer::disablePass(const std::string& passName) {
     for (auto& pass : passes) {
         if (pass->getName() == passName) {
             pass->setEnabled(false);
-            DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, 
-                           "Disabled pass: " + passName);
             break;
         }
     }
@@ -164,50 +148,44 @@ void MIROptimizer::disablePass(const std::string& passName) {
 void MIROptimizer::clearPasses() {
     passes.clear();
     passEnabled.clear();
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, "Cleared all passes");
 }
 
 // 设置所有可用的Pass
 void MIROptimizer::setupPasses() {
     // 清空现有的Pass
     clearPasses();
-    
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT, 
-                  "Setting up optimization passes");
-    
+
+
     // 添加调试信息，打印MIR指令类型
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_OPT,
-                  "MIR optimization will be applied on machine instructions");
-    
-    // 添加所有可用的优化Pass
-    // 用户可以通过注释下面的代码来控制需要的优化
-    
-    // 1. 基本块级优化
-    // addPass(std::make_unique<DeadMachineInstructionElimination>()); // 死代码删除
-    addPass(std::make_unique<MachinePeephole>()); // 窥孔优化
-    
-    // 2. 函数级优化
-    // addPass(std::make_unique<MachineConstantFolding>()); // 常量折叠
-    // addPass(std::make_unique<MachineBlockMerging>()); // 基本块合并
-    
-    // 3. 寄存器分配相关优化
-    // addPass(std::make_unique<RegisterCoalescing>()); // 寄存器合并
-    
-    // 4. 控制流优化
-    // addPass(std::make_unique<MachineLoopOptimization>()); // 循环优化
-    
-    // 5. 其他高级优化
-    // addPass(std::make_unique<MachineInstructionCombine>()); // 指令合并
-    
-    // 注意：上面的Pass类需要实现后才能取消注释使用
+    //目前1+2+4+7得分最高。3和6实现有点问题。5是常量折叠，加上分数反而变低，暂时禁用。
+    // 启用优化Pass
+
+    // 1. 全局数组访存优化 - 消除冗余的全局数组地址计算
+    addPass(std::make_unique<GlobalArrayAccessOptimizationPass>());
+
+    // 2. 表达式分解优化 - 用于减少寄存器压力
+    addPass(std::make_unique<ExpressionDecompositionPass>());
+
+    // 3. 死代码消除 - 删除未使用的指令 (暂时禁用调试)
+    //addPass(std::make_unique<DeadMachineInstructionElimination>());
+
+    // 4. 基本块合并 - 减少跳转指令
+    addPass(std::make_unique<MachineBlockMerging>());
+
+    // 5. 机器级常量折叠 - 补充IR级别遗漏的常量计算
+    //addPass(std::make_unique<MachineConstantFolding>());
+
+    // 6. 寄存器合并 - 消除不必要的MOVE指令 (暂时禁用调试)
+    // addPass(std::make_unique<RegisterCoalescing>());
+
+    // 7. 窥孔优化 - 局部指令序列优化
+    addPass(std::make_unique<MachinePeephole>());
 }
 
 // 活跃变量分析信息访问
 const std::unordered_set<int>& MIROptimizer::getLiveVars(MachineFunction* func) {
     // 如果信息无效或不存在，重新计算
     if (liveVars.find(func) == liveVars.end() || !liveVarsValid[func]) {
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, 
-                       "Computing live variables for function: " + func->getName());
         
         // 这里应该实现活跃变量分析算法
         // 简单示例实现，实际需要更复杂的分析
@@ -222,8 +200,8 @@ const std::unordered_set<int>& MIROptimizer::getLiveVars(MachineFunction* func) 
                 
                 for (size_t k = 0; k < instr->getNumOperands(); ++k) {
                     auto& op = instr->getOperand(k);
-                    if (op.isVirtualRegister()) {
-                        result.insert(op.getVirtualReg());
+                    if (op.isAllocatedRegister()) {
+                        result.insert(op.getRegister());
                     }
                 }
             }
@@ -239,8 +217,6 @@ const std::unordered_set<int>& MIROptimizer::getLiveVars(MachineFunction* func) 
 void MIROptimizer::invalidateLiveVars(MachineFunction* func) {
     if (liveVarsValid.find(func) != liveVarsValid.end()) {
         liveVarsValid[func] = false;
-        DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, 
-                       "Invalidated live variables for function: " + func->getName());
     }
 }
 
@@ -265,7 +241,6 @@ void MIROptimizer::resetStatistics() {
         pass->resetStatistics();
     }
     
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_OPT, "Statistics reset");
 }
 
 } // namespace MIR

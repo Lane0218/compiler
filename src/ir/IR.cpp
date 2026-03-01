@@ -1,6 +1,6 @@
 #include "IR.h"
 #include "range.h"
-#include "utils/VirtualRegister.h"
+#include "Register.h"
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
@@ -16,6 +16,7 @@
 #include <vector>
 #include <iomanip>
 #include <cstring>
+#include "Debug.h"
 using namespace std;
 
 int tmp_num=0;
@@ -34,14 +35,14 @@ ostream &interleave(ostream &os, const T &container, const string sep = ", ") {
 }
 
 static inline ostream &printVarName(ostream &os, const Value *var) {
-  if (dyncast<GlobalValue>(var)) {
+  if (dyncast<GlobalValue>(var) || dyncast<Function>(var)) {
     return os << '@' << var->getName();
   } else {
     // 对于IR层的虚拟寄存器，使用新的格式化器
     try {
       int regId = std::stoi(var->getName());
-      if (VirtualRegisterManager::isIRRegister(regId)) {
-        return os << VRegPrinter::formatVReg(regId);
+      if (RegisterManager::isIRRegister(regId)) {
+        return os << RegPrinter::formatVReg(regId);
       }
     } catch (...) {
       // 如果转换失败，使用原来的格式
@@ -200,37 +201,66 @@ FunctionType *FunctionType::get(Type *returnType,
   return result.first->get();
 }
 
+ArrayType *ArrayType::get(Type *elemType, const std::vector<size_t> &dims) {
+  // 使用静态缓存避免重复创建相同的ArrayType
+  static std::set<std::unique_ptr<ArrayType>> arrayTypes;
+
+  auto iter = std::find_if(arrayTypes.begin(), arrayTypes.end(),
+                          [&](const std::unique_ptr<ArrayType> &type) -> bool {
+                            return type->getBaseElementType() == elemType &&
+                                   type->getDimensions() == dims;
+                          });
+
+  if (iter != arrayTypes.end()) {
+    return iter->get();
+  }
+
+  auto type = new ArrayType(elemType, dims);
+  assert(type);
+  auto result = arrayTypes.emplace(type);
+  return result.first->get();
+}
+
 void Value::replaceAllUsesWith(Value *value) {
     if (!value) {
-        std::cerr << "[ERROR] replaceAllUsesWith: value parameter is null" << std::endl;
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_OPT, "replaceAllUsesWith: value parameter is null");
         return;
     }
-    
+
+    if (this == value) {
+        return;
+    }
+
+
     // 复制 uses 列表，避免迭代器失效
     std::vector<Use*> usesCopy(uses.begin(), uses.end());
-    
+
     for (auto use : usesCopy) {
         if (!use) {
-            std::cerr << "[WARNING] replaceAllUsesWith: null use found" << std::endl;
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "replaceAllUsesWith: null use found");
             continue;
         }
-        
+
         auto user = use->getUser();
         if (!user) {
-            std::cerr << "[WARNING] replaceAllUsesWith: null user found" << std::endl;
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_OPT, "replaceAllUsesWith: null user found");
             continue;
         }
-        if(user==value){
-          std::cout << "[SCCP] 跳过自引用替换: " << user->getName()
-          << " 已经是目标值" << std::endl;
-          continue;
+
+
+        // 检查是否会导致自引用
+        if (user == value) {
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_OPT, "检测到会导致自引用的替换，跳过");
+            continue;
         }
+
         try {
             user->setOperand(use->getIndex(), value);
         } catch (const std::exception& e) {
-            std::cerr << "[ERROR] replaceAllUsesWith: exception in setOperand: " << e.what() << std::endl;
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_OPT,
+                           "replaceAllUsesWith: exception in setOperand: " + std::string(e.what()));
         } catch (...) {
-            std::cerr << "[ERROR] replaceAllUsesWith: unknown exception in setOperand" << std::endl;
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_OPT, "replaceAllUsesWith: unknown exception in setOperand");
         }
     }
     uses.clear();
@@ -324,10 +354,17 @@ void BasicBlock::removeInstructionSafe(Instruction* inst) {
         return;
     }
     inst->deleted = true;
-    inst->dropAllUses();
-    for (int i = 0; i < inst->getNumOperands(); ++i) {
-        inst->setOperand(i, nullptr);
+
+    // 先清理操作数，再清理uses，避免重复删除
+    for (int i = inst->getNumOperands() - 1; i >= 0; --i) {
+        if (inst->getOperand(i)) {
+            inst->setOperand(i, nullptr);
+        }
     }
+
+    // 然后清理uses
+    inst->dropAllUses();
+
     instructions.remove_if([inst](const std::unique_ptr<Instruction>& ptr) {
         return ptr.get() == inst;
     });
@@ -431,6 +468,25 @@ void BinaryInst::print(std::ostream &os) const {
   case kRem:
     os << "srem";
     break;
+  // Bitwise operations
+  case kAnd:
+    os << "and";
+    break;
+  case kOr:
+    os << "or";
+    break;
+  case kXor:
+    os << "xor";
+    break;
+  case kShl:
+    os << "shl";
+    break;
+  case kAShr:
+    os << "ashr";
+    break;
+  case kLShr:
+    os << "lshr";
+    break;
   case kICmpEQ:
     os << "icmp eq";
     break;
@@ -503,17 +559,19 @@ void ReturnInst::print(std::ostream &os) const {
 void UncondBrInst::print(std::ostream &os) const {
   os << "br label %";
   printBlockName(os, getBlock());
-  auto args = getArguments();
-  auto b = args.begin(), e = args.end();
-  if (b != e) {
-    os << '(';
-    printOperand(os, *b);
-    for (auto arg : make_range(std::next(b), e)) {
-      os << ", ";
-      printOperand(os, arg);
-    }
-    os << ')';
-  }
+  // 在LLVM IR中，无条件跳转指令不应该带参数
+  // 参数传递通过PHI节点处理，所以这里不打印参数
+  // auto args = getArguments();
+  // auto b = args.begin(), e = args.end();
+  // if (b != e) {
+  //   os << '(';
+  //   printOperand(os, *b);
+  //   for (auto arg : make_range(std::next(b), e)) {
+  //     os << ", ";
+  //     printOperand(os, arg);
+  //   }
+  //   os << ')';
+  // }
 }
 
 void CondBrInst::print(std::ostream &os) const {
@@ -662,7 +720,7 @@ void PhiInst::print(std::ostream &os) const {
             os << blk->getName();  // 打印基本块名称
         } else {
             os << "nullptr_block";
-            std::cerr << "[PhiInst::print] incoming block #" << i << " is nullptr!" << std::endl;
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "PhiInst::print] incoming block #" + std::to_string(i) + " is nullptr!");
         }
         os << " ]";
     }
@@ -804,9 +862,20 @@ void User::removeOperand(int index) {
     assert(it != operands.end() && "removeOperand: 迭代器越界");
     assert(it->getUser() != nullptr && "removeOperand: Use 的 user 是 nullptr");
     assert(it->getValue() != nullptr && "removeOperand: Use 的 value 是 nullptr");
-    if (it->getValue()&&it->getValue()->getKind()!=kUnreachable) {
-        it->getValue()->removeUse(&(*it));
+
+    // 检查是否是自引用的情况
+    Value* value = it->getValue();
+    if (value == this) {
+        // 对于自引用的情况，直接从uses列表中移除，不调用removeUse
+        auto& uses = const_cast<std::list<Use*>&>(value->getUses());
+        auto useIt = std::find(uses.begin(), uses.end(), &(*it));
+        if (useIt != uses.end()) {
+            uses.erase(useIt);
+        }
+    } else if (value && value->getKind() != kUnreachable) {
+        value->removeUse(&(*it));
     }
+
     auto nextIt = std::next(it);
     operands.erase(it);
     // 更新后续 Use 的 index
@@ -814,6 +883,17 @@ void User::removeOperand(int index) {
     for (; nextIt != operands.end(); ++nextIt, ++newIndex) {
         nextIt->setIndex(newIndex);
     }
+}
+
+void User::clearAllOperands() {
+    // 清理所有操作数的使用关系
+    for (auto& use : operands) {
+        Value* value = use.getValue();
+        if (value && value != this && value->getKind() != kUnreachable) {
+            value->removeUse(&use);
+        }
+    }
+    operands.clear();
 }
 
 CallInst::CallInst(Function *callee, const std::vector<Value *> &args,
@@ -885,44 +965,20 @@ void ConstantArrayValue::printArray(std::ostream &os, size_t pos, size_t depth) 
 }
 
 void PhiInst::removeIncoming(int idx) {
-  std::cout << "[DEBUG] removeIncoming: 移除索引 " << idx 
-            << " 当前incoming数量: " << getNumIncomings() << std::endl;
-  
   if (idx < 0 || idx >= getNumIncomings()) {
-      std::cerr << "[ERROR] removeIncoming: 索引越界 " << idx << std::endl;
+      DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "removeIncoming: 索引越界 " + std::to_string(idx));
       return;
   }
-  
-  // 在移除操作数前，检查是否有效
-  Value* valueToRemove = getIncomingValue(idx);
-  if(valueToRemove->getName()=="107"){
-    for (auto it = operands.begin(); it != operands.end(); ++it) {
-      std::cout << "operands[" << idx << "]: index=" << it->getIndex()
-                << " value=" << it->getValue()
-                << " user=" << it->getUser();
-      if (it->getValue()) {
-          std::cout << " value->name=" << it->getValue()->getName();
-      }
-      std::cout << std::endl;
-  }
-  }
-  if (valueToRemove) {
-      std::cout << "[DEBUG] 即将移除的值: " << valueToRemove->getName() << std::endl;
-  }
-  
-  // 执行移除操作
+
+  // 执行移除操作 - 注意：移除第一个操作数后，索引会自动调整
   removeOperand(idx * 2);     // 移除值
-  removeOperand(idx * 2);     // 移除基本块（索引会自动调整）
-  
-  std::cout << "[DEBUG] removeIncoming: 完成，剩余incoming数量: " << getNumIncomings() << std::endl;
+  removeOperand(idx * 2);     // 移除基本块（由于前面移除了一个，这里索引保持不变）
 }
 
 void PhiInst::setIncomingValue(int idx, Value* v) {
-    std::cerr << "[PhiInst::setIncomingValue] this=" << this << " idx=" << idx << " value=" << v << std::endl;
     int base = idx * 2;
     setOperand(base, v); // 直接用 User/Instruction 的 setOperand
     for (int i = 0; i < getNumIncomings(); ++i) {
-        std::cerr << "  now: #" << i << " block=" << getIncomingBlock(i) << " value=" << getIncomingValue(i) << std::endl;
     }
 }
 void Value::dropAllUses() {

@@ -25,7 +25,7 @@ include_directories(${CMAKE_SOURCE_DIR}/include/utils)
 include_directories(${CMAKE_SOURCE_DIR}/include/visitor)
 include_directories(${CMAKE_SOURCE_DIR}/include)
 
-target_link_libraries(compiler PUBLIC 
+target_link_libraries(compiler PUBLIC
     antlr4_sysy
     antlr4-runtime
     target           # 目标架构支持
@@ -34,8 +34,8 @@ target_link_libraries(compiler PUBLIC
     ir               # IR层
     visitor          # 访问者
 )
-add_dependencies(compiler 
-    antlr4_sysy    
+add_dependencies(compiler
+    antlr4_sysy
     target           # 目标架构支持
     mir              # MIR层
     utils            # 工具库

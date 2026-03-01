@@ -21,19 +21,18 @@ namespace IRpass {
 
 bool DeadCodeElimination::runOnTarget(sysy::Function* function) {
     if (!function) return false;
-    
-    std::cout << "[DCE] 运行死代码删除优化: " << function->getName() << std::endl;
-    
+
+   // std::cout << "DCE: Processing function " << function->getName() << std::endl;
+
     // 重置统计信息
     instructionsRemoved = 0;
     variablesRemoved = 0;
-    
+
     // 执行DCE
     performDCE(function);
-    
-    std::cout << "[DCE] 死代码删除完成: 删除了 " << instructionsRemoved 
-              << " 条指令, " << variablesRemoved << " 个变量" << std::endl;
-    
+
+    //std::cout << "DCE: Removed " << instructionsRemoved << " instructions from " << function->getName() << std::endl;
+
     return instructionsRemoved > 0 || variablesRemoved > 0;
 }
 
@@ -48,7 +47,6 @@ void DeadCodeElimination::performDCE(sysy::Function* function) {
             if (hasSideEffects(inst.get())) {
                 liveInstructions.insert(inst.get());
                 worklist.push(inst.get());
-                std::cout << "标记活跃(副作用): " << inst->getKind() << std::endl;
             }
         }
     }
@@ -63,7 +61,6 @@ void DeadCodeElimination::performDCE(sysy::Function* function) {
             if (auto* operandInst = dynamic_cast<sysy::Instruction*>(operand)) {
                 if (liveInstructions.insert(operandInst).second) {
                     worklist.push(operandInst);
-                    std::cout << "传播活跃性到: " << operandInst->getKind() << std::endl;
                 }
             }
         }
@@ -75,7 +72,6 @@ void DeadCodeElimination::performDCE(sysy::Function* function) {
                 for (auto& succInst : succ->getInstructions()) {
                     if (liveInstructions.insert(succInst.get()).second) {
                         worklist.push(succInst.get());
-                        std::cout << "分支传播活跃性到: " << succInst->getKind() << std::endl;
                     }
                 }
             }
@@ -105,13 +101,7 @@ void DeadCodeElimination::performDCE(sysy::Function* function) {
         
         // 删除标记的指令
         for (auto it : toRemove) {
-            std::cout << "删除死指令: ";
-            if (it->get()->hasName()) {
-                std::cout << it->get()->getName();
-            } else {
-                std::cout << "unnamed";
-            }
-            std::cout << " (类型: " << it->get()->getKind() << ")" << std::endl;
+            std::string instName = it->get()->hasName() ? it->get()->getName() : "unnamed";
             
             bb->getInstructions().erase(it);
             instructionsRemoved++;
@@ -149,9 +139,6 @@ bool DeadCodeElimination::isValueUsed(sysy::Instruction* inst) {
 }
 
 void DeadCodeElimination::printStatistics() const {
-    std::cout << "  死代码删除统计:" << std::endl;
-    std::cout << "  删除的指令数: " << instructionsRemoved << std::endl;
-    std::cout << "  删除的变量数: " << variablesRemoved << std::endl;
 }
 
 void DeadCodeElimination::resetStatistics() {

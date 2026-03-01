@@ -6,6 +6,8 @@
 #include <queue>
 #include <iostream>
 #include <unordered_set>
+#include <unordered_map>
+#include <sstream>
 #include <chrono>
 using namespace std;
 using namespace sysy;
@@ -391,21 +393,31 @@ void Mem2RegPass::insertPhiNodes(sysy::AllocaInst* alloca,
                                  sysy::Function* func,
                                  IRpass::DomTreeInfo* domTreeInfo)
 {
-    // 参考Mem2RegContext::insertphi的经典算法
-    std::unordered_set<sysy::BasicBlock*> Phiset;
-    std::vector<sysy::BasicBlock*> W;
-    // 1. 收集所有定义该alloca的块（即包含store的块）
-    for (auto& bb : func->getBasicBlocks()) {
-        for (auto& inst : bb->getInstructions()) {
-            if (auto store = dynamic_cast<sysy::StoreInst*>(inst.get())) {
-                if (store->getPointer() == alloca) {
-                    W.push_back(bb.get());
-                    break;
+    // 使用预收集的store信息，避免重复遍历
+    std::unordered_set<sysy::BasicBlock*> defBlocks;
+
+    auto it = currentAllocaStoreMap.find(alloca);
+    if (it != currentAllocaStoreMap.end()) {
+        defBlocks = it->second;
+    } else {
+        // 如果没有预收集的信息，回退到原始方法
+        for (auto& bb : func->getBasicBlocks()) {
+            for (auto& inst : bb->getInstructions()) {
+                if (auto store = dynamic_cast<sysy::StoreInst*>(inst.get())) {
+                    if (store->getPointer() == alloca) {
+                        defBlocks.insert(bb.get());
+                        break;
+                    }
                 }
             }
         }
     }
-    // 2. 在所有定义块的支配边界插入phi
+
+    // 参考Mem2RegContext::insertphi的经典算法
+    std::unordered_set<sysy::BasicBlock*> Phiset;
+    std::vector<sysy::BasicBlock*> W(defBlocks.begin(), defBlocks.end());
+
+    // 在所有定义块的支配边界插入phi
     while (!W.empty()) {
         auto x = W.back();
         W.pop_back();
@@ -419,16 +431,7 @@ void Mem2RegPass::insertPhiNodes(sysy::AllocaInst* alloca,
                 Y->getInstructions().push_front(std::unique_ptr<sysy::Instruction>(phi));
                 Phiset.insert(Y);
                 // 若Y不是定义块，则加入W
-                bool isDef = false;
-                for (auto& inst : Y->getInstructions()) {
-                    if (auto store = dynamic_cast<sysy::StoreInst*>(inst.get())) {
-                        if (store->getPointer() == alloca) {
-                            isDef = true;
-                            break;
-                        }
-                    }
-                }
-                if (!isDef) {
+                if (defBlocks.find(Y) == defBlocks.end()) {
                     W.push_back(Y);
                 }
             }
@@ -464,10 +467,19 @@ bool Mem2RegPass::isAllocaPromotable(sysy::AllocaInst* alloca) {
 
 bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     auto startTime = std::chrono::high_resolution_clock::now();
-    std::cout << "[Mem2Reg] 开始处理函数: " << (function->hasName() ? function->getName() : "unnamed") << std::endl;
-    
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 开始处理函数: " + (function->hasName() ? function->getName() : "unnamed"));
+
     bool changed = false;
-    
+
+    // ====== 新增：预处理 - GEP指令替换和删除 ======
+    /*auto gepOptStart = std::chrono::high_resolution_clock::now();
+    if (optimizeAndReplaceGEPInstructions(function)) {
+        changed = true;
+    }
+    auto gepOptEnd = std::chrono::high_resolution_clock::now();
+    auto gepOptDuration = std::chrono::duration_cast<std::chrono::microseconds>(gepOptEnd - gepOptStart);
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] GEP指令优化耗时: " + std::to_string(gepOptDuration.count()) + " μs");
+    */
     // ====== 新增：预处理 - 删除没有load只有store的局部变量 ======
     auto preprocessStart = std::chrono::high_resolution_clock::now();
     std::vector<std::pair<sysy::AllocaInst*, std::vector<sysy::StoreInst*>>> toRemoveAllocas;
@@ -486,7 +498,7 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     }
     auto findAllocaEnd = std::chrono::high_resolution_clock::now();
     auto findAllocaDuration = std::chrono::duration_cast<std::chrono::microseconds>(findAllocaEnd - findAllocaStart);
-    std::cout << "[Mem2Reg] 查找入口块alloca耗时: " << findAllocaDuration.count() << " μs, 找到: " << entryAllocas.size() << " 个" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 查找入口块alloca耗时: " + std::to_string(findAllocaDuration.count()) + " μs, 找到: " + std::to_string(entryAllocas.size()) + " 个");
     
     // 2. 收集该alloca的所有store和load指令
     auto collectStoreLoadStart = std::chrono::high_resolution_clock::now();
@@ -510,7 +522,7 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     }
     auto collectStoreLoadEnd = std::chrono::high_resolution_clock::now();
     auto collectStoreLoadDuration = std::chrono::duration_cast<std::chrono::microseconds>(collectStoreLoadEnd - collectStoreLoadStart);
-    std::cout << "[Mem2Reg] 收集store/load指令耗时: " << collectStoreLoadDuration.count() << " μs, 待删除: " << toRemoveAllocas.size() << " 个alloca" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 收集store/load指令耗时: " + std::to_string(collectStoreLoadDuration.count()) + " μs, 待删除: " + std::to_string(toRemoveAllocas.size()) + " 个alloca");
     
     // 4. 删除这些alloca和对应的store指令
     auto deleteStart = std::chrono::high_resolution_clock::now();
@@ -569,11 +581,11 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     }
     auto deleteEnd = std::chrono::high_resolution_clock::now();
     auto deleteDuration = std::chrono::duration_cast<std::chrono::microseconds>(deleteEnd - deleteStart);
-    std::cout << "[Mem2Reg] 删除指令耗时: " << deleteDuration.count() << " μs, 删除store: " << deletedStores << " 个, 删除alloca: " << deletedAllocas << " 个" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 删除指令耗时: " + std::to_string(deleteDuration.count()) + " μs, 删除store: " + std::to_string(deletedStores) + " 个, 删除alloca: " + std::to_string(deletedAllocas) + " 个");
     
     auto preprocessEnd = std::chrono::high_resolution_clock::now();
     auto preprocessDuration = std::chrono::duration_cast<std::chrono::microseconds>(preprocessEnd - preprocessStart);
-    std::cout << "[Mem2Reg] 预处理总耗时: " << preprocessDuration.count() << " μs" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 预处理总耗时: " + std::to_string(preprocessDuration.count()) + " μs");
     // ====== 预处理结束 ======
     
     // 2. 收集可提升的alloca指令
@@ -582,19 +594,20 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     collectCandidates(function, candidates);
     auto collectEnd = std::chrono::high_resolution_clock::now();
     auto collectDuration = std::chrono::duration_cast<std::chrono::microseconds>(collectEnd - collectStart);
-    std::cout << "[Mem2Reg] 收集候选耗时: " << collectDuration.count() << " μs, 候选数量: " << candidates.size() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 收集候选耗时: " + std::to_string(collectDuration.count()) + " μs, 候选数量: " + std::to_string(candidates.size()));
 
     // 3. 处理每个候选alloca
     auto processStart = std::chrono::high_resolution_clock::now();
     std::map<sysy::AllocaInst*, VariableState> states;
     std::vector<sysy::AllocaInst*> multiStoreAllocas; // 存储需要完整mem2reg的alloca
     
-    // 获取支配树分析
+    // 确保支配树分析是最新的
     auto domTreeStart = std::chrono::high_resolution_clock::now();
+    passInfo->ensureFresh(function);  // 确保分析结果是最新的
     auto* domTreeInfo = passInfo->getDomTreeInfo(function);
     auto domTreeEnd = std::chrono::high_resolution_clock::now();
     auto domTreeDuration = std::chrono::duration_cast<std::chrono::microseconds>(domTreeEnd - domTreeStart);
-    std::cout << "[Mem2Reg] 支配树分析耗时: " << domTreeDuration.count() << " μs" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 支配树分析耗时: " + std::to_string(domTreeDuration.count()) + " μs");
 
 
     
@@ -603,12 +616,35 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     auto* loopInfo = passInfo->getLoopInfo(function);
     auto loopEnd = std::chrono::high_resolution_clock::now();
     auto loopDuration = std::chrono::duration_cast<std::chrono::microseconds>(loopEnd - loopStart);
-    std::cout << "[Mem2Reg] 循环分析耗时: " << loopDuration.count() << " μs" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 循环分析耗时: " + std::to_string(loopDuration.count()) + " μs");
+
+    // 预处理：一次性收集所有候选alloca的store信息，避免重复扫描
+    auto storeCollectStart = std::chrono::high_resolution_clock::now();
+    currentAllocaStoreMap.clear(); // 清空之前的数据
+    std::unordered_set<sysy::AllocaInst*> candidateSet(candidates.begin(), candidates.end());
+
+    for (auto& bb : function->getBasicBlocks()) {
+        for (auto& inst : bb->getInstructions()) {
+            if (auto store = dynamic_cast<sysy::StoreInst*>(inst.get())) {
+                auto* ptr = store->getPointer();
+                if (auto* alloca = dynamic_cast<sysy::AllocaInst*>(ptr)) {
+                    if (candidateSet.find(alloca) != candidateSet.end()) {
+                        currentAllocaStoreMap[alloca].insert(bb.get());
+                    }
+                }
+            }
+        }
+    }
+    auto storeCollectEnd = std::chrono::high_resolution_clock::now();
+    auto storeCollectDuration = std::chrono::duration_cast<std::chrono::microseconds>(storeCollectEnd - storeCollectStart);
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] Store信息收集耗时: " + std::to_string(storeCollectDuration.count()) + " μs");
 
     auto candidateProcessStart = std::chrono::high_resolution_clock::now();
     for (auto alloca : candidates) {
-        bool isSingleStore = hasSingleStore(alloca);
-        
+        // 使用预收集的store信息判断是否为单store
+        const auto& storeBlocks = currentAllocaStoreMap[alloca];
+        bool isSingleStore = (storeBlocks.size() <= 1);
+
         if (isSingleStore) {
             if (optimizeSingleStoreAlloca(alloca, domTreeInfo, loopInfo)) {
                 changed = true;
@@ -623,7 +659,7 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     }
     auto candidateProcessEnd = std::chrono::high_resolution_clock::now();
     auto candidateProcessDuration = std::chrono::duration_cast<std::chrono::microseconds>(candidateProcessEnd - candidateProcessStart);
-    std::cout << "[Mem2Reg] 候选处理耗时: " << candidateProcessDuration.count() << " μs, 多store候选: " << multiStoreAllocas.size() << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 候选处理耗时: " + std::to_string(candidateProcessDuration.count()) + " μs, 多store候选: " + std::to_string(multiStoreAllocas.size()));
 
     // 4. 修复：先完成重命名，再删除指令
     auto renameStart = std::chrono::high_resolution_clock::now();
@@ -633,7 +669,7 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     }
     auto renameEnd = std::chrono::high_resolution_clock::now();
     auto renameDuration = std::chrono::duration_cast<std::chrono::microseconds>(renameEnd - renameStart);
-    std::cout << "[Mem2Reg] 变量重命名耗时: " << renameDuration.count() << " μs" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 变量重命名耗时: " + std::to_string(renameDuration.count()) + " μs");
 
     // 5. 修复：在重命名完成后收集并删除死亡指令
     auto cleanupStart = std::chrono::high_resolution_clock::now();
@@ -648,6 +684,15 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     // 6. 删除未使用的alloca
     removeUnusedAlloca(function);
 
+    // 新增：数组访问优化 - 优化重复的GEP和Load指令
+    /*auto arrayOptStart = std::chrono::high_resolution_clock::now();
+    if (optimizeArrayAccess(function)) {
+        changed = true;
+    }
+    auto arrayOptEnd = std::chrono::high_resolution_clock::now();
+    auto arrayOptDuration = std::chrono::duration_cast<std::chrono::microseconds>(arrayOptEnd - arrayOptStart);
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 数组访问优化耗时: " + std::to_string(arrayOptDuration.count()) + " μs");
+*/
     // 新增：遍历所有use表为空的alloca/load/store指令，直接删除
     auto allBlocks = function->getBasicBlocks();
     std::vector<sysy::BasicBlock*> blockList;
@@ -688,11 +733,11 @@ bool Mem2RegPass::runOnTarget(sysy::Function *function) {
     }
     auto cleanupEnd = std::chrono::high_resolution_clock::now();
     auto cleanupDuration = std::chrono::duration_cast<std::chrono::microseconds>(cleanupEnd - cleanupStart);
-    std::cout << "[Mem2Reg] 清理指令耗时: " << cleanupDuration.count() << " μs" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 清理指令耗时: " + std::to_string(cleanupDuration.count()) + " μs");
 
     auto endTime = std::chrono::high_resolution_clock::now();
     auto totalDuration = std::chrono::duration_cast<std::chrono::microseconds>(endTime - startTime);
-    std::cout << "[Mem2Reg] 总耗时: " << totalDuration.count() << " μs" << std::endl;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 总耗时: " + std::to_string(totalDuration.count()) + " μs");
 
     return changed;
 }
@@ -730,6 +775,236 @@ void Mem2RegPass::getDFSDomOrder(
     for (auto child : domTreeInfo->mChildren[entry]) {
         getDFSDomOrder(child, domTreeInfo, dfsOrder);
     }
+}
+
+// ================= 数组访问优化实现 =================
+
+bool Mem2RegPass::optimizeArrayAccess(sysy::Function* function) {
+    if (!function) {
+        return false;
+    }
+
+    bool changed = false;
+
+    // 1. 优化 GEP 指令
+    if (optimizeGEPInstructions(function)) {
+        changed = true;
+    }
+
+    // 2. 优化 Load 指令
+    if (optimizeLoadInstructions(function)) {
+        changed = true;
+    }
+
+    return changed;
+}
+
+bool Mem2RegPass::optimizeGEPInstructions(sysy::Function* function) {
+    bool changed = false;
+    int gepOptimized = 0;
+
+    for (auto& bb : function->getBasicBlocks()) {
+        std::unordered_map<std::string, sysy::GetElementPtrInst*> gepCache;
+        std::vector<sysy::Instruction*> toDelete;
+
+        for (auto& inst : bb->getInstructions()) {
+            if (auto* gep = dynamic_cast<sysy::GetElementPtrInst*>(inst.get())) {
+                std::string key = getGEPKey(gep);
+
+                if (!key.empty() && gepCache.find(key) != gepCache.end()) {
+                    // 找到重复的GEP指令
+                    sysy::GetElementPtrInst* existingGEP = gepCache[key];
+
+                    // 替换所有使用
+                    gep->replaceAllUsesWith(existingGEP);
+
+                    // 标记删除
+                    toDelete.push_back(gep);
+
+                    gepOptimized++;
+                    changed = true;
+                } else if (!key.empty()) {
+                    // 缓存这个GEP指令
+                    gepCache[key] = gep;
+                }
+            }
+        }
+
+        // 删除重复的GEP指令
+        for (auto* inst : toDelete) {
+            removeInstruction(inst);
+        }
+    }
+
+    if (gepOptimized > 0) {
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 优化了 " + std::to_string(gepOptimized) + " 个重复的GEP指令");
+    }
+
+    return changed;
+}
+
+bool Mem2RegPass::optimizeLoadInstructions(sysy::Function* function) {
+    bool changed = false;
+    int loadOptimized = 0;
+
+    for (auto& bb : function->getBasicBlocks()) {
+        std::unordered_map<std::string, sysy::Value*> loadCache;
+        std::vector<sysy::Instruction*> toDelete;
+
+        for (auto& inst : bb->getInstructions()) {
+            if (auto* load = dynamic_cast<sysy::LoadInst*>(inst.get())) {
+                std::string key = getLoadKey(load);
+
+                if (!key.empty() && loadCache.find(key) != loadCache.end()) {
+                    // 找到可以复用的load值
+                    sysy::Value* existingValue = loadCache[key];
+
+                    // 替换所有使用
+                    load->replaceAllUsesWith(existingValue);
+
+                    // 标记删除
+                    toDelete.push_back(load);
+
+                    loadOptimized++;
+                    changed = true;
+                } else if (!key.empty()) {
+                    // 缓存这个load的结果
+                    loadCache[key] = load;
+                }
+            } else if (auto* store = dynamic_cast<sysy::StoreInst*>(inst.get())) {
+                // Store指令可能使load缓存失效
+                // 简单实现：清空所有缓存
+                // 更精确的实现需要别名分析
+                loadCache.clear();
+            }
+        }
+
+        // 删除重复的Load指令
+        for (auto* inst : toDelete) {
+            removeInstruction(inst);
+        }
+    }
+
+    if (loadOptimized > 0) {
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 优化了 " + std::to_string(loadOptimized) + " 个重复的Load指令");
+    }
+
+    return changed;
+}
+
+std::string Mem2RegPass::getGEPKey(sysy::GetElementPtrInst* gep) {
+    if (!gep) return "";
+
+    std::stringstream ss;
+
+    // 基址指针
+    if (gep->getArrPointer()) {
+        ss << gep->getArrPointer()->getName() << "_";
+    }
+
+    // 所有索引
+    auto indices = gep->getIndices();
+    for (size_t i = 0; i < indices.size(); ++i) {
+        if (auto* constant = dynamic_cast<sysy::ConstantValue*>(indices[i])) {
+            ss << constant->getInt();
+        } else {
+            ss << indices[i]->getName();
+        }
+        if (i < indices.size() - 1) {
+            ss << "_";
+        }
+    }
+
+    return ss.str();
+}
+
+std::string Mem2RegPass::getLoadKey(sysy::LoadInst* load) {
+    if (!load || !load->getPointer()) return "";
+
+    // 使用指针的名称作为key
+    return load->getPointer()->getName();
+}
+
+// ================= GEP指令优化和替换实现 =================
+
+bool Mem2RegPass::optimizeAndReplaceGEPInstructions(sysy::Function* function) {
+    if (!function) return false;
+
+    bool changed = false;
+    DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 开始GEP指令优化和替换（仅限基本块内）");
+
+    int gepReplacedCount = 0;
+    int loadReplacedCount = 0;
+    std::vector<sysy::GetElementPtrInst*> gepToDelete;
+    std::vector<sysy::LoadInst*> loadToDelete;
+
+    // 遍历每个基本块
+    for (auto& bb : function->getBasicBlocks()) {
+        // 每个基本块独立维护自己的gepMap和loadMap
+        std::map<std::string, sysy::GetElementPtrInst*> gepMap;
+        std::map<std::string, sysy::LoadInst*> loadMap;
+
+        for (auto& inst : bb->getInstructions()) {
+            if (auto gep = dynamic_cast<sysy::GetElementPtrInst*>(inst.get())) {
+                std::string key = getGEPKey(gep);
+                if (key.empty()) continue;
+
+                // 只在当前基本块内检查重复
+                auto it = gepMap.find(key);
+                if (it == gepMap.end()) {
+                    // 第一次出现，添加到当前基本块的map
+                    gepMap[key] = gep;
+                } else {
+                    // 重复出现：用第一次出现的GEP替换当前指令
+                    gep->replaceAllUsesWith(it->second);
+                    gepToDelete.push_back(gep);
+                    gepReplacedCount++;
+                    changed = true;
+                }
+            } else if (auto load = dynamic_cast<sysy::LoadInst*>(inst.get())) {
+                std::string key = getLoadKey(load);
+                if (key.empty()) continue;
+
+                // 只在当前基本块内检查重复
+                auto it = loadMap.find(key);
+                if (it == loadMap.end()) {
+                    // 第一次出现，添加到当前基本块的map
+                    loadMap[key] = load;
+                } else {
+                    // 重复出现：用第一次出现的load替换当前指令
+                    load->replaceAllUsesWith(it->second);
+                    loadToDelete.push_back(load);
+                    loadReplacedCount++;
+                    changed = true;
+                }
+            } else if (auto store = dynamic_cast<sysy::StoreInst*>(inst.get())) {
+                // 遇到store指令，清空load缓存，因为store之后load就不能复用了
+                loadMap.clear();
+            }
+        }
+    }
+
+    // 删除所有标记的重复指令
+    for (auto gep : gepToDelete) {
+        removeInstruction(gep);
+    }
+    for (auto load : loadToDelete) {
+        removeInstruction(load);
+    }
+
+    if (gepReplacedCount > 0) {
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 替换并删除了 " + std::to_string(gepReplacedCount) + " 个基本块内重复的GEP指令");
+    } else {
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 未找到基本块内重复的GEP指令");
+    }
+
+    if (loadReplacedCount > 0) {
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 替换并删除了 " + std::to_string(loadReplacedCount) + " 个基本块内重复的Load指令");
+    } else {
+        DEBUG_DEBUG_CAT(Utils::DebugCategory::IR_OPT, "[Mem2Reg] 未找到基本块内重复的Load指令");
+    }
+
+    return changed;
 }
 
 } // namespace IRpass

@@ -20,6 +20,7 @@ namespace IRpass {
 class DominatorTree;
 //class PostDominatorTree;
 class LoopInfo;
+class ParallelizabilityInfo;
 //class CallGraph;
 //class IndVarInfo;
 //class SideEffectInfo;
@@ -67,10 +68,14 @@ public:
     std::set<sysy::BasicBlock*> exits;
     std::set<sysy::BasicBlock*> latches;
     std::set<Loop*> subLoops;
-    
-    Loop(sysy::BasicBlock* h, sysy::Function* f) 
+
+    Loop() : header(nullptr), parent(nullptr), parentLoop(nullptr) {}
+    Loop(sysy::BasicBlock* h, sysy::Function* f)
         : header(h), parent(f), parentLoop(nullptr) {}
-    
+
+    // 虚析构函数确保正确的多态析构
+    virtual ~Loop() = default;
+
     void setParent(Loop* p) { parentLoop = p; }
     Loop* getParent() const { return parentLoop; }
     
@@ -79,12 +84,14 @@ public:
     const std::set<sysy::BasicBlock*>& getExits() const { return exits; }
     const std::set<sysy::BasicBlock*>& getLatches() const { return latches; }
     const std::set<Loop*>& getSubLoops() const { return subLoops; }
-    
+
+
     // 修改器方法
     std::set<sysy::BasicBlock*>& getBlocks() { return blocks; }
     std::set<sysy::BasicBlock*>& getExits() { return exits; }
     std::set<sysy::BasicBlock*>& getLatches() { return latches; }
     std::set<Loop*>& getSubLoops() { return subLoops; }
+
 };
 
 // 循环分析信息
@@ -92,6 +99,11 @@ class LoopInfo : public FunctionAnalysisInfo {
 public:
     explicit LoopInfo(sysy::Function* func, DomTreeInfo* domTreeInfo = nullptr)
         : FunctionAnalysisInfo(func), domTreeInfo_(domTreeInfo) {}
+
+    // 析构函数确保Loop对象被正确释放
+    ~LoopInfo() {
+        clear();
+    }
     std::vector<Loop*> loops;
     std::unordered_map<sysy::BasicBlock*, Loop*> headToLoop;
     std::unordered_map<sysy::BasicBlock*, int> loopLevel;
@@ -123,6 +135,10 @@ public:
     std::vector<Loop*>& getLoops() { return loops; }
 
     void clear() override {
+        // 正确释放Loop对象的内存
+        for (auto* loop : loops) {
+            delete loop;
+        }
         loops.clear();
         headToLoop.clear();
         loopLevel.clear();
@@ -228,6 +244,7 @@ public:
     // Function 级别的分析
     LoopInfo* getLoopInfo(sysy::Function* f);
     DomTreeInfo* getDomTreeInfo(sysy::Function* f);
+    ParallelizabilityInfo* getParallelizabilityInfo(sysy::Function* f);
     
     // Module 级别的分析
     CallGraphInfo* getCallGraph();
@@ -238,6 +255,12 @@ public:
     void refresh();
     void clear();
     bool isValid(sysy::Function* f);
+
+    // 确保分析结果是最新的（如果无效则刷新）
+    void ensureFresh(sysy::Function* f);
+
+    // 标记分析结果需要刷新（在CFG修改后调用）
+    void markStale(sysy::Function* f);
 
     sysy::Module* getModule() const { return mModule; }
 
@@ -252,12 +275,14 @@ private:
     //std::map<sysy::Function*, std::unique_ptr<IndVarInfo>> mIndVarInfo;
     //std::map<sysy::Function*, std::unique_ptr<DependenceInfo>> mDepInfo;
     std::map<sysy::Function*, std::unique_ptr<DomTreeInfo>> mDomTreeInfo;
+    std::map<sysy::Function*, std::unique_ptr<ParallelizabilityInfo>> mParallelizabilityInfo;
     std::unique_ptr<CallGraphInfo> mCallGraph;
     std::unique_ptr<SideEffectInfo> mSideEffectInfo;
     
     // 内部构建方法
     void buildLoopInfo(sysy::Function* f);
     void buildDomTreeInfo(sysy::Function* f);
+    void buildParallelizabilityInfo(sysy::Function* f);
     void buildCallGraph();
     void buildSideEffectInfo();
 };

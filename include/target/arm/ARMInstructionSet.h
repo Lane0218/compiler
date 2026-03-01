@@ -17,7 +17,6 @@
 #ifndef ARM_INSTRUCTION_SET_H
 #define ARM_INSTRUCTION_SET_H
 
-#include "ARMRegisterInfo.h"
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -52,9 +51,20 @@ enum class Opcode
     ADD, // 整数加法
     SUB, // 整数减法
     MUL, // 整数乘法
+    MADD, // 乘加指令 (Multiply-Add): Rd = (Rn × Rm) + Ra
     SDIV, // 有符号整数除法
     NEG, // 取负
-    
+
+    // 位运算指令
+    AND, // 按位与
+    ORR, // 按位或
+    EOR, // 按位异或
+
+    // 位移指令
+    LSL, // 逻辑左移 (Logical Shift Left)
+    LSR, // 逻辑右移 (Logical Shift Right)
+    ASR, // 算术右移 (Arithmetic Shift Right)
+
     MOV, // 加载立即数
     MOVZ, // 加载立即数并清零其他位 (16位一次)
     MOVK, // 加载立即数并保留其他位 (16位一次)
@@ -63,6 +73,7 @@ enum class Opcode
     STR, // 存储
     CMP, // 比较
     CSET, // 条件设置
+    CSEL, // 条件选择
 
     // 2. 控制流指令
     B, // 无条件跳转
@@ -89,6 +100,9 @@ enum class Opcode
     LDP, // 加载对
     STP, // 存储对
     ADRP, // 计算地址高21位
+
+    // 4.5. 预取指令 (ARM64)
+    PRFM, // 内存预取指令 (Prefetch Memory)
 
     // 5. NEON向量指令
     LD1, // 加载向量
@@ -139,16 +153,6 @@ public:
     static std::string getConditionCodeName(ConditionCode cond);
 
     /**
-     * 检查指令是否为浮点指令
-     */
-    static bool isFloatingPoint(Opcode op);
-
-    /**
-     * 检查指令是否为向量指令
-     */
-    static bool isVector(Opcode op);
-
-    /**
      * 检查指令是否为控制流指令
      */
     static bool isControlFlow(Opcode op);
@@ -157,32 +161,7 @@ public:
      * 检查指令是否为内存操作指令
      */
     static bool isMemoryOperation(Opcode op);
-
-    /**
-     * 检查指令是否为算术指令
-     */
-    static bool isArithmetic(Opcode op);
-
-    /**
-     * 检查指令是否为条件分支
-     */
-    static bool isConditionalBranch(Opcode op);
-
-    /**
-     * 获取给定条件码的条件分支指令名称
-     */
-    static std::string getConditionalBranchName(ConditionCode cond);
-
-    /**
-     * 获取支持的寻址模式列表
-     */
-    static std::vector<AddressingMode> getSupportedAddressingModes(Opcode op);
-
-    /**
-     * 获取指令的默认操作数数量
-     */
-    static int getDefaultOperandCount(Opcode op);
-
+    
     /**
      * 获取形如"B.cond"的完整条件分支指令名称
      */

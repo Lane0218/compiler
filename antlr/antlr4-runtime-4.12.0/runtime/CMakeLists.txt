@@ -55,7 +55,7 @@ IF(TRACE_ATN)
     ADD_DEFINITIONS(-DTRACE_ATN_SIM=1)
 ENDIF(TRACE_ATN)
 
-if (ANTLR_BUILD_CPP_TESTS)
+if (ANTLR_BUILD_CPP_TESTS AND FALSE)
   include(FetchContent)
 
   FetchContent_Declare(

@@ -5,6 +5,7 @@
 #include "Debug.h"
 #include "IRBuilder.h"
 #include "IRPassManager.h"
+#include "passes/ConstantPropagation.h"
 #include <cmath>
 #include <map>
 #include <vector>
@@ -48,42 +49,25 @@ struct PairHash {
     }
 };
 
-// SCCP 数据流分析中的值状态
-enum class SCCPValueState {
-    TOP,        // 未初始化/未知
-    CONSTANT,   // 常量值
-    BOTTOM      // 不确定/多个可能值
-};
-
-// SCCP 数据流分析中的值信息
-struct SCCPValueInfo {
-    SCCPValueState state;
-    sysy::Value* constantValue;
-    
-    SCCPValueInfo() : state(SCCPValueState::TOP), constantValue(nullptr) {}
-    SCCPValueInfo(sysy::Value* value) : state(SCCPValueState::CONSTANT), constantValue(value) {}
-    
-    bool isTop() const { return state == SCCPValueState::TOP; }
-    bool isConstant() const { return state == SCCPValueState::CONSTANT; }
-    bool isBottom() const { return state == SCCPValueState::BOTTOM; }
-    
-    void markBottom() { state = SCCPValueState::BOTTOM; constantValue = nullptr; }
-    void setConstant(sysy::Value* value) { state = SCCPValueState::CONSTANT; constantValue = value; }
-};
+// 使用常量传播模块的类型别名
+using SCCPValueState = ConstantPropagationValueState;
+using SCCPValueInfo = ConstantPropagationValueInfo;
 
 // SCCP 分析类完整定义
 class SCCPAnalysis {
 private:
     sysy::Function* function;
-    
+
+    // 常量传播分析器
+    std::unique_ptr<ConstantPropagationAnalysis> constantPropagation;
+
     // 数据流分析状态
-    std::unordered_map<sysy::Value*, SCCPValueInfo> valueState;
     std::unordered_set<sysy::BasicBlock*> executableBlocks;
     std::unordered_set<std::pair<sysy::BasicBlock*, sysy::BasicBlock*>, PairHash> executableEdges;
     // 工作列表
     std::queue<sysy::Instruction*> instWorkList;
     std::queue<std::pair<sysy::BasicBlock*, sysy::BasicBlock*>> edgeWorkList;
-    
+
     // 辅助函数
     bool isExecutable(sysy::BasicBlock* bb) const;
     bool isExecutable(sysy::BasicBlock* from, sysy::BasicBlock* to) const;
@@ -94,16 +78,13 @@ private:
     void processBranchInstruction(sysy::Instruction* branch);
     void addInstructionToWorkList(sysy::Instruction* inst);
     void addEdgeToWorkList(sysy::BasicBlock* from, sysy::BasicBlock* to);
-    
-    // 新增：用于指令简化的辅助函数
-    SCCPValueInfo foldBinaryInst(sysy::BinaryInst* inst);
-    SCCPValueInfo foldUnaryInst(sysy::UnaryInst* inst);
-    SCCPValueInfo foldCmpInst(sysy::Instruction* inst);
-    SCCPValueInfo foldCastInst(sysy::Instruction* inst);
+    SCCPValueInfo foldLoadInst(sysy::LoadInst* inst);
 
 public:
-    SCCPAnalysis(sysy::Function* func) : function(func) {}
-    
+    SCCPAnalysis(sysy::Function* func);
+    void cleanupAfterBlockDeletion(const std::vector<sysy::BasicBlock*>& deletedBlocks,
+                                   const std::vector<sysy::Instruction*>& deletedInstructions);
+
     void analyze();
     bool isConstant(sysy::Value* value) const;
     sysy::Value* getConstantValue(sysy::Value* value) const;
@@ -119,10 +100,8 @@ private:
 public:
     SCCP() : FunctionPass("SCCP") {}
     bool runonfunction(sysy::Function* function);
-    void removeBasicBlockSafe(sysy::BasicBlock *block);
     bool runOnTarget(sysy::Function* function) override;
     void replaceInstructionWithConstant(sysy::Instruction* inst, sysy::Value* constant);
-    void removePhiIncomingFrom(sysy::BasicBlock* block, sysy::BasicBlock* pred);
     std::string getNameOrPtr(sysy::Value* v) {
         std::string name = v->getName();
         if (!name.empty()) return name;

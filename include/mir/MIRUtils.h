@@ -38,7 +38,7 @@ public:
 class TypeConverter
 {
 public:
-    // IR类型到MIR虚拟寄存器类型转换
+    // IR类型到MIR寄存器类型转换
     static VRegType convertIRTypeToVRegType(sysy::Type *irType);
 
     // 获取类型的大小（字节）
@@ -92,12 +92,6 @@ public:
 
     // 从IR值创建操作数
     static MachineOperand createFromIRValue(sysy::Value *irValue, const std::unordered_map<sysy::Value *, int> &valueToVReg);
-
-    // 重置临时寄存器计数器
-    static void resetTempRegCounter()
-    {
-        nextTempRegId = 0;
-    }
 };
 
 // ============================================================================
@@ -113,16 +107,20 @@ public:
     static std::unique_ptr<MachineInstruction> createMul(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
     static std::unique_ptr<MachineInstruction> createDiv(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
     static std::unique_ptr<MachineInstruction> createNeg(const MachineOperand &dst, const MachineOperand &src);
+
+    // 位运算指令创建
+    static std::unique_ptr<MachineInstruction> createAnd(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
+    static std::unique_ptr<MachineInstruction> createOr(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
+    static std::unique_ptr<MachineInstruction> createXor(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
+
+    // 比较指令创建
+    static std::unique_ptr<MachineInstruction> createCmp(const MachineOperand &dst, const MachineOperand &src1, const MachineOperand &src2);
     // 数据移动指令创建
     static std::unique_ptr<MachineInstruction> createMove(const MachineOperand &dst, const MachineOperand &src);
     static std::unique_ptr<MachineInstruction> createLoad(const MachineOperand &dst, const MachineOperand &addr);
     static std::unique_ptr<MachineInstruction> createStore(const MachineOperand &src, const MachineOperand &addr);
     static std::unique_ptr<MachineInstruction> createAdrp(const MachineOperand &dst, const MachineOperand &glb);
     static std::unique_ptr<MachineInstruction> createAdrpl(const MachineOperand &dst, const MachineOperand &glb);
-
-
-    // 比较指令创建
-    static std::unique_ptr<MachineInstruction> createCompare(const MachineOperand &src1, const MachineOperand &src2);
 
     // 控制流指令创建
     static std::unique_ptr<MachineInstruction> createJump(MachineBasicBlock *target);
@@ -179,31 +177,6 @@ public:
     static std::string formatBasicBlock(const MachineBasicBlock *block, int indentLevel = 0);
 };
 
-// ============================================================================
-// 验证工具
-// ============================================================================
-
-class MIRValidator
-{
-public:
-    // 验证MIR结构的正确性
-    static bool validateModule(const MachineModule *module, std::vector<std::string> &errors);
-    static bool validateFunction(const MachineFunction *function, std::vector<std::string> &errors);
-    static bool validateBasicBlock(const MachineBasicBlock *block, std::vector<std::string> &errors);
-    static bool validateInstruction(const MachineInstruction *instruction, std::vector<std::string> &errors);
-
-    // 验证操作数
-    static bool validateOperand(const MachineOperand &operand, std::vector<std::string> &errors);
-
-    // 验证控制流
-    static bool validateControlFlow(const MachineFunction *function, std::vector<std::string> &errors);
-
-    // 验证虚拟寄存器使用
-    static bool validateVirtualRegisterUsage(const MachineFunction *function, std::vector<std::string> &errors);
-
-    // 验证类型一致性
-    static bool validateTypeConsistency(const MachineFunction *function, std::vector<std::string> &errors);
-};
 
 // ============================================================================
 // 常量定义

@@ -3,6 +3,7 @@
 #include <functional> // 提供 std::multiplies
 #include <variant>
 #include <iostream>
+#include "Debug.h"
 namespace sysy
 {
 
@@ -19,7 +20,8 @@ namespace sysy
 
 struct ArrayInitResult {
     std::vector<Value*> elements;
-    bool isAllZero;
+    //bool isAllZero;
+    int notZeroele = 0;
 };
 
 std::any SysYIRGenerator::visitDecl(SysYParser::DeclContext *ctx)
@@ -58,12 +60,10 @@ Type *safeResolveType(SysYParser::BTypeContext *btype)
 
     if (btype->INT())
     {
-        std::cerr << "Resolved type: INT" << std::endl;
         return Type::getI32Type();
     }
     else if (btype->FLOAT())
     {
-        std::cerr << "Resolved type: FLOAT" << std::endl;
         return Type::getFloatType();
     }
     else
@@ -88,20 +88,18 @@ Type *safeResolveType(SysYParser::BTypeContext *btype)
 std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const std::string &name, SysYParser::InitValContext *initVal, bool isConst, std::vector<size_t> dimensions)
 {
 
-    std::cerr << "[DEBUG] Processing variable: " << name 
-              << ", isConst: " << (isConst ? "true" : "false") 
-              << ", dimensions: [";
+    std::string dimStr = "[";
     for (size_t dim : dimensions) {
-        std::cerr << dim << " ";
+        dimStr += std::to_string(dim) + " ";
     }
-    std::cerr << "]" << std::endl;
+    dimStr += "]";
 
 
     // 1. 安全获取基本类型（增加调试输出）
     Type *baseType = safeResolveType(btype);
     if (!baseType)
     {
-        std::cerr << "ERROR: Failed to resolve type for variable " << name << std::endl;
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "Failed to resolve type for variable " + name);
         throw std::runtime_error("Type resolution failed");
     }
     // 2. 创建指针类型（增加类型验证）
@@ -116,7 +114,9 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
         pointerType = Type::getPointerType(baseType);
         if (!pointerType || !pointerType->isPointer())
         {
-            std::cerr << "ERROR: Invalid pointer type for variable " << name << " (base type: " << (baseType ? baseType->kind : -1) << ")" << std::endl;
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN,
+                           "Invalid pointer type for variable " + name +
+                           " (base type: " + std::to_string(baseType ? baseType->kind : -1) + ")");
             throw std::runtime_error("Pointer type creation failed");
         }
     }
@@ -139,7 +139,6 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                     if (baseType->isFloat())
                     {
                         initValue = ConstantValue::get(static_cast<float>(val));
-                        std::cout << "Created float constant: " << val << ".0" << std::endl;
                     }
                     else
                     {
@@ -208,12 +207,12 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
         }
         catch (const std::bad_any_cast &e)
         {
-            std::cerr << "WARNING: Type cast failed for variable " << name << ": " << e.what() << std::endl;
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_GEN, "Type cast failed for variable " + name + ": " + e.what());
             initValue = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
         }
         catch (...)
         {
-            std::cerr << "WARNING: Unknown error initializing variable " << name << std::endl;
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_GEN, "Unknown error initializing variable " + name);
             initValue = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
         }
     }
@@ -246,15 +245,21 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
             // 这里要安全拿到数组元素
                 auto result = std::any_cast<ArrayInitResult>(processArrayInit(initVal, baseType, this, dimensions));
                 auto& elem = result.elements;
-                bool isAllZero = result.isAllZero;
-                if (isAllZero) {
+                int notzeroele = result.notZeroele;
+                if (notzeroele == 0) {
                     // 直接用zeroinitializer
                     GlobalValue* globalarray = module->createGlobalValue(name, pointerType, dims, nullptr, isConst);
                     mTables.insert(name, globalarray, arrType);
                     return globalarray;
                 } else {
                     // 原有方式
+                    for (auto& val :elem) {
+                        if (!val) {
+                            val = createZeroValue(baseType);
+                        }
+                    }
                     ConstantArrayValue* gv = ConstantArrayValue::get(baseType, elem, dimensions);
+                    
                     GlobalValue* globalarray = module->createGlobalValue(name, pointerType, dims, gv, isConst);
                     mTables.insert(name, globalarray, arrType);
                     return globalarray;
@@ -305,14 +310,17 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
             if(initVal){
                 auto result = std::any_cast<ArrayInitResult>(processArrayInit(initVal, baseType, this, dimensions));
                 auto& elem = result.elements;
-                bool isAllZero = result.isAllZero;
+                //bool isAllZero = result.isAllZero;
+                int notzeroele = result.notZeroele;
                 size_t total = 1;
                 for (auto d : dimensions) total *= d;
-                if (isAllZero && total > 100) {
+                if ( notzeroele < 5 && total > 30) {
                     auto *func = builder.getBasicBlock()->getParent();
-                    auto loopCondBlock = std::make_unique<BasicBlock>(name + ".zero.loop.cond");
-                    auto loopBodyBlock = std::make_unique<BasicBlock>(name + ".zero.loop.body");
-                    auto loopEndBlock  = std::make_unique<BasicBlock>(name + ".zero.loop.end");
+                    static int blockCounter = 0;
+                    std::string blockSuffix = std::to_string(blockCounter++);
+                    auto loopCondBlock = std::make_unique<BasicBlock>(name + ".zero.loop.cond." + blockSuffix);
+                    auto loopBodyBlock = std::make_unique<BasicBlock>(name + ".zero.loop.body." + blockSuffix);
+                    auto loopEndBlock  = std::make_unique<BasicBlock>(name + ".zero.loop.end." + blockSuffix);
                     BasicBlock *condPtr = loopCondBlock.get();
                     BasicBlock *bodyPtr = loopBodyBlock.get();
                     BasicBlock *endPtr  = loopEndBlock.get();
@@ -385,6 +393,41 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                     condPtr->addPredecessor(bodyPtr);
                     builder.setPosition(endPtr, endPtr->begin());
                     mTables.insert(name, alloca, arrayType);
+
+                    // 在循环结束后，填充非零元素
+                    size_t index = 0;
+                    std::string symName = mTables.getUniqueName(name);
+                    if(notzeroele != 0){
+                       for (auto *e : elem) {
+                            if (e) {
+                                Value *indexValue = ConstantValue::get(static_cast<int>(index));
+                                std::string elemName = symName + "_" + std::to_string(index);
+                                std::vector<Value*> indices;
+                                size_t remaining = index;
+                                indices.push_back(ConstantValue::get(0));
+                                for (size_t dimSize : strides) {
+                                    indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
+                                    remaining %= dimSize;
+                                }
+                                GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
+                                builder.createStoreInst(e, static_cast<Value*>(addr));
+                            }
+                            else {
+                                Value *indexValue = ConstantValue::get(static_cast<int>(index));
+                                std::string elemName = symName + "_" + std::to_string(index);
+                                std::vector<Value*> indices;
+                                size_t remaining = index;
+                                indices.push_back(ConstantValue::get(0));
+                                for (size_t dimSize : strides) {
+                                    indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
+                                    remaining %= dimSize;
+                                }
+                                GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
+                                builder.createStoreInst(ConstantValue::get(0), static_cast<Value*>(addr));
+                            }
+                            index++;
+                        }
+                    }
                     return static_cast<Value*>(alloca);
                 } else {
                     // 原有展开store逻辑
@@ -394,7 +437,7 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                         strides[i] = strides[i+1] * dimensions[i+1];
                     mTables.insert(name, alloca, arrayType);
                     std::string symName = mTables.getUniqueName(name);
-                    if(isAllZero){
+                    if(notzeroele == 0){
                         for(int index = 0; index < total; index++){
                         Value *indexValue = ConstantValue::get(static_cast<int>(index));
                         std::string elemName = symName + "_" + std::to_string(index);
@@ -426,6 +469,20 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
                                 GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
                                 builder.createStoreInst(e, static_cast<Value*>(addr));                 
                             }
+                            else {
+                                Value *indexValue = ConstantValue::get(static_cast<int>(index));
+                                std::string elemName = symName + "_" + std::to_string(index);
+                                std::vector<Value*> indices;
+                                size_t remaining = index;
+                                indices.push_back(ConstantValue::get(0));
+                                for (size_t dimSize : strides) {
+                                    indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
+                                    remaining %= dimSize;
+                                }
+                                Value *zeroVal = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
+                                GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
+                                builder.createStoreInst(zeroVal, static_cast<Value*>(addr));                 
+                            }
                             index++;
                         }
                     }
@@ -442,13 +499,14 @@ std::any SysYIRGenerator::processVarDef(SysYParser::BTypeContext *btype, const s
         if (initValue && dimensions.empty()) {
             try {
                 if (initValue->getType() != baseType) {
-                    std::cerr << "WARNING: Type mismatch when storing to " << name
-                            << " (expected " << baseType->kind << ", got "
-                            << initValue->getType()->kind << ")" << std::endl;
+                    DEBUG_WARN_CAT(Utils::DebugCategory::IR_GEN,
+                                  "Type mismatch when storing to " + name +
+                                  " (expected " + std::to_string(baseType->kind) + ", got " +
+                                  std::to_string(initValue->getType()->kind) + ")");
                 }
                 builder.createStoreInst(initValue, alloca);
             } catch (...) {
-                std::cerr << "WARNING: Failed to store initial value for " << name << std::endl;
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_GEN, "Failed to store initial value for " + name);
             }
         }
 
@@ -462,18 +520,16 @@ std::any SysYIRGenerator::processConstDef(
     SysYParser::BTypeContext *btype, const std::string &name, SysYParser::ConstInitValContext *initVal, bool isConst, std::vector<size_t> dimensions)
 {
 
-    std::cerr << "[DEBUG] Processing variable: " << name 
-              << ", isConst: " << (isConst ? "true" : "false") 
-              << ", dimensions: [";
+    std::string dimStr = "[";
     for (size_t dim : dimensions) {
-        std::cerr << dim << " ";
+        dimStr += std::to_string(dim) + " ";
     }
-    std::cerr << "]" << std::endl;
+    dimStr += "]";
     // 1. 安全获取基本类型（增加调试输出）
     Type *baseType = safeResolveType(btype);
     if (!baseType)
     {
-        std::cerr << "ERROR: Failed to resolve type for variable " << name << std::endl;
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "Failed to resolve type for const variable " + name);
         throw std::runtime_error("Type resolution failed");
     }
     // 2. 创建指针类型（增加类型验证）
@@ -488,7 +544,9 @@ std::any SysYIRGenerator::processConstDef(
         pointerType = Type::getPointerType(baseType);
         if (!pointerType || !pointerType->isPointer())
         {
-            std::cerr << "ERROR: Invalid pointer type for variable " << name << " (base type: " << (baseType ? baseType->kind : -1) << ")" << std::endl;
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN,
+                           "Invalid pointer type for const variable " + name +
+                           " (base type: " + std::to_string(baseType ? baseType->kind : -1) + ")");
             throw std::runtime_error("Pointer type creation failed");
         }
     }
@@ -511,7 +569,6 @@ std::any SysYIRGenerator::processConstDef(
                     if (baseType->isFloat())
                     {
                         initValue = ConstantValue::get(static_cast<float>(val));
-                        std::cout << "Created float constant: " << val << ".0" << std::endl;
                     }
                     else
                     {
@@ -580,12 +637,12 @@ std::any SysYIRGenerator::processConstDef(
         }
         catch (const std::bad_any_cast &e)
         {
-            std::cerr << "WARNING: Type cast failed for variable " << name << ": " << e.what() << std::endl;
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_GEN, "Type cast failed for const variable " + name + ": " + e.what());
             initValue = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
         }
         catch (...)
         {
-            std::cerr << "WARNING: Unknown error initializing variable " << name << std::endl;
+            DEBUG_WARN_CAT(Utils::DebugCategory::IR_GEN, "Unknown error initializing const variable " + name);
             initValue = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
         }
     }
@@ -618,14 +675,20 @@ std::any SysYIRGenerator::processConstDef(
             // 这里要安全拿到数组元素
                 auto result = std::any_cast<ArrayInitResult>(processConstArrayInit(initVal, baseType, this, dimensions));
                 auto& elem = result.elements;
-                bool isAllZero = result.isAllZero;
-                if (isAllZero) {
+                //bool isAllZero = result.isAllZero;
+                int notzeroele = result.notZeroele;
+                if (notzeroele == 0) {
                     // 直接用zeroinitializer
                     GlobalValue* globalarray = module->createGlobalValue(name, pointerType, dims, nullptr, isConst);
                     mTables.insert(name, globalarray, arrType);
                     return globalarray;
                 } else {
                     // 原有方式
+                    for (auto& val :elem) {
+                        if (!val) {
+                            val = createZeroValue(baseType);
+                        }
+                    }
                     ConstantArrayValue* gv = ConstantArrayValue::get(baseType, elem, dimensions);
                     GlobalValue* globalarray = module->createGlobalValue(name, pointerType, dims, gv, isConst);
                     mTables.insert(name, globalarray, arrType);
@@ -655,23 +718,26 @@ std::any SysYIRGenerator::processConstDef(
             // 分配一次内存，够整个数组用
             AllocaInst *alloca = builder.createAllocaInst(pointerType, dims, name);
             if (!alloca) {
-                std::cerr << "ERROR: Failed to allocate memory for " << name << std::endl;
+                DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "Failed to allocate memory for " + name);
                 throw std::runtime_error("Memory allocation failed");
             }
             Type* arrayType = ArrayType::get(baseType, dimensions);
             if(initVal){
                 auto result = std::any_cast<ArrayInitResult>(processConstArrayInit(initVal, baseType, this, dimensions));
                 auto& elem = result.elements;
-                bool isAllZero = result.isAllZero;
+                //bool isAllZero = result.isAllZero;
+                int notzeroele = result.notZeroele;
                 size_t total = 1;
                 for (auto d : dimensions) total *= d;
-                if (isAllZero && total > 100) {
+                if ( notzeroele < 5 && total > 30) {
                     // 生成循环IR
                     
                     auto *func = builder.getBasicBlock()->getParent();
-                    auto loopCondBlock = std::make_unique<BasicBlock>(name + ".zero.loop.cond");
-                    auto loopBodyBlock = std::make_unique<BasicBlock>(name + ".zero.loop.body");
-                    auto loopEndBlock  = std::make_unique<BasicBlock>(name + ".zero.loop.end");
+                    static int blockCounter2 = 0;
+                    std::string blockSuffix = std::to_string(blockCounter2++);
+                    auto loopCondBlock = std::make_unique<BasicBlock>(name + ".zero.loop.cond." + blockSuffix);
+                    auto loopBodyBlock = std::make_unique<BasicBlock>(name + ".zero.loop.body." + blockSuffix);
+                    auto loopEndBlock  = std::make_unique<BasicBlock>(name + ".zero.loop.end." + blockSuffix);
                     BasicBlock *condPtr = loopCondBlock.get();
                     BasicBlock *bodyPtr = loopBodyBlock.get();
                     BasicBlock *endPtr  = loopEndBlock.get();
@@ -744,6 +810,41 @@ std::any SysYIRGenerator::processConstDef(
                     condPtr->addPredecessor(bodyPtr);
                     builder.setPosition(endPtr, endPtr->begin());
                     mTables.insert(name, alloca, arrayType);
+                    std::string symName = mTables.getUniqueName(name);
+                    if(notzeroele != 0){
+                    size_t index = 0;
+                    for (auto *e : elem) {
+                        if (e) {
+                            Value *indexValue = ConstantValue::get(static_cast<int>(index));
+                            std::string elemName = symName + "_" + std::to_string(index);
+                            std::vector<Value*> indices;
+                            size_t remaining = index;
+                            indices.push_back(ConstantValue::get(0));
+                            for (size_t dimSize : strides) {
+                                indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
+                                remaining %= dimSize;
+                            }
+                            GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
+                            builder.createStoreInst(e, static_cast<Value*>(addr));                 
+                        }
+                        else {
+                            Value *indexValue = ConstantValue::get(static_cast<int>(index));
+                            std::string elemName = symName + "_" + std::to_string(index);
+                            std::vector<Value*> indices;
+                            size_t remaining = index;
+                            indices.push_back(ConstantValue::get(0));
+                            for (size_t dimSize : strides) {
+                                indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
+                                remaining %= dimSize;
+                            }
+                            GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
+                            Value *zeroVal = baseType->isInt() ? ConstantValue::get(0) : ConstantValue::get(0.0f);
+                            builder.createStoreInst(zeroVal, static_cast<Value*>(addr));                 
+                        }
+                        index++;
+                    }
+                }
+
                     return static_cast<Value*>(alloca);
                 } else {
                     // 原有展开store逻辑
@@ -753,7 +854,7 @@ std::any SysYIRGenerator::processConstDef(
                         strides[i] = strides[i+1] * dimensions[i+1];
                     mTables.insert(name, alloca, arrayType);
                     std::string symName = mTables.getUniqueName(name);
-                    if(isAllZero){
+                    if(notzeroele == 0){
                         for(int index = 0; index < total; index++){
                             Value *indexValue = ConstantValue::get(static_cast<int>(index));
                             std::string elemName = symName + "_" + std::to_string(index);
@@ -785,7 +886,21 @@ std::any SysYIRGenerator::processConstDef(
                             GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
                             builder.createStoreInst(e, static_cast<Value*>(addr));                 
                         }
+                        else {
+                            Value *indexValue = ConstantValue::get(static_cast<int>(index));
+                            std::string elemName = symName + "_" + std::to_string(index);
+                            std::vector<Value*> indices;
+                            size_t remaining = index;
+                            indices.push_back(ConstantValue::get(0));
+                            for (size_t dimSize : strides) {
+                                indices.push_back(ConstantValue::get(static_cast<int>(remaining / dimSize)));
+                                remaining %= dimSize;
+                            }
+                            GetElementPtrInst * addr = builder.createGetElementPtrInst(Type::getPointerType(baseType), alloca, indices, dimensions, {0}, elemName);
+                            builder.createStoreInst(ConstantValue::get(0), static_cast<Value*>(addr));                 
+                        }
                         index++;
+                        
                     }
                     }
                     return static_cast<Value*>(alloca);
@@ -815,8 +930,8 @@ std::any SysYIRGenerator::processArrayInit(
     SysYIRGenerator* generator,
     const std::vector<size_t>& staticDims)
 {
-    for (auto d : staticDims) std::cout << d << " ";
-    std::cout << std::endl;
+    std::string dimStr = "";
+    for (auto d : staticDims) dimStr += std::to_string(d) + " ";
 
     // 预计算维度步长
     std::vector<size_t> strides(staticDims.size(), 1);
@@ -830,12 +945,13 @@ std::any SysYIRGenerator::processArrayInit(
 
     std::vector<Value*> init(total, nullptr);
     size_t global_pos = 0;
-    bool isAllZero = true;
+    //bool isAllZero = true;
+    int notzeroele = 0;
 
     std::function<void(SysYParser::InitValContext*, size_t)> dfs = 
         [&](SysYParser::InitValContext* node, size_t dim) {
             if (global_pos >= init.size()) {
-                std::cout << "!!! Exceeding array bounds, returning !!!" << std::endl;
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_GEN, "Exceeding array bounds, returning");
                 return;
             }
             size_t start_pos = global_pos;
@@ -860,7 +976,7 @@ std::any SysYIRGenerator::processArrayInit(
                 }
                 
                 auto *cv = dynamic_cast<ConstantValue*>(val);
-                if (!cv || !cv->isZero()) isAllZero = false;
+                if (!cv || !cv->isZero()) notzeroele++;
                 init[global_pos++] = val;
 
             } 
@@ -907,25 +1023,22 @@ std::any SysYIRGenerator::processArrayInit(
     for (auto val : init) {
         if (val) filled++;
     }
-    std::cout << "Filled elements: " << filled << "/" << total << std::endl;
-    if(isAllZero){
-        return std::any(ArrayInitResult{init, isAllZero});
-    }
+
     // 填充剩余零值（保险）
     
 
-        for (auto& val : init) {
+    /*  for (auto& val : init) {
             if (!val) {
                 val = createZeroValue(elemType);
             }
         }
-    //}
-    return std::any(ArrayInitResult{init, isAllZero});
+    //}*/
+    return std::any(ArrayInitResult{init, notzeroele});
 }
 
 std::any SysYIRGenerator:: processConstArrayInit(SysYParser::ConstInitValContext *ctx, Type *elemType, SysYIRGenerator *generator, const std::vector<size_t> &staticDims){
-        for (auto d : staticDims) std::cout << d << " ";
-    std::cout << std::endl;
+        std::string dimStr = "";
+    for (auto d : staticDims) dimStr += std::to_string(d) + " ";
 
     // 预计算维度步长
     std::vector<size_t> strides(staticDims.size(), 1);
@@ -939,12 +1052,13 @@ std::any SysYIRGenerator:: processConstArrayInit(SysYParser::ConstInitValContext
 
     std::vector<Value*> init(total, nullptr);
     size_t global_pos = 0;
-    bool isAllZero = true;
+    //bool isAllZero = true;
+    int notzeroele = 0;
 
     std::function<void(SysYParser::ConstInitValContext*, size_t)> dfs = 
         [&](SysYParser::ConstInitValContext* node, size_t dim) {
             if (global_pos >= init.size()) {
-                std::cout << "!!! Exceeding array bounds, returning !!!" << std::endl;
+                DEBUG_WARN_CAT(Utils::DebugCategory::IR_GEN, "Exceeding const array bounds, returning");
                 return;
             }
             size_t start_pos = global_pos;
@@ -969,7 +1083,7 @@ std::any SysYIRGenerator:: processConstArrayInit(SysYParser::ConstInitValContext
                 }
                 
                 auto *cv = dynamic_cast<ConstantValue*>(val);
-                if (!cv || !cv->isZero()) isAllZero = false;
+                if (!cv || !cv->isZero()) notzeroele++;
                 init[global_pos++] = val;
 
             } 
@@ -1009,19 +1123,16 @@ std::any SysYIRGenerator:: processConstArrayInit(SysYParser::ConstInitValContext
     for (auto val : init) {
         if (val) filled++;
     }
-    std::cout << "Filled elements: " << filled << "/" << total << std::endl;
 
-    if(isAllZero){
-        return std::any(ArrayInitResult{init, isAllZero});
-    }
+
     
-    for (auto& val : init) {
+    /*for (auto& val : init) {
         if (!val) {
             val = createZeroValue(elemType);
         }
-    }
+    }*/
     //}
-    return std::any(ArrayInitResult{init, isAllZero});
+    return std::any(ArrayInitResult{init, notzeroele});
 }
 /**
  * Processes global declarations (const/var) in SysY language and generates corresponding IR.
@@ -1139,22 +1250,21 @@ std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
                 // 将 GlobalValue* 转换为 Value*，假设 GlobalValue 继承自 Value
                 auto globalValue = std::any_cast<GlobalValue*>(result);
                 vs.push_back(globalValue);  // 将 GlobalValue* 添加到 vs 中
-                std::cerr << "Added to vs: " << vs.size() << " globals." << std::endl;
             } else {
                 // 如果类型不匹配，打印调试信息
-                std::cerr << "Unexpected type in processVarDef for variable " 
-                        << name << ": expected GlobalValue*, got " 
-                        << result.type().name() << std::endl;
+                DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN,
+                               "Unexpected type in processVarDef for variable " + name +
+                               ": expected GlobalValue*, got " + std::string(result.type().name()));
             }
         } catch (const std::bad_any_cast& e) {
             // 捕获 std::bad_any_cast 异常并打印错误信息
-            std::cerr << "Bad any_cast for variable " << name << ": " << e.what() << std::endl;
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "Bad any_cast for variable " + name + ": " + e.what());
         } catch (const std::exception& e) {
             // 捕获其他标准异常并打印错误信息
-            std::cerr << "Exception in processVarDef for variable " << name << ": " << e.what() << std::endl;
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "Exception in processVarDef for variable " + name + ": " + e.what());
         } catch (...) {
             // 捕获其他未知异常并打印错误信息
-            std::cerr << "Unknown exception in processVarDef for variable " << name << std::endl;
+            DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "Unknown exception in processVarDef for variable " + name);
         }
 
 
@@ -1162,8 +1272,9 @@ std::any SysYIRGenerator::visitGlobalDecl(SysYParser::DeclContext *ctx)
         }
 
         // 打印所有全局变量
-        std::cerr << "\n[DEBUG] Current global variables in module:" << std::endl;
-        module->print(std::cerr);
+        // Note: module->print() output is redirected to debug system
+        std::ostringstream oss;
+        module->print(oss);
     }
     catch (...)
     {
@@ -1209,7 +1320,6 @@ std::any SysYIRGenerator::visitLocalDecl(SysYParser::DeclContext *ctx)
                     if (baseType->isFloat())
                     {
                         initValue = ConstantValue::get(static_cast<float>(val));
-                        std::cout << "Created float constant: " << val << ".0" << std::endl;
                     }
                     else
                     {

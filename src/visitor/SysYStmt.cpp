@@ -1,4 +1,5 @@
 #include "SysYIRGenerator.h"
+#include "Debug.h"
 using namespace std;
 namespace sysy
 {
@@ -18,7 +19,7 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
     auto *func = currBlock->getParent();
     if (!func)
     {
-        cerr << "Error: Return statement outside a function." << endl;
+        // << "Error: Return statement outside a function." << endl;
         exit(EXIT_FAILURE);
     }
 
@@ -34,7 +35,7 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
         if (expResult.has_value())
         {
             exp = std::any_cast<Value *>(expResult);
-            cerr<<"expResult:"<<exp->getType()->kind<<endl;
+            // cerr<<"expResult:"<<exp->getType()->kind<<endl;
         }
     }
     // 获取当前基本块
@@ -45,7 +46,7 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
     {
         if (hasExp)
         {
-            cerr << "Error: Void function cannot return a value." << endl;
+            // cerr << "Error: Void function cannot return a value." << endl;
             exit(EXIT_FAILURE);
         }
         builder.createReturnInst(nullptr,currBlock);
@@ -54,7 +55,7 @@ std::any SysYIRGenerator::visitReturnStmt(SysYParser::ReturnStmtContext *ctx)
     // 处理非void函数但没有返回值的情况
     else if (!hasExp)
     {
-        cerr << "Error: Non-void function must return a value." << endl;
+       // cerr << "Error: Non-void function must return a value." << endl;
         exit(EXIT_FAILURE);
     }
 
@@ -103,12 +104,14 @@ std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
     }
     
      if(lval->isConstant()){
-        std::cerr << "Invalid LValue - Constant value" << std::endl;
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "Invalid LValue - Constant value");
         throw std::runtime_error("A constant can't be assigned.");
     }
     
     if (!lval->getType()->isPointer()) {
-        std::cerr << "Invalid LValue - Type: " << lval->getType()<< ", Kind: " << lval->getKind() << std::endl;
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN,
+                       "Invalid LValue - Type: " + std::to_string(lval->getType()->kind) +
+                       ", Kind: " + std::to_string(lval->getKind()));
         throw std::runtime_error("LHS must be a variable");
     }
 
@@ -143,11 +146,11 @@ std::any SysYIRGenerator::visitAssignStmt(SysYParser::AssignStmtContext *ctx)
 
     // 检查是否成功获取目标类型
     if (!targetType) {
-        std::cerr << "Failed to determine target type:" << std::endl;
-        std::cerr << "  Variable: " << varName << std::endl;
-        std::cerr << "  LVal kind: " << lval->getKind() << std::endl;
-        std::cerr << "  LVal type: " << lval->getType() << std::endl;
-        std::cerr << "  Is array: " << mTables.isArray(varName) << std::endl;
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "Failed to determine target type:");
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "  Variable: " + varName);
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "  LVal kind: " + std::to_string(lval->getKind()));
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "  LVal type: " + std::to_string(lval->getType()->kind));
+        DEBUG_ERROR_CAT(Utils::DebugCategory::IR_GEN, "  Is array: " + std::string(mTables.isArray(varName) ? "true" : "false"));
         throw std::runtime_error("Cannot determine target type for assignment");
     }
     // 3. 处理右值表达式
@@ -275,7 +278,6 @@ std::any SysYIRGenerator::visitContinueStmt(SysYParser::ContinueStmtContext *ctx
 
 std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
 {
-    std::cout << "=== visitIfStmt DEBUG ===" << std::endl;
     auto *func = builder.getBasicBlock()->getParent();
     static int ifCounter = 0;
     int currentIfID = ifCounter++;
@@ -316,8 +318,8 @@ std::any SysYIRGenerator::visitIfStmt(SysYParser::IfStmtContext *ctx)
     builder.popTF();
     trueTarget = tfPair.first;
     falseTarget = tfPair.second;
-    cerr<<"if"<<ifCounter<<"  ";
-    cerr<<"TRUETARGET:"<<trueTarget->getName()<<"FALSETARGET"<<falseTarget->getName()<<endl;
+   // cerr<<"if"<<ifCounter<<"  ";
+    //cerr<<"TRUETARGET:"<<trueTarget->getName()<<"FALSETARGET"<<falseTarget->getName()<<endl;
     builder.createCondBrInst(condValue, trueTarget, falseTarget, {}, {});
     
     auto *curBB = builder.getBasicBlock();
@@ -394,7 +396,7 @@ std::any SysYIRGenerator::visitWhileStmt(SysYParser::WhileStmtContext *ctx)
     auto *func = builder.getBasicBlock()->getParent();
     if (!func) {
         // 如果当前基本块不属于任何函数，报错并退出
-        cerr << "Error: While statement outside a function." << endl;
+        //cerr << "Error: While statement outside a function." << endl;
         exit(EXIT_FAILURE);
     }
 

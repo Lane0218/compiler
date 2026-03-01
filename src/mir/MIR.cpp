@@ -1,6 +1,7 @@
 // MIR核心数据结构
 #include "MIR.h"
 #include "Debug.h"
+#include "Register.h"
 #include <algorithm>
 #include <cassert>
 
@@ -14,7 +15,7 @@ namespace MIR
 // 构造函数
 MachineOperand::MachineOperand()
     : type(OperandType::Immediate)
-    , regType(VRegType::Integer)
+    , regType(VRegType::INTEGER)
 {
     value.immediate = 0;
 }
@@ -41,25 +42,16 @@ MachineOperand &MachineOperand::operator=(const MachineOperand &other)
     return *this;
 }
 
-MachineOperand MachineOperand::createVReg(int regId, VRegType regType)
+MachineOperand MachineOperand::createRegister(int regId, VRegType regType)
 {
     MachineOperand operand;
-    operand.type = OperandType::VirtualRegister;
+    operand.type = OperandType::Register;
     operand.regType = regType;
-    operand.value.virtualRegId = regId;
+    operand.value.reg.id = regId;
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建虚拟寄存器操作数: " + VRegPrinter::formatVReg(regId) + " (" + vregTypeToString(regType) + ")");
-    return operand;
-}
+    // 统一的寄存器编号系统，无需特殊处理
+    // 栈指针使用专用编号-33，通过RegisterManager::getStackPointer()获取
 
-MachineOperand MachineOperand::createPhysReg(int regId, VRegType regType)
-{
-    MachineOperand operand;
-    operand.type = OperandType::PhysicalRegister;
-    operand.regType = regType;
-    operand.value.physicalRegId = regId;
-
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建物理寄存器操作数: r" + std::to_string(regId) + " (" + vregTypeToString(regType) + ")");
     return operand;
 }
 
@@ -67,10 +59,19 @@ MachineOperand MachineOperand::createImmediate(int64_t imm)
 {
     MachineOperand operand;
     operand.type = OperandType::Immediate;
-    operand.regType = VRegType::Integer;
+    operand.regType = VRegType::INTEGER;
     operand.value.immediate = imm;
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建立即数操作数: #" + std::to_string(imm));
+    return operand;
+}
+
+MachineOperand MachineOperand::createFloatImmediate(int64_t imm)
+{
+    MachineOperand operand;
+    operand.type = OperandType::FloatImmediate;
+    operand.regType = VRegType::FLOAT;
+    operand.value.immediate = imm;
+
     return operand;
 }
 
@@ -78,14 +79,12 @@ MachineOperand MachineOperand::createMemory(int offset,int baseReg)
 {
     MachineOperand operand;
     operand.type = OperandType::MemoryAddress;
-    operand.regType = VRegType::Pointer;
+    operand.regType = VRegType::POINTER;
     operand.value.memory.Offset = offset;
-    if(baseReg==32)
-        baseReg-=1;
-    operand.value.memory.baseReg=baseReg;
+    operand.value.memory.baseReg = baseReg;
 
-
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建内存操作数: [" + std::to_string(offset) + "]");
+    // 统一的寄存器编号系统，无需特殊处理
+    // 栈指针使用专用编号-33，通过RegisterManager::getStackPointer()获取
     return operand;
 }
 
@@ -93,10 +92,9 @@ MachineOperand MachineOperand::createLabel(MachineBasicBlock *block)
 {
     MachineOperand operand;
     operand.type = OperandType::BasicBlockLabel;
-    operand.regType = VRegType::Pointer;
+    operand.regType = VRegType::POINTER;
     operand.value.basicBlock = block;
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建标签操作数: " + (block ? block->getName() : "null"));
     return operand;
 }
 
@@ -104,11 +102,10 @@ MachineOperand MachineOperand::createSymbol(const std::string &name)
 {
     MachineOperand operand;
     operand.type = OperandType::GlobalSymbol;
-    operand.regType = VRegType::Pointer;
+    operand.regType = VRegType::POINTER;
     // 注意：这里需要处理字符串存储
     operand.symbolName=name.c_str();
 
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "创建符号操作数: " + operand.symbolName);
     return operand;
 }
 
@@ -116,29 +113,22 @@ MachineOperand MachineOperand::createBasicBlock(MachineBasicBlock *bb)
 {
     MachineOperand operand;
     operand.type = OperandType::BasicBlock;
-    operand.regType = VRegType::Pointer;
+    operand.regType = VRegType::POINTER;
     operand.value.basicBlock = bb;
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建基本块操作数: " + (bb ? bb->getName() : "null"));
     return operand;
 }
 
 // 访问方法
-int MachineOperand::getVirtualReg() const
+int MachineOperand::getRegister() const
 {
-    assert(type == OperandType::VirtualRegister);
-    return value.virtualRegId;
-}
-
-int MachineOperand::getPhysicalReg() const
-{
-    assert(type == OperandType::PhysicalRegister);
-    return value.physicalRegId;
+    assert(type == OperandType::Register);
+    return value.reg.id;
 }
 
 int64_t MachineOperand::getImmediate() const
 {
-    assert(type == OperandType::Immediate);
+    assert(type == OperandType::Immediate || type == OperandType::FloatImmediate);
     return value.immediate;
 }
 
@@ -163,22 +153,17 @@ MachineBasicBlock *MachineOperand::getBasicBlock() const
 // 类型检查方法
 bool MachineOperand::isRegister() const
 {
-    return type == OperandType::VirtualRegister || type == OperandType::PhysicalRegister;
+    return type == OperandType::Register;
 }
 
-bool MachineOperand::isVirtualRegister() const
+bool MachineOperand::isAllocatedRegister() const
 {
-    return type == OperandType::VirtualRegister;
-}
-
-bool MachineOperand::isPhysicalRegister() const
-{
-    return type == OperandType::PhysicalRegister;
+    return type == OperandType::Register && RegisterManager::isAllocatedRegister(value.reg.id);
 }
 
 bool MachineOperand::isImmediate() const
 {
-    return type == OperandType::Immediate;
+    return type == OperandType::Immediate || type == OperandType::FloatImmediate;
 }
 
 bool MachineOperand::isMemory() const
@@ -186,39 +171,25 @@ bool MachineOperand::isMemory() const
     return type == OperandType::MemoryAddress;
 }
 
-bool MachineOperand::isLabel() const
-{
-    return type == OperandType::BasicBlockLabel;
-}
-
-bool MachineOperand::isSymbol() const
-{
-    return type == OperandType::GlobalSymbol;
-}
-
-bool MachineOperand::isBasicBlock() const
-{
-    return type == OperandType::BasicBlock;
-}
-
 // toString 方法
 std::string MachineOperand::toString() const
 {
     switch (type)
     {
-    case OperandType::VirtualRegister:
-        return VRegPrinter::formatVReg(value.virtualRegId);
-    case OperandType::PhysicalRegister:
-        return "r" + std::to_string(value.physicalRegId);
+    case OperandType::Register:
+        return RegPrinter::formatVReg(value.reg.id);
+    // PhysicalRegister case 已删除，现在所有寄存器都是虚拟寄存器
     case OperandType::Immediate:
         return "#" + std::to_string(value.immediate);
+    case OperandType::FloatImmediate:
+        return "#" + std::to_string(value.immediate) + "f";
     case OperandType::BasicBlock:
     case OperandType::BasicBlockLabel:
         return "bb." + (value.basicBlock ? value.basicBlock->getName() : "null");
     case OperandType::MemoryAddress:
         if (value.memory.baseReg >= 100) {
             // 虚拟寄存器，使用新的格式化器
-            return "[" + VRegPrinter::formatVReg(value.memory.baseReg) + ",#" + std::to_string(value.memory.Offset) + "]";
+            return "[" + RegPrinter::formatVReg(value.memory.baseReg) + ",#" + std::to_string(value.memory.Offset) + "]";
         } else {
             // 物理寄存器，使用x前缀
             return "[x" + std::to_string(value.memory.baseReg) + ",#" + std::to_string(value.memory.Offset) + "]";
@@ -265,26 +236,27 @@ MachineInstruction::MachineInstruction(MachineOpcode op)
     case MachineOpcode::MUL:
     case MachineOpcode::FADD:
     case MachineOpcode::FMUL:
+    case MachineOpcode::CMP_EQ:
+    case MachineOpcode::CMP_NE:
+    case MachineOpcode::FCMP_EQ:
+    case MachineOpcode::FCMP_NE:
         isCommutative = true;
         break;
     default:
         break;
     }
 
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "创建机器指令: " + getOpcodeName());
 }
 
 void MachineInstruction::addOperand(const MachineOperand &operand)
 {
     operands.push_back(operand);
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "添加操作数: " + operand.toString());
 }
 
 void MachineInstruction::setOperand(size_t index, const MachineOperand &operand)
 {
     assert(index < operands.size());
     operands[index] = operand;
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "设置操作数[" + std::to_string(index) + "]: " + operand.toString());
 }
 
 std::string MachineInstruction::getOpcodeName() const
@@ -322,21 +294,31 @@ MachineBasicBlock::MachineBasicBlock(const std::string &name)
     : name(name)
     , parent(nullptr)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "创建机器基本块: " + name);
 }
 
 void MachineBasicBlock::addInstruction(std::unique_ptr<MachineInstruction> instr)
 {
     instr->setParent(this);
     instructions.push_back(std::move(instr));
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "添加指令到基本块 " + name + ": " + instructions.back()->toString());
 }
 
 void MachineBasicBlock::addInstructionBeforeTerminator(std::unique_ptr<MachineInstruction> instr)
 {
     instr->setParent(this);
-    instructions.insert(instructions.end()-1, std::move(instr));
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "添加指令到基本块 " + name + ": " + instructions.back()->toString());
+
+    // 查找最后一条终结指令的位置
+    auto insertPos = instructions.end();
+    if (!instructions.empty()) {
+        // 从后往前查找第一条终结指令
+        for (auto it = instructions.rbegin(); it != instructions.rend(); ++it) {
+            if ((*it)->getTerminator()) {
+                insertPos = it.base() - 1; // 转换为正向迭代器并指向终结指令前
+                break;
+            }
+        }
+    }
+
+    instructions.insert(insertPos, std::move(instr));
 }
 
 void MachineBasicBlock::insertInstruction(size_t pos, std::unique_ptr<MachineInstruction> instr)
@@ -344,13 +326,11 @@ void MachineBasicBlock::insertInstruction(size_t pos, std::unique_ptr<MachineIns
     assert(pos <= instructions.size());
     instr->setParent(this);
     instructions.insert(instructions.begin() + pos, std::move(instr));
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "在位置 " + std::to_string(pos) + " 插入指令到基本块 " + name);
 }
 
 void MachineBasicBlock::removeInstruction(size_t pos)
 {
     assert(pos < instructions.size());
-    DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "从基本块 " + name + " 删除位置 " + std::to_string(pos) + " 的指令");
     instructions.erase(instructions.begin() + pos);
 }
 
@@ -369,7 +349,6 @@ void MachineBasicBlock::addPredecessor(MachineBasicBlock *pred)
     if (std::find(predecessors.begin(), predecessors.end(), pred) == predecessors.end())
     {
         predecessors.push_back(pred);
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "添加前驱块: " + pred->getName() + " -> " + name);
     }
 }
 
@@ -378,7 +357,6 @@ void MachineBasicBlock::addSuccessor(MachineBasicBlock *succ)
     if (std::find(successors.begin(), successors.end(), succ) == successors.end())
     {
         successors.push_back(succ);
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "添加后继块: " + name + " -> " + succ->getName());
     }
 }
 
@@ -388,7 +366,6 @@ void MachineBasicBlock::removePredecessor(MachineBasicBlock *pred)
     if (it != predecessors.end())
     {
         predecessors.erase(it);
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "移除前驱块: " + pred->getName() + " -> " + name);
     }
 }
 
@@ -398,7 +375,6 @@ void MachineBasicBlock::removeSuccessor(MachineBasicBlock *succ)
     if (it != successors.end())
     {
         successors.erase(it);
-        DEBUG_VERBOSE_CAT(Utils::DebugCategory::MIR_GEN, "移除后继块: " + name + " -> " + succ->getName());
     }
 }
 
@@ -449,18 +425,16 @@ std::string MachineBasicBlock::toString() const
 MachineFunction::MachineFunction(const std::string &name)
     : name(name)
     , parent(nullptr)
-    , returnType(VRegType::Integer)
+    , returnType(VRegType::INTEGER)
     , isExternal(false)
     , stackFrameSize(0)
 {
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "创建机器函数: " + name);
 }
 
 void MachineFunction::addBasicBlock(std::unique_ptr<MachineBasicBlock> block)
 {
     block->setParent(this);
     basicBlocks.push_back(std::move(block));
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "添加基本块到函数 " + name + ": " + basicBlocks.back()->getName());
 }
 
 const std::vector<std::unique_ptr<MachineBasicBlock>> &MachineFunction::getBasicBlocks() const
@@ -485,26 +459,7 @@ MachineBasicBlock *MachineFunction::getBasicBlock(const std::string &blockName)
     return nullptr;
 }
 
-int MachineFunction::createVirtualRegister(VRegType type)
-{
-    int regId = VirtualRegisterManager::allocateMIRRegister();
-    virtualRegTypes[regId] = type;
-    DEBUG_INFO_CAT(
-        Utils::DebugCategory::MIR_GEN, "创建虚拟寄存器: " + VRegPrinter::formatVReg(regId) + " (" + vregTypeToString(type) + ") 在函数 " + name);
-    return regId;
-}
-
-VRegType MachineFunction::getVirtualRegisterType(int regId) const
-{
-    auto it = virtualRegTypes.find(regId);
-    assert(it != virtualRegTypes.end());
-    return it->second;
-}
-
-const std::unordered_map<int, VRegType> &MachineFunction::getVirtualRegisters() const
-{
-    return virtualRegTypes;
-}
+// getVirtualRegisters() 函数已删除，虚拟寄存器管理已转移到 RegisterManager
 
 int MachineFunction::getSpillSlot(int vreg) const
 {
@@ -544,17 +499,6 @@ std::string MachineFunction::toString() const
 
     oss << " {\n";
 
-    // 虚拟寄存器信息（调试用）
-    if (!virtualRegTypes.empty())
-    {
-        oss << "  ; Virtual registers: " << virtualRegTypes.size() << "\n";
-        for (const auto &pair : virtualRegTypes)
-        {
-            oss << "  ; r" << pair.first << " : " << vregTypeToString(pair.second) << "\n";
-        }
-        oss << "\n";
-    }
-
     // 基本块
     for (const auto &block : basicBlocks)
     {
@@ -580,7 +524,6 @@ MachineGlobalVariable::MachineGlobalVariable(const std::string &name, VRegType t
     , size(size)
     , alignment(4)
 {
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "创建全局变量: " + name + " (" + vregTypeToString(type) + ")");
 }
 
 std::string MachineGlobalVariable::toString() const
@@ -630,14 +573,12 @@ std::string MachineGlobalVariable::toString() const
 MachineModule::MachineModule(const std::string &name)
     : name(name)
 {
-    DEBUG_INFO_CAT(Utils::DebugCategory::MIR_GEN, "创建机器模块: " + name);
 }
 
 void MachineModule::addFunction(std::unique_ptr<MachineFunction> function)
 {
     function->setParent(this);
     functions.push_back(std::move(function));
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "添加函数到模块 " + name + ": " + functions.back()->getName());
 }
 
 const std::vector<std::unique_ptr<MachineFunction>> &MachineModule::getFunctions() const
@@ -665,7 +606,6 @@ MachineFunction *MachineModule::getFunction(const std::string &funcName)
 void MachineModule::addGlobalVariable(std::unique_ptr<MachineGlobalVariable> globalVar)
 {
     globalVariables.push_back(std::move(globalVar));
-    DEBUG_DEBUG_CAT(Utils::DebugCategory::MIR_GEN, "添加全局变量到模块 " + name + ": " + globalVariables.back()->getName());
 }
 
 const std::vector<std::unique_ptr<MachineGlobalVariable>> &MachineModule::getGlobalVariables() const
@@ -762,11 +702,11 @@ std::string vregTypeToString(VRegType type)
 {
     switch (type)
     {
-    case VRegType::Integer:
+    case VRegType::INTEGER:
         return "i32";
-    case VRegType::Float:
+    case VRegType::FLOAT:
         return "f32";
-    case VRegType::Pointer:
+    case VRegType::POINTER:
         return "ptr";
     default:
         return "unknown";
@@ -777,10 +717,9 @@ std::string operandTypeToString(OperandType type)
 {
     switch (type)
     {
-    case OperandType::VirtualRegister:
+    case OperandType::Register:
         return "vreg";
-    case OperandType::PhysicalRegister:
-        return "preg";
+    // PhysicalRegister case 已删除
     case OperandType::Immediate:
         return "imm";
     case OperandType::MemoryAddress:
@@ -818,10 +757,30 @@ std::string opcodeToString(MachineOpcode opcode)
         return "fmul";
     case MachineOpcode::FDIV:
         return "fdiv";
-    case MachineOpcode::CMP:
-        return "cmp";
-    case MachineOpcode::FCMP:
-        return "fcmp";
+    case MachineOpcode::CMP_EQ:
+        return "cmp.eq";
+    case MachineOpcode::CMP_NE:
+        return "cmp.ne";
+    case MachineOpcode::CMP_LT:
+        return "cmp.lt";
+    case MachineOpcode::CMP_GT:
+        return "cmp.gt";
+    case MachineOpcode::CMP_LE:
+        return "cmp.le";
+    case MachineOpcode::CMP_GE:
+        return "cmp.ge";
+    case MachineOpcode::FCMP_EQ:
+        return "fcmp.eq";
+    case MachineOpcode::FCMP_NE:
+        return "fcmp.ne";
+    case MachineOpcode::FCMP_LT:
+        return "fcmp.lt";
+    case MachineOpcode::FCMP_GT:
+        return "fcmp.gt";
+    case MachineOpcode::FCMP_LE:
+        return "fcmp.le";
+    case MachineOpcode::FCMP_GE:
+        return "fcmp.ge";
     case MachineOpcode::MOVE:
         return "move";
     case MachineOpcode::COPY:

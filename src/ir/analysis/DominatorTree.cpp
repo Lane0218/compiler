@@ -15,8 +15,6 @@ namespace IRpass {
 
 void DominatorTree::analyze(sysy::Function* func, DomTreeInfo* domInfo) {
     if (!func || !domInfo) return;
-    std::cout << "[DEBUG][computeDominance] function ptr: " << func << std::endl;
-    std::cout << "[DEBUG][computeDominance] domTreeInfo ptr: " << domInfo << std::endl;
     computeDominance(func, domInfo);
     computeDominanceFrontier(func, domInfo);
 }

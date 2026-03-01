@@ -69,7 +69,6 @@ public:
     // 判断接口
     bool isLoopHeader(ARMBasicBlock* block) const;
     bool isInLoop(ARMBasicBlock* block) const;
-    int getLoopNestingLevel(ARMBasicBlock* block) const;
     
     // 调试接口
     void dump() const;
@@ -97,7 +96,12 @@ struct BlockLivenessInfo {
     std::set<int> uses;      // 在此块中使用的虚拟寄存器
     std::set<int> liveIn;    // 块入口处的活跃变量
     std::set<int> liveOut;   // 块出口处的活跃变量
-    
+
+    // 新增：指令级活跃性信息
+    std::vector<std::set<int>> instructionLiveIn;   // 每条指令执行前的活跃变量
+    std::vector<std::set<int>> instructionLiveOut;  // 每条指令执行后的活跃变量
+    std::set<int> crossCallLiveVRegs;               // 跨函数调用存活的虚拟寄存器
+
     BlockLivenessInfo() = default;
 };
 
@@ -115,9 +119,14 @@ public:
     const std::set<int>& getLiveOut(ARMBasicBlock* block) const;
     const std::set<int>& getDefs(ARMBasicBlock* block) const;
     const std::set<int>& getUses(ARMBasicBlock* block) const;
-    
-    // 获取所有虚拟寄存器
-    std::set<int> getAllVirtualRegisters() const;
+
+    // 新增：指令级活跃性查询接口
+    const std::vector<std::set<int>>& getInstructionLiveIn(ARMBasicBlock* block) const;
+    const std::vector<std::set<int>>& getInstructionLiveOut(ARMBasicBlock* block) const;
+
+    // 便利方法：获取特定指令的活跃性信息
+    const std::set<int>& getInstructionLiveIn(ARMBasicBlock* block, size_t instrIndex) const;
+    const std::set<int>& getInstructionLiveOut(ARMBasicBlock* block, size_t instrIndex) const;
     
     // 调试接口
     void dump() const;

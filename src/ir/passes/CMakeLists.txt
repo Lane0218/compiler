@@ -10,12 +10,15 @@ set(IR_PASSES_SOURCES
     Mem2Reg.cpp
     IRUtils.cpp
     SCCP.cpp
+    ConstantPropagation.cpp
     SimplifyCFG.cpp
+    ArrayStoreToLoad.cpp
+    GlobalLoadStoreOptimization.cpp
+    TailRecursionElimination.cpp
     # 添加原本在loop目录下的文件
     LoopLICM.cpp
     LoopStrengthReduction.cpp
     LoopOptimization.cpp
-    LoopPeeling.cpp
     LoopUnrolling.cpp
 )
 
@@ -24,16 +27,28 @@ set(IR_PASSES_HEADERS
     ${CMAKE_SOURCE_DIR}/include/ir/passes/CommonSubexpressionElimination.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/Mem2Reg.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/SCCP.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/ConstantPropagation.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/IRUtils.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/FunctionInlining.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/MemoryOptimization.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/SimplifyInstructions.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/SimplifyCFG.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/ArrayStoreToLoad.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/GlobalLoadStoreOptimization.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/TailRecursionElimination.h
     # 添加原本在loop目录下的头文件
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopLICM.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopStrengthReduction.h
     ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopOptimization.h
-    ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopPeeling.h
+    ${CMAKE_SOURCE_DIR}/include/ir/passes/LoopInterchange.h
+)
+
+set(IR_PASSES_SOURCES
+    ${IR_PASSES_SOURCES}
+    ${CMAKE_SOURCE_DIR}/src/ir/passes/DeadCodeElimination.cpp
+    ${CMAKE_SOURCE_DIR}/src/ir/passes/CommonSubexpressionElimination.cpp
+    ${CMAKE_SOURCE_DIR}/src/ir/passes/Mem2Reg.cpp
+    ${CMAKE_SOURCE_DIR}/src/ir/passes/SCCP.cpp
 )
 
 # 创建静态库
